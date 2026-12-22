@@ -184,14 +184,18 @@ private class RuleExamplesTest {
       Map<String, Object> example = (Map<String, Object>) each;
       String question = (String) example.get('question');
       List<String> answers = texts(example.get('answers'));
-      Set<String> allowed = LearnedChoices.allowed(question);
+      Set<String> allowed = LearnedChoices.allowed(
+        question,
+        null,
+        LearnedChoices.PairNames.NEITHER
+      );
       Assert.areEqual(
         new Set<String>(answers),
         allowed ?? new Set<String>(),
         question
       );
       for (String answer : answers) {
-        Assert.isTrue(LearnedChoices.allows(question, answer), question);
+        Assert.isTrue(allowed.contains(answer), question);
       }
     }
   }

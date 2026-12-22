@@ -80,12 +80,39 @@ pub fn part(value: Option<&str>) -> String {
     value.map_or_else(String::new, |v| v.replace('\\', "\\\\").replace('|', "\\|"))
 }
 
+/// Whether one of a similar pair's two names is a name the camp has set up (MEMO-4.4). The
+/// part of Salesforce that reads the camp's names decides it and passes it in; the core takes it
+/// as it is. The screen shows a pair with a camp name one "same" (`learned_screen::similar`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SimilarNames {
+    /// Neither name is the camp's (or the question isn't about a pair): every spelling is offered.
+    Neither,
+    /// One name is the camp's: only the answer's own "same", and "different", are offered.
+    OneIsCamps,
+}
+
+/// The request's `names` field, parsed once: none given is `Neither`.
+fn similar_names(request: &Value) -> Result<SimilarNames, Failure> {
+    match request.get("names") {
+        None | Some(Value::Null) => Ok(SimilarNames::Neither),
+        Some(Value::String(s)) if s == "neither" => Ok(SimilarNames::Neither),
+        Some(Value::String(s)) if s == "oneIsCamps" => Ok(SimilarNames::OneIsCamps),
+        Some(_) => Err(missing("names")),
+    }
+}
+
 /// MEMO-4.4, `LearnedChoices.allowed`: the answers a remembered question may be changed to, or
 /// None when it can only be forgotten. A question's family is its key up to the first "|".
 /// Apex's blank question reads as no family; a blank one here is no family either, so no step
 /// for it. "change" is compared capitals aside (Apex `==`), the time block's start and the other
-/// families exactly (`startsWith`, a map key).
-pub fn allowed(question: Option<&str>) -> Option<&'static [&'static str]> {
+/// families exactly (`startsWith`, a map key). A pair of similar names with one the camp's is
+/// offered what the screen offers: the "same" it has now (its "a", else "b") and "different";
+/// `current` is the answer it has now (`==` on "a" counts capitals here, as `kinds.js` does).
+pub fn allowed(
+    question: Option<&str>,
+    current: Option<&str>,
+    names: SimilarNames,
+) -> Option<&'static [&'static str]> {
     let question = question.unwrap_or("");
     let family = question.split('|').next().unwrap_or("");
     if family.eq_ignore_ascii_case("change") {
@@ -95,20 +122,30 @@ pub fn allowed(question: Option<&str>) -> Option<&'static [&'static str]> {
             Some(KEEP_OR_CHANGE)
         };
     }
+    if family == "similar" && names == SimilarNames::OneIsCamps {
+        return Some(if current == Some("a") {
+            &["a", "different"]
+        } else {
+            &["b", "different"]
+        });
+    }
     FAMILIES
         .iter()
         .find(|(f, _)| *f == family)
         .map(|(_, words)| *words)
 }
 
-/// The door's `learnedAllows`: `{ question, answer }` answers `{ allowed }`, whether "What
-/// Shoresh has learned" may change the question to that answer (`LearnedChoices.allows`).
-pub fn allows(request: &Value) -> Value {
+/// The door's `learnedAllows`: `{ question, current, answer, names }` answers `{ allowed }`,
+/// whether "What Shoresh has learned" may change the question to that answer
+/// (`LearnedChoices.allows`). `current` is the answer it has now; `names` is "neither" (or none
+/// given) or "oneIsCamps", for a pair of similar names. A `names` of any other kind is refused.
+pub fn allows(request: &Value) -> Result<Value, Failure> {
+    let names = similar_names(request)?;
     let answer = text(request, "answer");
-    let ok = allowed(text(request, "question"))
+    let ok = allowed(text(request, "question"), text(request, "current"), names)
         .zip(answer)
         .is_some_and(|(words, a)| words.contains(&a));
-    json!({ "allowed": ok })
+    Ok(json!({ "allowed": ok }))
 }
 
 /// The door's `forgetPattern`: `{ template, antecedent }` answers `{ question }`, the marker
@@ -348,11 +385,63 @@ mod tests {
 
     #[test]
     fn memo_4_4_a_time_blocks_change_is_only_forgotten() {
-        assert_eq!(allowed(Some("change|block|Swim")), None);
-        assert_eq!(allowed(Some("change|activity|Swim")), Some(KEEP_OR_CHANGE));
-        assert_eq!(allowed(Some("Kind|Lunch")), None);
-        assert_eq!(allowed(Some("   ")), None);
-        assert_eq!(allowed(Some("CHANGE|block|A")), Some(KEEP_OR_CHANGE));
+        let neither = |q| allowed(Some(q), None, SimilarNames::Neither);
+        assert_eq!(neither("change|block|Swim"), None);
+        assert_eq!(neither("change|activity|Swim"), Some(KEEP_OR_CHANGE));
+        assert_eq!(neither("Kind|Lunch"), None);
+        assert_eq!(neither("   "), None);
+        assert_eq!(neither("CHANGE|block|A"), Some(KEEP_OR_CHANGE));
+    }
+
+    #[test]
+    fn memo_4_4_a_pair_with_the_camps_name_offers_what_the_screen_offers() {
+        let camps = |current| {
+            allowed(
+                Some("similar|Swim|Swimmin"),
+                current,
+                SimilarNames::OneIsCamps,
+            )
+        };
+        assert_eq!(camps(Some("a")), Some(&["a", "different"][..]));
+        assert_eq!(camps(Some("b")), Some(&["b", "different"][..]));
+        // As `kinds.js` reads it: anything but "a" (capitals count) is "b".
+        assert_eq!(camps(Some("A")), Some(&["b", "different"][..]));
+        assert_eq!(camps(Some("different")), Some(&["b", "different"][..]));
+        assert_eq!(camps(None), Some(&["b", "different"][..]));
+        // No camp name: every spelling, whatever it is now.
+        assert_eq!(
+            allowed(
+                Some("similar|Swim|Swimmin"),
+                Some("a"),
+                SimilarNames::Neither
+            ),
+            Some(&["a", "b", "different"][..])
+        );
+        // Other families don't read it.
+        assert_eq!(
+            allowed(Some("ampm|7:00"), Some("a"), SimilarNames::OneIsCamps),
+            Some(&["morning", "evening"][..])
+        );
+    }
+
+    #[test]
+    fn memo_4_4_names_are_neither_one_is_camps_or_refused() {
+        let ask = |names: &str| {
+            let request: Value = serde_json::from_str(&format!(
+                r#"{{"question":"similar|a|b","current":"a","answer":"b","names":{names}}}"#
+            ))
+            .unwrap_or(Value::Null);
+            allows(&request)
+        };
+        assert!(matches!(ask(r#""neither""#), Ok(v) if v == json!({"allowed": true})));
+        assert!(matches!(ask("null"), Ok(v) if v == json!({"allowed": true})));
+        assert!(matches!(ask(r#""oneIsCamps""#), Ok(v) if v == json!({"allowed": false})));
+        for bad in [r#""OneIsCamps""#, r#""both""#, "true", "1"] {
+            assert!(
+                matches!(ask(bad), Err(Failure::Refused { problem }) if problem.field == Some("names")),
+                "{bad}"
+            );
+        }
     }
 
     fn refused_field(request: &str) -> Option<&'static str> {

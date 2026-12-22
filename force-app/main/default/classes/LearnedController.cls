@@ -36,6 +36,20 @@ public with sharing class LearnedController {
     }
   }
 
+  /**
+   * The same, for the season the screen has open: its names tell a pair of similar names with one
+   * the camp's (MEMO-4.4, LearnedChoices). The camp is the season's own.
+   */
+  @AuraEnabled
+  public static Id changeLearnedIn(Id seasonId, Id answerId, String answer) {
+    TermsGate.require();
+    try {
+      return LearnedAnswers.changeIn(seasonId, answerId, answer);
+    } catch (Exception e) {
+      throw ScreenErrors.of(e);
+    }
+  }
+
   /** False when it was already gone. */
   @AuraEnabled
   public static Boolean forgetLearned(Id campId, Id answerId) {

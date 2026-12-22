@@ -1,6 +1,6 @@
 /**
  * The rulebook's learned-answers cases (rulebook/cases/learned/cases.json) passed by today's
- * Apex: LearnedChoices.allows (MEMO-4.4), LearnedAnswers.forgetPattern (MEMO-4.5, MEMO-3.1),
+ * Apex: LearnedChoices.allowed (MEMO-4.4), LearnedAnswers.forgetPattern (MEMO-4.5, MEMO-3.1),
  * ImportAnswers.keyOf and rememberEach (MEMO-2.1), and SetupGuessValues (MEMO-8.1): the same
  * cases the Rust core passes. What a guess's question is about is GuessOfCasesTest's. Each case asking of a camp's answers has a synthetic camp of its
  * own, set up before it is asked. An answer's key is compared with the case's camp in place of
@@ -34,6 +34,18 @@ private class LearnedCasesTest {
     '{"id":"allows-022","name":"A list: one or several","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"list|Swim, Art","answer":"several"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"allows-023","name":"The change family ignores capitals, as Apex == does","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"Change|activity|Swim","answer":"keep"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"allows-024","name":"A time block\'s change in other capitals can be kept or changed (startsWith counts capitals)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"CHANGE|block|A","answer":"keep"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-025","name":"Similar names, neither the camp\'s: the same one","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"b","names":"neither","answer":"a"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-026","name":"Similar names, neither the camp\'s: different","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"a","names":"neither","answer":"different"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-027","name":"Similar names, one the camp\'s: its own \\"same\\" (a)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"a","names":"oneIsCamps","answer":"a"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-028","name":"Similar names, one the camp\'s: not the other \\"same\\" (the screen doesn\'t offer it)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"a","names":"oneIsCamps","answer":"b"},"reply":{"answer":{"allowed":false}}}',
+    '{"id":"allows-029","name":"Similar names, one the camp\'s: its own \\"same\\" (b)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"b","names":"oneIsCamps","answer":"b"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-030","name":"Similar names, one the camp\'s: not the other \\"same\\" when it is b","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"b","names":"oneIsCamps","answer":"a"},"reply":{"answer":{"allowed":false}}}',
+    '{"id":"allows-031","name":"Similar names, one the camp\'s: different, from a","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"a","names":"oneIsCamps","answer":"different"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-032","name":"Similar names, one the camp\'s: different, from b","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"b","names":"oneIsCamps","answer":"different"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-033","name":"Similar names, one the camp\'s: an answer that is neither a nor \\"a\\" is read as b","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"different","names":"oneIsCamps","answer":"b"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-034","name":"Similar names, one the camp\'s: no answer now reads as b, so not a","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":null,"names":"oneIsCamps","answer":"a"},"reply":{"answer":{"allowed":false}}}',
+    '{"id":"allows-035","name":"Similar names, one the camp\'s: capitals count in the answer now (A reads as b)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"similar|Archery|Archary","current":"A","names":"oneIsCamps","answer":"b"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-036","name":"Another family ignores the camp\'s name","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"kind|Lunch","current":"a","names":"oneIsCamps","answer":"fixed"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"pattern-001","name":"A numbered pattern\'s marker","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"numbered","antecedent":"Lunch"},"reply":{"answer":{"question":"pattern|numbered|Lunch"}}}',
     '{"id":"pattern-002","name":"Each part of the marker is escaped","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"together","antecedent":"Swim|Art\\\\Craft"},"reply":{"answer":{"question":"pattern|together|Swim\\\\|Art\\\\\\\\Craft"}}}',
     '{"id":"pattern-003","name":"A meal pattern with a white space Java doesn\'t count as blank","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"meal","antecedent":" "},"reply":{"answer":{"question":"pattern|meal| "}}}',
@@ -82,6 +94,13 @@ private class LearnedCasesTest {
   };
   // End of the cases.
 
+  // The case's "names": none given, or "neither", is neither; "oneIsCamps" is one name the camp's.
+  private static LearnedChoices.PairNames namesOf(String names) {
+    return 'oneIsCamps'.equals(names)
+      ? LearnedChoices.PairNames.ONE_IS_CAMPS
+      : LearnedChoices.PairNames.NEITHER;
+  }
+
   // MEMO-4.4
   @IsTest
   static void changesAllowedAsTheRulebookSays() {
@@ -89,10 +108,12 @@ private class LearnedCasesTest {
     Assert.isFalse(cases.isEmpty(), 'no learnedAllows case');
     for (Map<String, Object> testCase : cases) {
       Map<String, Object> ask = askOf(testCase);
-      Boolean allowed = LearnedChoices.allows(
+      Set<String> choices = LearnedChoices.allowed(
         (String) ask.get('question'),
-        (String) ask.get('answer')
+        (String) ask.get('current'),
+        namesOf((String) ask.get('names'))
       );
+      Boolean allowed = choices?.contains((String) ask.get('answer')) == true;
       RulebookCases.assertReply(
         testCase,
         answer(new Map<String, Object>{ 'allowed' => allowed })
