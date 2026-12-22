@@ -1,15 +1,16 @@
-//! Protocol step 9's checks (`checks.js` checkWeek; GEN-9.1, 9.2, 9.4, 9.5, 9.11, 9.12): the one
-//! rules module for a finished week, worked out from the grid alone. Each rule a placement bends
-//! is kept as its code with the reason in the camp's words ([`crate::words`]); still needed and
-//! the early-week goals; the cells that clash with other cells; who leads two activities at
-//! once; walks between areas; cells filled of the cells to fill.
+//! The week checks as they were before they moved onto types (convention point 5): the old
+//! `checks.rs`, its check model (`why.rs` check_model) and its places (`check_inputs.rs`
+//! places_by_id), kept word for word, for tests only. The differential ([`super::differential`])
+//! runs it beside the typed checks and asserts the answers are equal. Delete it once the
+//! typed checks have stood on their own.
+#![allow(dead_code, clippy::pedantic)]
 
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 
 use crate::cell::{CARRIES_ON, owner, set_time};
-use crate::check_inputs::{ElectivePlace, Place};
+use crate::check_inputs::ElectivePlace;
 use crate::grid::{read_row, slot};
 use crate::js::{JsMap, compare_text, num, push_once, text, truthy};
 use crate::setup::{Activity, early_dates, minutes, off_key, weekday_of};
@@ -1429,56 +1430,105 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::read::read_setup;
-    use serde_json::json;
+/// A place: its name, how many groups fit, and its area of camp (the old `check_inputs.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Place {
+    /// Its name.
+    pub name: Value,
+    /// How many groups fit at once, at least 1.
+    pub fit: f64,
+    /// Its area of camp, as compared.
+    pub area: Option<String>,
+}
 
-    fn day(date: &str, row: &str) -> Value {
-        json!({
-            "dateValue": date,
-            "blocks": [{ "id": "b0", "name": "P1", "startTime": "09:00", "endTime": "10:00" }],
-            "groups": [{ "id": "g1", "name": "Bunk 1" }],
-            "items": [{ "kind": "A", "id": "swim", "name": "Swim" }],
-            "rows": [row],
-        })
+/// Each place by id (the old `check_inputs.rs` places_by_id).
+pub fn places_by_id(records: Option<&Value>) -> JsMap<Place> {
+    let p = crate::setup::read_locations(records);
+    let mut out = JsMap::new();
+    for (id, fit) in p.fit.iter() {
+        out.set(
+            id.clone(),
+            Place {
+                name: p.names.get(id).cloned().unwrap_or_default(),
+                fit: *fit,
+                area: p.areas.get(id).cloned(),
+            },
+        );
     }
+    out
+}
 
-    /// GEN-9.2: over the weekly limit dots only the sessions past it, the latest first, and
-    /// skips a locked one while an unlocked one can carry the dot.
-    #[test]
-    fn gen_9_2_the_weekly_limit_dots_the_latest_unlocked_session() {
-        let days = [
-            day("2026-07-06", "1"),
-            day("2026-07-07", "1"),
-            day("2026-07-08", "1"),
-        ];
-        let camp = json!({
-            "days": days,
-            "groups": [{ "id": "g1", "name": "Bunk 1" }],
-            "activities": [{ "id": "swim", "name": "Swim", "timesPerWeekMax": 1 }],
-        });
-        let model = read_setup(&camp).unwrap();
-        let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
-        let check = CheckModel {
-            activities: &model.acts,
-            locations: JsMap::new(),
-            divisions: JsMap::new(),
-            every_activity: &model.every_activity,
-            set_time_locations: &model.set_time_location,
-            elective_places: &model.elective_places,
-            not_for: HashMap::new(),
-            is_away: Box::new(|_, _| false),
-            locked: vec!["2026-07-08|g1|b0".into()],
-            is_locked_open: Box::new(|_, _, _| false),
-            others_at: Box::new(|_, _, _, _| 0.0),
-            other_names_at: Box::new(|_, _, _| Vec::new()),
-            first_day: json!(1),
-            numbered_from: None,
-        };
-        let checked = check_week(&shown, &check, &Terms::default());
-        let dotted: Vec<&str> = checked.bends.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(dotted, ["2026-07-06|g1|b0", "2026-07-07|g1|b0"]);
+fn not_for(model: &crate::read::Model) -> HashMap<String, Vec<String>> {
+    model
+        .acts
+        .iter()
+        .map(|a| {
+            let set = model.eligibility.get(&a.id).map_or(&[][..], Vec::as_slice);
+            let out = model
+                .group_ids
+                .iter()
+                .filter(|g| !set.contains(g))
+                .map(|g| text(Some(g)))
+                .collect();
+            (text(Some(&a.id)), out)
+        })
+        .collect()
+}
+
+/// The old checks' model of a camp (the old `why.rs` check_model).
+pub fn check_model<'a>(
+    camp: &Value,
+    model: &'a crate::read::Model,
+    parts: &'a JsMap<Value>,
+    locked: Vec<String>,
+) -> CheckModel<'a> {
+    use crate::at_camp::at_camp;
+    use crate::kept::lock_key;
+    let mut divisions = JsMap::new();
+    for g in model.groups.values() {
+        divisions.set(g.id.clone(), g.division.clone());
+    }
+    let not_for = not_for(model);
+    let m = model;
+    CheckModel {
+        activities: &m.acts,
+        locations: places_by_id(camp.get("locations")),
+        divisions,
+        every_activity: &m.every_activity,
+        set_time_locations: &m.set_time_location,
+        elective_places: &m.elective_places,
+        not_for,
+        is_away: Box::new(move |g, b| {
+            m.groups.get(&Value::from(g)).is_some_and(|grp| {
+                let part = parts.get(&Value::from(b)).filter(|p| truthy(Some(p)));
+                !at_camp(grp.availability.as_str(), part.and_then(Value::as_str))
+            })
+        }),
+        locked,
+        is_locked_open: Box::new(move |g, date, b| {
+            m.locks.contains(&lock_key(
+                &Value::from(date),
+                &Value::from(g),
+                &Value::from(b),
+            ))
+        }),
+        others_at: Box::new(move |kind, id, d, b| {
+            let map = if kind == "place" {
+                &m.other_place
+            } else {
+                &m.other_activity
+            };
+            map.get(&Value::from(format!("{id}|{d}|{b}")))
+                .copied()
+                .unwrap_or(0.0)
+        }),
+        other_names_at: Box::new(move |loc, d, b| {
+            m.other_place_names
+                .get(&Value::from(format!("{loc}|{d}|{b}")))
+                .map(|names| names.iter().map(|n| text(Some(n))).collect())
+                .unwrap_or_default()
+        }),
+        first_day: m.first_day.clone(),
+        numbered_from: crate::why::numbered_from(camp),
     }
 }

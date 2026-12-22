@@ -2,9 +2,11 @@
 //! (`checkInputs.js`): where every activity is, where each fixed and recurring activity is, each
 //! group's division, and where each elective set takes place (GEN-2.2, ELECT-4.10).
 
+use std::collections::HashMap;
+
 use serde_json::Value;
 
-use crate::js::{JsMap, or_null, truthy};
+use crate::js::{JsMap, or_null, text, truthy};
 use crate::setup::{
     Activity, child_rows, list, read_activities, read_locations, short_week_minimums,
 };
@@ -24,30 +26,55 @@ pub fn activities_by_id(
     out
 }
 
-/// A place: its name, how many groups fit, and its area of camp.
+/// A place as the checks read it: its name, how many groups fit, and its area of camp.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Place {
-    /// Its name.
-    pub name: Value,
+    /// Its name, as the lines say it (`""` when blank).
+    pub name: String,
     /// How many groups fit at once, at least 1.
     pub fit: f64,
     /// Its area of camp, as compared.
     pub area: Option<String>,
 }
 
-/// Each place by id (`checkInputs.js` readLocations).
-pub fn places_by_id(records: Option<&Value>) -> JsMap<Place> {
+/// The camp's places, read once (`checkInputs.js` readLocations): every place, and those whose
+/// id is text by that id. A place with no id keeps its area (walks look at every place's area)
+/// but nothing finds it by id, as no placement names it.
+#[derive(Debug, Clone, Default)]
+pub struct Places {
+    every: Vec<Place>,
+    by_id: HashMap<String, usize>,
+}
+
+impl Places {
+    /// The place with this id.
+    pub fn get(&self, id: &str) -> Option<&Place> {
+        self.by_id.get(id).and_then(|&i| self.every.get(i))
+    }
+
+    /// Whether any place has an area of camp.
+    pub fn any_area(&self) -> bool {
+        self.every.iter().any(|p| p.area.is_some())
+    }
+}
+
+/// Each place by id (`checkInputs.js` readLocations), read by step 1's reader.
+pub fn places_by_id(records: Option<&Value>) -> Places {
     let p = read_locations(records);
-    let mut out = JsMap::new();
+    let mut out = Places::default();
     for (id, fit) in p.fit.iter() {
-        out.set(
-            id.clone(),
-            Place {
-                name: p.names.get(id).cloned().unwrap_or_default(),
-                fit: *fit,
-                area: p.areas.get(id).cloned(),
-            },
-        );
+        if let Value::String(id) = id {
+            out.by_id.insert(id.clone(), out.every.len());
+        }
+        out.every.push(Place {
+            // Every place read has a name (`""` when blank); one missing would read as null.
+            name: p
+                .names
+                .get(id)
+                .map_or_else(|| "null".into(), |n| text(Some(n))),
+            fit: *fit,
+            area: p.areas.get(id).cloned(),
+        });
     }
     out
 }
