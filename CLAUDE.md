@@ -4,9 +4,8 @@ Step 1 of Shoresh: a free, Salesforce-native day-camp scheduling app. Design, gl
 decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, its build log,
 `projects/shoresh-scheduling-data-model.md`, `decisions/`). Read the build log before starting.
 
-- **Exactly two Salesforce orgs: the Dev Hub (`shoresh-devhub`) and one test org
-  (`shoresh-test`).** Never create another org, for any reason. Everything (CI, trying things,
-  prototypes) deploys to the test org. See `docs/ci-setup.md`.
+- **Org names:** the Dev Hub is `shoresh-devhub`, the test org is `shoresh-test`. Never
+  create another, for any reason (`VENTURE-RULES.md`). Everything deploys to the test org. See `docs/ci-setup.md`.
 - **Never work in `~/Dev/Shoresh/shoresh-scheduling` itself.** That folder is Greg's local copy: it
   stays on `main`, clean, and is fast-forwarded after every merge. Do all work in your own git
   worktree under `~/Dev/Shoresh/worktrees/` (`git worktree add ~/Dev/Shoresh/worktrees/<name> -b <branch> origin/main`),
