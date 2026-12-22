@@ -33,16 +33,16 @@ pub fn measure_week(checked: &Checked, list: &[Listed<'_>], days: &[ShownDay]) -
     let lowered = get("lowered");
     let mut group_ids: Vec<&str> = Vec::new();
     for day in days {
-        for (id, _) in &day.groups {
-            if !group_ids.contains(&id.as_str()) {
-                group_ids.push(id);
+        for g in &day.groups {
+            if !group_ids.contains(&g.id.as_str()) {
+                group_ids.push(&g.id);
             }
         }
     }
     let acts: Vec<_> = checked
         .placements
         .iter()
-        .filter(|p| p.kind == "A")
+        .filter(|p| p.is_activity())
         .collect();
     // Each group and activity: its placements, and the days they are on, in the order met.
     let mut counts: Vec<(String, f64, Vec<usize>)> = Vec::new();

@@ -8,11 +8,8 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 
-use crate::at_camp::at_camp;
-use crate::check_inputs::places_by_id;
 use crate::checks::{CheckModel, Checked, ShownDay, check_week};
 use crate::js::{JsMap, text, truthy};
-use crate::kept::lock_key;
 use crate::measure::{Listed, measure_week};
 use crate::notes::{notes_of, why_of};
 use crate::read::{Model, read_setup};
@@ -32,7 +29,8 @@ pub struct Finished<'a> {
     pub floor: Option<&'a Value>,
 }
 
-fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
+/// Who each activity isn't set up for, by its id as text: the groups set up, as text.
+pub(crate) fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
     model
         .acts
         .iter()
@@ -53,7 +51,7 @@ fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
 /// case's `dayNaming`, as a screen sets `c/dayNames` for its season), read as JavaScript's
 /// arithmetic reads it: a first day of null means days are named; one missing or not a number is
 /// NaN ("Day NaN").
-fn numbered_from(camp: &Value) -> Option<f64> {
+pub(crate) fn numbered_from(camp: &Value) -> Option<f64> {
     let naming = camp.get("dayNaming")?;
     if !truthy(naming.get("numbered")) {
         return None;
@@ -80,56 +78,10 @@ fn numbered_from(camp: &Value) -> Option<f64> {
 pub fn check_model<'a>(
     camp: &Value,
     model: &'a Model,
-    parts: &'a JsMap<Value>,
+    parts: &JsMap<Value>,
     locked: Vec<String>,
 ) -> CheckModel<'a> {
-    let mut divisions = JsMap::new();
-    for g in model.groups.values() {
-        divisions.set(g.id.clone(), g.division.clone());
-    }
-    let not_for = not_for(model);
-    let m = model;
-    CheckModel {
-        activities: &m.acts,
-        locations: places_by_id(camp.get("locations")),
-        divisions,
-        every_activity: &m.every_activity,
-        set_time_locations: &m.set_time_location,
-        elective_places: &m.elective_places,
-        not_for,
-        is_away: Box::new(move |g, b| {
-            m.groups.get(&Value::from(g)).is_some_and(|grp| {
-                let part = parts.get(&Value::from(b)).filter(|p| truthy(Some(p)));
-                !at_camp(grp.availability.as_str(), part.and_then(Value::as_str))
-            })
-        }),
-        locked,
-        is_locked_open: Box::new(move |g, date, b| {
-            m.locks.contains(&lock_key(
-                &Value::from(date),
-                &Value::from(g),
-                &Value::from(b),
-            ))
-        }),
-        others_at: Box::new(move |kind, id, d, b| {
-            let map = if kind == "place" {
-                &m.other_place
-            } else {
-                &m.other_activity
-            };
-            map.get(&Value::from(format!("{id}|{d}|{b}")))
-                .copied()
-                .unwrap_or(0.0)
-        }),
-        other_names_at: Box::new(move |loc, d, b| {
-            m.other_place_names
-                .get(&Value::from(format!("{loc}|{d}|{b}")))
-                .map(|names| names.iter().map(|n| text(Some(n))).collect())
-                .unwrap_or_default()
-        }),
-        first_day: m.first_day.clone(),
-        numbered_from: numbered_from(camp),
-    }
+    CheckModel::new(camp, model, parts, locked, numbered_from(camp))
 }
 
 /// GEN-9.3: why a cell is Open, in camp words (`engine.js` openCells' reason): the named group
