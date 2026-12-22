@@ -101,11 +101,53 @@ public with sharing class LearnedAnswers {
     if (row == null) {
       return null;
     }
-    if (!LearnedChoices.allows(row.QuestionKey__c, answer)) {
+    // No season open on the screen: it has no setup, so no name is the camp's (MEMO-4.4).
+    return replace(row, answer, LearnedChoices.PairNames.NEITHER);
+  }
+
+  /**
+   * The same, for the season the screen has open: its names tell a pair of similar names with one
+   * the camp's (MEMO-4.4, LearnedChoices). The camp is the season's own, so another camp's
+   * season is refused.
+   */
+  public static Id changeIn(Id seasonId, Id answerId, String answer) {
+    List<Season__c> seasons = [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH USER_MODE
+      LIMIT 1
+    ];
+    if (seasons.isEmpty()) {
+      throw new SchedulingException(CANNOT);
+    }
+    Id campId = seasons[0].Camp__c;
+    ImportAnswer__c row = rowOf(campId, answerId);
+    if (row == null) {
+      return null;
+    }
+    return replace(
+      row,
+      answer,
+      LearnedChoices.namesOf(row.QuestionKey__c, seasonId)
+    );
+  }
+
+  private static Id replace(
+    ImportAnswer__c row,
+    String answer,
+    LearnedChoices.PairNames names
+  ) {
+    Set<String> choices = LearnedChoices.allowed(
+      row.QuestionKey__c,
+      row.Answer__c,
+      names
+    );
+    if (choices == null || !choices.contains(answer)) {
       throw new SchedulingException(CANNOT);
     }
     ImportAnswer__c replaced = new ImportAnswer__c(
-      Camp__c = campId,
+      Camp__c = row.Camp__c,
       Key__c = row.Key__c,
       QuestionKey__c = row.QuestionKey__c,
       Answer__c = answer,

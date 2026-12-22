@@ -2,6 +2,7 @@ import { LightningElement, api, wire } from "lwc";
 import getLearned from "@salesforce/apex/LearnedController.getLearned";
 import getLearnedHistory from "@salesforce/apex/LearnedController.getLearnedHistory";
 import changeLearned from "@salesforce/apex/LearnedController.changeLearned";
+import changeLearnedIn from "@salesforce/apex/LearnedController.changeLearnedIn";
 import forgetLearned from "@salesforce/apex/LearnedController.forgetLearned";
 import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
@@ -56,6 +57,8 @@ export default class Learned extends LightningElement {
   @api terms;
   // The open season's setup (the page's own), for names as the camp writes them now.
   @api setup;
+  // The season whose setup that is: the names a similar pair is checked against on the server.
+  @api seasonId;
 
   status = "loading";
   loadError = "";
@@ -388,9 +391,20 @@ export default class Learned extends LightningElement {
       return;
     }
     const answer = this.stateOf(line.key).choice;
-    this.write(line, "change", () =>
-      changeLearned({ campId: this.campId, answerId: line.answerId, answer })
-    ).then((newId) => {
+    this.write(line, "change", () => {
+      if (this.seasonId) {
+        return changeLearnedIn({
+          seasonId: this.seasonId,
+          answerId: line.answerId,
+          answer
+        });
+      }
+      return changeLearned({
+        campId: this.campId,
+        answerId: line.answerId,
+        answer
+      });
+    }).then((newId) => {
       if (newId) {
         this.setState(line.key, {});
         this.undos = {

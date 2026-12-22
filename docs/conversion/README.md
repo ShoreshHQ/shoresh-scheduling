@@ -9,6 +9,7 @@ the wiki page "one core, a part for each place" (`projects/`, core-and-parts pla
 - `register.md`: what can be made simpler, each with an owner step
 - `unwritten-rules.md`: behaviour not yet written as a protocol rule
 - `GLOSSARY.md`: Shoresh's words, and where code and screen words differ
+- `convention.md`: Greg's convention for the Rust conversion (2026-12-21); every brief and review follows it
 - `core-shape.md`: the core's one shape (records, refusals, camp words), followed from step 3 on
 - The Rust core itself: `core/` (`core/README.md`), from step 3 on
 

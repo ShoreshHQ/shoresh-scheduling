@@ -5011,6 +5011,15 @@ describe("c-camp-setup", () => {
       expect(learned.campId).toBe(CAMP.Id);
     });
 
+    // MEMO-4.4: the screen's names are the open season's, so the server checks against the same.
+    it("gives what Shoresh has learned the season it has open", async () => {
+      getCamps.mockResolvedValue(nsRecord([CAMP]));
+      getSeasons.mockResolvedValue(nsRecord([SEASON]));
+      const element = await render();
+      await flush();
+      expect(q(element, "c-learned").seasonId).toBe(SEASON.Id);
+    });
+
     it("Settings takes the cursor on its heading, opened or chosen again (Connect your AI comes first)", async () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([]));
