@@ -40,7 +40,8 @@ the case files).
 By a checker written apart from both engines (`force-app/.../engine/__tests__/data/check.js`):
 no hard rule broken unless a flag on a generated cell names it (no group or place over its limit,
 no group placed where it isn't at camp), locked, fixed and not-at-camp cells come back as they
-went in, no cell left blank without a reason; and the same request gives the same bytes when
+went in, no cell left blank without a reason (a cell left Open because the work ran out, `budget`,
+says so rather than claiming nothing fits, so the checker's "listed as impossible" doesn't apply to it); and the same request gives the same bytes when
 asked again (every third seed, on the same instance and on a fresh one in turn).
 
 ## Running it

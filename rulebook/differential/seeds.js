@@ -85,8 +85,19 @@ export function runSeeds(n) {
           if (answer.floor && answer.floor.used !== "none") {
             floors++;
           }
+          // A cell left Open because the build's work ran out (why "budget") says so; it doesn't
+          // claim nothing fits there (rulebook/README.md, "A week case"). The checker, written
+          // for small camps that never run out, reads every Open cell as that claim.
+          const outOfWork = new Set(
+            answer.openCells
+              .filter((c) => c.why === "budget")
+              .map((c) => `${c.date}|${c.groupId}|${c.blockId}`)
+          );
           for (const p of problems(spec, input, answer)) {
-            broken.push(`seed ${seed} (${kind}): ${p}`);
+            const m = /^listed as impossible but isn't: (.*)$/.exec(p);
+            if (!(m && outOfWork.has(m[1]))) {
+              broken.push(`seed ${seed} (${kind}): ${p}`);
+            }
           }
           // Same input, same output: every third seed is asked again, on this instance (nothing kept
           // from the calls before, convention point 4) or on a fresh one, in turn. Not every seed,
