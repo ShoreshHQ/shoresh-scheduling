@@ -1,0 +1,278 @@
+//! GEN-8.25 to 8.27, 8.30: whether a chain that ended is kept, and which of two is better.
+
+use super::chain::Chain;
+use crate::week_options::{Shortfall, early_sessions, shortfall};
+use crate::week_rules::lex_less;
+use crate::week_state::{Day, Group, GroupAct, Table, WeekState};
+
+/// The week as it was before a chain.
+pub(super) struct Before {
+    short: Shortfall,
+    /// Sessions short.
+    total: f64,
+    /// Cells with nothing in them.
+    empty: i64,
+    /// Each day's free cells with nothing in them.
+    open: Table<Day, usize>,
+}
+
+impl Before {
+    pub fn new(st: &WeekState) -> Self {
+        let groups: Vec<Group> = st.board.grid_groups().collect();
+        let short = shortfall(st, &groups);
+        let days = st.board.week_days();
+        Self {
+            total: total(short.iter()),
+            short,
+            empty: st.empty_cells,
+            open: Table::new(days.map(|d| open_on(st, d)).collect(), 0),
+        }
+    }
+}
+
+/// What two chains are compared by, entry by entry: the lower first.
+pub(super) type Rank = [f64; 6];
+
+impl Chain<'_> {
+    /// Keeps the chain as it stands if it may be kept and none so far is better.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn weigh(&mut self) {
+        let opened = self.st.empty_cells - self.before.empty;
+        // GEN-8.26: the week has no more Open cells, nor has any day.
+        if !self.last_resort && opened > 0 {
+            return;
+        }
+        let now = self.short_now();
+        let left = self.sessions_short(&now);
+        // GEN-8.25: fewer sessions are short, and no group is newly or further short. GEN-8.30:
+        // each cell the last resort leaves Open saves at least one.
+        if left >= self.before.total || opened as f64 > self.before.total - left {
+            return;
+        }
+        if now
+            .iter()
+            .any(|&(k, missing)| missing > self.before.short.of(k))
+        {
+            return;
+        }
+        if !self.last_resort && self.a_day_has_more_open() {
+            return;
+        }
+        let rank = self.rank(left);
+        if self
+            .best
+            .as_ref()
+            .is_none_or(|(best, _)| lex_less(&rank, best))
+        {
+            self.best = Some((rank, self.steps.clone()));
+        }
+    }
+
+    /// GEN-8.27: fewest sessions short, then fewest Open cells (the last resort the other way
+    /// round, GEN-8.30); then fewest sessions over a weekly max, most early-week goals met, fewest
+    /// back-to-back days, fewest moves.
+    #[allow(clippy::cast_precision_loss)]
+    fn rank(&self, short: f64) -> Rank {
+        let open = self.st.empty_cells as f64;
+        let (first, second) = if self.last_resort {
+            (open, short)
+        } else {
+            (short, open)
+        };
+        let (st, groups) = (&*self.st, &self.groups);
+        [
+            first,
+            second,
+            over_max(st, groups),
+            -early_met(st, groups),
+            back_to_back(st, groups),
+            self.steps.len() as f64,
+        ]
+    }
+
+    /// The pairs of the chain's groups and an activity short now, with the sessions each is short,
+    /// in the order [`shortfall`] gives them: two activities of one id are one pair, the last's.
+    fn short_now(&self) -> Vec<(GroupAct, f64)> {
+        let (st, board) = (&*self.st, self.board);
+        let mut short: Vec<(GroupAct, f64)> = Vec::new();
+        for &g in &self.groups {
+            for &a in board.eligible(g) {
+                let missing = board.act(a).min - st.sessions(g, a);
+                if missing > 0.0 {
+                    let pair = board.group_act(g, a);
+                    match short.iter_mut().find(|(k, _)| *k == pair) {
+                        Some((_, n)) => *n = missing,
+                        None => short.push((pair, missing)),
+                    }
+                }
+            }
+        }
+        short
+    }
+
+    /// Sessions short in the week now: as before it, but for the chain's groups.
+    fn sessions_short(&self, now: &[(GroupAct, f64)]) -> f64 {
+        let mut left = self.before.total;
+        for &g in &self.groups {
+            for (k, missing) in self.before.short.iter() {
+                if self.board.is_of_group(k, g) {
+                    left -= missing;
+                }
+            }
+        }
+        left + total(now.iter().copied())
+    }
+
+    fn a_day_has_more_open(&self) -> bool {
+        let changed = |d: Day| {
+            let mut steps = self.steps.iter();
+            steps.any(|s| self.board.day_of(s.placement().period) == d)
+        };
+        let mut days = self.board.week_days();
+        days.any(|d| changed(d) && open_on(self.st, d) > *self.before.open.get(d))
+    }
+}
+
+fn total(short: impl Iterator<Item = (GroupAct, f64)>) -> f64 {
+    short.fold(0.0, |n, (_, missing)| n + missing)
+}
+
+/// The day's free cells nothing is in.
+fn open_on(st: &WeekState, d: Day) -> usize {
+    let free = st.search.free_by_day.get(d).iter();
+    free.filter(|s| !st.assigned.has(s.cell)).count()
+}
+
+/// Sessions over a weekly max, for these groups.
+fn over_max(st: &WeekState, groups: &[Group]) -> f64 {
+    let mut over = 0.0;
+    for &g in groups {
+        for a in st.board.acts() {
+            if let Some(most) = st.board.act(a).max {
+                over += (st.sessions(g, a) - most).max(0.0);
+            }
+        }
+    }
+    over
+}
+
+/// How many of these groups' early-week goals are met as the week stands.
+fn early_met(st: &WeekState, groups: &[Group]) -> f64 {
+    let mut met = 0.0;
+    for &g in groups {
+        for a in st.board.acts() {
+            if let Some((goal, _)) = st.board.act(a).early
+                && early_sessions(st, a, g).is_some_and(|(had, _)| f64::from(had) >= goal)
+            {
+                met += 1.0;
+            }
+        }
+    }
+    met
+}
+
+/// Same-activity sessions on back-to-back days, for these groups.
+fn back_to_back(st: &WeekState, groups: &[Group]) -> f64 {
+    let mut n = 0.0;
+    for &g in groups {
+        for a in st.board.acts() {
+            let next_days = st.board.week_days().skip(1);
+            for (d, next) in st.board.week_days().zip(next_days) {
+                if st.on_day(g, d, a) && st.on_day(g, next, a) {
+                    n += 1.0;
+                }
+            }
+        }
+    }
+    n
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use serde_json::{Value, json};
+
+    use super::super::tests::{put, week};
+    use super::super::{PAIR_WORK, best_chain, put_in};
+    use crate::week_search::SearchMove;
+    use crate::week_state::{Act, WeekState};
+
+    /// The best chain giving g one more Swim: its work, and each cell it changed (key, from, to).
+    fn swim_chain(st: &mut WeekState, trade: bool) -> (i64, Option<Vec<[String; 3]>>) {
+        let (g, swim) = (st.group_id("g"), st.act_id("swim"));
+        let board = Rc::clone(&st.board);
+        let (work, steps) = best_chain(st, &board, (g, swim), PAIR_WORK, trade);
+        let held = |a: Option<Act>| a.map_or("Open", |a| board.act_text(a)).to_owned();
+        let change = |m: SearchMove| [board.cell_text(m.cell), held(m.from), held(m.to)];
+        let moves = steps.map(|steps| put_in(st, &board, &steps));
+        (work, moves.map(|ms| ms.into_iter().map(change).collect()))
+    }
+
+    /// GEN-8.26: outside the last resort a chain never leaves a day with more Open cells, even
+    /// when the week as a whole has fewer. Moving two-block Arts from Monday to Tuesday for a
+    /// second Swim on Monday would leave Monday's second cell Open; Swim goes in on Tuesday.
+    #[test]
+    fn gen_8_26_no_day_ends_with_more_open() {
+        let acts = json!([
+            { "id": "swim", "name": "Swim", "timesPerWeekMin": 2 },
+            { "id": "arts", "name": "Arts", "length": 2, "timesPerWeekMin": 1 }
+        ]);
+        let mut st = week(3, &["g"], &acts, &json!([]));
+        put(&mut st, "arts", "g", 0, "b0");
+        put(&mut st, "swim", "g", 2, "b0");
+        let (_, moves) = swim_chain(&mut st, false);
+        assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
+    }
+
+    /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
+    fn lake_week(days: usize, extra: &Value) -> WeekState {
+        let mut acts = vec![
+            json!({ "id": "swim", "name": "Swim", "location": "lake", "timesPerWeekMin": 1 }),
+            json!({ "id": "canoe", "name": "Canoe", "location": "lake", "length": 2 }),
+        ];
+        acts.extend(extra.as_array().unwrap().iter().cloned());
+        let elig = json!([
+            { "id": "e-swim", "activity": "swim", "group": "g" },
+            { "id": "e-canoe", "activity": "canoe", "group": "h" },
+            { "id": "e-arts", "activity": "arts", "group": "h" },
+            { "id": "e-crafts", "activity": "crafts", "group": "g" },
+            { "id": "e-games", "activity": "games", "group": "g" }
+        ]);
+        let mut st = week(days, &["g", "h"], &Value::Array(acts), &elig);
+        put(&mut st, "canoe", "h", 0, "b0");
+        st
+    }
+
+    /// GEN-8.30: the last resort leaves a cell Open only when each one saves a session short.
+    /// Swim for g means taking out h's two-block Canoe, and nothing else fits h then: two cells
+    /// Open to save one session, so no chain.
+    #[test]
+    fn gen_8_30_each_cell_left_open_saves_a_session() {
+        let extra = json!([
+            { "id": "crafts", "name": "Crafts" },
+            { "id": "games", "name": "Games" }
+        ]);
+        let mut st = lake_week(1, &extra);
+        put(&mut st, "crafts", "g", 0, "b0");
+        put(&mut st, "games", "g", 0, "b1");
+        let before = st.search.work_left;
+        let (work, moves) = swim_chain(&mut st, true);
+        assert!(moves.is_none());
+        // GEN-8.28: every move tried is charged to the search's budget.
+        assert!(work > 0);
+        assert_eq!(before - st.search.work_left, work);
+    }
+
+    /// GEN-8.30: the last resort leaves as few cells Open as it can before it saves the most.
+    /// Swim for g on Monday takes out h's Canoe: Arts gives h its minimum in one cell and the
+    /// other is left Open (two sessions saved, no fewer Open). Swim on Tuesday saves one and
+    /// fills a cell, so it is the one kept.
+    #[test]
+    fn gen_8_30_the_last_resort_leaves_fewest_open_first() {
+        let extra = json!([{ "id": "arts", "name": "Arts", "timesPerWeekMin": 1 }]);
+        let mut st = lake_week(2, &extra);
+        let (_, moves) = swim_chain(&mut st, true);
+        assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
+    }
+}
