@@ -7,12 +7,14 @@
 //! PR #146 it uses only activities the group is set up for and bends only the weekly max, so a
 //! cell nothing allowed fits stays Open for the search.
 
+use std::rc::Rc;
+
 use serde_json::Value;
 
-use crate::setup::Activity;
+use crate::progress::Now;
 use crate::week_options::{allowed, busy_at, tie_of};
-use crate::week_rules::{lex_less, priority_rank, rule};
-use crate::week_state::{Slot, WeekState};
+use crate::week_rules::{lex_less, priority_rank};
+use crate::week_state::{Act, Slot, WeekState};
 
 /// GEN-7.1 to 7.5, 7.8 (`weekNeverBlank.js` neverBlank): each cell of `slots` still empty gets an
 /// activity the group is set up for (7.2) that fits every limit, bending only its weekly max
@@ -20,41 +22,38 @@ use crate::week_state::{Slot, WeekState};
 /// the tie key (7.4). Nothing allowed fits: the cell stays Open (7.8). Its dots come from the
 /// checks on the finished week, like any other cell's.
 pub fn never_blank(st: &mut WeekState, slots: &[Slot]) {
-    let acts: Vec<Activity> = st.acts.clone();
+    let board = Rc::clone(&st.board);
     for u in slots {
-        if st.assigned.has(&WeekState::key_of(u)) {
+        if st.assigned.has(u.cell) {
             continue;
         }
-        st.tell(|_| crate::progress::Now::at_cell("blank", 7, u, Value::Null, Value::Null));
+        st.tell(|b| Now::at_cell(b, "blank", 7, u, Value::Null, Value::Null));
         st.pause();
-        let mut best: Option<(&Activity, [f64; 4])> = None;
-        for act in &acts {
-            // GEN-7.2: never an activity the group isn't set up for.
-            if !st.eligible(act, &u.group) {
-                continue;
-            }
+        let mut best: Option<(Act, [f64; 4])> = None;
+        // GEN-7.2: never an activity the group isn't set up for.
+        for &a in board.eligible(u.group) {
             // GEN-7.1: a limit forbids it (None); only the weekly max may bend.
-            let Some(bends) = allowed(st, act, &u.group, u.day, &u.block) else {
+            let Some(over_max) = allowed(st, a, u.group, u.period) else {
                 continue;
             };
-            let id = crate::js::text(Some(&act.id));
-            let had = f64::from(st.count(&u.g, &id));
+            let act = board.act(a);
+            let had = f64::from(st.count(u.group, a));
             // GEN-7.3: how far over its weekly max it goes (the bend's only measure). `max` is
-            // there whenever the weekly max bends (`check` notes it only then).
-            let over = if bends.contains(&rule::WEEKLY_MAX) {
+            // there whenever the weekly max bends (`check` bends it only then).
+            let over = if over_max {
                 had + 1.0 - act.max.unwrap_or(f64::NAN)
             } else {
                 0.0
             };
             // A cell with no draw ranks as `undefined` does in JavaScript: never less.
-            let tie = tie_of(st, u, act).unwrap_or(f64::NAN);
+            let tie = tie_of(st, u, a).unwrap_or(f64::NAN);
             let rank = [over, f64::from(priority_rank(act.priority)), had, tie];
             if best.as_ref().is_none_or(|(_, r)| lex_less(&rank, r)) {
-                best = Some((act, rank));
+                best = Some((a, rank));
             }
         }
-        if let Some((act, _)) = best {
-            st.place(act, &u.g, u.day, &u.block);
+        if let Some((a, _)) = best {
+            st.place(a, u.group, u.period);
         }
     }
 }
@@ -67,20 +66,17 @@ pub fn finish_open(st: &mut WeekState) {
     while round <= st.free_slots.len() {
         let freed: Vec<Slot> = st
             .busy_then
-            .values()
-            .filter(|s| !busy_at(st, &s.g, s.day, &s.block))
-            .cloned()
+            .iter()
+            .map(|(_, s)| *s)
+            .filter(|s| !busy_at(st, s.group, s.period))
             .collect();
         if freed.is_empty() {
             break;
         }
         for s in &freed {
-            let k = WeekState::key_of(s);
-            st.busy_then.delete(&k);
-            st.open_slots.push(s.clone());
-            if let Some(by_key) = st.open_slot_by_key.as_mut() {
-                by_key.set(k, ());
-            }
+            st.busy_then.delete(s.cell);
+            st.open_slots.push(*s);
+            st.to_fill.insert(s.cell);
             st.empty_cells += 1;
         }
         never_blank(st, &freed);
@@ -122,6 +118,12 @@ mod tests {
         json!([{ "id": "b0", "startTime": "09:00", "endTime": "10:00" }])
     }
 
+    /// Bunk 1 has had the activity this many times this week.
+    fn had(st: &mut WeekState, act: &str, times: u32) {
+        let k = st.board.group_act(st.group_id("g1"), st.act_id(act));
+        st.usage_count.set(k, times);
+    }
+
     /// GEN-7.8: nothing allowed fits (a max of 0 is a limit, GEN-7.3): the cell stays Open.
     #[test]
     fn gen_7_8_a_cell_nothing_fits_stays_open() {
@@ -145,10 +147,10 @@ mod tests {
             ]),
         );
         // Bunk 1 has had Arts twice (one more is 2 over) and Swim three times (1 over): Swim wins.
-        st.usage_count.set("g1|arts".into(), 2);
-        st.usage_count.set("g1|swim".into(), 3);
+        had(&mut st, "arts", 2);
+        had(&mut st, "swim", 3);
         run_never_blank(&mut st);
-        assert_eq!(st.assigned.get("g1|0|b0").map(String::as_str), Some("swim"));
+        assert_eq!(st.held("g1", 0, "b0"), Some("swim"));
         // With the overage equal, high priority wins over fewer had.
         let mut st = ready(
             &one_block(),
@@ -157,10 +159,10 @@ mod tests {
                 { "id": "swim", "name": "Swim", "timesPerWeekMax": 1 }
             ]),
         );
-        st.usage_count.set("g1|arts".into(), 3);
-        st.usage_count.set("g1|swim".into(), 1);
+        had(&mut st, "arts", 3);
+        had(&mut st, "swim", 1);
         run_never_blank(&mut st);
-        assert_eq!(st.assigned.get("g1|0|b0").map(String::as_str), Some("arts"));
+        assert_eq!(st.held("g1", 0, "b0"), Some("arts"));
     }
 
     /// GEN-7.6: a cell left out for an overlapping one that stayed Open joins the cells to fill
@@ -176,15 +178,15 @@ mod tests {
             &json!([{ "id": "swim", "name": "Swim" }]),
         );
         assert_eq!((st.open_slots.len(), st.busy_then.len()), (1, 1));
-        let left_out = st.busy_then.keys().next().cloned().unwrap();
+        let left_out = st.busy_then.keys().next().unwrap();
         // The cell chosen stays Open (nothing placed): the one left out is free.
         let empty = st.empty_cells;
         finish_open(&mut st);
         assert!(st.busy_then.is_empty());
         assert_eq!(st.open_slots.len(), 2);
-        assert_eq!(WeekState::key_of(&st.open_slots[1]), left_out);
-        assert!(st.open_slot_by_key.as_ref().unwrap().has(&left_out));
-        assert_eq!(st.assigned.get(&left_out).map(String::as_str), Some("swim"));
+        assert_eq!(st.open_slots[1].cell, left_out);
+        assert!(st.to_fill.has(left_out));
+        assert_eq!(st.assigned.get(left_out), Some(&st.act_id("swim")));
         assert_eq!(st.empty_cells, empty);
         let before = st.rule_checks;
         finish_open(&mut st);

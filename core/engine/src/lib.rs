@@ -65,6 +65,8 @@ pub mod week_floor;
 pub mod week_never_blank;
 pub mod week_options;
 pub mod week_place;
+#[cfg(test)]
+mod week_reference;
 pub mod week_repair;
 pub mod week_rules;
 pub mod week_search;

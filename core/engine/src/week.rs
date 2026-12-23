@@ -11,6 +11,7 @@ use crate::js::{num, text};
 use crate::read::{Model, Stop, read_setup, split_replaced};
 use crate::steps::{RUN_WORK, Run, floor};
 use crate::terms::{Terms, article};
+use crate::week_state::Day;
 use crate::why::{flag_cells, open_reason};
 use crate::words::{blank_setup_note, floor_note};
 
@@ -27,16 +28,6 @@ fn stop_words(says: Stop, t: &Terms) -> String {
         "noDays" => format!("This {} has no days to build.", t.s_in("Week")),
         _ => "That option can't be built.".into(),
     }
-}
-
-/// A cell key's group, day and block, as `weekState.js` splitKey reads it: the first three parts
-/// between "|", the day as a number.
-fn split_key(k: &str) -> (String, Option<usize>, String) {
-    let mut it = k.split('|');
-    let g = it.next().unwrap_or_default().to_owned();
-    let d = it.next().and_then(|d| d.parse::<usize>().ok());
-    let b = it.next().unwrap_or_default().to_owned();
-    (g, d, b)
 }
 
 /// The date of day d, as JavaScript reads `days[d].date` (a day that isn't there: undefined,
@@ -102,24 +93,24 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
     }
 
     let st = &chosen.state;
+    let board = &st.board;
+    let date = |d: Option<Day>| date_of(&model, d.map(|d| board.day_number(d)));
     let open_cells: Vec<Value> = st
         .search
         .open_cells
         .iter()
         .map(|c| {
-            let (g, d, b) = split_key(&c.key);
-            let named = c
-                .cost
-                .as_ref()
-                .map_or_else(|| Value::from(g.clone()), |cost| cost.group_id.clone());
+            let cut = board.cut(c.cell);
+            let group = Value::from(board.group_text(cut.group));
+            let named = c.cost.as_ref().map_or(&group, |cost| &cost.group_id);
             let activity = c.cost.as_ref().map(|cost| &cost.activity_id);
             let mut cell = Map::new();
-            cell.insert("date".into(), date_of(&model, d));
-            cell.insert("groupId".into(), Value::from(g));
-            cell.insert("blockId".into(), Value::from(b));
+            cell.insert("date".into(), date(cut.day));
+            cell.insert("groupId".into(), group.clone());
+            cell.insert("blockId".into(), Value::from(board.block(cut.period)));
             cell.insert(
                 "reason".into(),
-                Value::from(open_reason(&model, t, c.why, &named, activity)),
+                Value::from(open_reason(&model, t, c.why, named, activity)),
             );
             cell.insert("why".into(), Value::from(c.why));
             if let Some(cost) = &c.cost {
@@ -140,17 +131,19 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
             let to_fill: Vec<Value> = m
                 .to_fill
                 .iter()
-                .map(|k| {
-                    let (g, d, b) = split_key(k);
-                    json!({ "date": date_of(&model, d), "groupId": g, "blockId": b })
+                .map(|&k| {
+                    let cut = board.cut(k);
+                    json!({ "date": date(cut.day), "groupId": board.group_text(cut.group),
+                            "blockId": board.block(cut.period) })
                 })
                 .collect();
+            let cut = board.cut(m.cell);
             json!({
-                "date": date_of(&model, Some(m.day_index)),
-                "groupId": m.group_id,
-                "blockId": m.block_id,
-                "from": m.from,
-                "to": m.to,
+                "date": date(Some(board.day_of(cut.period))),
+                "groupId": board.group_text(cut.group),
+                "blockId": board.block(cut.period),
+                "from": board.text_of(m.from),
+                "to": board.text_of(m.to),
                 "why": m.why,
                 "toFill": to_fill,
             })

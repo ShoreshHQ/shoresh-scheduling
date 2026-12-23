@@ -19,16 +19,15 @@
 //! (GEN-8.8), counted exactly as JavaScript counts them (post-decrement, `||` short-circuit), so
 //! the same camp stops at the same place on every machine.
 
-use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use serde_json::Value;
 
-use crate::js::{Ledger, compare_by, text};
+use crate::js::compare_by;
 use crate::progress::Now;
-use crate::setup::Activity;
 use crate::week_options::{blocked_by, can_place};
 use crate::week_rules::{priority_rank, rule};
-use crate::week_state::{Slot, WeekState, block_text, cell_key};
+use crate::week_state::{Act, Board, Cell, Group, IdSet, Ledger, Period, Slot, Table, WeekState};
 
 /// GEN-8.1: repair 1's depth and lifts per cell (the desktop's limits).
 const REPAIR_DEPTH: i64 = 3;
@@ -40,25 +39,24 @@ const MIN_REPAIR_BUDGET: i64 = 1500;
 /// GEN-8.6: repair 3's depth.
 const FILL_REPAIR_DEPTH: i64 = 4;
 
-/// One move a chain made, to undo: the activity (index into the acts), the cell, and whether it
-/// was placed (else lifted).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One move a chain made, to undo: the activity, where it starts, and whether it was placed (else
+/// lifted).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Move {
-    act: usize,
-    g: String,
-    d: usize,
-    b: String,
+    act: Act,
+    group: Group,
+    period: Period,
     placed: bool,
 }
 
 /// A cell a kept minimum-repair chain left Open in another group's row (GEN-8.31): the group
 /// that gained, its activity, and how many it had then.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Trade {
     /// The group that gained.
-    pub group_id: Value,
+    pub group: Group,
     /// The activity it gained.
-    pub activity_id: Value,
+    pub act: Act,
     /// The group's count of it then.
     pub count: f64,
 }
@@ -77,12 +75,12 @@ pub struct Repairs {
     /// Repairs 2 and 3's journal: a chain that doesn't end whole is rolled back.
     journal: Vec<Move>,
     /// Cells the chain being tried left Open for never-blank, with the journal's length then.
-    left: Vec<(String, usize)>,
+    left: Vec<(Cell, usize)>,
     /// Cells a kept chain left Open in another group's row (GEN-8.31).
-    pub trade: Ledger<Trade>,
+    pub trade: Ledger<Cell, Trade>,
     /// The move repair 3 made last (`lastMove`): the activity, the cell it left, and what kept it
     /// out. Only for the screen; never read by the build.
-    last_move: Option<(usize, Slot, Option<&'static str>)>,
+    last_move: Option<(Act, Slot, Option<&'static str>)>,
 }
 
 /// Step 3's part (`week.js` startRepairs): the budgets, once the grid is read; they scale with
@@ -97,55 +95,34 @@ pub fn start_repairs(st: &mut WeekState) {
     };
 }
 
-/// What every repair reads: the activities as built and each cell to fill by key.
+/// What every repair reads: the board, and each cell to fill by its cell.
 struct Ctx {
-    acts: Vec<Activity>,
-    slot_at: HashMap<String, usize>,
+    board: Rc<Board>,
+    slot_at: Table<Cell, Option<Slot>>,
 }
 
 impl Ctx {
     fn new(st: &WeekState) -> Self {
         Self {
-            acts: st.acts.clone(),
-            slot_at: st
-                .open_slots
-                .iter()
-                .enumerate()
-                .map(|(i, s)| (WeekState::key_of(s), i))
-                .collect(),
+            board: Rc::clone(&st.board),
+            slot_at: st.board.by_cell(&st.open_slots),
         }
     }
 
-    fn act(&self, ai: usize) -> Option<&Activity> {
-        self.acts.get(ai)
-    }
-
-    /// `openSlotByKey.get(k)`.
-    fn slot(&self, st: &WeekState, k: &str) -> Option<Slot> {
-        self.slot_at
-            .get(k)
-            .and_then(|i| st.open_slots.get(*i))
-            .cloned()
-    }
-
-    /// `actById.get(st.assigned.get(k))`: the activity in a cell.
-    fn act_at(&self, st: &WeekState, k: &str) -> Option<usize> {
-        st.assigned.get(k).and_then(|id| st.act_by_id(id))
+    /// Whether it is a cell to fill (`openSlotByKey.has(k)`).
+    fn is_slot(&self, k: Cell) -> bool {
+        self.slot_at.get(k).is_some()
     }
 }
 
 /// `getCount`, as a number.
-fn count(st: &WeekState, g: &str, act: &Activity) -> f64 {
-    f64::from(st.count(g, &text(Some(&act.id))))
-}
-
-fn id_of(act: &Activity) -> String {
-    text(Some(&act.id))
+fn count(st: &WeekState, g: Group, a: Act) -> f64 {
+    f64::from(st.count(g, a))
 }
 
 /// Whether the cell holds this activity (`st.assigned.get(k) === act.id`).
-fn holds(st: &WeekState, k: &str, act: &Activity) -> bool {
-    st.assigned.get(k).is_some_and(|a| *a == id_of(act))
+fn holds(st: &WeekState, k: Cell, a: Act) -> bool {
+    st.assigned.get(k) == Some(&st.board.named_act(a))
 }
 
 /// GEN-8.8: `st.minRepairBudget-- <= 0 || st.repairWorkLeft-- <= 0`, each spent as it is read.
@@ -163,100 +140,71 @@ fn spent(st: &mut WeekState) -> bool {
 
 /// The activities that fit a cell cleanly, high priority first, then the one the group has had
 /// least (`fits`): each set up for the group is checked, in settings order.
-fn fits(st: &mut WeekState, cx: &Ctx, s: &Slot) -> Vec<usize> {
-    let mut out: Vec<usize> = Vec::new();
-    for ai in &s.eligible {
-        if let Some(a) = cx.act(*ai)
-            && can_place(st, a, &s.group, s.day, &s.block)
-        {
-            out.push(*ai);
+fn fits(st: &mut WeekState, cx: &Ctx, s: &Slot) -> Vec<Act> {
+    let mut out: Vec<Act> = Vec::new();
+    for &a in cx.board.eligible(s.group) {
+        if can_place(st, a, s.group, s.period) {
+            out.push(a);
         }
     }
-    sort_by_rank(st, cx, &s.g, &mut out);
+    sort_by_rank(st, s.group, &mut out);
     out
 }
 
 /// High priority first, then the one the group has had least (a stable sort, as JavaScript's).
-fn sort_by_rank(st: &WeekState, cx: &Ctx, g: &str, list: &mut [usize]) {
-    let rank = |ai: usize| {
-        cx.act(ai)
-            .map_or(f64::NAN, |a| f64::from(priority_rank(a.priority)))
-    };
-    let had = |ai: usize| cx.act(ai).map_or(f64::NAN, |a| count(st, g, a));
-    list.sort_by(|&x, &y| compare_by(&[rank(x) - rank(y), had(x) - had(y)]));
-}
-
-fn place(st: &mut WeekState, cx: &Ctx, ai: usize, g: &str, d: usize, b: &str) {
-    if let Some(a) = cx.act(ai) {
-        st.place(a, g, d, b);
-    }
-}
-
-fn unplace(st: &mut WeekState, cx: &Ctx, ai: usize, g: &str, d: usize, b: &str) {
-    if let Some(a) = cx.act(ai) {
-        st.unplace(a, g, d, b);
-    }
+fn sort_by_rank(st: &WeekState, g: Group, list: &mut [Act]) {
+    let rank = |a: Act| f64::from(priority_rank(st.board.act(a).priority));
+    list.sort_by(|&x, &y| compare_by(&[rank(x) - rank(y), count(st, g, x) - count(st, g, y)]));
 }
 
 /// GEN-8.1, repair 1 (`tryFill`): fill a stranded cell directly, or lift one placement in its
 /// way (same group, or same period), fill the cell and refill the lifted cell, up to `depth`
 /// deep. Every step that doesn't end filled is undone; nothing is lifted to its weekly minimum
 /// or below (GEN-8.2).
-fn try_fill(
-    st: &mut WeekState,
-    cx: &Ctx,
-    u: &Slot,
-    depth: i64,
-    held: &mut HashSet<String>,
-) -> bool {
-    let uk = WeekState::key_of(u);
-    if st.assigned.has(&uk) {
+fn try_fill(st: &mut WeekState, cx: &Ctx, u: &Slot, depth: i64, held: &mut IdSet<Cell>) -> bool {
+    if st.assigned.has(u.cell) {
         return true;
     }
-    if let Some(direct) = fits(st, cx, u).first() {
-        place(st, cx, *direct, &u.g, u.day, &u.block);
+    if let Some(&direct) = fits(st, cx, u).first() {
+        st.place(direct, u.group, u.period);
         return true;
     }
     if depth == 0 {
         return false;
     }
-    held.insert(uk.clone());
+    held.insert(u.cell);
     for i in 0..st.open_slots.len() {
         if st.repairs.lift_budget <= 0 {
             break;
         }
-        let Some(s) = st.open_slots.get(i).cloned() else {
+        let Some(s) = st.open_slots.get(i).copied() else {
             continue;
         };
-        let key = WeekState::key_of(&s);
-        if held.contains(&key) || st.span_tails.has(&key) {
+        if held.has(s.cell) || st.span_tails.has(s.cell) {
             continue;
         }
-        if s.group != u.group && (s.day != u.day || s.block != u.block) {
+        if s.group != u.group && s.period != u.period {
             continue;
         }
-        let Some(lifted) = cx.act_at(st, &key) else {
+        let Some(&lifted) = st.assigned.get(s.cell) else {
             continue;
         };
-        let Some(la) = cx.act(lifted) else {
-            continue;
-        };
-        if la.span != 1.0 || count(st, &s.g, la) <= la.min {
+        if cx.board.length(lifted) != 1 || count(st, s.group, lifted) <= cx.board.act(lifted).min {
             continue;
         }
         st.repairs.lift_budget -= 1;
-        unplace(st, cx, lifted, &s.g, s.day, &s.block);
+        st.unplace(lifted, s.group, s.period);
         for a in fits(st, cx, u) {
-            place(st, cx, a, &u.g, u.day, &u.block);
+            st.place(a, u.group, u.period);
             if try_fill(st, cx, &s, depth - 1, held) {
-                held.remove(&uk);
+                held.remove(u.cell);
                 return true;
             }
-            unplace(st, cx, a, &u.g, u.day, &u.block);
+            st.unplace(a, u.group, u.period);
         }
-        place(st, cx, lifted, &s.g, s.day, &s.block);
+        st.place(lifted, s.group, s.period);
     }
-    held.remove(&uk);
+    held.remove(u.cell);
     false
 }
 
@@ -270,19 +218,19 @@ pub fn repair(st: &mut WeekState) {
     while filled && sweep <= st.open_slots.len() {
         filled = false;
         for i in 0..st.open_slots.len() {
-            let Some(u) = st.open_slots.get(i).cloned() else {
+            let Some(u) = st.open_slots.get(i).copied() else {
                 continue;
             };
-            if st.assigned.has(&WeekState::key_of(&u)) {
+            if st.assigned.has(u.cell) {
                 continue;
             }
             if st.out_of_run_work() {
                 return;
             }
-            st.tell(|_| Now::at_cell("fill", 8, &u, Value::Null, Value::Null));
+            st.tell(|b| Now::at_cell(b, "fill", 8, &u, Value::Null, Value::Null));
             st.pause();
             st.repairs.lift_budget = REPAIR_LIFTS_PER_CELL;
-            if try_fill(st, &cx, &u, REPAIR_DEPTH, &mut HashSet::new()) {
+            if try_fill(st, &cx, &u, REPAIR_DEPTH, &mut IdSet::default()) {
                 filled = true;
             }
         }
@@ -290,30 +238,28 @@ pub fn repair(st: &mut WeekState) {
     }
 }
 
-fn j_place(st: &mut WeekState, cx: &Ctx, ai: usize, g: &str, d: usize, b: &str) {
-    place(st, cx, ai, g, d, b);
+fn j_place(st: &mut WeekState, act: Act, group: Group, period: Period) {
+    st.place(act, group, period);
     st.repairs.journal.push(Move {
-        act: ai,
-        g: g.to_owned(),
-        d,
-        b: b.to_owned(),
+        act,
+        group,
+        period,
         placed: true,
     });
 }
 
-fn j_unplace(st: &mut WeekState, cx: &Ctx, ai: usize, g: &str, d: usize, b: &str) {
-    unplace(st, cx, ai, g, d, b);
+fn j_unplace(st: &mut WeekState, act: Act, group: Group, period: Period) {
+    st.unplace(act, group, period);
     st.repairs.journal.push(Move {
-        act: ai,
-        g: g.to_owned(),
-        d,
-        b: b.to_owned(),
+        act,
+        group,
+        period,
         placed: false,
     });
 }
 
 /// GEN-8.7: undo the journal back to `mark`, and drop the cells left Open since.
-fn rollback(st: &mut WeekState, cx: &Ctx, mark: usize) {
+fn rollback(st: &mut WeekState, mark: usize) {
     if !st.repairs.left.is_empty() {
         st.repairs.left.retain(|(_, at)| *at <= mark);
     }
@@ -322,91 +268,76 @@ fn rollback(st: &mut WeekState, cx: &Ctx, mark: usize) {
             break;
         };
         if m.placed {
-            unplace(st, cx, m.act, &m.g, m.d, &m.b);
+            st.unplace(m.act, m.group, m.period);
         } else {
-            place(st, cx, m.act, &m.g, m.d, &m.b);
+            st.place(m.act, m.group, m.period);
         }
     }
 }
 
 /// GEN-8.7: only generated single-block placements move, never a kept cell (not a cell to fill).
-fn movable(st: &WeekState, cx: &Ctx, k: &str) -> bool {
-    st.assigned.has(k)
-        && cx.slot_at.contains_key(k)
+fn movable(st: &WeekState, cx: &Ctx, k: Cell) -> bool {
+    cx.is_slot(k)
         && !st.span_tails.has(k)
-        && cx
-            .act_at(st, k)
-            .and_then(|ai| cx.act(ai))
-            .is_some_and(|a| a.span == 1.0)
-}
-
-/// A cell key's group, day and block, read back as `splitKey` reads it.
-fn split_key(k: &str) -> Option<(String, usize, String)> {
-    let mut parts = k.split('|');
-    let (g, d, b) = (parts.next()?, parts.next()?, parts.next()?);
-    Some((g.to_owned(), d.parse().ok()?, b.to_owned()))
+        && st.assigned.get(k).is_some_and(|&a| cx.board.length(a) == 1)
 }
 
 /// The head cell of the multi-block placement covering k (k itself when it isn't a tail).
-fn span_head_key(st: &WeekState, k: &str) -> Option<String> {
+fn span_head(st: &WeekState, k: Cell) -> Option<Cell> {
     if !st.span_tails.has(k) {
-        return Some(k.to_owned());
+        return Some(k);
     }
-    let (g, d, b) = split_key(k)?;
-    let idx = st.block_idx(d, &b)?;
-    for i in (0..idx).rev() {
-        let hk = cell_key(&g, d, &block_text(st.blocks_of(d).get(i)?));
-        if st.assigned.get(&hk) != st.assigned.get(k) {
+    let board = &st.board;
+    let cut = board.cut(k);
+    let before = board
+        .periods_of(cut.day?)
+        .get(..board.index_of(cut.period)?)?;
+    for &p in before.iter().rev() {
+        let head = board.cell(cut.group, p);
+        if st.assigned.get(head) != st.assigned.get(k) {
             return None;
         }
-        if !st.span_tails.has(&hk) {
-            return Some(hk);
+        if !st.span_tails.has(head) {
+            return Some(head);
         }
     }
     None
 }
 
 /// GEN-8.3: the head of a generated multi-block placement covering k, which the span lift may move.
-fn movable_span_head(st: &WeekState, cx: &Ctx, k: &str) -> Option<String> {
+fn movable_span_head(st: &WeekState, cx: &Ctx, k: Cell) -> Option<Cell> {
     if !st.assigned.has(k) {
         return None;
     }
-    let hk = span_head_key(st, k)?;
-    if !cx.slot_at.contains_key(&hk) {
-        return None;
-    }
-    let span = cx.act_at(st, &hk).and_then(|ai| cx.act(ai))?.span;
-    (span > 1.0).then_some(hk)
+    let head = span_head(st, k)?;
+    let a = *st.assigned.get(head)?;
+    (cx.is_slot(head) && cx.board.length(a) > 1).then_some(head)
 }
 
-/// Every cell of the placement whose head is hk.
-fn span_keys(st: &WeekState, cx: &Ctx, hk: &str) -> Vec<String> {
-    let Some((g, d, b)) = split_key(hk) else {
-        return Vec::new();
-    };
-    let Some(act) = cx.act_at(st, hk).and_then(|ai| cx.act(ai)) else {
-        return Vec::new();
-    };
-    st.own_blocks(act, d, &b)
-        .iter()
-        .map(|block| cell_key(&g, d, block))
-        .collect()
+/// Every cell of the placement whose head this is.
+fn span_cells(st: &WeekState, head: Cell) -> Vec<Cell> {
+    let board = &st.board;
+    let cut = board.cut(head);
+    match st.assigned.get(head) {
+        Some(&a) if cut.day.is_some() => board
+            .covers(a, cut.period)
+            .map(|p| board.cell(cut.group, p))
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// A cell a chain empties: refilled with what fits, or (lenient, GEN-8.4) left Open for
 /// never-blank; false when neither.
-fn refill(st: &mut WeekState, cx: &Ctx, v: Option<Slot>, key: &str, lenient: bool) -> bool {
-    let fill = match &v {
-        Some(v) => fits(st, cx, v).first().copied(),
-        None => None,
-    };
-    if let (Some(fill), Some(v)) = (fill, &v) {
-        j_place(st, cx, fill, &v.g, v.day, &v.block);
+fn refill(st: &mut WeekState, cx: &Ctx, k: Cell, v: Option<Slot>, lenient: bool) -> bool {
+    let fill = v.and_then(|v| Some((*fits(st, cx, &v).first()?, v)));
+    if let Some((fill, v)) = fill {
+        j_place(st, fill, v.group, v.period);
         true
     } else if lenient {
         st.left_for_never_blank = true;
         let at = st.repairs.journal.len();
-        st.repairs.left.push((key.to_owned(), at));
+        st.repairs.left.push((k, at));
         true
     } else {
         false
@@ -453,182 +384,139 @@ struct Chain {
 fn raise(
     st: &mut WeekState,
     cx: &Ctx,
-    ai: usize,
-    group: &Value,
+    act: Act,
+    group: Group,
     depth: i64,
-    held: &HashSet<String>,
+    held: &IdSet<Cell>,
     chain: Chain,
 ) -> bool {
-    let Some(act) = cx.act(ai) else {
-        return false;
-    };
-    let g = text(Some(group));
-    let heads = st
-        .open_slots_by_group
-        .get(group)
-        .cloned()
-        .unwrap_or_default();
-    for hi in heads {
+    let min = cx.board.act(act).min;
+    for hi in st.open_slots_by_group.get(group).clone() {
         if spent(st) {
             return false;
         }
-        let Some(head) = st.open_slots.get(hi).cloned() else {
+        let Some(head) = st.open_slots.get(hi).copied() else {
             continue;
         };
-        if !head.eligible.contains(&ai) {
+        if !cx.board.is_for(act, group) {
             continue;
         }
-        let d = head.day;
-        let mut keys: Vec<String> = Vec::new();
-        if let Some(idx) = st.block_idx(d, &head.block) {
-            let mut i = 0usize;
-            #[allow(clippy::cast_precision_loss)]
-            while (i as f64) < act.span {
-                let Some(blk) = st.blocks_of(d).get(idx + i) else {
-                    break;
-                };
-                keys.push(cell_key(&g, d, &block_text(blk)));
-                i += 1;
-            }
-        }
-        #[allow(clippy::cast_precision_loss)]
-        let whole = keys.len() as f64 == act.span;
-        if !whole
-            || keys
-                .iter()
-                .any(|k| held.contains(k) || !cx.slot_at.contains_key(k))
+        let cells: Vec<Cell> = cx
+            .board
+            .covers(act, head.period)
+            .map(|p| cx.board.cell(group, p))
+            .collect();
+        if !cx.board.fits_day(act, head.period)
+            || cells.iter().any(|&k| held.has(k) || !cx.is_slot(k))
         {
             continue;
         }
-        let mut span_heads: Vec<String> = Vec::new();
+        let mut span_heads: Vec<Cell> = Vec::new();
         let mut blocked = false;
-        for k in &keys {
+        for &k in &cells {
             if !st.assigned.has(k) || movable(st, cx, k) {
                 if holds(st, k, act) {
                     blocked = true;
                 }
                 continue;
             }
-            let hk = if chain.lift_spans {
+            let span = if chain.lift_spans {
                 movable_span_head(st, cx, k)
             } else {
                 None
             };
-            let Some(hk) = hk else {
+            let Some(span) = span else {
                 blocked = true;
                 break;
             };
-            if holds(st, &hk, act) || span_keys(st, cx, &hk).iter().any(|x| held.contains(x)) {
+            if holds(st, span, act) || span_cells(st, span).iter().any(|&x| held.has(x)) {
                 blocked = true;
                 break;
             }
-            if !span_heads.contains(&hk) {
-                span_heads.push(hk);
+            if !span_heads.contains(&span) {
+                span_heads.push(span);
             }
         }
         if blocked {
             continue;
         }
         let mark = st.repairs.journal.len();
-        let mut lifted: Vec<usize> = Vec::new();
-        let mut vacated: Vec<String> = Vec::new();
-        for hk in &span_heads {
-            let Some(l) = cx.act_at(st, hk) else {
-                continue;
-            };
-            for x in span_keys(st, cx, hk) {
-                if !keys.contains(&x) {
-                    vacated.push(x);
-                }
-            }
-            if let Some(s) = cx.slot(st, hk) {
-                j_unplace(st, cx, l, &s.g, s.day, &s.block);
-            }
-            lifted.push(l);
+        let mut lifted: Vec<Act> = Vec::new();
+        let mut vacated: Vec<Cell> = Vec::new();
+        for &k in &span_heads {
+            vacated.extend(span_cells(st, k).iter().filter(|x| !cells.contains(x)));
         }
-        for k in &keys {
-            if !st.assigned.has(k) {
-                continue;
-            }
-            let Some(l) = cx.act_at(st, k) else {
+        // Whole multi-block placements first, then what is left in the cells.
+        for &k in span_heads.iter().chain(&cells) {
+            let Some(&l) = st.assigned.get(k) else {
                 continue;
             };
-            if let Some(s) = cx.slot(st, k) {
-                j_unplace(st, cx, l, &s.g, s.day, &s.block);
+            if let Some(s) = *cx.slot_at.get(k) {
+                j_unplace(st, l, s.group, s.period);
             }
             lifted.push(l);
         }
         let mut next_held = held.clone();
-        next_held.extend(keys.iter().cloned());
+        next_held.extend(cells.iter().copied());
         let mut moved: Vec<Slot> = Vec::new();
-        if blocked_by(st, act, group, d, &head.block) == Some(rule::GROUPS_AT_ONCE) && depth > 0 {
-            let peers = st
-                .open_slots_by_period
-                .get(&format!("{d}|{}", head.block))
-                .cloned()
-                .unwrap_or_default();
-            for pi in peers {
-                let Some(peer) = st.open_slots.get(pi).cloned() else {
+        if blocked_by(st, act, group, head.period) == Some(rule::GROUPS_AT_ONCE) && depth > 0 {
+            for pi in st.open_slots_by_period.get(head.period).clone() {
+                let Some(peer) = st.open_slots.get(pi).copied() else {
                     continue;
                 };
-                let pk = WeekState::key_of(&peer);
-                if peer.group == *group
-                    || !holds(st, &pk, act)
-                    || !movable(st, cx, &pk)
-                    || held.contains(&pk)
+                if peer.group == group
+                    || !holds(st, peer.cell, act)
+                    || !movable(st, cx, peer.cell)
+                    || held.has(peer.cell)
                 {
                     continue;
                 }
-                j_unplace(st, cx, ai, &peer.g, peer.day, &peer.block);
+                j_unplace(st, act, peer.group, peer.period);
                 moved.push(peer);
-                next_held.insert(pk);
-                if can_place(st, act, group, d, &head.block) {
+                next_held.insert(peer.cell);
+                if can_place(st, act, group, head.period) {
                     break;
                 }
             }
         }
-        if can_place(st, act, group, d, &head.block) {
-            j_place(st, cx, ai, &g, d, &head.block);
+        if can_place(st, act, group, head.period) {
+            j_place(st, act, group, head.period);
             let mut ok = true;
-            for l in &lifted {
-                let Some(la) = cx.act(*l) else {
-                    continue;
-                };
-                if count(st, &g, la) >= la.min {
+            for &l in &lifted {
+                if count(st, group, l) >= cx.board.act(l).min {
                     continue;
                 }
                 let deeper = Chain {
                     limit: None,
                     ..chain
                 };
-                if depth == 0 || !raise(st, cx, *l, group, depth - 1, &next_held, deeper) {
+                if depth == 0 || !raise(st, cx, l, group, depth - 1, &next_held, deeper) {
                     ok = false;
                     break;
                 }
             }
-            for x in &vacated {
+            for &x in &vacated {
                 if !ok {
                     break;
                 }
                 if st.assigned.has(x) {
                     continue;
                 }
-                let v = cx.slot(st, x);
-                ok = refill(st, cx, v, x, chain.lenient);
+                ok = refill(st, cx, x, *cx.slot_at.get(x), chain.lenient);
                 note_refill(0, ok);
             }
             for peer in &moved {
                 if !ok {
                     break;
                 }
-                if count(st, &peer.g, act) >= act.min {
+                if count(st, peer.group, act) >= min {
                     continue;
                 }
                 let deeper = Chain {
                     limit: None,
                     ..chain
                 };
-                if !raise(st, cx, ai, &peer.group, depth - 1, &next_held, deeper) {
+                if !raise(st, cx, act, peer.group, depth - 1, &next_held, deeper) {
                     ok = false;
                 }
             }
@@ -636,18 +524,17 @@ fn raise(
                 if !ok {
                     break;
                 }
-                let pk = WeekState::key_of(peer);
-                if st.assigned.has(&pk) {
+                if st.assigned.has(peer.cell) {
                     continue;
                 }
-                ok = refill(st, cx, Some(peer.clone()), &pk, chain.lenient);
+                ok = refill(st, cx, peer.cell, Some(*peer), chain.lenient);
                 note_refill(1, ok);
             }
             if ok && chain.limit.is_none_or(|limit| st.empty_cells <= limit) {
                 return true;
             }
         }
-        rollback(st, cx, mark);
+        rollback(st, mark);
     }
     false
 }
@@ -655,67 +542,47 @@ fn raise(
 /// GEN-8.6, repair 3 (`fillCell`): an empty cell every fitting activity is kept out of by one of
 /// its own sessions (already on that day, at its weekly max, or another group holds its last
 /// seat): move that session into the cell and fill the cell it left, up to `depth` steps.
-fn fill_cell(
-    st: &mut WeekState,
-    cx: &Ctx,
-    u: &Slot,
-    depth: i64,
-    held: &mut HashSet<String>,
-) -> bool {
-    let uk = WeekState::key_of(u);
-    if st.assigned.has(&uk) {
+fn fill_cell(st: &mut WeekState, cx: &Ctx, u: &Slot, depth: i64, held: &mut IdSet<Cell>) -> bool {
+    if st.assigned.has(u.cell) {
         return true;
     }
-    if let Some(direct) = fits(st, cx, u).first() {
-        j_place(st, cx, *direct, &u.g, u.day, &u.block);
+    if let Some(&direct) = fits(st, cx, u).first() {
+        j_place(st, direct, u.group, u.period);
         return true;
     }
     if depth == 0 {
         return false;
     }
-    held.insert(uk.clone());
-    let mut candidates: Vec<usize> = u
-        .eligible
-        .iter()
-        .copied()
-        .filter(|ai| cx.act(*ai).is_some_and(|a| a.span == 1.0))
-        .collect();
-    sort_by_rank(st, cx, &u.g, &mut candidates);
-    for ai in candidates {
+    held.insert(u.cell);
+    let own = cx.board.eligible(u.group).iter().copied();
+    let mut candidates: Vec<Act> = own.filter(|&a| cx.board.length(a) == 1).collect();
+    sort_by_rank(st, u.group, &mut candidates);
+    for act in candidates {
         if spent(st) {
             break;
         }
-        let Some(act) = cx.act(ai) else {
-            continue;
-        };
-        let blocker = blocked_by(st, act, &u.group, u.day, &u.block);
+        let blocker = blocked_by(st, act, u.group, u.period);
         let pool = if blocker == Some(rule::GROUPS_AT_ONCE) {
-            st.open_slots_by_period
-                .get(&format!("{}|{}", u.day, u.block))
-                .cloned()
+            st.open_slots_by_period.get(u.period).clone()
         } else {
-            st.open_slots_by_group.get(&u.group).cloned()
-        }
-        .unwrap_or_default();
+            st.open_slots_by_group.get(u.group).clone()
+        };
         let mut vacates: Vec<Slot> = Vec::new();
         for si in pool {
             let Some(s) = st.open_slots.get(si) else {
                 continue;
             };
-            let k = WeekState::key_of(s);
-            if held.contains(&k) || !holds(st, &k, act) || !movable(st, cx, &k) {
+            if held.has(s.cell) || !holds(st, s.cell, act) || !movable(st, cx, s.cell) {
                 continue;
             }
             // The group's own session elsewhere (once a day, weekly max), or another group's in
             // this very period (groups at once).
             let own = (blocker == Some(rule::ONCE_A_DAY) || blocker == Some(rule::WEEKLY_MAX))
                 && s.group == u.group;
-            let seat = blocker == Some(rule::GROUPS_AT_ONCE)
-                && s.group != u.group
-                && s.day == u.day
-                && s.block == u.block;
+            let seat =
+                blocker == Some(rule::GROUPS_AT_ONCE) && s.group != u.group && s.period == u.period;
             if own || seat {
-                vacates.push(s.clone());
+                vacates.push(*s);
             }
         }
         // The same day first (a stable sort).
@@ -725,30 +592,30 @@ fn fill_cell(
                 break;
             }
             let mark = st.repairs.journal.len();
-            j_unplace(st, cx, ai, &vacate.g, vacate.day, &vacate.block);
-            if can_place(st, act, &u.group, u.day, &u.block) {
-                j_place(st, cx, ai, &u.g, u.day, &u.block);
+            j_unplace(st, act, vacate.group, vacate.period);
+            if can_place(st, act, u.group, u.period) {
+                j_place(st, act, u.group, u.period);
                 let strict = Chain {
                     lift_spans: false,
                     lenient: false,
                     limit: None,
                 };
                 if fill_cell(st, cx, &vacate, depth - 1, held)
-                    && (count(st, &vacate.g, act) >= act.min
-                        || raise(st, cx, ai, &vacate.group, depth - 1, held, strict))
+                    && (count(st, vacate.group, act) >= cx.board.act(act).min
+                        || raise(st, cx, act, vacate.group, depth - 1, held, strict))
                 {
-                    held.remove(&uk);
+                    held.remove(u.cell);
                     // The move that filled the cell, for the screen (the outermost one is last).
                     if st.watched() {
-                        st.repairs.last_move = Some((ai, vacate, blocker));
+                        st.repairs.last_move = Some((act, vacate, blocker));
                     }
                     return true;
                 }
             }
-            rollback(st, cx, mark);
+            rollback(st, mark);
         }
     }
-    held.remove(&uk);
+    held.remove(u.cell);
     false
 }
 
@@ -758,10 +625,10 @@ pub fn fill_repair(st: &mut WeekState) {
     let cx = Ctx::new(st);
     st.repairs.work_left = st.repairs.work_per_pass;
     for i in 0..st.open_slots.len() {
-        let Some(u) = st.open_slots.get(i).cloned() else {
+        let Some(u) = st.open_slots.get(i).copied() else {
             continue;
         };
-        if st.assigned.has(&WeekState::key_of(&u)) {
+        if st.assigned.has(u.cell) {
             continue;
         }
         if st.out_of_run_work() {
@@ -769,12 +636,12 @@ pub fn fill_repair(st: &mut WeekState) {
         }
         let n = st.open_slots.len();
         st.part(i, n);
-        st.tell(|_| Now::at_cell("fill", 8, &u, Value::Null, Value::Null));
+        st.tell(|b| Now::at_cell(b, "fill", 8, &u, Value::Null, Value::Null));
         st.pause();
         st.repairs.min_budget = MIN_REPAIR_BUDGET;
         st.repairs.journal.clear();
         st.repairs.last_move = None;
-        if fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut HashSet::new()) && st.watched() {
+        if fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut IdSet::default()) && st.watched() {
             tell_move(st, &cx, &u);
         }
     }
@@ -784,16 +651,16 @@ pub fn fill_repair(st: &mut WeekState) {
 /// activity's last seat then, so that group moved to another activity in its cell (`full`); or the
 /// group's own session of it moved into u (`shift`). A cell filled directly is not told.
 fn tell_move(st: &mut WeekState, cx: &Ctx, u: &Slot) {
-    let Some((ai, vacate, blocker)) = st.repairs.last_move.clone() else {
+    let Some((act, vacate, blocker)) = st.repairs.last_move else {
         return;
     };
-    let id = cx.act(ai).map_or(Value::Null, |a| a.id.clone());
-    let now = st.assigned.get(&WeekState::key_of(&vacate)).cloned();
-    match now {
+    let id = cx.board.act(act).id.clone();
+    match st.assigned.get(vacate.cell).copied() {
         Some(to) if blocker == Some(rule::GROUPS_AT_ONCE) => {
-            st.tell(|_| Now::at_cell("full", 8, &vacate, id, Value::from(to)));
+            let to = Value::from(cx.board.act_text(to));
+            st.tell(|b| Now::at_cell(b, "full", 8, &vacate, id, to));
         }
-        _ => st.tell(|_| Now::at_cell("shift", 8, u, id, Value::Null)),
+        _ => st.tell(|b| Now::at_cell(b, "shift", 8, u, id, Value::Null)),
     }
     st.pause();
 }
@@ -801,18 +668,13 @@ fn tell_move(st: &mut WeekState, cx: &Ctx, u: &Slot) {
 /// GEN-8.31 (`keepRepairLeft`): a kept chain's cells left Open in another group's row are
 /// remembered with the group that gained and its activity, to be said as a trade if they end
 /// Open. A group's own cells keep their own reason.
-fn keep_repair_left(st: &mut WeekState, group: &Value, act: &Activity) {
+fn keep_repair_left(st: &mut WeekState, group: Group, act: Act) {
     let left = std::mem::take(&mut st.repairs.left);
-    for (key, _) in left {
+    for (cell, _) in left {
         // `splitKey(key)[0] !== groupId`: the key's group as text against the id as read.
-        let row = Value::from(key.split('|').next().unwrap_or_default());
-        if row != *group && !st.assigned.has(&key) {
-            let trade = Trade {
-                group_id: group.clone(),
-                activity_id: act.id.clone(),
-                count: count(st, &text(Some(group)), act),
-            };
-            st.repairs.trade.set(key, trade);
+        if st.board.cut(cell).group != group && !st.assigned.has(cell) {
+            let count = count(st, group, act);
+            st.repairs.trade.set(cell, Trade { group, act, count });
         }
     }
 }
@@ -823,29 +685,26 @@ fn keep_repair_left(st: &mut WeekState, group: &Value, act: &Activity) {
 /// multi-block placement, on its own work. Stops when the run's work is spent.
 pub fn min_repair(st: &mut WeekState) {
     let cx = Ctx::new(st);
-    let groups = st.model.group_ids.clone();
+    let board = Rc::clone(&cx.board);
     // Each activity and group is a part of the bar, in turn (`minRepair` pairs).
-    let pairs = (cx.acts.len() * groups.len()).max(1);
+    let pairs = (board.acts().count() * board.grid_groups().count()).max(1);
     let mut pair = 0;
-    for ai in 0..cx.acts.len() {
-        let Some(act) = cx.act(ai) else {
-            continue;
-        };
-        for group in &groups {
+    for act in board.acts() {
+        let (id, min) = (&board.act(act).id, board.act(act).min);
+        for group in board.grid_groups() {
             st.part(pair, pairs);
             pair += 1;
-            if !st.eligible(act, group) {
+            if !board.is_for(act, group) {
                 continue;
             }
-            let g = text(Some(group));
             let mut pass = 0.0;
-            while pass <= act.min && count(st, &g, act) < act.min {
+            while pass <= min && count(st, group, act) < min {
                 if st.out_of_run_work() {
                     return;
                 }
-                st.tell(|_| Now {
-                    group: group.clone(),
-                    activity: act.id.clone(),
+                st.tell(|b| Now {
+                    group: b.group_id(group).clone(),
+                    activity: id.clone(),
                     ..Now::of("short", 8)
                 });
                 st.pause();
@@ -858,7 +717,15 @@ pub fn min_repair(st: &mut WeekState) {
                     lenient,
                     limit: Some(st.empty_cells),
                 };
-                if raise(st, &cx, ai, group, MIN_REPAIR_DEPTH, &HashSet::new(), first) {
+                if raise(
+                    st,
+                    &cx,
+                    act,
+                    group,
+                    MIN_REPAIR_DEPTH,
+                    &IdSet::default(),
+                    first,
+                ) {
                     keep_repair_left(st, group, act);
                     pass += 1.0;
                     continue;
@@ -873,7 +740,15 @@ pub fn min_repair(st: &mut WeekState) {
                     lenient,
                     limit: Some(st.empty_cells),
                 };
-                let raised = raise(st, &cx, ai, group, MIN_REPAIR_DEPTH, &HashSet::new(), spans);
+                let raised = raise(
+                    st,
+                    &cx,
+                    act,
+                    group,
+                    MIN_REPAIR_DEPTH,
+                    &IdSet::default(),
+                    spans,
+                );
                 st.repairs.work_left = shared;
                 if !raised {
                     break;
@@ -986,7 +861,8 @@ mod tests {
             st.run_work_left = Some(st.rule_checks + st.looks_used);
             let (assigned, checks) = (st.assigned.clone(), st.rule_checks);
             run(&mut st);
-            assert_eq!((&st.assigned, st.rule_checks), (&assigned, checks));
+            assert!(st.assigned.iter().eq(assigned.iter()));
+            assert_eq!(st.rule_checks, checks);
 
             let mut st = short_and_empty();
             st.run_work_left = Some(st.rule_checks + st.looks_used + 1);

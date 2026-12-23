@@ -5,142 +5,127 @@
 //! the build may fill (its options are step 3's, [`crate::week_options`]).
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use serde_json::Value;
 
 use crate::at_camp::at_camp;
-use crate::js::{JsMap, Ledger, text};
+use crate::js::text;
 use crate::kept::{Run, keeps, lock_key, runs_of};
 use crate::week_options::fillable;
-use crate::week_state::{Slot, WeekState, block_text, cell_key};
+use crate::week_state::{Day, Group, Kept, Slot, Table, WeekState};
 
 /// GEN-2.1, 2.2, 2.9, 2.10: a kept run goes into the ledgers. An activity counts toward weekly
 /// totals, once a day and its place; a fixed or recurring activity takes up its place; an
 /// elective set takes up each of its offerings' places (one group per division taking it); an
 /// activity off this week takes up its place and counts toward nothing else.
-fn keep_run(st: &mut WeekState, d: usize, group: &Value, run: &Run) {
-    let g = text(Some(group));
+fn keep_run(st: &mut WeekState, d: Day, g: Group, run: &Run) {
+    let board = Rc::clone(&st.board);
     let kind = text(run.item.get("kind"));
     let id = run.item.get("id").cloned().unwrap_or(Value::Null);
     let id_text = text(run.item.get("id"));
     let act = if kind == "A" {
-        st.act_by_id(&id_text)
+        board.act_called(&id_text)
     } else {
         None
     };
-    let blocks: Vec<String> = st
-        .blocks_of(d)
-        .iter()
-        .skip(run.first)
-        .take(run.length)
-        .map(block_text)
-        .collect();
-    for (i, b) in blocks.iter().enumerate() {
-        let k = cell_key(&g, d, b);
-        st.kept_keys.set(k.clone(), ());
-        st.kept_cells.set(k.clone(), (run.item.clone(), i == 0));
-        if kind == "F" || kind == "R" {
-            if let Some(loc) = st.model.set_time_location.get(&id).cloned() {
-                st.occupy(&loc, &g, d, b, None);
-            }
-        } else if kind == "E" {
-            let places = st
-                .model
-                .elective_places
-                .get(&id)
-                .cloned()
-                .unwrap_or_default();
-            for place in &places {
-                st.occupy_elective(&id_text, place, &g, d, b);
-            }
-        } else if let Some(a) = act.and_then(|a| st.acts.get(a)).cloned() {
-            st.assigned.set(k.clone(), text(Some(&a.id)));
+    // Where something the build doesn't place is, by its own record.
+    let place = match kind.as_str() {
+        "F" | "R" => st.model.set_time_location.get(&id),
+        "A" if act.is_none() => st.model.every_activity.get(&id),
+        _ => None,
+    }
+    .and_then(|l| board.place_with_id(l));
+    let offered = if kind == "E" {
+        st.model.elective_places.get(&id).cloned()
+    } else {
+        None
+    }
+    .unwrap_or_default();
+    let periods = board.periods_of(d).iter().skip(run.first).take(run.length);
+    for (i, &p) in periods.enumerate() {
+        let k = board.cell(g, p);
+        st.kept_keys.set(k, ());
+        let kept = Kept {
+            item: run.item.clone(),
+            head: i == 0,
+        };
+        st.kept_cells.set(k, kept);
+        for place in &offered {
+            st.occupy_elective(&id_text, place, g, p);
+        }
+        if let Some(a) = act {
+            st.assigned.set(k, a);
             if i > 0 {
                 st.span_tails.set(k, ());
             }
-            st.occupy(&a.location_id, &g, d, b, Some(&a));
-            st.join_activity(&a, &g, d, b);
-        } else if kind == "A"
-            && let Some(loc) = st.model.every_activity.get(&id).cloned()
-        {
-            st.occupy(&loc, &g, d, b, None);
+            st.join_activity(a, g, p);
+        }
+        if let Some(l) = act.map_or(place, |a| board.place_of(a)) {
+            st.occupy(l, g, p, act);
         }
     }
-    if let Some(a) = act.and_then(|a| st.acts.get(a)) {
-        let a = text(Some(&a.id));
-        WeekState::bump(&mut st.usage_count, &format!("{g}|{a}"), 1);
-        WeekState::bump(&mut st.daily_usage, &format!("{g}|{d}|{a}"), 1);
+    if let Some(a) = act {
+        st.count_session(a, g, d);
     }
 }
 
 /// One group's row of one day: what it keeps goes into the ledgers, the rest is sorted into
 /// locked Open (GEN-2.5, 2.7), away (GEN-2.6) and the cells to fill (GEN-3.10 picks among
 /// overlapping ones).
-fn read_row(st: &mut WeekState, d: usize, group: &Value) {
-    let Some(day) = st.days().get(d) else {
+fn read_row(st: &mut WeekState, d: Day, g: Group) {
+    let board = Rc::clone(&st.board);
+    let id = board.group_id(g);
+    let Some(day) = st.model.days.get(board.day_number(d)) else {
         return;
     };
-    let row = day.cells.get(group).cloned().unwrap_or_default();
-    let date = day.date.clone();
-    let runs: Vec<Run> = runs_of(&row)
+    let Some(row) = day.cells.get(id) else {
+        return;
+    };
+    let cells = row.len();
+    let runs: Vec<Run> = runs_of(row)
         .into_iter()
-        .filter(|run| keeps(&st.model, day, group, run))
+        .filter(|run| keeps(&st.model, day, id, run))
         .collect();
-    let mut covered = BTreeSet::new();
-    for run in &runs {
-        keep_run(st, d, group, run);
-        covered.extend(run.first..run.first + run.length);
-    }
-    let g = text(Some(group));
-    let availability = st
-        .model
-        .groups
-        .get(group)
-        .map(|grp| grp.availability.clone());
-    let blocks = st.blocks_of(d).to_vec();
+    let covered: BTreeSet<usize> = runs
+        .iter()
+        .flat_map(|run| run.first..run.first + run.length)
+        .collect();
+    let availability = st.model.groups.get(id).map(|grp| &grp.availability);
     let mut open = Vec::new();
-    for b in 0..row.len() {
-        if covered.contains(&b) {
+    for (b, (block, &p)) in day.blocks.iter().zip(board.periods_of(d)).enumerate() {
+        if b >= cells || covered.contains(&b) {
             continue;
         }
-        let Some(block) = blocks.get(b) else {
-            continue;
-        };
-        let k = cell_key(&g, d, &block_text(block));
-        let locked = st.model.locks.contains(&lock_key(
-            &date,
-            group,
-            &block.id.clone().unwrap_or(Value::Null),
-        ));
-        match &availability {
+        let k = board.cell(g, p);
+        let locked = st
+            .model
+            .locks
+            .contains(&lock_key(&day.date, id, &block.key()));
+        match availability {
             Some(_) if locked => st.locked_open.set(k, ()),
             None => st.locked_open.set(k, ()),
-            Some(av) if !at_camp(av.as_str(), block.part_of_day.as_str()) => {
-                st.away.set(k, ());
-            }
-            Some(_) => open.push(b),
+            Some(av) if !at_camp(av.as_str(), block.part_of_day.as_str()) => st.away.set(k, ()),
+            Some(_) => open.push((b, p, k)),
         }
     }
-    let eligible: Vec<usize> = (0..st.acts.len())
-        .filter(|&i| st.acts.get(i).is_some_and(|a| st.eligible(a, group)))
-        .collect();
-    let chosen = fillable(st, d, &open, &covered, &eligible);
-    for b in open {
-        let Some(block) = blocks.get(b) else {
-            continue;
-        };
+    for run in &runs {
+        keep_run(st, d, g, run);
+    }
+    let blocks: Vec<usize> = open.iter().map(|(b, _, _)| *b).collect();
+    let chosen = fillable(st, d, &blocks, &covered, board.eligible(g));
+    for (b, period, cell) in open {
         let slot = Slot {
-            group: group.clone(),
-            g: g.clone(),
+            group: g,
             day: d,
-            block: block_text(block),
-            eligible: eligible.clone(),
+            period,
+            cell,
         };
-        st.free_slots.push(slot.clone());
+        st.free_slots.push(slot);
         if chosen.contains(&b) {
             st.open_slots.push(slot);
         } else {
-            st.busy_then.set(WeekState::key_of(&slot), slot);
+            st.busy_then.set(cell, slot);
         }
     }
 }
@@ -149,30 +134,24 @@ fn read_row(st: &mut WeekState, d: usize, group: &Value) {
 /// fill: open slots (to fill now), free slots (every Open, at-camp, unlocked cell, in order),
 /// busy then (left out because the group is busy at an overlapping time), locked Open and away.
 pub fn read_grid(st: &mut WeekState) {
-    for group in st.model.group_ids.clone() {
-        for d in 0..st.days().len() {
-            if st.days().get(d).is_some_and(|day| day.cells.has(&group)) {
-                read_row(st, d, &group);
-            }
+    let board = Rc::clone(&st.board);
+    for g in board.grid_groups() {
+        for d in board.week_days() {
+            read_row(st, d, g);
         }
     }
-    let mut by_key = Ledger::new();
-    let mut by_group: JsMap<Vec<usize>> = JsMap::new();
-    let mut by_period: Ledger<Vec<usize>> = Ledger::new();
+    let mut by_group = Table::filled(board.group_count(), Vec::new());
+    let mut by_period = Table::filled(board.period_count(), Vec::new());
     for (i, s) in st.open_slots.iter().enumerate() {
-        by_key.set(WeekState::key_of(s), ());
-        match by_group.get_mut(&s.group) {
-            Some(list) => list.push(i),
-            None => by_group.set(s.group.clone(), vec![i]),
+        st.to_fill.insert(s.cell);
+        if let Some(list) = by_group.get_mut(s.group) {
+            list.push(i);
         }
-        let pk = format!("{}|{}", s.day, s.block);
-        match by_period.get_mut(&pk) {
-            Some(list) => list.push(i),
-            None => by_period.set(pk, vec![i]),
+        if let Some(list) = by_period.get_mut(s.period) {
+            list.push(i);
         }
     }
     st.empty_cells = i64::try_from(st.open_slots.len()).unwrap_or(i64::MAX);
-    st.open_slot_by_key = Some(by_key);
     st.open_slots_by_group = by_group;
     st.open_slots_by_period = by_period;
 }
@@ -213,20 +192,17 @@ mod tests {
         st
     }
 
-    fn keys(slots: &[Slot]) -> Vec<String> {
-        slots.iter().map(WeekState::key_of).collect()
-    }
-
     /// GEN-2.3: a full build clears what isn't locked; a lock on any cell of a multi-block
     /// activity keeps all of it, counted (GEN-2.9).
     #[test]
     fn gen_2_3_a_lock_on_any_cell_keeps_the_whole_activity() {
         let locks = json!([{ "date": "2026-07-06", "groupId": "g1", "blockId": "b1" }]);
         let st = grid(&camp("1,^,2;,,", locks, "full"));
-        assert!(st.kept_keys.has("g1|0|b0") && st.kept_keys.has("g1|0|b1"));
-        assert!(st.span_tails.has("g1|0|b1"));
-        assert_eq!(st.count("g1", "hike"), 1);
-        assert_eq!(keys(&st.open_slots)[0], "g1|0|b2");
+        let [b0, b1] = ["b0", "b1"].map(|b| st.cell_id("g1", 0, b));
+        assert!(st.kept_keys.has(b0) && st.kept_keys.has(b1));
+        assert!(st.span_tails.has(b1));
+        assert_eq!(st.count(st.group_id("g1"), st.act_id("hike")), 1);
+        assert_eq!(st.texts_of(&st.open_slots)[0], "g1|0|b2");
     }
 
     /// GEN-2.4: fill the open cells keeps every filled cell.
@@ -234,7 +210,7 @@ mod tests {
     fn gen_2_4_fill_open_keeps_every_filled_cell() {
         let st = grid(&camp("1,^,2;,,", json!([]), "fillOpen"));
         assert_eq!(st.kept_keys.len(), 3);
-        assert_eq!(st.count("g1", "swim"), 1);
+        assert_eq!(st.count(st.group_id("g1"), st.act_id("swim")), 1);
     }
 
     /// GEN-2.5, GEN-2.6: a locked Open cell stays Open; a cell where the group isn't at camp is
@@ -245,9 +221,9 @@ mod tests {
         let mut c = camp(",,;,,", locks, "full");
         c["partsOfDay"] = json!([]);
         let st = grid(&c);
-        assert!(st.locked_open.has("g1|0|b0"));
+        assert!(st.locked_open.has(st.cell_id("g1", 0, "b0")));
         assert_eq!(st.away.len(), 3);
-        assert_eq!(keys(&st.open_slots), vec!["g1|0|b1", "g1|0|b2"]);
+        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|b1", "g1|0|b2"]);
         assert_eq!(st.empty_cells, 2);
     }
 }
