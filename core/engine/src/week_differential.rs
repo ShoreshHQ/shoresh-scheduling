@@ -536,7 +536,7 @@ fn random_camp(seed: u32) -> (Value, Odd) {
         );
     }
     // Any number above 0 may come (`to_number`), so some camps are sent half a group more.
-    let half = if seed % 7 == 0 { 0.5 } else { 0.0 };
+    let half = if seed.is_multiple_of(7) { 0.5 } else { 0.0 };
     let others_send = |n: usize| crate::js::num(1.0 + n as f64 + half);
     let mut others = Vec::new();
     for _ in 0..d.below(3) {
