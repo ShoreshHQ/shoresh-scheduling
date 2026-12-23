@@ -64,7 +64,8 @@ fn more_of(st: &WeekState) -> Value {
         "repairWork": [st.repairs.work_per_pass, st.repairs.work_left, st.repairs.min_budget,
                        st.repairs.lift_budget],
         "searchWork": [st.search.work_left, st.search.looks_left],
-        "dayWhy": st.search.day_why.iter().map(|(d, w)| (b.day_number(*d), *w))
+        "dayWhy": st.search.day_why.ids().zip(st.search.day_why.rows())
+            .filter_map(|(d, w)| Some((b.day_number(d), w.as_ref()?.code())))
             .collect::<BTreeMap<_, _>>(),
     })
 }
@@ -534,12 +535,15 @@ fn random_camp(seed: u32) -> (Value, Odd) {
                            "blockId": d.pick(&frame_blocks) }),
         );
     }
+    // Any number above 0 may come (`to_number`), so some camps are sent half a group more.
+    let half = if seed % 7 == 0 { 0.5 } else { 0.0 };
+    let others_send = |n: usize| crate::js::num(1.0 + n as f64 + half);
     let mut others = Vec::new();
     for _ in 0..d.below(3) {
         let (start, end) = TIMES[d.below(TIMES.len())];
         others.push(
             json!({ "date": d.pick(&dates), "startTime": start, "endTime": end,
-                            "groups": 1 + d.below(2), "locationId": d.pick(&place_ids),
+                            "groups": others_send(d.below(2)), "locationId": d.pick(&place_ids),
                             "activityId": d.pick(&act_ids), "names": ["Other"] }),
         );
     }
