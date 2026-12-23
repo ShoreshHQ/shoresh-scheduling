@@ -1,7 +1,8 @@
-//! The edge for an import's questions: each card read once into a [`Card`], and JavaScript's
-//! `===`, which the suggestions use to match a card's values.
+//! The edge for an import's questions: each card read once into a [`Card`], the objects a
+//! request keys by question id ([`ById`]), and JavaScript's `===`, which the suggestions use to
+//! match a card's values.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::js::{text, truthy};
 
@@ -64,5 +65,30 @@ impl<'a> Card<'a> {
     /// Whether it asks what kind a name is.
     pub fn asks_kind(&self) -> bool {
         self.question.starts_with("kind|")
+    }
+}
+
+/// A request's object by question id: the answers remembered, or what was offered on each
+/// question as the screens send it back (the suggestions, or the answers filled in on their
+/// own).
+pub struct ById<'a>(pub Option<&'a Map<String, Value>>);
+
+impl<'a> ById<'a> {
+    /// Every key, in the object's order.
+    pub fn keys(&self) -> impl Iterator<Item = &'a str> {
+        self.0.into_iter().flat_map(Map::keys).map(String::as_str)
+    }
+
+    /// Whether it has this key.
+    pub fn contains(&self, key: &str) -> bool {
+        self.0.is_some_and(|m| m.contains_key(key))
+    }
+
+    /// The offer's value on this key (`offer.value`), when there is an offer at all.
+    pub fn value_at(&self, key: &str) -> Option<Option<&'a Value>> {
+        self.0
+            .and_then(|m| m.get(key))
+            .filter(|v| truthy(Some(v)))
+            .map(|v| v.get("value"))
     }
 }

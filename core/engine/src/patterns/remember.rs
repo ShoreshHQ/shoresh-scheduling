@@ -6,8 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::js::{compare_text, text};
 
-use super::cards::{Card, same};
-use super::requests::ById;
+use super::cards::{ById, Card, same};
 
 /// One answer to remember, read once; the entry itself is kept, as it is saved as it came.
 pub struct Entry<'a> {

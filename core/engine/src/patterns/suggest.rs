@@ -10,10 +10,9 @@ use crate::js::truthy;
 
 use super::answers::Answer;
 use super::camp_words::knew;
-use super::cards::{Card, same};
+use super::cards::{ById, Card, same};
 use super::evaluate::{Band, Evaluation, evaluate};
 use super::groups::{Groups, pattern_groups};
-use super::requests::ById;
 use super::templates::{Family, templates_of};
 use super::wording::{Named, SHOWN, from_answers};
 

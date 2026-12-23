@@ -9,7 +9,7 @@ use crate::failure::{Failure, Problem};
 use crate::js::{text, truthy};
 
 use super::answers::read_answers;
-use super::cards::Card;
+use super::cards::{ById, Card};
 use super::output::{self, Said};
 use super::remember::{Entry, auto_applied_in, stale_auto, with_learning};
 use super::suggest::{auto_answers_for, built_in, suggestions_for};
@@ -45,31 +45,6 @@ fn by_id<'a>(
         Some(Value::Object(map)) => Ok(Some(map)),
         Some(Value::Null) | None => Ok(None),
         Some(_) => Err(missing(field)),
-    }
-}
-
-/// A request's object by question id: the answers remembered, or what was offered on each
-/// question as the screens send it back (the suggestions, or the answers filled in on their
-/// own).
-pub struct ById<'a>(Option<&'a Map<String, Value>>);
-
-impl<'a> ById<'a> {
-    /// Every key, in the object's order.
-    pub fn keys(&self) -> impl Iterator<Item = &'a str> {
-        self.0.into_iter().flat_map(Map::keys).map(String::as_str)
-    }
-
-    /// Whether it has this key.
-    pub fn contains(&self, key: &str) -> bool {
-        self.0.is_some_and(|m| m.contains_key(key))
-    }
-
-    /// The offer's value on this key (`offer.value`), when there is an offer at all.
-    pub fn value_at(&self, key: &str) -> Option<Option<&'a Value>> {
-        self.0
-            .and_then(|m| m.get(key))
-            .filter(|v| truthy(Some(v)))
-            .map(|v| v.get("value"))
     }
 }
 
