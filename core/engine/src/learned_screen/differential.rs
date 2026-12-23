@@ -377,7 +377,24 @@ impl Draw<'_> {
     fn who(&mut self, o: &mut serde_json::Map<String, Value>) {
         let by_you = self.pick(&[json!(true), json!(false), json!(1), Value::Null]);
         self.put(o, "byYou", by_you);
-        let by_name = self.pick(&[json!("Dana"), json!("Avi"), json!(""), json!(0)]);
+        let by_name = if self.chance(0.7) {
+            self.pick(&[json!("Dana"), json!("Avi"), json!(""), json!(0)])
+        } else {
+            // Truthy and not text, and white space around and between words.
+            self.pick(&[
+                json!(7),
+                json!(1.5),
+                json!(true),
+                json!([1, 2]),
+                json!({ "a": 1 }),
+                json!(" "),
+                json!("\t\n"),
+                json!("\u{a0}"),
+                json!("  Dana  "),
+                json!("Dana Levi"),
+                json!("\u{a0}Avi\u{2003}Cohen"),
+            ])
+        };
         self.put(o, "byName", by_name);
         let on = self.pick(&[
             json!("2026-07-01"),
@@ -440,7 +457,22 @@ impl Draw<'_> {
         };
         self.put(&mut o, "question", q);
         self.put(&mut o, "answer", a);
-        let saved = json!(DATES[self.below(DATES.len())]);
+        let saved = if self.chance(0.8) {
+            json!(DATES[self.below(DATES.len())])
+        } else {
+            // Unparsable, or not text.
+            self.pick(&[
+                json!(""),
+                json!(0),
+                json!(1_782_864_000_000_i64),
+                json!(true),
+                json!(["2026-07-01"]),
+                json!("2026-13-45"),
+                json!("2026-07-01T25:00:00Z"),
+                json!(" 2026-07-01"),
+                json!("2026-07-01 12:00"),
+            ])
+        };
         self.put(&mut o, "savedAt", saved);
         self.who(&mut o);
         let shape = if self.chance(0.6) {

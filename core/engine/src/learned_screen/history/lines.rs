@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::js::{compare_text, num, truthy};
-use crate::patterns::{self, evaluate, patterns_of, short_date};
+use crate::patterns::{self, patterns_of, short_date};
 use crate::terms::Terms;
 
 use super::super::answer_row::{Answer, learned_row};
@@ -211,9 +211,10 @@ pub(super) fn finish(
         .filter(|a| !a.event.marker)
         .map(|a| (key(a.event.answer_id.as_ref()), &a.event.row.answer))
         .collect();
-    let patterns: HashMap<String, Pattern> = patterns_of(remembered)
+    let groups = patterns_of(remembered);
+    let patterns: HashMap<String, Pattern<'_, '_, '_>> = groups
         .iter()
-        .map(|g| Pattern::of(g, &evaluate(g)))
+        .map(Pattern::of)
         .map(|p| (key(Some(&json!(p.id()))), p))
         .collect();
     let mut seen: HashSet<String> = HashSet::new();
