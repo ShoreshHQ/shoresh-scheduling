@@ -145,7 +145,12 @@ mod tests {
 
     /// A camp of these groups, each day of so many blocks an hour long, every cell to fill, up to
     /// step 3.
-    fn ready(groups: &[&str], days: usize, blocks: usize, activities: &Value) -> WeekState {
+    pub(super) fn ready(
+        groups: &[&str],
+        days: usize,
+        blocks: usize,
+        activities: &Value,
+    ) -> WeekState {
         let named = |g: &&str| json!({ "id": g, "name": g });
         let block = |b: usize| {
             json!({ "id": format!("b{b}"), "startTime": format!("{:02}:00", 9 + b),
@@ -258,26 +263,5 @@ mod tests {
             let g2_cell = st.cell_id("g2", 0, "b0");
             assert_eq!(left, if leave_open { vec![g2_cell] } else { vec![] });
         }
-    }
-
-    /// GEN-8.3: two activities called "swim", 3 a week and 1 a week. The chain that gives the first
-    /// a second session puts Arts back where Swim was, since one is enough for the last "swim": no
-    /// session gained, however often. One pass more than the minimum, and it stops.
-    #[test]
-    fn gen_8_3_two_activities_of_one_id_end() {
-        let acts = json!([
-            { "id": "swim", "name": "First", "timesPerWeekMin": 3, "sortOrder": 1 },
-            { "id": "arts", "name": "Arts", "timesPerWeekMin": 1, "sortOrder": 2 },
-            { "id": "swim", "name": "Last", "timesPerWeekMin": 1, "sortOrder": 3 }
-        ]);
-        let mut st = ready(&["g1"], 2, 1, &acts);
-        let (swim, arts, g1) = (st.act_id("swim"), st.act_id("arts"), st.group_id("g1"));
-        st.place(swim, g1, st.period_id(0, "b0"));
-        st.place(arts, g1, st.period_id(1, "b0"));
-        st.watch = Some(Box::default());
-        let cells = Cells::new(&st);
-        minimums::min_repair(&mut st, &cells);
-        assert_eq!(st.take_pauses().len(), 4);
-        assert_eq!((st.count(g1, swim), st.count(g1, arts)), (1, 1));
     }
 }

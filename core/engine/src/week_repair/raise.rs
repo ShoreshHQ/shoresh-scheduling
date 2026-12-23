@@ -110,6 +110,8 @@ impl Chain<'_> {
         let mut held = held.clone();
         held.extend(room.cells.iter().copied());
         held.extend(moved.iter().map(|s| s.cell));
+        // A peer's cell is refilled as the peer it is: with a "|" in an id, its key can also name
+        // another slot.
         let at = &self.cells.at;
         lifted
             .iter()
