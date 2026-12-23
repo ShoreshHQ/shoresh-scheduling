@@ -660,6 +660,10 @@ fn every_recorded_week_is_the_same_on_both() {
     assert!(differ.is_empty(), "{}\n{}", differ.len(), differ.join("\n"));
 }
 
+/// Seeds a long run once found the two builds apart on: a cell's key naming another day's slot, and
+/// a repair lifting two multi-block placements at once. Always compared.
+const FOUND: [u32; 2] = [108_251, 113_426];
+
 /// Seeded random camps, everything compared.
 #[test]
 fn random_weeks_are_the_same_on_both() {
@@ -668,7 +672,8 @@ fn random_weeks_are_the_same_on_both() {
     let run = |first: u32| {
         let mut seen = BTreeMap::new();
         let mut differ = Vec::new();
-        for seed in (from + first..from + count).step_by(2) {
+        let seeds = (from..from + count).chain(FOUND);
+        for seed in seeds.filter(|seed| seed % 2 == first) {
             let (camp, odd) = random_camp(seed);
             // One run in five has little work to spend, so it stops somewhere on the way
             // (GEN-8.8).
