@@ -170,6 +170,11 @@ impl<K: Id, V> Table<K, V> {
         self.rows.get_mut(key.at())
     }
 
+    /// Every row, to change.
+    pub fn rows_mut(&mut self) -> &mut [V] {
+        &mut self.rows
+    }
+
     /// Every id, in order.
     pub fn ids(&self) -> impl Iterator<Item = K> + use<K, V> {
         (0..self.rows.len()).map(K::new)
@@ -226,6 +231,11 @@ impl<K: Id> IdSet<K> {
         if let Some(w) = self.words.get_mut(word) {
             *w &= !bit;
         }
+    }
+
+    /// Takes every id out.
+    pub fn clear(&mut self) {
+        self.words.fill(0);
     }
 
     /// Whether the id is in it.
@@ -299,5 +309,7 @@ mod tests {
         s.remove(Group::new(999));
         let has: Vec<usize> = (0..300).filter(|&i| s.has(Group::new(i))).collect();
         assert_eq!(has, [0, 63, 200]);
+        s.clear();
+        assert!((0..300).all(|i| !s.has(Group::new(i))));
     }
 }

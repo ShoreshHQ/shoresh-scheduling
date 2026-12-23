@@ -64,7 +64,8 @@ fn more_of(st: &WeekState) -> Value {
         "repairWork": [st.repairs.work_per_pass, st.repairs.work_left, st.repairs.min_budget,
                        st.repairs.lift_budget],
         "searchWork": [st.search.work_left, st.search.looks_left],
-        "dayWhy": st.search.day_why.iter().map(|(d, w)| (b.day_number(*d), *w))
+        "dayWhy": st.search.day_why.ids().zip(st.search.day_why.rows())
+            .filter_map(|(d, w)| Some((b.day_number(d), w.as_ref()?.code())))
             .collect::<BTreeMap<_, _>>(),
     })
 }
@@ -534,12 +535,15 @@ fn random_camp(seed: u32) -> (Value, Odd) {
                            "blockId": d.pick(&frame_blocks) }),
         );
     }
+    // Any number above 0 may come (`to_number`), so some camps are sent half a group more.
+    let half = if seed.is_multiple_of(7) { 0.5 } else { 0.0 };
+    let others_send = |n: usize| crate::js::num(1.0 + n as f64 + half);
     let mut others = Vec::new();
     for _ in 0..d.below(3) {
         let (start, end) = TIMES[d.below(TIMES.len())];
         others.push(
             json!({ "date": d.pick(&dates), "startTime": start, "endTime": end,
-                            "groups": 1 + d.below(2), "locationId": d.pick(&place_ids),
+                            "groups": others_send(d.below(2)), "locationId": d.pick(&place_ids),
                             "activityId": d.pick(&act_ids), "names": ["Other"] }),
         );
     }
@@ -801,6 +805,29 @@ fn random_weeks_are_the_same_on_both() {
             .filter(|r| !seen.contains_key(**r))
             .collect();
         assert!(missed.is_empty(), "never reached: {missed:?}");
+    }
+}
+
+/// GEN-8.8, 8.17: wherever the run's work runs out, both builds stop at the same step and say the
+/// same of it. Three small camps whose days the search proves, fills and gives up on, built with
+/// every amount of work from none to all they need.
+#[test]
+fn running_out_of_work_anywhere_is_the_same_on_both() {
+    for (seed, needs) in [(674, 1021), (3056, 779), (5968, 1040)] {
+        let (camp, _) = random_camp(seed);
+        let mut used = 0;
+        steps::build(
+            &read_setup(&camp).unwrap(),
+            RUN_WORK,
+            false,
+            false,
+            &mut |_, st| used = st.rule_checks + st.looks_used,
+        );
+        assert_eq!(used, needs, "seed {seed}");
+        for work in 0..=used + 1 {
+            let same = compare_build(&camp, work, false);
+            assert_eq!(same, Ok(()), "seed {seed}, work {work}");
+        }
     }
 }
 
