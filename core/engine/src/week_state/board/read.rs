@@ -12,7 +12,7 @@ use super::{ActRow, Board, Cut, DayRow, GroupRow, PeriodRow, PlaceRow, block_tex
 use crate::js::{JsMap, text};
 use crate::read::Model;
 use crate::sameness::acts_as_built;
-use crate::setup::{Activity, Block, list, off_key};
+use crate::setup::{Activity, Block, off_key};
 
 /// The blocks of a day whose clock times overlap (GEN-3.9: touching ones don't), as pairs of
 /// places in the day, each pair both ways.
@@ -82,15 +82,6 @@ impl Grid {
             }
             if let Some(row) = grid.days.get_mut(d.at()) {
                 row.periods = own;
-            }
-        }
-        // A day's own list of groups is written back by each one's text (`engine.js` writeDays):
-        // one with no id reads "undefined".
-        for day in &model.days {
-            for group in list(day.frame.get("groups")) {
-                if group.get("id").is_none() {
-                    place_in(&mut grid.groups, &Value::from("undefined"));
-                }
             }
         }
         grid

@@ -778,3 +778,29 @@ fn the_board_numbers_the_grid_in_its_order() {
         }
     }
 }
+
+/// A pair belongs to each group its key starts with, as the old build read it: with a "|" in an
+/// id, "g0|0|a" is group "g0"'s as well as group "g0|0"'s.
+#[test]
+fn a_pair_is_of_each_group_its_key_starts_with() {
+    let mut of_another = 0;
+    for seed in 1..=200 {
+        let (camp, _) = random_camp(seed);
+        let Ok(model) = read_setup(&camp) else {
+            continue;
+        };
+        let board = WeekState::new(&model).board;
+        for own in board.grid_groups() {
+            for a in board.acts() {
+                let k = board.group_act(own, a);
+                let key = board.group_act_text(k);
+                for g in board.grid_groups() {
+                    let is = key.starts_with(&format!("{}|", text(Some(board.group_id(g)))));
+                    assert_eq!(board.is_of_group(k, g), is, "{key}");
+                    of_another += u32::from(is && board.group_id(g) != board.group_id(own));
+                }
+            }
+        }
+    }
+    assert!(of_another > 0);
+}
