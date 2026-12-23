@@ -17,12 +17,11 @@ use serde_json::Value;
 
 use crate::canonical::js_number;
 use crate::js::{JsMap, text, truthy};
-use crate::patterns::short_date;
-use crate::patterns::{key_parts, patterns_of};
+use crate::patterns::{self, Band, key_parts, patterns_of, read_answers, short_date};
 use crate::terms::Terms;
 
 use super::answer_row::learned_row;
-use super::pattern_row::{Band, Pattern, pattern_row};
+use super::pattern_row::{Pattern, pattern_row};
 use super::spell::Spell;
 use events::{Event, Remembered, StoredAnswer, What, all_events, key};
 use lines::{Line, LineKind, finish, how_of};
@@ -41,7 +40,7 @@ struct Replay<'a> {
     by_answer: HashMap<String, Remembered>,
     stored: HashMap<String, Remembered>,
     titles: HashMap<String, String>,
-    bands: HashMap<String, (Band, u64)>,
+    bands: HashMap<String, (Band, usize)>,
     t: &'a Terms,
     spell: &'a Spell,
     lines: Vec<Line>,
@@ -146,9 +145,10 @@ impl Replay<'_> {
 
     /// After a save: each pattern's step since the last one, as the next import would read it.
     fn patterns_after(&mut self, first: &Event, step: f64, markers: &HashSet<String>) {
-        let rows: Vec<Value> = self.state.values().map(Remembered::to_value).collect();
+        let remembered: Vec<patterns::Answer<'_>> =
+            self.state.values().map(Remembered::patterned).collect();
         let mut now = HashMap::new();
-        for p in patterns_of(&rows).iter().map(Pattern::read) {
+        for p in patterns_of(&remembered).iter().map(Pattern::of) {
             let id = p.id();
             let title = pattern_row(&p, self.t).title;
             self.titles.insert(id.clone(), title.clone());
@@ -177,7 +177,7 @@ impl Replay<'_> {
                     how,
                 );
                 line.pattern = Some(id);
-                line.derived = Some((p.template.clone(), p.antecedent.clone()));
+                line.derived = Some((p.template.to_string(), p.antecedent.to_string()));
                 self.lines.push(line);
             }
         }
@@ -219,5 +219,5 @@ pub(crate) fn history_lines(
         }
         replay.patterns_after(first, step, &markers);
     }
-    finish(replay.lines, &parsed, answers, t, spell)
+    finish(replay.lines, &parsed, &read_answers(answers), t, spell)
 }

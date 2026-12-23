@@ -6,16 +6,56 @@ use serde_json::Value;
 use crate::js::{text, truthy};
 
 use super::dates::{saved_at, short_date};
-use super::wording::whose;
 
 /// A forgotten pattern's key starts so (`PATTERN_PREFIX`).
 const PATTERN_PREFIX: &str = "pattern|";
 
+/// Who answered: you, someone by name, or someone no longer here.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Who {
+    /// `byYou`, as JavaScript reads its truth.
+    pub by_you: bool,
+    /// Their name, when the row has one (`byName`, truthy).
+    pub by_name: Option<String>,
+}
+
+impl Who {
+    /// `byYou` and `byName` as a row has them.
+    pub fn read(row: &Value) -> Self {
+        let name = row.get("byName");
+        Self {
+            by_you: truthy(row.get("byYou")),
+            by_name: truthy(name).then(|| text(name)),
+        }
+    }
+
+    /// `whoOf`: "you", the person's name, or "a former user".
+    pub fn words(&self) -> String {
+        if self.by_you {
+            "you".into()
+        } else {
+            self.by_name
+                .clone()
+                .unwrap_or_else(|| "a former user".into())
+        }
+    }
+}
+
+/// `String(value || "")`: the text of a value that is truthy, else "".
+pub fn text_or_empty(value: Option<&Value>) -> String {
+    if truthy(value) {
+        text(value)
+    } else {
+        String::new()
+    }
+}
+
 /// One remembered answer, read once.
 #[derive(Debug)]
 pub struct Answer<'a> {
-    /// The row as it came.
-    pub raw: &'a Value,
+    /// The row as it came, for a pattern's examples to give back; none for an answer that never
+    /// was a row (the learned screen's replay), which writes no examples.
+    pub raw: Option<&'a Value>,
     /// Its question: `String(row.key ?? row.question ?? "")`.
     pub question: String,
     /// The answer, when it is text: the only kind a template reads.
@@ -28,8 +68,10 @@ pub struct Answer<'a> {
     pub explicit: bool,
     /// The question's shape, when there is one (`row.shape || ""`, the blank as none).
     pub shape: Option<&'a Value>,
-    /// Whose answer, as a card says it ([`whose`]).
-    pub who: String,
+    /// Whose answer.
+    pub who: Who,
+    /// The day it was answered as text (`answeredOn || ""`).
+    pub answered_on: String,
     /// The day it was answered, shortly ("Jul 3"), or "".
     pub on: String,
 }
@@ -39,7 +81,7 @@ impl<'a> Answer<'a> {
     pub fn read(raw: &'a Value) -> Self {
         let given = |k: &str| raw.get(k).filter(|v| !v.is_null());
         Self {
-            raw,
+            raw: Some(raw),
             question: given("key")
                 .or_else(|| given("question"))
                 .map_or_else(String::new, |v| text(Some(v))),
@@ -48,7 +90,8 @@ impl<'a> Answer<'a> {
             imported: !truthy(raw.get("fromLearned")),
             explicit: !truthy(raw.get("fromSuggestion")),
             shape: raw.get("shape").filter(|s| truthy(Some(s))),
-            who: whose(raw),
+            who: Who::read(raw),
+            answered_on: text_or_empty(raw.get("answeredOn")),
             on: short_date(raw.get("answeredOn")),
         }
     }

@@ -5,7 +5,8 @@
 //! Nothing is stored but the answers: every pattern is worked out from them each time.
 //!
 //! Requests and rows are read once at the edge ([`requests`], [`answers`], [`cards`],
-//! [`remember`]'s entries) into typed values; JSON is written only in [`output`].
+//! [`remember`]'s entries) into typed values, which [`patterns_of`] and the learned screen's
+//! replay work on without JSON; JSON is written only in [`output`].
 //!
 //! | File | What it does |
 //! |---|---|
@@ -20,12 +21,10 @@
 //! | `suggest.rs` | Suggestions on an import's questions, and the answers filled in on their own |
 //! | `camp_words.rs` | What Shoresh already knew: common camp names and their kind |
 //! | `remember.rs` | What an import saves with its answers |
-//! | `wording.rs` | Whose answers, which and when, as a card words them |
+//! | `wording.rs` | Whose answers, which and when, as a card words them, from typed answers |
 //! | `dates.rs` | `Date.parse` and the short date |
 //! | `output.rs` | The one place typed results become JSON |
 //! | `reference/`, `differential.rs` | Tests only: the old code, run beside this on seeded random asks |
-
-use serde_json::Value;
 
 mod answers;
 mod camp_words;
@@ -45,11 +44,13 @@ mod wording;
 #[cfg(test)]
 mod differential;
 #[cfg(test)]
-mod reference;
+pub(crate) mod reference;
 
-pub use answers::time;
+pub use answers::{Answer, Who, read_answers, text_or_empty, time};
 pub use camp_words::CAMP_WORDS;
-pub use dates::short_date;
+pub use dates::{saved_at, short_date};
+pub use evaluate::{BAR_INSTANCES, Band, Evaluation, Missing, evaluate};
+pub use groups::{Group, Instance};
 #[cfg(test)]
 pub use keys::key_part;
 pub use keys::key_parts;
@@ -59,13 +60,12 @@ pub use requests::{
 };
 pub use wording::{in_order, join_names};
 
-/// `patternsOf`: every pattern of two questions or more, with its band.
-pub fn patterns_of(rows: &[Value]) -> Vec<Value> {
-    let answers = answers::read_answers(rows);
-    groups::pattern_groups(&answers)
+/// `patternsOf`: every pattern of two questions or more, newest answer first, in key order. Its
+/// band and the rest of what it shows are [`evaluate`]'s.
+pub fn patterns_of<'b, 'a>(answers: &'b [Answer<'a>]) -> Vec<Group<'b, 'a>> {
+    groups::pattern_groups(answers)
         .list
-        .iter()
+        .into_iter()
         .filter(|g| g.instances.len() >= 2)
-        .map(|g| output::pattern(g, &evaluate::evaluate(g)))
         .collect()
 }

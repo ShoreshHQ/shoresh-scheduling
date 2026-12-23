@@ -85,10 +85,19 @@ fn new(request: &Value) -> String {
     })
 }
 
+/// The typed `patterns_of` on these rows, written as the door writes it.
+fn new_patterns(rows: &[Value]) -> Vec<Value> {
+    super::ask_patterns(&json!({ "rows": rows }))
+        .unwrap()
+        .as_array()
+        .cloned()
+        .unwrap()
+}
+
 /// The shared helpers the other screens use, old against new, on the rows of a request.
 fn helpers(rows: &[Value]) -> (String, String) {
     let mut o = vec![canonical(&Value::Array(old_p::patterns_of(rows)))];
-    let mut n = vec![canonical(&Value::Array(super::patterns_of(rows)))];
+    let mut n = vec![canonical(&Value::Array(new_patterns(rows)))];
     for r in rows {
         o.push(format!("{:?}", old_p::time(r).to_bits()));
         n.push(format!("{:?}", super::time(r).to_bits()));
@@ -921,7 +930,7 @@ fn invariants() {
         // The same ask, the same answer.
         let req = json!({"call": "autoAnswers", "cards": cs, "rows": rs});
         assert_eq!(new(&req), new(&req));
-        for p in super::patterns_of(&rs) {
+        for p in new_patterns(&rs) {
             let instances = p["instances"].as_array().unwrap();
             let supporters = p["supporters"].as_array().unwrap();
             assert!(instances.len() >= 2);

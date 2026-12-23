@@ -72,10 +72,27 @@ same run, never absolute milliseconds.
 
 ## 8. TypeScript on Salesforce screens
 
-*Detail:* keep `.js` files with JSDoc, checked by `tsc` (strict, `noEmit`), plus a shared `.d.ts`.
-Pure translation: no `@ts-ignore`, no `@ts-nocheck`, no unexplained `any`. A real bug found on the
-way is its own change with its own test. A test compares the declared answer types with the real
-engine's answers.
+Changed by Greg on 2026-12-23: "yes, change point 8 to real TypeScript". It replaces the
+2026-12-21 wording (`.js` files with JSDoc, checked by `tsc` with `noEmit`).
+
+In plain words: the screens' code is written in real TypeScript, and a build step produces the
+plain JavaScript that Salesforce accepts.
+
+*How it is applied (the coordinator's technical reading, 2026-12-23):*
+
+- The `.ts` files are the source. `tsc` (strict) produces the `.js` that deploys, and both are in
+  the repo.
+- CI builds the `.js` again on every PR and fails if it differs from what is committed. Nobody
+  edits a built `.js` by hand.
+- The built `.js` stays readable (types removed, not minified or bundled): it is what Salesforce's
+  security review and Code Analyzer read. The existing Jest tests run against it.
+- `.ts` files are kept out of what deploys to Salesforce.
+- One small screen goes first, through a real deploy and its existing tests, before any others
+  move; then file by file. Until a screen moves, its `.js` is still the source.
+
+Unchanged: pure translation, with no `@ts-ignore`, no `@ts-nocheck`, no unexplained `any`. A real
+bug found on the way is its own change with its own test. A test compares the declared answer types
+with the real engine's answers.
 
 ## 9. Process
 

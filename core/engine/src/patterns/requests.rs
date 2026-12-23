@@ -8,8 +8,10 @@ use serde_json::{Map, Value};
 use crate::failure::{Failure, Problem};
 use crate::js::{text, truthy};
 
-use super::answers::read_answers;
+use super::answers::{Who, read_answers};
 use super::cards::{ById, Card};
+use super::dates::short_date;
+use super::evaluate::evaluate;
 use super::output::{self, Said};
 use super::remember::{Entry, auto_applied_in, stale_auto, with_learning};
 use super::suggest::{auto_answers_for, built_in, suggestions_for};
@@ -73,7 +75,13 @@ pub fn ask_templates(request: &Value) -> Value {
 /// `patterns`: `{ rows }`, the camp's remembered answers, answers every pattern of two questions
 /// or more (`patternsOf`).
 pub fn ask_patterns(request: &Value) -> Result<Value, Failure> {
-    Ok(Value::Array(super::patterns_of(list(request, "rows")?)))
+    let answers = read_answers(list(request, "rows")?);
+    Ok(Value::Array(
+        super::patterns_of(&answers)
+            .iter()
+            .map(|g| output::pattern(g, &evaluate(g)))
+            .collect(),
+    ))
 }
 
 /// `patternSuggestions`: `{ cards, rows, remembered }` answers `suggestionsFor`.
@@ -121,13 +129,42 @@ pub fn ask_with_learning(request: &Value) -> Result<Value, Failure> {
 
 /// `whose`: `{ row }` answers `whose`.
 pub fn ask_whose(request: &Value) -> Value {
-    Value::from(whose(request.get("row").unwrap_or(&Value::Null)))
+    Value::from(whose(&Who::read(
+        request.get("row").unwrap_or(&Value::Null),
+    )))
+}
+
+/// One answer a `fromAnswers` ask names, read once: its question in camp words when it has one
+/// (`String(row.name)`), whose it was, and the day.
+struct Supporter {
+    name: Option<String>,
+    who: Who,
+    on: String,
+}
+
+impl Supporter {
+    fn read(row: &Value) -> Self {
+        Self {
+            name: row.get("name").map(|n| text(Some(n))),
+            who: Who::read(row),
+            on: short_date(row.get("answeredOn")),
+        }
+    }
+
+    fn named(&self) -> Named<'_> {
+        Named {
+            name: self.name.as_deref(),
+            who: &self.who,
+            on: &self.on,
+        }
+    }
 }
 
 /// `fromAnswers`: `{ supporters }` answers `fromAnswers`.
 pub fn ask_from_answers(request: &Value) -> Result<Value, Failure> {
     let supporters = list(request, "supporters")?;
-    let shown: Vec<Named> = supporters.iter().take(SHOWN).map(Named::read).collect();
+    let read: Vec<Supporter> = supporters.iter().take(SHOWN).map(Supporter::read).collect();
+    let shown: Vec<Named<'_>> = read.iter().map(Supporter::named).collect();
     Ok(Value::from(from_answers(&shown, supporters.len())))
 }
 

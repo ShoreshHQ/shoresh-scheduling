@@ -10,15 +10,15 @@ pub const BAR_INSTANCES: usize = 3;
 const BAR_IMPORTS: usize = 2;
 const BAR_EXPLICIT: usize = 1;
 
-/// How far a pattern has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How far a pattern has come, in that order: it asks, it suggests, or it is steady.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Band {
-    /// Steady: past the bar.
-    Established,
-    /// Agreeing, short of the bar.
-    Suggest,
     /// Not yet two agreeing answers.
     Ask,
+    /// Agreeing, short of the bar.
+    Suggest,
+    /// Steady: past the bar.
+    Established,
 }
 
 impl Band {

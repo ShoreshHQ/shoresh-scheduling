@@ -4,10 +4,10 @@
 
 use std::collections::HashSet;
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use crate::js::{MapKey, compare_text, text, truthy};
-use crate::patterns::time;
+use crate::patterns::{self, time};
 
 use super::super::answer_row::{Answer, Who, is_marker};
 
@@ -46,7 +46,6 @@ impl What {
 pub(super) struct Remembered {
     /// Its id is the event's `answerId`.
     pub answer: Answer,
-    by_name: Option<Value>,
     saved_at: Option<Value>,
     /// Its shape when it has one, else null.
     shape: Value,
@@ -55,27 +54,25 @@ pub(super) struct Remembered {
 }
 
 impl Remembered {
-    /// The row as [`crate::patterns::patterns_of`] reads it.
-    pub fn to_value(&self) -> Value {
-        let mut o = Map::new();
+    /// This answer as the patterns read it, in place.
+    pub fn patterned(&self) -> patterns::Answer<'_> {
         let a = &self.answer;
-        for (k, v) in [
-            ("id", &a.id),
-            ("question", &a.question),
-            ("answer", &a.answer),
-            ("savedAt", &self.saved_at),
-            ("byName", &self.by_name),
-            ("answeredOn", &a.answered_on),
-        ] {
-            if let Some(v) = v {
-                o.insert(k.into(), v.clone());
-            }
+        patterns::Answer {
+            raw: None,
+            question: a
+                .question
+                .as_ref()
+                .filter(|q| !q.is_null())
+                .map_or_else(String::new, |q| text(Some(q))),
+            answer: a.answer.as_ref().and_then(Value::as_str),
+            at: patterns::saved_at(self.saved_at.as_ref()),
+            imported: !self.from_learned,
+            explicit: !self.from_suggestion,
+            shape: Some(&self.shape).filter(|s| truthy(Some(s))),
+            who: a.who.clone(),
+            answered_on: patterns::text_or_empty(a.answered_on.as_ref()),
+            on: patterns::short_date(a.answered_on.as_ref()),
         }
-        o.insert("shape".into(), self.shape.clone());
-        o.insert("fromSuggestion".into(), json!(self.from_suggestion));
-        o.insert("fromLearned".into(), json!(self.from_learned));
-        o.insert("byYou".into(), json!(a.who.by_you));
-        Value::Object(o)
     }
 
     /// A remembered answer brought back by an undo: the answer as stored, under the undo's id.
@@ -116,7 +113,6 @@ impl Event {
                 who: Who::read(v),
                 answered_on: v.get("answeredOn").cloned(),
             },
-            by_name: v.get("byName").cloned(),
             saved_at: v.get("savedAt").cloned(),
             shape: shape.unwrap_or(Value::Null),
             from_suggestion: truthy(v.get("fromSuggestion")),

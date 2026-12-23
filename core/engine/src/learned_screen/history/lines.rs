@@ -6,8 +6,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::js::{compare_text, num, truthy};
-use crate::patterns::patterns_of;
-use crate::patterns::short_date;
+use crate::patterns::{self, patterns_of, short_date};
 use crate::terms::Terms;
 
 use super::super::answer_row::{Answer, learned_row};
@@ -56,7 +55,7 @@ fn held_by(row: &Answer, group: Group) -> String {
 
 /// `howOf`: a line's state, in words; `group` none for a pattern's line; `count` the agreeing
 /// answers for a pattern's step.
-pub(super) fn how_of(kind: LineKind, row: &Answer, group: Option<Group>, count: u64) -> String {
+pub(super) fn how_of(kind: LineKind, row: &Answer, group: Option<Group>, count: usize) -> String {
     match (kind, group) {
         (LineKind::Changed, Some(g)) if !matches!(g, Group::Deleted | Group::Guessed) => {
             format!("Set by {}", row.who.words())
@@ -185,7 +184,7 @@ impl Line {
 pub(super) fn finish(
     lines: Vec<Line>,
     answers: &[StoredAnswer],
-    raw: &[Value],
+    remembered: &[patterns::Answer<'_>],
     t: &Terms,
     spell: &Spell,
 ) -> Vec<Value> {
@@ -212,9 +211,10 @@ pub(super) fn finish(
         .filter(|a| !a.event.marker)
         .map(|a| (key(a.event.answer_id.as_ref()), &a.event.row.answer))
         .collect();
-    let patterns: HashMap<String, Pattern> = patterns_of(raw)
+    let groups = patterns_of(remembered);
+    let patterns: HashMap<String, Pattern<'_, '_, '_>> = groups
         .iter()
-        .map(Pattern::read)
+        .map(Pattern::of)
         .map(|p| (key(Some(&json!(p.id()))), p))
         .collect();
     let mut seen: HashSet<String> = HashSet::new();

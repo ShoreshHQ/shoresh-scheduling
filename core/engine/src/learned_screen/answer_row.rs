@@ -13,35 +13,7 @@ use super::spell::Spell;
 /// A forgotten pattern's key starts so (`PATTERN_PREFIX`).
 const PATTERN_PREFIX: &str = "pattern|";
 
-/// Who answered: you, someone by name, or someone no longer here.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct Who {
-    pub by_you: bool,
-    /// Their name, when the row has one (`byName`, truthy).
-    pub by_name: Option<String>,
-}
-
-impl Who {
-    /// `byYou` and `byName` as a row has them.
-    pub fn read(row: &Value) -> Self {
-        let name = row.get("byName");
-        Self {
-            by_you: truthy(row.get("byYou")),
-            by_name: truthy(name).then(|| text(name)),
-        }
-    }
-
-    /// `whoOf`: "you", the person's name, or "a former user".
-    pub fn words(&self) -> String {
-        if self.by_you {
-            "you".into()
-        } else {
-            self.by_name
-                .clone()
-                .unwrap_or_else(|| "a former user".into())
-        }
-    }
-}
+pub(crate) use crate::patterns::Who;
 
 /// `String(value ?? "")` as `describe` reads its key and answer.
 pub(super) fn given(v: Option<&Value>) -> String {
