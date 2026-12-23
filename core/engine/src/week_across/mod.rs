@@ -15,6 +15,10 @@
 //! A chain is kept only when it leaves fewer sessions short and no group newly or further short,
 //! and (outside the last resort) no day with more Open cells. Only a weekly max may bend; locks,
 //! hand edits and anything kept never move. Work is counted in moves tried, never time.
+//!
+//! The parts: `chain` is a chain being tried, its work and the way back; `moves` tries every way it
+//! can go on; `weigh` says whether one that ended is kept; `trades` notes the cells the last resort
+//! left Open; `told` says a kept chain to the screen.
 
 mod chain;
 mod moves;

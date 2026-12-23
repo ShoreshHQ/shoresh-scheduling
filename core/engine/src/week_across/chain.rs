@@ -4,7 +4,7 @@
 use super::needs;
 use super::weigh::{Before, Rank};
 use crate::week_search::out_of_work;
-use crate::week_state::{Act, Board, Cell, Group, Period, WeekState};
+use crate::week_state::{Act, Board, Cell, Group, IdSet, Period, WeekState};
 
 /// GEN-8.28: moves tried between pauses, so the screen keeps the tab responsive.
 const PAUSE_EVERY: i64 = 200;
@@ -82,6 +82,8 @@ pub(super) struct Chain<'a> {
     pub owed: Vec<(Act, Group)>,
     /// Cells it must still refill, the next one last.
     pub emptied: Vec<Cell>,
+    /// The heads of the sessions looked at to make room, kept to be used again.
+    pub seen: IdSet<Cell>,
     /// Moves tried, over every chain.
     pub work: i64,
     budget: i64,
@@ -108,6 +110,7 @@ impl<'a> Chain<'a> {
             steps: Vec::new(),
             owed: vec![(act, short)],
             emptied: Vec::new(),
+            seen: IdSet::default(),
             work: 0,
             budget,
             best: None,

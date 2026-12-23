@@ -4,7 +4,7 @@
 
 use super::chain::{Chain, Placement, Step};
 use crate::week_options::{allowed, head_of};
-use crate::week_state::{Act, Cell, Group, IdSet, Period, WeekState};
+use crate::week_state::{Act, Cell, Group, Period, WeekState};
 
 impl<'a> Chain<'a> {
     /// Tries every way to do what is left in at most `placements` more, and weighs each chain that
@@ -127,7 +127,9 @@ impl<'a> Chain<'a> {
             return;
         };
         let (day, place) = (board.day_of(first), board.place_of(act));
-        let mut seen: IdSet<Cell> = IdSet::default();
+        // One set for every call but the ones inside another, which start their own.
+        let mut seen = std::mem::take(&mut self.seen);
+        seen.clear();
         for other in board.grid_groups().filter(|&h| h != group) {
             for &p in periods {
                 // The block the cell's key names: with a "|" in an id, maybe another, or none.
@@ -166,6 +168,7 @@ impl<'a> Chain<'a> {
                 self.undo_to(mark);
             }
         }
+        self.seen = seen;
     }
 
     fn place(&mut self, act: Act, group: Group, period: Period) {
