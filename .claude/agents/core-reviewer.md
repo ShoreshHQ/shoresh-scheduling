@@ -83,8 +83,9 @@ where context matters. Read first: `docs/conversion/convention.md` (Greg's conve
     file says why. Each PR states a measured before and after (small/medium/large, cold and warm,
     wasm size; guard against a same-run yardstick) and how parity was proven (differential run with
     zero differences; `old == new` under `#[cfg(test)]` during a typed migration step). One ticket,
-    one branch, one PR. TypeScript: no `@ts-ignore`, `@ts-nocheck` or unexplained `any`. A PR
-    missing its measures or its parity proof is a finding.
+    one branch, one PR. TypeScript (convention point 8): the `.ts` is the source and the committed
+    `.js` is what the build makes of it, never edited by hand; no `@ts-ignore`, `@ts-nocheck` or
+    unexplained `any`. A PR missing its measures or its parity proof is a finding.
 
 ## Report
 
