@@ -89,7 +89,7 @@ it("the core's camp words are c/patterns CAMP_WORDS, in their order", () => {
   const { CAMP_WORDS } = require("c/patterns");
   const core = [
     ...between(
-      read("core/engine/src/suggestions.rs"),
+      read("core/engine/src/patterns/camp_words.rs"),
       "pub const CAMP_WORDS",
       "];"
     ).matchAll(/\(\s*"([^"]*)",\s*"(\w+)",\s*&\[([^\]]*)\],?\s*\)/g)
