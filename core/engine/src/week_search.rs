@@ -704,6 +704,12 @@ impl Solver {
         self.vars.get(i)
     }
 
+    /// The period s starts at on the day searched. Always its own, but for a camp whose ids hold a
+    /// "|": there a cell's key can name another day's slot, and JavaScript takes its block here.
+    fn start(&self, s: &Slot) -> Period {
+        self.board.period_on(self.d, s.period).unwrap_or(s.period)
+    }
+
     fn need(&self) -> i64 {
         if self.ask.minimums {
             return self.filled_before;
@@ -737,7 +743,7 @@ impl Solver {
 
     fn stamp(&self, s: &Slot) -> Vec<i64> {
         let day = self.board.periods_of(self.d);
-        let from = self.board.index_of(s.period).unwrap_or(day.len());
+        let from = self.board.index_of(self.start(s)).unwrap_or(day.len());
         let ahead = day.iter().skip(from).take(self.longest);
         std::iter::once(*self.group_turn.get(s.group))
             .chain(ahead.map(|&p| *self.period_turn.get(p)))
@@ -746,7 +752,7 @@ impl Solver {
 
     fn moved(&mut self, a: Act, s: &Slot) {
         self.turn_group(s.group);
-        for p in self.board.covers(a, s.period) {
+        for p in self.board.covers(a, self.start(s)) {
             if let Some(turn) = self.period_turn.get_mut(p) {
                 *turn += 1;
             }
@@ -780,10 +786,10 @@ impl Solver {
             if out.contains(&self.board.named_act(a)) {
                 continue;
             }
-            let Some(bends) = allowed(st, a, s.group, s.period) else {
+            let Some(bends) = allowed(st, a, s.group, self.start(s)) else {
                 continue;
             };
-            let mut own = self.board.covers(a, s.period);
+            let mut own = self.board.covers(a, self.start(s));
             if own.any(|p| {
                 let c = self.board.cell(s.group, p);
                 !self.is_var.has(c) || self.emptied.has(c)
@@ -935,7 +941,7 @@ impl Solver {
             let opts = self.options_at(st, i);
             if let Some(s) = self.slot(i) {
                 for a in opts.iter().filter_map(|o| o.act) {
-                    let covered = board.covers(a, s.period);
+                    let covered = board.covers(a, self.start(s));
                     reach.extend(covered.map(|p| board.cell(s.group, p)));
                 }
             }
@@ -970,14 +976,14 @@ impl Solver {
                     }
                 }
             }
-            if tally(&mut by_period, &s.period).is_none() {
+            if tally(&mut by_period, &self.start(s)).is_none() {
                 by_period.push(Tally {
-                    key: s.period,
+                    key: self.start(s),
                     cells: 0,
                     acts: Vec::new(),
                 });
             }
-            if let Some(p) = tally(&mut by_period, &s.period) {
+            if let Some(p) = tally(&mut by_period, &self.start(s)) {
                 p.cells += 1;
             }
         }
@@ -989,7 +995,7 @@ impl Solver {
                 let Some(a) = o.act else {
                     continue;
                 };
-                for q in board.covers(a, s.period) {
+                for q in board.covers(a, self.start(s)) {
                     if let Some(p) = tally(&mut by_period, &q)
                         && !p.acts.contains(&a)
                     {
@@ -1020,7 +1026,7 @@ impl Solver {
                 let Some(s) = self.slot(i) else {
                     continue;
                 };
-                let Some(idx) = board.index_of(s.period) else {
+                let Some(idx) = board.index_of(self.start(s)) else {
                     continue;
                 };
                 for o in opts(i) {
@@ -1267,9 +1273,9 @@ impl Solver {
         f.cells = Vec::new();
         f.changed = 0;
         if let Some(a) = o.act {
-            st.place(a, s.group, s.period);
+            st.place(a, s.group, self.start(&s));
             self.moved(a, &s);
-            let covered = self.board.covers(a, s.period);
+            let covered = self.board.covers(a, self.start(&s));
             f.cells = covered.map(|p| self.board.cell(s.group, p)).collect();
             let now = Some(self.board.named_act(a));
             for &c in &f.cells {
@@ -1298,7 +1304,7 @@ impl Solver {
             return;
         };
         if let Some(a) = o.act {
-            st.unplace(a, s.group, s.period);
+            st.unplace(a, s.group, self.start(&s));
             self.moved(a, &s);
         } else if let Some(ban) = o.ban {
             let ban = self.board.named_act(ban);
@@ -1342,7 +1348,10 @@ fn solve(st: &mut WeekState, d: Day, cells: &[Cell], ask: Ask) -> Solved {
     }
     // By time block, then in the build's order.
     #[allow(clippy::cast_precision_loss)]
-    let block_rank = |p: Period| board.index_of(p).map_or(f64::NAN, |i| i as f64);
+    let block_rank = |p: Period| {
+        let here = board.period_on(d, p).and_then(|p| board.index_of(p));
+        here.map_or(f64::NAN, |i| i as f64)
+    };
     #[allow(clippy::cast_precision_loss)]
     let group_rank = |g: Group| g.at() as f64;
     let mut vars: Vec<Slot> = cells

@@ -443,14 +443,14 @@ fn raise(
         let mark = st.repairs.journal.len();
         let mut lifted: Vec<Act> = Vec::new();
         let mut vacated: Vec<Cell> = Vec::new();
-        for &k in &span_heads {
-            vacated.extend(span_cells(st, k).iter().filter(|x| !cells.contains(x)));
-        }
         // Whole multi-block placements first, then what is left in the cells.
-        for &k in span_heads.iter().chain(&cells) {
+        for (i, &k) in span_heads.iter().chain(&cells).enumerate() {
             let Some(&l) = st.assigned.get(k) else {
                 continue;
             };
+            if i < span_heads.len() {
+                vacated.extend(span_cells(st, k).iter().filter(|x| !cells.contains(x)));
+            }
             if let Some(s) = *cx.slot_at.get(k) {
                 j_unplace(st, l, s.group, s.period);
             }

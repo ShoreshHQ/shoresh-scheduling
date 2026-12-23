@@ -158,15 +158,18 @@ impl Grid {
                     let number = parts.next().and_then(|d| d.parse::<usize>().ok());
                     let block = parts.next().unwrap_or_default();
                     let day = number.map(|n| self.day(n));
-                    // A block is asked for on another day too (`week_across` make_room).
-                    for d in 0..self.days.len() {
-                        self.period(Day::new(d), block);
-                    }
                     cuts.push(Cut {
                         group: Group::new(place_in(&mut self.groups, &group)),
                         day,
                         period: self.period(day.unwrap_or(Day::new(0)), block),
                     });
+                }
+            }
+            // A block is asked for on other days too: a key can name another day's cell.
+            let blocks: Vec<String> = self.periods.iter().map(|p| p.block.clone()).collect();
+            for d in 0..self.days.len() {
+                for block in &blocks {
+                    self.period(Day::new(d), block);
                 }
             }
             if known == (self.groups.len(), self.periods.len()) {

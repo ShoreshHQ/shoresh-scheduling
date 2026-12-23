@@ -660,24 +660,39 @@ fn every_recorded_week_is_the_same_on_both() {
     assert!(differ.is_empty(), "{}\n{}", differ.len(), differ.join("\n"));
 }
 
+/// Seeded random camps, everything compared.
 #[test]
 fn random_weeks_are_the_same_on_both() {
     let (from, count) = (env("DIFF_FROM", 1), env("DIFF_SEEDS", 1000));
-    let mut seen = BTreeMap::new();
-    let mut differ = Vec::new();
-    for seed in from..from + count {
-        let (camp, odd) = random_camp(seed);
-        // One run in five has little work to spend, so it stops somewhere on the way (GEN-8.8).
-        let work = if seed % 5 == 0 {
-            u64::from(seed * 7 % 900)
-        } else {
-            RUN_WORK
-        };
-        match compare(&camp, work) {
-            Ok(week) => reached(&camp, odd, &week, work, &mut seen),
-            Err(why) => differ.push(format!("seed {seed}: {why}")),
+    // Every other camp on each of two threads (the shared Mac's limit).
+    let run = |first: u32| {
+        let mut seen = BTreeMap::new();
+        let mut differ = Vec::new();
+        for seed in (from + first..from + count).step_by(2) {
+            let (camp, odd) = random_camp(seed);
+            // One run in five has little work to spend, so it stops somewhere on the way
+            // (GEN-8.8).
+            let work = if seed % 5 == 0 {
+                u64::from(seed % 900)
+            } else {
+                RUN_WORK
+            };
+            match compare(&camp, work) {
+                Ok(week) => reached(&camp, odd, &week, work, &mut seen),
+                Err(why) => differ.push(format!("seed {seed}: {why}")),
+            }
         }
+        (seen, differ)
+    };
+    let (half, (mut seen, mut differ)) = std::thread::scope(|s| {
+        let half = s.spawn(|| run(1));
+        let own = run(0);
+        (half.join().unwrap(), own)
+    });
+    for (what, n) in half.0 {
+        *seen.entry(what).or_insert(0) += n;
     }
+    differ.extend(half.1);
     println!("{seen:#?}");
     let few = differ
         .iter()
