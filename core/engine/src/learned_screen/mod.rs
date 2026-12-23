@@ -12,10 +12,11 @@
 //!
 //! The door's requests are read here, once, and each answer and event by its own reader;
 //! the rest works on typed values, a pattern as the patterns work it out ([`crate::patterns`]).
-//! JavaScript's own rules are kept: text compares by UTF-16 code unit, `trim` and `\s` are JavaScript's white space, and a part a key leaves out reads
-//! "undefined" where JavaScript writes it into text. A key whose family, or an answer, is a name
-//! every JavaScript object already holds ("constructor", "toString", "__proto__") is read as any
-//! other here (register 130).
+//! JavaScript's own rules are kept: text compares by UTF-16 code unit, `trim` and `\s` are
+//! JavaScript's white space, and a part a key leaves out reads "undefined" where JavaScript
+//! writes it into text. A key whose family, or an answer, is a name every JavaScript object
+//! already holds ("constructor", "toString", "__proto__") is read as any other here
+//! (register 130).
 
 mod answer_row;
 mod built_in;
@@ -36,7 +37,7 @@ mod reference;
 
 use serde_json::Value;
 
-use crate::patterns::{evaluate, patterns_of, read_answers};
+use crate::patterns::{patterns_of, read_answers};
 use crate::terms::Terms;
 
 use answer_row::{Answer, given, is_marker, learned_row};
@@ -74,7 +75,7 @@ pub fn ask_pattern_rows(request: &Value) -> Value {
     let answers = read_answers(list(request.get("rows")));
     patterns_of(&answers)
         .iter()
-        .map(|g| pattern_row(&Pattern::of(g, &evaluate(g)), &t).to_json())
+        .map(|g| pattern_row(&Pattern::of(g), &t).to_json())
         .collect()
 }
 

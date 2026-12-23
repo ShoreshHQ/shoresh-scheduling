@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::canonical::js_number;
 use crate::js::{JsMap, text, truthy};
-use crate::patterns::{self, Band, evaluate, key_parts, patterns_of, read_answers, short_date};
+use crate::patterns::{self, Band, key_parts, patterns_of, read_answers, short_date};
 use crate::terms::Terms;
 
 use super::answer_row::learned_row;
@@ -148,10 +148,7 @@ impl Replay<'_> {
         let remembered: Vec<patterns::Answer<'_>> =
             self.state.values().map(Remembered::patterned).collect();
         let mut now = HashMap::new();
-        for p in patterns_of(&remembered)
-            .iter()
-            .map(|g| Pattern::of(g, &evaluate(g)))
-        {
+        for p in patterns_of(&remembered).iter().map(Pattern::of) {
             let id = p.id();
             let title = pattern_row(&p, self.t).title;
             self.titles.insert(id.clone(), title.clone());
@@ -180,7 +177,7 @@ impl Replay<'_> {
                     how,
                 );
                 line.pattern = Some(id);
-                line.derived = Some((p.template.to_string(), p.antecedent.clone()));
+                line.derived = Some((p.template.to_string(), p.antecedent.to_string()));
                 self.lines.push(line);
             }
         }

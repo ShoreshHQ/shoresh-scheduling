@@ -5,11 +5,10 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::compare_text;
-use crate::patterns::{self, BAR_INSTANCES, Band, Evaluation, Group, Missing};
+use crate::patterns::{BAR_INSTANCES, Band, Group, Instance, Missing, evaluate};
 use crate::patterns::{in_order, join_names, short_date};
 use crate::terms::{Terms, article};
 
-use super::answer_row::Who;
 use super::text::capital;
 
 /// More answers to suggest again after a disagreement (`SUGGEST_AGAIN_ANSWERS`).
@@ -20,20 +19,12 @@ const AUTO_ANSWER: &str = "fixed";
 
 const PATTERN_FORGOTTEN: &str = "It won't be suggested again. Its answers stay.";
 
-/// One answer a pattern names.
+/// One pattern, as the patterns work it out ([`crate::patterns::patterns_of`]), borrowing the
+/// answers it names from the group.
 #[derive(Debug, Clone)]
-struct Instance {
-    name: String,
-    who: Who,
-    /// `answeredOn || ""`.
-    answered_on: String,
-}
-
-/// One pattern, as the patterns work it out ([`crate::patterns::patterns_of`]).
-#[derive(Debug, Clone)]
-pub(crate) struct Pattern {
+pub(crate) struct Pattern<'g, 'b, 'a> {
     pub template: &'static str,
-    pub antecedent: String,
+    pub antecedent: &'g str,
     verdict: &'static str,
     shape: bool,
     agree: usize,
@@ -43,38 +34,33 @@ pub(crate) struct Pattern {
     pub band: Band,
     missing: Vec<Missing>,
     /// The answers it names: its supporters, else (when its latest import disagrees) them all.
-    shown: Vec<Instance>,
+    shown: &'g [Instance<'b, 'a>],
 }
 
-impl Pattern {
-    /// A pattern the answers show, with its evaluation.
-    pub fn of(group: &Group<'_, '_>, ev: &Evaluation<'_, '_, '_>) -> Self {
-        let shown: &[patterns::Instance<'_, '_>] = if ev.supporters.is_empty() {
-            &group.instances
-        } else {
-            ev.supporters
-        };
-        Self {
+impl<'g> Pattern<'g, '_, '_> {
+    /// A pattern the answers show, evaluated.
+    pub fn of<'b, 'a>(group: &'g Group<'b, 'a>) -> Pattern<'g, 'b, 'a> {
+        let ev = evaluate(group);
+        Pattern {
             template: group.family.as_str(),
-            antecedent: group.antecedent.clone(),
+            antecedent: &group.antecedent,
             verdict: ev.verdict,
             shape: ev.shape.is_some(),
             agree: ev.agree,
             disagree: ev.disagree,
             agreeing: ev.supporters.len(),
             band: ev.band,
-            missing: ev.missing.clone(),
-            shown: shown
-                .iter()
-                .map(|i| Instance {
-                    name: i.name.clone(),
-                    who: i.answer.who.clone(),
-                    answered_on: i.answer.answered_on.clone(),
-                })
-                .collect(),
+            missing: ev.missing,
+            shown: if ev.supporters.is_empty() {
+                &group.instances
+            } else {
+                ev.supporters
+            },
         }
     }
+}
 
+impl Pattern<'_, '_, '_> {
     /// `pattern:<template>:<antecedent>`.
     pub fn id(&self) -> String {
         format!("pattern:{}:{}", self.template, self.antecedent)
@@ -203,7 +189,7 @@ impl PatternRow {
 }
 
 /// `patternRow`: one pattern as a row of its group.
-pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
+pub(crate) fn pattern_row(p: &Pattern<'_, '_, '_>, t: &Terms) -> PatternRow {
     let mut names: Vec<Option<&str>> = p.shown.iter().map(|r| Some(r.name.as_str())).collect();
     in_order(&mut names);
     let names: Vec<String> = names
@@ -211,16 +197,16 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
         .map(|n| n.unwrap_or_default().to_string())
         .collect();
     let mut authors: Vec<String> = Vec::new();
-    for r in &p.shown {
-        let who = r.who.words();
+    for r in p.shown {
+        let who = r.answer.who.words();
         if !authors.contains(&who) {
             authors.push(who);
         }
     }
     let mut latest = "";
-    for r in &p.shown {
-        if compare_text(&r.answered_on, latest).is_gt() {
-            latest = &r.answered_on;
+    for r in p.shown {
+        if compare_text(&r.answer.answered_on, latest).is_gt() {
+            latest = &r.answer.answered_on;
         }
     }
     let joined = join_names(&names, names.len());
@@ -247,7 +233,7 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
     PatternRow {
         id: p.id(),
         template: p.template.to_string(),
-        antecedent: p.antecedent.clone(),
+        antecedent: p.antecedent.to_string(),
         group,
         title,
         who: format!(
