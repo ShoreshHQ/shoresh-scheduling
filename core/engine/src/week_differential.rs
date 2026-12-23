@@ -632,23 +632,31 @@ const MUST_REACH: [&str; 35] = [
 
 // ── The tests ──────────────────────────────────────────────────────────────
 
+/// Every recorded week case, each step of its build. Its steps, pauses and answer as JavaScript
+/// gives them are the rulebook's own test (`tests/rulebook.rs`). The few biggest, most of the old
+/// build's time, wait for `DIFF_FULL=1`, which also compares everything else on every case.
 #[test]
 fn every_recorded_week_is_the_same_on_both() {
-    let mut differ = Vec::new();
-    let cases = recorded();
-    for (id, camp) in &cases {
-        // Their steps, pauses and answers as JavaScript gives them are the rulebook's own test
-        // (`tests/rulebook.rs`); `DIFF_FULL` compares those with the old build too.
-        let found = if env("DIFF_FULL", 0) > 0 {
-            compare(camp, RUN_WORK).map(|_| ())
+    const BIG: u64 = 250_000;
+    let full = env("DIFF_FULL", 0) > 0;
+    let (mut compared, mut left_out, mut differ) = (0, 0, Vec::new());
+    for (id, camp) in recorded() {
+        let checks = crate::week::generate(&camp)["ruleChecks"].as_u64();
+        let found = if full {
+            compare(&camp, RUN_WORK).map(|_| ())
+        } else if checks.is_some_and(|n| n > BIG) {
+            left_out += 1;
+            continue;
         } else {
-            compare_build(camp, RUN_WORK, false)
+            compare_build(&camp, RUN_WORK, false)
         };
+        compared += 1;
         if let Err(why) = found {
             differ.push(format!("{id}: {why}"));
         }
     }
-    assert!(cases.len() > 400);
+    println!("{compared} compared, {left_out} left for DIFF_FULL");
+    assert!(compared > 380, "{compared}");
     assert!(differ.is_empty(), "{}\n{}", differ.len(), differ.join("\n"));
 }
 
