@@ -134,8 +134,8 @@ pub struct WeekState {
     pub early_days: Ledger<ActGroup, Vec<Day>>,
     /// Open cells nothing is in yet.
     pub empty_cells: i64,
-    /// Step 8, part 1 (GEN-8.8): the repairs' work budgets, journal and cells left Open, set by
-    /// step 3 (`week_repair::start_repairs`).
+    /// Step 8, part 1 (GEN-8.8): the repairs' work budgets and trades, set by step 3
+    /// (`week_repair::start_repairs`).
     pub repairs: crate::week_repair::Repairs,
     /// Step 8, part 2 (GEN-8.10 to 8.32): the search's budgets, findings and moves.
     pub search: crate::week_search::Search,
