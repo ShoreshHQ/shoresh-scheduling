@@ -178,7 +178,7 @@ activity's id). Then:
 The checks raise no errors: a day that can't be read says so (`problem`) and is skipped, so
 there is no error order to keep (convention point 3).
 
-The patterns in a camp's remembered answers and what they suggest on an import's questions (`engine/src/patterns/`, MEMO-3 to 7, INGEST-3.10) (PR #797). The edge reads once. `requests.rs` reads each door ask, field by field in the old order, and refuses at the first wrong field. `answers.rs` reads each remembered row into `Answer`: question, text answer, saved time in integer milliseconds, imported, explicit, shape, whose, short date. `cards.rs` reads each import question into `Card`, and borrows request objects keyed by question id as `ById`; JavaScript's `===` lives there too. `remember.rs` reads the answers to save into `Entry`. The rows, a card's id, an entry's key and answer, a shape and `learn.same` are kept raw, because an answer writes them back or compares them with `===`. Then:
+The patterns in a camp's remembered answers and what they suggest on an import's questions (`engine/src/patterns/`, MEMO-3 to 7, INGEST-3.10) (PRs #797, #802). The edge reads once. `requests.rs` reads each door ask (`fromAnswers`' supporters included), field by field in the old order, and refuses at the first wrong field. `answers.rs` reads each remembered row into `Answer`: question, text answer, saved time in integer milliseconds, imported, explicit, shape, who (`Who`), the day as text and as a short date. Its `raw` row is kept only for the door's examples, and is none for an answer the learned screen's replay builds in place. `cards.rs` reads each import question into `Card`, and borrows request objects keyed by question id as `ById`; JavaScript's `===` lives there too. `remember.rs` reads the answers to save into `Entry`. The rows, a card's id, an entry's key and answer, a shape and `learn.same` are kept raw, because an answer writes them back or compares them with `===`. Then:
 
 | File | What it does |
 |---|---|
@@ -189,9 +189,9 @@ The patterns in a camp's remembered answers and what they suggest on an import's
 | `suggest.rs` | Suggestions (`Suggestion`, `Source`) and the answers filled in on their own |
 | `camp_words.rs` | What Shoresh already knew: common camp names and their kind |
 | `remember.rs` | What an import saves with its answers |
-| `wording.rs`, `dates.rs` | Whose answers, which and when, as a card words them; `Date.parse` and the short date |
+| `wording.rs`, `dates.rs` | Whose answers, which and when, as a card words them, from typed answers; `Date.parse` and the short date |
 | `output.rs` | The typed results written as the answer's JSON |
-| `mod.rs` | `patterns_of` and the module's exports |
+| `mod.rs` | `patterns_of` (typed answers in, typed patterns out; no JSON) and the module's exports |
 | `reference/`, `differential.rs` | Tests only: the old code, and the differential with its invariants and request-error-order tests |
 
 Request errors keep the old order: each ask's fields are read in turn, and the first one of the wrong kind is refused. A test covers every pair of neighbouring fields.
@@ -218,7 +218,7 @@ Tests only:
 
 Learned screen (typed, PR #795): core/engine/src/learned_screen/ replaces learned_screen.rs and learned_history.rs.
 - The door's seven asks are in mod.rs.
-- Inputs are read only by these readers: Spell::new (setup), Answer::read and Who::read (answers), Pattern::read (output of patterns_of), Event::read (stored events).
+- Inputs are read only by these readers: Spell::new (setup), Answer::read, StoredAnswer::read and Who::read (answers; `Who` is patterns::Who), Event::read (stored events). A pattern is not read from JSON: Pattern::of takes it as patterns_of and evaluate give it (PR #802).
 - describe.rs, families.rs, same_names.rs and values.rs hold the question families. answer_row.rs and pattern_row.rs build the rows. history/ holds events, the replay and lines.
 - Parity: the old code is in learned_screen/reference.rs (tests only), and learned_screen/differential.rs runs it against the new code. DIFF_SEEDS sets the seed count (default 2,000) and DIFF_FROM the first seed.
 - Benchmark: cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture.
