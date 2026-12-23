@@ -26,7 +26,12 @@ pub fn template(t: &Template) -> Value {
 /// An answer as a pattern shows it: the row, with what this pattern read of it
 /// (`{ ...row, verdict, name }`).
 fn instance(i: &Instance<'_, '_>) -> Value {
-    let mut out = i.answer.raw.as_object().cloned().unwrap_or_default();
+    let mut out = i
+        .answer
+        .raw
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     out.insert("verdict".into(), json!(i.verdict));
     out.insert("name".into(), json!(i.name));
     Value::Object(out)

@@ -3,24 +3,23 @@
 
 use std::cmp::Ordering;
 
-use serde_json::Value;
-
-use crate::js::{js_space, text, truthy};
+use crate::js::js_space;
 use crate::letters;
 
-use super::dates::short_date;
+use super::answers::Who;
 
 /// The bar's answers (`LEARNING_BAR.instances`): how many answers a card names.
 pub const SHOWN: usize = 3;
 
 /// `whose`: whose answer, as a card says it: "your", "Dana's", "a former user's".
-pub fn whose(row: &Value) -> String {
-    if truthy(row.get("byYou")) {
+pub fn whose(who: &Who) -> String {
+    if who.by_you {
         return "your".into();
     }
-    let by = row.get("byName");
-    let by = if truthy(by) { text(by) } else { String::new() };
-    let first: String = by
+    let first: String = who
+        .by_name
+        .as_deref()
+        .unwrap_or_default()
         .trim_matches(js_space)
         .chars()
         .take_while(|c| !js_space(*c))
@@ -32,25 +31,15 @@ pub fn whose(row: &Value) -> String {
     }
 }
 
-/// One answer a card names: the question in camp words, whose it was, and the day.
-pub struct Named {
+/// One answer a card names: the question in camp words, whose it was, and the day. Borrowed from
+/// the answer, or from what the door read of it.
+pub struct Named<'a> {
     /// The question in camp words, when there is one.
-    pub name: Option<String>,
-    /// Whose answer ([`whose`]).
-    pub who: String,
+    pub name: Option<&'a str>,
+    /// Whose answer.
+    pub who: &'a Who,
     /// The day it was answered, shortly ("Jul 3"), or "".
-    pub on: String,
-}
-
-impl Named {
-    /// An answer as a row has it, its name as text when it has one.
-    pub fn read(row: &Value) -> Self {
-        Self {
-            name: row.get("name").map(|n| text(Some(n))),
-            who: whose(row),
-            on: short_date(row.get("answeredOn")),
-        }
-    }
+    pub on: &'a str,
 }
 
 /// `c/terms` listed: "A", "A and B", "A, B and C".
@@ -122,9 +111,9 @@ fn steps_of(name: &str) -> Vec<Step> {
 /// ASCII's letters, punctuation and accented Latin letters, a name is ordered by its code
 /// points, where a browser uses its full collation (register 115). A name that isn't there goes
 /// last.
-pub fn in_order(names: &mut [Option<String>]) {
+pub fn in_order<S: AsRef<str>>(names: &mut [Option<S>]) {
     names.sort_by(|a, b| match (a, b) {
-        (Some(a), Some(b)) => steps_of(a).cmp(&steps_of(b)),
+        (Some(a), Some(b)) => steps_of(a.as_ref()).cmp(&steps_of(b.as_ref())),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,
@@ -134,22 +123,26 @@ pub fn in_order(names: &mut [Option<String>]) {
 /// `fromAnswers`: whose answers and when, as a card words them: "your answers for Lunch 1,
 /// Lunch 2 and Lunch 3 on Jul 3 and Oct 12", or "answers for ... (yours Jul 3, Dana's Oct 12)".
 /// `shown` are the first answers, at most [`SHOWN`]; `total` counts them all.
-pub fn from_answers(shown: &[Named], total: usize) -> String {
-    let mut names: Vec<Option<String>> = shown.iter().map(|r| r.name.clone()).collect();
+pub fn from_answers(shown: &[Named<'_>], total: usize) -> String {
+    let mut names: Vec<Option<&str>> = shown.iter().map(|r| r.name).collect();
     in_order(&mut names);
-    let names: Vec<String> = names.into_iter().map(Option::unwrap_or_default).collect();
+    let names: Vec<String> = names
+        .into_iter()
+        .map(|n| n.unwrap_or_default().to_string())
+        .collect();
     let names = join_names(&names, total);
+    let whose_each: Vec<String> = shown.iter().map(|r| whose(r.who)).collect();
     let mut people: Vec<&str> = Vec::new();
-    for r in shown {
-        if !people.contains(&r.who.as_str()) {
-            people.push(&r.who);
+    for who in &whose_each {
+        if !people.contains(&who.as_str()) {
+            people.push(who);
         }
     }
     if let [one] = people.as_slice() {
         let mut dates: Vec<String> = Vec::new();
         for r in shown {
-            if !r.on.is_empty() && !dates.contains(&r.on) {
-                dates.push(r.on.clone());
+            if !r.on.is_empty() && !dates.iter().any(|d| d == r.on) {
+                dates.push(r.on.to_string());
             }
         }
         let on = if dates.is_empty() {
@@ -160,8 +153,8 @@ pub fn from_answers(shown: &[Named], total: usize) -> String {
         return format!("{one} answers for {names}{on}");
     }
     let mut stamps: Vec<String> = Vec::new();
-    for r in shown {
-        let who = if r.who == "your" { "yours" } else { &r.who };
+    for (r, who) in shown.iter().zip(&whose_each) {
+        let who = if who == "your" { "yours" } else { who };
         let stamp = format!("{who} {}", r.on).trim_matches(js_space).to_string();
         if !stamps.contains(&stamp) {
             stamps.push(stamp);

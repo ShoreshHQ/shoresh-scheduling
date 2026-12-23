@@ -1,19 +1,16 @@
 //! A pattern's row (`view.js` patternRow, progressLine, patternFlag): one pattern the camp's
-//! answers make ([`crate::patterns::patterns_of`]), as the screen lists it. Its reader,
-//! [`Pattern::read`], is the one place a pattern's fields are read by name.
+//! answers make ([`crate::patterns::patterns_of`]), as the screen lists it. The pattern is taken
+//! as the patterns work it out ([`Pattern::of`]); no JSON is read.
 
 use serde_json::{Map, Value, json};
 
-use crate::js::{compare_text, text, truthy};
+use crate::js::compare_text;
+use crate::patterns::{self, BAR_INSTANCES, Band, Evaluation, Group, Missing};
 use crate::patterns::{in_order, join_names, short_date};
 use crate::terms::{Terms, article};
 
 use super::answer_row::Who;
-use super::spell::list;
 use super::text::capital;
-
-/// The bar's answers (`LEARNING_BAR.instances`).
-const BAR_INSTANCES: u64 = 3;
 
 /// More answers to suggest again after a disagreement (`SUGGEST_AGAIN_ANSWERS`).
 const SUGGEST_AGAIN_ANSWERS: u64 = 2;
@@ -22,32 +19,6 @@ const SUGGEST_AGAIN_ANSWERS: u64 = 2;
 const AUTO_ANSWER: &str = "fixed";
 
 const PATTERN_FORGOTTEN: &str = "It won't be suggested again. Its answers stay.";
-
-/// How far a pattern has come: it asks, it suggests, or it is steady, in that order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Band {
-    Ask,
-    Suggest,
-    Established,
-}
-
-impl Band {
-    /// A band as the patterns write it; anything else asks.
-    fn read(band: &str) -> Self {
-        match band {
-            "suggest" => Self::Suggest,
-            "established" => Self::Established,
-            _ => Self::Ask,
-        }
-    }
-}
-
-/// What a pattern still needs, of what the screen says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Missing {
-    AnotherImport,
-    Explicit,
-}
 
 /// One answer a pattern names.
 #[derive(Debug, Clone)]
@@ -58,79 +29,47 @@ struct Instance {
     answered_on: String,
 }
 
-/// One pattern, read once.
+/// One pattern, as the patterns work it out ([`crate::patterns::patterns_of`]).
 #[derive(Debug, Clone)]
 pub(crate) struct Pattern {
-    pub template: String,
+    pub template: &'static str,
     pub antecedent: String,
-    /// Its verdict when it is text, else "".
-    verdict: String,
+    verdict: &'static str,
     shape: bool,
-    agree: u64,
-    pub disagree: u64,
-    /// Its progress: agreeing answers of those needed, its band (as written, for the row and
-    /// for "ask", which only a band written so means; and read).
-    pub agreeing: u64,
-    needed: u64,
-    band_text: String,
+    agree: usize,
+    pub disagree: usize,
+    /// How many of the answers agree with the latest: those of its progress.
+    pub agreeing: usize,
     pub band: Band,
     missing: Vec<Missing>,
     /// The answers it names: its supporters, else (when its latest import disagrees) them all.
     shown: Vec<Instance>,
 }
 
-fn get_u64(v: Option<&Value>) -> u64 {
-    v.and_then(Value::as_u64).unwrap_or_default()
-}
-
-fn or_empty_text(value: Option<&Value>) -> String {
-    if truthy(value) {
-        text(value)
-    } else {
-        String::new()
-    }
-}
-
 impl Pattern {
-    pub fn read(p: &Value) -> Self {
-        let progress = p.get("progress");
-        let at = |k: &str| progress.and_then(|x| x.get(k));
-        let band_text = text(at("band"));
-        let supporters = list(p.get("supporters"));
-        let shown = if supporters.is_empty() {
-            list(p.get("instances"))
+    /// A pattern the answers show, with its evaluation.
+    pub fn of(group: &Group<'_, '_>, ev: &Evaluation<'_, '_, '_>) -> Self {
+        let shown: &[patterns::Instance<'_, '_>] = if ev.supporters.is_empty() {
+            &group.instances
         } else {
-            supporters
+            ev.supporters
         };
         Self {
-            template: text(p.get("template")),
-            antecedent: text(p.get("antecedent")),
-            verdict: p
-                .get("verdict")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            shape: truthy(p.get("shape")),
-            agree: get_u64(p.get("agree")),
-            disagree: get_u64(p.get("disagree")),
-            agreeing: get_u64(at("agreeing")),
-            needed: get_u64(at("needed")),
-            band: Band::read(&band_text),
-            band_text,
-            missing: list(at("missing"))
-                .iter()
-                .filter_map(|m| match m.as_str() {
-                    Some("another_import") => Some(Missing::AnotherImport),
-                    Some("explicit") => Some(Missing::Explicit),
-                    _ => None,
-                })
-                .collect(),
+            template: group.family.as_str(),
+            antecedent: group.antecedent.clone(),
+            verdict: ev.verdict,
+            shape: ev.shape.is_some(),
+            agree: ev.agree,
+            disagree: ev.disagree,
+            agreeing: ev.supporters.len(),
+            band: ev.band,
+            missing: ev.missing.clone(),
             shown: shown
                 .iter()
-                .map(|r| Instance {
-                    name: text(r.get("name")),
-                    who: Who::read(r),
-                    answered_on: or_empty_text(r.get("answeredOn")),
+                .map(|i| Instance {
+                    name: i.name.clone(),
+                    who: i.answer.who.clone(),
+                    answered_on: i.answer.answered_on.clone(),
                 })
                 .collect(),
         }
@@ -152,13 +91,13 @@ impl Pattern {
 
     /// `progressLine`: how close it is to pre-selecting, in words (MEMO-6.7).
     fn progress_line(&self) -> String {
-        let (agreeing, needed) = (self.agreeing, self.needed);
+        let (agreeing, needed) = (self.agreeing, BAR_INSTANCES);
         let count = if agreeing > needed {
             format!("{agreeing} answers ({needed} needed)")
         } else {
             format!("{agreeing} of {needed} answers")
         };
-        if self.band_text == "ask" && self.disagree > 0 {
+        if self.band == Band::Ask && self.disagree > 0 {
             return format!(
                 "Your latest answer disagrees - {SUGGEST_AGAIN_ANSWERS} more agreeing answers to suggest again"
             );
@@ -166,9 +105,11 @@ impl Pattern {
         let still: Vec<&str> = self
             .missing
             .iter()
-            .map(|m| match m {
-                Missing::AnotherImport => "needs one more import",
-                Missing::Explicit => "needs one answer you picked yourself",
+            .filter_map(|m| match m {
+                // Said by its count, not as what is still needed.
+                Missing::MoreAnswers => None,
+                Missing::AnotherImport => Some("needs one more import"),
+                Missing::Explicit => Some("needs one answer you picked yourself"),
             })
             .collect();
         if self.band == Band::Established && still.is_empty() {
@@ -232,8 +173,8 @@ pub(crate) struct PatternRow {
     who: String,
     progress: String,
     confidence: String,
-    meter: u64,
-    band: String,
+    meter: usize,
+    band: &'static str,
     flag: &'static str,
     answered_on: String,
 }
@@ -263,9 +204,12 @@ impl PatternRow {
 
 /// `patternRow`: one pattern as a row of its group.
 pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
-    let mut names: Vec<Option<String>> = p.shown.iter().map(|r| Some(r.name.clone())).collect();
+    let mut names: Vec<Option<&str>> = p.shown.iter().map(|r| Some(r.name.as_str())).collect();
     in_order(&mut names);
-    let names: Vec<String> = names.into_iter().map(Option::unwrap_or_default).collect();
+    let names: Vec<String> = names
+        .into_iter()
+        .map(|n| n.unwrap_or_default().to_string())
+        .collect();
     let mut authors: Vec<String> = Vec::new();
     for r in &p.shown {
         let who = r.who.words();
@@ -280,7 +224,7 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
         }
     }
     let joined = join_names(&names, names.len());
-    let title = match kind_term(&p.verdict) {
+    let title = match kind_term(p.verdict) {
         Some(term) if p.numbered_or_meal() => {
             if names.len() > 1 {
                 format!("{joined} are {}", t.p_in(term))
@@ -288,9 +232,9 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
                 format!("{joined} is {}", article(&t.s_in(term)))
             }
         }
-        _ => format!("{}: {joined}", verdict_words(&p.template, &p.verdict, t)),
+        _ => format!("{}: {joined}", verdict_words(p.template, p.verdict, t)),
     };
-    let group = match p.template.as_str() {
+    let group = match p.template {
         "numbered" | "meal" => Some("classify"),
         "spelling" | "list" | "together" => Some("split"),
         _ => None,
@@ -302,7 +246,7 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
     };
     PatternRow {
         id: p.id(),
-        template: p.template.clone(),
+        template: p.template.to_string(),
         antecedent: p.antecedent.clone(),
         group,
         title,
@@ -314,7 +258,7 @@ pub(crate) fn pattern_row(p: &Pattern, t: &Terms) -> PatternRow {
         progress: p.progress_line(),
         confidence: format!("{} agree{earlier}", p.agree),
         meter: p.agreeing.min(BAR_INSTANCES),
-        band: p.band_text.clone(),
+        band: p.band.as_str(),
         flag: p.flag(),
         answered_on: latest.to_string(),
     }
