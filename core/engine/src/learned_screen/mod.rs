@@ -39,7 +39,7 @@ use serde_json::Value;
 use crate::patterns::patterns_of;
 use crate::terms::Terms;
 
-use answer_row::{Answer, given_text, is_marker, learned_row};
+use answer_row::{Answer, given, is_marker, learned_row};
 use pattern_row::{Pattern, pattern_row};
 use spell::{Spell, list};
 
@@ -54,8 +54,8 @@ fn spell_of(request: &Value) -> Spell {
 /// The door's `learnedDescribe`: `{ question, answer, terms, setup }`.
 pub fn ask_describe(request: &Value) -> Value {
     describe::describe(
-        &given_text(request.get("question")),
-        &given_text(request.get("answer")),
+        &given(request.get("question")),
+        &given(request.get("answer")),
         &terms_of(request),
         &spell_of(request),
     )

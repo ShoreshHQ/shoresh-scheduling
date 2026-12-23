@@ -144,17 +144,37 @@ impl Event {
         )
     }
 
-    /// A remembered answer as it is stored, under no id, to bring back on an undo.
-    pub fn stored(a: &Value) -> Remembered {
-        Self::new(a, What::Other, None, false).row
-    }
-
     /// The id it was saved under, when it has one (`e.answerId || null`).
     pub fn answer_id_or_null(&self) -> Value {
         self.answer_id
             .clone()
             .filter(|v| truthy(Some(v)))
             .unwrap_or(Value::Null)
+    }
+}
+
+/// One remembered answer, read once: as an older event (`allEvents`), and as it is stored, under
+/// no id, to bring back on an undo.
+#[derive(Debug, Clone)]
+pub(super) struct StoredAnswer {
+    pub event: Event,
+    pub stored: Remembered,
+}
+
+impl StoredAnswer {
+    pub fn read(a: &Value) -> Self {
+        let what = if is_marker(a.get("question")) {
+            What::Forgotten
+        } else if truthy(a.get("fromLearned")) {
+            What::Changed
+        } else {
+            What::Answered
+        };
+        let event = Event::new(a, what, a.get("id").cloned(), true);
+        let mut stored = event.row.clone();
+        stored.answer.id = None;
+        stored.from_learned = false;
+        Self { event, stored }
     }
 }
 
@@ -165,7 +185,7 @@ pub(super) fn order_key(time: f64) -> f64 {
 
 /// `allEvents`: the events, with a remembered answer that has none read as answered when it was
 /// saved, in time order.
-pub(super) fn all_events(events: &[Value], answers: &[Value]) -> Vec<Event> {
+pub(super) fn all_events(events: &[Value], answers: &[StoredAnswer]) -> Vec<Event> {
     let mut all: Vec<Event> = events.iter().map(Event::read).collect();
     let known: HashSet<String> = all
         .iter()
@@ -177,17 +197,9 @@ pub(super) fn all_events(events: &[Value], answers: &[Value]) -> Vec<Event> {
         .map(|e| key(e.answer_id.as_ref()))
         .collect();
     for a in answers {
-        if known.contains(&key(a.get("id"))) {
-            continue;
+        if !known.contains(&key(a.event.answer_id.as_ref())) {
+            all.push(a.event.clone());
         }
-        let what = if is_marker(a.get("question")) {
-            What::Forgotten
-        } else if truthy(a.get("fromLearned")) {
-            What::Changed
-        } else {
-            What::Answered
-        };
-        all.push(Event::new(a, what, a.get("id").cloned(), true));
     }
     all.sort_by(|a, b| {
         order_key(a.time)

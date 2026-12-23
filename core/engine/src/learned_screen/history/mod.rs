@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::Value;
 
 use crate::canonical::js_number;
-use crate::js::JsMap;
+use crate::js::{JsMap, text, truthy};
 use crate::patterns::{key_parts, patterns_of};
 use crate::suggestions::short_date;
 use crate::terms::Terms;
@@ -24,12 +24,12 @@ use crate::terms::Terms;
 use super::answer_row::learned_row;
 use super::pattern_row::{Band, Pattern, pattern_row};
 use super::spell::Spell;
-use events::{Event, Remembered, What, all_events, key};
+use events::{Event, Remembered, StoredAnswer, What, all_events, key};
 use lines::{Line, LineKind, finish, how_of};
 
 /// `pattern:<template>:<antecedent>` of a forgotten pattern's marker.
 fn marker_id(question: Option<&Value>) -> String {
-    let parts = key_parts(&crate::js::text(question));
+    let parts = key_parts(&text(question));
     let part = |i: usize| parts.get(i).cloned().unwrap_or_else(|| "undefined".into());
     format!("pattern:{}:{}", part(1), part(2))
 }
@@ -77,7 +77,7 @@ impl Replay<'_> {
                 LineKind::Forgotten
             }
             What::Undone => {
-                let back = if crate::js::truthy(e.answer_id.as_ref()) {
+                let back = if truthy(e.answer_id.as_ref()) {
                     self.by_answer
                         .get(&id_key)
                         .cloned()
@@ -117,7 +117,7 @@ impl Replay<'_> {
                 .filter(|s| !s.is_empty())
                 .cloned()
                 .unwrap_or_else(|| {
-                    key_parts(&crate::js::text(e.question.as_ref()))
+                    key_parts(&text(e.question.as_ref()))
                         .get(2)
                         .cloned()
                         .unwrap_or_default()
@@ -192,12 +192,13 @@ pub(crate) fn history_lines(
     t: &Terms,
     spell: &Spell,
 ) -> Vec<Value> {
+    let parsed: Vec<StoredAnswer> = answers.iter().map(StoredAnswer::read).collect();
     let mut replay = Replay {
         state: JsMap::new(),
         by_answer: HashMap::new(),
-        stored: answers
+        stored: parsed
             .iter()
-            .map(|a| (key(a.get("id")), Event::stored(a)))
+            .map(|a| (key(a.event.answer_id.as_ref()), a.stored.clone()))
             .collect(),
         titles: HashMap::new(),
         bands: HashMap::new(),
@@ -205,7 +206,7 @@ pub(crate) fn history_lines(
         spell,
         lines: Vec::new(),
     };
-    let ordered = all_events(events, answers);
+    let ordered = all_events(events, &parsed);
     // One save at a time: the events saved at the same moment.
     for group in ordered.chunk_by(|a, b| a.time == b.time) {
         let Some(first) = group.first() else {
@@ -218,5 +219,5 @@ pub(crate) fn history_lines(
         }
         replay.patterns_after(first, step, &markers);
     }
-    finish(replay.lines, answers, t, spell)
+    finish(replay.lines, &parsed, answers, t, spell)
 }

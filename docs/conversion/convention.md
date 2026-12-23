@@ -96,7 +96,8 @@ the same answers.
 *How it is applied (the coordinator's technical reading, 2026-12-22):* modules follow
 responsibility, not the old JS or Apex file layout, with typed seams between them and parsing,
 planning and output apart (point 1). Several Rust files are large today (`week_search.rs` 2,226
-lines, `letters.rs` 1,485, `checks.rs` 1,484, `learned_screen.rs` 1,191). Each is split and
+lines, `letters.rs` 1,485, `checks.rs` 1,484). `learned_screen.rs` (1,191) is done: split by job in
+PR #795. Each is split and
 simplified when its step moves onto types under point 5's old == new proof, one ticket at a time
 (point 9), not in one large reshuffle. Simplifying removes duplication, workarounds the old platform
 needed, and paths proven dead by the differential run or a test, and lets the type system carry

@@ -10,11 +10,11 @@ use crate::patterns::patterns_of;
 use crate::suggestions::short_date;
 use crate::terms::Terms;
 
-use super::super::answer_row::{Answer, is_marker, learned_row};
+use super::super::answer_row::{Answer, learned_row};
 use super::super::describe::Group;
 use super::super::pattern_row::{Pattern, pattern_row};
 use super::super::spell::Spell;
-use super::events::{key, order_key};
+use super::events::{StoredAnswer, key, order_key};
 
 /// What a line tells: an event's kind, or a pattern's step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,7 +182,13 @@ impl Line {
 /// `finish`: the lines newest first (a pattern's step before the event, then by title, then as
 /// made), one per question and per pattern, its newest; the newest line of each answer and
 /// pattern that is still there shows it as it is now.
-pub(super) fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spell) -> Vec<Value> {
+pub(super) fn finish(
+    lines: Vec<Line>,
+    answers: &[StoredAnswer],
+    raw: &[Value],
+    t: &Terms,
+    spell: &Spell,
+) -> Vec<Value> {
     let mut indexed: Vec<(usize, Line)> = lines.into_iter().enumerate().collect();
     indexed.sort_by(|(i, a), (j, b)| {
         order_key(b.time)
@@ -201,12 +207,12 @@ pub(super) fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spe
         }
         sorted.push(line);
     }
-    let live: HashMap<String, Answer> = answers
+    let live: HashMap<String, &Answer> = answers
         .iter()
-        .filter(|a| !is_marker(a.get("question")))
-        .map(|a| (key(a.get("id")), Answer::read(a)))
+        .filter(|a| !a.event.marker)
+        .map(|a| (key(a.event.answer_id.as_ref()), &a.event.row.answer))
         .collect();
-    let patterns: HashMap<String, Pattern> = patterns_of(answers)
+    let patterns: HashMap<String, Pattern> = patterns_of(raw)
         .iter()
         .map(Pattern::read)
         .map(|p| (key(Some(&json!(p.id()))), p))
