@@ -218,7 +218,7 @@ Tests only:
 
 Learned screen (typed, PR #795): core/engine/src/learned_screen/ replaces learned_screen.rs and learned_history.rs.
 - The door's seven asks are in mod.rs.
-- Inputs are read only by these readers: Spell::new (setup), Answer::read, StoredAnswer::read and Who::read (answers; `Who` is patterns::Who), Event::read (stored events). A pattern is not read from JSON: Pattern::of takes it as patterns_of and evaluate give it (PR #802).
+- Inputs are read only by these readers: Spell::new (setup), Answer::read, StoredAnswer::read and Who::read (answers; `Who` is patterns::Who), Event::read (stored events). A pattern is not read from JSON: Pattern::of takes a group from patterns_of, evaluates it and borrows its answers (PR #802).
 - describe.rs, families.rs, same_names.rs and values.rs hold the question families. answer_row.rs and pattern_row.rs build the rows. history/ holds events, the replay and lines.
 - Parity: the old code is in learned_screen/reference.rs (tests only), and learned_screen/differential.rs runs it against the new code. DIFF_SEEDS sets the seed count (default 2,000) and DIFF_FROM the first seed.
 - Benchmark: cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture.
