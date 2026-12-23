@@ -16,19 +16,17 @@
 //! and (outside the last resort) no day with more Open cells. Only a weekly max may bend; locks,
 //! hand edits and anything kept never move. Work is counted in moves tried, never time.
 
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use serde_json::Value;
 
-use crate::js::{Ledger, max, text};
+use crate::js::max;
 use crate::progress::Now;
-use crate::setup::Activity;
-use crate::week_options::{allowed, head_of, shortfall};
+use crate::week_options::{Shortfall, allowed, early_sessions, head_of, shortfall};
 use crate::week_repair::Trade;
 use crate::week_rules::lex_less;
-use crate::week_search::{SearchMove, out_of_work, split_key};
-use crate::week_state::{WeekState, block_text, cell_key};
+use crate::week_search::{SearchMove, out_of_work};
+use crate::week_state::{Act, Board, Cell, Day, Group, GroupAct, IdSet, Ledger, Period, WeekState};
 
 // GEN-8.24, 8.28: steps of one chain, moves tried for one group and activity, and for the pass.
 const CHAIN_STEPS: i64 = 4;
@@ -37,67 +35,57 @@ const PASS_WORK: i64 = 60000;
 /// Moves tried between pauses, so the screen keeps the tab responsive.
 const PAUSE_EVERY: i64 = 200;
 
-fn movable(st: &WeekState, k: &str) -> bool {
-    st.search.free_slot_by_key.contains_key(k) && !st.kept_keys.has(k)
+fn movable(st: &WeekState, k: Cell) -> bool {
+    st.search.free_at.get(k).is_some() && !st.kept_keys.has(k)
 }
 
 /// The placement covering a cell.
 #[derive(Debug, Clone)]
 struct Placement {
-    act: usize,
-    g: String,
-    d: usize,
-    b: String,
-    keys: Vec<String>,
+    act: Act,
+    group: Group,
+    period: Period,
+    cells: Vec<Cell>,
 }
 
-fn placement_at(st: &WeekState, k: &str) -> Option<Placement> {
+fn placement_at(st: &WeekState, k: Cell) -> Option<Placement> {
     if !st.assigned.has(k) {
         return None;
     }
-    let hk = head_of(st, k);
-    let (g, d, b) = split_key(&hk);
-    let act = st.assigned.get(&hk).and_then(|id| st.act_by_id(id))?;
-    let keys = st
-        .own_blocks(st.acts.get(act)?, d, &b)
-        .iter()
-        .map(|id| cell_key(&g, d, id))
-        .collect();
-    Some(Placement { act, g, d, b, keys })
-}
-
-/// Whether the group is short of its minimum of act (after a session was taken out).
-fn needs(st: &WeekState, g: &Value, act: &Activity) -> bool {
-    st.eligible(act, g) && f64::from(st.count(&text(Some(g)), &text(Some(&act.id)))) < act.min
-}
-
-/// The day's free cells nothing is in.
-fn open_on(st: &WeekState, d: usize) -> usize {
-    st.search.free_by_day.get(d).map_or(0, |l| {
-        l.iter()
-            .filter(|s| !st.assigned.has(&WeekState::key_of(s)))
-            .count()
+    let board = &st.board;
+    let head = head_of(st, k);
+    let act = *st.assigned.get(head)?;
+    let cut = board.cut(head);
+    Some(Placement {
+        act,
+        group: cut.group,
+        period: cut.period,
+        cells: board.placement(act, head),
     })
 }
 
-fn short_of(st: &WeekState, groups: &[Value]) -> Ledger<f64> {
-    shortfall(st, groups).1
+/// Whether the group is short of its minimum of act (after a session was taken out).
+fn needs(st: &WeekState, g: Group, a: Act) -> bool {
+    st.board.is_for(a, g) && st.sessions(g, a) < st.board.act(a).min
 }
 
-fn total(short: &Ledger<f64>) -> f64 {
-    short.values().fold(0.0, |n, x| n + x)
+/// The day's free cells nothing is in.
+fn open_on(st: &WeekState, d: Day) -> usize {
+    let free = st.search.free_by_day.get(d).iter();
+    free.filter(|s| !st.assigned.has(s.cell)).count()
+}
+
+fn total(short: &Shortfall) -> f64 {
+    short.iter().fold(0.0, |n, (_, missing)| n + missing)
 }
 
 /// Sessions over a weekly max, for these groups.
-fn over_max(st: &WeekState, groups: &[Value]) -> f64 {
+fn over_max(st: &WeekState, groups: &[Group]) -> f64 {
     let mut n = 0.0;
-    for g in groups {
-        for act in &st.acts {
-            if let Some(most) = act.max {
-                n += max(
-                    0.0,
-                    f64::from(st.count(&text(Some(g)), &text(Some(&act.id)))) - most,
-                );
+    for &g in groups {
+        for a in st.board.acts() {
+            if let Some(most) = st.board.act(a).max {
+                n += max(0.0, st.sessions(g, a) - most);
             }
         }
     }
@@ -105,29 +93,13 @@ fn over_max(st: &WeekState, groups: &[Value]) -> f64 {
 }
 
 /// How many of these groups' early-week goals are met as the week stands.
-fn early_met(st: &WeekState, groups: &[Value]) -> f64 {
+fn early_met(st: &WeekState, groups: &[Group]) -> f64 {
     let mut met = 0.0;
-    for g in groups {
-        let gs = text(Some(g));
-        for act in &st.acts {
-            let Some((count, _)) = act.early else {
-                continue;
-            };
-            let id = text(Some(&act.id));
-            let Some(days) = st.early_days.get(&format!("{id}|{gs}")) else {
-                continue;
-            };
-            if days.is_empty() {
-                continue;
-            }
-            let mut n = 0.0;
-            for d in days {
-                n += st
-                    .daily_usage
-                    .get(&format!("{gs}|{d}|{id}"))
-                    .map_or(0.0, |x| f64::from(*x));
-            }
-            if n >= count {
+    for &g in groups {
+        for a in st.board.acts() {
+            if let Some((goal, _)) = st.board.act(a).early
+                && early_sessions(st, a, g).is_some_and(|(had, _)| f64::from(had) >= goal)
+            {
                 met += 1.0;
             }
         }
@@ -136,14 +108,13 @@ fn early_met(st: &WeekState, groups: &[Value]) -> f64 {
 }
 
 /// Same-activity sessions on back-to-back days, for these groups.
-fn back_to_back(st: &WeekState, groups: &[Value]) -> f64 {
+fn back_to_back(st: &WeekState, groups: &[Group]) -> f64 {
+    let days: Vec<Day> = st.board.week_days().collect();
     let mut n = 0.0;
-    for g in groups {
-        let gs = text(Some(g));
-        for act in &st.acts {
-            let id = text(Some(&act.id));
-            for d in 1..st.days().len() {
-                if st.on_day(&gs, d - 1, &id) && st.on_day(&gs, d, &id) {
+    for &g in groups {
+        for a in st.board.acts() {
+            for (x, y) in days.iter().zip(days.iter().skip(1)) {
+                if st.on_day(g, *x, a) && st.on_day(g, *y, a) {
                     n += 1.0;
                 }
             }
@@ -153,50 +124,44 @@ fn back_to_back(st: &WeekState, groups: &[Value]) -> f64 {
 }
 
 /// One step of a chain, kept so it can be undone or replayed.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 struct Step {
-    act: usize,
-    g: String,
-    d: usize,
-    b: String,
+    act: Act,
+    group: Group,
+    period: Period,
     placed: bool,
 }
 
 /// What a chain must still do: put a session back for a group, or refill a cell.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 enum Task {
-    Place(usize, Value),
-    Fill(String),
+    Place(Act, Group),
+    Fill(Cell),
 }
 
-/// A start for the activity: its day, first block and cells.
+/// A start for the activity: its first period and its cells.
 struct Start {
-    d: usize,
-    b: String,
-    keys: Vec<String>,
+    period: Period,
+    cells: Vec<Cell>,
 }
 
 /// The search for one group and activity (`bestChain`).
 struct Chain {
-    acts: Rc<Vec<Activity>>,
-    g0: Value,
+    board: Rc<Board>,
+    g0: Group,
     budget: i64,
     trade: bool,
     journal: Vec<Step>,
-    groups: Vec<Value>,
-    before: Ledger<f64>,
+    groups: Vec<Group>,
+    before: Shortfall,
     before_total: f64,
     empty_before: i64,
-    open_before: Vec<usize>,
+    open_before: Vec<(Day, usize)>,
     work: i64,
     best: Option<(Vec<f64>, Vec<Step>)>,
 }
 
 impl Chain {
-    fn act(&self, i: usize) -> Option<Activity> {
-        self.acts.get(i).cloned()
-    }
-
     fn spent(&self, st: &WeekState) -> bool {
         self.work >= self.budget || out_of_work(st)
     }
@@ -211,28 +176,22 @@ impl Chain {
         }
     }
 
-    fn do_place(&mut self, st: &mut WeekState, a: usize, g: &str, d: usize, b: &str) {
-        if let Some(act) = self.acts.get(a) {
-            st.place(act, g, d, b);
-        }
+    fn do_place(&mut self, st: &mut WeekState, act: Act, group: Group, period: Period) {
+        st.place(act, group, period);
         self.journal.push(Step {
-            act: a,
-            g: g.to_owned(),
-            d,
-            b: b.to_owned(),
+            act,
+            group,
+            period,
             placed: true,
         });
     }
 
     fn do_unplace(&mut self, st: &mut WeekState, p: &Placement) {
-        if let Some(act) = self.acts.get(p.act) {
-            st.unplace(act, &p.g, p.d, &p.b);
-        }
+        st.unplace(p.act, p.group, p.period);
         self.journal.push(Step {
             act: p.act,
-            g: p.g.clone(),
-            d: p.d,
-            b: p.b.clone(),
+            group: p.group,
+            period: p.period,
             placed: false,
         });
     }
@@ -242,12 +201,10 @@ impl Chain {
             let Some(j) = self.journal.pop() else {
                 break;
             };
-            if let Some(act) = self.acts.get(j.act) {
-                if j.placed {
-                    st.unplace(act, &j.g, j.d, &j.b);
-                } else {
-                    st.place(act, &j.g, j.d, &j.b);
-                }
+            if j.placed {
+                st.unplace(j.act, j.group, j.period);
+            } else {
+                st.place(j.act, j.group, j.period);
             }
         }
     }
@@ -262,24 +219,20 @@ impl Chain {
             if opened > 0 {
                 return;
             }
-            let mut days: Vec<usize> = Vec::new();
-            for j in &self.journal {
-                if !days.contains(&j.d) {
-                    days.push(j.d);
-                }
-            }
-            for d in days {
-                if open_on(st, d) > self.open_before.get(d).copied().unwrap_or(0) {
-                    return;
-                }
+            let changed = |d: Day| {
+                let mut steps = self.journal.iter();
+                steps.any(|j| self.board.day_of(j.period) == d)
+            };
+            let mut before = self.open_before.iter();
+            if before.any(|&(d, had)| changed(d) && open_on(st, d) > had) {
+                return;
             }
         }
-        let now = short_of(st, &self.groups);
+        let now = shortfall(st, &self.groups);
         let mut now_total = self.before_total;
-        for g in &self.groups {
-            let prefix = format!("{}|", text(Some(g)));
+        for &g in &self.groups {
             for (k, missing) in self.before.iter() {
-                if k.starts_with(&prefix) {
+                if self.board.is_of_group(k, g) {
                     now_total -= missing;
                 }
             }
@@ -288,10 +241,8 @@ impl Chain {
         if now_total >= self.before_total || opened as f64 > self.before_total - now_total {
             return;
         }
-        for (k, missing) in now.iter() {
-            if *missing > crate::js::or_zero(self.before.get(k).copied()) {
-                return;
-            }
+        if now.iter().any(|(k, missing)| missing > self.before.of(k)) {
+            return;
         }
         // The last resort leaves as few cells Open as it can, then saves the most.
         let empty = st.empty_cells as f64;
@@ -325,48 +276,46 @@ impl Chain {
         let mut rest = tasks;
         let task = rest.remove(i);
         match task {
-            Task::Fill(k) => self.fill(st, &k, rest, steps),
+            Task::Fill(k) => self.fill(st, k, rest, steps),
             Task::Place(a, g) => {
                 if steps > 0 {
-                    self.place(st, a, &g, rest, steps - 1);
+                    self.place(st, a, g, rest, steps - 1);
                 }
             }
         }
     }
 
     /// An emptied cell gets any one-block activity allowed for its group there.
-    fn fill(&mut self, st: &mut WeekState, k: &str, rest: Vec<Task>, steps: i64) {
+    fn fill(&mut self, st: &mut WeekState, k: Cell, rest: Vec<Task>, steps: i64) {
         if st.assigned.has(k) {
             self.run(st, rest, steps);
             return;
         }
-        let (gs, d, b) = split_key(k);
-        let g = Value::from(gs.clone());
+        let board = Rc::clone(&self.board);
+        let cut = board.cut(k);
+        let (g, p) = (cut.group, cut.period);
         let mut any = false;
-        for a in 0..self.acts.len() {
+        for a in board.acts() {
             if self.spent(st) {
                 return;
             }
-            let Some(act) = self.act(a) else {
-                continue;
-            };
-            if !st.eligible(&act, &g) {
+            if !board.is_for(a, g) {
                 continue;
             }
             // The last resort leaves a cell Open only when nothing allowed is left for its group
             // there, a longer activity starting there included.
-            if act.span != 1.0 {
+            if board.length(a) != 1 {
                 if self.trade && !any {
                     self.tried(st);
-                    any = allowed(st, &act, &g, d, &b).is_some();
+                    any = allowed(st, a, g, p).is_some();
                 }
                 continue;
             }
             self.tried(st);
-            if allowed(st, &act, &g, d, &b).is_some() {
+            if allowed(st, a, g, p).is_some() {
                 any = true;
                 let mark = self.journal.len();
-                self.do_place(st, a, &gs, d, &b);
+                self.do_place(st, a, g, p);
                 self.run(st, rest.clone(), steps);
                 self.undo_to(st, mark);
             }
@@ -379,46 +328,24 @@ impl Chain {
     }
 
     /// The group's cells `act` could start in, in day and block order.
-    fn starts(st: &WeekState, act: &Activity, g: &str) -> Vec<Start> {
-        let id = text(Some(&act.id));
+    fn starts(st: &WeekState, a: Act, g: Group) -> Vec<Start> {
+        let board = &st.board;
         let mut out = Vec::new();
-        for d in 0..st.days().len() {
-            if st.on_day(g, d, &id) {
-                continue;
-            }
-            let blocks = st.blocks_of(d);
-            let mut i = 0usize;
-            #[allow(clippy::cast_precision_loss)]
-            while i as f64 + act.span <= blocks.len() as f64 {
-                let mut keys = Vec::new();
-                let mut j = 0usize;
-                while (j as f64) < act.span {
-                    if let Some(x) = blocks.get(i + j) {
-                        keys.push(cell_key(g, d, &block_text(x)));
-                    }
-                    j += 1;
-                }
-                if keys.iter().all(|k| movable(st, k))
-                    && let Some(first) = blocks.get(i)
+        for d in board.week_days().filter(|&d| !st.on_day(g, d, a)) {
+            for periods in board.periods_of(d).windows(board.length(a).max(1)) {
+                let cells: Vec<Cell> = periods.iter().map(|&p| board.cell(g, p)).collect();
+                if let Some(&period) = periods.first()
+                    && cells.iter().all(|&k| movable(st, k))
                 {
-                    out.push(Start {
-                        d,
-                        b: block_text(first),
-                        keys,
-                    });
+                    out.push(Start { period, cells });
                 }
-                i += 1;
             }
         }
         out
     }
 
-    fn place(&mut self, st: &mut WeekState, a: usize, g: &Value, rest: Vec<Task>, steps: i64) {
-        let Some(act) = self.act(a) else {
-            return;
-        };
-        let gs = text(Some(g));
-        for s in Self::starts(st, &act, &gs) {
+    fn place(&mut self, st: &mut WeekState, a: Act, g: Group, rest: Vec<Task>, steps: i64) {
+        for s in Self::starts(st, a, g) {
             if self.spent(st) {
                 return;
             }
@@ -427,11 +354,11 @@ impl Chain {
             // Take out what is in the cells (whole placements; one reaching a kept cell can't move).
             let mut out: Vec<Placement> = Vec::new();
             let mut ok = true;
-            for k in &s.keys {
+            for &k in &s.cells {
                 let Some(p) = placement_at(st, k) else {
                     continue;
                 };
-                if !p.keys.iter().all(|x| movable(st, x)) || p.act == a {
+                if !p.cells.iter().all(|&x| movable(st, x)) || p.act == a {
                     ok = false;
                     break;
                 }
@@ -443,20 +370,15 @@ impl Chain {
                 // group needs for a minimum.
                 let mut more = Vec::new();
                 for p in &out {
-                    for x in &p.keys {
-                        if !s.keys.contains(x) {
-                            more.push(Task::Fill(x.clone()));
-                        }
-                    }
-                    if let Some(pa) = self.acts.get(p.act)
-                        && needs(st, g, pa)
-                    {
-                        more.push(Task::Place(p.act, g.clone()));
+                    let beyond = p.cells.iter().filter(|x| !s.cells.contains(x));
+                    more.extend(beyond.map(|&x| Task::Fill(x)));
+                    if needs(st, g, p.act) {
+                        more.push(Task::Place(p.act, g));
                     }
                 }
-                more.extend(rest.iter().cloned());
-                if allowed(st, &act, g, s.d, &s.b).is_some() {
-                    self.do_place(st, a, &gs, s.d, &s.b);
+                more.extend(&rest);
+                if allowed(st, a, g, s.period).is_some() {
+                    self.do_place(st, a, g, s.period);
                     self.run(st, more, steps);
                 } else if steps > 0 {
                     self.make_room(st, a, g, &s, more, steps);
@@ -470,61 +392,53 @@ impl Chain {
     fn make_room(
         &mut self,
         st: &mut WeekState,
-        a: usize,
-        g: &Value,
+        a: Act,
+        g: Group,
         s: &Start,
         rest: Vec<Task>,
         steps: i64,
     ) {
-        let Some(act) = self.act(a) else {
-            return;
-        };
-        let gs = text(Some(g));
-        let mut seen: HashSet<String> = HashSet::new();
-        let group_ids = st.model.group_ids.clone();
-        for h in &group_ids {
-            if h == g {
-                continue;
-            }
-            let hs = text(Some(h));
-            for k in &s.keys {
-                let (_, _, b) = split_key(k);
-                let Some(p) = placement_at(st, &cell_key(&hs, s.d, &b)) else {
+        let board = Rc::clone(&self.board);
+        let day = board.day_of(s.period);
+        let mut seen: IdSet<Cell> = IdSet::default();
+        for h in board.grid_groups().filter(|&h| h != g) {
+            for &k in &s.cells {
+                let there = board.period_on(day, board.cut(k).period);
+                let Some(p) = there.and_then(|p| placement_at(st, board.cell(h, p))) else {
                     continue;
                 };
-                let first = p.keys.first().cloned().unwrap_or_default();
-                if seen.contains(&first) {
+                let Some(&first) = p.cells.first() else {
+                    continue;
+                };
+                if seen.has(first) {
                     continue;
                 }
                 seen.insert(first);
-                let Some(pa) = self.act(p.act) else {
-                    continue;
-                };
-                let shares_place = !act.location_id.is_null() && pa.location_id == act.location_id;
+                let place = board.place_of(a);
+                let shares_place = place.is_some() && board.place_of(p.act) == place;
                 if p.act != a && !shares_place {
                     continue;
                 }
-                if !p.keys.iter().all(|x| movable(st, x)) || self.spent(st) {
+                if !p.cells.iter().all(|&x| movable(st, x)) || self.spent(st) {
                     continue;
                 }
                 self.tried(st);
                 let mark = self.journal.len();
                 self.do_unplace(st, &p);
-                if allowed(st, &act, g, s.d, &s.b).is_some() {
-                    self.do_place(st, a, &gs, s.d, &s.b);
-                    let had_h = self.groups.contains(h);
+                if allowed(st, a, g, s.period).is_some() {
+                    self.do_place(st, a, g, s.period);
+                    let had_h = self.groups.contains(&h);
                     if !had_h {
-                        self.groups.push(h.clone());
+                        self.groups.push(h);
                     }
-                    let mut more: Vec<Task> =
-                        p.keys.iter().map(|x| Task::Fill(x.clone())).collect();
-                    if needs(st, h, &pa) {
-                        more.push(Task::Place(p.act, h.clone()));
+                    let mut more: Vec<Task> = p.cells.iter().map(|&x| Task::Fill(x)).collect();
+                    if needs(st, h, p.act) {
+                        more.push(Task::Place(p.act, h));
                     }
-                    more.extend(rest.iter().cloned());
+                    more.extend(&rest);
                     self.run(st, more, steps - 1);
                     if !had_h {
-                        self.groups.retain(|x| x != h);
+                        self.groups.retain(|x| *x != h);
                     }
                 }
                 self.undo_to(st, mark);
@@ -533,78 +447,64 @@ impl Chain {
     }
 }
 
-/// A cell a kept chain changed.
+/// A cell a kept chain changed: what it held and what it holds now.
+#[derive(Debug, Clone, Copy)]
 struct Moved {
-    g: String,
-    d: usize,
-    b: String,
-    from: Option<String>,
-    to: Option<String>,
+    cell: Cell,
+    from: Option<Act>,
+    to: Option<Act>,
 }
 
 /// GEN-8.24 to 8.27, 8.29, 8.30: every chain up to [`CHAIN_STEPS`] for one group and activity, the
 /// best put in. Returns the work done and the cells it changed (None: no chain, week unchanged).
 fn best_chain(
     st: &mut WeekState,
-    g0: &Value,
-    need: usize,
+    g0: Group,
+    need: Act,
     budget: i64,
     trade: bool,
 ) -> (i64, Option<Vec<Moved>>) {
-    let acts = Rc::clone(&st.search.acts);
-    let group_ids = st.model.group_ids.clone();
-    let before = short_of(st, &group_ids);
-    let open_before = (0..st.days().len()).map(|d| open_on(st, d)).collect();
+    let board = Rc::clone(&st.board);
+    let before = shortfall(st, &board.grid_groups().collect::<Vec<_>>());
     let mut chain = Chain {
-        acts: Rc::clone(&acts),
-        g0: g0.clone(),
+        board: Rc::clone(&board),
+        g0,
         budget,
         trade,
         journal: Vec::new(),
-        groups: vec![g0.clone()],
+        groups: vec![g0],
         before_total: total(&before),
         before,
         empty_before: st.empty_cells,
-        open_before,
+        open_before: board.week_days().map(|d| (d, open_on(st, d))).collect(),
         work: 0,
         best: None,
     };
-    chain.run(st, vec![Task::Place(need, g0.clone())], CHAIN_STEPS);
+    chain.run(st, vec![Task::Place(need, g0)], CHAIN_STEPS);
     let work = chain.work;
     let Some((_, journal)) = chain.best else {
         return (work, None);
     };
     // Put the best chain in, and say each cell it changed.
-    let mut was: Ledger<Option<String>> = Ledger::new();
+    let mut was: Ledger<Cell, Option<Act>> = Ledger::default();
     for j in &journal {
-        let Some(act) = acts.get(j.act) else {
-            continue;
-        };
-        for id in st.own_blocks(act, j.d, &j.b) {
-            let k = cell_key(&j.g, j.d, &id);
-            if !was.has(&k) {
-                let from = st.assigned.get(&k).cloned();
-                was.set(k, from);
+        for p in board.covers(j.act, j.period) {
+            let k = board.cell(j.group, p);
+            if !was.has(k) {
+                was.set(k, st.assigned.get(k).copied());
             }
         }
         if j.placed {
-            st.place(act, &j.g, j.d, &j.b);
+            st.place(j.act, j.group, j.period);
         } else {
-            st.unplace(act, &j.g, j.d, &j.b);
+            st.unplace(j.act, j.group, j.period);
         }
     }
     let mut moves = Vec::new();
-    for (k, from) in was.iter() {
-        let to = st.assigned.get(k).cloned();
-        if *from != to && !st.span_tails.has(k) {
-            let (g, d, b) = split_key(k);
-            moves.push(Moved {
-                g,
-                d,
-                b,
-                from: from.clone(),
-                to,
-            });
+    for (cell, &from) in was.iter() {
+        let to = st.assigned.get(cell).copied();
+        if from != to && !st.span_tails.has(cell) {
+            moves.push(Moved { cell, from, to });
         }
     }
     (work, Some(moves))
@@ -613,55 +513,45 @@ fn best_chain(
 /// GEN-8.24, 8.29: the pass over every group, in the build's order, and every activity it is
 /// short of, in setup's order; each kept chain is applied and recorded (why "minimum"). A group
 /// and activity no chain helps is not tried again. Returns the days a chain changed.
-pub fn move_across_days(st: &mut WeekState, trade: bool) -> HashSet<usize> {
-    let mut changed = HashSet::new();
+pub fn move_across_days(st: &mut WeekState, trade: bool) -> IdSet<Day> {
+    let board = Rc::clone(&st.board);
+    let mut changed = IdSet::default();
     let mut left = PASS_WORK;
-    let mut tried: HashSet<String> = HashSet::new();
-    let acts = Rc::clone(&st.search.acts);
-    let group_ids = st.model.group_ids.clone();
-    for g in &group_ids {
-        let gs = text(Some(g));
+    let mut tried: IdSet<GroupAct> = IdSet::default();
+    for g in board.grid_groups() {
         let mut helped = true;
         while helped && left > 0 && !out_of_work(st) {
             helped = false;
-            for (a, need) in acts.iter().enumerate() {
-                let id = text(Some(&need.id));
-                let k = format!("{gs}|{id}");
-                if tried.contains(&k)
-                    || f64::from(st.count(&gs, &id)) >= need.min
-                    || !st.eligible(need, g)
-                {
+            for need in board.acts() {
+                let pair = board.group_act(g, need);
+                if tried.has(pair) || !needs(st, g, need) {
                     continue;
                 }
                 if left <= 0 || out_of_work(st) {
                     break;
                 }
-                st.tell(|_| Now {
-                    group: g.clone(),
-                    activity: need.id.clone(),
+                st.tell(|b| Now {
+                    group: b.group_id(g).clone(),
+                    activity: b.act(need).id.clone(),
                     ..Now::of("short", 8)
                 });
                 st.pause();
-                let (work, moves) = best_chain(st, g, a, PAIR_WORK.min(left), trade);
+                let (work, moves) = best_chain(st, g, need, PAIR_WORK.min(left), trade);
                 left -= work;
                 let Some(moves) = moves else {
-                    tried.insert(k);
+                    tried.insert(pair);
                     continue;
                 };
-                for m in &moves {
-                    changed.insert(m.d);
-                }
+                changed.extend(moves.iter().map(|m| day_of(&board, m)));
                 if trade {
                     note_trades(st, g, need, &moves);
                 }
                 let now = told(st, g, need, &moves, trade);
-                for m in moves {
+                for Moved { cell, from, to } in moves {
                     st.search.moves.push(SearchMove {
-                        group_id: m.g,
-                        day_index: m.d,
-                        block_id: m.b,
-                        from: m.from,
-                        to: m.to,
+                        cell,
+                        from,
+                        to,
                         why: "minimum",
                         to_fill: Vec::new(),
                     });
@@ -678,66 +568,72 @@ pub fn move_across_days(st: &mut WeekState, trade: bool) -> HashSet<usize> {
     changed
 }
 
+/// The changed cell's day, as its key reads back.
+fn day_of(board: &Board, m: &Moved) -> Day {
+    board.day_of(board.cut(m.cell).period)
+}
+
 /// What the screen is told of a kept chain (`tellAndRecord`): the cell a last resort left Open
 /// for the group (`trade`); else one of the group's activities moved from one day to another, so
 /// it gets `need` once more (`across`); else the cell `need` went into (`place`, `move`). None when
 /// nobody watches.
-fn told(st: &WeekState, g: &Value, need: &Activity, moves: &[Moved], trade: bool) -> Option<Now> {
+fn told(st: &WeekState, g: Group, need: Act, moves: &[Moved], trade: bool) -> Option<Now> {
     if !st.watched() {
         return None;
     }
-    let gs = text(Some(g));
-    let need_id = text(Some(&need.id));
-    let id = |a: &Option<String>| a.clone().map_or(Value::Null, Value::from);
-    let mine: Vec<&Moved> = moves.iter().filter(|m| m.g == gs).collect();
+    let board = &st.board;
+    let (needed, needed_id) = (Some(board.named_act(need)), &board.act(need).id);
+    let group = board.group_text(g);
+    let day = |m: &Moved| day_of(board, m);
+    let mine: Vec<&Moved> = moves
+        .iter()
+        .filter(|m| board.group_text(board.cut(m.cell).group) == group)
+        .collect();
     let put = mine
         .iter()
         .copied()
-        .find(|m| m.to.as_deref() == Some(need_id.as_str()))
+        .find(|m| m.to == needed)
         .or_else(|| moves.first())?;
     let moved = mine.iter().copied().find(|m| {
         m.to.is_some()
-            && m.to.as_deref() != Some(need_id.as_str())
-            && m.d != put.d
-            && mine.iter().any(|x| x.d == put.d && x.from == m.to)
+            && m.to != needed
+            && day(m) != day(put)
+            && mine.iter().any(|x| day(x) == day(put) && x.from == m.to)
     });
     let left = moves
         .iter()
         .find(|m| trade && m.from.is_some() && m.to.is_none());
+    let block = |m: &Moved| Value::from(board.block(board.cut(m.cell).period));
     let cell = |code, m: &Moved| {
-        Now::in_day(
-            code,
-            m.d,
-            Value::from(m.g.clone()),
-            Value::from(m.b.clone()),
-        )
+        let group = Value::from(board.group_text(board.cut(m.cell).group));
+        Now::in_day(code, board.day_number(day(m)), group, block(m))
     };
     Some(if let Some(l) = left {
         Now {
-            to_activity: need.id.clone(),
-            for_group: Some(g.clone()),
+            to_activity: needed_id.clone(),
+            for_group: Some(board.group_id(g).clone()),
             ..cell("trade", l)
         }
     } else if let Some(m) = moved {
         Now {
-            group: g.clone(),
-            block: Value::from(m.b.clone()),
-            activity: id(&m.to),
-            to_activity: need.id.clone(),
-            to_day: Some(m.d),
-            times: Some(st.count(&gs, &need_id)),
+            group: board.group_id(g).clone(),
+            block: block(m),
+            activity: board.text_of(m.to),
+            to_activity: needed_id.clone(),
+            to_day: Some(board.day_number(day(m))),
+            times: Some(st.count(g, need)),
             ..Now::of("across", 8)
         }
-        .on(put.d)
+        .on(board.day_number(day(put)))
     } else if put.from.is_none() {
         Now {
-            activity: id(&put.to),
+            activity: board.text_of(put.to),
             ..cell("place", put)
         }
     } else {
         Now {
-            activity: id(&put.from),
-            to_activity: id(&put.to),
+            activity: board.text_of(put.from),
+            to_activity: board.text_of(put.to),
             ..cell("move", put)
         }
     })
@@ -747,7 +643,9 @@ fn told(st: &WeekState, g: &Value, need: &Activity, moves: &[Moved], trade: bool
 /// left for. A chain may also fill a cell that was Open; then one cell it left Open is that Open
 /// cell moved (the same day and time block first, then the same group, else the chain's first),
 /// and keeps its own reason.
-fn note_trades(st: &mut WeekState, g: &Value, need: &Activity, moves: &[Moved]) {
+fn note_trades(st: &mut WeekState, group: Group, act: Act, moves: &[Moved]) {
+    let board = Rc::clone(&st.board);
+    let cut = |m: &Moved| board.cut(m.cell);
     let opened: Vec<usize> = (0..moves.len())
         .filter(|&i| {
             moves
@@ -765,27 +663,22 @@ fn note_trades(st: &mut WeekState, g: &Value, need: &Activity, moves: &[Moved]) 
         let at = |p: &dyn Fn(&Moved) -> bool| {
             free.iter().copied().find(|&i| moves.get(i).is_some_and(p))
         };
-        let pick = at(&|m| m.d == f.d && m.b == f.b)
-            .or_else(|| at(&|m| m.g == f.g))
+        let pick = at(&|m| cut(m).period == cut(f).period)
+            .or_else(|| at(&|m| cut(m).group == cut(f).group))
             .or_else(|| free.first().copied());
         if let Some(p) = pick {
             moved.push(p);
         }
     }
-    let count = f64::from(st.count(&text(Some(g)), &text(Some(&need.id))));
+    let count = st.sessions(group, act);
     for &i in &opened {
         if moved.contains(&i) {
             continue;
         }
         if let Some(m) = moves.get(i) {
-            st.search.trade_open.set(
-                cell_key(&m.g, m.d, &m.b),
-                Trade {
-                    group_id: g.clone(),
-                    activity_id: need.id.clone(),
-                    count,
-                },
-            );
+            let left = board.cell(cut(m).group, cut(m).period);
+            let trade = Trade { group, act, count };
+            st.search.trade_open.set(left, trade);
         }
     }
 }
@@ -837,7 +730,8 @@ mod tests {
         crate::week_search::start_search(&mut st);
         let before = st.search.work_left;
         let changed = move_across_days(&mut st, false);
-        assert!(changed.is_empty() && st.assigned.is_empty());
+        assert!(st.board.week_days().all(|d| !changed.has(d)));
+        assert!(st.assigned.is_empty());
         assert_eq!(before - st.search.work_left, PASS_WORK);
     }
 
@@ -868,37 +762,16 @@ mod tests {
     }
 
     fn put(st: &mut WeekState, act: &str, g: &str, d: usize, b: &str) {
-        let a = st.acts[st.act_by_id(act).unwrap()].clone();
-        st.place(&a, g, d, b);
+        st.place(st.act_id(act), st.group_id(g), st.period_id(d, b));
     }
 
-    fn act_index(st: &WeekState, id: &str) -> usize {
-        st.search
-            .acts
-            .iter()
-            .position(|a| a.id == json!(id))
-            .unwrap()
-    }
-
-    /// What a chain changed: (group, day, block, from, to).
-    type Change = (String, usize, String, Option<String>, Option<String>);
-
-    fn changes(moves: Option<Vec<Moved>>) -> Option<Vec<Change>> {
-        moves.map(|ms| {
-            ms.into_iter()
-                .map(|m| (m.g, m.d, m.b, m.from, m.to))
-                .collect()
-        })
-    }
-
-    fn change(g: &str, d: usize, b: &str, from: Option<&str>, to: Option<&str>) -> Change {
-        (
-            g.into(),
-            d,
-            b.into(),
-            from.map(Into::into),
-            to.map(Into::into),
-        )
+    /// The best chain giving g one more Swim: its work, and each cell it changed (key, from, to).
+    fn swim_chain(st: &mut WeekState, trade: bool) -> (i64, Option<Vec<[String; 3]>>) {
+        let (g, swim) = (st.group_id("g"), st.act_id("swim"));
+        let (work, moves) = best_chain(st, g, swim, PAIR_WORK, trade);
+        let held = |a: Option<Act>| a.map_or("Open", |a| st.board.act_text(a)).to_owned();
+        let change = |m: Moved| [st.board.cell_text(m.cell), held(m.from), held(m.to)];
+        (work, moves.map(|ms| ms.into_iter().map(change).collect()))
     }
 
     /// GEN-8.26: outside the last resort a chain never leaves a day with more Open cells, even
@@ -913,12 +786,8 @@ mod tests {
         let mut st = week(3, &["g"], &acts, &json!([]));
         put(&mut st, "arts", "g", 0, "b0");
         put(&mut st, "swim", "g", 2, "b0");
-        let swim = act_index(&st, "swim");
-        let (_, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, false);
-        assert_eq!(
-            changes(moves),
-            Some(vec![change("g", 1, "b0", None, Some("swim"))])
-        );
+        let (_, moves) = swim_chain(&mut st, false);
+        assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
     }
 
     /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
@@ -952,9 +821,8 @@ mod tests {
         let mut st = lake_week(1, &extra);
         put(&mut st, "crafts", "g", 0, "b0");
         put(&mut st, "games", "g", 0, "b1");
-        let swim = act_index(&st, "swim");
         let before = st.search.work_left;
-        let (work, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, true);
+        let (work, moves) = swim_chain(&mut st, true);
         assert!(moves.is_none());
         // GEN-8.28: every move tried is charged to the search's budget.
         assert!(work > 0);
@@ -969,12 +837,8 @@ mod tests {
     fn gen_8_30_the_last_resort_leaves_fewest_open_first() {
         let extra = json!([{ "id": "arts", "name": "Arts", "timesPerWeekMin": 1 }]);
         let mut st = lake_week(2, &extra);
-        let swim = act_index(&st, "swim");
-        let (_, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, true);
-        assert_eq!(
-            changes(moves),
-            Some(vec![change("g", 1, "b0", None, Some("swim"))])
-        );
+        let (_, moves) = swim_chain(&mut st, true);
+        assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
     }
 
     /// GEN-8.31: a chain that fills an Open cell moves that cell's Open to one it empties: at the
@@ -983,21 +847,15 @@ mod tests {
     fn gen_8_31_a_moved_open_cell_prefers_the_same_group() {
         let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 }]);
         let mut st = week(2, &["g", "h"], &acts, &json!([]));
-        let m = |g: &str, d: usize, b: &str, from: Option<&str>, to: Option<&str>| Moved {
-            g: g.into(),
-            d,
-            b: b.into(),
-            from: from.map(Into::into),
-            to: to.map(Into::into),
-        };
+        let (g, swim) = (st.group_id("g"), st.act_id("swim"));
+        let m = |cell: Cell, from: Option<Act>, to: Option<Act>| Moved { cell, from, to };
         let moves = [
-            m("h", 0, "b1", Some("swim"), None),
-            m("g", 1, "b1", Some("swim"), None),
-            m("g", 0, "b0", None, Some("swim")),
+            m(st.cell_id("h", 0, "b1"), Some(swim), None),
+            m(st.cell_id("g", 1, "b1"), Some(swim), None),
+            m(st.cell_id("g", 0, "b0"), None, Some(swim)),
         ];
-        let need = st.acts[0].clone();
-        note_trades(&mut st, &json!("g"), &need, &moves);
-        let traded: Vec<&String> = st.search.trade_open.keys().collect();
-        assert_eq!(traded, ["h|0|b1"]);
+        note_trades(&mut st, g, swim, &moves);
+        let traded: Vec<Cell> = st.search.trade_open.keys().collect();
+        assert_eq!(traded, [st.cell_id("h", 0, "b1")]);
     }
 }

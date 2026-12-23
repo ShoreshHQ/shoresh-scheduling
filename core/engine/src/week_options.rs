@@ -8,12 +8,14 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::js::{Ledger, text};
+use crate::js::text;
 use crate::random::stream_for;
-use crate::setup::{Activity, early_dates, off_key};
+use crate::setup::{Block, early_dates};
 use crate::week_rules::why::{LENGTH, OFF_TIME, OVERLAP};
 use crate::week_rules::{PREFERENCES, lex_less, rule};
-use crate::week_state::{Slot, WeekState, block_text, cell_key};
+use crate::week_state::{
+    Act, Cell, Day, Division, Group, GroupAct, Ledger, Period, Slot, Table, WeekState,
+};
 
 /// Overlapping Open cells in one group's day beyond which every choice isn't weighed.
 const MAX_CONTESTED: usize = 12;
@@ -25,18 +27,16 @@ const MAX_CONTESTED: usize = 12;
 /// cells, earliest end first. The same cells whatever order anything is filled in.
 pub fn fillable(
     st: &WeekState,
-    d: usize,
+    d: Day,
     open: &[usize],
     covered: &BTreeSet<usize>,
-    eligible: &[usize],
+    eligible: &[Act],
 ) -> BTreeSet<usize> {
-    let blocks = st.blocks_of(d);
+    let board = &st.board;
+    let blocks = blocks_of(st, d);
     let peer_indexes = |b: usize| -> Vec<Option<usize>> {
-        blocks.get(b).map_or_else(Vec::new, |block| {
-            st.peers(d, &block_text(block))
-                .iter()
-                .map(|id| st.block_idx(d, id))
-                .collect()
+        board.periods_of(d).get(b).map_or_else(Vec::new, |&p| {
+            board.peers(p).iter().map(|&q| board.index_of(q)).collect()
         })
     };
     let touches =
@@ -64,16 +64,16 @@ pub fn fillable(
         return earliest_ends(st, d, &free, &settled, &peer_indexes);
     }
     let mut lengths: Vec<f64> = Vec::new();
-    for a in &st.acts {
-        if !lengths.contains(&a.span) {
-            lengths.push(a.span);
+    for a in board.acts() {
+        let span = board.act(a).span;
+        if !lengths.contains(&span) {
+            lengths.push(span);
         }
     }
     let own_long: Vec<f64> = eligible
         .iter()
-        .filter_map(|&i| st.acts.get(i))
-        .filter(|a| a.span > 1.0)
-        .map(|a| a.span)
+        .map(|&a| board.act(a).span)
+        .filter(|span| *span > 1.0)
         .collect();
     let mut best: Vec<usize> = Vec::new();
     let mut best_rank: Option<[f64; 4]> = None;
@@ -103,15 +103,21 @@ pub fn fillable(
     best.into_iter().collect()
 }
 
+/// A day's blocks, as read.
+fn blocks_of(st: &WeekState, d: Day) -> &[Block] {
+    let day = st.model.days.get(st.board.day_number(d));
+    day.map_or(&[], |day| day.blocks.as_slice())
+}
+
 /// Where there are too many overlapping cells to weigh every choice: earliest end first.
 fn earliest_ends(
     st: &WeekState,
-    d: usize,
+    d: Day,
     free: &[usize],
     settled: &[usize],
     peer_indexes: &dyn Fn(usize) -> Vec<Option<usize>>,
 ) -> BTreeSet<usize> {
-    let blocks = st.blocks_of(d);
+    let blocks = blocks_of(st, d);
     let mut chosen: BTreeSet<usize> = settled.iter().copied().collect();
     let time = |b: usize| {
         blocks.get(b).map_or((0.0, 0.0), |x| {
@@ -183,432 +189,359 @@ fn holds(cells: &[usize], lengths: &[f64], own_long: &[f64]) -> (f64, f64) {
 /// GEN-3.11: stable tie-break keys, drawn once per (cell, activity) from a stream seeded by the
 /// program, week, option and cell: never a random sort.
 pub fn draw_tie_keys(st: &mut WeekState) {
-    let mut ties = Ledger::new();
+    let board = &st.board;
+    let mut ties = Table::filled(board.cell_act_count(), None);
     for s in &st.free_slots {
         let date = st
-            .days()
-            .get(s.day)
+            .model
+            .days
+            .get(board.day_number(s.day))
             .map_or_else(|| "undefined".to_owned(), |d| text(Some(&d.date)));
-        let mut next = stream_for(&format!("{}|{date}|{}|{}", st.model.seed, s.g, s.block));
-        for a in &st.acts {
-            ties.set(
-                format!("{}|{}", WeekState::key_of(s), text(Some(&a.id))),
-                next.next_draw(),
-            );
+        let (seed, group, block) = (
+            &st.model.seed,
+            board.group_text(s.group),
+            board.block(s.period),
+        );
+        let mut next = stream_for(&format!("{seed}|{date}|{group}|{block}"));
+        for a in board.acts() {
+            let draw = next.next_draw();
+            if let Some(tie) = ties.get_mut(board.cell_act(s.cell, a)) {
+                *tie = Some(draw);
+            }
         }
     }
     st.tie_keys = ties;
 }
 
 /// A cell's tie-break draw for an activity.
-pub fn tie_of(st: &WeekState, s: &Slot, act: &Activity) -> Option<f64> {
-    st.tie_keys
-        .get(&format!("{}|{}", WeekState::key_of(s), text(Some(&act.id))))
-        .copied()
+pub fn tie_of(st: &WeekState, s: &Slot, a: Act) -> Option<f64> {
+    *st.tie_keys.get(st.board.cell_act(s.cell, a))
 }
 
-fn division_of_group(st: &WeekState, g: &Value) -> Value {
-    st.model
-        .groups
-        .get(g)
-        .map_or(Value::Null, |grp| grp.division.clone())
-}
-
-/// GEN-3.4, 3.5, 3.7: why the place can't take `act` for this group at this block.
-fn place_problems(
-    st: &WeekState,
-    act: &Activity,
-    division: &Value,
-    d: usize,
-    b: &str,
-) -> Vec<&'static str> {
-    let loc = &act.location_id;
-    let Some(fit) = (!loc.is_null()).then(|| st.model.fit.get(loc)).flatten() else {
-        return Vec::new();
-    };
-    let k = format!("{}|{d}|{b}", text(Some(loc)));
-    let occupants = st.place_usage.get(&k).map_or(&[][..], Vec::as_slice);
-    let others = st
-        .model
-        .other_place
-        .get(&Value::from(k.clone()))
-        .copied()
-        .unwrap_or(0.0);
-    let mut found = Vec::new();
+/// GEN-3.4, 3.5, 3.7: the first reason the place can't take `a` for a group of this division then.
+fn place_problem(st: &WeekState, a: Act, division: Division, p: Period) -> Option<&'static str> {
+    let board = &st.board;
+    let (l, fit) = board.shared_place(a)?;
+    let there = board.place_time(l, p);
+    let occupants = st.place_usage.list(there);
+    let others = board.others_there(there);
     #[allow(clippy::cast_precision_loss)]
-    if occupants.len() as f64 + others >= *fit {
-        found.push(rule::PLACE_CAPACITY);
+    if occupants.len() as f64 + others >= fit {
+        return Some(rule::PLACE_CAPACITY);
     }
     // Same division only holds whoever arrived first, so the result can't depend on order.
-    let electives = st.elective_divisions.get(&k);
-    if (act.same_division
-        && (others > 0.0
-            || occupants.iter().any(|o| o.division != *division)
-            || electives.is_some_and(|e| e.iter().any(|x| x != division))))
-        || occupants
-            .iter()
-            .any(|o| o.same_division && o.division != *division)
-    {
-        found.push(rule::SAME_DIVISION);
-    }
-    found
+    let own_kept = !board.act(a).same_division
+        || (others <= 0.0
+            && occupants.iter().all(|o| o.division == division)
+            && st
+                .elective_divisions
+                .list(there)
+                .iter()
+                .all(|x| *x == division));
+    let theirs_kept = occupants
+        .iter()
+        .all(|o| !o.same_division || o.division == division);
+    (!own_kept || !theirs_kept).then_some(rule::SAME_DIVISION)
 }
 
-/// GEN-3.6, 3.7: why the activity itself can't take one more group at this block.
-fn activity_problems(
-    st: &WeekState,
-    act: &Activity,
-    division: &Value,
-    d: usize,
-    b: &str,
-) -> Vec<&'static str> {
-    let k = format!("{}|{d}|{b}", text(Some(&act.id)));
-    let users = st.activity_users.get(&k).map_or(&[][..], Vec::as_slice);
-    let others = st
-        .model
-        .other_activity
-        .get(&Value::from(k.clone()))
-        .copied()
-        .unwrap_or(0.0);
-    let mut found = Vec::new();
+/// GEN-3.6, 3.7: the first reason the activity itself can't take one more group then.
+fn activity_problem(st: &WeekState, a: Act, division: Division, p: Period) -> Option<&'static str> {
+    let then = st.board.act_time(a, p);
+    let users = st.activity_users.list(then);
+    let others = st.board.others_doing(then);
+    let act = st.board.act(a);
     #[allow(clippy::cast_precision_loss)]
     if act
         .at_once
         .is_some_and(|n| users.len() as f64 + others >= n)
     {
-        found.push(rule::GROUPS_AT_ONCE);
+        return Some(rule::GROUPS_AT_ONCE);
     }
-    if act.same_division && (others > 0.0 || users.iter().any(|u| u.division != *division)) {
-        found.push(rule::SAME_DIVISION);
-    }
-    found
+    (act.same_division && (others > 0.0 || users.iter().any(|u| u.division != division)))
+        .then_some(rule::SAME_DIVISION)
 }
 
-/// What [`check`] found: the activity can't go here at all (with the first reason), or it can,
-/// bending these rules (none when it fits cleanly).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Checked {
-    /// It can't go here: the first reason, in the desktop's blockedBy order.
-    No(&'static str),
-    /// It can, bending these rules (with `all`; always empty without).
-    Bends(Vec<&'static str>),
-}
-
-/// GEN-3.2 to 3.9, 3.14: whether `act` can start at this cell. Without `all`, the first reason
-/// it can't; with `all`, every rule it would bend, or No when a length, overlap or When it runs
-/// forbids it outright. Counts one rule check (GEN-8.8).
-pub fn check(
+/// GEN-3.2 to 3.9, 3.14: whether `a` can start at this cell, or the first reason it can't, in the
+/// desktop's blockedBy order. With `bend`, a preference may give way ([`PREFERENCES`], GEN-7.x):
+/// whether one has to. Counts one rule check (GEN-8.8).
+fn check(
     st: &mut WeekState,
-    act: &Activity,
-    g: &Value,
-    d: usize,
-    b: &str,
-    all: bool,
-) -> Checked {
+    a: Act,
+    g: Group,
+    p: Period,
+    bend: bool,
+) -> Result<bool, &'static str> {
     st.rule_checks += 1;
-    let gs = text(Some(g));
-    let id = text(Some(&act.id));
-    if !act.off.is_empty() && !runs_through(st, act, d, b) {
-        return Checked::No(OFF_TIME);
+    let st: &WeekState = st;
+    let board = &st.board;
+    if !runs_here(st, a, p) {
+        return Err(OFF_TIME);
     }
-    let mut found: Vec<&'static str> = Vec::new();
-    let note = |found: &mut Vec<&'static str>, code| {
-        if !found.contains(&code) {
-            found.push(code);
+    let gives_way = |broken: &'static str| {
+        if bend && PREFERENCES.contains(&broken) {
+            Ok(true)
+        } else {
+            Err(broken)
         }
     };
-    let division = division_of_group(st, g);
-    if let Some(max) = act.max
-        && f64::from(st.count(&gs, &id)) >= max
+    let mut bends = false;
+    let division = board.division(g);
+    if let Some(max) = board.act(a).max
+        && st.sessions(g, a) >= max
     {
         // At most 0 times a week is a limit, not a preference: a build never spreads it.
-        if max == 0.0 || !all {
-            return Checked::No(rule::WEEKLY_MAX);
+        if max == 0.0 {
+            return Err(rule::WEEKLY_MAX);
         }
-        note(&mut found, rule::WEEKLY_MAX);
+        bends = gives_way(rule::WEEKLY_MAX)?;
     }
-    if st.on_day(&gs, d, &id) {
-        if !all {
-            return Checked::No(rule::ONCE_A_DAY);
-        }
-        note(&mut found, rule::ONCE_A_DAY);
+    if st.on_day(g, board.day_of(p), a) {
+        bends |= gives_way(rule::ONCE_A_DAY)?;
     }
-    let problems = place_problems(st, act, &division, d, b);
-    if let Some(first) = problems.first() {
-        if !all {
-            return Checked::No(first);
-        }
-        problems.into_iter().for_each(|p| note(&mut found, p));
+    if let Some(broken) = place_problem(st, a, division, p) {
+        bends |= gives_way(broken)?;
     }
-    let mut own = vec![b.to_owned()];
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let span = act.span as usize;
-    if span > 1 {
-        let idx = st.block_idx(d, b);
-        for i in 1..span {
-            let next = idx.and_then(|x| st.blocks_of(d).get(x + i)).map(block_text);
-            let fits = next.as_ref().is_some_and(|next| {
-                let nk = cell_key(&gs, d, next);
-                st.open_slot_by_key.as_ref().is_some_and(|o| o.has(&nk))
-                    && !st.assigned.has(&nk)
-                    && !own.iter().any(|o| st.peers(d, o).contains(next))
-            });
-            // GEN-3.8: a multi-block activity needs its whole length in consecutive Open,
-            // at-camp cells whose times don't overlap each other.
-            let (true, Some(next)) = (fits, next) else {
-                return Checked::No(LENGTH);
-            };
-            let problems = place_problems(st, act, &division, d, &next);
-            if let Some(first) = problems.first() {
-                if !all {
-                    return Checked::No(first);
-                }
-                problems.into_iter().for_each(|p| note(&mut found, p));
-            }
-            own.push(next);
+    for (next, clear) in board.covers_clear(a, p).skip(1) {
+        // GEN-3.8: a multi-block activity needs its whole length in consecutive Open, at-camp
+        // cells whose times don't overlap each other.
+        let k = board.cell(g, next);
+        if !clear || !st.to_fill.has(k) || st.assigned.has(k) {
+            return Err(LENGTH);
         }
+        if let Some(broken) = place_problem(st, a, division, next) {
+            bends |= gives_way(broken)?;
+        }
+    }
+    if !board.fits_day(a, p) {
+        return Err(LENGTH);
     }
     // GEN-3.9: one placement per group across time-overlapping blocks.
-    for o in &own {
-        for peer in st.peers(d, o) {
-            let pk = cell_key(&gs, d, peer);
-            if st.assigned.has(&pk) || st.kept_keys.has(&pk) {
-                return Checked::No(OVERLAP);
-            }
+    if board.covers(a, p).any(|q| busy_at(st, g, q)) {
+        return Err(OVERLAP);
+    }
+    for q in board.covers(a, p) {
+        if let Some(broken) = activity_problem(st, a, division, q) {
+            bends |= gives_way(broken)?;
         }
     }
-    for o in &own {
-        let problems = activity_problems(st, act, &division, d, o);
-        if let Some(first) = problems.first() {
-            if !all {
-                return Checked::No(first);
-            }
-            problems.into_iter().for_each(|p| note(&mut found, p));
-        }
+    if bend && !board.is_for(a, g) {
+        bends |= gives_way(rule::ELIGIBILITY)?;
     }
-    if all && !st.eligible(act, g) {
-        note(&mut found, rule::ELIGIBILITY);
-    }
-    Checked::Bends(found)
+    Ok(bends)
 }
 
-/// GEN-3.14: whether `act` can run in block b and each block of its length after it on day d.
-fn runs_through(st: &WeekState, act: &Activity, d: usize, b: &str) -> bool {
-    let blocks = st.blocks_of(d);
-    let Some(idx) = st.block_idx(d, b) else {
-        return true;
-    };
-    let weekday = st.days().get(d).and_then(|day| day.weekday);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let span = act.span as usize;
-    (0..span).all(|i| {
-        blocks.get(idx + i).is_none_or(|block| {
-            let b = block_text(block);
-            let key = weekday.map_or_else(|| format!("{b}|null"), |w| off_key(&b, w));
-            !act.off.contains(&key)
-        })
-    })
+/// GEN-3.14: whether `a` can start a placement in this period as far as When it runs goes: it runs
+/// then, and in each block of its length after it.
+pub fn runs_here(st: &WeekState, a: Act, p: Period) -> bool {
+    let board = &st.board;
+    board.act(a).off.is_empty()
+        || board.index_of(p).is_none()
+        || !board.covers(a, p).any(|q| board.off_at(a, q))
 }
 
-/// Whether `act` can start a placement at this cell as far as When it runs goes.
-pub fn runs_here(st: &WeekState, act: &Activity, d: usize, b: &str) -> bool {
-    act.off.is_empty() || runs_through(st, act, d, b)
+/// The first reason `a` can't start here, or None when it can.
+pub fn blocked_by(st: &mut WeekState, a: Act, g: Group, p: Period) -> Option<&'static str> {
+    check(st, a, g, p, false).err()
 }
 
-/// The first reason `act` can't start here, or None when it can.
-pub fn blocked_by(
-    st: &mut WeekState,
-    act: &Activity,
-    g: &Value,
-    d: usize,
-    b: &str,
-) -> Option<&'static str> {
-    match check(st, act, g, d, b, false) {
-        Checked::No(why) => Some(why),
-        Checked::Bends(_) => None,
-    }
+/// Whether `a` can start here, bending nothing.
+pub fn can_place(st: &mut WeekState, a: Act, g: Group, p: Period) -> bool {
+    check(st, a, g, p, false).is_ok()
 }
 
-/// Whether `act` can start here, bending nothing.
-pub fn can_place(st: &mut WeekState, act: &Activity, g: &Value, d: usize, b: &str) -> bool {
-    blocked_by(st, act, g, d, b).is_none()
-}
-
-/// The bends placing `act` here would need: None when a limit forbids it (only the preferences
-/// bend, GEN-7.x).
-pub fn allowed(
-    st: &mut WeekState,
-    act: &Activity,
-    g: &Value,
-    d: usize,
-    b: &str,
-) -> Option<Vec<&'static str>> {
-    match check(st, act, g, d, b, true) {
-        Checked::Bends(bends) if bends.iter().all(|r| PREFERENCES.contains(r)) => Some(bends),
-        _ => None,
-    }
+/// Whether placing `a` here would bend its weekly max, the one preference there is; None when a
+/// limit forbids it (GEN-7.x).
+pub fn allowed(st: &mut WeekState, a: Act, g: Group, p: Period) -> Option<bool> {
+    check(st, a, g, p, true).ok()
 }
 
 /// Whether the group holds anything at a time overlapping this cell.
-pub fn busy_at(st: &WeekState, g: &str, d: usize, b: &str) -> bool {
-    st.peers(d, b).iter().any(|p| {
-        let pk = cell_key(g, d, p);
-        st.assigned.has(&pk) || st.kept_keys.has(&pk)
+pub fn busy_at(st: &WeekState, g: Group, p: Period) -> bool {
+    st.board.peers(p).iter().any(|&q| {
+        let k = st.board.cell(g, q);
+        st.assigned.has(k) || st.kept_keys.has(k)
     })
 }
 
 /// The head cell of the placement covering k (k itself unless it is a tail).
-pub fn head_of(st: &WeekState, k: &str) -> String {
+pub fn head_of(st: &WeekState, k: Cell) -> Cell {
     if !st.span_tails.has(k) {
-        return k.to_owned();
+        return k;
     }
-    let mut parts = k.split('|');
-    let (Some(g), Some(d), Some(b)) = (parts.next(), parts.next(), parts.next()) else {
-        return k.to_owned();
+    let board = &st.board;
+    let cut = board.cut(k);
+    let Some(d) = cut.day else {
+        return k;
     };
-    let Ok(d) = d.parse::<usize>() else {
-        return k.to_owned();
+    let before = board.index_of(cut.period).unwrap_or(0);
+    board
+        .periods_of(d)
+        .iter()
+        .take(before)
+        .rev()
+        .map(|&p| board.cell(cut.group, p))
+        .find(|head| !st.span_tails.has(*head))
+        .unwrap_or(k)
+}
+
+/// How far some groups are from their weekly minimums.
+#[derive(Debug, Clone)]
+pub struct Shortfall {
+    /// Pairs of a group and an activity short.
+    pub pairs: u32,
+    /// Sessions short.
+    pub sessions: f64,
+    /// The pairs short, in the build's order.
+    order: Vec<GroupAct>,
+    /// The sessions each pair is short (always more than 0; 0 for one that isn't short).
+    missing: Table<GroupAct, f64>,
+}
+
+impl Shortfall {
+    /// Pairs short, then sessions short: what a move is weighed by.
+    pub fn counts(&self) -> [f64; 2] {
+        [f64::from(self.pairs), self.sessions]
+    }
+
+    /// The sessions a pair is short, 0 when it isn't.
+    pub fn of(&self, k: GroupAct) -> f64 {
+        *self.missing.get(k)
+    }
+
+    /// Each pair short and its sessions short, in the build's order.
+    pub fn iter(&self) -> impl Iterator<Item = (GroupAct, f64)> {
+        self.order.iter().map(|&k| (k, self.of(k)))
+    }
+}
+
+/// How far these groups are from their weekly minimums.
+pub fn shortfall(st: &WeekState, groups: &[Group]) -> Shortfall {
+    let board = &st.board;
+    let mut short = Shortfall {
+        pairs: 0,
+        sessions: 0.0,
+        order: Vec::new(),
+        missing: Table::filled(board.group_act_count(), 0.0),
     };
-    let blocks = st.blocks_of(d);
-    for i in (0..st.block_idx(d, b).unwrap_or(0)).rev() {
-        if let Some(block) = blocks.get(i) {
-            let hk = cell_key(g, d, &block_text(block));
-            if !st.span_tails.has(&hk) {
-                return hk;
+    for &g in groups {
+        for a in board.acts() {
+            let missing = board.act(a).min - st.sessions(g, a);
+            if missing > 0.0 && board.is_for(a, g) {
+                short.pairs += 1;
+                short.sessions += missing;
+                let k = board.group_act(g, a);
+                if let Some(row) = short.missing.get_mut(k) {
+                    if *row == 0.0 {
+                        short.order.push(k);
+                    }
+                    *row = missing;
+                }
             }
         }
     }
-    k.to_owned()
+    short
 }
 
-/// How far these groups are from their weekly minimums: (pairs short, sessions short), and the
-/// sessions short per `group|activity` pair.
-pub fn shortfall(st: &WeekState, groups: &[Value]) -> ((u32, f64), Ledger<f64>) {
-    let (mut pairs, mut sessions) = (0, 0.0);
-    let mut short = Ledger::new();
-    for g in groups {
-        let gs = text(Some(g));
-        for act in &st.acts {
-            let id = text(Some(&act.id));
-            let missing = act.min - f64::from(st.count(&gs, &id));
-            if missing > 0.0 && st.eligible(act, g) {
-                pairs += 1;
-                sessions += missing;
-                short.set(format!("{gs}|{id}"), missing);
-            }
-        }
-    }
-    ((pairs, sessions), short)
-}
-
-/// GEN-3.12: for each early-week goal and group, the day indexes that count: the first N days of
-/// this week's run that the group is in (`setup.js` earlyDates).
+/// GEN-3.12: for each early-week goal and group, the days that count: the first N days of this
+/// week's run that the group is in (`setup.js` earlyDates).
 pub fn read_early_goals(st: &mut WeekState) {
-    let mut early = Ledger::new();
-    let first_day = &st.model.first_day;
-    for act in &st.acts {
-        let Some((_, by_day)) = act.early else {
+    let board = &st.board;
+    let mut early = Ledger::default();
+    for a in board.acts() {
+        let Some((_, by_day)) = board.act(a).early else {
             continue;
         };
-        for g in &st.model.group_ids {
-            let own: Vec<_> = st.days().iter().filter(|day| day.cells.has(g)).collect();
-            let dates: Vec<String> = own.iter().map(|day| text(Some(&day.date))).collect();
-            let counts = early_dates(&dates, by_day, first_day);
-            early.set(
-                format!("{}|{}", text(Some(&act.id)), text(Some(g))),
-                own.iter()
-                    .filter(|day| counts.contains(&text(Some(&day.date))))
-                    .map(|day| day.index)
-                    .collect::<Vec<_>>(),
-            );
+        for g in board.grid_groups() {
+            let own: Vec<(Day, String)> = board
+                .week_days()
+                .zip(&st.model.days)
+                .filter(|(_, day)| day.cells.has(board.group_id(g)))
+                .map(|(d, day)| (d, text(Some(&day.date))))
+                .collect();
+            let dates: Vec<String> = own.iter().map(|(_, date)| date.clone()).collect();
+            let counts = early_dates(&dates, by_day, &st.model.first_day);
+            let days: Vec<Day> = own
+                .into_iter()
+                .filter(|(_, date)| counts.contains(date))
+                .map(|(d, _)| d)
+                .collect();
+            early.set(board.act_group(a, g), days);
         }
     }
     st.early_days = early;
 }
 
+/// How many sessions of an early-week goal's activity the group has on the days that count, and
+/// those days; none when it has no goal, or no day that counts.
+pub fn early_sessions(st: &WeekState, a: Act, g: Group) -> Option<(u32, &[Day])> {
+    let days = st.early_days.list(st.board.act_group(a, g));
+    if days.is_empty() {
+        return None;
+    }
+    Some((days.iter().map(|&d| st.count_on(g, d, a)).sum(), days))
+}
+
 /// GEN-3.13: -1 while a group still needs it early and this day counts, 1 once that day has
 /// passed, 0 when met or no goal. Only sessions on the days that count meet it.
-pub fn early_score(st: &WeekState, act: &Activity, g: &str, d: usize) -> i8 {
-    let Some((count, _)) = act.early else {
+pub fn early_score(st: &WeekState, a: Act, g: Group, d: Day) -> i8 {
+    let Some((goal, _)) = st.board.act(a).early else {
         return 0;
     };
-    let id = text(Some(&act.id));
-    let Some(days) = st
-        .early_days
-        .get(&format!("{id}|{g}"))
-        .filter(|x| !x.is_empty())
-    else {
-        return 0;
-    };
-    let early: u32 = days
-        .iter()
-        .map(|day| {
-            st.daily_usage
-                .get(&format!("{g}|{day}|{id}"))
-                .copied()
-                .unwrap_or(0)
-        })
-        .sum();
-    if f64::from(early) >= count {
-        0
-    } else if days.contains(&d) {
-        -1
-    } else {
-        1
+    match early_sessions(st, a, g) {
+        Some((had, days)) if f64::from(had) < goal => {
+            if days.contains(&d) {
+                -1
+            } else {
+                1
+            }
+        }
+        _ => 0,
     }
 }
 
 /// The area of camp of what is in a group's cell: an activity's own, a fixed or recurring
 /// activity's place's.
-fn area_at(st: &WeekState, g: &str, d: usize, b: &str) -> Option<String> {
-    let k = cell_key(g, d, b);
-    if let Some(id) = st.assigned.get(&k) {
-        return st
-            .act_by_id(id)
-            .and_then(|i| st.acts.get(i))
-            .and_then(|a| a.area.clone())
-            .filter(|a| !a.is_empty());
-    }
-    let (item, _) = st.kept_cells.get(&k)?;
-    let kind = text(item.get("kind"));
-    if kind != "F" && kind != "R" {
-        return None;
-    }
-    let loc = st
-        .model
-        .set_time_location
-        .get(item.get("id").unwrap_or(&Value::Null))?;
-    st.model.areas.get(loc).cloned().filter(|a| !a.is_empty())
+fn area_at(st: &WeekState, g: Group, p: Period) -> Option<&str> {
+    let k = st.board.cell(g, p);
+    let area = if let Some(a) = st.assigned.get(k) {
+        st.board.act(*a).area.as_ref()
+    } else {
+        let item = &st.kept_cells.get(k)?.item;
+        let kind = text(item.get("kind"));
+        if kind != "F" && kind != "R" {
+            return None;
+        }
+        let loc = st
+            .model
+            .set_time_location
+            .get(item.get("id").unwrap_or(&Value::Null))?;
+        st.model.areas.get(loc)
+    };
+    area.map(String::as_str).filter(|a| !a.is_empty())
 }
 
-/// How many more times the group would change area of camp that day with act placed at block b
+/// How many more times the group would change area of camp that day with `a` placed at this period
 /// (GEN-4.6): 0, 1 or 2, counted between the nearest placements before and after with an area.
-pub fn walks_added(st: &WeekState, act: &Activity, g: &str, d: usize, b: &str) -> i8 {
+pub fn walks_added(st: &WeekState, a: Act, g: Group, p: Period) -> i8 {
+    let board = &st.board;
     // A blank area is no area, as JavaScript's `if (!here)` reads it.
-    let Some(here) = act.area.clone().filter(|a| !a.is_empty()) else {
+    let here = board.act(a).area.as_deref().filter(|x| !x.is_empty());
+    if here.is_none() {
         return 0;
-    };
-    let own = st.own_blocks(act, d, b);
-    let blocks = st.blocks_of(d);
-    let first = own.first().and_then(|o| st.block_idx(d, o)).unwrap_or(0);
-    let before = (0..first).rev().find_map(|i| {
-        blocks
-            .get(i)
-            .and_then(|x| area_at(st, g, d, &block_text(x)))
-    });
-    let last = own.last().and_then(|o| st.block_idx(d, o));
+    }
+    let day = board.periods_of(board.day_of(p));
+    let before = day
+        .iter()
+        .take(board.index_of(p).unwrap_or(0))
+        .rev()
+        .find_map(|&q| area_at(st, g, q));
+    let last = board.covers(a, p).last().and_then(|q| board.index_of(q));
     let after = last
-        .map_or(0..0, |last| last + 1..blocks.len())
-        .find_map(|i| {
-            blocks
-                .get(i)
-                .and_then(|x| area_at(st, g, d, &block_text(x)))
-        });
-    let change = |x: Option<&String>, y: Option<&String>| {
-        i8::from(matches!((x, y), (Some(x), Some(y)) if x != y))
-    };
-    change(before.as_ref(), Some(&here)) + change(Some(&here), after.as_ref())
-        - change(before.as_ref(), after.as_ref())
+        .and_then(|last| day.get(last + 1..))
+        .and_then(|rest| rest.iter().find_map(|&q| area_at(st, g, q)));
+    let change =
+        |x: Option<&str>, y: Option<&str>| i8::from(matches!((x, y), (Some(x), Some(y)) if x != y));
+    change(before, here) + change(here, after) - change(before, after)
 }
 
 #[cfg(test)]
@@ -650,10 +583,6 @@ mod tests {
         st
     }
 
-    fn act(st: &WeekState, id: &str) -> Activity {
-        st.acts[st.act_by_id(id).unwrap()].clone()
-    }
-
     /// GEN-3.10: of overlapping blocks, the cells to fill are the choice holding the most activity
     /// time: two short blocks beat the one long block they overlap.
     #[test]
@@ -664,9 +593,8 @@ mod tests {
             { "id": "s2", "startTime": "10:00", "endTime": "11:00" }
         ]);
         let st = built(&camp(blocks, ",,"));
-        let open: Vec<_> = st.open_slots.iter().map(|s| s.block.clone()).collect();
-        assert_eq!(open, vec!["s1", "s2"]);
-        assert!(st.busy_then.has("g1|0|long"));
+        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|s1", "g1|0|s2"]);
+        assert!(st.busy_then.has(st.cell_id("g1", 0, "long")));
     }
 
     /// GEN-3.2, 3.3, 3.8, 3.14: the first reason an activity can't start in a cell.
@@ -676,23 +604,22 @@ mod tests {
         let mut c = camp(three(), "1,,");
         c["mode"] = json!("fillOpen");
         let mut st = built(&c);
-        let (swim, hike, g) = (act(&st, "swim"), act(&st, "hike"), json!("g1"));
-        assert_eq!(
-            blocked_by(&mut st, &swim, &g, 0, "b1"),
-            Some(rule::WEEKLY_MAX)
-        );
-        assert_eq!(blocked_by(&mut st, &swim, &g, 0, "b2"), Some(why::OFF_TIME));
-        assert_eq!(blocked_by(&mut st, &hike, &g, 0, "b2"), Some(why::LENGTH));
-        assert!(can_place(&mut st, &hike, &g, 0, "b1"));
+        let (swim, hike, g) = (st.act_id("swim"), st.act_id("hike"), st.group_id("g1"));
+        let [b1, b2] = ["b1", "b2"].map(|b| st.period_id(0, b));
+        assert_eq!(blocked_by(&mut st, swim, g, b1), Some(rule::WEEKLY_MAX));
+        assert_eq!(blocked_by(&mut st, swim, g, b2), Some(why::OFF_TIME));
+        assert_eq!(blocked_by(&mut st, hike, g, b2), Some(why::LENGTH));
+        assert!(can_place(&mut st, hike, g, b1));
         assert_eq!(st.rule_checks, 4);
-        // Every rule it would bend: the weekly max, a preference, and once a day (GEN-3.3), a
-        // limit, so never-blank may not put it there.
-        assert_eq!(
-            check(&mut st, &swim, &g, 0, "b1", true),
-            Checked::Bends(vec![rule::WEEKLY_MAX, rule::ONCE_A_DAY])
-        );
-        assert_eq!(allowed(&mut st, &swim, &g, 0, "b1"), None);
-        assert_eq!(allowed(&mut st, &swim, &g, 0, "b2"), None);
+        // The weekly max, a preference, gives way; once a day (GEN-3.3), a limit, doesn't, so
+        // never-blank may not put it there.
+        assert_eq!(check(&mut st, swim, g, b1, true), Err(rule::ONCE_A_DAY));
+        assert_eq!(allowed(&mut st, swim, g, b1), None);
+        assert_eq!(allowed(&mut st, swim, g, b2), None);
+        st.daily_usage = Ledger::default();
+        assert_eq!(allowed(&mut st, swim, g, b1), Some(true));
+        assert_eq!(allowed(&mut st, hike, g, b1), Some(false));
+        assert_eq!(st.rule_checks, 9);
     }
 
     /// GEN-3.11: the same camp draws the same tie-break keys, one per cell and activity.
@@ -703,11 +630,10 @@ mod tests {
         let mut b = built(&c);
         draw_tie_keys(&mut a);
         draw_tie_keys(&mut b);
-        assert_eq!(a.tie_keys.len(), 6);
-        assert_eq!(a.tie_keys, b.tie_keys);
-        let s = a.free_slots[0].clone();
+        assert_eq!(a.tie_keys.rows().len(), 6);
+        assert_eq!(a.tie_keys.rows(), b.tie_keys.rows());
         let mut want = stream_for(&format!("{}|2026-07-06|g1|b0", a.model.seed));
-        let first = act(&a, &text(Some(&a.acts[0].id)));
-        assert_eq!(tie_of(&a, &s, &first), Some(want.next_draw()));
+        let first = a.board.acts().next().unwrap();
+        assert_eq!(tie_of(&a, &a.free_slots[0], first), Some(want.next_draw()));
     }
 }

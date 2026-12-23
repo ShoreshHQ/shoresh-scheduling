@@ -156,12 +156,12 @@ pub struct WeekState {
     pub empty_cells: i64,
     /// Step 8, part 1 (GEN-8.8): the repairs' work budgets, journal and cells left Open, set by
     /// step 3 (`week_repair::start_repairs`).
-    pub repairs: crate::week_repair::Repairs,
+    pub repairs: crate::week_reference::week_repair::Repairs,
     /// Step 8, part 2 (GEN-8.10 to 8.32): the search's budgets, findings and moves.
-    pub search: crate::week_search::Search,
+    pub search: crate::week_reference::week_search::Search,
     /// The build's watcher, for the screen (`progress.js`): None when nobody watches. Never read
     /// by the build.
-    pub watch: Option<Box<crate::progress::Watch>>,
+    pub watch: Option<Box<crate::week_reference::progress::Watch>>,
 }
 
 impl WeekState {
@@ -214,8 +214,8 @@ impl WeekState {
             tie_keys: Ledger::default(),
             early_days: Ledger::default(),
             empty_cells: 0,
-            repairs: crate::week_repair::Repairs::default(),
-            search: crate::week_search::Search::default(),
+            repairs: crate::week_reference::week_repair::Repairs::default(),
+            search: crate::week_reference::week_search::Search::default(),
             watch: None,
         }
     }
@@ -425,79 +425,5 @@ impl WeekState {
     pub fn out_of_run_work(&self) -> bool {
         self.run_work_left
             .is_some_and(|left| self.rule_checks + self.looks_used >= left)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::read::read_setup;
-    use serde_json::json;
-
-    fn camp() -> Value {
-        json!({
-            "programId": "p", "weekId": "w",
-            "groups": [{ "id": "g1", "name": "Bunk 1", "division": "jr" }],
-            "activities": [
-                { "id": "hike", "name": "Hike", "length": 2, "location": "trail", "groupsAtOnce": 2 },
-                { "id": "swim", "name": "Swim", "location": "lake", "groupsAtOnce": 1 }
-            ],
-            "locations": [{ "id": "lake", "groupsThatFit": 1 }],
-            "days": [{ "dateValue": "2026-07-06",
-                "blocks": [
-                    { "id": "b0", "startTime": "09:00", "endTime": "10:00" },
-                    { "id": "b1", "startTime": "09:30", "endTime": "11:00" },
-                    { "id": "b2", "startTime": "11:00", "endTime": "12:00" }
-                ],
-                "groups": [{ "id": "g1" }], "items": [], "rows": [",,"] }]
-        })
-    }
-
-    /// unplace is place's exact inverse, a multi-block activity's tail included.
-    #[test]
-    fn unplace_undoes_place() {
-        let model = read_setup(&camp()).unwrap();
-        let mut st = WeekState::new(&model);
-        let hike = st
-            .acts
-            .iter()
-            .find(|a| a.id == json!("hike"))
-            .unwrap()
-            .clone();
-        st.place(&hike, "g1", 0, "b1");
-        assert_eq!(st.assigned.get("g1|0|b2").map(String::as_str), Some("hike"));
-        assert!(st.span_tails.has("g1|0|b2"));
-        assert_eq!(st.count("g1", "hike"), 1);
-        assert!(st.on_day("g1", 0, "hike"));
-        st.unplace(&hike, "g1", 0, "b1");
-        assert!(st.assigned.is_empty() && st.span_tails.is_empty() && st.usage_count.is_empty());
-        assert!(!st.on_day("g1", 0, "hike"));
-    }
-
-    /// GEN-9.10: an activity alone at its place is built with no place, its groups at once
-    /// lowered to the groups that fit.
-    #[test]
-    fn gen_9_10_a_place_of_its_own_is_folded_into_groups_at_once() {
-        let st = WeekState::new(&read_setup(&camp()).unwrap());
-        let swim = st.acts.iter().find(|a| a.id == json!("swim")).unwrap();
-        assert_eq!(
-            (swim.location_id.clone(), swim.at_once),
-            (Value::Null, Some(1.0))
-        );
-    }
-
-    /// GEN-3.9: blocks that overlap in time are peers; blocks that only touch are not.
-    #[test]
-    fn gen_3_9_overlapping_blocks() {
-        let model = read_setup(&camp()).unwrap();
-        let peers = overlapping_peers(&model.days[0].blocks);
-        let got: Vec<_> = peers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        assert_eq!(
-            got,
-            vec![
-                ("b0".to_owned(), vec!["b1".to_owned()]),
-                ("b1".to_owned(), vec!["b0".to_owned()])
-            ]
-        );
     }
 }

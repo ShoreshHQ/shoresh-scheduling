@@ -11,7 +11,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::num;
-use crate::week_state::{Slot, WeekState};
+use crate::week_state::{Board, Slot, WeekState};
 
 /// How much of a build each pass is, roughly (`week.js` SHARE): for the bar, never for the week.
 pub mod share {
@@ -73,11 +73,18 @@ impl Now {
     }
 
     /// `tell(st, code, step, s, activityId, to)`: a cell, and the activities it names.
-    pub fn at_cell(code: &'static str, step: u8, s: &Slot, activity: Value, to: Value) -> Self {
+    pub fn at_cell(
+        board: &Board,
+        code: &'static str,
+        step: u8,
+        s: &Slot,
+        activity: Value,
+        to: Value,
+    ) -> Self {
         Self {
-            day: Some(s.day),
-            group: s.group.clone(),
-            block: Value::from(s.block.clone()),
+            day: Some(board.day_number(s.day)),
+            group: board.group_id(s.group).clone(),
+            block: Value::from(board.block(s.period)),
             activity,
             to_activity: to,
             ..Self::of(code, step)
@@ -181,12 +188,9 @@ impl WeekState {
 
     /// Tells the watcher what the build is doing now (`tell`, `st.watch.now = ...`); `now` is
     /// only made when watched.
-    pub fn tell(&mut self, now: impl FnOnce(&Self) -> Now) {
-        if self.watch.is_some() {
-            let now = now(self);
-            if let Some(w) = self.watch.as_mut() {
-                w.now = now;
-            }
+    pub fn tell(&mut self, now: impl FnOnce(&Board) -> Now) {
+        if let Some(w) = self.watch.as_mut() {
+            w.now = now(&self.board);
         }
     }
 
