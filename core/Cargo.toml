@@ -30,6 +30,9 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
+# No function-name table in the shipped .wasm: nothing reads it (a trap's stack shows numbers
+# instead of names), and it was a third of the file. The code itself is unchanged.
+strip = "symbols"
 
 [profile.dev]
 # Tests and the rulebook build every week case, several builds each: optimised, they run in a
