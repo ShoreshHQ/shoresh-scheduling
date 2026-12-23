@@ -129,16 +129,13 @@ impl<'a> Chain<'a> {
         self.st.assigned.get(k) == Some(&self.st.board.named_act(a))
     }
 
-    /// GEN-8.7: whether the cell holds a generated single-block placement. A kept cell is never
-    /// one to fill.
+    /// GEN-8.7: whether this cell to fill (never a kept one) holds a single-block placement.
     pub fn is_single(&self, k: Cell) -> bool {
         let held = self.st.assigned.get(k);
-        self.st.to_fill.has(k)
-            && !self.st.span_tails.has(k)
-            && held.is_some_and(|&a| self.st.board.length(a) == 1)
+        !self.st.span_tails.has(k) && held.is_some_and(|&a| self.st.board.length(a) == 1)
     }
 
-    /// Whether the cell holds a session of this activity that may move.
+    /// Whether this cell to fill holds a session of the activity that may move.
     pub fn may_move(&self, k: Cell, a: Act, held: &IdSet<Cell>) -> bool {
         !held.has(k) && self.holds(k, a) && self.is_single(k)
     }

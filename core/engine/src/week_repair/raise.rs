@@ -6,7 +6,8 @@ use crate::week_options::{blocked_by, can_place};
 use crate::week_rules::rule;
 use crate::week_state::{Act, Cell, Group, IdSet, Slot};
 
-/// The cells a session would take, and the heads of the multi-block placements to lift for it.
+/// The cells a session would take, and the head of the multi-block placement to lift for each that
+/// has one.
 struct Room {
     cells: Vec<Cell>,
     spans: Vec<Cell>,
@@ -71,9 +72,7 @@ impl Chain<'_> {
             if self.span_cells(span).iter().any(|&x| held.has(x)) {
                 return None;
             }
-            if !spans.contains(&span) {
-                spans.push(span);
-            }
+            spans.push(span);
         }
         Some(Room { cells, spans })
     }
@@ -91,8 +90,7 @@ impl Chain<'_> {
         let mut lifted: Vec<Act> = Vec::new();
         let mut vacated: Vec<Cell> = Vec::new();
         for &span in &room.spans {
-            let beyond = self.span_cells(span).into_iter();
-            vacated.extend(beyond.filter(|x| !room.cells.contains(x)));
+            vacated.extend(self.span_cells(span));
             lifted.extend(self.lift(span));
         }
         for &k in &room.cells {
