@@ -31,6 +31,8 @@ use crate::week_options::can_place;
 use crate::week_reference as old;
 use crate::week_state::{Group, Id, WeekState};
 
+mod tangled;
+
 // ── What both builds hold ──────────────────────────────────────────────────
 
 /// What a new build holds that its step case doesn't write.

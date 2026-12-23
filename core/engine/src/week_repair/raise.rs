@@ -90,7 +90,10 @@ impl Chain<'_> {
         let mut lifted: Vec<Act> = Vec::new();
         let mut vacated: Vec<Cell> = Vec::new();
         for &span in &room.spans {
-            vacated.extend(self.span_cells(span));
+            // Not the session's own cells: where keys with a "|" in an id lay one placement over
+            // another, putting the rest right can empty one again, and it isn't refilled.
+            let beyond = self.span_cells(span).into_iter();
+            vacated.extend(beyond.filter(|x| !room.cells.contains(x)));
             lifted.extend(self.lift(span));
         }
         for &k in &room.cells {
