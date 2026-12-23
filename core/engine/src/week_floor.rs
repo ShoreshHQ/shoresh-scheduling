@@ -4,6 +4,8 @@
 //! every other cell where it is still allowed, and the rest is filled as "fill the open cells"
 //! fills it. [`crate::steps`] runs it and compares the two.
 
+use std::rc::Rc;
+
 use serde_json::Value;
 
 use crate::cell::{CARRIES_ON, starts_activity};
@@ -16,7 +18,7 @@ use crate::setup::{Day, list};
 use crate::week_fixed::read_grid;
 use crate::week_options::allowed;
 use crate::week_rules::rule;
-use crate::week_state::{WeekState, block_text, cell_key};
+use crate::week_state::{Act, Day as WeekDay, Group, Kept, Period, WeekState};
 
 /// `list.map(x => x.id).join("|")`: a missing or null id joins as "".
 fn ids(list_of: &[Value]) -> Vec<String> {
@@ -100,22 +102,23 @@ pub fn imported_filled(cx: &CheckModel<'_>, days: &[ShownDay], imported: &[&Valu
         .count()
 }
 
-/// An imported activity placement: its day, group, first block, activity and length.
+/// An imported activity placement: its group, first period, activity and length.
 struct Placement {
-    d: usize,
-    group_id: Value,
-    block: String,
-    act_id: Value,
+    group: Group,
+    period: Period,
+    act: Act,
     length: usize,
 }
 
 /// The imported week's activity placements, day, then group in build order, then time block
-/// (placementsOf).
-fn placements_of(model: &Model, import_days: &[Day]) -> Vec<Placement> {
+/// (placementsOf): those of an activity still set up, in a block this week has.
+fn placements_of(st: &WeekState, import_days: &[Day]) -> Vec<Placement> {
+    let board = &st.board;
     let mut out = Vec::new();
-    for (d, day) in import_days.iter().enumerate() {
-        for group_id in &model.group_ids {
-            let Some(cells) = day.cells.get(group_id) else {
+    // The frames match (sameFrame), so the imported day's blocks are this week's.
+    for (d, day) in board.week_days().zip(import_days) {
+        for group in board.grid_groups() {
+            let Some(cells) = day.cells.get(board.group_id(group)) else {
                 continue;
             };
             for (b, cell) in cells.iter().enumerate() {
@@ -130,29 +133,24 @@ fn placements_of(model: &Model, import_days: &[Day]) -> Vec<Placement> {
                 {
                     length += 1;
                 }
-                // The frames match (sameFrame), so the imported day's blocks are this week's.
-                let block = model
-                    .days
-                    .get(d)
-                    .and_then(|day| day.blocks.get(b))
-                    .map_or_else(|| "undefined".to_owned(), block_text);
+                let here = board.periods_of(d).get(b).copied();
+                let Some(period) = here.or_else(|| board.period_called(d, "undefined")) else {
+                    continue;
+                };
+                let Some(act) = board.act_with_id(cell.item.get("id").unwrap_or(&Value::Null))
+                else {
+                    continue;
+                };
                 out.push(Placement {
-                    d,
-                    group_id: group_id.clone(),
-                    block,
-                    act_id: cell.item.get("id").cloned().unwrap_or(Value::Null),
+                    group,
+                    period,
+                    act,
                     length,
                 });
             }
         }
     }
     out
-}
-
-/// An activity as built by its id as JavaScript's `actById` finds it: a Map keyed by the raw id
-/// (1 and "1" differ), the last activity of an id winning.
-fn act_by_id<'a>(st: &'a WeekState, id: &Value) -> Option<&'a Activity> {
-    st.acts.iter().rev().find(|a| a.id == *id)
 }
 
 /// GEN-8.21: the week a seeded build starts from (seedFromImport): this week's days with every
@@ -165,22 +163,19 @@ pub fn seed_from_import(model: &Model, import_days: &[Day]) -> (WeekState, usize
     let mut st = WeekState::new(&full);
     read_grid(&mut st);
     let mut placed = 0;
-    for p in placements_of(model, import_days) {
-        let Some(act) = act_by_id(&st, &p.act_id).cloned() else {
-            continue;
-        };
-        let k = cell_key(&text(Some(&p.group_id)), p.d, &p.block);
+    let board = Rc::clone(&st.board);
+    for p in placements_of(&st, import_days) {
+        let k = board.cell(p.group, p.period);
         // A count of blocks: small, so exactly a float.
         #[allow(clippy::cast_precision_loss)]
-        let same_length = act.span == p.length as f64;
-        let open = st.open_slot_by_key.as_ref().is_some_and(|s| s.has(&k));
-        if !same_length || !open || st.assigned.has(&k) {
+        let same_length = board.act(p.act).span == p.length as f64;
+        if !same_length || !st.to_fill.has(k) || st.assigned.has(k) {
             continue;
         }
-        if allowed(&mut st, &act, &p.group_id, p.d, &p.block).is_none() {
+        if allowed(&mut st, p.act, p.group, p.period).is_none() {
             continue;
         }
-        st.place(&act, &text(Some(&p.group_id)), p.d, &p.block);
+        st.place(p.act, p.group, p.period);
         placed += 1;
     }
     (st, placed)
@@ -254,10 +249,11 @@ fn activity_item(act: &Activity) -> Value {
 /// Each day in Manual Build's shape: items in the order cells first use them, rows rebuilt
 /// (`engine.js` writeDays).
 pub fn write_days(model: &Model, st: &WeekState) -> Vec<Value> {
-    model
-        .days
-        .iter()
-        .map(|day| {
+    let board = &st.board;
+    board
+        .week_days()
+        .zip(&model.days)
+        .map(|(d, day)| {
             let mut items: Vec<Value> = Vec::new();
             let mut numbers: Ledger<usize> = Ledger::new();
             let mut number_of = |item: Value| -> String {
@@ -272,38 +268,35 @@ pub fn write_days(model: &Model, st: &WeekState) -> Vec<Value> {
             let rows: Vec<Value> = list(day.frame.get("groups"))
                 .iter()
                 .map(|group| {
-                    let g = text(group.get("id"));
-                    let cells: Vec<String> = day
-                        .blocks
+                    let g = board.group_called(&text(group.get("id")));
+                    let cells: Vec<String> = board
+                        .periods_of(d)
                         .iter()
-                        .map(|block| {
-                            let k = crate::week_state::cell_key(
-                                &g,
-                                day.index,
-                                &crate::week_state::block_text(block),
-                            );
-                            if let Some((item, head)) = st.kept_cells.get(&k) {
+                        .map(|&p| {
+                            let Some(k) = g.map(|g| board.cell(g, p)) else {
+                                return String::new();
+                            };
+                            if let Some(Kept { item, head }) = st.kept_cells.get(k) {
                                 if !*head {
                                     return CARRIES_ON.to_owned();
                                 }
                                 // A kept activity shows its name as setup has it now.
                                 let current = (item.get("kind").and_then(Value::as_str)
                                     == Some("A"))
-                                .then(|| act_by_id(st, item.get("id").unwrap_or(&Value::Null)))
+                                .then(|| board.act_with_id(item.get("id").unwrap_or(&Value::Null)))
                                 .flatten();
-                                return number_of(
-                                    current.map_or_else(|| item.clone(), activity_item),
-                                );
+                                return number_of(current.map_or_else(
+                                    || item.clone(),
+                                    |a| activity_item(board.act(a)),
+                                ));
                             }
-                            let Some(act_id) = st.assigned.get(&k).filter(|a| !a.is_empty()) else {
+                            let Some(&act) = st.assigned.get(k) else {
                                 return String::new();
                             };
-                            if st.span_tails.has(&k) {
+                            if st.span_tails.has(k) {
                                 return CARRIES_ON.to_owned();
                             }
-                            st.act_by_id(act_id)
-                                .and_then(|i| st.acts.get(i))
-                                .map_or_else(String::new, |a| number_of(activity_item(a)))
+                            number_of(activity_item(board.act(act)))
                         })
                         .collect();
                     Value::from(cells.join(","))
@@ -321,17 +314,15 @@ pub fn write_days(model: &Model, st: &WeekState) -> Vec<Value> {
 /// (`engine.js` lockedPlacements).
 pub fn locked_placements(model: &Model, st: &WeekState) -> Vec<String> {
     let mut locked = Vec::new();
-    for (k, (item, head)) in st.kept_cells.iter() {
+    let board = &st.board;
+    for (k, Kept { item, head }) in st.kept_cells.iter() {
         if *head && item.get("kind").and_then(Value::as_str) == Some("A") {
-            let mut it = k.split('|');
-            let (Some(g), Some(d), Some(b)) = (it.next(), it.next(), it.next()) else {
-                continue;
-            };
-            let date = d
-                .parse::<usize>()
-                .ok()
-                .and_then(|d| model.days.get(d))
+            let cut = board.cut(k);
+            let date = cut
+                .day
+                .and_then(|d: WeekDay| model.days.get(board.day_number(d)))
                 .map_or_else(|| "undefined".to_owned(), |day| text(Some(&day.date)));
+            let (g, b) = (board.group_text(cut.group), board.block(cut.period));
             let key = format!("{date}|{g}|{b}");
             if !locked.contains(&key) {
                 locked.push(key);
@@ -367,7 +358,7 @@ mod tests {
         let assigned: Vec<(String, String)> = st
             .assigned
             .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
+            .map(|(k, a)| (st.board.cell_text(k), st.board.act_text(*a).to_owned()))
             .collect();
         assert_eq!(
             assigned,
@@ -393,22 +384,22 @@ mod tests {
         // Today's JavaScript builds them in this order (sameness.js: activities sharing an id
         // share the last one's settings key).
         let order: Vec<String> = st
-            .acts
-            .iter()
-            .map(|a| format!("{}{}", text(Some(&a.id)), a.span))
+            .board
+            .acts()
+            .map(|a| format!("{}{}", st.board.act_text(a), st.board.act(a).span))
             .collect();
         assert_eq!(
             order,
             ["zero1", "offy1", "arts1", "swim2", "swim1", "hike2"]
         );
-        let swim = act_by_id(&st, &json!("swim")).unwrap();
-        assert!((swim.span - 1.0).abs() < f64::EPSILON);
-        assert!(act_by_id(&st, &json!(1)).is_none());
+        let swim = st.board.act_with_id(&json!("swim")).unwrap();
+        assert_eq!(st.board.length(swim), 1);
+        assert!(st.board.act_with_id(&json!(1)).is_none());
         let imported: Vec<&Value> = list(camp.get("imported")).iter().collect();
         let days = crate::setup::read_days(&imported, &read_parts_of_day(camp.get("timeBlocks")));
         let (st, placed) = seed_from_import(&model, &days);
         assert_eq!(placed, 2);
-        assert_eq!(st.assigned.get("g1|0|b0").map(String::as_str), Some("swim"));
+        assert_eq!(st.held("g1", 0, "b0"), Some("swim"));
     }
 
     /// GEN-8.20: the frame is the days, each day's blocks in order and its groups in any order;

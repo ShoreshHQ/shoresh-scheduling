@@ -169,7 +169,7 @@ pub fn off_key(block_id: &str, weekday: u32) -> String {
 }
 
 /// An activity as the engine reads it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Activity {
     /// Its id.
     pub id: Value,

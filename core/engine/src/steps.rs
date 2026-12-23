@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::checks::{Checked, ShownDay, check_week};
 use crate::grid::identity;
-use crate::js::{JsMap, Ledger, num, truthy};
+use crate::js::{JsMap, num, truthy};
 use crate::progress::{Points, share};
 use crate::read::{Model, read_setup, split_replaced};
 use crate::setup::{list, read_days, read_parts_of_day};
@@ -23,7 +23,7 @@ use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
 use crate::week_search::{explain_open, search_week};
-use crate::week_state::{Occupant, User, WeekState};
+use crate::week_state::{Board, Cell, Id, Kept, Ledger, Occupant, Slot, User, WeekState};
 use crate::why::check_model;
 
 /// How far a build is taken: through step 2, or on through step 3.
@@ -419,20 +419,28 @@ impl<'a> Run<'a> {
     }
 }
 
-fn pairs<V>(map: &Ledger<V>, f: impl Fn(&V) -> Value) -> Value {
-    Value::Array(map.iter().map(|(k, v)| json!([k, f(v)])).collect())
+/// A ledger as JavaScript's Map writes: each key's text and its value, in the order they went in.
+fn pairs<K: Id, V>(
+    map: &Ledger<K, V>,
+    key: impl Fn(K) -> String,
+    value: impl Fn(&V) -> Value,
+) -> Value {
+    Value::Array(map.iter().map(|(k, v)| json!([key(k), value(v)])).collect())
 }
 
-fn keys<V>(map: &Ledger<V>) -> Value {
-    Value::Array(map.keys().map(|k| Value::from(k.clone())).collect())
+fn keys<V>(board: &Board, map: &Ledger<Cell, V>) -> Value {
+    map.keys()
+        .map(|k| Value::from(board.cell_text(k)))
+        .collect()
 }
 
-fn occupant(o: &Occupant) -> Value {
-    json!({ "groupId": o.group_id, "division": o.division, "actId": o.act_id, "sameDivision": o.same_division })
+fn occupant(board: &Board, o: &Occupant) -> Value {
+    json!({ "groupId": board.group_text(o.group), "division": board.division_id(o.division),
+            "actId": board.text_of(o.act), "sameDivision": o.same_division })
 }
 
-fn user(u: &User) -> Value {
-    json!({ "groupId": u.group_id, "division": u.division })
+fn user(board: &Board, u: &User) -> Value {
+    json!({ "groupId": board.group_text(u.group), "division": board.division_id(u.division) })
 }
 
 /// A 64-bit FNV-1a hash of text's UTF-16 code units, as 16 hex digits (`steps.js` fnv64).
@@ -452,8 +460,8 @@ fn tie_digest(st: &WeekState) -> Value {
         .free_slots
         .iter()
         .flat_map(|s| {
-            st.acts
-                .iter()
+            st.board
+                .acts()
                 .map(move |a| tie_of(st, s, a).map_or(Value::Null, num))
         })
         .collect();
@@ -469,32 +477,53 @@ fn tie_digest(st: &WeekState) -> Value {
 
 /// The ledgers as `steps.js` ledgerState writes them after this step.
 pub fn state(st: &WeekState, through: Through) -> Value {
+    let b: &Board = &st.board;
     let mut out = Map::new();
     out.insert(
         "assigned".into(),
-        pairs(&st.assigned, |a| Value::from(a.clone())),
+        pairs(&st.assigned, |k| b.cell_text(k), |a| b.text_of(Some(*a))),
     );
-    out.insert("spanTails".into(), keys(&st.span_tails));
-    out.insert("keptKeys".into(), keys(&st.kept_keys));
+    out.insert("spanTails".into(), keys(b, &st.span_tails));
+    out.insert("keptKeys".into(), keys(b, &st.kept_keys));
     out.insert(
         "usageCount".into(),
-        pairs(&st.usage_count, |n| Value::from(*n)),
+        pairs(
+            &st.usage_count,
+            |k| b.group_act_text(k),
+            |n| Value::from(*n),
+        ),
     );
     out.insert(
         "dailyUsage".into(),
-        pairs(&st.daily_usage, |n| Value::from(*n)),
+        pairs(
+            &st.daily_usage,
+            |k| b.group_day_act_text(k),
+            |n| Value::from(*n),
+        ),
     );
     out.insert(
         "placeUsage".into(),
-        pairs(&st.place_usage, |l| l.iter().map(occupant).collect()),
+        pairs(
+            &st.place_usage,
+            |k| b.place_time_text(k),
+            |l| l.iter().map(|o| occupant(b, o)).collect(),
+        ),
     );
     out.insert(
         "activityUsers".into(),
-        pairs(&st.activity_users, |l| l.iter().map(user).collect()),
+        pairs(
+            &st.activity_users,
+            |k| b.act_time_text(k),
+            |l| l.iter().map(|u| user(b, u)).collect(),
+        ),
     );
     out.insert(
         "electiveDivisions".into(),
-        pairs(&st.elective_divisions, |l| Value::Array(l.clone())),
+        pairs(
+            &st.elective_divisions,
+            |k| b.place_time_text(k),
+            |l| l.iter().map(|&d| b.division_id(d).clone()).collect(),
+        ),
     );
     out.insert("emptyCells".into(), Value::from(st.empty_cells));
     out.insert("ruleChecks".into(), Value::from(st.rule_checks));
@@ -505,29 +534,36 @@ pub fn state(st: &WeekState, through: Through) -> Value {
     );
     match through {
         Through::Fixed => {
-            let slots = |list: &[crate::week_state::Slot]| -> Value {
+            let slots = |list: &[Slot]| -> Value {
                 list.iter()
-                    .map(|s| Value::from(WeekState::key_of(s)))
+                    .map(|s| Value::from(b.cell_text(s.cell)))
                     .collect()
             };
             out.insert("openSlots".into(), slots(&st.open_slots));
             out.insert("freeSlots".into(), slots(&st.free_slots));
-            out.insert("busyThen".into(), keys(&st.busy_then));
-            out.insert("lockedOpen".into(), keys(&st.locked_open));
-            out.insert("away".into(), keys(&st.away));
+            out.insert("busyThen".into(), keys(b, &st.busy_then));
+            out.insert("lockedOpen".into(), keys(b, &st.locked_open));
+            out.insert("away".into(), keys(b, &st.away));
             out.insert(
                 "keptCells".into(),
                 Value::Array(
                     st.kept_cells
                         .iter()
-                        .map(|(k, (item, head))| json!([k, identity(item), head]))
+                        .map(|(k, Kept { item, head })| {
+                            json!([b.cell_text(k), identity(item), head])
+                        })
                         .collect(),
                 ),
             );
         }
         Through::Options => {
             out.insert("tieKeys".into(), tie_digest(st));
-            out.insert("earlyDays".into(), pairs(&st.early_days, |l| json!(l)));
+            let days = pairs(
+                &st.early_days,
+                |k| b.act_group_text(k),
+                |l| l.iter().map(|&d| Value::from(b.day_number(d))).collect(),
+            );
+            out.insert("earlyDays".into(), days);
         }
         Through::Place | Through::Repair | Through::NeverBlank => {}
         Through::Search => {
