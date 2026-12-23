@@ -50,9 +50,9 @@ mod reference;
 pub use answers::time;
 pub use camp_words::CAMP_WORDS;
 pub use dates::short_date;
-pub use keys::key_parts;
 #[cfg(test)]
 pub use keys::key_part;
+pub use keys::key_parts;
 pub use requests::{
     ask_auto_answers, ask_auto_applied_in, ask_built_in, ask_from_answers, ask_patterns,
     ask_stale_auto, ask_suggestions, ask_templates, ask_whose, ask_with_learning,
