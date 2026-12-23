@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::{text, truthy};
-use crate::suggestions::short_date;
+use crate::patterns::short_date;
 use crate::terms::Terms;
 
 use super::describe::{Choice, Group, choices_json, describe};

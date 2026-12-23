@@ -26,7 +26,7 @@ pub mod screen {
     use crate::headings::HEADINGS;
     use crate::js::{compare_text, js_space, string_to_number, text, truthy};
     use crate::patterns::{key_parts, patterns_of};
-    use crate::suggestions::{CAMP_WORDS, in_order, join_names, short_date};
+    use crate::patterns::{CAMP_WORDS, in_order, join_names, short_date};
     use crate::terms::{Terms, area_word, article};
 
     /// A forgotten pattern's key starts so (`PATTERN_PREFIX`).
@@ -1230,7 +1230,7 @@ pub mod history {
     use crate::canonical::js_number;
     use crate::js::{JsMap, MapKey, compare_text, num, text, truthy};
     use crate::patterns::{key_parts, patterns_of, time};
-    use crate::suggestions::short_date;
+    use crate::patterns::short_date;
     use crate::terms::Terms;
 
     /// A map or set key as JavaScript tells keys apart: a missing value is not null.

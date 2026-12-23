@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::suggestions::CAMP_WORDS;
+use crate::patterns::CAMP_WORDS;
 use crate::terms::{Terms, article};
 
 use super::text::capital;

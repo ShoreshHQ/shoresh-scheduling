@@ -5,7 +5,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::{compare_text, text, truthy};
-use crate::suggestions::{in_order, join_names, short_date};
+use crate::patterns::{in_order, join_names, short_date};
 use crate::terms::{Terms, article};
 
 use super::answer_row::Who;

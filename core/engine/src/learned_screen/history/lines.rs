@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::js::{compare_text, num, truthy};
 use crate::patterns::patterns_of;
-use crate::suggestions::short_date;
+use crate::patterns::short_date;
 use crate::terms::Terms;
 
 use super::super::answer_row::{Answer, is_marker, learned_row};

@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::canonical::js_number;
 use crate::js::JsMap;
 use crate::patterns::{key_parts, patterns_of};
-use crate::suggestions::short_date;
+use crate::patterns::short_date;
 use crate::terms::Terms;
 
 use super::answer_row::learned_row;

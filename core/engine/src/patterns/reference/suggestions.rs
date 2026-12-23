@@ -12,12 +12,12 @@ use std::cmp::Ordering;
 
 use serde_json::{Map, Value, json};
 
+use super::patterns::{
+    Group, date_parse, evaluate, group_key, missing, pattern_groups, templates_of, time,
+};
 use crate::failure::Failure;
 use crate::js::{compare_text, js_space, text, truthy};
 use crate::letters;
-use crate::patterns::{
-    Group, date_parse, evaluate, group_key, missing, pattern_groups, templates_of, time,
-};
 
 /// The bar's answers (`LEARNING_BAR.instances`): how many answers a card names.
 const SHOWN: usize = 3;
