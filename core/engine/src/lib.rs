@@ -60,6 +60,8 @@ pub mod terms;
 mod wasm;
 pub mod week;
 pub mod week_across;
+#[cfg(test)]
+mod week_differential;
 pub mod week_fixed;
 pub mod week_floor;
 pub mod week_never_blank;
