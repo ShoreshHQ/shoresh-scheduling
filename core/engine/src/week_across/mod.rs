@@ -170,7 +170,32 @@ mod tests {
         let changed = move_across_days(&mut st, false);
         assert!(st.board.week_days().all(|d| !changed.has(d)));
         assert!(st.assigned.is_empty());
-        assert_eq!(before - st.search.work_left, PASS_WORK);
+        assert_eq!(before - st.search.work_left, 60_000);
+    }
+
+    /// GEN-8.17, 8.28: once the search's work is spent the pass stops, and says nothing of the
+    /// groups still short; with one move left it says the one it tries.
+    #[test]
+    fn gen_8_28_no_group_is_tried_once_the_work_is_spent() {
+        let swim = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 }]);
+        for (left, told) in [(0, 0), (1, 1)] {
+            let mut st = week(1, &["g", "h"], &swim, &json!([]));
+            st.search.work_left = left;
+            st.watch = Some(Box::default());
+            move_across_days(&mut st, false);
+            assert_eq!(st.take_pauses().len(), told);
+        }
+    }
+
+    /// GEN-8.26: the days a chain changed are the ones to search again, and no others.
+    #[test]
+    fn gen_8_26_says_the_days_a_chain_changed() {
+        let swim = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 }]);
+        let mut st = week(2, &["g"], &swim, &json!([]));
+        let changed = move_across_days(&mut st, false);
+        let days: Vec<bool> = st.board.week_days().map(|d| changed.has(d)).collect();
+        assert_eq!(days, [true, false]);
+        assert_eq!(st.held("g", 0, "b0"), Some("swim"));
     }
 
     /// A week of `days` days, each with blocks b0 and b1, these groups (rows all Open), these
@@ -206,5 +231,46 @@ mod tests {
 
     pub(super) fn put(st: &mut WeekState, act: &str, g: &str, d: usize, b: &str) {
         st.place(st.act_id(act), st.group_id(g), st.period_id(d, b));
+    }
+
+    /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
+    pub(super) fn lake_week(days: usize, extra: &Value) -> WeekState {
+        let mut acts = vec![
+            json!({ "id": "swim", "name": "Swim", "location": "lake", "timesPerWeekMin": 1 }),
+            json!({ "id": "canoe", "name": "Canoe", "location": "lake", "length": 2 }),
+        ];
+        acts.extend(extra.as_array().unwrap().iter().cloned());
+        let elig = json!([
+            { "id": "e-swim", "activity": "swim", "group": "g" },
+            { "id": "e-canoe", "activity": "canoe", "group": "h" },
+            { "id": "e-arts", "activity": "arts", "group": "h" },
+            { "id": "e-crafts", "activity": "crafts", "group": "g" },
+            { "id": "e-games", "activity": "games", "group": "g" }
+        ]);
+        let mut st = week(days, &["g", "h"], &Value::Array(acts), &elig);
+        put(&mut st, "canoe", "h", 0, "b0");
+        st
+    }
+
+    /// GEN-8.28: wherever a chain's moves run out, it tries no more: refilling a cell, placing a
+    /// session or making room.
+    #[test]
+    fn gen_8_28_a_chain_never_tries_more_than_its_moves() {
+        let extra = json!([{ "id": "arts", "name": "Arts", "timesPerWeekMin": 1 },
+                           { "id": "crafts", "name": "Crafts" }, { "id": "games", "name": "Games" }]);
+        for last_resort in [false, true] {
+            let work_of = |moves: i64| {
+                let mut st = lake_week(2, &extra);
+                put(&mut st, "crafts", "g", 0, "b0");
+                put(&mut st, "games", "g", 1, "b1");
+                let (g, swim, board) = (st.group_id("g"), st.act_id("swim"), Rc::clone(&st.board));
+                best_chain(&mut st, &board, (g, swim), moves, last_resort).0
+            };
+            let all = work_of(PAIR_WORK);
+            assert!(all > 10 && all < PAIR_WORK, "{all}");
+            for moves in 1..=all {
+                assert_eq!(work_of(moves), moves);
+            }
+        }
     }
 }

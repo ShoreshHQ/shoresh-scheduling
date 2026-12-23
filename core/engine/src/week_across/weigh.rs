@@ -191,9 +191,9 @@ fn back_to_back(st: &WeekState, groups: &[Group]) -> f64 {
 mod tests {
     use std::rc::Rc;
 
-    use serde_json::{Value, json};
+    use serde_json::json;
 
-    use super::super::tests::{put, week};
+    use super::super::tests::{lake_week, put, week};
     use super::super::{PAIR_WORK, best_chain, put_in};
     use crate::week_search::SearchMove;
     use crate::week_state::{Act, WeekState};
@@ -223,25 +223,6 @@ mod tests {
         put(&mut st, "swim", "g", 2, "b0");
         let (_, moves) = swim_chain(&mut st, false);
         assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
-    }
-
-    /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
-    fn lake_week(days: usize, extra: &Value) -> WeekState {
-        let mut acts = vec![
-            json!({ "id": "swim", "name": "Swim", "location": "lake", "timesPerWeekMin": 1 }),
-            json!({ "id": "canoe", "name": "Canoe", "location": "lake", "length": 2 }),
-        ];
-        acts.extend(extra.as_array().unwrap().iter().cloned());
-        let elig = json!([
-            { "id": "e-swim", "activity": "swim", "group": "g" },
-            { "id": "e-canoe", "activity": "canoe", "group": "h" },
-            { "id": "e-arts", "activity": "arts", "group": "h" },
-            { "id": "e-crafts", "activity": "crafts", "group": "g" },
-            { "id": "e-games", "activity": "games", "group": "g" }
-        ]);
-        let mut st = week(days, &["g", "h"], &Value::Array(acts), &elig);
-        put(&mut st, "canoe", "h", 0, "b0");
-        st
     }
 
     /// GEN-8.30: the last resort leaves a cell Open only when each one saves a session short.
