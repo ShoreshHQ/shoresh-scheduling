@@ -45,13 +45,8 @@ pub struct Named {
 impl Named {
     /// An answer as a row has it, its name as text when it has one.
     pub fn read(row: &Value) -> Self {
-        Self::with_name(row, row.get("name").map(|n| text(Some(n))))
-    }
-
-    /// An answer whose question in camp words is already known.
-    pub fn with_name(row: &Value, name: Option<String>) -> Self {
         Self {
-            name,
+            name: row.get("name").map(|n| text(Some(n))),
             who: whose(row),
             on: short_date(row.get("answeredOn")),
         }

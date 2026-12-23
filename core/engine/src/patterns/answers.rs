@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use crate::js::{text, truthy};
 
-use super::dates::saved_at;
+use super::dates::{saved_at, short_date};
+use super::wording::whose;
 
 /// A forgotten pattern's key starts so (`PATTERN_PREFIX`).
 const PATTERN_PREFIX: &str = "pattern|";
@@ -27,6 +28,10 @@ pub struct Answer<'a> {
     pub explicit: bool,
     /// The question's shape, when there is one (`row.shape || ""`, the blank as none).
     pub shape: Option<&'a Value>,
+    /// Whose answer, as a card says it ([`whose`]).
+    pub who: String,
+    /// The day it was answered, shortly ("Jul 3"), or "".
+    pub on: String,
 }
 
 impl<'a> Answer<'a> {
@@ -43,10 +48,12 @@ impl<'a> Answer<'a> {
             imported: !truthy(raw.get("fromLearned")),
             explicit: !truthy(raw.get("fromSuggestion")),
             shape: raw.get("shape").filter(|s| truthy(Some(s))),
+            who: whose(raw),
+            on: short_date(raw.get("answeredOn")),
         }
     }
 
-    /// The pattern this row forgets, when it is a forgotten pattern's marker.
+    /// Whether this row is a forgotten pattern's marker (MEMO-4.5).
     pub fn forgets(&self) -> bool {
         self.question.starts_with(PATTERN_PREFIX)
     }

@@ -89,17 +89,17 @@ pub fn word_key(name: &str) -> String {
     without_number.trim_matches(' ').to_string()
 }
 
-/// `campWordOf`: the built-in camp word a name is, `(name, kind)`, or none. A later spelling
-/// with the same key wins, as the screens' map keeps the last.
+/// `campWordOf`: the built-in camp word a name is, `(name, kind)`, or none. The screens' map
+/// keeps the last spelling with a key; no two words share a key (pinned by a test), so the first
+/// found is that one.
 pub fn camp_word_of(name: &str) -> Option<(&'static str, &'static str)> {
     let key = word_key(name);
     if key.is_empty() {
         return None;
     }
-    CAMP_WORDS.iter().rev().find_map(|&(word, kind, also)| {
-        also.iter()
-            .rev()
-            .chain(std::iter::once(&word))
+    CAMP_WORDS.iter().find_map(|&(word, kind, also)| {
+        std::iter::once(word)
+            .chain(also.iter().copied())
             .any(|s| word_key(s) == key)
             .then_some((word, kind))
     })
@@ -125,5 +125,16 @@ mod tests {
         assert_eq!(word_key("Caf\u{e9}"), "cafe");
         assert_eq!(camp_word_of("car pool"), Some(("Carpool", "fixed")));
         assert_eq!(camp_word_of("Snack Shack"), None);
+    }
+
+    #[test]
+    fn no_two_camp_words_share_a_key() {
+        let mut seen = std::collections::BTreeMap::new();
+        for (word, _, also) in CAMP_WORDS {
+            for spelling in std::iter::once(word).chain(also.iter().copied()) {
+                let first = *seen.entry(word_key(spelling)).or_insert(word);
+                assert_eq!(first, word, "{spelling}");
+            }
+        }
     }
 }

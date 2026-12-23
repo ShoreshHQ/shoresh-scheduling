@@ -155,7 +155,11 @@ impl<'g, 'b, 'a> Learned<'g, 'b, 'a> {
             .supporters
             .iter()
             .take(SHOWN)
-            .map(|i| Named::with_name(i.answer.raw, Some(i.name.clone())))
+            .map(|i| Named {
+                name: Some(i.name.clone()),
+                who: i.answer.who.clone(),
+                on: i.answer.on.clone(),
+            })
             .collect();
         Some(Suggestion {
             value: pick.value,
