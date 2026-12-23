@@ -44,7 +44,7 @@ impl Who {
 }
 
 /// `String(value ?? "")` as `describe` reads its key and answer.
-fn given(v: Option<&Value>) -> String {
+pub(super) fn given(v: Option<&Value>) -> String {
     match v {
         None | Some(Value::Null) => String::new(),
         other => text(other),
@@ -156,11 +156,6 @@ pub(crate) fn learned_row(row: &Answer, t: &Terms, spell: &Spell) -> LearnedRow 
         forgotten: kind.forgotten,
         answered_on,
     }
-}
-
-/// `describe`'s key or answer as the door sends it.
-pub(super) fn given_text(v: Option<&Value>) -> String {
-    given(v)
 }
 
 /// Whether a question is a forgotten pattern's marker (`isAnswer`'s opposite).
