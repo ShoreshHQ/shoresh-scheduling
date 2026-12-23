@@ -410,7 +410,7 @@ impl<'a> Nodes<'a> {
         self.node(Node::Act(self.board.named_act(a)))
     }
     fn place(&mut self, l: Place) -> usize {
-        self.node(Node::Place(self.board.named_place(l)))
+        self.node(Node::Place(l))
     }
     fn count(&self) -> usize {
         self.seen.len() + 2
@@ -1754,8 +1754,8 @@ fn region_around(st: &WeekState, u: &Slot) -> Vec<Cell> {
 /// many of the activity as once it gained it, and no more than its minimum.
 fn trade_holds(st: &WeekState, t: &Trade) -> bool {
     let n = st.sessions(t.group, t.act);
-    // By the activity's own id, as `actById` (a Map: the last activity with that id) holds it.
-    let most = st.board.act(st.board.same_id(t.act)).min;
+    // As `actById` (a Map: the last activity with that id) holds it.
+    let most = st.board.act(st.board.named_act(t.act)).min;
     n >= t.count && n <= most
 }
 
@@ -1987,21 +1987,24 @@ mod tests {
         assert_eq!(looks - st.search.looks_left, GROUP_DAY_WORK + 1);
     }
 
-    /// GEN-8.31: a trade's activity is found by its own id, as JS's Map finds it: the number 1 is
-    /// not the activity whose id is the text "1".
+    /// GEN-8.31: of two activities with one id, a trade's is the last, as JS's Map finds it.
     #[test]
-    fn gen_8_31_a_trade_finds_its_activity_by_its_own_id() {
+    fn gen_8_31_a_trade_finds_the_last_activity_of_its_id() {
         let acts = json!([
-            { "id": "1", "name": "Text one", "length": 2 },
-            { "id": 1, "name": "Number one", "timesPerWeekMin": 2 }
+            { "id": "swim", "name": "First", "timesPerWeekMin": 0 },
+            { "id": "swim", "name": "Last", "timesPerWeekMin": 2, "sortOrder": 9 }
         ]);
         let mut st = ready(&camp(&two_blocks(), &acts, ",", &json!([])));
-        let number_one = st.board.act_with_id(&json!(1)).unwrap();
+        let first = st
+            .board
+            .acts()
+            .find(|&a| st.board.act(a).min == 0.0)
+            .unwrap();
         let (g1, b0) = (st.group_id("g1"), st.period_id(0, "b0"));
-        st.place(number_one, g1, b0);
+        st.place(first, g1, b0);
         let t = Trade {
             group: g1,
-            act: number_one,
+            act: first,
             count: 1.0,
         };
         assert!(trade_holds(&st, &t));

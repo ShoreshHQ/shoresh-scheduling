@@ -70,8 +70,6 @@ struct ActRow {
     text: String,
     /// The activity its id names: the last one built with that id.
     named: Act,
-    /// The last activity built with exactly its id (the number 1 is not the text "1").
-    same_id: Act,
     place: Option<Place>,
     /// Its length in blocks, at least 1 (GEN-1.8).
     length: usize,
@@ -85,8 +83,6 @@ struct ActRow {
 #[derive(Debug, Clone, Default)]
 struct PlaceRow {
     id: Value,
-    /// The first place whose id reads the same.
-    named: Place,
     fit: Option<f64>,
 }
 
@@ -301,11 +297,6 @@ impl Board {
         self.act_named.get(id).copied()
     }
 
-    /// The last activity built with exactly this one's id (the number 1 is not the text "1").
-    pub fn same_id(&self, a: Act) -> Act {
-        self.acts.get(a).same_id
-    }
-
     /// The last activity built with exactly this id.
     pub fn act_with_id(&self, id: &Value) -> Option<Act> {
         self.acts
@@ -333,11 +324,6 @@ impl Board {
     /// Its place, when it is built with one.
     pub fn place_of(&self, a: Act) -> Option<Place> {
         self.acts.get(a).place
-    }
-
-    /// The first place whose id reads as this one's does.
-    pub fn named_place(&self, l: Place) -> Place {
-        self.places.get(l).named
     }
 
     /// The place with this id.

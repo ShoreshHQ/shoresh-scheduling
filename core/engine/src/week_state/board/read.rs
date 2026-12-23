@@ -235,14 +235,9 @@ impl Board {
             .enumerate()
             .map(|(i, t)| (t.clone(), Act::new(i)))
             .collect();
-        let same_ids: Vec<Act> = built
-            .iter()
-            .map(|a| Act::new(built.iter().rposition(|x| x.id == a.id).unwrap_or(0)))
-            .collect();
         let mut places: Vec<Value> = Vec::new();
         let mut acts = Vec::new();
-        for (a, ((act, t), same_id)) in built.into_iter().zip(&act_texts).zip(same_ids).enumerate()
-        {
+        for (a, (act, t)) in built.into_iter().zip(&act_texts).enumerate() {
             let mut set_up_for = IdSet::default();
             let who = model.eligibility.get(&act.id);
             for (g, row) in groups.iter_mut().enumerate() {
@@ -257,7 +252,6 @@ impl Board {
             acts.push(ActRow {
                 text: t.clone(),
                 named: act_named.get(t).copied().unwrap_or_default(),
-                same_id,
                 place: (!act.location_id.is_null())
                     .then(|| Place::new(place_in(&mut places, &act.location_id))),
                 length,
@@ -283,9 +277,7 @@ impl Board {
         let place_texts = texts(&places);
         let places = places
             .into_iter()
-            .zip(&place_texts)
-            .map(|(id, t)| PlaceRow {
-                named: Place::new(place_texts.iter().position(|x| x == t).unwrap_or(0)),
+            .map(|id| PlaceRow {
                 fit: model.fit.get(&id).copied(),
                 id,
             })

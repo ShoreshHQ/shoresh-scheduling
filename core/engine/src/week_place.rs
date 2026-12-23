@@ -142,7 +142,7 @@ fn owed(st: &WeekState, a: Act, g: Group) -> f64 {
 
 /// One period's matching of its free groups to the scarce activities they still owe
 /// (`placeScarceSessions`' holders and assign). Activities sharing an id are one here: `holders`
-/// and `critical` name the last of them ([`crate::week_state::Board::same_id`]).
+/// and `critical` name the last of them ([`crate::week_state::Board::named_act`]).
 struct Matching {
     /// Each free group's candidates, best first.
     candidates: Table<Group, Vec<Act>>,
@@ -196,7 +196,7 @@ impl Matching {
     /// augmenting path); each activity is tried once per search.
     fn assign(&mut self, st: &WeekState, g: Group, seen: &mut IdSet<Act>) -> bool {
         for a in self.candidates.get(g).clone() {
-            let id = st.board.same_id(a);
+            let id = st.board.named_act(a);
             if self.critical.as_ref().is_some_and(|c| !c.contains(&id)) || seen.has(id) {
                 continue;
             }
@@ -340,7 +340,7 @@ fn place_scarce_sessions(st: &mut WeekState, fill: &IdSet<Cell>) {
         let critical: Vec<Act> = scarce
             .iter()
             .filter(|&&a| *urgency.get(a) >= 1.0 - 1e-9)
-            .map(|&a| board.same_id(a))
+            .map(|&a| board.named_act(a))
             .collect();
         let mut matched: IdSet<Group> = IdSet::default();
         if !critical.is_empty() {
