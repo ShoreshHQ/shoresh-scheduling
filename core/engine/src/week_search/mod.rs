@@ -17,6 +17,10 @@
 //! day allows (GEN-8.15); a small region's exact search per Open cell; the whole day's exact
 //! search, branch and bound. Work is counted in search steps and cells looked at, never time
 //! (GEN-8.17), the same on every machine.
+//!
+//! The parts: `days` goes day by day; `proofs` proves a day full without searching it; `solver`
+//! searches a set of cells exactly, dropping what `bounds` says can't do better; `flow` is the flow
+//! both count with; `open` says why a cell stays Open; `output` writes the answers.
 
 mod bounds;
 mod days;
