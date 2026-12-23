@@ -667,9 +667,12 @@ mod tests {
         let (found, held) = search(&|_| ());
         assert!(matches!(found, Found::Better(moves, None) if moves.len() == 1));
         assert_eq!(held, 1);
-        let (found, held) = search(&|st| st.search.looks_left = 1);
-        assert!(matches!(found, Found::Unfinished));
-        assert_eq!(held, 0);
+        // The first step looks at both cells: with one or two looks left, that was the last.
+        for looks in [1, 2] {
+            let (found, held) = search(&|st| st.search.looks_left = looks);
+            assert!(matches!(found, Found::Unfinished));
+            assert_eq!(held, 0);
+        }
         let (found, held) = search(&|st| st.run_work_left = Some(st.rule_checks + 1));
         assert!(matches!(found, Found::Unfinished));
         assert_eq!(held, 0);

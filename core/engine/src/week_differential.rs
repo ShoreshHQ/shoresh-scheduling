@@ -808,6 +808,29 @@ fn random_weeks_are_the_same_on_both() {
     }
 }
 
+/// GEN-8.8, 8.17: wherever the run's work runs out, both builds stop at the same step and say the
+/// same of it. Three small camps whose days the search proves, fills and gives up on, built with
+/// every amount of work from none to all they need.
+#[test]
+fn running_out_of_work_anywhere_is_the_same_on_both() {
+    for (seed, needs) in [(674, 1021), (3056, 779), (5968, 1040)] {
+        let (camp, _) = random_camp(seed);
+        let mut used = 0;
+        steps::build(
+            &read_setup(&camp).unwrap(),
+            RUN_WORK,
+            false,
+            false,
+            &mut |_, st| used = st.rule_checks + st.looks_used,
+        );
+        assert_eq!(used, needs, "seed {seed}");
+        for work in 0..=used + 1 {
+            let same = compare_build(&camp, work, false);
+            assert_eq!(same, Ok(()), "seed {seed}, work {work}");
+        }
+    }
+}
+
 /// Everything the state holds but the work it counts, without the lists an unplace leaves empty.
 fn held(st: &WeekState) -> Value {
     let mut state = steps::state(st, Through::Fixed);
