@@ -20,7 +20,7 @@
 //! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
 //! remembered answers ([`patterns`], with [`letters`]) and what they suggest on an import's
 //! questions ([`suggestions`]) and "What Shoresh has learned" in camp words ([`learned_screen`],
-//! [`learned_history`], with [`headings`]), ported from JavaScript.
+//! with [`headings`]), ported from JavaScript.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -38,7 +38,6 @@ pub mod headings;
 pub mod js;
 pub mod kept;
 pub mod learned;
-pub mod learned_history;
 pub mod learned_screen;
 pub mod letters;
 pub mod lock_gate;
