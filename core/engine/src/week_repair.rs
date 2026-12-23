@@ -115,11 +115,6 @@ impl Ctx {
     }
 }
 
-/// `getCount`, as a number.
-fn count(st: &WeekState, g: Group, a: Act) -> f64 {
-    f64::from(st.count(g, a))
-}
-
 /// Whether the cell holds this activity (`st.assigned.get(k) === act.id`).
 fn holds(st: &WeekState, k: Cell, a: Act) -> bool {
     st.assigned.get(k) == Some(&st.board.named_act(a))
@@ -154,7 +149,7 @@ fn fits(st: &mut WeekState, cx: &Ctx, s: &Slot) -> Vec<Act> {
 /// High priority first, then the one the group has had least (a stable sort, as JavaScript's).
 fn sort_by_rank(st: &WeekState, g: Group, list: &mut [Act]) {
     let rank = |a: Act| f64::from(priority_rank(st.board.act(a).priority));
-    list.sort_by(|&x, &y| compare_by(&[rank(x) - rank(y), count(st, g, x) - count(st, g, y)]));
+    list.sort_by(|&x, &y| compare_by(&[rank(x) - rank(y), st.sessions(g, x) - st.sessions(g, y)]));
 }
 
 /// GEN-8.1, repair 1 (`tryFill`): fill a stranded cell directly, or lift one placement in its
@@ -189,7 +184,8 @@ fn try_fill(st: &mut WeekState, cx: &Ctx, u: &Slot, depth: i64, held: &mut IdSet
         let Some(&lifted) = st.assigned.get(s.cell) else {
             continue;
         };
-        if cx.board.length(lifted) != 1 || count(st, s.group, lifted) <= cx.board.act(lifted).min {
+        if cx.board.length(lifted) != 1 || st.sessions(s.group, lifted) <= cx.board.act(lifted).min
+        {
             continue;
         }
         st.repairs.lift_budget -= 1;
@@ -314,15 +310,10 @@ fn movable_span_head(st: &WeekState, cx: &Ctx, k: Cell) -> Option<Cell> {
     (cx.is_slot(head) && cx.board.length(a) > 1).then_some(head)
 }
 
-/// Every cell of the placement whose head this is.
+/// Every cell of the placement whose head this is; none when its key names no day (a "|" in an id).
 fn span_cells(st: &WeekState, head: Cell) -> Vec<Cell> {
-    let board = &st.board;
-    let cut = board.cut(head);
     match st.assigned.get(head) {
-        Some(&a) if cut.day.is_some() => board
-            .covers(a, cut.period)
-            .map(|p| board.cell(cut.group, p))
-            .collect(),
+        Some(&a) if st.board.cut(head).day.is_some() => st.board.placement(a, head),
         _ => Vec::new(),
     }
 }
@@ -483,7 +474,7 @@ fn raise(
             j_place(st, act, group, head.period);
             let mut ok = true;
             for &l in &lifted {
-                if count(st, group, l) >= cx.board.act(l).min {
+                if st.sessions(group, l) >= cx.board.act(l).min {
                     continue;
                 }
                 let deeper = Chain {
@@ -509,7 +500,7 @@ fn raise(
                 if !ok {
                     break;
                 }
-                if count(st, peer.group, act) >= min {
+                if st.sessions(peer.group, act) >= min {
                     continue;
                 }
                 let deeper = Chain {
@@ -601,7 +592,7 @@ fn fill_cell(st: &mut WeekState, cx: &Ctx, u: &Slot, depth: i64, held: &mut IdSe
                     limit: None,
                 };
                 if fill_cell(st, cx, &vacate, depth - 1, held)
-                    && (count(st, vacate.group, act) >= cx.board.act(act).min
+                    && (st.sessions(vacate.group, act) >= cx.board.act(act).min
                         || raise(st, cx, act, vacate.group, depth - 1, held, strict))
                 {
                     held.remove(u.cell);
@@ -673,7 +664,7 @@ fn keep_repair_left(st: &mut WeekState, group: Group, act: Act) {
     for (cell, _) in left {
         // `splitKey(key)[0] !== groupId`: the key's group as text against the id as read.
         if st.board.cut(cell).group != group && !st.assigned.has(cell) {
-            let count = count(st, group, act);
+            let count = st.sessions(group, act);
             st.repairs.trade.set(cell, Trade { group, act, count });
         }
     }
@@ -698,7 +689,7 @@ pub fn min_repair(st: &mut WeekState) {
                 continue;
             }
             let mut pass = 0.0;
-            while pass <= min && count(st, group, act) < min {
+            while pass <= min && st.sessions(group, act) < min {
                 if st.out_of_run_work() {
                     return;
                 }

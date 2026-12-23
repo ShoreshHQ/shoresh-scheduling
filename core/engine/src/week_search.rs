@@ -179,15 +179,10 @@ fn overlaps_kept(st: &WeekState, g: Group, p: Period) -> bool {
         .any(|&q| st.kept_keys.has(board.cell(g, q)))
 }
 
-/// The cells of the placement whose head this is.
+/// The cells of the placement whose head this is, the cell alone when nothing is in it.
 fn cells_of_head(st: &WeekState, head: Cell) -> Vec<Cell> {
-    let board = &st.board;
-    let cut = board.cut(head);
     match st.assigned.get(head) {
-        Some(&a) => board
-            .covers(a, cut.period)
-            .map(|p| board.cell(cut.group, p))
-            .collect(),
+        Some(&a) => st.board.placement(a, head),
         None => vec![head],
     }
 }
@@ -230,9 +225,8 @@ impl GroupDay<'_> {
     /// The periods the activity would take from this one, when all of them are there and free.
     fn room_for(&self, a: Act, p: Period) -> Option<Vec<Period>> {
         let mut own: Vec<Period> = Vec::new();
-        for x in self.board.covers(a, p) {
-            let apart = !own.iter().any(|&o| self.board.peers(o).contains(&x));
-            if !self.free.has(x) || self.clashes(x) || !apart {
+        for (x, clear) in self.board.covers_clear(a, p) {
+            if !clear || !self.free.has(x) || self.clashes(x) {
                 return None;
             }
             own.push(x);
@@ -478,10 +472,6 @@ fn period_most(st: &WeekState, p: Period) -> f64 {
         }
     }
     max_flow(nodes.count(), &edges)
-}
-
-fn short_of(st: &WeekState, groups: &[Group]) -> Shortfall {
-    shortfall(st, groups.iter().copied())
 }
 
 /// GEN-8.16: the first group and activity (in the build's order) further short now than before.
@@ -1083,7 +1073,7 @@ impl Solver {
     #[allow(clippy::cast_precision_loss)]
     fn rank_now(&self, st: &WeekState) -> Vec<f64> {
         if self.ask.guard {
-            let [pairs, sessions] = short_of(st, &self.groups_in).counts();
+            let [pairs, sessions] = shortfall(st, &self.groups_in).counts();
             vec![pairs, sessions, self.bends as f64, self.changes as f64]
         } else {
             vec![self.bends as f64, self.changes as f64]
@@ -1105,7 +1095,7 @@ impl Solver {
     #[allow(clippy::cast_precision_loss)]
     fn leaf(&mut self, st: &WeekState) {
         if self.ask.minimums {
-            let short = (self.filled >= self.need()).then(|| short_of(st, &self.groups_in));
+            let short = (self.filled >= self.need()).then(|| shortfall(st, &self.groups_in));
             if let Some(short) = short
                 && !worse_short(&short, &self.short_before)
                 && !lost_minimum(&short, &self.short_before)
@@ -1132,7 +1122,8 @@ impl Solver {
             return;
         }
         if self.filled >= self.need()
-            && (!self.ask.guard || !worse_short(&short_of(st, &self.groups_in), &self.short_before))
+            && (!self.ask.guard
+                || !worse_short(&shortfall(st, &self.groups_in), &self.short_before))
             && self.best.as_ref().is_none_or(|b| {
                 self.filled > b.filled
                     || (self.filled == b.filled && lex_less(&self.rank_now(st), &b.rank))
@@ -1143,7 +1134,7 @@ impl Solver {
             } else {
                 cost_of(
                     &self.board,
-                    &short_of(st, &self.groups_in),
+                    &shortfall(st, &self.groups_in),
                     &self.short_before,
                 )
             };
@@ -1239,7 +1230,7 @@ impl Solver {
                 }
             };
             let rank = |a: Act| f64::from(priority_rank(board.act(a).priority));
-            let had = |a: Act| f64::from(st.count(s.group, a));
+            let had = |a: Act| st.sessions(s.group, a);
             let tie = |a: Act| tie_of(st, &s, a).unwrap_or(f64::NAN);
             #[allow(clippy::cast_precision_loss)]
             compare_by(&[
@@ -1379,7 +1370,7 @@ fn solve(st: &mut WeekState, d: Day, cells: &[Cell], ask: Ask) -> Solved {
         .collect();
     #[allow(clippy::cast_possible_wrap)]
     let filled_before = vars.iter().filter(|s| st.assigned.has(s.cell)).count() as i64;
-    let short_before = short_of(st, &groups_in);
+    let short_before = shortfall(st, &groups_in);
     for (a, s) in &was_heads {
         st.unplace(*a, s.group, s.period);
     }
@@ -1544,11 +1535,9 @@ fn fits_alone(st: &WeekState, s: &Slot) -> bool {
     let board = &st.board;
     board.eligible(s.group).iter().any(|&a| {
         board.fits_day(a, s.period)
-            && board.covers(a, s.period).enumerate().all(|(i, p)| {
-                let mut before = board.covers(a, s.period).take(i);
-                st.search.free_at.get(board.cell(s.group, p)).is_some()
-                    && !before.any(|q| board.peers(q).contains(&p))
-            })
+            && board
+                .covers_clear(a, s.period)
+                .all(|(p, clear)| clear && st.search.free_at.get(board.cell(s.group, p)).is_some())
     })
 }
 
@@ -1732,8 +1721,8 @@ fn raise_minimums(st: &mut WeekState) {
         let groups = groups_on(st, d);
         let all: Vec<Cell> = free_on(st, d).iter().map(|s| s.cell).collect();
         let mut pass = 0.0;
-        while pass <= short_of(st, &groups).sessions {
-            let left = short_of(st, &groups).sessions;
+        while pass <= shortfall(st, &groups).sessions {
+            let left = shortfall(st, &groups).sessions;
             if out_of_work(st) || left == 0.0 || left.is_nan() {
                 break;
             }
@@ -1764,7 +1753,7 @@ fn region_around(st: &WeekState, u: &Slot) -> Vec<Cell> {
 /// GEN-8.31: whether a trade still holds as the week ends: the group that gained has at least as
 /// many of the activity as once it gained it, and no more than its minimum.
 fn trade_holds(st: &WeekState, t: &Trade) -> bool {
-    let n = f64::from(st.count(t.group, t.act));
+    let n = st.sessions(t.group, t.act);
     // By the activity's own id, as `actById` (a Map: the last activity with that id) holds it.
     let most = st.board.act(st.board.same_id(t.act)).min;
     n >= t.count && n <= most

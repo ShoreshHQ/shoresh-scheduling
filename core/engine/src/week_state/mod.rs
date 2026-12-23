@@ -187,6 +187,11 @@ impl WeekState {
         self.usage_count.count(self.board.group_act(g, a))
     }
 
+    /// The same, as the rules weigh it against a minimum or a max (`getCount`).
+    pub fn sessions(&self, g: Group, a: Act) -> f64 {
+        f64::from(self.count(g, a))
+    }
+
     /// Sessions of an activity a group has that day.
     pub fn count_on(&self, g: Group, d: Day, a: Act) -> u32 {
         self.daily_usage.count(self.board.group_day_act(g, d, a))

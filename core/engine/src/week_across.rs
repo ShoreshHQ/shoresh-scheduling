@@ -56,28 +56,23 @@ fn placement_at(st: &WeekState, k: Cell) -> Option<Placement> {
     let head = head_of(st, k);
     let act = *st.assigned.get(head)?;
     let cut = board.cut(head);
-    let covered = board.covers(act, cut.period);
     Some(Placement {
         act,
         group: cut.group,
         period: cut.period,
-        cells: covered.map(|p| board.cell(cut.group, p)).collect(),
+        cells: board.placement(act, head),
     })
 }
 
 /// Whether the group is short of its minimum of act (after a session was taken out).
 fn needs(st: &WeekState, g: Group, a: Act) -> bool {
-    st.board.is_for(a, g) && f64::from(st.count(g, a)) < st.board.act(a).min
+    st.board.is_for(a, g) && st.sessions(g, a) < st.board.act(a).min
 }
 
 /// The day's free cells nothing is in.
 fn open_on(st: &WeekState, d: Day) -> usize {
     let free = st.search.free_by_day.get(d).iter();
     free.filter(|s| !st.assigned.has(s.cell)).count()
-}
-
-fn short_of(st: &WeekState, groups: &[Group]) -> Shortfall {
-    shortfall(st, groups.iter().copied())
 }
 
 fn total(short: &Shortfall) -> f64 {
@@ -90,7 +85,7 @@ fn over_max(st: &WeekState, groups: &[Group]) -> f64 {
     for &g in groups {
         for a in st.board.acts() {
             if let Some(most) = st.board.act(a).max {
-                n += max(0.0, f64::from(st.count(g, a)) - most);
+                n += max(0.0, st.sessions(g, a) - most);
             }
         }
     }
@@ -233,7 +228,7 @@ impl Chain {
                 return;
             }
         }
-        let now = short_of(st, &self.groups);
+        let now = shortfall(st, &self.groups);
         let mut now_total = self.before_total;
         for &g in &self.groups {
             for (k, missing) in self.before.iter() {
@@ -337,7 +332,7 @@ impl Chain {
         let board = &st.board;
         let mut out = Vec::new();
         for d in board.week_days().filter(|&d| !st.on_day(g, d, a)) {
-            for periods in board.periods_of(d).windows(board.length(a)) {
+            for periods in board.periods_of(d).windows(board.length(a).max(1)) {
                 let cells: Vec<Cell> = periods.iter().map(|&p| board.cell(g, p)).collect();
                 if let Some(&period) = periods.first()
                     && cells.iter().all(|&k| movable(st, k))
@@ -470,7 +465,7 @@ fn best_chain(
     trade: bool,
 ) -> (i64, Option<Vec<Moved>>) {
     let board = Rc::clone(&st.board);
-    let before = shortfall(st, board.grid_groups());
+    let before = shortfall(st, &board.grid_groups().collect::<Vec<_>>());
     let mut chain = Chain {
         board: Rc::clone(&board),
         g0,
@@ -675,7 +670,7 @@ fn note_trades(st: &mut WeekState, group: Group, act: Act, moves: &[Moved]) {
             moved.push(p);
         }
     }
-    let count = f64::from(st.count(group, act));
+    let count = st.sessions(group, act);
     for &i in &opened {
         if moved.contains(&i) {
             continue;

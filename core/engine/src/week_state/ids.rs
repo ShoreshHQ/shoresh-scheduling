@@ -20,6 +20,7 @@ macro_rules! ids {
 
         impl Id for $name {
             fn new(at: usize) -> Self {
+                debug_assert!(u32::try_from(at).is_ok(), "no id for place {at}");
                 Self(u32::try_from(at).unwrap_or(u32::MAX))
             }
             fn at(self) -> usize {

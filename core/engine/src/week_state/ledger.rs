@@ -130,7 +130,8 @@ impl<K: Id> Ledger<K, u32> {
 }
 
 /// One row for every id of a kind. An id is only ever given for a row that is there, so `none`
-/// (what a row that isn't would read as) is never seen; it is here so nothing can panic.
+/// (what a row that isn't would read as) is never seen; it is here so nothing can panic, and a test
+/// or debug build stops there.
 #[derive(Debug, Clone)]
 pub struct Table<K, V> {
     rows: Vec<V>,
@@ -160,6 +161,7 @@ impl<K: Id, V> Table<K, V> {
 
     /// The id's row.
     pub fn get(&self, key: K) -> &V {
+        debug_assert!(key.at() < self.rows.len(), "no row {}", key.at());
         self.rows.get(key.at()).unwrap_or(&self.none)
     }
 

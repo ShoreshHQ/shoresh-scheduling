@@ -259,6 +259,16 @@ impl Board {
         self.length(a) <= self.after(p).len() + 1
     }
 
+    /// The periods a placement starting at this one covers, each with whether its time is clear of
+    /// the ones before it: a placement can't overlap itself (GEN-3.8).
+    pub fn covers_clear(&self, a: Act, p: Period) -> impl Iterator<Item = (Period, bool)> + '_ {
+        let covered = self.covers(a, p);
+        covered.clone().enumerate().map(move |(i, q)| {
+            let mut before = covered.clone().take(i);
+            (q, !before.any(|b| self.peers(b).contains(&q)))
+        })
+    }
+
     // ── Activities and places ──
 
     /// Every activity as built, in settings order (GEN-9.10).
@@ -384,6 +394,14 @@ impl Board {
                 }
             }
         }
+    }
+
+    /// The cells of a placement of the activity whose head this is.
+    pub fn placement(&self, a: Act, head: Cell) -> Vec<Cell> {
+        let cut = self.cut(head);
+        self.covers(a, cut.period)
+            .map(|p| self.cell(cut.group, p))
+            .collect()
     }
 
     fn period_text(&self, p: Period) -> String {

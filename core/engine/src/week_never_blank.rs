@@ -37,7 +37,7 @@ pub fn never_blank(st: &mut WeekState, slots: &[Slot]) {
                 continue;
             };
             let act = board.act(a);
-            let had = f64::from(st.count(u.group, a));
+            let had = st.sessions(u.group, a);
             // GEN-7.3: how far over its weekly max it goes (the bend's only measure). `max` is
             // there whenever the weekly max bends (`check` bends it only then).
             let over = if over_max {

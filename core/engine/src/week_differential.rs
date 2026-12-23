@@ -224,6 +224,15 @@ enum Odd {
     Twice,
     Bars,
     Kinds,
+    /// Left out, null, blank, or the words those read as in a key.
+    Blank,
+}
+
+/// How big a camp gets, and how odd its ids: `First` is how the camps of [`FOUND`] were drawn.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Draw {
+    First,
+    Wide,
 }
 
 /// A record with its id, or with none.
@@ -247,12 +256,43 @@ fn pool(odd: Odd, letter: &str, n: usize) -> Vec<Value> {
             json!("|"),
         ],
         Odd::Kinds => vec![json!(1), json!("1"), json!(2), json!("2"), json!(true)],
+        Odd::Blank => vec![],
     };
     let from = ids
         .len()
         .saturating_sub(odd_ids.len().min(ids.len() / 2 + 1));
     for (id, odd) in ids[from..].iter_mut().zip(odd_ids) {
         *id = odd.clone();
+    }
+    ids
+}
+
+/// A wide camp's ids: any number of them odd, "|"s set so keys of different things read the same
+/// (group `g0` at block `0|b0` and group `g0|0` at block `b0` are both `g0|0|0|b0` on day 0).
+fn wide_pool(d: &mut Dice, odd: Odd, letter: &str, n: usize) -> Vec<Value> {
+    let mut odd_ids: Vec<Value> = match odd {
+        Odd::Bars => [
+            "L0|0", "L0|1", "0|L0", "1|L0", "0|0|L0", "L0|0|0", "L0|0|b0", "L0|a0", "0|a0",
+            "L1|x|y", "L0|", "|L0", "|", "||", "0", "1",
+        ]
+        .iter()
+        .map(|t| json!(t.replace('L', letter)))
+        .collect(),
+        Odd::Blank => vec![
+            Value::Null,
+            json!("null"),
+            json!("(none)"),
+            json!("undefined"),
+            json!(""),
+        ],
+        _ => return pool(odd, letter, n),
+    };
+    let mut ids = pool(Odd::Plain, letter, n);
+    // The first plain id stays, for the odd ones to read like.
+    for id in ids.iter_mut().skip(1) {
+        if !odd_ids.is_empty() && d.chance(0.6) {
+            *id = odd_ids.swap_remove(d.below(odd_ids.len()));
+        }
     }
     ids
 }
@@ -268,10 +308,24 @@ const TIMES: [(&str, &str); 7] = [
 ];
 
 /// A random camp, small enough to build fast and tight enough to need every step.
-#[allow(clippy::too_many_lines)]
 fn random_camp(seed: u32) -> (Value, Odd) {
+    camp_drawn(seed, Draw::Wide)
+}
+
+#[allow(clippy::too_many_lines)]
+fn camp_drawn(seed: u32, draw: Draw) -> (Value, Odd) {
+    let wide = draw == Draw::Wide;
     let mut d = Dice(Mulberry32::new(seed));
-    let odd = [Odd::Plain, Odd::Twice, Odd::Bars, Odd::Kinds][seed as usize % 4];
+    let odds = [
+        Odd::Plain,
+        Odd::Twice,
+        Odd::Bars,
+        Odd::Kinds,
+        Odd::Bars,
+        Odd::Blank,
+    ];
+    let odds = if wide { &odds[..] } else { &odds[..4] };
+    let odd = odds[seed as usize % odds.len()];
     // One in three is an empty week where most groups have an activity of their own and all want
     // the first, which takes one group at a time: what the repairs, the moves between days and the
     // last resort are for.
@@ -280,15 +334,20 @@ fn random_camp(seed: u32) -> (Value, Odd) {
         1 + d.below(if scarce { 2 } else { 4 }),
         if scarce { 1 } else { 2 } + d.below(4),
     );
-    let (groups_n, acts_n) = if scarce {
-        (2 + d.below(3), 2 + d.below(4))
-    } else {
-        (1 + d.below(4), 2 + d.below(6))
+    let (groups_n, acts_n) = match (wide, scarce) {
+        (true, true) => (2 + d.below(5), 2 + d.below(7)),
+        (true, false) => (1 + d.below(6), 2 + d.below(7)),
+        (false, true) => (2 + d.below(3), 2 + d.below(4)),
+        (false, false) => (1 + d.below(4), 2 + d.below(6)),
     };
-    let mut group_ids = pool(odd, "g", groups_n);
-    let mut block_ids = pool(odd, "b", blocks_n);
-    let mut act_ids = pool(odd, "a", acts_n);
-    let place_ids = pool(odd, "p", 3);
+    let ids = |d: &mut Dice, letter, n| match draw {
+        Draw::First => pool(odd, letter, n),
+        Draw::Wide => wide_pool(d, odd, letter, n),
+    };
+    let mut group_ids = ids(&mut d, "g", groups_n);
+    let mut block_ids = ids(&mut d, "b", blocks_n);
+    let mut act_ids = ids(&mut d, "a", acts_n);
+    let place_ids = ids(&mut d, "p", 3);
     // Which kinds of id are odd varies, so an odd one also meets plain ones.
     for (ids, letter) in [
         (&mut group_ids, "g"),
@@ -311,8 +370,11 @@ fn random_camp(seed: u32) -> (Value, Odd) {
         .enumerate()
         .map(|(i, id)| {
             let availability = ["AllDay", "AllDay", "AllDay", "MorningOnly", "AfternoonOnly"];
-            json!({ "id": id, "name": format!("Bunk {i}"), "division": d.pick(divisions),
-                    "availability": availability[d.below(5)], "sortOrder": d.below(3) })
+            with_id(
+                id,
+                json!({ "name": format!("Bunk {i}"), "division": d.pick(divisions),
+                    "availability": availability[d.below(5)], "sortOrder": d.below(3) }),
+            )
         })
         .collect();
     let mut frame_groups = group_ids.clone();
@@ -337,14 +399,24 @@ fn random_camp(seed: u32) -> (Value, Odd) {
     let locations: Vec<Value> = place_ids
         .iter()
         .take(2 + d.below(2))
-        .map(|id| json!({ "id": id, "name": "Place", "groupsThatFit": 1 + d.below(3), "area": d.pick(&areas) }))
+        .map(|id| {
+            with_id(
+                id,
+                json!({ "name": "Place", "groupsThatFit": 1 + d.below(3), "area": d.pick(&areas) }),
+            )
+        })
         .collect();
     let tight = !scarce && d.chance(0.5);
     let activities: Vec<Value> = act_ids
         .iter()
         .enumerate()
         .map(|(i, id)| {
-            let location = if d.chance(0.6) { d.pick(&place_ids) } else { Value::Null };
+            let mut location = if d.chance(0.6) { d.pick(&place_ids) } else { Value::Null };
+            // A link may hold the record itself (GEN-1.13).
+            if odd == Odd::Blank && d.chance(0.2) {
+                location = json!({ "id": location });
+            }
+            let lengths = [1, 1, 1, 2, 2, 3, 4, 2, 4];
             let mut off = Vec::new();
             if d.chance(0.25) {
                 for n in 0..=d.below(2) {
@@ -353,9 +425,13 @@ fn random_camp(seed: u32) -> (Value, Odd) {
                 }
             }
             let early = d.chance(0.3);
-            json!({
-                "id": id, "name": format!("Act {i}"), "location": location,
-                "length": ([1, 1, 1, 2, 2, 3][d.below(if tight { 6 } else { 4 })]),
+            with_id(id, json!({
+                "name": format!("Act {i}"), "location": location,
+                "length": lengths[d.below(match (wide, tight) {
+                    (true, _) => 9,
+                    (false, true) => 6,
+                    (false, false) => 4,
+                })],
                 "timesPerWeekMin": if scarce && i == 0 { 1 } else { d.below(if tight { 4 } else { 2 }) },
                 "timesPerWeekMax": ([json!(1), json!(2), json!(3), json!(0), Value::Null][d.below(5)]),
                 "groupsAtOnce": 1 + d.below(if scarce { 1 } else { 3 }), "noGroupLimit": d.chance(0.15),
@@ -364,7 +440,7 @@ fn random_camp(seed: u32) -> (Value, Odd) {
                 "earlyWeekCount": if early { json!(1 + d.below(2)) } else { Value::Null },
                 "earlyWeekByDay": if early { json!("Tuesday") } else { Value::Null },
                 "offTimes": off, "sortOrder": d.below(4),
-            })
+            }))
         })
         .collect();
     let mut eligibilities = Vec::new();
@@ -390,7 +466,7 @@ fn random_camp(seed: u32) -> (Value, Odd) {
     let (fixed, recurring) = (set_time(&mut d, "f0"), set_time(&mut d, "r0"));
     let mut items: Vec<Value> = act_ids
         .iter()
-        .map(|id| json!({ "kind": "A", "id": id, "name": "Kept" }))
+        .map(|id| with_id(id, json!({ "kind": "A", "name": "Kept" })))
         .collect();
     items.push(json!({ "kind": "A", "id": "gone", "name": "Gone" }));
     items.push(json!({ "kind": "F", "id": "f0", "name": "Flag" }));
@@ -508,7 +584,7 @@ fn random_camp(seed: u32) -> (Value, Odd) {
     let parts = ["Morning", "Morning", "Afternoon"];
     let time_blocks: Vec<Value> = block_ids
         .iter()
-        .map(|id| json!({ "id": id, "partOfDay": parts[d.below(3)] }))
+        .map(|id| with_id(id, json!({ "partOfDay": parts[d.below(3)] })))
         .collect();
     for (k, v) in [
         ("programId", json!("p")),
@@ -564,6 +640,10 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
     if camp.get("replacedDates").is_some() {
         note("a special day".into());
     }
+    let of = |list: &str| camp[list].as_array().unwrap();
+    if (of("groups").len(), of("activities").len()) == (6, 8) {
+        note("6 groups, 8 activities".into());
+    }
     let model = read_setup(camp).unwrap();
     steps::build(&model, work, false, false, &mut |_, st| {
         match steps::state(st, Through::Fixed)["keptCells"].as_array() {
@@ -580,6 +660,10 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
             ("away", !st.away.is_empty()),
             ("locked Open", !st.locked_open.is_empty()),
             ("span tails", !st.span_tails.is_empty()),
+            (
+                "4 blocks long",
+                st.assigned.iter().any(|(_, a)| st.board.length(*a) == 4),
+            ),
             ("early days", !st.early_days.is_empty()),
             ("left for never blank", st.left_for_never_blank),
             ("a repair's trade", !st.repairs.trade.is_empty()),
@@ -592,11 +676,12 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
     });
 }
 
-const MUST_REACH: [&str; 35] = [
+const MUST_REACH: [&str; 38] = [
     "ids Plain",
     "ids Twice",
     "ids Bars",
     "ids Kinds",
+    "ids Blank",
     "little work",
     "open budget",
     "open trade",
@@ -628,6 +713,8 @@ const MUST_REACH: [&str; 35] = [
     "a last resort's trade",
     "a repair's trade",
     "open full",
+    "6 groups, 8 activities",
+    "4 blocks long",
 ];
 
 // ── The tests ──────────────────────────────────────────────────────────────
@@ -672,9 +759,10 @@ fn random_weeks_are_the_same_on_both() {
     let run = |first: u32| {
         let mut seen = BTreeMap::new();
         let mut differ = Vec::new();
-        let seeds = (from..from + count).chain(FOUND);
-        for seed in seeds.filter(|seed| seed % 2 == first) {
-            let (camp, odd) = random_camp(seed);
+        let seeds = (from..from + count).map(|seed| (seed, Draw::Wide));
+        let seeds = seeds.chain(FOUND.map(|seed| (seed, Draw::First)));
+        for (seed, draw) in seeds.filter(|(seed, _)| seed % 2 == first) {
+            let (camp, odd) = camp_drawn(seed, draw);
             // One run in five has little work to spend, so it stops somewhere on the way
             // (GEN-8.8).
             let work = if seed % 5 == 0 {

@@ -27,11 +27,6 @@ fn min_of(st: &WeekState, a: Act) -> f64 {
     st.board.act(st.board.named_act(a)).min
 }
 
-/// `getCount`: the group's sessions of the activity this week.
-fn count_of(st: &WeekState, g: Group, a: Act) -> f64 {
-    f64::from(st.count(g, a))
-}
-
 /// The cell's tie-break draw for the activity; NaN when it has none, as `undefined` subtracts.
 ///
 /// A key is always there: step 3 (`draw_tie_keys`) draws one for every free cell and every
@@ -75,7 +70,7 @@ fn place_spans_first(st: &mut WeekState, fill: &IdSet<Cell>, priority: &str) {
         let mut session = 0.0;
         while session < min {
             for g in board.grid_groups() {
-                if count_of(st, g, a) >= min {
+                if st.sessions(g, a) >= min {
                     continue;
                 }
                 let mut best: Option<(Slot, [f64; 4])> = None;
@@ -131,7 +126,7 @@ fn spare_cells(st: &WeekState) -> Vec<f64> {
         let free = slots.iter().filter(|s| !st.assigned.has(s.cell)).count() as f64;
         let mut need = 0.0;
         for &a in board.eligible(g) {
-            need += js::max(0.0, min_of(st, a) - count_of(st, g, a)) * board.act(a).span;
+            need += js::max(0.0, min_of(st, a) - st.sessions(g, a)) * board.act(a).span;
         }
         spare.push(free - need);
     }
@@ -140,7 +135,7 @@ fn spare_cells(st: &WeekState) -> Vec<f64> {
 
 /// What a group still owes of a scarce activity: to its minimum, no further than its maximum.
 fn owed(st: &WeekState, a: Act, g: Group) -> f64 {
-    let had = count_of(st, g, a);
+    let had = st.sessions(g, a);
     let n = min_of(st, a) - had;
     st.board.act(a).max.map_or(n, |max| js::min(n, max - had))
 }
@@ -421,7 +416,7 @@ pub fn run_round(st: &mut WeekState, slots: &[Slot], priority: &str) {
         let terms = |a: Act| -> [f64; 4] {
             [
                 f64::from(early_score(st, a, slot.group, slot.day)),
-                count_of(st, slot.group, a),
+                st.sessions(slot.group, a),
                 f64::from(walks_added(st, a, slot.group, slot.period)),
                 tie(st, slot, a),
             ]

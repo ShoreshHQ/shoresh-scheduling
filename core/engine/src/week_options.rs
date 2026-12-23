@@ -287,7 +287,7 @@ fn check(
     let mut bends = false;
     let division = board.division(g);
     if let Some(max) = board.act(a).max
-        && f64::from(st.count(g, a)) >= max
+        && st.sessions(g, a) >= max
     {
         // At most 0 times a week is a limit, not a preference: a build never spreads it.
         if max == 0.0 {
@@ -301,15 +301,11 @@ fn check(
     if let Some(broken) = place_problem(st, a, division, p) {
         bends |= gives_way(broken)?;
     }
-    for (i, next) in board.covers(a, p).enumerate().skip(1) {
+    for (next, clear) in board.covers_clear(a, p).skip(1) {
         // GEN-3.8: a multi-block activity needs its whole length in consecutive Open, at-camp
         // cells whose times don't overlap each other.
         let k = board.cell(g, next);
-        let mut before = board.covers(a, p).take(i);
-        if !st.to_fill.has(k)
-            || st.assigned.has(k)
-            || before.any(|q| board.peers(q).contains(&next))
-        {
+        if !clear || !st.to_fill.has(k) || st.assigned.has(k) {
             return Err(LENGTH);
         }
         if let Some(broken) = place_problem(st, a, division, next) {
@@ -419,7 +415,7 @@ impl Shortfall {
 }
 
 /// How far these groups are from their weekly minimums.
-pub fn shortfall(st: &WeekState, groups: impl IntoIterator<Item = Group>) -> Shortfall {
+pub fn shortfall(st: &WeekState, groups: &[Group]) -> Shortfall {
     let board = &st.board;
     let mut short = Shortfall {
         pairs: 0,
@@ -427,9 +423,9 @@ pub fn shortfall(st: &WeekState, groups: impl IntoIterator<Item = Group>) -> Sho
         order: Vec::new(),
         missing: Table::filled(board.group_act_count(), 0.0),
     };
-    for g in groups {
+    for &g in groups {
         for a in board.acts() {
-            let missing = board.act(a).min - f64::from(st.count(g, a));
+            let missing = board.act(a).min - st.sessions(g, a);
             if missing > 0.0 && board.is_for(a, g) {
                 short.pairs += 1;
                 short.sessions += missing;
