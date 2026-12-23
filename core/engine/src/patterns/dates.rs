@@ -110,7 +110,7 @@ fn two(t: &str) -> Option<(i64, &str)> {
 }
 
 /// When a row was saved, as `Date.parse(row.savedAt || "") || 0`, in milliseconds.
-pub(super) fn saved_at(saved: Option<&Value>) -> i64 {
+pub fn saved_at(saved: Option<&Value>) -> i64 {
     if truthy(saved) {
         parse_ms(&text(saved)).unwrap_or(0)
     } else {

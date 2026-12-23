@@ -155,9 +155,9 @@ impl<'g, 'b, 'a> Learned<'g, 'b, 'a> {
             .iter()
             .take(SHOWN)
             .map(|i| Named {
-                name: Some(i.name.clone()),
-                who: i.answer.who.clone(),
-                on: i.answer.on.clone(),
+                name: Some(&i.name),
+                who: &i.answer.who,
+                on: &i.answer.on,
             })
             .collect();
         Some(Suggestion {
