@@ -50,7 +50,6 @@ pub mod progress;
 pub mod random;
 pub mod read;
 pub mod sameness;
-pub mod seat_reads;
 pub mod seat_rules;
 pub mod seat_saves;
 pub mod seats;

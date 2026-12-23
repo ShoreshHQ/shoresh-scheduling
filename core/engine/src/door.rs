@@ -239,11 +239,11 @@ fn call(request: &str) -> Result<Value, Failure> {
         // The seat rules that read records in Apex (API-1.106, ELECT-5.13, 5.15, 2.12, 4.12):
         // Assign's preview counts, double-booked places, Clear's earlier schedules, a linked
         // choice's gesture.
-        "seatChange" => crate::seat_reads::seat_change(&request),
-        "othersAt" => crate::seat_reads::others_at(&request),
-        "placeClashes" => crate::seat_reads::place_clashes(&request),
-        "clearEarlier" => crate::seat_reads::clear_earlier(&request),
-        "linkedChoiceEdit" => crate::seat_reads::linked_choice_edit(&request),
+        "seatChange" => crate::seat_rules::seat_change(&request),
+        "othersAt" => crate::seat_rules::others_at(&request),
+        "placeClashes" => crate::seat_rules::place_clashes(&request),
+        "clearEarlier" => crate::seat_rules::clear_earlier(&request),
+        "linkedChoiceEdit" => crate::seat_rules::linked_choice_edit(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
