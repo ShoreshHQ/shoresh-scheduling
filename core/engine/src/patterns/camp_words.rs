@@ -1,8 +1,6 @@
 //! What Shoresh already knows: common camp names and their usual kind (`campWords.js`
 //! `CAMP_WORDS`, INGEST-3.10), and the suggestion it makes from them (MEMO-6.9).
 
-use std::sync::OnceLock;
-
 use crate::letters;
 
 use super::cards::Card;
@@ -91,34 +89,20 @@ pub fn word_key(name: &str) -> String {
     without_number.trim_matches(' ').to_string()
 }
 
-/// Every spelling's key with its word and kind, worked out once, last spelling first: the
-/// screens' map keeps the last spelling with a key.
-fn spellings() -> &'static [(String, &'static str, &'static str)] {
-    static TABLE: OnceLock<Vec<(String, &'static str, &'static str)>> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut out: Vec<_> = CAMP_WORDS
-            .iter()
-            .flat_map(|&(word, kind, also)| {
-                std::iter::once(word)
-                    .chain(also.iter().copied())
-                    .map(move |s| (word_key(s), word, kind))
-            })
-            .collect();
-        out.reverse();
-        out
-    })
-}
-
-/// `campWordOf`: the built-in camp word a name is, `(name, kind)`, or none.
+/// `campWordOf`: the built-in camp word a name is, `(name, kind)`, or none. A later spelling
+/// with the same key wins, as the screens' map keeps the last.
 pub fn camp_word_of(name: &str) -> Option<(&'static str, &'static str)> {
     let key = word_key(name);
     if key.is_empty() {
         return None;
     }
-    spellings()
-        .iter()
-        .find(|(k, _, _)| *k == key)
-        .map(|&(_, word, kind)| (word, kind))
+    CAMP_WORDS.iter().rev().find_map(|&(word, kind, also)| {
+        also.iter()
+            .rev()
+            .chain(std::iter::once(&word))
+            .any(|s| word_key(s) == key)
+            .then_some((word, kind))
+    })
 }
 
 /// What Shoresh already knew suggests for a card (`builtInSuggestion`, INGEST-3.10, MEMO-6.9):

@@ -3,8 +3,6 @@
 //! object and is something else is a request error; the fields are read, and so refused, in the
 //! order the old door read them (convention point 3).
 
-use std::collections::{HashMap, HashSet};
-
 use serde_json::{Map, Value};
 
 use crate::failure::{Failure, Problem};
@@ -50,34 +48,28 @@ fn by_id<'a>(
     }
 }
 
-/// What was offered on each question, by key, as the screens send it back (the suggestions, or
-/// the answers filled in on its own): every key, and for each offer that is there at all its
-/// value.
-pub struct Offered<'a> {
-    keys: Vec<&'a str>,
-    values: HashMap<&'a str, Option<&'a Value>>,
-}
+/// A request's object by question id: the answers remembered, or what was offered on each
+/// question as the screens send it back (the suggestions, or the answers filled in on their
+/// own).
+pub struct ById<'a>(Option<&'a Map<String, Value>>);
 
-impl<'a> Offered<'a> {
-    fn read(map: Option<&'a Map<String, Value>>) -> Self {
-        let entries = map.into_iter().flatten();
-        Self {
-            keys: entries.clone().map(|(k, _)| k.as_str()).collect(),
-            values: entries
-                .filter(|(_, v)| truthy(Some(v)))
-                .map(|(k, v)| (k.as_str(), v.get("value")))
-                .collect(),
-        }
-    }
-
+impl<'a> ById<'a> {
     /// Every key, in the object's order.
-    pub fn keys(&self) -> impl Iterator<Item = &'a str> + '_ {
-        self.keys.iter().copied()
+    pub fn keys(&self) -> impl Iterator<Item = &'a str> {
+        self.0.into_iter().flat_map(Map::keys).map(String::as_str)
     }
 
-    /// The offer's value on this key (`offer.value`), when there is an offer.
+    /// Whether it has this key.
+    pub fn contains(&self, key: &str) -> bool {
+        self.0.is_some_and(|m| m.contains_key(key))
+    }
+
+    /// The offer's value on this key (`offer.value`), when there is an offer at all.
     pub fn value_at(&self, key: &str) -> Option<Option<&'a Value>> {
-        self.values.get(key).copied()
+        self.0
+            .and_then(|m| m.get(key))
+            .filter(|v| truthy(Some(v)))
+            .map(|v| v.get("value"))
     }
 }
 
@@ -87,10 +79,6 @@ fn cards(items: &[Value]) -> Vec<Card<'_>> {
 
 fn entries(items: &[Value]) -> Vec<Entry<'_>> {
     items.iter().map(Entry::read).collect()
-}
-
-fn keys(map: Option<&Map<String, Value>>) -> HashSet<&str> {
-    map.into_iter().flatten().map(|(k, _)| k.as_str()).collect()
 }
 
 /// `patternTemplates`: `{ question, answer }` answers the templates the question belongs to
@@ -117,7 +105,7 @@ pub fn ask_patterns(request: &Value) -> Result<Value, Failure> {
 pub fn ask_suggestions(request: &Value) -> Result<Value, Failure> {
     let cards = cards(list(request, "cards")?);
     let answers = read_answers(list(request, "rows")?);
-    let remembered = keys(by_id(request, "remembered")?);
+    let remembered = ById(by_id(request, "remembered")?);
     let suggestions = suggestions_for(&cards, &answers, &remembered);
     Ok(output::by_card(suggestions.iter(), Said::Suggested))
 }
@@ -135,22 +123,19 @@ pub fn ask_built_in(request: &Value) -> Value {
 pub fn ask_auto_answers(request: &Value) -> Result<Value, Failure> {
     let cards = cards(list(request, "cards")?);
     let answers = read_answers(list(request, "rows")?);
-    let remembered = keys(by_id(request, "remembered")?);
+    let remembered = ById(by_id(request, "remembered")?);
     let undone = list(request, "undone")?;
     let suggestions = suggestions_for(&cards, &answers, &remembered);
     let auto = auto_answers_for(&cards, &suggestions, undone);
-    Ok(output::by_card(
-        auto.iter().map(|(k, s)| (k, *s)),
-        Said::AutoApplied,
-    ))
+    Ok(output::by_card(auto, Said::AutoApplied))
 }
 
 /// `withLearning`: `{ remember, cards, suggestions, auto }` answers `withLearning`.
 pub fn ask_with_learning(request: &Value) -> Result<Value, Failure> {
     let remember = entries(list(request, "remember")?);
     let cards = cards(list(request, "cards")?);
-    let suggestions = Offered::read(by_id(request, "suggestions")?);
-    let auto = Offered::read(by_id(request, "auto")?);
+    let suggestions = ById(by_id(request, "suggestions")?);
+    let auto = ById(by_id(request, "auto")?);
     Ok(Value::Array(with_learning(
         &remember,
         &cards,
@@ -173,7 +158,7 @@ pub fn ask_from_answers(request: &Value) -> Result<Value, Failure> {
 
 /// `staleAuto`: `{ auto, cards }` answers `staleAuto`.
 pub fn ask_stale_auto(request: &Value) -> Result<Value, Failure> {
-    let auto = Offered::read(by_id(request, "auto")?);
+    let auto = ById(by_id(request, "auto")?);
     let cards = cards(list(request, "cards")?);
     Ok(Value::from(stale_auto(&auto, &cards)))
 }
@@ -181,6 +166,6 @@ pub fn ask_stale_auto(request: &Value) -> Result<Value, Failure> {
 /// `autoAppliedIn`: `{ remember, auto }` answers `autoAppliedIn`.
 pub fn ask_auto_applied_in(request: &Value) -> Result<Value, Failure> {
     let remember = entries(list(request, "remember")?);
-    let auto = Offered::read(by_id(request, "auto")?);
+    let auto = ById(by_id(request, "auto")?);
     Ok(Value::Array(auto_applied_in(&remember, &auto)))
 }

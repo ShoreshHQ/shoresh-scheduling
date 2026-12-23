@@ -2,7 +2,7 @@
 //! MEMO-6.10), and the answers Shoresh fills in on its own (MEMO-5.1) (`patterns.js`
 //! suggestionsFor, autoAnswersFor).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use serde_json::Value;
 
@@ -13,6 +13,7 @@ use super::camp_words::knew;
 use super::cards::{Card, same};
 use super::evaluate::{Band, Evaluation, evaluate};
 use super::groups::{Groups, pattern_groups};
+use super::requests::ById;
 use super::templates::{Family, templates_of};
 use super::wording::{Named, SHOWN, from_answers};
 
@@ -186,13 +187,13 @@ pub fn built_in(card: &Card<'_>) -> Option<Suggestion> {
 pub fn suggestions_for(
     cards: &[Card<'_>],
     answers: &[Answer<'_>],
-    remembered: &HashSet<&str>,
+    remembered: &ById<'_>,
 ) -> BTreeMap<String, Suggestion> {
     let groups = pattern_groups(answers);
     let learned = Learned::new(&groups);
     let mut out = BTreeMap::new();
     for card in cards {
-        if remembered.contains(card.key.as_str()) {
+        if remembered.contains(&card.key) {
             continue;
         }
         let s = learned.suggest(card).or_else(|| {
@@ -210,21 +211,26 @@ pub fn suggestions_for(
 }
 
 /// `autoAnswersFor`: the answers Shoresh fills in on its own (MEMO-5.1), by card id, only for a
-/// card not answered yet and not undone in this import.
+/// card not answered yet and not undone in this import. A key qualifies when any card with it
+/// does, as each such card writes the same suggestion under it.
 pub fn auto_answers_for<'s>(
     cards: &[Card<'_>],
     suggestions: &'s BTreeMap<String, Suggestion>,
     undone: &[Value],
-) -> BTreeMap<String, &'s Suggestion> {
-    let mut out = BTreeMap::new();
-    for card in cards {
-        let Some(s) = suggestions.get(&card.key) else {
-            continue;
-        };
-        let skipped = undone.iter().any(|u| same(Some(u), card.id));
-        if !card.answered && !skipped && s.applies_on_its_own(card) {
-            out.insert(card.key.clone(), s);
-        }
-    }
-    out
+) -> impl Iterator<Item = (&'s String, &'s Suggestion)> {
+    let mut qualifying: Vec<&str> = cards
+        .iter()
+        .filter(|card| {
+            !card.answered
+                && !undone.iter().any(|u| same(Some(u), card.id))
+                && suggestions
+                    .get(&card.key)
+                    .is_some_and(|s| s.applies_on_its_own(card))
+        })
+        .map(|card| card.key.as_str())
+        .collect();
+    qualifying.sort_unstable();
+    suggestions
+        .iter()
+        .filter(move |(k, _)| qualifying.binary_search(&k.as_str()).is_ok())
 }

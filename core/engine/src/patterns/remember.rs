@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::js::{compare_text, text};
 
 use super::cards::{Card, same};
-use super::requests::Offered;
+use super::requests::ById;
 
 /// One answer to remember, read once; the entry itself is kept, as it is saved as it came.
 pub struct Entry<'a> {
@@ -35,7 +35,7 @@ impl<'a> Entry<'a> {
 
     /// Whether the offer on its key (a suggestion, or an answer filled in on its own) is the
     /// answer it gives.
-    fn took(&self, offered: &Offered<'_>) -> bool {
+    fn took(&self, offered: &ById<'_>) -> bool {
         offered
             .value_at(&self.key)
             .is_some_and(|v| same(v, self.answer))
@@ -48,8 +48,8 @@ impl<'a> Entry<'a> {
 pub fn with_learning(
     remember: &[Entry<'_>],
     cards: &[Card<'_>],
-    suggestions: &Offered<'_>,
-    auto: &Offered<'_>,
+    suggestions: &ById<'_>,
+    auto: &ById<'_>,
 ) -> Vec<Value> {
     remember
         .iter()
@@ -75,7 +75,7 @@ pub fn with_learning(
 
 /// `staleAuto`: the answers Shoresh filled in on its own whose question this import no longer
 /// asks, by question key in code-unit order.
-pub fn stale_auto(auto: &Offered<'_>, cards: &[Card<'_>]) -> Vec<String> {
+pub fn stale_auto(auto: &ById<'_>, cards: &[Card<'_>]) -> Vec<String> {
     let mut out: Vec<String> = auto
         .keys()
         .filter(|id| {
@@ -91,7 +91,7 @@ pub fn stale_auto(auto: &Offered<'_>, cards: &[Card<'_>]) -> Vec<String> {
 
 /// `autoAppliedIn`: the answers Shoresh filled in on its own that this import saves (MEMO-5.1,
 /// MEMO-7.5), each `{ key, answer }`, in key order.
-pub fn auto_applied_in(remember: &[Entry<'_>], auto: &Offered<'_>) -> Vec<Value> {
+pub fn auto_applied_in(remember: &[Entry<'_>], auto: &ById<'_>) -> Vec<Value> {
     let mut saved: Vec<&Entry<'_>> = remember.iter().filter(|e| e.took(auto)).collect();
     saved.sort_by(|a, b| compare_text(&a.key, &b.key));
     saved

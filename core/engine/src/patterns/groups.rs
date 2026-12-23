@@ -45,13 +45,18 @@ impl<'b, 'a> Groups<'b, 'a> {
     }
 }
 
-/// When each pattern was last forgotten: a later marker for the same pattern wins.
-fn forgotten(answers: &[Answer<'_>]) -> HashMap<String, i64> {
-    let mut out = HashMap::new();
+/// When each pattern was last forgotten: a later marker for the same pattern wins. Markers are
+/// few, so a list.
+fn forgotten(answers: &[Answer<'_>]) -> Vec<(String, i64)> {
+    let mut out: Vec<(String, i64)> = Vec::new();
     for a in answers.iter().filter(|a| a.forgets()) {
         let parts = key_parts(&a.question);
         let part = |i: usize| parts.get(i).map_or("undefined", String::as_str);
-        out.insert(group_key(part(1), part(2)), a.at);
+        let key = group_key(part(1), part(2));
+        match out.iter_mut().find(|(k, _)| *k == key) {
+            Some(v) => v.1 = a.at,
+            None => out.push((key, a.at)),
+        }
     }
     out
 }
@@ -72,7 +77,7 @@ pub fn pattern_groups<'b, 'a>(answers: &'b [Answer<'a>]) -> Groups<'b, 'a> {
                 continue;
             };
             let key = t.key();
-            if vetoed.get(&key).is_some_and(|at| answer.at <= *at) {
+            if vetoed.iter().any(|(k, at)| *k == key && answer.at <= *at) {
                 continue;
             }
             let i = *at_key.entry(key.clone()).or_insert_with(|| {

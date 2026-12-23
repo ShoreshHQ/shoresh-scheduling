@@ -1,6 +1,8 @@
 //! How a suggestion's card names the answers behind it (MEMO-6.5): whose they were, which
 //! questions in reading order, and when (`patterns.js` whose, fromAnswers; `c/terms` listed).
 
+use std::cmp::Ordering;
+
 use serde_json::Value;
 
 use crate::js::{js_space, text, truthy};
@@ -124,11 +126,13 @@ fn steps_of(name: &str) -> Vec<Step> {
 /// numeric and base orders a camp's names: capitals and accents aside, numbers by value. Past
 /// ASCII's letters, punctuation and accented Latin letters, a name is ordered by its code
 /// points, where a browser uses its full collation (register 115). A name that isn't there goes
-/// last. Each name's steps are worked out once; the sort is stable.
+/// last.
 pub fn in_order(names: &mut [Option<String>]) {
-    names.sort_by_cached_key(|n| match n {
-        Some(n) => (false, steps_of(n)),
-        None => (true, Vec::new()),
+    names.sort_by(|a, b| match (a, b) {
+        (Some(a), Some(b)) => steps_of(a).cmp(&steps_of(b)),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
     });
 }
 
