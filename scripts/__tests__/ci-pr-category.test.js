@@ -78,7 +78,11 @@ describe("ci-pr-category", () => {
 
   it("docs: the Cloudflare part, which Salesforce never gets", () => {
     expect(
-      category(["cloudflare/src/worker.ts", "cloudflare/package-lock.json"])
+      category([
+        "cloudflare/src/worker.ts",
+        "cloudflare/package-lock.json",
+        "screens/records/records.ts"
+      ])
     ).toBe("docs");
     expect(
       category([

@@ -1,5 +1,5 @@
 /**
- * The Worker can't go online by accident while it has no sign-in (README.md). Never run a command
+ * The Worker can't go online by accident (README.md). Never run a command
  * that uploads without `--dry-run` here: with it, wrangler builds the upload and stops, with no
  * account and no sign-in. Never run `--remote` at all: it may sign in.
  */
@@ -50,6 +50,15 @@ describe("not online by accident", () => {
       }
     });
   }
+
+  it("the door to the tables is not in what would be uploaded", () => {
+    const settings = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
+    assert.match(settings, /"main": "src\/worker\.ts"/);
+    for (const file of readdirSync(path.join(FOLDER, "src"))) {
+      const text = readFileSync(path.join(FOLDER, "src", file), "utf8");
+      assert.doesNotMatch(text, /from "\.\.\/local\//, file);
+    }
+  });
 
   it('"wrangler dev" not started by the local tools stops too', async () => {
     // With --local, so nothing is contacted even if the stop were gone. The stop can't tell this
@@ -133,11 +142,22 @@ describe("not online by accident", () => {
   });
 
   it("a Worker not told it runs on this computer refuses everything", async () => {
-    const server = await startLocal({ minutes: 2, saysWhereItRuns: false });
+    const server = await startLocal({
+      minutes: 2,
+      asUploaded: true,
+      saysWhereItRuns: false
+    });
     try {
-      for (const address of ["/week", "/"]) {
+      for (const address of [
+        "/week",
+        "/records/read",
+        "/records/save",
+        "/local/run",
+        "/"
+      ]) {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
+          headers: server.headers,
           body: '{"call":"generate","camp":{}}'
         });
         assert.equal(response.status, 503);

@@ -268,10 +268,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|cloudflare/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/, cloudflare/, the JavaScript engine or the core's checks changed."
+            echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -408,11 +408,12 @@ jobs:
         run: npm run types
       - name: Strict lint, every warning an error
         run: npm run lint
-      - name: Every rulebook week through the Worker, bad requests, and each strict rule's own proof
+      - name: Every rulebook week built, saved and read back through the Worker, bad requests, and each strict rule's own proof
         run: npm test
       - name: What a week costs against Cloudflare's limits
         # Prints processor time (never judged: it depends on the machine) and fails only when
-        # memory passes Cloudflare's limit (cloudflare/README.md).
+        # memory passes Cloudflare's limit, or a save writes more rows than it should
+        # (cloudflare/README.md).
         run: npm run measure
 
   static:

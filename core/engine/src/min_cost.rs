@@ -2,297 +2,309 @@
 //! `minCostAssign.js` does it, step for step, so ties break the same way (ADR 0016; the
 //! desktop's D11: optimal, not greedy).
 //!
-//! `cost[i][j]` is row i's cost in column j, or `None` where the pairing is forbidden;
-//! `capacity[j]` how many rows column j takes. Gives, per row, a column or `None`.
-//!
 //! Successive shortest paths with Bellman-Ford. Each pass seats the unseated row with the
 //! cheapest path (the lowest row on a tie), found by one search backwards from the columns with
 //! room; if that search doesn't settle, the pass falls back to searching from every unseated
-//! row. Every sum and comparison is a double's, in JavaScript's order.
+//! row. Every sum and comparison is a double's, in JavaScript's order. A sweep goes on only from
+//! what the sweep before changed: from anything else it would find nothing new, so the answers
+//! and the ties are those of sweeping it all.
 //!
 //! That fallback, and the path walk's exits for a missing or looping path, are reachable only
 //! from a seating with a negative-cost cycle in it. Successive shortest paths from no seats never
-//! makes one (each pass seats along a cheapest path, so the seating stays cheapest for its size),
-//! whatever the costs, so `min_cost_assign` never takes them: 200,000 random tables with costs
-//! from -5 to 5 never reached the JavaScript's fallback (review of #764). They are kept, as the
-//! JavaScript keeps the fallback and the missing-step exit. The loop guard is Rust's own: the
-//! JavaScript's walk has no step bound, and on such a seating would loop for ever where this one
-//! gives up (no seating a run makes reaches it, so no case differs). The unit tests below reach the backwards search's failure and the
-//! walk's loop guard directly from such a seating; the fallback loop itself and the walk's
-//! missing-step exit (every node the search reaches has a step back) stay unrun.
+//! makes one with whole ranks, all a camp can store: each pass seats along a cheapest path, so the
+//! seating stays cheapest for its size. Fractional ranks can reach it by rounding: sums taken in
+//! another order differ in their last digit, and a cycle that costs nothing reads as below 0. The
+//! walk's bound is Rust's own: the JavaScript's walk has none, and on such a table loops for ever
+//! where this one gives up and leaves the rows still waiting unseated. The unit tests below pin
+//! such a table, and reach each search directly from a seating with a cycle.
 
+/// What a row costs in a column it may not take.
+pub const FORBIDDEN: f64 = f64::INFINITY;
+
+/// Not reached yet by a search.
 const INF: f64 = f64::INFINITY;
 
-fn cost_at(cost: &[Vec<Option<f64>>], i: usize, j: usize) -> Option<f64> {
-    cost.get(i).and_then(|r| r.get(j)).copied().flatten()
-}
-
-fn at(v: &[f64], i: usize) -> f64 {
-    v.get(i).copied().unwrap_or(INF)
-}
-
-fn put<T>(v: &mut [T], i: usize, x: T) {
-    if let Some(slot) = v.get_mut(i) {
-        *slot = x;
+/// Each row's column, or `None` where it couldn't be seated. `cost` is the table row after row,
+/// one number per column ([`FORBIDDEN`] where the pairing isn't allowed); `room` how many rows
+/// each column takes.
+pub fn min_cost_assign(cost: &[f64], room: &[u32]) -> Vec<Option<usize>> {
+    if room.is_empty() {
+        return Vec::new();
     }
+    let rows = cost.len() / room.len();
+    let mut seating = Seating {
+        cost,
+        room: room.to_vec(),
+        seat: vec![None; rows],
+    };
+    for _ in 0..rows {
+        let Some(path) = seating.next_path() else {
+            break;
+        };
+        seating.take(&path);
+    }
+    seating.seat
 }
 
-fn seated(result: &[Option<usize>], i: usize) -> Option<usize> {
-    result.get(i).copied().flatten()
-}
-
-/// The cheapest way found to seat a row: what it costs, the moves, in path order.
+/// The cheapest way found to seat a row: what it costs, and the moves, last one first.
 struct Path {
     cost: f64,
     moves: Vec<(usize, usize)>,
 }
 
-/// Each row's column, or `None` where it couldn't be seated.
-pub fn min_cost_assign(cost: &[Vec<Option<f64>>], capacity: &[f64]) -> Vec<Option<usize>> {
-    let rows = cost.len();
-    let cols = capacity.len();
-    let mut result: Vec<Option<usize>> = vec![None; rows];
-    let mut remaining = capacity.to_vec();
+/// The rows seated so far.
+struct Seating<'a> {
+    cost: &'a [f64],
+    /// Seats left in each column.
+    room: Vec<u32>,
+    /// Each row's column.
+    seat: Vec<Option<usize>>,
+}
 
-    for _ in 0..rows {
-        let mut best: Option<Path> = None;
-        if let Some(to_open) = costs_to_open(cost, &remaining, &result, rows, cols) {
-            let mut row: Option<usize> = None;
-            for i in 0..rows {
-                if seated(&result, i).is_none()
-                    && at(&to_open, i) != INF
-                    && row.is_none_or(|r| at(&to_open, i) < at(&to_open, r))
-                {
-                    row = Some(i);
-                }
-            }
-            best = row.and_then(|r| shortest_augmenting(r, cost, &remaining, &result, rows, cols));
-        } else {
-            for i in 0..rows {
-                if seated(&result, i).is_some() {
-                    continue;
-                }
-                if let Some(path) = shortest_augmenting(i, cost, &remaining, &result, rows, cols)
-                    && best.as_ref().is_none_or(|b| path.cost < b.cost)
-                {
+impl Seating<'_> {
+    /// A row's cost in each column.
+    fn costs(&self, row: usize) -> &[f64] {
+        let cols = self.room.len();
+        self.cost.get(row * cols..(row + 1) * cols).unwrap_or(&[])
+    }
+
+    fn cost_at(&self, row: usize, col: usize) -> f64 {
+        self.costs(row).get(col).copied().unwrap_or(FORBIDDEN)
+    }
+
+    fn has_room(&self, col: usize) -> bool {
+        self.room.get(col).is_some_and(|r| *r > 0)
+    }
+
+    fn unseated(&self) -> impl Iterator<Item = usize> {
+        let rows = self.seat.iter().enumerate();
+        rows.filter(|(_, seat)| seat.is_none()).map(|(row, _)| row)
+    }
+
+    /// The path that seats one more row the cheapest.
+    fn next_path(&self) -> Option<Path> {
+        let Some(to_open) = self.costs_to_open() else {
+            let mut best: Option<Path> = None;
+            for path in self.unseated().filter_map(|row| self.cheapest_path(row)) {
+                if best.as_ref().is_none_or(|b| path.cost < b.cost) {
                     best = Some(path);
                 }
             }
-        }
-        let Some(best) = best else {
-            break;
+            return best;
         };
-        for (row, col) in best.moves {
-            if let Some(from) = seated(&result, row)
-                && let Some(r) = remaining.get_mut(from)
-            {
-                *r += 1.0;
-            }
-            put(&mut result, row, Some(col));
-            if let Some(r) = remaining.get_mut(col) {
-                *r -= 1.0;
+        let mut best: Option<(usize, f64)> = None;
+        for (row, (seat, &cost)) in self.seat.iter().zip(&to_open).enumerate() {
+            if seat.is_none() && cost < best.map_or(INF, |b| b.1) {
+                best = Some((row, cost));
             }
         }
+        self.cheapest_path(best?.0)
     }
-    result
-}
 
-/// Every row's cheapest path to a column with room, searched backwards from those columns over
-/// the same edges `shortest_augmenting` uses. `None` if it doesn't settle.
-fn costs_to_open(
-    cost: &[Vec<Option<f64>>],
-    remaining: &[f64],
-    result: &[Option<usize>],
-    rows: usize,
-    cols: usize,
-) -> Option<Vec<f64>> {
-    let n = rows + cols;
-    let mut dist = vec![INF; n];
-    for j in 0..cols {
-        if at(remaining, j) > 0.0 {
-            put(&mut dist, rows + j, 0.0);
+    /// Every row's cheapest path to a column with room, searched backwards from those columns
+    /// over the same edges [`Seating::cheapest_path`] uses. `None` if it doesn't settle.
+    fn costs_to_open(&self) -> Option<Vec<f64>> {
+        let mut to_row = vec![INF; self.seat.len()];
+        let mut to_col = vec![INF; self.room.len()];
+        // The columns the last sweep changed, with what each costs now.
+        let mut moved: Vec<(usize, f64)> = Vec::new();
+        for (col, to) in to_col.iter_mut().enumerate() {
+            if self.has_room(col) {
+                *to = 0.0;
+                moved.push((col, 0.0));
+            }
         }
-    }
-    for _ in 0..n {
-        let mut changed = false;
-        // A row reaches a column it isn't in.
-        for i in 0..rows {
-            for j in 0..cols {
-                let Some(c) = cost_at(cost, i, j) else {
+        for _ in 0..self.seat.len() + self.room.len() {
+            let mut changed = false;
+            // A row reaches a column it isn't in. Its own is left out by name: with fractional
+            // ranks, rounding can make stepping back into it look cheaper, and move a seat.
+            for (row, (seat, to)) in self.seat.iter().zip(&mut to_row).enumerate() {
+                let costs = self.costs(row);
+                for &(col, from) in &moved {
+                    let cost = costs.get(col).map_or(INF, |c| c + from);
+                    if cost < *to && *seat != Some(col) {
+                        *to = cost;
+                        changed = true;
+                    }
+                }
+            }
+            moved.clear();
+            // A full column is left by moving a row seated in it.
+            for (row, (seat, from)) in self.seat.iter().zip(&to_row).enumerate() {
+                let Some(col) = seat.filter(|c| !self.has_room(*c)) else {
                     continue;
                 };
-                if seated(result, i) == Some(j) || at(&dist, rows + j) == INF {
-                    continue;
-                }
-                let nd = c + at(&dist, rows + j);
-                if nd < at(&dist, i) {
-                    put(&mut dist, i, nd);
+                let cost = from - self.cost_at(row, col);
+                if let Some(to) = to_col.get_mut(col).filter(|to| cost < **to) {
+                    *to = cost;
+                    moved.push((col, cost));
                     changed = true;
                 }
             }
-        }
-        // A full column is left by moving a row seated in it.
-        for i in 0..rows {
-            let Some(j) = seated(result, i) else {
-                continue;
-            };
-            if at(remaining, j) > 0.0 || at(&dist, i) == INF {
-                continue;
-            }
-            // A seated row's column is never a forbidden one; as JavaScript, null counts as 0.
-            let nd = at(&dist, i) - cost_at(cost, i, j).unwrap_or(0.0);
-            if nd < at(&dist, rows + j) {
-                put(&mut dist, rows + j, nd);
-                changed = true;
+            if !changed {
+                return Some(to_row);
             }
         }
-        if !changed {
-            return Some(dist);
-        }
+        None
     }
-    None
-}
 
-/// The cheapest way to seat `row`, possibly by moving rows already seated to other columns.
-fn shortest_augmenting(
-    row: usize,
-    cost: &[Vec<Option<f64>>],
-    remaining: &[f64],
-    result: &[Option<usize>],
-    rows: usize,
-    cols: usize,
-) -> Option<Path> {
-    // Nodes: rows 0..rows, then columns rows..rows+cols.
-    let n = rows + cols;
-    let mut dist = vec![INF; n];
-    let mut prev: Vec<Option<usize>> = vec![None; n];
-    put(&mut dist, row, 0.0);
-
-    for _ in 0..n {
-        let mut changed = false;
-        for i in 0..rows {
-            if at(&dist, i) == INF {
-                continue;
+    /// The cheapest way to seat `row`, possibly by moving rows already seated to other columns.
+    fn cheapest_path(&self, row: usize) -> Option<Path> {
+        let mut to_row = vec![INF; self.seat.len()];
+        // What each column costs to reach, and the row that steps into it.
+        let mut to_col: Vec<(f64, Option<usize>)> = vec![(INF, None); self.room.len()];
+        // The rows the last sweep changed, with what each costs now.
+        let mut moved = vec![(row, 0.0)];
+        for _ in 0..self.seat.len() + self.room.len() {
+            for &(row, from) in &moved {
+                let seat = self.seat.get(row).copied().flatten();
+                for (col, (cost, to)) in self.costs(row).iter().zip(&mut to_col).enumerate() {
+                    let cost = from + cost;
+                    if cost < to.0 && seat != Some(col) {
+                        *to = (cost, Some(row));
+                    }
+                }
             }
-            for j in 0..cols {
-                let Some(c) = cost_at(cost, i, j) else {
+            moved.clear();
+            // Leaving a full column means moving whoever sits in it, refunding their cost: the
+            // residual edge that makes the result optimal rather than greedy.
+            for (row, (seat, to)) in self.seat.iter().zip(&mut to_row).enumerate() {
+                let Some(col) = seat.filter(|c| !self.has_room(*c)) else {
                     continue;
                 };
-                if seated(result, i) == Some(j) {
-                    continue;
-                }
-                let nd = at(&dist, i) + c;
-                if nd < at(&dist, rows + j) {
-                    put(&mut dist, rows + j, nd);
-                    put(&mut prev, rows + j, Some(i));
-                    changed = true;
+                let from = to_col.get(col).map_or(INF, |c| c.0);
+                let cost = from - self.cost_at(row, col);
+                if cost < *to {
+                    *to = cost;
+                    moved.push((row, cost));
                 }
             }
-        }
-        // Leaving a full column means moving whoever sits in it, refunding their cost: the
-        // residual edge that makes the result optimal rather than greedy.
-        for j in 0..cols {
-            if at(&dist, rows + j) == INF || at(remaining, j) > 0.0 {
-                continue;
-            }
-            for i in 0..rows {
-                if seated(result, i) != Some(j) {
-                    continue;
-                }
-                let nd = at(&dist, rows + j) - cost_at(cost, i, j).unwrap_or(0.0);
-                if nd < at(&dist, i) {
-                    put(&mut dist, i, nd);
-                    put(&mut prev, i, Some(rows + j));
-                    changed = true;
-                }
+            if moved.is_empty() {
+                break;
             }
         }
-        if !changed {
-            break;
+
+        let mut best: Option<(usize, f64)> = None;
+        for (col, (cost, _)) in to_col.iter().enumerate() {
+            if self.has_room(col) && *cost < best.map_or(INF, |b| b.1) {
+                best = Some((col, *cost));
+            }
         }
+        let (mut col, cost) = best?;
+        let mut moves = Vec::new();
+        // A path never repeats a column; the bound only keeps a broken one from looping.
+        for _ in 0..self.room.len() {
+            let from = to_col.get(col)?.1?;
+            moves.push((from, col));
+            if from == row {
+                return Some(Path { cost, moves });
+            }
+            col = self.seat.get(from).copied().flatten()?;
+        }
+        None
     }
 
-    let mut best_col: Option<usize> = None;
-    for j in 0..cols {
-        if at(remaining, j) <= 0.0 || at(&dist, rows + j) == INF {
-            continue;
+    /// Makes a path's moves. Only the column it ends in loses a seat: each one on the way was
+    /// full, and is again once the next row steps into it.
+    fn take(&mut self, path: &Path) {
+        for &(row, col) in &path.moves {
+            if let Some(seat) = self.seat.get_mut(row) {
+                *seat = Some(col);
+            }
         }
-        if best_col.is_none_or(|b| at(&dist, rows + j) < at(&dist, rows + b)) {
-            best_col = Some(j);
-        }
-    }
-    let best_col = best_col?;
-
-    let mut moves = Vec::new();
-    let mut node = rows + best_col;
-    // A path never repeats a node; the bound (Rust's own: the JavaScript has none) only keeps a
-    // broken one from looping.
-    let mut steps = 0;
-    while node != row {
-        let p = prev.get(node).copied().flatten()?;
-        if node >= rows {
-            moves.push((p, node - rows));
-        }
-        node = p;
-        steps += 1;
-        if steps > n {
-            return None;
+        let end = path.moves.first().map(|(_, col)| *col);
+        if let Some(room) = end.and_then(|col| self.room.get_mut(col)) {
+            *room = room.saturating_sub(1);
         }
     }
-    Some(Path {
-        cost: at(&dist, rows + best_col),
-        moves,
-    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{costs_to_open, min_cost_assign, shortest_augmenting};
+    use super::{FORBIDDEN, Seating, min_cost_assign};
 
     /// A seating no pass makes: rows 0 and 1 seated in full columns 0 and 1, where swapping them
     /// would save 18 (a negative-cost cycle), and column 2 open; row 2 unseated.
-    type Seating = (Vec<Vec<Option<f64>>>, Vec<f64>, Vec<Option<usize>>);
+    const CYCLE: [f64; 9] = [10.0, 1.0, 5.0, 1.0, 10.0, 5.0, 3.0, 3.0, 3.0];
 
-    fn cycle() -> Seating {
-        let cost = vec![
-            vec![Some(10.0), Some(1.0), Some(5.0)],
-            vec![Some(1.0), Some(10.0), Some(5.0)],
-            vec![Some(3.0), Some(3.0), Some(3.0)],
-        ];
-        (cost, vec![0.0, 0.0, 1.0], vec![Some(0), Some(1), None])
+    fn cycle() -> Seating<'static> {
+        Seating {
+            cost: &CYCLE,
+            room: vec![0, 0, 1],
+            seat: vec![Some(0), Some(1), None],
+        }
     }
 
     #[test]
     fn the_backwards_search_never_settles_on_a_negative_cycle() {
-        let (cost, remaining, result) = cycle();
-        assert!(costs_to_open(&cost, &remaining, &result, 3, 3).is_none());
+        assert!(cycle().costs_to_open().is_none());
     }
 
     #[test]
     fn the_forward_search_stops_on_a_negative_cycle() {
         // Its walk back along the path meets the cycle: it gives up rather than loop. Rust only:
         // the JavaScript's walk has no step bound and would never return here.
-        let (cost, remaining, result) = cycle();
-        let path = shortest_augmenting(2, &cost, &remaining, &result, 3, 3);
-        assert!(path.is_none());
+        assert!(cycle().cheapest_path(2).is_none());
     }
 
     #[test]
     fn no_path_when_no_column_has_room() {
-        let cost = vec![vec![Some(1.0)], vec![Some(1.0)]];
-        assert!(shortest_augmenting(1, &cost, &[0.0], &[Some(0), None], 2, 1).is_none());
+        let seating = Seating {
+            cost: &[1.0, 1.0],
+            room: vec![0],
+            seat: vec![Some(0), None],
+        };
+        assert!(seating.cheapest_path(1).is_none());
     }
 
     #[test]
     fn moves_an_earlier_row_to_make_room() {
         // Row 0 is happy in either; row 1 only fits column 0: optimal moves row 0 to column 1.
-        let cost = vec![vec![Some(1.0), Some(2.0)], vec![Some(1.0), None]];
-        assert_eq!(min_cost_assign(&cost, &[1.0, 1.0]), vec![Some(1), Some(0)]);
+        let cost = [1.0, 2.0, 1.0, FORBIDDEN];
+        assert_eq!(min_cost_assign(&cost, &[1, 1]), vec![Some(1), Some(0)]);
     }
 
     #[test]
     fn leaves_a_row_out_when_nothing_has_room() {
-        let cost = vec![vec![Some(1.0)], vec![Some(1.0)]];
-        assert_eq!(min_cost_assign(&cost, &[1.0]), vec![Some(0), None]);
+        assert_eq!(min_cost_assign(&[1.0, 1.0], &[1]), vec![Some(0), None]);
+    }
+
+    const NO: f64 = FORBIDDEN;
+
+    /// Rounding makes a cycle here: the JavaScript never returns, so nothing compares the two.
+    #[test]
+    fn a_cycle_made_by_rounding_ends_with_the_last_row_unseated() {
+        #[rustfmt::skip]
+        let cost = [
+            0.1, 0.7, NO,
+            0.1, 0.7, 2.2,
+            0.7, NO, NO,
+        ];
+        assert_eq!(
+            min_cost_assign(&cost, &[1, 1, 1]),
+            vec![Some(0), Some(1), None]
+        );
+        // The same choices in whole ranks seat everyone.
+        let whole = cost.map(|c| (c * 10.0).round());
+        assert_eq!(
+            min_cost_assign(&whole, &[1, 1, 1]),
+            vec![Some(1), Some(2), Some(0)]
+        );
+    }
+
+    /// The backwards search never steps a row back into its own column: here rounding would make
+    /// that look cheaper, and row 1 would be seated in row 0's place.
+    #[test]
+    fn a_row_never_steps_back_into_its_own_column() {
+        #[rustfmt::skip]
+        let cost = [
+            0.7, 1.1,
+            0.6, NO,
+            NO, 2.2,
+            0.2, 1.1,
+            0.1, 0.6,
+        ];
+        let want = vec![Some(1), None, None, Some(0), Some(0)];
+        assert_eq!(min_cost_assign(&cost, &[2, 1]), want);
     }
 }

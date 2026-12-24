@@ -39,6 +39,7 @@ describe("the base path", () => {
       const statusAt = async (address: string): Promise<number> => {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
+          headers: server.headers,
           body: '{"call":"generate","camp":{}}'
         });
         await response.arrayBuffer();
@@ -60,6 +61,7 @@ describe("the base path", () => {
     try {
       const response = await fetch(`${server.url}/try/week`, {
         method: "POST",
+        headers: server.headers,
         body: '{"call":"generate","camp":{}}'
       });
       assert.equal(response.status, 500);
