@@ -41,6 +41,8 @@ struct GroupRow {
     named_division: Division,
     /// The activities set up for it (GEN-3.1), in settings order.
     eligible: Vec<Act>,
+    /// Those with a weekly minimum, as the pair they make with the group, and that minimum.
+    minimums: Vec<(GroupAct, f64)>,
 }
 
 /// A day: its number, and the period of each of its blocks, in the grid's order.
@@ -178,6 +180,11 @@ impl Board {
     /// The activities set up for the group (GEN-3.1), in settings order.
     pub fn eligible(&self, g: Group) -> &[Act] {
         &self.groups.get(g).eligible
+    }
+
+    /// The weekly minimums (above 0) of the activities set up for the group, in settings order.
+    pub fn minimums(&self, g: Group) -> &[(GroupAct, f64)] {
+        &self.groups.get(g).minimums
     }
 
     // ── Days and periods ──
