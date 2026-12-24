@@ -6,9 +6,18 @@
  * by accident".
  */
 import { insideBase } from "./base-path.ts";
+import { theCamp, type Camp } from "./camp.ts";
 import type { Ask } from "./keys.ts";
+import { logFailure } from "./log.ts";
 import { fromOwnPage } from "./own-page.ts";
-import { personWith, withOwner, type People, type Person } from "./people.ts";
+import {
+  listFrom,
+  personWith,
+  withOwner,
+  type People,
+  type Person
+} from "./people.ts";
+import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "./roles.ts";
 import { settingsOf, type Env } from "./settings.ts";
@@ -17,7 +26,6 @@ import { buildWeek } from "./week.ts";
 
 /** What differs between a camp's Shoresh and one on a developer's computer. */
 export interface Place<E extends Env> {
-  readonly people: (env: E) => People;
   readonly ask: (env: E) => Ask;
   readonly now: (request: Request) => number;
 }
@@ -28,12 +36,35 @@ interface Route {
   readonly needs: Action;
   readonly reply: (
     request: Request,
+    /** From the checked sign-in, never from the request. */
     person: Person,
-    people: People
+    kept: { readonly people: People; readonly camp: DurableObjectStub<Camp> }
   ) => Response | Promise<Response>;
 }
 
-const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
+type Routes = ReadonlyMap<string | null, Route>;
+
+/** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
+export const ROUTES: Routes = new Map<string, Route>([
+  [
+    // A POST, though it changes nothing: what to open is told in its body.
+    "/records/read",
+    {
+      method: "POST",
+      needs: "seeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords("read", request, person, camp)
+    }
+  ],
+  [
+    "/records/save",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords("save", request, person, camp)
+    }
+  ],
   [
     "/week",
     {
@@ -56,7 +87,7 @@ const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
     {
       method: "GET",
       needs: "choosePeople",
-      reply: async (_request, _person, people) => {
+      reply: async (_request, _person, { people }) => {
         const all = await people.all();
         // These two alone, whatever else is kept about a person.
         return answer(all.map(({ email, role }) => ({ email, role })));
@@ -100,8 +131,10 @@ async function respond<E extends Env>(
           "Sign in to use Shoresh. If you just did, reload the page."
         );
   }
-  const people = withOwner(settings.owner, place.people(env));
-  const person = await personWith(who.email, people);
+  // Both made for this request alone: neither the camp nor its list is held on to.
+  const camp = theCamp(env);
+  const listed = listFrom(camp);
+  const person = await personWith(who.email, settings.owner, listed);
   if (person === null) {
     return refusalInWords(
       403,
@@ -133,7 +166,10 @@ async function respond<E extends Env>(
       "Only a Shoresh admin at your camp can do that."
     );
   }
-  return route.reply(request, person, people);
+  return route.reply(request, person, {
+    people: withOwner(settings.owner, listed),
+    camp
+  });
 }
 
 export function answering<E extends Env>(
@@ -147,9 +183,7 @@ export function answering<E extends Env>(
         signIn ??= new SignIn(place.ask(env));
         return await respond(request, env, place, signIn);
       } catch (error) {
-        // Only its kind: its message may hold a person's name or email.
-        const kind = error instanceof Error ? error.name : typeof error;
-        console.error(`A request failed (${kind}).`);
+        logFailure("A request failed", error);
         return unexplained();
       }
     }

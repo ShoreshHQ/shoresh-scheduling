@@ -528,7 +528,10 @@ describe("people and roles", () => {
       settings: { LOCAL_PEOPLE: "x@camp.example" }
     });
     try {
-      const got = await send(broken, "/me", broken.headers);
+      const got = await send(broken, "/me", {
+        ...broken.headers,
+        ...token(broken.access.signIn(SCHEDULER))
+      });
       assert.equal(got.status, 500);
       assert.equal(got.text, '{"failure":{"kind":"unexplained"}}');
       assert.equal(got.headers.get("cache-control"), "no-store");
@@ -536,6 +539,8 @@ describe("people and roles", () => {
       await wait(500);
       assert.match(broken.log(), /A request failed \(SyntaxError\)\./);
       assert.doesNotMatch(broken.log(), /@camp|not valid JSON/);
+      // The owner doesn't need the list, so a broken one can't lock them out.
+      assert.equal((await send(broken, "/me", broken.headers)).status, 200);
     } finally {
       await broken.stop();
     }
@@ -552,7 +557,8 @@ describe("people and roles", () => {
     ["someone listed twice", "twice@camp.example"],
     // K here is the Kelvin sign, which small letters would turn into a plain k.
     ["a look-alike letter", "loo\u212A@camp.example"],
-    ["an email inside another", "xowner@camp.example"]
+    ["an email inside another", "xowner@camp.example"],
+    ["an email that starts as the owner's", "owner@camp.example.evil.example"]
   ] as const) {
     it(`refused everywhere: ${who}`, async () => {
       for (const address of ["/me", "/people", "/nowhere"]) {
@@ -643,6 +649,8 @@ describe("every address asks for a sign-in first", () => {
           "/week",
           "/me",
           "/people",
+          "/records/read",
+          "/records/save",
           "/nowhere",
           "/week/",
           "/robots.txt",
@@ -651,6 +659,8 @@ describe("every address asks for a sign-in first", () => {
           "/try/week",
           "/try/me",
           "/try/people",
+          "/try/records/read",
+          "/try/records/save",
           "/tryout",
           "/try/../me",
           "//me",

@@ -1,0 +1,803 @@
+/**
+ * Camp records through the real Worker and Durable Object, in workerd: what every place must do
+ * (screens/records/test/cases.ts), every rulebook week saved and read back, and what a save that is
+ * wrong, cut off or sent to a crashing Worker leaves behind.
+ */
+import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
+import { after, before, describe, it } from "node:test";
+import {
+  generateRequest,
+  whyOfBuilt,
+  whyOfKept,
+  saveOf,
+  type BuiltWeek
+} from "../../screens/records/generate.ts";
+import type {
+  CampWeek,
+  Notes,
+  OpenedWeek
+} from "../../screens/records/records.ts";
+import { cases, open } from "../../screens/records/test/cases.ts";
+import type { LocalCamp } from "../local/camp.ts";
+import { benchCamp, campOf } from "../local/made-up.ts";
+import { workerdsOf } from "../local/processes.ts";
+import { OWNER } from "../local/server.ts";
+import { answerTo, generated } from "./engine.ts";
+import {
+  campUnderTest,
+  lockCell,
+  startPlace,
+  weekOf,
+  type Place
+} from "./place.ts";
+import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
+
+/** The most a request may hold (src/records-door.ts). */
+const MOST_BYTES = 512 * 1024;
+
+let place: Place;
+before(async () => {
+  place = await startPlace();
+});
+after(() => place.stop());
+
+async function opened(local: LocalCamp, camp: CampWeek): Promise<OpenedWeek> {
+  const read = await local.records.read(weekOf(camp));
+  assert.ok("answer" in read, JSON.stringify(read));
+  return read.answer;
+}
+
+/** A camp of its own holding this one, and that camp opened. */
+async function put(
+  camp: CampWeek
+): Promise<{ local: LocalCamp; opened: OpenedWeek }> {
+  const local = place.camp();
+  await local.put(camp);
+  return { local, opened: await opened(local, camp) };
+}
+
+/** The status and text of a save sent as it is, whatever it holds. */
+async function sent(
+  local: LocalCamp,
+  body: string | Uint8Array<ArrayBuffer>,
+  address = "save"
+): Promise<{ status: number; text: string; headers: Headers }> {
+  const response = await local.send(
+    `${place.server().url}/records/${address}`,
+    { method: "POST", body }
+  );
+  return {
+    status: response.status,
+    text: await response.text(),
+    headers: response.headers
+  };
+}
+
+const refusedWith = (problem: object): string =>
+  JSON.stringify({ failure: { kind: "refused", problem } });
+
+describe("what every place that keeps camp records does", () => {
+  for (const [name, run] of Object.entries(cases)) {
+    it(name, async () => {
+      await run(await campUnderTest(place));
+    });
+  }
+});
+
+/** Without `gone` and a time block's `kind`: the grid Salesforce sends has them, the core never reads them. */
+function plain(json: string): unknown {
+  return JSON.parse(json, function (this: unknown, name, value: unknown) {
+    return (name === "gone" && value === false) ||
+      (name === "kind" && value === null)
+      ? undefined
+      : value;
+  });
+}
+
+describe("every rulebook week camp records can hold", () => {
+  /** Why each other case isn't here, and how many: a change to this list is a change to what fits. */
+  const DONT_FIT = {
+    // Not in this piece: special days, imports, seasons with several programs.
+    "special days": 5,
+    "an imported week": 13,
+    "other programs' places": 43,
+    // Setup no camp can have: Salesforce's own rules refuse it too.
+    "not a value setup takes: activities.length": 1,
+    "not a value setup takes: activities.timesPerWeekMin": 1,
+    "not a value setup takes: divisions.id": 1,
+    "a first day of the week that isn't a day": 6,
+    "numbered days with another first day than the week's": 2,
+    "a group in two divisions": 1,
+    // An offering of an activity, or a location, the case never made.
+    "a link to nothing: offerings.activity": 6,
+    "a link to nothing: activities.location": 1,
+    // A group deleted after the week was started: nothing here deletes one yet.
+    "a deleted group's row": 1
+  };
+  const work = workCounts();
+  const dontFit: Record<string, number> = {};
+  const fit: { id: string; ask: string; reply: string; camp: CampWeek }[] = [];
+  for (const { id, ask, reply } of weekFiles().flatMap((file) =>
+    weekCases(file, work)
+  )) {
+    const { camp } = JSON.parse(ask) as { camp: Record<string, unknown> };
+    const made = campOf(camp);
+    if ("why" in made) {
+      dontFit[made.why] = (dontFit[made.why] ?? 0) + 1;
+    } else {
+      fit.push({ id, ask, reply, camp: made.camp });
+    }
+  }
+
+  /** Weeks saved and opened again, and those of them that are the rulebook's own week. */
+  let kept = 0;
+  let own = 0;
+
+  it("leaves out only these", () => {
+    assert.deepEqual(dontFit, DONT_FIT);
+    assert.equal(fit.length, 353);
+  });
+
+  for (const { id, ask, reply, camp } of fit) {
+    it(id, async () => {
+      const { local, opened: first } = await put(camp);
+      const { seen, ...week } = first;
+      assert.notEqual(seen, "");
+      assert.deepEqual(week, camp, "reads back the camp that was put in");
+
+      // What Generate is given gives the rulebook's own week.
+      const asked = JSON.parse(ask) as {
+        camp: { mode: string; option?: unknown };
+      };
+      const option = Number(asked.camp.option) || 1;
+      const isBuild =
+        asked.camp.mode === "full" && (asked.camp.option ?? 1) === option;
+      const want = isBuild
+        ? reply
+        : // Fill Open cells isn't kept yet: the same camp, built.
+          JSON.stringify({
+            answer: answerTo(
+              JSON.stringify({
+                call: "generate",
+                camp: { ...asked.camp, mode: "full", option }
+              })
+            )
+          });
+      const built = answerTo(generateRequest(first, option)) as BuiltWeek & {
+        ok: boolean;
+      };
+      assert.deepEqual(
+        plain(JSON.stringify({ answer: built })),
+        plain(want),
+        "the core builds the rulebook's week from it"
+      );
+      if (!built.ok) {
+        return; // Setup stops this one, so there is no week to save.
+      }
+
+      const why = answerTo(whyOfBuilt(first, option, built)) as {
+        notes: Notes;
+      };
+      const change = saveOf(first, option, built, why.notes);
+      const saved = await local.records.save(change);
+      assert.ok("answer" in saved, JSON.stringify(saved));
+      const again = await opened(local, camp);
+      assert.deepEqual(again, {
+        ...first,
+        seen: saved.answer.seen,
+        schedule: {
+          option,
+          notes: why.notes,
+          days: first.schedule.days.map((day, d) => ({
+            ...day,
+            items: change.days[d]?.items.map((one) => ({
+              ...one,
+              // By the name setup has: one case's week has another.
+              name:
+                camp.activities.find(
+                  ({ id }) => one.kind === "A" && id === one.id
+                )?.name ?? one.name
+            })),
+            rows: built.days[d]?.rows
+          }))
+        }
+      });
+      // And reloaded, Shoresh says the same of it.
+      const question = whyOfKept(again);
+      assert.ok(question !== null);
+      assert.deepEqual(answerTo(question), why);
+      kept += 1;
+      own += isBuild ? 1 : 0;
+    });
+  }
+
+  // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
+  it("setup stops four from being built; the rest are saved, 313 as the rulebook has them", () => {
+    assert.deepEqual({ kept, own }, { kept: 349, own: 313 });
+  });
+});
+
+describe("a save cut off", () => {
+  it("half way through its days: the old week is still there, whole", async () => {
+    const camp = benchCamp("medium");
+    const { local, opened: first } = await put(camp);
+    const last = camp.schedule.days.at(-1)?.date ?? "";
+    // The days before it are written; then the database fails.
+    await local.run({
+      query: `CREATE TRIGGER "breaks" BEFORE UPDATE ON "scheduleDay"
+              WHEN NEW."date" = '${last}' BEGIN SELECT RAISE(ABORT, 'cut off'); END`,
+      values: []
+    });
+    const change = generated(first, 1);
+    assert.deepEqual(await local.records.save(change), {
+      failure: { kind: "unexplained" }
+    });
+    assert.equal((await sent(local, JSON.stringify(change))).status, 500);
+    assert.deepEqual(await opened(local, camp), first);
+    // The log comes a moment after the reply. It says what kind of failure, never its text.
+    const failed = /A camp records request failed \(\w*Error\)/;
+    for (let i = 0; i < 50 && !failed.test(place.server().log()); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.match(place.server().log(), failed);
+    assert.doesNotMatch(place.server().log(), /cut off/);
+    await local.restart();
+    assert.deepEqual(await opened(local, camp), first);
+    await local.run({ query: `DROP TRIGGER "breaks"`, values: [] });
+    assert.ok("answer" in (await local.records.save(change)));
+  });
+
+  it("by a crash: afterwards it is the old week or the new one, never part of each", async () => {
+    const camp = benchCamp("medium");
+    const { local, opened: first } = await put(camp);
+    let now = first;
+    for (let round = 0; round < 5; round++) {
+      const change = generated(now, (round % 2) + 1);
+      const reply = local.records.save(change);
+      // From before it arrives to after it is answered.
+      await new Promise((resolve) => setTimeout(resolve, round * 4));
+      await place.crash(() => {
+        workerdsOf(place.server().pid).forEach((pid) => {
+          process.kill(pid, "SIGKILL");
+        });
+      });
+      const answered = await reply;
+      const after = await opened(local, camp);
+      const isNew = after.seen !== now.seen;
+      assert.ok(isNew || !("answer" in answered), "an answered save is kept");
+      assert.deepEqual(
+        after.schedule.days.map(({ rows }) => rows),
+        isNew
+          ? change.days.map(({ rows }) => rows)
+          : now.schedule.days.map(({ rows }) => rows)
+      );
+      now = after;
+    }
+  });
+
+  it("once answered, a week survives a crash", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const saved = await local.records.save(generated(first, 1));
+    await place.crash(() => {
+      workerdsOf(place.server().pid).forEach((pid) => {
+        process.kill(pid, "SIGKILL");
+      });
+    });
+    assert.ok("answer" in saved);
+    assert.equal((await opened(local, camp)).seen, saved.answer.seen);
+  });
+});
+
+describe("the same save twice", () => {
+  it("at the same moment: both are answered the same, and it is saved once", async () => {
+    const { local, opened: first } = await put(benchCamp("small"));
+    const change = generated(first, 1);
+    const [one, two] = await Promise.all([
+      local.records.save(change),
+      local.records.save(change)
+    ]);
+    assert.ok("answer" in one);
+    assert.deepEqual(one, two);
+  });
+
+  it("the second writes nothing", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const change = generated(first, 1);
+    await local.records.save(change);
+    const kept = {
+      query: `SELECT "revision", "savedBy", "savedAt" FROM "schedule"`,
+      values: []
+    };
+    const before = await local.run(kept);
+    assert.equal(before[0]?.rows[0]?.["savedBy"], OWNER);
+    await local.records.save(change);
+    assert.deepEqual(await local.run(kept), before);
+  });
+
+  it("after setup changed: nothing is saved, and it isn't told of a setup it never saw", async () => {
+    const under = await campUnderTest(place);
+    const old = await open(under);
+    const saved = await under.records.save(under.built(old, 1));
+    await under.changeSetup();
+    assert.deepEqual(await under.records.save(under.built(old, 1)), saved);
+    const next = await under.records.save({
+      ...under.built(old, 2),
+      ...("answer" in saved ? saved.answer : {})
+    });
+    assert.ok("failure" in next);
+    assert.equal(next.failure.kind, "changedSince");
+  });
+});
+
+describe("a save that isn't this week's", () => {
+  it("a locked set time can't be renamed", async () => {
+    const camp = lockCell(benchCamp("small"), 1);
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { local, opened: first } = await put({
+      ...camp,
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.rows.map(() => ",1,^,,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const built = generated(first, 1);
+    const reply = await local.records.save({
+      ...built,
+      days: built.days.map((one) => ({
+        ...one,
+        items: one.items.map((item) =>
+          item.kind === "F" ? { ...item, name: "HACKED" } : item
+        )
+      }))
+    });
+    assert.deepEqual(reply, {
+      failure: {
+        kind: "refused",
+        problem: {
+          day: day.date,
+          group: "g00",
+          timeBlock: "b1",
+          says: "cellLocked"
+        }
+      }
+    });
+    assert.deepEqual(await opened(local, camp), first);
+    assert.ok("answer" in (await local.records.save(built)));
+  });
+
+  it("what is only noted from a file stays where it is locked: saved", async () => {
+    const camp = lockCell(benchCamp("small"), 1);
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { local, opened: first } = await put({
+      ...camp,
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "A", id: null, name: "Pottery" }],
+            rows: day.rows.map((row, g) => (g === 0 ? ",1,,," : row))
+          },
+          ...rest
+        ]
+      }
+    });
+    const built = generated(first, 1);
+    assert.ok(built.days[0]?.items.some(({ name }) => name === "Pottery"));
+    const saved = await local.records.save(built);
+    assert.ok("answer" in saved, JSON.stringify(saved));
+  });
+
+  it("a locked cell in the middle: the core's own lock gate says which", async () => {
+    const plainCamp = benchCamp("small");
+    const camp = lockCell(plainCamp, 2);
+    const { local, opened: first } = await put(camp);
+    const unlocked = generated({ ...first, schedule: plainCamp.schedule }, 1);
+    assert.deepEqual(await local.records.save(unlocked), {
+      failure: {
+        kind: "refused",
+        problem: {
+          day: plainCamp.schedule.days[0]?.date,
+          group: "g00",
+          timeBlock: "b2",
+          says: "cellLocked"
+        }
+      }
+    });
+    assert.ok("answer" in (await local.records.save(generated(first, 1))));
+  });
+
+  it("a set time renamed in setup since the week was started: built and saved as it was", async () => {
+    const camp = benchCamp("small");
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { local, opened: first } = await put({
+      ...camp,
+      fixedActivities: [
+        { id: "lunch", name: "Big lunch", location: null, sortOrder: null }
+      ],
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.rows.map(() => ",,1,^,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const saved = await local.records.save(generated(first, 1));
+    assert.ok("answer" in saved, JSON.stringify(saved));
+  });
+
+  it("an activity is kept by the name setup gives it", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const built = generated(first, 1);
+    await local.records.save({
+      ...built,
+      days: built.days.map((day) => ({
+        ...day,
+        items: day.items.map((one) => ({ ...one, name: "Made up" }))
+      }))
+    });
+    const { schedule } = await opened(local, camp);
+    assert.deepEqual(
+      schedule.days.map(({ items }) => items),
+      built.days.map(({ items }) => items)
+    );
+  });
+});
+
+describe("a request that can't be read", () => {
+  const badly: [
+    string,
+    (change: Record<string, unknown>) => unknown,
+    object
+  ][] = [
+    ["a list", () => [], { field: "", says: "requestMissing" }],
+    ["null", () => null, { field: "", says: "requestMissing" }],
+    [
+      "a kind of change Shoresh doesn't know",
+      (change) => ({ ...change, what: "everything" }),
+      { field: "what", says: "requestMissing" }
+    ],
+    [
+      "no seen",
+      ({ seen, ...rest }) => (seen === undefined ? {} : rest),
+      { field: "seen", says: "requestMissing" }
+    ],
+    [
+      "a field Shoresh doesn't know",
+      (change) => ({ ...change, locks: [] }),
+      { field: "locks", says: "unknownField" }
+    ],
+    [
+      "an id that is a number",
+      (change) => ({ ...change, week: 7 }),
+      { field: "week", says: "requestMissing" }
+    ],
+    [
+      "an option that isn't whole",
+      (change) => ({ ...change, option: 1.5 }),
+      { field: "option", says: "requestMissing" }
+    ],
+    [
+      "a day that isn't a date",
+      (change) => ({
+        ...change,
+        days: [{ date: "2026-02-30", items: [], rows: [] }]
+      }),
+      { field: "days[0].date", says: "requestMissing" }
+    ],
+    [
+      "a cell that isn't one",
+      (change) => ({
+        ...change,
+        days: [{ date: "2026-07-06", items: [], rows: ["1,swim"] }]
+      }),
+      { field: "days[0].rows[0]", says: "requestMissing" }
+    ],
+    [
+      "an item of a kind Shoresh doesn't know",
+      (change) => ({
+        ...change,
+        days: [
+          {
+            date: "2026-07-06",
+            items: [{ kind: "Z", id: "a", name: "A" }],
+            rows: []
+          }
+        ]
+      }),
+      { field: "days[0].items[0].kind", says: "requestMissing" }
+    ],
+    [
+      "notes in another version's shape",
+      (change) => ({
+        ...change,
+        notes: { v: 2, open: [], blank: [], floor: null, cut: 0 }
+      }),
+      { field: "notes.v", says: "requestMissing" }
+    ]
+  ];
+  for (const [name, spoil, problem] of badly) {
+    it(`${name}: refused, and nothing is saved`, async () => {
+      const camp = benchCamp("small");
+      const { local, opened: first } = await put(camp);
+      const change = { ...generated(first, 1) };
+      const got = await sent(local, JSON.stringify(spoil(change)));
+      assert.equal(got.text, refusedWith(problem));
+      assert.equal(got.status, 400);
+      assert.deepEqual(await opened(local, camp), first);
+    });
+  }
+
+  it("text that is not JSON: refused, reading and saving", async () => {
+    const local = place.camp();
+    for (const address of ["read", "save"]) {
+      for (const body of ["", "{", new Uint8Array([0x7b, 0xff, 0x7d])]) {
+        const got = await sent(local, body, address);
+        assert.equal(got.text, refusedWith({ says: "requestNotJson" }));
+        assert.equal(got.status, 400);
+      }
+    }
+  });
+
+  it("one byte over the limit: refused; at the limit, read", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const change = JSON.stringify(generated(first, 1));
+    const over = await sent(local, change.padEnd(MOST_BYTES + 1, " "));
+    assert.equal(over.text, refusedWith({ says: "requestTooBig" }));
+    assert.equal(over.status, 413);
+    assert.deepEqual(await opened(local, camp), first);
+    const at = await sent(local, change.padEnd(MOST_BYTES, " "));
+    assert.equal(at.status, 200);
+  });
+
+  it("one that never says its size is stopped at the limit too", async () => {
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      const request = httpRequest(
+        `${place.server().url}/records/save`,
+        { method: "POST", headers: place.server().headers },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        }
+      );
+      request.on("error", reject);
+      request.write(" ".repeat(MOST_BYTES));
+      request.end(" ");
+    });
+    assert.equal(status, 413);
+  });
+
+  it("only POST, and each failure's own status", async () => {
+    const { local, opened: first } = await put(benchCamp("small"));
+    for (const address of ["read", "save"]) {
+      const got = await local.send(`${place.server().url}/records/${address}`, {
+        method: "GET"
+      });
+      assert.equal(got.status, 405);
+    }
+    const good = await sent(local, JSON.stringify(generated(first, 1)));
+    assert.equal(good.status, 200);
+    assert.equal(good.headers.get("content-type"), "application/json");
+    assert.equal(good.headers.get("cache-control"), "no-store");
+    const late = await sent(local, JSON.stringify(generated(first, 2)));
+    assert.equal(late.status, 409);
+  });
+});
+
+describe("a group away this week", () => {
+  it("nothing is built for it; the others are, and it is saved", async () => {
+    const camp = benchCamp("small");
+    const [away, ...others] = camp.groups;
+    assert.ok(away);
+    const exception = {
+      id: "away",
+      activity: null,
+      location: null,
+      group: away.id,
+      fixedActivity: null,
+      recurringActivity: null
+    };
+    const { local, opened: first } = await put({
+      ...camp,
+      weekExceptions: [exception]
+    });
+    const change = generated(first, 1);
+    const at = first.schedule.days[0]?.groups.findIndex(
+      ({ id }) => id === away.id
+    );
+    assert.ok(at !== undefined && at >= 0);
+    change.days.forEach(({ rows }, d) => {
+      assert.equal(rows[at], first.schedule.days[d]?.rows[at]);
+      assert.equal(rows.filter((row) => /\d/.test(row)).length, others.length);
+    });
+    assert.ok("answer" in (await local.records.save(change)));
+  });
+});
+
+describe("a camp over the years", () => {
+  it("another season, and another week, are never mixed in or touched", async () => {
+    const camp = benchCamp("medium");
+    const { local, opened: first } = await put(camp);
+    // Next year's: a copy, so every id is there twice.
+    const nextYear: CampWeek = {
+      ...camp,
+      season: { ...camp.season, id: "season-2", name: "Summer 2027" },
+      activities: camp.activities.map((one) => ({
+        ...one,
+        name: `${one.name} 2`
+      }))
+    };
+    await local.put(nextYear);
+    // And another week this year, with a group away.
+    await local.run(
+      {
+        query: `INSERT INTO "week" SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
+                FROM "week" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
+        query: `INSERT INTO "schedule" SELECT "season", "program", 'week-2', "revision", "option", "notes", NULL, NULL
+                FROM "schedule" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
+        query: `INSERT INTO "scheduleDay"
+                SELECT "season", "program", 'week-2', "date", "format", "blocks", "groups", "items", "rows", "locks"
+                FROM "scheduleDay" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
+        query: `INSERT INTO "weekException" ("season", "week", "id", "group") VALUES (?, 'week-2', 'away', ?)`,
+        values: [camp.season.id, camp.groups[0]?.id ?? ""]
+      }
+    );
+    assert.deepEqual(await opened(local, camp), first);
+    const others = [
+      weekOf(nextYear),
+      { ...weekOf(camp), week: "week-2" }
+    ] as const;
+    const before = await Promise.all(
+      others.map((one) => local.records.read(one))
+    );
+    const [year, week] = before;
+    assert.ok(year && "answer" in year && week && "answer" in week);
+    assert.deepEqual(year.answer.activities, nextYear.activities);
+    assert.deepEqual(week.answer.schedule.days, first.schedule.days);
+    assert.deepEqual(
+      week.answer.weekExceptions.map(({ group }) => group),
+      [camp.groups[0]?.id]
+    );
+    assert.ok("answer" in (await local.records.save(generated(first, 1))));
+    assert.deepEqual(
+      await Promise.all(others.map((one) => local.records.read(one))),
+      before
+    );
+  });
+});
+
+describe("a very large camp", () => {
+  it("20,000 rows of who can do what: the week still opens", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    await local.run({
+      query: `INSERT INTO "eligibility" ("season", "id", "activity", "group")
+              WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+              SELECT ?, 'many-' || i, ?, ? FROM n`,
+      values: [
+        camp.season.id,
+        camp.activities[0]?.id ?? "",
+        camp.groups[0]?.id ?? ""
+      ]
+    });
+    const { eligibilities } = await opened(local, camp);
+    assert.equal(eligibilities.length, camp.eligibilities.length + 20000);
+  });
+});
+
+describe("a week Generate can't be given yet", () => {
+  it("one that was never started: refused", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    await local.run({ query: `DELETE FROM "schedule"`, values: [] });
+    const read = await local.records.read(weekOf(camp));
+    assert.ok("failure" in read && read.failure.kind === "refused");
+    assert.equal(read.failure.problem.says, "weekNotStarted");
+  });
+
+  it("a season with another program: refused, never built as if it weren't there", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    await local.run({
+      query: `INSERT INTO "program" VALUES (?, 'p2', 'Trips', '[]')`,
+      values: [camp.season.id]
+    });
+    const read = await local.records.read(weekOf(camp));
+    assert.ok("failure" in read && read.failure.kind === "refused");
+    assert.equal(read.failure.problem.says, "otherProgramsNotReadYet");
+  });
+});
+
+describe("the tables' own rules", () => {
+  const camp = benchCamp("small");
+  const refusals: [string, string, RegExp][] = [
+    [
+      "an activity at a location that isn't there",
+      `UPDATE "activity" SET "location" = 'nowhere'`,
+      /FOREIGN KEY/
+    ],
+    [
+      "a group in no division",
+      `UPDATE "group" SET "division" = 'nowhere'`,
+      /FOREIGN KEY/
+    ],
+    ["a division with groups deleted", `DELETE FROM "division"`, /FOREIGN KEY/],
+    [
+      "a day of a week that isn't there",
+      `UPDATE "scheduleDay" SET "week" = 'nobody'`,
+      /FOREIGN KEY/
+    ],
+    [
+      "a week exception for two things",
+      `INSERT INTO "weekException" ("season", "week", "id", "group", "location")
+       SELECT "season", '${camp.week.id}', 'x', "id", 'any' FROM "group" LIMIT 1`,
+      /CHECK/
+    ],
+    [
+      "a half day Shoresh doesn't know",
+      `UPDATE "group" SET "availability" = 'Sometimes'`,
+      /CHECK/
+    ],
+    [
+      "a time block that starts at 29:00",
+      `UPDATE "timeBlock" SET "startTime" = '29:00'`,
+      /CHECK/
+    ],
+    [
+      "a time block that ends at 24:00",
+      `UPDATE "timeBlock" SET "endTime" = '24:00'`,
+      /CHECK/
+    ],
+    [
+      "a day that can't be read",
+      `UPDATE "scheduleDay" SET "rows" = 'not json'`,
+      /CHECK/
+    ],
+    [
+      "text for a number",
+      `UPDATE "activity" SET "length" = 'two'`,
+      /cannot store TEXT/
+    ],
+    [
+      "two seasons of one name",
+      `INSERT INTO "season" SELECT 's2', upper("name"), "startDate", "endDate", 0, 0, 'r' FROM "season"`,
+      /UNIQUE/
+    ]
+  ];
+  for (const [name, query, why] of refusals) {
+    it(`${name}: refused`, async () => {
+      const { local, opened: first } = await put(camp);
+      await assert.rejects(local.run({ query, values: [] }), why);
+      assert.deepEqual(await opened(local, camp), first);
+    });
+  }
+});

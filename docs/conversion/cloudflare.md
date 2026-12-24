@@ -1,9 +1,10 @@
 # Cloudflare part: what is only true there
 
-Citations: see `README.md`. **Two pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
-builds one week with the Rust core, and sign-in with roles in front of it, on a developer's own
-computer only. No camp can use it yet: it keeps no records, has no screens, and it can't be put
-online. The rest of this page is the plan (P, "The shape" and step 6), not drawn from built code.
+Citations: see `README.md`. **Three pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
+builds one week with the Rust core; sign-in with roles in front of it; and the camp's records, which
+open a week and save a built one for the people the camp let in. All run on a developer's own computer
+only. No camp can use them yet: there are no screens, and it can't be put online. The rest of this page
+is the plan (P, "The shape" and step 6), not drawn from built code.
 
 ## Built: one call, build a week
 
@@ -23,7 +24,7 @@ online. The rest of this page is the plan (P, "The shape" and step 6), not drawn
   | --------------- | ------ | -------------------------------------------------------------------- |
   | `unknownCall`   | 400    | The request names a call other than `generate`                       |
   | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address but the three it has, inside the base path               |
+  | `noSuchAddress` | 404    | Any address but the five it has, inside the base path                |
   | `wrongMethod`   | 405    | Another method than the address takes                                |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
 
@@ -46,7 +47,7 @@ threats. What is only true there:
 
 - **Every request** carries Cloudflare Access's signed token, checked before anything else, the
   address included: someone not signed in can't learn which addresses exist.
-- **Two addresses beside `/week`:** `GET /me` (who is asking, their role, what it allows) and
+- **Two addresses about people:** `GET /me` (who is asking, their role, what it allows) and
   `GET /people` (the camp's list, admins only). Answers are `{"answer":...}`.
 - **A change** (any POST) must send `Origin` as Shoresh's own site and `Content-Type: application/json`.
 - **These refusals carry their sentence** (`words`, beside `problem`), since no screen words them yet:
@@ -60,8 +61,163 @@ threats. What is only true there:
   | `notAllowed`      | 403    | Their role doesn't allow it                                 |
   | `fromAnotherSite` | 403    | A change that didn't come from Shoresh's own page           |
 
+- **The camp's list of people** is a table beside its records (step 3 of the tables), empty in a new camp.
+  Only the owner setting gets in until someone is on it. Nothing changes it yet.
 - **Not there yet:** outside systems and the AI connector. A program's own Access sign-in (a service
   token) is refused.
+
+## Built: the camp's records
+
+A screen reads and saves through one doorway, `CampRecords` (`screens/records/records.ts`, with its
+own `screens/README.md`): `read` opens one program's week with all of its season's setup, in one
+request; `save` keeps a built week, all of it or none. It lives in `screens/`, beside `core/` and
+outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
+the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
+(`src/camp.ts`, `src/camp-week.ts`) answers.
+
+### What was decided, and why
+
+| Question                                       | Decision                                                          | Why                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One object for a camp, or one for each season? | **One for the camp**                                              | Each camp has its own Cloudflare account, so there is nothing to spread out. Copying a season, the camp's words and its people cross seasons; one object can do those all or none, is brought up to date once, and is one file to back up. A large camp's season with one week takes about 130 KB of the free plan's 1 GB |
+| Tables or stored documents?                    | **Tables for setup; one row a day for a week's grid**             | Setup records point at each other, so the database itself refuses a link to nothing, a value out of range or a link into another season. A day's grid is always read and written whole, and as one row a save writes 6 rows, not 840                                                                                      |
+| What is indexed?                               | **Nothing but the keys** (and the season's name, so no two match) | Every key starts with the season, so reading a season touches only its own rows. Each further index is another row written on every save, and the free plan counts them                                                                                                                                                   |
+| How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. Whatever changes setup must give its season a new revision in the same transaction                                                                              |
+| The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
+
+**A save after setup changed is refused**, whichever place keeps the records, and the week is built
+again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
+own screens check such a save cell by cell today; how they come to this doorway is settled when that
+adapter is written. The first hand edit will want the finer answer.
+
+### When the tables change
+
+`src/migrations.ts` holds numbered steps. The object runs whichever it hasn't had, in order, before
+its first request, so a camp that updates a year late goes through every step it missed.
+
+- A step and its number are written together or not at all: cut off, it runs again; done, never twice.
+- A released step is never edited (`migrations.test.ts` holds each to what it made); the next change is a new step.
+- **There is no going back over a step.** The version before refuses the camp's tables once a step it
+  doesn't know has run. A bad update is fixed by going forward, with a new version, so a camp takes a
+  backup before it updates. No step takes away anything a camp typed.
+- A step that fails is put back whole and tried again at the next request.
+- It never rewrites every row of a camp, which could pass the free plan's 100,000 rows a day. A
+  day carries its `format`, so an old one is read as it is and written the new way at its next save.
+- Tables made by a newer Shoresh are refused (`savedByNewerVersion`), untouched, never guessed at.
+
+### Backup, export and restore
+
+What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer):
+
+- **Going back:** an object can be put back to any moment of the last 30 days
+  ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It goes
+  back in place, the whole camp at once, and code has to ask for it: no screen does yet.
+- **A copy:** `cf durable-objects export` downloads an object as an SQLite file
+  ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
+  signed in to the account with edit rights, so it is for a rescue, not for a camp director.
+
+Neither is a camp's own backup. **"Save and open a camp file" still has to be built**, and needs:
+every table read into one file with its step number; opening one into an empty object, stepping it up
+if it is older and refusing it if it is newer; and a new revision on everything, so no open screen
+saves over it.
+
+### What Generate reads, and where it is kept
+
+`screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
+into a save (`records.test.ts`, which also holds these counts):
+
+- **353 of the rulebook's 434 week cases are stored and opened the same.**
+- **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
+  build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+  in a way records can't hold (0, and "2" as text).
+- Only one case has an elective set in it, so electives are the least proven part.
+
+The other 81 are listed in the test, with why: 61 need what isn't kept yet (other programs 43, imported weeks 13, special days 5) and 20
+hold setup no camp can have, or a deleted group's row.
+
+What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
+
+- **Starting a week** (its days, time blocks, groups and set times): only Salesforce does it. Until
+  the core does, a week has to be put in already started, as the made-up camp is.
+- **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
+  which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
+  `campDays` is a third copy, checked by its own cases.
+- **Other programs' places** in the same week. A season with a second program is refused
+  (`otherProgramsNotReadYet`): built without them, two groups could be sent to one place unsaid.
+- **The notes kept with a week** (why a cell is Open) come from a second call, `writeWhy`, so the
+  browser makes two.
+
+**Before a camp uses it:** building a week again replaces the one that was there. Salesforce keeps
+"Before Rebuild" first; versions are a later piece and must come before this is used for real.
+
+### What a save checks
+
+The browser built the week, so the Worker checks what the browser could get wrong or make up:
+that it is made from the camp's latest copy; that it is this week's days, groups and time blocks;
+that every activity is set up; that locked cells stay (the core's own lock gate, LOCK-4.13); that
+set times, electives, special events and trips stay, by the same name, with none added; and that the
+notes are about this week's cells, for a reason the core gives. An activity's name is always setup's.
+
+It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
+built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
+
+### What it costs
+
+Free limits, read 2026-12-24
+([objects](https://developers.cloudflare.com/durable-objects/platform/limits/),
+[prices](https://developers.cloudflare.com/durable-objects/platform/pricing/),
+[Workers](https://developers.cloudflare.com/workers/platform/limits/)): 10 ms of processor time a
+request, 100,000 requests a day, 5 million rows read and 100,000 written a day, 1 GB an object. The objects' page
+says 30 seconds a request, and also "the same" limits as any Worker; this is held to 10 ms.
+
+Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51644566433), all at the
+one address and in the one object a camp has, asked by the last of 20 people on the camp's list. Of each
+time, about 2.9 ms is the asking, the sign-in, the list and the answering. **Reading the list is a trip
+of its own to the object: about 0.7 ms** and a row for each person (not counted below). It was kept
+because it is the simplest and fits; one trip for both would put the check of who may do what in two places. GitHub's
+machines differ: a slower one the same day, before sign-in (run 51615362991), took 7.0 to 9.6 ms for
+the large camp's three, so there the last of them would now pass 10. A half locked week costs a save the most, since each row goes through the core's
+lock gate. Asking it only about rows that changed was tried and not kept: over two runs each way the
+large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on a Mac).
+
+| Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
+| ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
+| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.2      | 5.3                   |
+| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
+| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
+
+- **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
+- **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
+  of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved
+  until 00:00 UTC, late afternoon or evening in North America.
+- **Time fits, but the large camp is close to 10 ms**, more so on the first request after a pause: that
+  and the request that put the camp to sleep took 8 to 17 ms together. Going over now and then is let
+  through. Cloudflare's own machines were not measured; a trial on a free account would settle it.
+- **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.3, 4.6
+  and 9.7 ms (small, medium, large; in Node on the same machine), on top of the save.
+
+### Its refusals
+
+In the core's shape, as above. Read and save, 400 unless it says otherwise:
+
+| `says`                                             | When                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                    |
+| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                      |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                 |
+| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                        |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell      |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block of what was moved, renamed or taken away |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
+
+A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
+
+**Who may:** `/records/read` needs `seeCamp` and `/records/save` needs `changeCamp`, as routes in
+`src/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
+person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
+nothing in the request can. Only the saver's email is kept.
 
 ## Planned
 
@@ -73,9 +229,9 @@ threats. What is only true there:
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
 - **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
   (above).
-- **Records:** kept in a Durable Object. The core still needs its own "two saves clash" guard;
-  Salesforce's row locks don't come with it (A:250).
-- **The list of people** kept with the records, for an admin to change (`cloudflare/src/people.ts`).
+- **The rest of the records:** setup editing, hand edits, versions, publishing, imports, other
+  programs and special days, through the same doorway.
+- **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).
 - **Status on the menu:** Part, until the protocol says it is Full. A camp may pick it while it is

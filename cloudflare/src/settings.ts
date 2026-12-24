@@ -1,4 +1,5 @@
 /** What the camp's owner sets when installing (README.md, "What the camp's owner sets"). */
+import type { Camp } from "./camp.ts";
 import { emailOf } from "./people.ts";
 
 export interface Env {
@@ -12,6 +13,8 @@ export interface Env {
   readonly ACCESS_AUD?: string;
   /** The first person let in, always an admin. */
   readonly OWNER_EMAIL?: string;
+  /** The camp's records and its list of people (camp.ts). */
+  readonly CAMP: DurableObjectNamespace<Camp>;
 }
 
 export interface Settings {

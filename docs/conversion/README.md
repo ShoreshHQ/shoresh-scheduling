@@ -12,6 +12,7 @@ the wiki page "one core, a part for each place" (`projects/`, core-and-parts pla
 - `convention.md`: Greg's convention for the Rust conversion (2026-12-21); every brief and review follows it
 - `core-shape.md`: the core's one shape (records, refusals, camp words), followed from step 3 on
 - The Cloudflare part itself: `cloudflare/` (`cloudflare/README.md`), its first piece
+- What screens know and do, in plain TypeScript: `screens/` (`screens/README.md`), camp records so far
 - The Rust core itself: `core/` (`core/README.md`), from step 3 on
 
 **Citations.** Every claim points to one of the four step-1 reports, kept outside this repo in

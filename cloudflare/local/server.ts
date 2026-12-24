@@ -63,11 +63,19 @@ export interface Options {
   readonly saysWhereItRuns?: boolean;
   /** Where on its site it lives; wrangler.jsonc's own when left out. */
   readonly basePath?: string;
+  /**
+   * The folder its records are kept in, to start it again on them. Left out, `npm run dev`'s own
+   * (.wrangler/state); a test gives a new one.
+   */
+  readonly recordsIn?: string;
   /** The Worker as it would be uploaded (src/worker.ts), without this folder's stand-ins. */
   readonly asUploaded?: boolean;
   /** Signs the made-up owner in on every request that isn't signed in, as Access would. */
   readonly signsOwnerIn?: boolean;
-  /** Settings to give it instead of these; undefined leaves one out. */
+  /**
+   * Settings to give it instead of these; undefined leaves one out. Without LOCAL_PEOPLE, the list
+   * of people is the one the camp keeps, as online.
+   */
   readonly settings?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -125,6 +133,8 @@ export async function startLocal(options: Options): Promise<LocalServer> {
   const vars = Object.entries(settings).flatMap(([name, value]) =>
     value === undefined ? [] : ["--var", `${name}:${value}`]
   );
+  const records =
+    options.recordsIn === undefined ? [] : ["--persist-to", options.recordsIn];
   const child = spawn(
     process.execPath,
     [
@@ -136,7 +146,8 @@ export async function startLocal(options: Options): Promise<LocalServer> {
       ...["--inspector-ip", "127.0.0.1"],
       ...["--inspector-port", String(inspectorPort)],
       "--show-interactive-dev-session=false",
-      ...vars
+      ...vars,
+      ...records
     ],
     {
       cwd: FOLDER,

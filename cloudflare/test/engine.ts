@@ -1,0 +1,43 @@
+/** The same core the Worker runs, here in Node: what a browser asks it before and after a save. */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  generateRequest,
+  saveOf,
+  whyOfBuilt,
+  type BuiltWeek
+} from "../../screens/records/generate.ts";
+import type {
+  Change,
+  Notes,
+  OpenedWeek
+} from "../../screens/records/records.ts";
+import { Core, startEngine } from "../src/core.ts";
+
+const WASM = path.resolve(
+  import.meta.dirname,
+  "../../core/target/wasm32-unknown-unknown/release/engine.wasm"
+);
+const core = new Core(() =>
+  startEngine(new WebAssembly.Module(readFileSync(WASM)))
+);
+
+/** The core's answer; throws when it refuses. */
+export function answerTo(ask: string): unknown {
+  const reply = JSON.parse(
+    new TextDecoder().decode(core.ask(new TextEncoder().encode(ask)).json)
+  ) as { answer?: unknown };
+  if (reply.answer === undefined) {
+    throw new Error(`the core refused: ${JSON.stringify(reply)}`);
+  }
+  return reply.answer;
+}
+
+/** What a browser does: builds the week it opened, asks why, and makes the save of it. */
+export function generated(opened: OpenedWeek, option: number): Change {
+  const built = answerTo(generateRequest(opened, option)) as BuiltWeek;
+  const { notes } = answerTo(whyOfBuilt(opened, option, built)) as {
+    notes: Notes | null;
+  };
+  return saveOf(opened, option, built, notes);
+}

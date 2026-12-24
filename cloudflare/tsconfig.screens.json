@@ -1,0 +1,12 @@
+// What screens share (../screens/README.md): only what every browser and server has, so no types of
+// Node's or Cloudflare's, and nothing from outside its own folder.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": [],
+    "rootDir": "../screens"
+  },
+  "include": ["../screens"],
+  "exclude": ["../screens/**/test"]
+}

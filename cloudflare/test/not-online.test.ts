@@ -51,6 +51,15 @@ describe("not online by accident", () => {
     });
   }
 
+  it("the door to the tables is not in what would be uploaded", () => {
+    const settings = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
+    assert.match(settings, /"main": "src\/worker\.ts"/);
+    for (const file of readdirSync(path.join(FOLDER, "src"))) {
+      const text = readFileSync(path.join(FOLDER, "src", file), "utf8");
+      assert.doesNotMatch(text, /from "\.\.\/local\//, file);
+    }
+  });
+
   it('"wrangler dev" not started by the local tools stops too', async () => {
     // With --local, so nothing is contacted even if the stop were gone. The stop can't tell this
     // from --remote, so what stops one stops the other.
@@ -139,7 +148,13 @@ describe("not online by accident", () => {
       saysWhereItRuns: false
     });
     try {
-      for (const address of ["/week", "/"]) {
+      for (const address of [
+        "/week",
+        "/records/read",
+        "/records/save",
+        "/local/run",
+        "/"
+      ]) {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
           headers: server.headers,

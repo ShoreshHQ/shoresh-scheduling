@@ -23,7 +23,13 @@ const SITE = "https://week.camp.example";
 const { config } = ts.parseConfigFileTextToJson(
   "wrangler.jsonc",
   readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8")
-) as { config: { main: string; compatibility_date: string } };
+) as {
+  config: {
+    main: string;
+    compatibility_date: string;
+    exports: { Camp: { type: "durable-object"; storage: "sqlite" } };
+  };
+};
 
 /** What wrangler.jsonc names, built. The core comes out as a file beside it, as it is. */
 function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
@@ -31,6 +37,7 @@ function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
     absWorkingDir: FOLDER,
     entryPoints: { worker: config.main },
     bundle: true,
+    external: ["cloudflare:workers"],
     format: "esm",
     loader: { ".wasm": "copy" },
     metafile: true,
@@ -77,12 +84,20 @@ describe("the Worker that would be uploaded", () => {
                 ])
               )
             },
-            env: Object.fromEntries(
-              Object.entries(vars).map(([name, value]) => [
-                name,
-                { type: "text", value }
-              ])
-            )
+            exports: config.exports,
+            env: {
+              ...Object.fromEntries(
+                Object.entries(vars).map(([name, value]) => [
+                  name,
+                  { type: "text", value }
+                ])
+              ),
+              CAMP: {
+                type: "durable-object",
+                worker: "uploaded",
+                exportName: "Camp"
+              }
+            }
           },
           dev: {
             outboundService: {
@@ -121,11 +136,13 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(config.main, "src/worker.ts");
   });
 
-  it("has nothing in it but src/ and the core", () => {
+  it("has nothing in it but src/, what a screen asks, and the core", () => {
     const inside = Object.keys(bundle.metafile.inputs);
     assert.ok(inside.includes("src/requests.ts"));
     assert.deepEqual(
-      inside.filter((file) => !file.startsWith("src/")),
+      inside.filter(
+        (file) => !/^(?:src|\.\.\/screens\/records)\/[\w-]+\.ts$/.test(file)
+      ),
       ["../core/target/wasm32-unknown-unknown/release/engine.wasm"]
     );
   });
@@ -138,6 +155,39 @@ describe("the Worker that would be uploaded", () => {
     assert.deepEqual(JSON.parse(people.text), {
       answer: [{ email: OWNER, role: "admin" }]
     });
+  });
+
+  it("asks the camp's own records, once signed in", async () => {
+    const week = { what: "week", season: "s", program: "p", week: "w" };
+    const page = { origin: SITE, "content-type": "application/json" };
+    const read = (token: string): ReturnType<typeof send> =>
+      send("/records/read", token, page, JSON.stringify(week));
+    assert.match((await read(access.signIn(OWNER))).text, /"noSuchWeek"/);
+    const stranger = await read(access.signIn("stranger@camp.example"));
+    assert.match(stranger.text, /"notOnTheList"/);
+    const door = await send("/local/run", access.signIn(OWNER), page, "[]");
+    assert.equal(door.status, 404);
+  });
+
+  it("keeps everything in the one object called camp, whatever a request says", async () => {
+    const week = { what: "week", season: "s", program: "p", week: "w" };
+    for (const [query, header] of [
+      ["", {}],
+      ["?camp=other", {}],
+      ["?camp=other", { "x-local-camp": "other", "x-camp": "other" }]
+    ] as const) {
+      const got = await send(
+        `/records/read${query}`,
+        access.signIn(OWNER),
+        { origin: SITE, "content-type": "application/json", ...header },
+        JSON.stringify({ ...week, week: "other" })
+      );
+      assert.match(got.text, /"noSuchWeek"/);
+    }
+    const objects = await worker.getDurableObjectNamespace("CAMP");
+    assert.deepEqual(await worker.listDurableObjectIds("Camp"), [
+      objects.idFromName("camp").toString()
+    ]);
   });
 
   it("refuses everyone else, and a sign-in Access didn't make", async () => {

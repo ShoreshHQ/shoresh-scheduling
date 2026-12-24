@@ -2,45 +2,13 @@
  * `POST /week` takes the core's own request, `{"call":"generate","camp":{...}}`, and gives back the
  * core's own reply, byte for byte.
  */
-import engine from "../../core/target/wasm32-unknown-unknown/release/engine.wasm";
-import { Core, startEngine } from "./core.ts";
+import { bytesOf } from "./body.ts";
+import { core } from "./engine.ts";
 import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 
 /** The biggest request taken: the large synthetic camp's is 17 KB (bench/camps/). */
 const MOST_BYTES = 1024 * 1024;
-
-const core = new Core(() => {
-  console.log("The core started.");
-  return startEngine(engine);
-});
-
-/** The request's bytes, or null once they pass the limit (whatever its headers claimed). */
-async function bytesOf(request: Request): Promise<Uint8Array | null> {
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  if (request.body !== null) {
-    // Cloudflare's types leave a body's chunks open; they are always bytes.
-    for await (const part of request.body) {
-      const chunk: unknown = part;
-      if (!(chunk instanceof Uint8Array)) {
-        throw new TypeError("a request's body came as something but bytes");
-      }
-      length += chunk.length;
-      if (length > MOST_BYTES) {
-        return null;
-      }
-      chunks.push(chunk);
-    }
-  }
-  const bytes = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
-}
 
 /** The call a request names; undefined when it can't be read or names none. */
 function callOf(bytes: Uint8Array): unknown {
@@ -55,7 +23,7 @@ function callOf(bytes: Uint8Array): unknown {
 }
 
 export async function buildWeek(request: Request): Promise<Response> {
-  const bytes = await bytesOf(request);
+  const bytes = await bytesOf(request, MOST_BYTES);
   if (bytes === null) {
     return refusal(413, "requestTooBig");
   }

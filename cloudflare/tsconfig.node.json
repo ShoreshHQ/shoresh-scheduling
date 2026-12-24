@@ -6,6 +6,7 @@
     "lib": ["es2024", "dom", "dom.asynciterable"],
     "types": ["node"]
   },
-  "include": ["test", "local", "bench"],
+  "include": ["test", "local", "bench", "../screens"],
+  // Run by the Worker, not Node (tsconfig.json).
   "exclude": ["local/worker.ts"]
 }

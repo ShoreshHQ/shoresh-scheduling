@@ -7,13 +7,27 @@ export interface Listed {
   readonly role: string;
 }
 
-/**
- * Where the list is kept. Nowhere yet: src/worker.ts gives an empty one, and local/worker.ts a
- * made-up one on a developer's computer. The records piece gives one that reads the camp's
- * Durable Object; nothing else here changes.
- */
+/** The camp's list of people. Throws when it can't be read. */
 export interface People {
   all(): Promise<readonly Listed[]>;
+}
+
+/**
+ * The list the camp keeps. It is read again for every request and never held on to, so someone taken
+ * off it is refused at their next one.
+ */
+export function listFrom(camp: {
+  people(): Promise<readonly Listed[] | null>;
+}): People {
+  return {
+    all: async () => {
+      const listed = await camp.people();
+      if (listed === null) {
+        throw new Error("the camp's list of people can't be read");
+      }
+      return listed;
+    }
+  };
 }
 
 export interface Person {
@@ -47,11 +61,18 @@ export function withOwner(owner: string, people: People): People {
   };
 }
 
-/** Who has this email, or null for nobody Shoresh knows. */
+/**
+ * Who has this email, or null for nobody Shoresh knows. The owner is known without the list, so one
+ * that can't be read doesn't lock them out.
+ */
 export async function personWith(
   email: string,
+  owner: string,
   people: People
 ): Promise<Person | null> {
+  if (email === owner) {
+    return { email, role: "admin" };
+  }
   const [found, another] = (await people.all()).filter(
     (listed) => emailOf(listed.email) === email
   );

@@ -103,6 +103,18 @@ const TYPES: [string, number, string][] = [
   ]
 ];
 
+/** What screens share, held to the same rules from here (package.json, "lint" and "types"). */
+const SCREENS = path.resolve(FOLDER, "../screens");
+const SCREENS_FILE = path.join(SCREENS, "records/records.ts");
+
+/** Every file of code in a folder, but what is installed or built there. */
+function codeIn(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.[mc]?ts$/.test(file))
+    .filter((file) => !/^(node_modules|\.wrangler)[\\/]/.test(file))
+    .map((file) => path.join(folder, file));
+}
+
 function settings(name: string): ts.ParsedCommandLine {
   const file = path.join(FOLDER, name);
   const { config } = ts.readConfigFile(file, (at) => ts.sys.readFile(at)) as {
@@ -113,19 +125,24 @@ function settings(name: string): ts.ParsedCommandLine {
 
 describe("each lint rule catches its mistake", () => {
   // In CI the lint reads each file from disk once; here the text it is given changes each time.
-  const eslint = new ESLint({
-    cwd: FOLDER,
-    overrideConfig: {
-      languageOptions: {
-        parserOptions: { disallowAutomaticSingleRunInference: true }
-      }
+  const overrideConfig = {
+    languageOptions: {
+      parserOptions: { disallowAutomaticSingleRunInference: true }
     }
+  };
+  const eslint = new ESLint({ cwd: FOLDER, overrideConfig });
+  // As the lint script runs it: these settings, from the folder above.
+  const screensEslint = new ESLint({
+    cwd: path.dirname(FOLDER),
+    overrideConfigFile: path.join(FOLDER, "eslint.config.mjs"),
+    overrideConfig
   });
   const rulesFor = async (
     code: string,
-    file = FILE
+    file = FILE,
+    by = eslint
   ): Promise<(string | null)[]> => {
-    const results = await eslint.lintText(code, { filePath: file });
+    const results = await by.lintText(code, { filePath: file });
     return results.flatMap(({ messages }) =>
       messages.filter(({ severity }) => severity === 2).map((m) => m.ruleId)
     );
@@ -154,28 +171,51 @@ describe("each lint rule catches its mistake", () => {
     });
   }
 
+  it("the same rules hold in ../screens/", async () => {
+    for (const [rule, code] of LINT) {
+      assert.ok(
+        (await rulesFor(code, SCREENS_FILE, screensEslint)).includes(rule),
+        `${rule}: ${code}`
+      );
+    }
+    assert.deepEqual(
+      await rulesFor("export const a = 1;\n", SCREENS_FILE, screensEslint),
+      []
+    );
+  });
+
   it("every file of code is linted, and checked by the compiler", async () => {
     const { scripts } = JSON.parse(
       readFileSync(path.join(FOLDER, "package.json"), "utf8")
     ) as { scripts: Record<string, string> };
-    assert.equal(scripts["lint"], "eslint --max-warnings 0 .");
+    assert.equal(
+      scripts["lint"],
+      "eslint --max-warnings 0 . && cd .. && cloudflare/node_modules/.bin/eslint --max-warnings 0 -c cloudflare/eslint.config.mjs screens"
+    );
     assert.equal(
       scripts["types"],
-      "tsc -p tsconfig.json && tsc -p tsconfig.node.json"
+      "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json"
     );
     const compiled = new Set(
       ["tsconfig.json", "tsconfig.node.json"].flatMap(
         (name) => settings(name).fileNames
       )
     );
-    const files = readdirSync(FOLDER, { recursive: true, encoding: "utf8" })
-      .filter((file) => /\.[mc]?ts$/.test(file))
-      .filter((file) => !/^(node_modules|\.wrangler)[\\/]/.test(file))
-      .map((file) => path.join(FOLDER, file));
+    const files = codeIn(FOLDER);
     assert.ok(files.length > ONE_EACH.length);
     for (const file of files) {
       assert.equal(await eslint.isPathIgnored(file), false, file);
       assert.ok(compiled.has(file), file);
+    }
+    const shared = codeIn(SCREENS);
+    assert.ok(shared.includes(SCREENS_FILE));
+    const platformFree = new Set(settings("tsconfig.screens.json").fileNames);
+    for (const file of shared) {
+      assert.equal(await screensEslint.isPathIgnored(file), false, file);
+      assert.ok(compiled.has(file), file);
+      // Its tests run in Node; the rest may use nothing of Node's or Cloudflare's.
+      const isTest = path.dirname(file).endsWith(`${path.sep}test`);
+      assert.equal(platformFree.has(file), !isTest, file);
     }
   });
 
@@ -199,15 +239,19 @@ describe("each lint rule catches its mistake", () => {
 });
 
 describe("each compiler setting catches its mistake", () => {
-  const errorsIn = (code: string, name = "tsconfig.json"): number[] => {
+  const errorsIn = (
+    code: string,
+    name = "tsconfig.json",
+    file = FILE
+  ): number[] => {
     const { options } = settings(name);
     const host = ts.createCompilerHost(options);
     const readFile = host.getSourceFile.bind(host);
     host.getSourceFile = (name, language) =>
-      path.resolve(name) === FILE
+      path.resolve(name) === file
         ? ts.createSourceFile(name, code, language)
         : readFile(name, language);
-    const program = ts.createProgram([FILE], options, host);
+    const program = ts.createProgram([file], options, host);
     return ts.getPreEmitDiagnostics(program).map((found) => found.code);
   };
 
@@ -219,6 +263,27 @@ describe("each compiler setting catches its mistake", () => {
       }
     });
   }
+
+  it("the same settings hold in ../screens/, with nothing of Node's or Cloudflare's", () => {
+    // The import mistake needs a type that is there to import.
+    const errors = (code: string): number[] =>
+      errorsIn(
+        code
+          .replace('Reply } from "./core.ts"', 'Failure } from "./failure.ts"')
+          .replace("= Reply", "= Failure"),
+        "tsconfig.screens.json",
+        SCREENS_FILE
+      );
+    for (const [setting, error, code] of TYPES) {
+      assert.deepEqual(errors(code), [error], setting);
+    }
+    assert.notDeepEqual(errors('export * from "node:fs";'), []);
+    assert.notDeepEqual(errors('export * from "cloudflare:workers";'), []);
+    assert.notDeepEqual(
+      errors('export * from "../../cloudflare/src/who.ts";'),
+      []
+    );
+  });
 
   it("code with no mistake passes", () => {
     assert.deepEqual(errorsIn("export const a = 1;\n"), []);
