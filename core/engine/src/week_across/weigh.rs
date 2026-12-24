@@ -196,7 +196,7 @@ mod tests {
     use super::super::chain::{Placement, Step};
     use super::super::tests::{lake_week, put, week, week_of};
     use super::super::{PAIR_WORK, best_chain, put_in};
-    use super::{Chain, open_on};
+    use super::{Chain, open_on, shortfall};
     use crate::week_search::SearchMove;
     use crate::week_state::{Act, WeekState};
 
@@ -353,5 +353,34 @@ mod tests {
         let within = [("swim", 0, "b0"), ("crafts", 0, "b1"), ("games", 2, "b0")];
         assert_eq!(better(false, [&over, &within]), 1);
         assert_eq!(better(false, [&within, &over]), 0);
+    }
+
+    /// The sessions short now are the ones [`shortfall`] gives, two activities of one id too: they
+    /// are one pair, short what the last one is.
+    #[test]
+    fn short_now_is_the_shortfall_of_its_groups() {
+        let acts = json!([
+            { "id": "swim", "name": "First", "timesPerWeekMin": 3 },
+            { "id": "arts", "name": "Arts", "timesPerWeekMin": 1 },
+            { "id": "swim", "name": "Last", "timesPerWeekMin": 2 }
+        ]);
+        for (swims, short) in [
+            (0, vec![1.0, 2.0]),
+            (1, vec![1.0, 1.0]),
+            (2, vec![1.0, 1.0]),
+        ] {
+            let mut st = week(3, &["g", "h"], &acts, &json!([]));
+            for d in 0..swims {
+                put(&mut st, "swim", "g", d, "b0");
+            }
+            let (board, group) = (Rc::clone(&st.board), st.group_id("g"));
+            let mut chain = Chain::new(&mut st, &board, (group, Act::default()), 1, false);
+            let now = chain.short_now();
+            assert_eq!(now.iter().map(|(_, n)| *n).collect::<Vec<_>>(), short);
+            assert!(shortfall(chain.st, &[group]).iter().eq(now));
+            chain.groups.push(board.group_called("h").unwrap());
+            let both = shortfall(chain.st, &chain.groups);
+            assert!(both.iter().eq(chain.short_now()));
+        }
     }
 }
