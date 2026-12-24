@@ -1,6 +1,6 @@
 ---
 name: engine-proof
-description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The old build against the new on chosen fresh seeds (ordinary, the three kinds of tangled camp, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the chosen tests: caught, survived, or not tried). Use when a builder or reviewer needs a long differential or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
+description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The old build against the new on chosen fresh seeds (ordinary, the three kinds of tangled camp, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the chosen tests: caught, survived, or not tried). Use when a builder or reviewer needs a long differential or a mutation check (deliberate mistakes, or machine-made ones on the changed Rust or Cloudflare lines) and would otherwise queue for the Mac's heavy lock for hours.
 ---
 
 # Engine proof on GitHub
@@ -69,6 +69,29 @@ first job, and every job checks out exactly that commit; every summary prints it
    mistakes" job's summary has the table, one row written as each verdict comes in: CAUGHT (with
    every failing test), SURVIVED, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only CAUGHT counts as
    caught. A survivor is a gap in the tests: report it, don't hide it.
+
+## Machine-made mistakes, before asking for review
+
+A builder's own mistakes test what the builder already thought of. This makes them from the changed
+lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `screens/`
+(`scripts/machine-mistakes.mjs`), in `.github/workflows/machine-mistakes.yml`.
+
+1. Push the branch, then start it and watch it as above. `most` is how many each of the 4 Rust and 4
+   TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
+
+   ```sh
+   gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
+   ```
+
+2. Read each job's summary: how many were possible, how many were tried, and which survived. A
+   survivor doesn't fail the run.
+3. For each survivor add a test that catches it, or say in the pull request why it changes nothing a
+   camp could see. List them all there, with how many were tried of how many.
+
+GitHub gives us 20 machines at once, shared with every pull request's checks. This workflow uses 6
+at most; give any other mistakes run a `max-parallel` too.
+
+The reviewer still hunts for mistakes of their own; this doesn't replace that.
 
 ## What fails the run
 

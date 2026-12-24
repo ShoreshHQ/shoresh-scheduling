@@ -4,8 +4,6 @@ name: Machine-made mistakes
 # time and says whether any test notices. Not part of CI; no required check waits for it. A
 # survivor doesn't fail the run: someone reads it and adds a test, or says why it is harmless.
 on:
-  push:
-    branches: [ci/machine-mistakes]
   workflow_dispatch:
     inputs:
       ref:
@@ -23,18 +21,17 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  REF: ${{ inputs.ref || '28464f5eb403ecc145ca2e3f7a34b019743e1085' }}
-  BASE: ${{ inputs.base || 'd9fd192cde945894a7071671a5678339db56bb8c' }}
-  MOST: ${{ inputs.most || '12' }}
+  REF: ${{ inputs.ref }}
+  BASE: ${{ inputs.base }}
+  MOST: ${{ inputs.most }}
 
 jobs:
   rust:
     name: Rust, part ${{ matrix.shard }}
-    env:
-      REF: ${{ inputs.ref || '78ed2faaf11ef4644964c50ee8d1de11349950fc' }}
-      BASE: ${{ inputs.base || 'b70a0edc717160ebaa8872ea9a2ae953b0c054ce' }}
     strategy:
       fail-fast: false
+      # 6 machines at most, of the 20 GitHub gives us: 2026-12-24 a run on 14 held up every check.
+      max-parallel: 3
       matrix:
         shard: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
@@ -81,6 +78,8 @@ jobs:
     name: TypeScript, part ${{ matrix.shard }}
     strategy:
       fail-fast: false
+      # 6 machines at most, of the 20 GitHub gives us: 2026-12-24 a run on 14 held up every check.
+      max-parallel: 3
       matrix:
         shard: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
