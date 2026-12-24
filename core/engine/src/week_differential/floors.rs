@@ -187,10 +187,41 @@ pub(crate) fn floor_camp(seed: u32) -> Value {
     camp
 }
 
-/// What the floor came to, by name.
-fn reached(camp: &Value, seen: &mut BTreeMap<String, u32>) {
+/// Whether an imported week of this week's frame has it only as its ids read joined by "|": a day
+/// of it has more or fewer blocks or groups.
+fn joined(camp: &Value) -> bool {
+    let imported = camp["imported"].as_array().unwrap();
+    let many = |day: &Value, of: &str| day[of].as_array().unwrap().len();
+    camp["days"].as_array().unwrap().iter().any(|day| {
+        let same = imported
+            .iter()
+            .rfind(|i| i["dateValue"] == day["dateValue"]);
+        same.is_some_and(|i| {
+            ["blocks", "groups"]
+                .iter()
+                .any(|of| many(day, of) != many(i, of))
+        })
+    })
+}
+
+/// Whether two of these days have one date.
+fn one_date(days: &Value) -> bool {
+    let dates: Vec<String> = days
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| text(d.get("dateValue")))
+        .collect();
+    dates
+        .iter()
+        .enumerate()
+        .any(|(i, d)| !d.is_empty() && dates[..i].contains(d))
+}
+
+/// What the floor came to in the run compared (this much work), and the odd shapes it met, by name.
+fn reached(camp: &Value, work: u64, seen: &mut BTreeMap<String, u32>) {
     let mut note = |name: &str| *seen.entry(name.into()).or_insert(0) += 1;
-    let steps = steps::steps_within(camp, RUN_WORK);
+    let steps = steps::steps_within(camp, work);
     let floor = &steps.last().unwrap()["state"];
     if floor.get("used").is_none() {
         note("stopped at step 1");
@@ -201,15 +232,42 @@ fn reached(camp: &Value, seen: &mut BTreeMap<String, u32>) {
     if floor["imported"].is_u64() && used == "none" {
         note("the first build as full");
     }
+    if work != RUN_WORK {
+        note("short work");
+    }
+    if floor["imported"].is_u64() {
+        if joined(camp) {
+            note("compared, ids alike only joined");
+        }
+        if one_date(&camp["imported"]) {
+            note("compared, two days on one date");
+        }
+    }
+    if used == "seeded" {
+        // In a full build, an activity the grid keeps is one a lock holds.
+        let grid = steps.iter().find(|s| s["step"] == "2").unwrap();
+        let kept = grid["state"]["keptCells"].as_array().unwrap();
+        if kept.iter().any(|k| text(k.get(1)).starts_with("A:")) {
+            note("seeded, a held lock");
+        }
+        if !grid["state"]["lockedOpen"].as_array().unwrap().is_empty() {
+            note("seeded, a locked Open cell");
+        }
+    }
 }
 
-const MUST_REACH: [&str; 6] = [
+const MUST_REACH: [&str; 11] = [
     "none, null",
     "none, frame",
     "the first build as full",
     "first, emptier",
     "seeded, emptier",
     "seeded, null",
+    "short work",
+    "compared, ids alike only joined",
+    "compared, two days on one date",
+    "seeded, a held lock",
+    "seeded, a locked Open cell",
 ];
 
 /// Everything compared on every camp, one in seven with little work to spend (GEN-8.8).
@@ -227,7 +285,7 @@ fn floors_are_the_same_on_both() {
                 RUN_WORK
             };
             match compare(&camp, work) {
-                Ok(_) => reached(&camp, &mut seen),
+                Ok(_) => reached(&camp, work, &mut seen),
                 Err(why) => differ.push(format!("seed {seed}: {why}")),
             }
         }

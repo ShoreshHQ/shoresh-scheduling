@@ -420,11 +420,6 @@ impl Board {
         self.named_group(self.group_acts.sides(k).0) == self.named_group(g)
     }
 
-    /// How many pairs of a group and an activity there are.
-    pub fn group_act_count(&self) -> usize {
-        self.group_acts.len()
-    }
-
     /// The pair's key: `group|activity`.
     pub fn group_act_text(&self, k: GroupAct) -> String {
         let (g, a) = self.group_acts.sides(k);
