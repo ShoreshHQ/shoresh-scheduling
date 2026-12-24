@@ -27,12 +27,44 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
 ## How the work runs
 
+- **Work in short, quick rounds that each move the product forward** ("we should be moving using an
+  agile approach. We should be able to do rapid and quick iterations and testing that move the
+  needle forward", Greg, 2026-12-24). Small pieces, merged as soon as they pass. Independent pieces
+  run side by side, not in a queue: agents, workflows, or sessions started and archived when done,
+  without asking first. If a check or a way of working is slow, find a better one and switch, saying
+  what changed. Quicker never means less proof or less safety: every rule here still holds.
+- **Prove each thing once, in the right place.** Builders run the quick checks as they go; the long
+  random-camp and deliberate-mistake runs happen once, on the final code, on GitHub's machines. The
+  independent reviewer reads every line and hunts where those runs are weakest, rather than
+  repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and PR; the coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16).
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
-  needs to know, never by job title. At most 2 to 4 at once on this Mac. Each brief states the
+  needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
+  helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
   goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+- **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
+  to pause and make sure that our architecture and the system around the code base and the way that
+  the code is operating is working as expected and improving it"). Run `skills/architecture-check`
+  when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
+  starts it unasked; it runs beside other work and stops it only for a real mistake.
+- **Every brief names the skills for its work, and the helper loads them before starting** (Greg,
+  2026-12-24: installed since 2026-12-13, but the conversion's helpers weren't loading them). At most
+  three each; the report says which were loaded and what each changed, and the coordinator checks.
+
+  | Work | Skills |
+  |---|---|
+  | Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
+  | A new module, or its doorway | `codebase-design`, `clean-architecture` |
+  | New behaviour | `tdd` |
+  | Records, saving, syncing | `ddia-systems`, `release-it` |
+  | Sign-in, permissions, anything online | `security-review`, `release-it` |
+  | A bug, or something slow | `diagnosing-bugs` |
+  | Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
+  | Salesforce | the matching skill in `.claude/skills/` |
+
+  When two disagree, the simpler result wins; none of them widens a change beyond its task.
 - Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
   its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
