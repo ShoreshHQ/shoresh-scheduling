@@ -166,7 +166,7 @@ fn room_by_run(board: &Board, eligible: &[Act], longest: usize) -> Vec<Room> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::super::tests::{blocks, built, camp};
 
@@ -228,5 +228,46 @@ mod tests {
         let thirteen = filled(&day, "g1");
         let early: Vec<&String> = ids.iter().map(|[_, early]| early).collect();
         assert_eq!(thirteen.iter().collect::<Vec<_>>(), early);
+    }
+
+    /// GEN-3.10: past 12, of two that end together the one that starts first, and none over a cell
+    /// already settled. That takes two blocks whose ids read the same, one with no id and one
+    /// called "null", the later at a time the group isn't at camp: it is the one the settled cell
+    /// overlaps, so only the earlier has a choice to lose.
+    #[test]
+    fn gen_3_10_past_12_the_earlier_start_and_nothing_over_a_settled_cell() {
+        let ids: Vec<String> = (0..13).map(|i| format!("m{i}")).collect();
+        let starts: Vec<String> = (0..13).map(|i| format!("09:{:02}", 30 - i)).collect();
+        let mut day: Vec<(&str, &str, &str)> = ids
+            .iter()
+            .zip(&starts)
+            .map(|(id, start)| (id.as_str(), start.as_str(), "10:00"))
+            .collect();
+        assert_eq!(filled(&day, "g1"), ["m12"]);
+        day.extend([
+            ("no id", "11:00", "12:00"),
+            ("settled", "11:30", "12:30"),
+            ("null", "14:00", "15:00"),
+        ]);
+        let mut c = camp(&blocks(&day), &",".repeat(day.len() - 1));
+        c["days"][0]["blocks"][13]["id"] = json!(null);
+        let part = |b: &Value| {
+            let part = if b["id"] == "null" {
+                "Afternoon"
+            } else {
+                "Morning"
+            };
+            json!({ "id": b["id"], "partOfDay": part })
+        };
+        c["timeBlocks"] = c["days"][0]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(part)
+            .collect();
+        c["groups"][0]["availability"] = json!("MorningOnly");
+        c["activities"] = json!([{ "id": "swim", "name": "Swim" }]);
+        let st = built(&c);
+        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|m12", "g1|0|settled"]);
     }
 }

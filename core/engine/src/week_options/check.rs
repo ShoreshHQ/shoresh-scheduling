@@ -88,8 +88,8 @@ fn check(st: &mut WeekState, a: Act, g: Group, p: Period, max: Max) -> Result<bo
     for q in board.covers(a, p) {
         activity_takes(st, a, division, q)?;
     }
-    // GEN-3.1: every step asks only about a group's own activities. Where two share an id, though,
-    // the week can name the one the group can't have; only this question refuses it.
+    // GEN-3.1: every step tries only a group's own activities, but a week imported or moved about
+    // can name another's; only the question that may bend the max refuses it.
     if max == Max::MayBend && !board.is_for(a, g) {
         return Err(Blocker::Eligibility);
     }
@@ -210,5 +210,52 @@ mod tests {
         let missing = st.period_id(1, "b2");
         assert_eq!(st.board.index_of(missing), None);
         assert!(runs_here(&st, swim, missing));
+    }
+
+    /// Where two things keep an activity out, the first in the desktop's order is the one told: a
+    /// full place before its division, and before a length that doesn't fit further on.
+    #[test]
+    fn the_first_reason_is_told() {
+        let mut c = camp(&three(), ",,");
+        let hut = json!({ "id": "hut", "name": "Hut", "groupsThatFit": 1 });
+        c["locations"].as_array_mut().unwrap().push(hut);
+        for (act, same) in [(0, true), (1, false)] {
+            c["activities"][act]["location"] = json!("hut");
+            c["activities"][act]["sameDivisionOnly"] = json!(same);
+        }
+        c["groups"] = json!([
+            { "id": "g1", "name": "Bunk 1", "division": "jr" },
+            { "id": "g2", "name": "Bunk 2", "division": "sr" }
+        ]);
+        c["days"][0]["groups"] = json!([{ "id": "g1" }, { "id": "g2" }]);
+        c["days"][0]["rows"] = json!([",,", ",,"]);
+        let mut st = built(&c);
+        let (swim, hike, g1, g2) = (
+            st.act_id("swim"),
+            st.act_id("hike"),
+            st.group_id("g1"),
+            st.group_id("g2"),
+        );
+        let [b1, b2] = ["b1", "b2"].map(|b| st.period_id(0, b));
+        st.place(swim, g2, b1);
+        let full = Some(Blocker::PlaceCapacity);
+        assert_eq!(blocked_by(&mut st, hike, g1, b1), full);
+        st.unplace(swim, g2, b1);
+        // Only the tail is in a filled cell now, and at a full place: no room comes first.
+        st.place(swim, g2, b2);
+        st.place(swim, g1, b2);
+        assert_eq!(blocked_by(&mut st, hike, g1, b1), Some(Blocker::Length));
+    }
+
+    /// GEN-3.1: an activity not set up for the group is refused where the max may bend, as each
+    /// step that asks so may ask about any. Where it can't, only the group's own are asked about.
+    #[test]
+    fn gen_3_1_only_the_question_that_may_bend_refuses_another_groups_activity() {
+        let mut c = camp(&three(), ",,");
+        c["eligibilities"] = json!([{ "id": "e", "activity": "hike", "group": "another" }]);
+        let mut st = built(&c);
+        let (hike, g, b0) = (st.act_id("hike"), st.group_id("g1"), st.period_id(0, "b0"));
+        assert_eq!(allowed(&mut st, hike, g, b0), None);
+        assert!(can_place(&mut st, hike, g, b0));
     }
 }
