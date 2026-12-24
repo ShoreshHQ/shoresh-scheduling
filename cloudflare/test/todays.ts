@@ -171,11 +171,14 @@ export async function todays(): Promise<Todays> {
             const module = name.slice("c/".length);
             return { path: path.join(LWC, module, `${module}.js`) };
           });
-          at.onResolve({ filter: /^@salesforce\/schema\// }, (asked) => ({
+          at.onResolve({ filter: /^@salesforce\// }, (asked) => ({
             path: asked.path,
-            namespace: "schema"
+            namespace: "salesforce"
           }));
-          at.onLoad({ filter: /.*/, namespace: "schema" }, (asked) => {
+          at.onLoad({ filter: /.*/, namespace: "salesforce" }, (asked) => {
+            if (asked.path === "@salesforce/i18n/timeZone") {
+              return { contents: 'export default "America/New_York"' };
+            }
             const [, object = "", field = ""] =
               /schema\/([^.]+)\.?(.*)$/.exec(asked.path) ?? [];
             const names = { objectApiName: object, fieldApiName: field };

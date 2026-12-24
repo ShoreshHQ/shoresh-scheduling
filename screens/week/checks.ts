@@ -139,9 +139,10 @@ export function checksOf(
       kind: "open",
       count: null,
       heading: "Open",
-      lines: why.open.map(([cell, reason]) => ({
-        words: `${at(cell).place}: ${reason}`
-      }))
+      lines: why.open
+        .map(([cell, reason]) => ({ ...at(cell), reason }))
+        .sort((a, b) => a.order - b.order)
+        .map(({ place, reason }) => ({ words: `${place}: ${reason}` }))
     },
     {
       kind: "short",

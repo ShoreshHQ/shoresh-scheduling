@@ -193,7 +193,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   );
 
   // Kept while a build goes on, so Cancel can be pressed and the bar moves smoothly.
-  const bar = make("div");
+  const bar = make("div", { class: "bar" });
   const busyText = make("span", { class: "busy-text" });
   const busyNow = make("span", { class: "busy-now" });
   const cancel = button("cancel", "scheduler-raised");
@@ -314,7 +314,9 @@ const announce = ((): ((state: WeekState) => void) => {
  */
 let owesFocus = false;
 function keepFocus(hadFocus: boolean): void {
-  const lost = (document.activeElement ?? document.body) === document.body;
+  const at = document.activeElement ?? document.body;
+  // One just hidden keeps focus until the browser next draws.
+  const lost = at === document.body || !at.checkVisibility();
   owesFocus = lost && (owesFocus || hadFocus);
   if (!owesFocus) {
     return;

@@ -74,14 +74,14 @@ main {
   background: transparent;
 }
 
-/* Always as tall as its buttons, so a message never moves the week. */
+/* Always as tall as the tallest message, so one coming or going never moves the week. */
 .messages {
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--scheduler-s3);
-  min-height: calc(var(--scheduler-control-h) + var(--scheduler-s2));
+  min-height: calc(var(--scheduler-control-h) + var(--scheduler-s4));
   padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
 }
 
@@ -89,6 +89,15 @@ main {
   outline: none;
   border-radius: var(--scheduler-radius);
   box-shadow: var(--scheduler-focus-ring);
+}
+
+.messages .conflict {
+  padding-block: 3px;
+}
+
+/* Only holds the progress bar, which takes its place in the row. */
+.busy-row .bar {
+  display: contents;
 }
 
 .conflict-actions {
@@ -133,8 +142,13 @@ main {
     background: var(--scheduler-surface-shelf);
   }
 
-  .conflict {
+  .messages {
+    padding-block: var(--scheduler-s2);
+  }
+
+  .messages .conflict {
     flex-wrap: wrap;
+    padding-block: var(--scheduler-s2);
   }
 
   .busy-row {

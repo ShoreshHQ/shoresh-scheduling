@@ -52,7 +52,12 @@ export function notOpened(failure: Failure): string {
   if (failure.kind === "noAnswer") {
     return "Shoresh didn't answer, so the week couldn't be opened. Check your connection and try again.";
   }
-  const says = failure.kind === "refused" ? failure.problem.says : "";
+  const { says, field } =
+    failure.kind === "refused" ? failure.problem : { says: "" };
+  if (field !== undefined) {
+    // What was asked for can't be a week's: an address cut short or typed wrong.
+    return "That week isn't in Shoresh.";
+  }
   const aboutTheWeek = ABOUT_THE_WEEK[says];
   if (aboutTheWeek !== undefined) {
     return aboutTheWeek;

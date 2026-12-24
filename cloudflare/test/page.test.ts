@@ -254,6 +254,14 @@ describe("opening a week and generating it", () => {
     await page.until(
       "document.querySelector('.progress')?.ariaValueNow > 0 && document.querySelector('.busy-now').textContent !== ''"
     );
+    assert.ok(
+      Number(
+        await page.run(
+          "document.querySelector('.busy .progress').getBoundingClientRect().width"
+        )
+      ) > 100,
+      "the bar can be seen"
+    );
     await page.click("[data-action=cancel]");
     await page.until("document.querySelector('.notice') !== null");
     assert.equal(await page.text(".notice"), "Stopped. Week 1 wasn't changed.");
@@ -365,20 +373,20 @@ describe("when something is in the way", () => {
     );
     await page.click(RELOAD);
     await page.until("document.querySelector('#week') === null");
-    assert.match(await page.text(), /Sign in to use Shoresh/);
+    assert.match(await page.text(), /Sign in to use Shoresh\./);
   });
 
   it("not signed in, or not on the list: a plain page that says so, and nothing else", async () => {
     const { open } = await put(benchCamp("small"));
     const page = await open("stranger@camp.example");
     assert.equal(
-      await page.text("main p"),
+      await page.text("main h1"),
       "You're signed in, but you don't have access to Shoresh. Ask whoever looks after Shoresh at your camp to add you."
     );
     await page.headers({});
     await page.reload();
     assert.equal(
-      await page.text("main p"),
+      await page.text("main h1"),
       "Sign in to use Shoresh. If you just did, reload the page."
     );
     assert.equal(await page.run("document.scripts.length"), 0);
@@ -398,7 +406,7 @@ describe("when something is in the way", () => {
     await page.until("document.querySelector('[role=alert]') !== null");
     assert.match(
       await page.text("[role=alert]"),
-      /^That week isn't in Shoresh/
+      /^That week isn't in Shoresh\./
     );
   });
 });
@@ -440,6 +448,33 @@ describe("the page's own policy", () => {
 });
 
 describe("everyone can use it", () => {
+  it("a message coming or going never moves the week", async () => {
+    const camp = benchCamp("small");
+    const { open } = await put(camp);
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    const top = (): Promise<unknown> =>
+      page.run("document.querySelector('.cell').getBoundingClientRect().top");
+    const withNotice = await top();
+    await page.reload();
+    await page.until("document.querySelector('.cell') !== null");
+    assert.equal(await page.run("document.querySelector('.notice')"), null);
+    assert.equal(await top(), withNotice);
+    const other = await put(camp);
+    const second = await other.open();
+    await second.until(`document.querySelector("${GENERATE}") !== null`);
+    await second.trouble("/records/save", "never gets there");
+    await second.click(GENERATE);
+    await second.until("document.querySelector('[role=alert]') !== null");
+    assert.equal(
+      await second.run(
+        "document.querySelector('.cell').getBoundingClientRect().top"
+      ),
+      withNotice
+    );
+  });
+
   it("by keyboard alone, with focus never lost", async () => {
     const { open } = await put(campToTry());
     const page = await open();

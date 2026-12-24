@@ -11,7 +11,7 @@ import {
   whyOfBuilt,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
-import type { CampWeek } from "../../screens/records/records.ts";
+import type { CampWeek, Day } from "../../screens/records/records.ts";
 import {
   campWordsIn,
   campWordsRequest,
@@ -52,7 +52,35 @@ const camps: [name: string, camp: CampWeek][] = [
   ])
 ];
 
-/** Each camp also with its own words, two groups of one name, and numbered days. */
+/** The first group's first two cells: a trip noted by name only, and a set time setup lost. */
+function withOdd(day: Day): Day {
+  const [first = "", ...rows] = day.rows;
+  const cells = first.split(",");
+  if (cells.length < 3 || cells.slice(0, 3).some((cell) => cell !== "")) {
+    return day;
+  }
+  const at = day.items.length;
+  const odd = [String(at + 1), String(at + 2), ...cells.slice(2)];
+  return {
+    ...day,
+    items: [
+      ...day.items,
+      { kind: "T", id: null, name: "Zoo" },
+      { kind: "F", id: "deleted", name: "Assembly" }
+    ],
+    rows: [odd.join(","), ...rows],
+    locks: day.rows.map((row, g) =>
+      row
+        .split(",")
+        .map((_, b) =>
+          g === 0 && b < 2 ? "1" : (day.locks[g]?.split(",")[b] ?? "")
+        )
+        .join(",")
+    )
+  };
+}
+
+/** Each camp also with its own words, two groups of one name, numbered days, and odd cells. */
 function dressed(camp: CampWeek): CampWeek {
   const twin = (id: string): boolean =>
     camp.groups.slice(0, 2).some((group) => group.id === id);
@@ -69,7 +97,7 @@ function dressed(camp: CampWeek): CampWeek {
     ),
     schedule: {
       ...camp.schedule,
-      days: camp.schedule.days.map((day) => ({
+      days: camp.schedule.days.map(withOdd).map((day) => ({
         ...day,
         groups: day.groups.map((group) =>
           twin(group.id) ? { ...group, name: "Cubs" } : group
@@ -262,9 +290,14 @@ function compareChecks({ week, why, words }: Built): void {
   const { terms, days } = dressToday(week);
   const partOf = new Map(week.timeBlocks.map((one) => [one.id, one.partOfDay]));
   const whenOf = new Map(week.groups.map((one) => [one.id, one.availability]));
-  const running = week.activities.filter(({ id }) =>
-    why.activityIds.includes(id)
-  );
+  // As Salesforce gives them to today's screens: in setup's order.
+  const running = week.activities
+    .filter(({ id }) => why.activityIds.includes(id))
+    .sort(
+      (a, b) =>
+        (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) ||
+        (a.id < b.id ? -1 : 1)
+    );
   const locked = new Set(
     week.schedule.days.flatMap((day) =>
       day.locks.flatMap((row, g) =>
@@ -366,9 +399,13 @@ function compareChecks({ week, why, words }: Built): void {
   );
 }
 
-for (const [how, dress] of [
-  ["as they are", (camp: CampWeek): CampWeek => camp],
-  ["with camp words, two groups of one name, and numbered days", dressed]
+for (const [how, dress, more] of [
+  ["as they are", (camp: CampWeek): CampWeek => camp, []],
+  [
+    "with camp words, two groups of one name, numbered days and odd cells",
+    dressed,
+    ["notSetUp", "removed"]
+  ]
 ] as const) {
   describe(`every week camp records can hold, ${how}`, () => {
     const built: [string, Built][] = [];
@@ -398,26 +435,29 @@ for (const [how, dress] of [
       for (const [, { week, why, words }] of built) {
         const dayName = dayNamesOf(week);
         shownDays(week, words, dayName, atCamp).forEach(({ cells }) => {
-          cells.forEach(({ kind }) => kinds.add(kind));
+          cells.forEach(({ kind, removed }) =>
+            kinds.add(removed ? "removed" : kind)
+          );
         });
         checksOf(week, why, words, dayName).sections.forEach(({ kind }) =>
           kinds.add(kind)
         );
       }
-      assert.deepEqual([...kinds].sort(), [
+      const every = [
         "activity",
         "away",
         "elective",
         "event",
         "lockedEmpty",
         "look",
-        "notSetUp",
         "notes",
         "open",
         "over",
         "setTime",
-        "short"
-      ]);
+        "short",
+        ...more
+      ];
+      assert.deepEqual([...kinds].sort(), every.sort());
     });
   });
 }

@@ -103,10 +103,6 @@ export class Page {
     });
   }
 
-  async slowed(times: number): Promise<void> {
-    await this.#send("Emulation.setCPUThrottlingRate", { rate: times });
-  }
-
   async goto(url: string): Promise<void> {
     // Another page than the one there now, even at the same address.
     await this.run("window.isBefore = true");
@@ -215,6 +211,10 @@ export class Page {
     return Buffer.from(String(data), "base64");
   }
 
+  async close(): Promise<void> {
+    await this.#send("Page.close");
+  }
+
   async start(): Promise<void> {
     for (const domain of ["Page", "Runtime", "Log", "Network"]) {
       await this.#send(`${domain}.enable`);
@@ -226,6 +226,8 @@ export class Page {
 export interface Browser {
   /** A new page, sharing nothing with the others. */
   readonly page: () => Promise<Page>;
+  /** The processes running the pages and their workers. */
+  readonly renderers: () => Promise<number[]>;
   readonly stop: () => Promise<void>;
 }
 
@@ -308,7 +310,11 @@ export async function startBrowser(): Promise<Browser> {
   ): Promise<Fields> =>
     new Promise((resolve, reject) => {
       const id = ++count;
+      const late = setTimeout(() => {
+        reject(new Error(`${method}: no answer from Chrome in 60 seconds`));
+      }, 60_000);
       waiting.set(id, ({ result, error }) => {
+        clearTimeout(late);
         if (result === undefined) {
           reject(new Error(`${method}: ${error?.message ?? "no result"}`));
         } else {
@@ -334,6 +340,12 @@ export async function startBrowser(): Promise<Browser> {
       pages.set(session, page);
       await page.start();
       return page;
+    },
+    renderers: async () => {
+      const { processInfo } = await send("SystemInfo.getProcessInfo");
+      return (processInfo as { id: number; type: string }[])
+        .filter(({ type }) => type === "renderer")
+        .map(({ id }) => id);
     },
     stop: async () => {
       socket.close();
