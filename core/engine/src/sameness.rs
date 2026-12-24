@@ -49,6 +49,7 @@ fn used_otherwise(model: &Model) -> Vec<Value> {
     places
 }
 
+/// Where an activity is. `used_otherwise`: the places anything else uses.
 fn place_of(model: &Model, used_otherwise: &[Value], a: &Activity) -> At {
     let place = &a.location_id;
     let fit = model.fit.get(place).filter(|_| truthy(Some(place)));
@@ -134,4 +135,75 @@ pub fn acts_as_built(model: &Model) -> Vec<Activity> {
             .then_with(|| compare_values(Some(&a.id), Some(&b.id)))
     });
     built.into_iter().map(|(_, a)| a).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::read::read_setup;
+
+    /// The activities as built, each "name@place xGroups at once".
+    fn built(activities: Value, more: Value) -> Vec<String> {
+        let mut camp = json!({ "groups": [{ "id": "g" }], "activities": activities,
+            "locations": [{ "id": "lake", "groupsThatFit": 2, "area": "Shore" },
+                          { "id": "hall", "groupsThatFit": 1, "area": "Main" }],
+            "timeBlocks": [{ "id": "b0" }],
+            "days": [{ "dateValue": "2026-07-06", "blocks": [{ "id": "b0" }],
+                       "groups": [{ "id": "g" }], "items": [], "rows": [""] }] });
+        for (k, v) in more.as_object().unwrap() {
+            camp[k] = v.clone();
+        }
+        let acts = acts_as_built(&read_setup(&camp).unwrap());
+        let said = acts.iter().map(|a| {
+            let place = a.location_id.as_str().unwrap_or("-");
+            let at_once = a.at_once.map_or("any".to_owned(), js_number);
+            format!("{}@{place} x{at_once}", text(Some(&a.name)))
+        });
+        said.collect()
+    }
+
+    /// GEN-9.10: a place an activity has to itself is folded into its groups at once, the lower of
+    /// the two; a place two activities use is not. The order is the settings', not the list's or
+    /// the ids', and between twins the name's.
+    #[test]
+    fn gen_9_10_a_place_of_its_own_is_folded_in() {
+        let act = |id: &str, name: &str, place: &str, at_once: u32| json!({ "id": id, "name": name, "location": place, "groupsAtOnce": at_once });
+        let (swim, arts) = (act("1", "Swim", "lake", 5), act("2", "Arts", "hall", 1));
+        let (boat, golf) = (act("3", "Boat", "lake", 5), act("0", "Golf", "", 1));
+        let alone = ["Arts@- x1", "Golf@- x1", "Swim@- x2"];
+        let list = json!([swim, golf, arts]);
+        assert_eq!(
+            built(
+                list,
+                json!({ "locations": [{ "id": "lake", "groupsThatFit": 2 },
+            { "id": "hall", "groupsThatFit": 1 }] })
+            ),
+            alone
+        );
+        let list = json!([arts, swim, golf]);
+        assert_eq!(
+            built(
+                list,
+                json!({ "locations": [{ "id": "lake", "groupsThatFit": 2 },
+            { "id": "hall", "groupsThatFit": 1 }] })
+            ),
+            alone
+        );
+        let shared = built(json!([swim, boat]), json!({}));
+        assert_eq!(shared, ["Boat@lake x5", "Swim@lake x5"]);
+    }
+
+    /// GEN-9.10, 4.6: areas of camp join the settings only when the places are in two or more.
+    #[test]
+    fn gen_4_6_areas_order_twins_only_when_there_are_two() {
+        let twins = json!([{ "id": "a", "name": "Zumba", "location": "hall", "groupsAtOnce": 1 },
+                           { "id": "b", "name": "Arts", "location": "lake", "groupsAtOnce": 1 }]);
+        // Main before Shore.
+        assert_eq!(built(twins.clone(), json!({})), ["Zumba@- x1", "Arts@- x1"]);
+        let one = json!({ "locations": [{ "id": "lake", "groupsThatFit": 2, "area": "Main" },
+                                        { "id": "hall", "groupsThatFit": 1, "area": "Main" }] });
+        assert_eq!(built(twins, one), ["Arts@- x1", "Zumba@- x1"]);
+    }
 }

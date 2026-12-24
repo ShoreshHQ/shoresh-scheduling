@@ -149,11 +149,11 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
     in_cells.extend(sharing::crowded_by_electives(&cx));
     let still = still::still_to_place(&cx);
     let cells = still::filled(&cx);
-    let short = still.needed_by.iter().map(|s| Needed {
+    let needed = still.needed_by.iter().map(|s| Needed {
         group: s.group.clone(),
         missing: s.missing,
     });
-    let needed = short.collect();
+    let needed: Vec<Needed> = needed.collect();
     let rest = output::Rest {
         overlapping: lines::cell_lines(&cx, &in_cells),
         leading: lines::leading(&cx),

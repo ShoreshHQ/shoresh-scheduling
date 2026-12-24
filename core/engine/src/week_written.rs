@@ -92,3 +92,49 @@ pub fn locked_placements(model: &Model, st: &WeekState) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read::read_setup;
+    use crate::week_fixed::read_grid;
+
+    /// GEN-8.21, "fill the open cells": what is kept is written as it was, an activity by the name
+    /// it has now; a long one carries on; an item used twice has one number, by first use; a group
+    /// keeps its place among the day's; and only a kept activity's first cell is the director's.
+    #[test]
+    fn gen_8_21_a_build_written_out() {
+        let camp = json!({ "mode": "fillOpen",
+            "groups": [{ "id": "g" }, { "id": "h" }],
+            "activities": [{ "id": "hike", "name": "Hike", "length": 2 }, { "id": "swim", "name": "Swim" }],
+            "days": [{ "dateValue": "2026-07-06", "note": "kept",
+                "blocks": [{ "id": "b0" }, { "id": "b1" }, { "id": "b2" }, { "id": "b3" }],
+                "groups": [{ "id": "h" }, { "id": "g" }],
+                "items": [{ "kind": "A", "id": "hike", "name": "Old name" },
+                          { "kind": "F", "id": "f", "name": "Flag" },
+                          { "kind": "A", "id": "gone", "name": "Gone" }],
+                "rows": ["1,^,2,", ",,3,"] }] });
+        let model = read_setup(&camp).unwrap();
+        let mut st = WeekState::new(&model);
+        read_grid(&mut st);
+        let days = st.board.week_days().collect::<Vec<_>>();
+        let periods = st.board.periods_of(days[0]).to_vec();
+        let (hike, swim) = (st.act_id("hike"), st.act_id("swim"));
+        st.place(hike, st.group_id("g"), periods[0]);
+        st.place(swim, st.group_id("h"), periods[3]);
+        let written = write_days(&model, &st);
+        assert_eq!(written[0]["rows"], json!(["1,^,2,3", "1,^,4,"]));
+        let names: Vec<&Value> = written[0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| &item["name"])
+            .collect();
+        assert_eq!(names, ["Hike", "Flag", "Swim", "Gone"]);
+        assert_eq!(written[0]["note"], "kept");
+        assert_eq!(
+            locked_placements(&model, &st),
+            ["2026-07-06|g|b2", "2026-07-06|h|b0"]
+        );
+    }
+}
