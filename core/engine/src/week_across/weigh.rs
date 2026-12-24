@@ -309,4 +309,49 @@ mod tests {
             assert_eq!(chain.best.is_some(), kept);
         }
     }
+
+    /// Which of two chains (what each places for g, at these days and blocks) is kept, tried in
+    /// this order. Three days, Swim twice a week, Crafts at most once.
+    fn better(last_resort: bool, chains: [&[(&str, usize, &str)]; 2]) -> usize {
+        let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 2 },
+                          { "id": "crafts", "name": "Crafts", "timesPerWeekMax": 1 },
+                          { "id": "games", "name": "Games" }]);
+        let mut st = week(3, &["g"], &acts, &json!([]));
+        let (board, group) = (Rc::clone(&st.board), st.group_id("g"));
+        let mut chain = Chain::new(&mut st, &board, (group, Act::default()), 1, last_resort);
+        let mut kept = 0;
+        for (i, placed) in chains.into_iter().enumerate() {
+            let start = chain.mark();
+            for &(a, d, b) in placed {
+                let (act, period) = (chain.st.act_id(a), chain.st.period_id(d, b));
+                chain.take(Step::Placed(Placement { act, group, period }));
+            }
+            let before = chain.best.as_ref().map(|(rank, _)| *rank);
+            chain.weigh();
+            if chain.best.as_ref().map(|(rank, _)| *rank) != before {
+                kept = i;
+            }
+            chain.undo_to(start);
+        }
+        kept
+    }
+
+    /// GEN-8.27, 8.30: fewest sessions short before fewest cells Open; in the last resort, the
+    /// other way round.
+    #[test]
+    fn gen_8_27_fewest_short_first_but_in_the_last_resort() {
+        let fuller = [("swim", 0, "b0"), ("games", 1, "b0"), ("crafts", 2, "b0")];
+        let fewer_short = [("swim", 0, "b0"), ("swim", 2, "b0")];
+        assert_eq!(better(false, [&fuller, &fewer_short]), 1);
+        assert_eq!(better(true, [&fuller, &fewer_short]), 0);
+    }
+
+    /// GEN-8.27: of two chains alike so far, the one with fewer sessions over a weekly max.
+    #[test]
+    fn gen_8_27_then_fewest_over_a_weekly_max() {
+        let over = [("swim", 0, "b0"), ("crafts", 0, "b1"), ("crafts", 2, "b0")];
+        let within = [("swim", 0, "b0"), ("crafts", 0, "b1"), ("games", 2, "b0")];
+        assert_eq!(better(false, [&over, &within]), 1);
+        assert_eq!(better(false, [&within, &over]), 0);
+    }
 }
