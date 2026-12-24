@@ -5,208 +5,133 @@
 //! GEN-4.6: off times and areas join the key only when there are some, so a camp with none gets
 //! exactly the week it got before.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use crate::canonical::js_number;
-use crate::js::{compare_text, compare_values, push_once, text, truthy};
+use crate::js::{compare_text, compare_values, text, truthy};
 use crate::kept::places_kept_off_week;
 use crate::read::Model;
 use crate::setup::Activity;
 
-/// How many activities use each place, and the places something else uses too.
-fn shared_places(model: &Model) -> (Vec<(Value, usize)>, Vec<Value>) {
-    let mut users: Vec<(Value, usize)> = Vec::new();
-    for a in &model.acts {
-        if truthy(Some(&a.location_id)) {
-            match users.iter_mut().find(|(k, _)| *k == a.location_id) {
-                Some(u) => u.1 += 1,
-                None => users.push((a.location_id.clone(), 1)),
-            }
-        }
-    }
-    let mut outside = Vec::new();
-    for id in model.set_time_location.values() {
-        if truthy(Some(id)) {
-            push_once(&mut outside, id.clone());
-        }
-    }
+/// Where an activity is, for its settings.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum At {
+    /// At no place setup has.
+    NoPlace,
+    /// At a place nothing else uses, where this many groups fit.
+    Own(f64),
+    /// At a place something else uses too.
+    Shared,
+}
+
+/// The places used by anything but an activity running this week.
+fn used_otherwise(model: &Model) -> Vec<Value> {
+    // The place or activity a key of other programs' starts with, up to its first "|".
     let first = |k: &Value| {
-        text(Some(k))
-            .split('|')
-            .next()
-            .unwrap_or_default()
-            .to_owned()
+        let k = text(Some(k));
+        Value::from(k.split('|').next().unwrap_or_default())
     };
-    for k in model.other_place.keys() {
-        push_once(&mut outside, Value::from(first(k)));
-    }
+    let mut places: Vec<Value> = model.set_time_location.values().cloned().collect();
+    places.extend(model.other_place.keys().map(first));
     // Another program doing an activity counts against its groups at once, not its place
     // (seed 198).
     for k in model.other_activity.keys() {
-        let act = Value::from(first(k));
-        if let Some(a) = model.acts.iter().find(|a| a.id == act) {
-            push_once(&mut outside, a.location_id.clone());
-        }
+        let act = first(k);
+        let act = model.acts.iter().find(|a| a.id == act);
+        places.extend(act.map(|a| a.location_id.clone()));
     }
-    for list in model.elective_places.values() {
-        for place in list {
-            push_once(&mut outside, place.location_id.clone());
-        }
-    }
+    let electives = model.elective_places.values().flatten();
+    places.extend(electives.map(|place| place.location_id.clone()));
     // GEN-2.10: an activity off this week that the build keeps has its place.
-    for id in places_kept_off_week(model) {
-        push_once(&mut outside, id);
-    }
-    (users, outside)
+    places.extend(places_kept_off_week(model));
+    places
 }
 
-fn users_of(users: &[(Value, usize)], loc: &Value) -> usize {
-    users.iter().find(|(k, _)| k == loc).map_or(0, |u| u.1)
-}
-
-/// Each activity's area of camp, only in a camp whose places are in two or more areas.
-fn areas_of(model: &Model) -> Vec<(Value, String)> {
-    let mut distinct: Vec<&String> = Vec::new();
-    for a in model.areas.values() {
-        if !distinct.contains(&a) {
-            distinct.push(a);
-        }
-    }
-    if distinct.len() < 2 {
-        return Vec::new();
-    }
-    model
-        .acts
-        .iter()
-        .filter_map(|a| {
-            model
-                .areas
-                .get(&a.location_id)
-                .map(|area| (a.id.clone(), area.clone()))
-        })
-        .collect()
-}
-
-fn n(x: f64) -> String {
-    js_number(x)
-}
-
-/// Each activity's settings key, in the activities' order.
-fn settings_keys(
-    model: &Model,
-    users: &[(Value, usize)],
-    outside: &[Value],
-    areas: &[(Value, String)],
-) -> Vec<String> {
-    model
-        .acts
-        .iter()
-        .map(|a| {
-            let loc = &a.location_id;
-            let fit = if truthy(Some(loc)) {
-                model.fit.get(loc).copied()
-            } else {
-                None
-            };
-            let shared = fit.is_some() && (users_of(users, loc) > 1 || outside.contains(loc));
-            let mut at_once = a.at_once.map_or_else(|| "any".to_owned(), n);
-            if let (Some(fit), false) = (fit, shared) {
-                at_once = n(a.at_once.map_or(fit, |x| x.min(fit)));
-            }
-            let groups: Vec<String> = model
-                .group_ids
-                .iter()
-                .filter(|g| {
-                    model
-                        .eligibility
-                        .get(&a.id)
-                        .is_some_and(|set| set.contains(g))
-                })
-                .map(|g| text(Some(g)))
-                .collect();
-            let mut parts = vec![
-                n(a.span),
-                n(a.min),
-                a.max.map_or_else(|| "any".to_owned(), n),
-                at_once,
-                if shared {
-                    format!("at:{}", text(Some(loc)))
-                } else {
-                    String::new()
-                },
-                if a.same_division {
-                    "same".into()
-                } else {
-                    String::new()
-                },
-                a.priority.to_owned(),
-                a.early
-                    .map_or_else(String::new, |(c, d)| format!("{}by{d}", n(c))),
-                groups.join(","),
-            ];
-            if !a.off.is_empty() {
-                let mut off = a.off.clone();
-                off.sort_by(|x, y| compare_text(x, y));
-                parts.push(format!("off:{}", off.join(",")));
-            }
-            // A Map by id: the last activity of an id sets it.
-            if let Some((_, area)) = areas.iter().rev().find(|(id, _)| *id == a.id) {
-                parts.push(format!("area:{area}"));
-            }
-            parts.join("/")
-        })
-        .collect()
-}
-
-/// GEN-9.10: the activities as a build works with them: in settings-key order (the same key: by
-/// name, then id); an activity alone at its place built as having no place, its groups at once
-/// lowered to the groups that fit; each with its area of camp in a camp with two or more.
-pub fn acts_as_built(model: &Model) -> Vec<Activity> {
-    let (users, outside) = shared_places(model);
-    let areas = areas_of(model);
-    let keys = settings_keys(model, &users, &outside, &areas);
-    // `keys.get(a.id)`: a Map by id, so activities sharing an id share the last one's key.
-    let key_of = |a: &Activity| {
-        model
-            .acts
-            .iter()
-            .zip(&keys)
-            .rev()
-            .find(|(x, _)| x.id == a.id)
-            .map(|(_, k)| k)
+fn place_of(model: &Model, used_otherwise: &[Value], a: &Activity) -> At {
+    let place = &a.location_id;
+    let fit = model.fit.get(place).filter(|_| truthy(Some(place)));
+    let Some(&fit) = fit else {
+        return At::NoPlace;
     };
-    let mut order: Vec<(&String, &Activity)> = model
-        .acts
-        .iter()
-        .filter_map(|a| key_of(a).map(|k| (k, a)))
-        .collect();
-    order.sort_by(|(ka, a), (kb, b)| {
+    let here = model.acts.iter().filter(|x| x.location_id == *place);
+    if here.count() > 1 || used_otherwise.contains(place) {
+        At::Shared
+    } else {
+        At::Own(fit)
+    }
+}
+
+/// An activity as a build works with it: with no place when it has one to itself, its groups at
+/// once lowered to the groups that fit there; with its area of camp, by its id (of several
+/// activities with one, the last that has an area).
+fn as_built(model: &Model, a: &Activity, at: At, areas: bool) -> Activity {
+    let mut built = a.clone();
+    if let At::Own(fit) = at {
+        built.location_id = Value::Null;
+        built.at_once = Some(a.at_once.map_or(fit, |n| n.min(fit)));
+    }
+    if areas {
+        let mut named = model.acts.iter().rev().filter(|x| x.id == a.id);
+        built.area = named.find_map(|x| model.areas.get(&x.location_id).cloned());
+    }
+    built
+}
+
+/// An activity's settings, as text to order by.
+fn settings_key(model: &Model, a: &Activity, at: At) -> String {
+    let or_any = |n: Option<f64>| n.map_or_else(|| "any".to_owned(), js_number);
+    let set_up_for = model.eligibility.get(&a.id);
+    let groups = model.group_ids.iter();
+    let groups = groups.filter(|g| set_up_for.is_some_and(|set| set.contains(g)));
+    let groups: Vec<String> = groups.map(|g| text(Some(g))).collect();
+    let mut parts = vec![
+        js_number(a.span),
+        js_number(a.min),
+        or_any(a.max),
+        or_any(a.at_once),
+        match at {
+            At::Shared => format!("at:{}", text(Some(&a.location_id))),
+            At::NoPlace | At::Own(_) => String::new(),
+        },
+        if a.same_division { "same" } else { "" }.to_owned(),
+        a.priority.to_owned(),
+        a.early
+            .map_or_else(String::new, |(n, by)| format!("{}by{by}", js_number(n))),
+        groups.join(","),
+    ];
+    if !a.off.is_empty() {
+        let mut off = a.off.clone();
+        off.sort_by(|x, y| compare_text(x, y));
+        parts.push(format!("off:{}", off.join(",")));
+    }
+    if let Some(area) = &a.area {
+        parts.push(format!("area:{area}"));
+    }
+    parts.join("/")
+}
+
+/// GEN-9.10: the activities as a build works with them, in the order of their settings; the same
+/// settings, by name, then id. Activities sharing an id have the last one's place in the order.
+/// Areas count only in a camp whose places are in two or more.
+pub fn acts_as_built(model: &Model) -> Vec<Activity> {
+    let used_otherwise = used_otherwise(model);
+    let areas = model.areas.values().collect::<BTreeSet<_>>().len() > 1;
+    let mut built: Vec<(String, Activity)> = Vec::new();
+    for a in &model.acts {
+        let at = place_of(model, &used_otherwise, a);
+        let a = as_built(model, a, at, areas);
+        let key = settings_key(model, &a, at);
+        for (named, _) in built.iter_mut().filter(|(_, x)| x.id == a.id) {
+            named.clone_from(&key);
+        }
+        built.push((key, a));
+    }
+    built.sort_by(|(ka, a), (kb, b)| {
         compare_text(ka, kb)
             .then_with(|| compare_values(Some(&a.name), Some(&b.name)))
             .then_with(|| compare_values(Some(&a.id), Some(&b.id)))
     });
-    order
-        .into_iter()
-        .map(|(_, built)| {
-            let mut a = built.clone();
-            // A Map by id: the last activity of an id sets it.
-            if let Some((_, area)) = areas.iter().rev().find(|(id, _)| *id == a.id) {
-                a.area = Some(area.clone());
-            }
-            let loc = a.location_id.clone();
-            let fit = model.fit.get(&loc).copied();
-            match fit {
-                Some(fit)
-                    if truthy(Some(&loc))
-                        && users_of(&users, &loc) <= 1
-                        && !outside.contains(&loc) =>
-                {
-                    a.location_id = Value::Null;
-                    a.at_once = Some(a.at_once.map_or(fit, |x| x.min(fit)));
-                    a
-                }
-                _ => a,
-            }
-        })
-        .collect()
+    built.into_iter().map(|(_, a)| a).collect()
 }
