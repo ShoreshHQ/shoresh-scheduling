@@ -1,0 +1,197 @@
+/**
+ * What a browser hears when what comes back isn't the camp's own reply (screens/records/web.ts), and
+ * the days a camp runs, which the core is told (screens/records/generate.ts).
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { campDays } from "../../screens/records/generate.ts";
+import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
+import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import { answerRecords } from "../src/records-door.ts";
+
+const WEEK = {
+  what: "week",
+  season: "s",
+  program: "p",
+  week: "w"
+} as const;
+
+const readBack = (send: Send): Promise<unknown> =>
+  recordsOnTheWeb("/try", send).read(WEEK);
+
+describe("a reply that isn't the camp's own", () => {
+  const replies: [string, () => Response, object][] = [
+    [
+      "a gateway's page",
+      () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
+      { kind: "noAnswer" }
+    ],
+    [
+      "a gateway's page that says it is fine",
+      () => new Response("<h1>Sign in</h1>"),
+      { kind: "noAnswer" }
+    ],
+    [
+      "nothing at all",
+      () => new Response(null, { status: 502 }),
+      { kind: "noAnswer" }
+    ],
+    [
+      "JSON of someone else's",
+      () => Response.json({ error: "too many requests" }, { status: 429 }),
+      { kind: "noAnswer" }
+    ],
+    [
+      "a failure of a kind Shoresh doesn't have",
+      () => Response.json({ failure: { kind: "new" } }, { status: 500 }),
+      { kind: "noAnswer" }
+    ],
+    [
+      "an answer in a shape this page doesn't know",
+      () => Response.json({ answer: { seen: "1.2" } }),
+      { kind: "unexplained" }
+    ],
+    [
+      "a support code",
+      () =>
+        Response.json(
+          { failure: { kind: "unexplained", code: "K7Q-4MX" } },
+          { status: 500 }
+        ),
+      { kind: "unexplained", code: "K7Q-4MX" }
+    ]
+  ];
+  for (const [name, reply, failure] of replies) {
+    it(name, async () => {
+      assert.deepEqual(await readBack(() => Promise.resolve(reply())), {
+        failure
+      });
+    });
+  }
+
+  it("asks inside the site's own part, in a way another site can't", async () => {
+    let asked: [string, RequestInit] | undefined;
+    await readBack((url, init) => {
+      asked = [url, init];
+      return Promise.resolve(Response.json({}));
+    });
+    assert.ok(asked);
+    const [url, init] = asked;
+    assert.equal(url, "/try/records/read");
+    assert.equal(
+      new Headers(init.headers).get("content-type"),
+      "application/json"
+    );
+    assert.ok(init.signal, "and never waits for ever");
+  });
+});
+
+describe("a save the camp's records never finished, told by the Worker", () => {
+  /** The Worker's door, in front of records that reply like this. */
+  const through =
+    (save: () => Promise<string>, statuses: number[] = []): Send =>
+    async (url, init) => {
+      const response = await answerRecords(
+        "save",
+        new Request(`https://camp.example${url}`, init),
+        { email: "scheduler@camp.example", role: "scheduler" },
+        { save, read: save }
+      );
+      statuses.push(response.status);
+      return response;
+    };
+  const change: Change = {
+    ...WEEK,
+    what: "builtWeek",
+    seen: "1.2",
+    option: 1,
+    days: [],
+    notes: null
+  };
+
+  it("no reply from them: 502 with nothing in it, which is no answer", async () => {
+    const statuses: number[] = [];
+    const send = through(() => Promise.reject(new Error("gone")), statuses);
+    assert.deepEqual(await recordsOnTheWeb("", send).save(change), {
+      failure: { kind: "noAnswer" }
+    });
+    assert.deepEqual(statuses, [502]);
+    const reply = await send("/records/save", { method: "POST", body: "{}" });
+    assert.equal(await reply.text(), "");
+    assert.equal(reply.headers.get("cache-control"), "no-store");
+    assert.equal(reply.headers.get("x-content-type-options"), "nosniff");
+  });
+
+  it("a failure they can't explain: 500, never 200", async () => {
+    const statuses: number[] = [];
+    const failure = { kind: "unexplained" };
+    const send = through(
+      () => Promise.resolve(JSON.stringify({ failure })),
+      statuses
+    );
+    assert.deepEqual(await recordsOnTheWeb("", send).save(change), { failure });
+    assert.deepEqual(statuses, [500]);
+  });
+});
+
+describe("the reasons a cell is left Open", () => {
+  it("are the core's own, every one", () => {
+    const source = (file: string): string =>
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../core/engine/src/${file}`),
+        "utf8"
+      );
+    const codes = new Map(
+      [
+        ...source("week_rules.rs").matchAll(/pub const (\w+): &str = "(\w+)"/g)
+      ].map(([, name, code]) => [name, code])
+    );
+    const [, arms = ""] =
+      /pub fn open_why\(.*?match code \{(.*?)_ =>/s.exec(source("words.rs")) ??
+      [];
+    assert.deepEqual(
+      [...arms.matchAll(/why::(\w+) =>/g)]
+        .map(([, name]) => codes.get(name))
+        .sort(),
+      [...OPEN_REASONS].sort()
+    );
+  });
+});
+
+describe("the days a camp runs (WEEK-1.2)", () => {
+  const cases: [string[], string, number, number][] = [
+    [[], "2026-07-06", 5, 1],
+    [
+      ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"],
+      "2026-07-05",
+      5,
+      7
+    ],
+    [["Monday", "Wednesday", "Friday"], "2026-07-06", 3, 1],
+    [["Wednesday"], "2026-07-08", 1, 3],
+    [
+      [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
+      "2026-07-08",
+      7,
+      3
+    ],
+    // Two gaps as long: the earlier, as c/importEngine firstDayOf.
+    [["Monday", "Tuesday", "Thursday", "Friday"], "2026-07-06", 4, 1],
+    [["Tuesday", "Friday", "Saturday"], "2026-07-07", 3, 2]
+  ];
+  for (const [days, start, count, first] of cases) {
+    it(`${days.join(", ") || "none set"}, from ${start}`, () => {
+      assert.deepEqual(campDays(days, start), { count, first });
+    });
+  }
+});

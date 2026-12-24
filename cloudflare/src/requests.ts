@@ -1,0 +1,191 @@
+/**
+ * Shoresh's Worker. Every request goes through `respond`: a genuine Access sign-in, then a person
+ * Shoresh knows, then a role that may do what the address does. Nothing is answered before that.
+ *
+ * It answers only on the computer it runs on: `RUNS_ON` below, and README.md, "It can't go online
+ * by accident".
+ */
+import { insideBase } from "./base-path.ts";
+import { theCamp, type Camp } from "./camp.ts";
+import type { Ask } from "./keys.ts";
+import { logFailure } from "./log.ts";
+import { fromOwnPage } from "./own-page.ts";
+import {
+  listFrom,
+  personWith,
+  withOwner,
+  type People,
+  type Person
+} from "./people.ts";
+import { answerRecords } from "./records-door.ts";
+import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
+import { rightsOf, type Action } from "./roles.ts";
+import { settingsOf, type Env } from "./settings.ts";
+import { SignIn } from "./sign-in.ts";
+import { buildWeek } from "./week.ts";
+
+/** What differs between a camp's Shoresh and one on a developer's computer. */
+export interface Place<E extends Env> {
+  readonly ask: (env: E) => Ask;
+  readonly now: (request: Request) => number;
+}
+
+/** One address. A GET must never change anything: it isn't checked for coming from another site. */
+interface Route {
+  readonly method: "GET" | "POST";
+  readonly needs: Action;
+  readonly reply: (
+    request: Request,
+    /** From the checked sign-in, never from the request. */
+    person: Person,
+    kept: { readonly people: People; readonly camp: DurableObjectStub<Camp> }
+  ) => Response | Promise<Response>;
+}
+
+type Routes = ReadonlyMap<string | null, Route>;
+
+/** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
+export const ROUTES: Routes = new Map<string, Route>([
+  [
+    // A POST, though it changes nothing: what to open is told in its body.
+    "/records/read",
+    {
+      method: "POST",
+      needs: "seeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords("read", request, person, camp)
+    }
+  ],
+  [
+    "/records/save",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords("save", request, person, camp)
+    }
+  ],
+  [
+    "/week",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request) => buildWeek(request)
+    }
+  ],
+  [
+    "/me",
+    {
+      method: "GET",
+      needs: "seeCamp",
+      reply: (_request, person) =>
+        answer({ ...person, may: rightsOf(person.role) })
+    }
+  ],
+  [
+    "/people",
+    {
+      method: "GET",
+      needs: "choosePeople",
+      reply: async (_request, _person, { people }) => {
+        const all = await people.all();
+        // These two alone, whatever else is kept about a person.
+        return answer(all.map(({ email, role }) => ({ email, role })));
+      }
+    }
+  ]
+]);
+
+const ASK = "Ask whoever looks after Shoresh at your camp";
+
+async function respond<E extends Env>(
+  request: Request,
+  env: E,
+  place: Place<E>,
+  signIn: SignIn
+): Promise<Response> {
+  if (env.RUNS_ON !== "this computer") {
+    return refusal(503, "notOnlineYet");
+  }
+  const settings = settingsOf(env);
+  if (settings === null) {
+    console.warn("Refused: a sign-in setting is missing or wrong (README.md)");
+    return refusalInWords(
+      503,
+      "notSetUp",
+      `Shoresh isn't ready to use yet. ${ASK} to finish setting it up.`
+    );
+  }
+  const who = await signIn.check(request, settings, place.now(request));
+  if ("problem" in who) {
+    console.warn(`Refused: ${who.problem}`);
+    return who.problem === "the team's keys can't be reached"
+      ? refusalInWords(
+          503,
+          "cantCheckSignIn",
+          "Shoresh can't check your sign-in right now. Try again in a minute."
+        )
+      : refusalInWords(
+          403,
+          "signInNeeded",
+          "Sign in to use Shoresh. If you just did, reload the page."
+        );
+  }
+  // Both made for this request alone: neither the camp nor its list is held on to.
+  const camp = theCamp(env);
+  const listed = listFrom(camp);
+  const person = await personWith(who.email, settings.owner, listed);
+  if (person === null) {
+    return refusalInWords(
+      403,
+      "notOnTheList",
+      `You're signed in, but you don't have access to Shoresh. ${ASK} to add you.`
+    );
+  }
+  const address = insideBase(env.BASE_PATH, new URL(request.url).pathname);
+  const route = ROUTES.get(address);
+  if (route === undefined) {
+    return refusal(404, "noSuchAddress");
+  }
+  if (request.method !== route.method) {
+    const response = refusal(405, "wrongMethod");
+    response.headers.set("allow", route.method);
+    return response;
+  }
+  if (route.method !== "GET" && !fromOwnPage(request)) {
+    return refusalInWords(
+      403,
+      "fromAnotherSite",
+      "That didn't come from Shoresh's own page, so nothing was done. Open Shoresh and try again."
+    );
+  }
+  if (!rightsOf(person.role)[route.needs]) {
+    return refusalInWords(
+      403,
+      "notAllowed",
+      "Only a Shoresh admin at your camp can do that."
+    );
+  }
+  return route.reply(request, person, {
+    people: withOwner(settings.owner, listed),
+    camp
+  });
+}
+
+export function answering<E extends Env>(
+  place: Place<E>
+): { fetch(request: Request, env: E): Promise<Response> } {
+  let signIn: SignIn | undefined;
+  return {
+    async fetch(request, env) {
+      try {
+        // Kept for the next request, with the team's keys it holds.
+        signIn ??= new SignIn(place.ask(env));
+        return await respond(request, env, place, signIn);
+      } catch (error) {
+        logFailure("A request failed", error);
+        return unexplained();
+      }
+    }
+  };
+}

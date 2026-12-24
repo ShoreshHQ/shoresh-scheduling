@@ -30,6 +30,8 @@ const NO_ORG_EFFECT = [
   /^rulebook\//,
   // The Cloudflare part (cloudflare/README.md): its own program, never deployed to Salesforce.
   /^cloudflare\//,
+  // What screens know and do, in plain TypeScript (screens/README.md): nothing in the org reads it.
+  /^screens\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/
