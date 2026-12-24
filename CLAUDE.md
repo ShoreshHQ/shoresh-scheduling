@@ -28,7 +28,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   on its latest commit and an independent review is done. GitHub auto-merge stays off: `main`
   requires no checks, so auto-merge would not wait for the tests.
 - **Batches are for Salesforce changes, or for several ready changes at once** (Greg, 2026-11-24,
-  2026-12-24): only a `batch/` pull request uses the test org. A change whose org check says `docs`
+  2026-12-24): in CI, only a `batch/` pull request uses the test org. A change whose org check says `docs`
   merges by itself once it contains current `main`, every check has passed on that commit, and its
   review is done; its changelog and wiki edits go with it. One that says `later` is never merged on
   its own: the coordinator merges ready changes into a `batch/` branch and merges that once it is
