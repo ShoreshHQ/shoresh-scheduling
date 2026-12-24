@@ -8,7 +8,11 @@ export default defineConfig([
     extends: [configs.strictTypeChecked, configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json", "./tsconfig.node.json"],
+        project: [
+          "./tsconfig.json",
+          "./tsconfig.node.json",
+          "./tsconfig.page.json"
+        ],
         tsconfigRootDir: import.meta.dirname
       }
     },

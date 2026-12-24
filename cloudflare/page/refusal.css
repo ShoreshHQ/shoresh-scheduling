@@ -1,0 +1,25 @@
+/* The page someone sees who isn't let in: nothing on it but why (src/page.ts). */
+body {
+  margin: 0;
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font: 400 var(--scheduler-font-size) / 1.5 var(--scheduler-font-sans);
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 60px 16px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}

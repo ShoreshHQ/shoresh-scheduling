@@ -11,6 +11,7 @@ import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
 import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
+import { buildPage } from "../build/page.ts";
 import { published, startAccess } from "../local/access.ts";
 import { fromOwnPage } from "../src/own-page.ts";
 
@@ -31,7 +32,12 @@ const { config } = ts.parseConfigFileTextToJson(
   };
 };
 
-/** What wrangler.jsonc names, built. The core comes out as a file beside it, as it is. */
+const TYPES: Readonly<Record<string, "wasm" | "data">> = {
+  ".wasm": "wasm",
+  ".bin": "data"
+};
+
+/** What wrangler.jsonc names, built. The core and the page come out as files beside it, as they are. */
 function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
   return build({
     absWorkingDir: FOLDER,
@@ -39,7 +45,7 @@ function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
     bundle: true,
     external: ["cloudflare:workers"],
     format: "esm",
-    loader: { ".wasm": "copy" },
+    loader: { ".wasm": "copy", ".bin": "copy" },
     metafile: true,
     outdir: OUT,
     write: false
@@ -54,6 +60,7 @@ describe("the Worker that would be uploaded", () => {
 
   before(async () => {
     access = await startAccess();
+    await buildPage();
     bundle = await built();
     const vars = {
       RUNS_ON: "this computer",
@@ -78,7 +85,7 @@ describe("the Worker that would be uploaded", () => {
                 bundle.outputFiles.map((file) => [
                   path.relative(OUT, file.path),
                   {
-                    type: file.path.endsWith(".wasm") ? "wasm" : "esm",
+                    type: TYPES[path.extname(file.path)] ?? "esm",
                     contents: new Uint8Array(file.contents)
                   }
                 ])
@@ -136,14 +143,17 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(config.main, "src/worker.ts");
   });
 
-  it("has nothing in it but src/, what a screen asks, and the core", () => {
+  it("has nothing in it but src/, what a screen asks, the core, and the page", () => {
     const inside = Object.keys(bundle.metafile.inputs);
     assert.ok(inside.includes("src/requests.ts"));
     assert.deepEqual(
       inside.filter(
         (file) => !/^(?:src|\.\.\/screens\/records)\/[\w-]+\.ts$/.test(file)
       ),
-      ["../core/target/wasm32-unknown-unknown/release/engine.wasm"]
+      [
+        "../core/target/wasm32-unknown-unknown/release/engine.wasm",
+        "page/built/page.bin"
+      ]
     );
   });
 

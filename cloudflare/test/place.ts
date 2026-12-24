@@ -17,6 +17,7 @@ import { generated } from "./engine.ts";
 export interface Place {
   readonly server: () => LocalServer;
   readonly camp: () => LocalCamp;
+  readonly campNamed: (name: string) => LocalCamp;
   /** Kills workerd outright, as a crash does, and starts it again on the same records. */
   readonly crash: (kill: () => void) => Promise<void>;
   readonly stop: () => Promise<void>;
@@ -45,6 +46,7 @@ export async function startPlace(): Promise<Place> {
   return {
     server: () => server,
     camp: () => localCamp(now, `camp-${String(++made)}`),
+    campNamed: (name) => localCamp(now, name),
     crash: async (kill) => {
       const port = Number(new URL(server.url).port);
       kill();

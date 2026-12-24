@@ -1,0 +1,148 @@
+/*
+ * The page around the week. How the grid, the rail, the counter and the progress bar look is today's
+ * screens' own styles, taken in as they are (../build/page.ts); this adds only what Salesforce gives
+ * them there: the page itself, the frame, and words for screen readers.
+ */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  line-height: 1.25;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  font-size: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+main {
+  box-sizing: border-box;
+  padding: var(--scheduler-space-page-margin);
+}
+
+.assistive-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One piece: the season's row, the rail, the message row and the week, a hairline between. */
+.piece {
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-surface-shelf);
+  box-shadow: var(--scheduler-piece-edge);
+}
+
+.season {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad)
+    calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+}
+
+.season h1 {
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+}
+
+.season p {
+  color: var(--scheduler-text-2);
+}
+
+.scheduler-item.week-name {
+  cursor: default;
+}
+
+.scheduler-item.week-name:hover {
+  background: transparent;
+}
+
+/* Always as tall as its buttons, so a message never moves the week. */
+.messages {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s3);
+  min-height: calc(var(--scheduler-control-h) + var(--scheduler-s2));
+  padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+}
+
+.messages .busy:focus-visible {
+  outline: none;
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.conflict-actions {
+  display: flex;
+  gap: var(--scheduler-s2);
+}
+
+.start-title {
+  font-size: 16px;
+}
+
+/* The one thing on the page while the week is read, and only if that takes a moment. */
+.opening {
+  padding: 60px 16px;
+  animation: appear 0s 300ms both;
+}
+
+.opening .progress {
+  max-width: 20rem;
+  margin: 0 auto;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.frame-scroll:focus-visible,
+.list:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: 2px;
+}
+
+/* A phone: the times stay in sight while the groups scroll under them. */
+@media (max-width: 40em) {
+  .corner,
+  .row-head {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--scheduler-surface-shelf);
+  }
+
+  .conflict {
+    flex-wrap: wrap;
+  }
+
+  .busy-row {
+    flex-wrap: wrap;
+  }
+
+  .busy-now {
+    flex-basis: 100%;
+    order: 1;
+  }
+}

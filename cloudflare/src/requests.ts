@@ -10,6 +10,7 @@ import { theCamp, type Camp } from "./camp.ts";
 import type { Ask } from "./keys.ts";
 import { logFailure } from "./log.ts";
 import { fromOwnPage } from "./own-page.ts";
+import { opensPage, pageFile, refusalPage } from "./page.ts";
 import { personWith, withOwner, type People, type Person } from "./people.ts";
 import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
@@ -88,6 +89,14 @@ const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
   ]
 ]);
 
+/** The addresses above, and the page's own files, which need the same sign-in and a role. */
+function routeOf(address: string | null): Route | undefined {
+  const file = pageFile(address);
+  return file === null
+    ? ROUTES.get(address)
+    : { method: "GET", needs: "seeCamp", reply: file };
+}
+
 const ASK = "Ask whoever looks after Shoresh at your camp";
 
 async function respond<E extends Env>(
@@ -133,7 +142,7 @@ async function respond<E extends Env>(
     );
   }
   const address = insideBase(env.BASE_PATH, new URL(request.url).pathname);
-  const route = ROUTES.get(address);
+  const route = routeOf(address);
   if (route === undefined) {
     return refusal(404, "noSuchAddress");
   }
@@ -162,6 +171,18 @@ async function respond<E extends Env>(
   });
 }
 
+/** A no to someone opening an address in a browser: a page with the sentence, not the data. */
+async function shown(response: Response): Promise<Response> {
+  const { failure } = await response.json<{ failure: { words?: string } }>();
+  return refusalPage(
+    response.status,
+    failure.words ??
+      (response.status === 404
+        ? "There's nothing at this address."
+        : "Shoresh can't be used here.")
+  );
+}
+
 export function answering<E extends Env>(
   place: Place<E>
 ): { fetch(request: Request, env: E): Promise<Response> } {
@@ -171,10 +192,15 @@ export function answering<E extends Env>(
       try {
         // Kept for the next request, with the team's keys it holds.
         signIn ??= new SignIn(place.ask(env));
-        return await respond(request, env, place, signIn);
+        const response = await respond(request, env, place, signIn);
+        return response.status >= 400 && opensPage(request)
+          ? await shown(response)
+          : response;
       } catch (error) {
         logFailure("A request failed", error);
-        return unexplained();
+        return opensPage(request)
+          ? refusalPage(500, "Something went wrong. Try again.")
+          : unexplained();
       }
     }
   };

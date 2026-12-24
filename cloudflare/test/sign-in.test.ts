@@ -645,6 +645,12 @@ describe("every address asks for a sign-in first", () => {
       try {
         const addresses = [
           "/",
+          "/index.html",
+          "/page.js",
+          "/page.css",
+          "/core-worker.js",
+          "/engine.wasm",
+          "/files/inter-latin-400-normal.woff2",
           "/week",
           "/me",
           "/people",
@@ -655,6 +661,8 @@ describe("every address asks for a sign-in first", () => {
           "/robots.txt",
           "/try",
           "/try/",
+          "/try/page.js",
+          "/try/engine.wasm",
           "/try/week",
           "/try/me",
           "/try/people",

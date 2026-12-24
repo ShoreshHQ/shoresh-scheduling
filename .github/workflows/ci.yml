@@ -345,7 +345,9 @@ jobs:
       - name: Clippy on the WebAssembly exports, every warning an error
         # wasm.rs is built only for wasm32, so the jobs above never lint it.
         working-directory: core
-        run: cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown -- -D warnings
+        run: |
+          cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown --features live -- -D warnings
       - name: Build the WebAssembly
         working-directory: core
         run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
@@ -403,12 +405,15 @@ jobs:
       - name: Build the WebAssembly
         working-directory: core
         run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+      - name: Build the browser's own copy, which says how a Generate is going as it goes
+        working-directory: core
+        run: cargo build --locked --release --lib -p engine --features live --target wasm32-unknown-unknown --target-dir target/live
       - run: npm ci
       - name: Strict TypeScript
         run: npm run types
       - name: Strict lint, every warning an error
         run: npm run lint
-      - name: Every rulebook week built, saved and read back through the Worker, bad requests, and each strict rule's own proof
+      - name: Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof
         run: npm test
       - name: What a week costs against Cloudflare's limits
         # Prints processor time (never judged: it depends on the machine) and fails only when

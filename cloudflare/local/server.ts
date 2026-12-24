@@ -5,6 +5,7 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { buildPage } from "../build/page.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
@@ -113,6 +114,7 @@ function freePort(): Promise<number> {
 }
 
 export async function startLocal(options: Options): Promise<LocalServer> {
+  await buildPage();
   const port = options.port ?? (await freePort());
   const inspectorPort = await freePort();
   const access = await startAccess();

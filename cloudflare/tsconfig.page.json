@@ -1,0 +1,9 @@
+// The page, which runs in a browser (page/): nothing of Node's or Cloudflare's.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["page"]
+}
