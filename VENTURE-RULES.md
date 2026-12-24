@@ -22,7 +22,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and report once,
   when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
   after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
-  only for the compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
+  only for the compile dry run and the test classes it wrote or changed, one at a time (the repo's
+  `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
 
@@ -67,7 +68,12 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
   When two disagree, the simpler result wins; none of them widens a change beyond its task.
 - Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
-  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
+  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours). While work
+  runs, Greg gets one plain line at least every 45 minutes: what finished, what is running, and what
+  it is waiting for (2026-12-24: Greg had to ask three times in a week).
+- Helpers of one session share its scratchpad, so each makes a folder of its own first (`mktemp -d`
+  inside it) and keeps every file there. Mistakes are planted only in a clean copy, never in
+  working files (2026-12-24: helpers mixed up or lost work three times). Every brief says so.
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
   check has reported and passed (2026-11-06, #300).
 - A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,
@@ -123,6 +129,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 `~/Dev/dotfiles/claude/hooks/guard.py` blocks these in every session:
 creating a Salesforce scratch org or sandbox; deploying to or testing in `shoresh-test` while a
 CI run is using it (or when CI can't be checked); queueing a full Apex test run; Jest runs
-without `--maxWorkers`; and merging a PR whose checks failed or are still running. The git
-hook in `~/Dev/dotfiles/githooks/pre-push` runs `npm run lint` before every push. If either
+without `--maxWorkers`; merging a PR whose checks failed or are still running; and merging a
+Shoresh PR that lacks something already on `main`. The git hook in
+`~/Dev/dotfiles/githooks/pre-push` runs `npm run lint`, the old-name check and Rust formatting
+before every push. If either
 blocks you, follow its message; don't route around it.

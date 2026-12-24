@@ -29,6 +29,13 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   compile error, while waiting only loses your place in the queue. It can't catch a clash with a class
   only `main` has deleted, since the org may still hold it. #46 and #48 were pushed with Apex that
   didn't compile.
+- **Run your own test classes first**, so a new test never runs for the first time in a batch
+  (2026-12-19: #771 and #774 each failed after more than an hour and needed a second full run; #779
+  ran its own class first and its batch passed). Only when no CI run is using the org: deploy your
+  branch (the command above without `--dry-run`), then run each test class you wrote or changed with
+  `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`. Then put the org
+  back: deploy `main` the same way, and delete from the org only what your branch added. If the org
+  is busy, push without it and say in the PR that the class has not run.
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.

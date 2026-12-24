@@ -26,7 +26,11 @@ not loaded yet: load each one before reading the diff.
   `--maxWorkers=2`, `npm run lint`, and local Rust checks capped at two jobs
   (`cargo test -j 2`, `cargo clippy -j 2`; a guard blocks any Rust build without `-j 2`). Heavy
   builds (WebAssembly, the three-machine run) are CI's: read their results, don't rerun them.
-  Output files go to the scratchpad, never the repo.
+  Deliberate mistakes and long comparisons run on GitHub through `skills/engine-proof`, never in
+  this Mac's queue. You can't push or start a run, so give the coordinator the patches and the
+  command, and finish the review from the run's results.
+  Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
+  in the repo.
 - The `tools:` line can't narrow Bash to these commands, so these limits are on you to keep.
 
 ## What to review
