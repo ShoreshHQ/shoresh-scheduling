@@ -7,7 +7,7 @@ use super::open::plainly_open;
 use super::proofs::day_holds_most;
 use super::solver::{Ask, Change, Found, Goal, Order, solve};
 use super::{DayWhy, free_on, groups_on, out_of_work, start_search};
-use crate::progress::{Named, Now};
+use crate::progress::Now;
 use crate::week_across::move_across_days;
 use crate::week_options::short_counts;
 use crate::week_state::{Act, Board, Cell, Day, Slot, WeekState};
@@ -254,7 +254,7 @@ fn record(st: &mut WeekState, d: Day, moves: &[Change], why: &'static str) {
     let cut = st.board.cut(k);
     st.tell(Now {
         day: Some(d),
-        group: Some(Named::Text(cut.group)),
+        group: Some(cut.group),
         block: Some(cut.period),
         activity,
         to_activity,

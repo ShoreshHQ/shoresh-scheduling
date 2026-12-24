@@ -30,16 +30,6 @@ pub mod share {
     pub const SEARCH: f64 = 0.33;
 }
 
-/// A group a now names, by its id or by the id's text, as read back from a cell's key. The two
-/// differ only for a group of the grid whose id is null or missing: setup's records all have one.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Named {
-    /// By its id.
-    Id(Group),
-    /// By its id's text.
-    Text(Group),
-}
-
 /// What the build is doing now (`progress.js` nowOf): a code, the protocol step, and what it
 /// names (each none where it doesn't apply; `for_group` only for a trade).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -51,7 +41,7 @@ pub struct Now {
     /// The day.
     pub day: Option<Day>,
     /// The group.
-    pub group: Option<Named>,
+    pub group: Option<Group>,
     /// The time block.
     pub block: Option<Period>,
     /// The activity.
@@ -87,7 +77,7 @@ impl Now {
     pub fn at_cell(code: &'static str, step: u8, s: &Slot) -> Self {
         Self {
             day: Some(s.day),
-            group: Some(Named::Id(s.group)),
+            group: Some(s.group),
             block: Some(s.period),
             ..Self::of(code, step)
         }
@@ -99,12 +89,7 @@ impl Now {
     fn json(&self, build: Option<(&Board, &[Value])>) -> Value {
         let board = build.map(|(board, _)| board);
         let day = |d: Option<Day>| Some(board?.day_number(d?));
-        let group = |g: Option<Named>| {
-            Some(match g? {
-                Named::Id(g) => board?.group_id(g).clone(),
-                Named::Text(g) => Value::from(board?.group_text(g)),
-            })
-        };
+        let group = |g: Option<Group>| Some(board?.group_id(g?));
         let act = |a: Option<Act>| Some(board?.act_text(a?));
         let block = self.block.and_then(|p| Some(board?.block(p)));
         let mut out = vec![
@@ -119,7 +104,7 @@ impl Now {
             ("times", json!(self.times)),
         ];
         if self.for_group.is_some() {
-            out.push(("forGroupId", json!(group(self.for_group.map(Named::Id)))));
+            out.push(("forGroupId", json!(group(self.for_group))));
         }
         if let Some((_, dates)) = build {
             let date = |d| day(d).and_then(|d| dates.get(d));
@@ -357,24 +342,6 @@ mod tests {
         ];
         p.build(&pauses, &Board::new(&model), bar, true);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.375, 0.5]);
-    }
-
-    /// A group with a null id reads "null" once it has been part of a cell's key.
-    #[test]
-    fn a_null_id_said_by_its_text() {
-        let camp = json!({ "activities": [{ "id": "swim" }],
-            "days": [{ "dateValue": "2026-07-06", "groups": [{ "id": null }], "blocks": [] }] });
-        let board = Board::new(&read_setup(&camp).unwrap());
-        let g = board.grid_groups().next().unwrap();
-        let say = |group| {
-            let now = Now {
-                group: Some(group),
-                ..Now::of("move", 8)
-            };
-            now.json(Some((&board, &[])))["groupId"].clone()
-        };
-        assert_eq!(say(Named::Id(g)), Value::Null);
-        assert_eq!(say(Named::Text(g)), json!("null"));
     }
 
     /// The date a build's watcher adds is the week's day's; a now said between builds has none.

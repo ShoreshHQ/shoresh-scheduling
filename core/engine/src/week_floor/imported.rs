@@ -160,6 +160,15 @@ mod tests {
             assert!(same_frame(&days, &imported));
             assert_eq!(filled(&cx, &days, &imported), found, "{this} {last_year}");
         }
+        // Ids are told apart by a "|" between them, so one that holds a "|" reads as two.
+        let groups = |ids: &[&str]| {
+            let of = |id: &&str| one_group(&[&json!({ "id": id })]).remove(0).groups;
+            let mut week = one_group(&[&blank]);
+            week[0].groups = ids.iter().flat_map(of).collect();
+            week
+        };
+        assert!(same_frame(&groups(&["a|b"]), &groups(&["b", "a"])));
+        assert!(!same_frame(&groups(&["a|b"]), &groups(&["a"])));
         // Two days of one date: the second has the row the first found, even for another id that
         // reads the same.
         let text = json!({ "id": "null" });
