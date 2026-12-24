@@ -171,7 +171,7 @@ export class CampWeeks {
     }
     const days = this.#days(season, program, week);
     if (days === null) {
-      return refused("savedByNewerShoresh");
+      return refused("savedByNewerVersion");
     }
     const { revision, ...seasonFields } = seasonRow;
     const setup = Object.entries(TABLES).map(([kind, table]) => [
@@ -247,7 +247,7 @@ export class CampWeeks {
     }
     const rows = this.#days(season, program, week);
     if (rows === null) {
-      return refused("savedByNewerShoresh");
+      return refused("savedByNewerVersion");
     }
     const days = rows.map((row) => ({
       row,

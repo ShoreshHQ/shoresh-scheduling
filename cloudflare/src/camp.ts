@@ -51,7 +51,7 @@ export class Camp extends DurableObject {
   ): string {
     if (this.#tables !== "ready") {
       return JSON.stringify(
-        this.#tables === "newer" ? refused("savedByNewerShoresh") : UNEXPLAINED
+        this.#tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED
       );
     }
     let json: unknown;

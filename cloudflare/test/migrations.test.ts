@@ -144,7 +144,7 @@ describe("a camp's tables brought up to date", () => {
     await local.restart();
     const failure = {
       kind: "refused",
-      problem: { says: "savedByNewerShoresh" }
+      problem: { says: "savedByNewerVersion" }
     };
     assert.deepEqual(await local.records.read(week), { failure });
     assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
@@ -161,9 +161,9 @@ describe("a camp's tables brought up to date", () => {
     const first = await local.records.read(week);
     assert.ok("answer" in first);
     await local.run(query(`UPDATE "scheduleDay" SET "format" = 2`));
-    assert.equal(await says(local), "savedByNewerShoresh");
+    assert.equal(await says(local), "savedByNewerVersion");
     const save = await local.records.save(generated(first.answer, 1));
     assert.ok("failure" in save && save.failure.kind === "refused");
-    assert.equal(save.failure.problem.says, "savedByNewerShoresh");
+    assert.equal(save.failure.problem.says, "savedByNewerVersion");
   });
 });

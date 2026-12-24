@@ -64,7 +64,7 @@ its first request, so a camp that updates a year late goes through every step it
 - A step adds and never takes away what the version before still reads, so the last version can be put back.
 - It never rewrites every row of a camp, which could pass the free plan's 100,000 rows a day. A
   day carries its `format`, so an old one is read as it is and written the new way at its next save.
-- Tables made by a newer Shoresh are refused (`savedByNewerShoresh`), untouched, never guessed at.
+- Tables made by a newer Shoresh are refused (`savedByNewerVersion`), untouched, never guessed at.
 
 ### Backup, export and restore
 
@@ -138,7 +138,7 @@ In the core's shape, as above. Read and save, 400 unless it says otherwise:
 | `notThisWeek`                                      | Its days, groups or time blocks aren't the week's  |
 | `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block     |
 | `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened             |
-| `savedByNewerShoresh`                              | A newer Shoresh kept it                            |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                            |
 
 A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
 
