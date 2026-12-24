@@ -19,9 +19,10 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   loosened anyway, tell Greg in plain words before the batch merges (Greg, 2026-11-27).
 - Finish the piece before reporting: its known rough spots and leftovers get fixed, and a
   helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
-  be done, and why (2026-10-24, 11-13). Hands-on checks in the test org come after the batch
-  merges, one at a time, run by the coordinator; a single-change helper uses the org only for the
-  compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
+  be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and report once,
+  when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
+  after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
+  only for the compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
 
