@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
+import { SCHEDULER } from "../local/server.ts";
 import { statementsFor, type Statement } from "../local/tables.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
@@ -156,10 +157,21 @@ describe("a camp's tables brought up to date", () => {
   it("an older Shoresh put back refuses a newer one's tables, and changes nothing", async () => {
     const local = place.camp();
     await local.put(camp);
+    await local.run({
+      query: `INSERT INTO "person" VALUES (?, 'scheduler')`,
+      values: [SCHEDULER]
+    });
+    const { url, access } = place.server();
+    const headers = { "cf-access-jwt-assertion": access.signIn(SCHEDULER) };
+    const asScheduler = async (): Promise<number> =>
+      (await local.send(`${url}/me`, { headers })).status;
     const first = await local.records.read(week);
     assert.ok("answer" in first);
+    assert.equal(await asScheduler(), 200);
     await local.run(query(`INSERT INTO "migration" VALUES (4, 'later')`));
     await local.restart();
+    // A newer list isn't read either, so only the owner gets as far as the records' own no.
+    assert.equal(await asScheduler(), 500);
     const failure = {
       kind: "refused",
       problem: { says: "savedByNewerVersion" }

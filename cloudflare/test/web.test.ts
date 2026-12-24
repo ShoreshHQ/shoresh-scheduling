@@ -120,6 +120,8 @@ describe("a save the camp's records never finished, told by the Worker", () => {
     assert.deepEqual(statuses, [502]);
     const reply = await send("/records/save", { method: "POST", body: "{}" });
     assert.equal(await reply.text(), "");
+    assert.equal(reply.headers.get("cache-control"), "no-store");
+    assert.equal(reply.headers.get("x-content-type-options"), "nosniff");
   });
 
   it("a failure they can't explain: 500, never 200", async () => {

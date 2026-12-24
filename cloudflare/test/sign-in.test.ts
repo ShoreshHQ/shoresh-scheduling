@@ -557,7 +557,8 @@ describe("people and roles", () => {
     ["someone listed twice", "twice@camp.example"],
     // K here is the Kelvin sign, which small letters would turn into a plain k.
     ["a look-alike letter", "loo\u212A@camp.example"],
-    ["an email inside another", "xowner@camp.example"]
+    ["an email inside another", "xowner@camp.example"],
+    ["an email that starts as the owner's", "owner@camp.example.evil.example"]
   ] as const) {
     it(`refused everywhere: ${who}`, async () => {
       for (const address of ["/me", "/people", "/nowhere"]) {

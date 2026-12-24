@@ -169,6 +169,27 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(door.status, 404);
   });
 
+  it("keeps everything in the one object called camp, whatever a request says", async () => {
+    const week = { what: "week", season: "s", program: "p", week: "w" };
+    for (const [query, header] of [
+      ["", {}],
+      ["?camp=other", {}],
+      ["?camp=other", { "x-local-camp": "other", "x-camp": "other" }]
+    ] as const) {
+      const got = await send(
+        `/records/read${query}`,
+        access.signIn(OWNER),
+        { origin: SITE, "content-type": "application/json", ...header },
+        JSON.stringify({ ...week, week: "other" })
+      );
+      assert.match(got.text, /"noSuchWeek"/);
+    }
+    const objects = await worker.getDurableObjectNamespace("CAMP");
+    assert.deepEqual(await worker.listDurableObjectIds("Camp"), [
+      objects.idFromName("camp").toString()
+    ]);
+  });
+
   it("refuses everyone else, and a sign-in Access didn't make", async () => {
     for (const email of ["admin@camp.example", "scheduler@camp.example"]) {
       const got = await send("/me", access.signIn(email));
