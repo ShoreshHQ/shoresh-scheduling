@@ -1,0 +1,266 @@
+/**
+ * Camp records: the one doorway a screen reads and saves a camp's records through, wherever the
+ * camp keeps them. Each place brings its own adapter (`web.ts` for a camp on Cloudflare); a screen
+ * never learns which.
+ *
+ * What every adapter keeps to, and `test/cases.ts` holds it to:
+ * - A save is all or none.
+ * - A save carries the `seen` of the read it was made from. If the week or the season's setup
+ *   changed since, it is refused (`changedSince`) and nothing is written.
+ * - The same save sent again is answered `saved` again and changes nothing, so sending again after
+ *   `noAnswer` is always safe.
+ * - Nothing is thrown: what went wrong is a `Failure`.
+ */
+import type { Answer } from "./failure.ts";
+import {
+  clock,
+  date,
+  id,
+  list,
+  matching,
+  nothing,
+  oneOf,
+  orNull,
+  record,
+  text,
+  texts,
+  whole,
+  yes,
+  type Of
+} from "./shape.ts";
+
+export interface CampRecords {
+  read(what: WhatToRead): Promise<Answer<OpenedWeek>>;
+  save(change: Change): Promise<Answer<Saved>>;
+}
+
+const name = text(255);
+const order = orNull(whole(0, 9999));
+const weekday = oneOf(
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+);
+/** No camp has this many of anything; it only stops a runaway request. */
+const MANY = 5000;
+
+/** One program's week, with everything Generate needs. */
+export const whatToRead = record({
+  what: oneOf("week"),
+  season: id,
+  program: id,
+  week: id
+});
+export type WhatToRead = Of<typeof whatToRead>;
+
+/** The season's setup, each kind of record in Shoresh's own terms (docs/conversion/GLOSSARY.md). */
+export const setupKinds = {
+  divisions: record({ id, name, noDivision: yes, sortOrder: order }),
+  groups: record({
+    id,
+    name,
+    division: id,
+    availability: oneOf("AllDay", "MorningOnly", "AfternoonOnly"),
+    sortOrder: order
+  }),
+  timeBlocks: record({
+    id,
+    name,
+    startTime: clock,
+    endTime: clock,
+    partOfDay: oneOf("Morning", "Afternoon"),
+    sortOrder: order
+  }),
+  locations: record({
+    id,
+    name,
+    groupsThatFit: orNull(whole(1, 9999)),
+    area: orNull(text(80)),
+    sortOrder: order
+  }),
+  activities: record({
+    id,
+    name,
+    location: orNull(id),
+    length: orNull(whole(1, 99)),
+    timesPerWeekMin: orNull(whole(0, 99)),
+    timesPerWeekMax: orNull(whole(0, 99)),
+    noWeeklyMax: yes,
+    groupsAtOnce: orNull(whole(1, 999)),
+    noGroupLimit: yes,
+    sameDivisionOnly: yes,
+    priority: orNull(oneOf("High", "Low")),
+    earlyWeekCount: orNull(whole(0, 99)),
+    earlyWeekByDay: orNull(weekday),
+    outdoor: yes,
+    rainPlan: orNull(id),
+    sortOrder: order
+  }),
+  /** Who can do an activity: a division or a group. None: everyone (CORE-3.5). */
+  eligibilities: record({
+    id,
+    activity: id,
+    division: orNull(id),
+    group: orNull(id)
+  }),
+  /** When an activity doesn't run: a day, a time block, or a time block on a day. */
+  offTimes: record({
+    id,
+    activity: id,
+    day: orNull(weekday),
+    timeBlock: orNull(id)
+  }),
+  staffMembers: record({ id, name, sortOrder: order }),
+  leaders: record({ id, activity: id, staffMember: id }),
+  fixedActivities: record({ id, name, location: orNull(id), sortOrder: order }),
+  recurringActivities: record({
+    id,
+    name,
+    location: orNull(id),
+    sortOrder: order
+  }),
+  electiveSets: record({ id, name }),
+  offerings: record({
+    id,
+    electiveSet: id,
+    activity: id,
+    proposed: yes,
+    seats: orNull(whole(0, 99999)),
+    noSeatLimit: yes
+  }),
+  /** What is off this week: exactly one of these. A group off is away. */
+  weekExceptions: record({
+    id,
+    activity: orNull(id),
+    location: orNull(id),
+    group: orNull(id),
+    fixedActivity: orNull(id),
+    recurringActivity: orNull(id)
+  })
+};
+
+const kinds = {
+  divisions: list(setupKinds.divisions, MANY),
+  groups: list(setupKinds.groups, MANY),
+  timeBlocks: list(setupKinds.timeBlocks, MANY),
+  locations: list(setupKinds.locations, MANY),
+  activities: list(setupKinds.activities, MANY),
+  eligibilities: list(setupKinds.eligibilities, MANY),
+  offTimes: list(setupKinds.offTimes, MANY),
+  staffMembers: list(setupKinds.staffMembers, MANY),
+  leaders: list(setupKinds.leaders, MANY),
+  fixedActivities: list(setupKinds.fixedActivities, MANY),
+  recurringActivities: list(setupKinds.recurringActivities, MANY),
+  electiveSets: list(setupKinds.electiveSets, MANY),
+  offerings: list(setupKinds.offerings, MANY),
+  weekExceptions: list(setupKinds.weekExceptions, MANY)
+};
+
+/**
+ * What a day's cells point at: an Activity, a Fixed or Recurring activity, an Elective set, a
+ * special Day, a Special event or a Trip. No id: noted from a file by name only, not set up yet.
+ */
+export const item = record({
+  kind: oneOf("A", "F", "R", "E", "D", "S", "T"),
+  id: orNull(id),
+  name
+});
+export type Item = Of<typeof item>;
+
+/**
+ * One group's cells in a day, by comma, one per time block: nothing is Open, `3` is the day's third
+ * item, `^` carries on from the cell before.
+ */
+const row = matching(/^(?:\^|[1-9]\d{0,5})?(?:,(?:\^|[1-9]\d{0,5})?)*$/);
+
+/** What Generate writes in a day. The day's time blocks, groups and locks are never sent. */
+export const dayCells = record({
+  date,
+  items: list(item, MANY),
+  rows: list(row, MANY)
+});
+export type DayCells = Of<typeof dayCells>;
+
+export const day = record({
+  date,
+  /** The time blocks and groups the day was started with, as they were then. */
+  blocks: list(record({ id, name, startTime: clock, endTime: clock }), MANY),
+  groups: list(record({ id, name }), MANY),
+  items: list(item, MANY),
+  rows: list(row, MANY),
+  /** Like `rows`: `1` is locked. An empty list: nothing in the day is. */
+  locks: list(matching(/^1?(?:,1?)*$/), MANY)
+});
+export type Day = Of<typeof day>;
+
+/**
+ * Why cells are Open, as the core writes it to be kept with the week (its `writeWhy` call's
+ * `notes`): codes and ids, said in the camp's words when shown.
+ */
+export const notes = record({
+  v: whole(1, 1),
+  /** The date, group, time block and why; then the group and activity it was left short for. */
+  open: list(texts(4, 6), 20000),
+  /** A blank setting taken as 1: which setting, and whose. */
+  blank: list(texts(2), MANY),
+  /** What the imported week holds a build to. None is kept yet, so there is nothing to say. */
+  floor: nothing,
+  cut: whole(0, 1000000)
+});
+export type Notes = Of<typeof notes>;
+
+const option = whole(1, 9999);
+
+const campWeekFields = {
+  season: record({
+    id,
+    name,
+    startDate: date,
+    endDate: date,
+    numberedDays: yes,
+    shrinkShortWeek: yes
+  }),
+  program: record({ id, name, days: list(weekday, 7) }),
+  week: record({ id, name, startDate: date, endDate: date }),
+  campWords: list(
+    record({ term: text(40), singular: text(80), plural: text(80) }),
+    100
+  ),
+  ...kinds,
+  schedule: record({
+    /** The option the week was built with; null until it is built. */
+    option: orNull(option),
+    days: list(day, 31),
+    notes: orNull(notes)
+  })
+};
+
+/** One program's week, the season's setup and the week's schedule. */
+export const campWeek = record(campWeekFields);
+export type CampWeek = Of<typeof campWeek>;
+
+/** Opaque: say it back with a save. */
+const seen = text(200);
+
+export const openedWeek = record({ ...campWeekFields, seen });
+export type OpenedWeek = Of<typeof openedWeek>;
+
+/** The week Generate built, whole. */
+export const change = record({
+  what: oneOf("builtWeek"),
+  season: id,
+  program: id,
+  week: id,
+  seen,
+  option,
+  days: list(dayCells, 31),
+  notes: orNull(notes)
+});
+export type Change = Of<typeof change>;
+
+export const saved = record({ seen });
+export type Saved = Of<typeof saved>;

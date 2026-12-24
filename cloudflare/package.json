@@ -10,10 +10,10 @@
   },
   "scripts": {
     "dev": "node local/dev.ts",
-    "types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "lint": "eslint --max-warnings 0 .",
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json",
+    "lint": "eslint --max-warnings 0 . && cd .. && cloudflare/node_modules/.bin/eslint --max-warnings 0 -c cloudflare/eslint.config.mjs screens",
     "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
-    "measure": "node bench/measure.ts"
+    "measure": "node bench/measure.ts && node bench/records.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",

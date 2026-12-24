@@ -1,0 +1,160 @@
+/**
+ * A camp's tables brought up to date (src/migrations.ts), from each earlier step and with a camp in
+ * them, in the real Durable Object: nothing is lost, twice is the same as once, a step that fails is
+ * put back whole, and an older Shoresh leaves a newer one's tables alone.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import type { LocalCamp } from "../local/camp.ts";
+import { benchCamp } from "../local/made-up.ts";
+import { statementsFor, type Statement } from "../local/tables.ts";
+import { generated } from "./engine.ts";
+import { startPlace, weekOf, type Place } from "./place.ts";
+
+const camp = benchCamp("medium");
+const week = weekOf(camp);
+const query = (text: string): Statement => ({ query: text, values: [] });
+
+/**
+ * Every table as each step leaves it. A step a camp may already have run is never edited: when one
+ * of these changes, put the step back and add another.
+ */
+const AS_RELEASED = [
+  "31ba1038b301098e174f05d8805d3f54bb7f2d9af567d8aedcde5c32960a4d05",
+  "SCHEDULE_HASH"
+];
+
+const SCHEDULE = /"schedule(?:Day)?"/;
+const setup = statementsFor(camp).filter((one) => !SCHEDULE.test(one.query));
+const schedule = statementsFor(camp).filter((one) => SCHEDULE.test(one.query));
+
+let place: Place;
+before(async () => {
+  place = await startPlace();
+});
+after(() => place.stop());
+
+async function stepsDone(local: LocalCamp): Promise<unknown[]> {
+  const [done] = await local.run(query(`SELECT "step" FROM "migration"`));
+  return done?.rows.map(({ step }) => step) ?? [];
+}
+
+async function says(local: LocalCamp): Promise<unknown> {
+  const read = await local.records.read(week);
+  assert.ok("failure" in read);
+  return read.failure.kind === "refused"
+    ? read.failure.problem.says
+    : read.failure.kind;
+}
+
+describe("a camp's tables brought up to date", () => {
+  it("each step makes the tables it was released with", async () => {
+    for (const [i, released] of AS_RELEASED.entries()) {
+      const local = place.camp();
+      await local.startAt(i + 1);
+      const [tables] = await local.run(
+        query(`SELECT "sql" FROM sqlite_schema WHERE "sql" IS NOT NULL
+               AND "name" NOT LIKE '\\_cf%' ESCAPE '\\' ORDER BY "name"`)
+      );
+      const made = createHash("sha256")
+        .update(JSON.stringify(tables?.rows))
+        .digest("hex");
+      assert.equal(made, released, `step ${String(i + 1)}`);
+      assert.deepEqual(
+        await stepsDone(local),
+        AS_RELEASED.slice(0, i + 1).map((_, step) => step + 1)
+      );
+    }
+  });
+
+  it("from nothing: a camp just made", async () => {
+    const local = place.camp();
+    assert.equal(await says(local), "noSuchWeek");
+    assert.deepEqual(await stepsDone(local), [1, 2]);
+  });
+
+  it("from step 1, with a camp's setup in it: every record is still there", async () => {
+    const local = place.camp();
+    await local.startAt(1);
+    await local.run(...setup);
+    await local.restart();
+    assert.equal(await says(local), "weekNotStarted");
+    assert.deepEqual(await stepsDone(local), [1, 2]);
+    await local.run(...schedule);
+    const read = await local.records.read(week);
+    assert.ok("answer" in read);
+    assert.deepEqual(read.answer, { ...camp, seen: read.answer.seen });
+    const saved = await local.records.save(generated(read.answer, 1));
+    assert.ok("answer" in saved);
+  });
+
+  it("from the latest, with a built week in it: twice does nothing", async () => {
+    const local = place.camp();
+    await local.put(camp);
+    const first = await local.records.read(week);
+    assert.ok("answer" in first);
+    await local.records.save(generated(first.answer, 1));
+    const built = await local.records.read(week);
+    const done = await local.run(query(`SELECT * FROM "migration"`));
+    for (let i = 0; i < 2; i++) {
+      await local.restart();
+      assert.deepEqual(await local.records.read(week), built);
+      assert.deepEqual(
+        await local.run(query(`SELECT * FROM "migration"`)),
+        done
+      );
+    }
+  });
+
+  it("a step that fails part way is put back whole, and works once it can", async () => {
+    const local = place.camp();
+    await local.startAt(1);
+    await local.run(...setup);
+    // In the way of the step's second table, so its first is made and then taken back.
+    await local.run(query(`CREATE TABLE "scheduleDay" ("in the way" TEXT)`));
+    await local.restart();
+    assert.equal(await says(local), "unexplained");
+    assert.deepEqual(await stepsDone(local), [1]);
+    const [made] = await local.run(
+      query(`SELECT "name" FROM sqlite_schema WHERE "name" = 'schedule'`)
+    );
+    assert.deepEqual(made?.rows, []);
+    await local.run(query(`DROP TABLE "scheduleDay"`));
+    await local.restart();
+    assert.equal(await says(local), "weekNotStarted");
+    assert.deepEqual(await stepsDone(local), [1, 2]);
+  });
+
+  it("an older Shoresh put back refuses a newer one's tables, and changes nothing", async () => {
+    const local = place.camp();
+    await local.put(camp);
+    const first = await local.records.read(week);
+    assert.ok("answer" in first);
+    await local.run(query(`INSERT INTO "migration" VALUES (3, 'later')`));
+    await local.restart();
+    const failure = {
+      kind: "refused",
+      problem: { says: "savedByNewerShoresh" }
+    };
+    assert.deepEqual(await local.records.read(week), { failure });
+    assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
+      failure
+    });
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 3`));
+    await local.restart();
+    assert.deepEqual(await local.records.read(week), first);
+  });
+
+  it("a day kept in a newer way: refused, read and save, never misread", async () => {
+    const local = place.camp();
+    await local.put(camp);
+    const first = await local.records.read(week);
+    assert.ok("answer" in first);
+    await local.run(query(`UPDATE "scheduleDay" SET "format" = 2`));
+    assert.equal(await says(local), "savedByNewerShoresh");
+    const save = await local.records.save(generated(first.answer, 1));
+    assert.ok("failure" in save && save.failure.kind === "refused");
+    assert.equal(save.failure.problem.says, "savedByNewerShoresh");
+  });
+});

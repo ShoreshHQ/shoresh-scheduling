@@ -1,0 +1,307 @@
+/**
+ * The camp's tables, as numbered steps. A camp that updates a year late runs every step it missed,
+ * in order, before its first request is answered.
+ *
+ * - A step already released is never edited: add the next one.
+ * - Each step and its number are written together or not at all, so a step cut off is run again
+ *   whole, and running them twice does nothing.
+ * - A step changes tables and little else. Rewriting a camp's every row could pass the free plan's
+ *   rows a day, so a day's cells carry their `format` and are read either way instead.
+ * - A step may add; it takes nothing away that the version before still reads.
+ */
+
+/**
+ * Every setup record's key starts with its season, so reading a season touches only its own rows
+ * and needs no index, and a record can't point into another season. `WITHOUT ROWID` keeps each row
+ * in its key's own order: one row written for one record.
+ */
+const SETUP = `
+CREATE TABLE "season" (
+  "id" TEXT PRIMARY KEY,
+  "name" TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  "startDate" TEXT NOT NULL,
+  "endDate" TEXT NOT NULL CHECK ("endDate" >= "startDate"),
+  "numberedDays" INTEGER NOT NULL CHECK ("numberedDays" IN (0, 1)),
+  "shrinkShortWeek" INTEGER NOT NULL CHECK ("shrinkShortWeek" IN (0, 1)),
+  "revision" TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "campWord" (
+  "term" TEXT PRIMARY KEY,
+  "singular" TEXT NOT NULL,
+  "plural" TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "program" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "days" TEXT NOT NULL CHECK (json_type("days") = 'array'),
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "week" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "startDate" TEXT NOT NULL,
+  "endDate" TEXT NOT NULL CHECK ("endDate" >= "startDate"),
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "division" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "noDivision" INTEGER NOT NULL CHECK ("noDivision" IN (0, 1)),
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "group" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "division" TEXT NOT NULL,
+  "availability" TEXT NOT NULL
+    CHECK ("availability" IN ('AllDay', 'MorningOnly', 'AfternoonOnly')),
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "division") REFERENCES "division"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "timeBlock" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "startTime" TEXT NOT NULL CHECK ("startTime" GLOB '[0-2][0-9]:[0-5][0-9]'),
+  "endTime" TEXT NOT NULL CHECK ("endTime" GLOB '[0-2][0-9]:[0-5][0-9]'),
+  "partOfDay" TEXT NOT NULL CHECK ("partOfDay" IN ('Morning', 'Afternoon')),
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "location" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "groupsThatFit" INTEGER CHECK ("groupsThatFit" >= 1),
+  "area" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "activity" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "location" TEXT,
+  "length" INTEGER CHECK ("length" >= 1),
+  "timesPerWeekMin" INTEGER CHECK ("timesPerWeekMin" >= 0),
+  "timesPerWeekMax" INTEGER CHECK ("timesPerWeekMax" >= 0),
+  "noWeeklyMax" INTEGER NOT NULL CHECK ("noWeeklyMax" IN (0, 1)),
+  "groupsAtOnce" INTEGER CHECK ("groupsAtOnce" >= 1),
+  "noGroupLimit" INTEGER NOT NULL CHECK ("noGroupLimit" IN (0, 1)),
+  "sameDivisionOnly" INTEGER NOT NULL CHECK ("sameDivisionOnly" IN (0, 1)),
+  "priority" TEXT CHECK ("priority" IN ('High', 'Low')),
+  "earlyWeekCount" INTEGER CHECK ("earlyWeekCount" >= 0),
+  "earlyWeekByDay" TEXT,
+  "outdoor" INTEGER NOT NULL CHECK ("outdoor" IN (0, 1)),
+  "rainPlan" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "location") REFERENCES "location",
+  FOREIGN KEY ("season", "rainPlan") REFERENCES "activity"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "eligibility" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "division" TEXT,
+  "group" TEXT,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "activity") REFERENCES "activity" ON DELETE CASCADE,
+  FOREIGN KEY ("season", "division") REFERENCES "division",
+  FOREIGN KEY ("season", "group") REFERENCES "group",
+  CHECK (("division" IS NULL) <> ("group" IS NULL))
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "offTime" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "day" TEXT,
+  "timeBlock" TEXT,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "activity") REFERENCES "activity" ON DELETE CASCADE,
+  FOREIGN KEY ("season", "timeBlock") REFERENCES "timeBlock",
+  CHECK ("day" IS NOT NULL OR "timeBlock" IS NOT NULL)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "staffMember" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "leader" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "staffMember" TEXT NOT NULL,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "activity") REFERENCES "activity" ON DELETE CASCADE,
+  FOREIGN KEY ("season", "staffMember") REFERENCES "staffMember"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "fixedActivity" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "location" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program",
+  FOREIGN KEY ("season", "location") REFERENCES "location"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "recurringActivity" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "location" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program",
+  FOREIGN KEY ("season", "location") REFERENCES "location"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "electiveSet" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "offering" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "electiveSet" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "proposed" INTEGER NOT NULL CHECK ("proposed" IN (0, 1)),
+  "seats" INTEGER CHECK ("seats" >= 0),
+  "noSeatLimit" INTEGER NOT NULL CHECK ("noSeatLimit" IN (0, 1)),
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "electiveSet") REFERENCES "electiveSet",
+  FOREIGN KEY ("season", "activity") REFERENCES "activity"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "weekException" (
+  "season" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT,
+  "location" TEXT,
+  "group" TEXT,
+  "fixedActivity" TEXT,
+  "recurringActivity" TEXT,
+  PRIMARY KEY ("season", "week", "id"),
+  FOREIGN KEY ("season", "week") REFERENCES "week",
+  FOREIGN KEY ("season", "activity") REFERENCES "activity",
+  FOREIGN KEY ("season", "location") REFERENCES "location",
+  FOREIGN KEY ("season", "group") REFERENCES "group",
+  FOREIGN KEY ("season", "fixedActivity") REFERENCES "fixedActivity",
+  FOREIGN KEY ("season", "recurringActivity") REFERENCES "recurringActivity",
+  CHECK (
+    ("activity" IS NOT NULL) + ("location" IS NOT NULL) + ("group" IS NOT NULL)
+    + ("fixedActivity" IS NOT NULL) + ("recurringActivity" IS NOT NULL) = 1
+  )
+) STRICT, WITHOUT ROWID;
+`;
+
+/**
+ * One program's week as built. A day is one row: it is always read and written whole, and a large
+ * camp's week is 840 cells. The time blocks, groups and locks are in columns of their own, which a
+ * build's save never writes.
+ */
+const SCHEDULE = `
+CREATE TABLE "schedule" (
+  "season" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "revision" TEXT NOT NULL,
+  "option" INTEGER CHECK ("option" BETWEEN 1 AND 9999),
+  "notes" TEXT CHECK (json_valid("notes")),
+  "savedBy" TEXT,
+  "savedAt" TEXT,
+  PRIMARY KEY ("season", "program", "week"),
+  FOREIGN KEY ("season", "program") REFERENCES "program",
+  FOREIGN KEY ("season", "week") REFERENCES "week"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "scheduleDay" (
+  "season" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "date" TEXT NOT NULL,
+  "format" INTEGER NOT NULL,
+  "blocks" TEXT NOT NULL CHECK (json_valid("blocks")),
+  "groups" TEXT NOT NULL CHECK (json_valid("groups")),
+  "items" TEXT NOT NULL CHECK (json_valid("items")),
+  "rows" TEXT NOT NULL CHECK (json_valid("rows")),
+  "locks" TEXT NOT NULL CHECK (json_valid("locks")),
+  PRIMARY KEY ("season", "program", "week", "date"),
+  FOREIGN KEY ("season", "program", "week") REFERENCES "schedule" ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+`;
+
+const STEPS: readonly string[] = [SETUP, SCHEDULE];
+
+export const LATEST = STEPS.length;
+
+/** The step the camp's tables are at: 0 for a camp just made. */
+function versionOf(sql: SqlStorage): number {
+  sql.exec(
+    `CREATE TABLE IF NOT EXISTS "migration" (
+      "step" INTEGER PRIMARY KEY, "doneAt" TEXT NOT NULL
+    ) STRICT`
+  );
+  const [row] = sql
+    .exec<{ step: number | null }>(
+      `SELECT max("step") AS "step" FROM "migration"`
+    )
+    .toArray();
+  return row?.step ?? 0;
+}
+
+/**
+ * Brings the camp's tables up to `to`. False, with nothing touched, when a newer Shoresh made them:
+ * an older one put back can't know what it would be spoiling.
+ */
+export function migrate(storage: DurableObjectStorage, to = LATEST): boolean {
+  const { sql } = storage;
+  const from = versionOf(sql);
+  if (from > to) {
+    return false;
+  }
+  STEPS.slice(from, to).forEach((step, i) => {
+    storage.transactionSync(() => {
+      sql.exec(step);
+      sql.exec(
+        `INSERT INTO "migration" ("step", "doneAt") VALUES (?, ?)`,
+        from + i + 1,
+        new Date().toISOString()
+      );
+    });
+  });
+  return true;
+}

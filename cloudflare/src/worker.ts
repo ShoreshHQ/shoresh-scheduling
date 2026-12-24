@@ -1,38 +1,42 @@
 /**
- * The Worker: one call, build a week. `POST /week` (inside its base path) takes the core's own request,
- * `{"call":"generate","camp":{...}}`, and gives back the core's own reply, byte for byte.
+ * The Worker. Inside its base path: `POST /week` takes the core's own request,
+ * `{"call":"generate","camp":{...}}`, and gives back the core's own reply, byte for byte;
+ * `/records/read` and `/records/save` read and save the camp's records (records-door.ts).
  *
- * It keeps no records and has no sign-in yet, so it answers only on the computer it runs on: see
+ * It has no sign-in yet, so it answers only on the computer it runs on: see
  * `RUNS_ON` below and README.md, "It can't go online by accident".
  */
-import engine from "../../core/target/wasm32-unknown-unknown/release/engine.wasm";
 import { insideBase } from "./base-path.ts";
-import { Core, startEngine, type Reply } from "./core.ts";
+import { bytesOf } from "./body.ts";
+import type { Camp } from "./camp.ts";
+import type { Reply } from "./core.ts";
+import { core } from "./engine.ts";
+import { answerRecords } from "./records-door.ts";
+import { refusal } from "./replies.ts";
+import type { Who } from "./who.ts";
+
+export { Camp } from "./camp.ts";
 
 export interface Env {
   /** Set only by local/server.ts, when it starts the Worker on this computer. */
   readonly RUNS_ON?: string;
   /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
   readonly BASE_PATH: string;
+  /** The camp's records (camp.ts). */
+  readonly CAMP: DurableObjectNamespace<Camp>;
 }
 
 /** The biggest request taken: the large synthetic camp's is 17 KB (bench/camps/). */
 const MOST_BYTES = 1024 * 1024;
 
-const core = new Core(() => startEngine(engine));
+/**
+ * Where sign-in hands over the signed-in person. There is no sign-in yet, and this runs on this
+ * computer only, so everyone is this made-up scheduler.
+ */
+const WHO: Who = { email: "scheduler@example.com", role: "scheduler" };
 
-/** The Worker's own no, in the shape the core refuses in (core-shape.md, section 2). */
-function refusal(status: number, says: string, field?: string): Response {
-  return Response.json(
-    {
-      failure: {
-        kind: "refused",
-        problem: field === undefined ? { says } : { field, says }
-      }
-    },
-    { status, headers: { "cache-control": "no-store" } }
-  );
-}
+/** The camp's records: one object for the whole camp, always by this name. */
+const CAMP = "camp";
 
 /** The status a web door gives each kind of reply (core-shape.md, section 2). */
 function statusOf(kind: Reply["kind"]): number {
@@ -44,33 +48,6 @@ function statusOf(kind: Reply["kind"]): number {
     case "changedSince":
       return 409;
   }
-}
-
-/** The request's bytes, or null once they pass the limit (whatever its headers claimed). */
-async function bytesOf(request: Request): Promise<Uint8Array | null> {
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  if (request.body !== null) {
-    // Cloudflare's types leave a body's chunks open; they are always bytes.
-    for await (const part of request.body) {
-      const chunk: unknown = part;
-      if (!(chunk instanceof Uint8Array)) {
-        throw new TypeError("a request's body came as something but bytes");
-      }
-      length += chunk.length;
-      if (length > MOST_BYTES) {
-        return null;
-      }
-      chunks.push(chunk);
-    }
-  }
-  const bytes = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
 }
 
 /** The call a request names; undefined when it can't be read or names none. */
@@ -86,7 +63,7 @@ function callOf(bytes: Uint8Array): unknown {
 }
 
 async function buildWeek(request: Request): Promise<Response> {
-  const bytes = await bytesOf(request);
+  const bytes = await bytesOf(request, MOST_BYTES);
   if (bytes === null) {
     return refusal(413, "requestTooBig");
   }
@@ -107,7 +84,12 @@ async function respond(request: Request, env: Env): Promise<Response> {
   if (env.RUNS_ON !== "this computer") {
     return refusal(503, "notOnlineYet");
   }
-  if (insideBase(env.BASE_PATH, new URL(request.url).pathname) !== "/week") {
+  const address = insideBase(env.BASE_PATH, new URL(request.url).pathname);
+  if (
+    address !== "/week" &&
+    address !== "/records/read" &&
+    address !== "/records/save"
+  ) {
     return refusal(404, "noSuchAddress");
   }
   if (request.method !== "POST") {
@@ -115,7 +97,14 @@ async function respond(request: Request, env: Env): Promise<Response> {
     response.headers.set("allow", "POST");
     return response;
   }
-  return buildWeek(request);
+  return address === "/week"
+    ? buildWeek(request)
+    : answerRecords(
+        address === "/records/read" ? "read" : "save",
+        request,
+        WHO,
+        env.CAMP.getByName(CAMP)
+      );
 }
 
 export default {

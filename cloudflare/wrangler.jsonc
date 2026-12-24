@@ -6,6 +6,11 @@
   "compatibility_date": "2026-12-17",
   // Where on its site it lives: "/", or a path such as "/try" when something else serves the rest.
   "vars": { "BASE_PATH": "/" },
+  // The camp's records (src/camp.ts): one object, with its own SQLite, in the camp's account.
+  "durable_objects": {
+    "bindings": [{ "name": "CAMP", "class_name": "Camp" }]
+  },
+  "exports": { "Camp": { "type": "durable-object", "storage": "sqlite" } },
   // Nothing about its use is sent to Cloudflare (local/server.ts turns the rest off).
   "send_metrics": false,
   // No web address, even if it were uploaded.

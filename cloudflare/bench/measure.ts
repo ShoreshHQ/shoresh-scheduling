@@ -7,9 +7,9 @@
  * `npm run measure` prints it. Fails only when memory passes Cloudflare's limit: that doesn't
  * depend on the machine, as time does.
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { firstRequest, meanCpuMs } from "../local/processes.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { Core, startEngine, type Engine } from "../src/core.ts";
 import { weekCases, weekFiles, workCounts } from "../test/rulebook.ts";
@@ -23,44 +23,6 @@ const WASM = path.resolve(
   import.meta.dirname,
   "../../core/target/wasm32-unknown-unknown/release/engine.wasm"
 );
-
-/** The processor time a program has used, in ms, to the nearest 10 (as the system counts it). */
-function cpuMs(pid: number): number {
-  if (process.platform === "linux") {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
-    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-    return (Number(fields[11]) + Number(fields[12])) * 10;
-  }
-  const time = execFileSync("ps", ["-o", "time=", "-p", String(pid)], {
-    encoding: "utf8"
-  });
-  return time
-    .trim()
-    .split(":")
-    .reduce((total, part) => total * 60 + Number(part) * 1000, 0);
-}
-
-/** Every workerd this server started (wrangler runs one for the Worker and one in front of it). */
-function workerdsOf(server: LocalServer): number[] {
-  const processes = execFileSync("ps", ["-axo", "pid=,ppid=,comm="], {
-    encoding: "utf8"
-  })
-    .trim()
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/))
-    .map(([pid, parent, ...name]) => ({
-      pid: Number(pid),
-      parent: Number(parent),
-      name: name.join(" ")
-    }));
-  const under = (parent: number): typeof processes =>
-    processes
-      .filter((p) => p.parent === parent)
-      .flatMap((p) => [p, ...under(p.pid)]);
-  return under(server.pid)
-    .filter(({ name }) => name.endsWith("workerd"))
-    .map(({ pid }) => pid);
-}
 
 /** The Worker's own JavaScript memory now, in bytes, from workerd's inspector. */
 async function jsBytes(server: LocalServer): Promise<number> {
@@ -121,39 +83,6 @@ async function build(server: LocalServer, ask: string): Promise<void> {
   }
 }
 
-/** The first build, its processor time, and the workerd that did it: the Worker's own. */
-async function firstBuild(
-  server: LocalServer,
-  ask: string
-): Promise<{ pid: number; first: number }> {
-  const before = workerdsOf(server).map((pid) => ({ pid, ms: cpuMs(pid) }));
-  await build(server, ask);
-  const [most] = before
-    .map(({ pid, ms }) => ({ pid, first: cpuMs(pid) - ms }))
-    .sort((a, b) => b.first - a.first);
-  if (most === undefined) {
-    throw new Error("no workerd found");
-  }
-  return most;
-}
-
-/** A request's processor time: the mean over enough of them to outweigh the 10 ms steps. */
-async function meanCpuMs(
-  pid: number,
-  send: () => Promise<void>
-): Promise<number> {
-  const from = cpuMs(pid);
-  let used = 0;
-  let sent = 0;
-  while (used < 200 && sent < 100) {
-    for (let i = 0; i < 5; i++, sent++) {
-      await send();
-    }
-    used = cpuMs(pid) - from;
-  }
-  return used / sent;
-}
-
 /** How many cells a request's week has: groups times time blocks, over its days. */
 function cellsOf(ask: string): number {
   const { camp } = JSON.parse(ask) as {
@@ -185,7 +114,7 @@ for (const size of SIZES) {
   const ask = benchAsk(size);
   const server = await startLocal({ minutes: 10 });
   try {
-    const { pid, first } = await firstBuild(server, ask);
+    const { pid, first } = await firstRequest(server, () => build(server, ask));
     const after = await meanCpuMs(pid, () => build(server, ask));
     const core = coreBytes(module, ask) / MB;
     const all = core + (await jsBytes(server)) / MB;
@@ -200,7 +129,9 @@ for (const size of SIZES) {
 
 const server = await startLocal({ minutes: 20 });
 try {
-  const { pid } = await firstBuild(server, benchAsk("medium"));
+  const { pid } = await firstRequest(server, () =>
+    build(server, benchAsk("medium"))
+  );
   const nothing = await meanCpuMs(pid, async () => {
     await (await fetch(`${server.url}/`)).arrayBuffer();
   });

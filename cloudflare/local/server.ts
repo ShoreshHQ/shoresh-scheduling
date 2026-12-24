@@ -46,6 +46,11 @@ export interface Options {
   readonly saysWhereItRuns?: boolean;
   /** Where on its site it lives; wrangler.jsonc's own when left out. */
   readonly basePath?: string;
+  /**
+   * The folder its records are kept in, to start it again on them. Left out, `npm run dev`'s own
+   * (.wrangler/state); a test gives a new one.
+   */
+  readonly recordsIn?: string;
 }
 
 function freePort(): Promise<number> {
@@ -74,17 +79,22 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     options.basePath === undefined
       ? []
       : ["--var", `BASE_PATH:${options.basePath}`];
+  const records =
+    options.recordsIn === undefined ? [] : ["--persist-to", options.recordsIn];
   const child = spawn(
     process.execPath,
     [
       WRANGLER,
       "dev",
+      // The Worker with a door to its tables, for the made-up camp and the tests.
+      "local/worker.ts",
       "--local",
       ...["--ip", "127.0.0.1", "--port", String(port)],
       ...["--inspector-port", String(inspectorPort)],
       "--show-interactive-dev-session=false",
       ...says,
-      ...base
+      ...base,
+      ...records
     ],
     { cwd: FOLDER, env: QUIET_ENV, stdio: ["ignore", "pipe", "pipe"] }
   );
