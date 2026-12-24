@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/week_options.rs b/core/engine/src/week_options.rs
+index 5ba92be5..f53c2f7b 100644
+--- a/core/engine/src/week_options.rs
++++ b/core/engine/src/week_options.rs
+@@ -357,7 +357,7 @@ pub fn allowed(st: &mut WeekState, a: Act, g: Group, p: Period) -> Option<bool>
+ 
+ /// Whether the group holds anything at a time overlapping this cell.
+ pub fn busy_at(st: &WeekState, g: Group, p: Period) -> bool {
+-    st.board.peers(p).iter().any(|&q| {
++    st.board.peers(p).iter().anyy(|&q| {
+         let k = st.board.cell(g, q);
+         st.assigned.has(k) || st.kept_keys.has(k)
+     })

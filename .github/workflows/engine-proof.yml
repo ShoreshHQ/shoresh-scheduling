@@ -9,6 +9,8 @@ name: Engine proof
 #   2. Deliberate mistakes: each patch in a folder of the chosen branch is applied to a clean copy,
 #      the chosen tests run, and the table says caught, survived, or not tried.
 on:
+  push:
+    branches: [ci/proof-on-ci]
   workflow_dispatch:
     inputs:
       ref:
@@ -74,14 +76,14 @@ jobs:
       - name: Shards that tile the asked seeds exactly once
         id: plan
         env:
-          DIFF_SEEDS: ${{ inputs.diff_seeds }}
-          DIFF_FROM: ${{ inputs.diff_from }}
-          DIFF_FULL: ${{ inputs.diff_full }}
-          DIFF_SHARDS: ${{ inputs.diff_shards }}
-          TANGLED_SEEDS: ${{ inputs.tangled_seeds }}
-          TANGLED_FROM: ${{ inputs.tangled_from }}
-          TANGLED_SHARDS: ${{ inputs.tangled_shards }}
-          DEBUG_SEEDS: ${{ inputs.debug_seeds }}
+          DIFF_SEEDS: ${{ inputs.diff_seeds || '40' }}
+          DIFF_FROM: ${{ inputs.diff_from || '100' }}
+          DIFF_FULL: ${{ inputs.diff_full || '0' }}
+          DIFF_SHARDS: ${{ inputs.diff_shards || '3' }}
+          TANGLED_SEEDS: ${{ inputs.tangled_seeds || '20' }}
+          TANGLED_FROM: ${{ inputs.tangled_from || '1' }}
+          TANGLED_SHARDS: ${{ inputs.tangled_shards || '2' }}
+          DEBUG_SEEDS: ${{ inputs.debug_seeds || '5' }}
         run: bash scripts/engine-proof.sh plan
 
   compare:
@@ -120,7 +122,7 @@ jobs:
       - name: The comparison
         env:
           PROOF_CODE: ${{ github.workspace }}/code
-          DIFF_FULL: ${{ inputs.diff_full }}
+          DIFF_FULL: ${{ inputs.diff_full || '0' }}
           SHARD_ID: ${{ matrix.id }}
           SHARD_KIND: ${{ matrix.kind }}
           SHARD_PROFILE: ${{ matrix.profile }}
@@ -137,7 +139,7 @@ jobs:
   mistakes:
     name: Deliberate mistakes
     needs: plan
-    if: ${{ inputs.patch_dir != '' }}
+    if: ${{ inputs.patch_dir != '' || github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -166,9 +168,9 @@ jobs:
       - name: Each patch on a clean copy, then the chosen tests
         env:
           PROOF_CODE: ${{ github.workspace }}/code
-          PATCH_DIR: ${{ inputs.patch_dir }}
-          TEST_FILTER: ${{ inputs.test_filter }}
-          MUTANT_SEEDS: ${{ inputs.mutant_seeds }}
+          PATCH_DIR: ${{ inputs.patch_dir || 'core/proof-test-patches' }}
+          TEST_FILTER: ${{ inputs.test_filter || 'week_differential' }}
+          MUTANT_SEEDS: ${{ inputs.mutant_seeds || '20' }}
         run: bash scripts/engine-proof.sh mutants "$PATCH_DIR" "$TEST_FILTER"
 
   report:
