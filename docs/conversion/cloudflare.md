@@ -24,7 +24,7 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   | --------------- | ------ | -------------------------------------------------------------------- |
   | `unknownCall`   | 400    | The request names a call other than `generate`                       |
   | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address but the five it has, inside the base path                |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
   | `wrongMethod`   | 405    | Another method than the address takes                                |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
 
