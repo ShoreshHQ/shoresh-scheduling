@@ -42,7 +42,7 @@ mod error_order;
 #[cfg(test)]
 mod reference;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value};
 
 use crate::failure::Failure;
 use crate::js::compare_text;
@@ -70,8 +70,13 @@ pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
     }
     // Answered by time id, then camper id; what was dropped stays in the order it was.
     solved.sort_by(|a, b| compare_text(a.0, b.0));
-    let seats: Vec<Value> = solved.into_iter().flat_map(|(_, seats)| seats).collect();
-    Ok(json!({ "ok": true, "seats": seats, "dropped": dropped }))
+    let seats = solved.into_iter().flat_map(|(_, seats)| seats).collect();
+    // Put in by hand: `json!` would copy every seat.
+    let mut answer = Map::new();
+    answer.insert("ok".into(), Value::Bool(true));
+    answer.insert("seats".into(), Value::Array(seats));
+    answer.insert("dropped".into(), Value::Array(dropped));
+    Ok(Value::Object(answer))
 }
 
 #[cfg(test)]

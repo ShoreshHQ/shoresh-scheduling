@@ -205,16 +205,17 @@ impl Seating<'_> {
         None
     }
 
-    /// Makes a path's moves.
+    /// Makes a path's moves. Only the column it ends in loses a seat: each one on the way was
+    /// full, and is again once the next row steps into it.
     fn take(&mut self, path: &Path) {
         for &(row, col) in &path.moves {
-            let left = self.seat.get_mut(row).and_then(|seat| seat.replace(col));
-            if let Some(room) = left.and_then(|c| self.room.get_mut(c)) {
-                *room = room.saturating_add(1);
+            if let Some(seat) = self.seat.get_mut(row) {
+                *seat = Some(col);
             }
-            if let Some(room) = self.room.get_mut(col) {
-                *room = room.saturating_sub(1);
-            }
+        }
+        let end = path.moves.first().map(|(_, col)| *col);
+        if let Some(room) = end.and_then(|col| self.room.get_mut(col)) {
+            *room = room.saturating_sub(1);
         }
     }
 }
