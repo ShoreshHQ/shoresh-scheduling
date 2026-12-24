@@ -42,3 +42,50 @@ fn area_at(st: &WeekState, g: Group, p: Period) -> Option<&str> {
 fn named(area: Option<&String>) -> Option<&str> {
     area.map(String::as_str).filter(|x| !x.is_empty())
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::tests::{built, camp, three};
+    use super::*;
+
+    /// GEN-4.6: changes of area are counted between the nearest placements with one; what has no
+    /// area, or a blank one, is walked past.
+    #[test]
+    fn gen_4_6_walks_between_the_nearest_areas() {
+        let mut c = camp(&three(), "1,,2");
+        c["mode"] = json!("fillOpen");
+        let at = |id: &str| json!({ "id": id, "name": id, "location": id, "noGroupLimit": true });
+        c["activities"] = json!([at("lake"), at("field"), at("hut"), at("nowhere")]);
+        c["recurringActivities"] = json!([{ "id": "lunch", "name": "Lunch", "location": "field" }]);
+        c["locations"] = json!([
+            { "id": "lake", "area": "North" }, { "id": "field", "area": "South" },
+            { "id": "hut", "area": "East" }, { "id": "nowhere", "area": "" }
+        ]);
+        c["days"][0]["items"] = json!([
+            { "kind": "A", "id": "lake", "name": "Lake" },
+            { "kind": "R", "id": "lunch", "name": "Lunch" },
+            { "kind": "A", "id": "nowhere", "name": "Nowhere" }
+        ]);
+        let mut walks = |rows: &str, act: &str, block: &str| {
+            c["days"][0]["rows"] = json!([rows]);
+            let st = built(&c);
+            walks_added(
+                &st,
+                st.act_id(act),
+                st.group_id("g1"),
+                st.period_id(0, block),
+            )
+        };
+        // Between north and south already one walk: either adds none, a third area one more.
+        assert_eq!(walks("1,,2", "lake", "b1"), 0);
+        assert_eq!(walks("1,,2", "field", "b1"), 0);
+        assert_eq!(walks("1,,2", "hut", "b1"), 1);
+        assert_eq!(walks("1,,1", "field", "b1"), 2);
+        assert_eq!(walks("1,3,", "field", "b2"), 1);
+        assert_eq!(walks(",3,2", "lake", "b0"), 1);
+        assert_eq!(walks("1,,2", "nowhere", "b1"), 0);
+        assert_eq!(walks(",,", "lake", "b1"), 0);
+    }
+}

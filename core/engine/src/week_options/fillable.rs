@@ -166,7 +166,18 @@ fn room_by_run(board: &Board, eligible: &[Act], longest: usize) -> Vec<Room> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::super::tests::{blocks, built, camp};
+
+    /// The blocks to fill of a day of these, by id.
+    fn filled(of: &[(&str, &str, &str)], hike_is_for: &str) -> Vec<String> {
+        let mut c = camp(&blocks(of), &",".repeat(of.len() - 1));
+        c["eligibilities"] = json!([{ "id": "e", "activity": "hike", "group": hike_is_for }]);
+        let st = built(&c);
+        let cells = st.open_slots.iter();
+        cells.map(|s| st.board.block(s.period).to_owned()).collect()
+    }
 
     /// GEN-3.10: of overlapping blocks, the cells to fill are the choice holding the most activity
     /// time: two short blocks beat the one long block they overlap.
@@ -180,5 +191,42 @@ mod tests {
         let st = built(&camp(&blocks, ",,"));
         assert_eq!(st.texts_of(&st.open_slots), ["g1|0|s1", "g1|0|s2"]);
         assert!(st.busy_then.has(st.cell_id("g1", 0, "long")));
+    }
+
+    /// GEN-3.10: of choices holding as much, the one with room for the group's own multi-block
+    /// activity; for a group that has none, the one that ends earliest.
+    #[test]
+    fn gen_3_10_then_multi_block_room_then_the_earliest_ends() {
+        let day = [
+            ("a", "10:00", "11:00"),
+            ("beside", "11:30", "12:30"),
+            ("sooner", "11:15", "12:15"),
+        ];
+        assert_eq!(filled(&day, "g1"), ["a", "beside"]);
+        assert_eq!(filled(&day, "another"), ["a", "sooner"]);
+    }
+
+    /// GEN-3.10: up to 12 overlapping cells every choice is weighed; past that, earliest end first,
+    /// which leaves no room for two blocks in a row here.
+    #[test]
+    fn gen_3_10_past_12_overlapping_cells_earliest_end_first() {
+        let hours: Vec<[String; 3]> = (8..14)
+            .map(|h| ["00", "40", "50"].map(|m| format!("{h:02}:{m}")))
+            .collect();
+        let ids: Vec<[String; 2]> = (0..6)
+            .map(|i| [format!("late{i}"), format!("early{i}")])
+            .collect();
+        let mut day: Vec<(&str, &str, &str)> = Vec::new();
+        for ([start, early, late], [late_id, early_id]) in hours.iter().zip(&ids) {
+            day.push((late_id, start, late));
+            day.push((early_id, start, early));
+        }
+        let twelve = filled(&day, "g1");
+        assert_eq!(twelve.len(), 6);
+        assert!(twelve.iter().any(|id| id.starts_with("late")));
+        day.insert(0, ("latest", "08:00", "08:55"));
+        let thirteen = filled(&day, "g1");
+        let early: Vec<&String> = ids.iter().map(|[_, early]| early).collect();
+        assert_eq!(thirteen.iter().collect::<Vec<_>>(), early);
     }
 }

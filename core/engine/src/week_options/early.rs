@@ -59,3 +59,45 @@ pub fn early_score(st: &WeekState, a: Act, g: Group, d: Day) -> i8 {
         _ => 0,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::tests::{built, camp, three};
+    use super::*;
+    use crate::week_state::Id;
+
+    /// GEN-3.12, 3.13: the first days the group is in count; a session on one meets the goal, one
+    /// later doesn't.
+    #[test]
+    fn gen_3_12_and_3_13_the_groups_first_days_count() {
+        let mut c = camp(&three(), ",,");
+        c["activities"][1]["earlyWeekCount"] = json!(1);
+        c["activities"][1]["earlyWeekByDay"] = json!("Tuesday");
+        let day = c["days"][0].clone();
+        let days = (6..11).map(|n| {
+            let mut day = day.clone();
+            day["dateValue"] = json!(format!("2026-07-{n:02}"));
+            if n == 7 {
+                day["groups"] = json!([]);
+                day["rows"] = json!([]);
+            }
+            day
+        });
+        c["days"] = days.collect();
+        let mut st = built(&c);
+        read_early_goals(&mut st);
+        let (swim, hike, g) = (st.act_id("swim"), st.act_id("hike"), st.group_id("g1"));
+        let [mon, tue, wed, thu] = [0, 1, 2, 3].map(Day::new);
+        assert_eq!(early_sessions(&st, swim, g), Some((0, &[mon, wed][..])));
+        assert_eq!(early_sessions(&st, hike, g), None);
+        let scores = |st: &WeekState| [mon, tue, wed, thu].map(|d| early_score(st, swim, g, d));
+        assert_eq!(scores(&st), [-1, 1, -1, 1]);
+        assert_eq!(early_score(&st, hike, g, mon), 0);
+        st.place(swim, g, st.period_id(3, "b0"));
+        assert_eq!(scores(&st), [-1, 1, -1, 1]);
+        st.place(swim, g, st.period_id(2, "b0"));
+        assert_eq!(scores(&st), [0; 4]);
+    }
+}

@@ -100,7 +100,10 @@ fn check(st: &mut WeekState, a: Act, g: Group, p: Period, max: Max) -> Result<bo
 /// then, and in each block of its length after it. A block the day doesn't have is never left out.
 pub fn runs_here(st: &WeekState, a: Act, p: Period) -> bool {
     let board = &st.board;
-    board.index_of(p).is_none() || !board.covers(a, p).any(|q| board.off_at(a, q))
+    // Most activities run whenever, and this is asked at every check.
+    board.act(a).off.is_empty()
+        || board.index_of(p).is_none()
+        || !board.covers(a, p).any(|q| board.off_at(a, q))
 }
 
 /// GEN-3.4, 3.5, 3.7: whether `a`'s place takes one more group, of this division, then.
