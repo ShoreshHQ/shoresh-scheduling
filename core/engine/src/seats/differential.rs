@@ -233,6 +233,10 @@ pub(super) fn request(seed: u32) -> Value {
             let mut row = json!({ "linkedChoiceId": id, "timeId": t, "activityId": a });
             if o.is_string() && r.chance(0.9) {
                 row["offeringId"] = o;
+                // An offering named by its id, its activity another: a period with no seats.
+                if r.chance(0.1) {
+                    row["activityId"] = json!(r.of(&ACTIVITIES));
+                }
             }
             linked_times.push(row);
         }
@@ -394,7 +398,7 @@ fn break_a_field(r: &mut Draw, input: &mut Value) {
 // ---- what a camp reached ----
 
 /// Every rule a run of the test must reach, read from the request and the old code's answer.
-const RULES: [&str; 42] = [
+const RULES: [&str; 43] = [
     "seat asked for",
     "NOT_REQUESTED",
     "NOT_TOP_CHOICE",
@@ -419,6 +423,7 @@ const RULES: [&str; 42] = [
     "linked choices sharing a name",
     "linked choices sharing an id",
     "linked choice short of a period",
+    "linked choice's period with no seats of its own",
     "linked choice wanted, camper away",
     "linked choice wanted, camper locked",
     "two pairs of ids joined alike",
@@ -662,6 +667,15 @@ fn reached(input: &Value, reply: &str) -> BTreeSet<String> {
     let mut slots: Vec<(&str, &str, &str)> = Vec::new();
     for (id, ms) in &sets {
         hit(
+            "linked choice's period with no seats of its own",
+            ms.iter().any(|m| {
+                let mut there = offerings.iter().filter(|o| o["timeId"] == m["timeId"]);
+                m["offeringId"].is_string()
+                    && there.clone().any(|o| o["offeringId"] == m["offeringId"])
+                    && there.all(|o| o["activityId"] != m["activityId"])
+            }),
+        );
+        hit(
             "linked choice short of a period",
             ms.iter().any(|m| has(m)) && ms.iter().any(|m| !has(m)),
         );
@@ -874,4 +888,92 @@ fn random_tables_match_as_before() {
         );
     }
     println!("{moved} tables seat a row past its cheapest column, {left_out} leave one out");
+}
+
+// ---- invariants that don't lean on the old code ----
+
+fn answer(input: &Value) -> Option<Value> {
+    let reply: Value = serde_json::from_str(&new(input)).unwrap();
+    reply.get("answer").cloned()
+}
+
+/// ELECT-5.1: the same choices give the same seats, whatever order they arrive in.
+#[test]
+fn rows_in_another_order_give_the_same_seats() {
+    for seed in 1..3000 {
+        let input = request(seed);
+        let Some(want) = answer(&input) else {
+            continue;
+        };
+        let mut turned = input.clone();
+        for list in ["campers", "times", "choices", "locks", "linkedChoiceTimes"] {
+            if let Some(rows) = turned[list].as_array_mut() {
+                rows.reverse();
+            }
+        }
+        assert_eq!(answer(&turned), Some(want), "seed {seed}: {input}");
+    }
+}
+
+#[test]
+fn seats_keep_the_rules() {
+    let mut checked = 0;
+    for seed in 1..6000 {
+        let input = request(seed);
+        let Some(answer) = answer(&input) else {
+            continue;
+        };
+        let seats = rows(&answer, "seats");
+        let locked = |x: &Value| x.get("locked").is_some();
+        let place = |x: &Value| (s(x, "timeId").to_owned(), s(x, "activityId").to_owned());
+        // ELECT-5.2: every lock at a time in the run comes back as it was.
+        let run: HashSet<&str> = rows(&input, "times").iter().map(|t| s(t, "id")).collect();
+        let locks = rows(&input, "locks");
+        let given = locks.iter().filter(|l| run.contains(s(l, "timeId")));
+        assert_eq!(
+            given.count(),
+            seats.iter().filter(|x| locked(x)).count(),
+            "{seed}"
+        );
+        // ELECT-4.6: no one is seated at a time they are away, a lock aside.
+        if let Some(attendance) = input["attendance"].as_object() {
+            for x in seats.iter().filter(|x| !locked(x)) {
+                let here = attendance.get(s(x, "camperId")).and_then(Value::as_array);
+                assert!(here.is_some_and(|h| h.contains(&x["timeId"])), "{seed}");
+            }
+        }
+        // ELECT-4.2: a linked choice's campers all have as many of its periods.
+        let mut periods: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
+        for x in seats.iter().filter(|x| x.get("linkedChoiceId").is_some()) {
+            let campers = periods.entry(s(x, "linkedChoiceId")).or_default();
+            *campers.entry(s(x, "camperId")).or_default() += 1;
+        }
+        for campers in periods.values() {
+            assert_eq!(campers.values().collect::<BTreeSet<_>>().len(), 1, "{seed}");
+        }
+        // ELECT-4.4: past its locks, an offering never goes over its seats. An offering or a
+        // linked choice's period listed twice is left aside: each copy has seats of its own.
+        let offered = rows(&input, "offerings");
+        let linked = rows(&input, "linkedChoiceTimes");
+        let twice = repeats(offered.iter().map(place))
+            || repeats(linked.iter().map(|m| (place(m), s(m, "linkedChoiceId"))));
+        if twice {
+            continue;
+        }
+        for o in offered {
+            let Some(limit) = o["seats"].as_f64().filter(|l| *l != 0.0) else {
+                continue;
+            };
+            let there = seats.iter().filter(|x| place(x) == place(o));
+            let (locks, placed): (Vec<_>, Vec<_>) = there.partition(|x| locked(x));
+            if !crate::js::truthy(o.get("noLimit")) && !placed.is_empty() {
+                assert!(
+                    (locks.len() + placed.len()) as f64 <= limit.ceil(),
+                    "{seed}"
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 500, "{checked}");
 }
