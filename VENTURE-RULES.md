@@ -44,6 +44,22 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
   helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
   goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+- **Every brief names the skills for its work, and the helper loads them before starting** (Greg,
+  2026-12-24: installed since 2026-12-13, but the conversion's helpers weren't loading them). At most
+  three each; the report says which were loaded and what each changed, and the coordinator checks.
+
+  | Work | Skills |
+  |---|---|
+  | Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
+  | A new module, or its doorway | `codebase-design`, `clean-architecture` |
+  | New behaviour | `tdd` |
+  | Records, saving, syncing | `ddia-systems`, `release-it` |
+  | Sign-in, permissions, anything online | `security-review`, `release-it` |
+  | A bug, or something slow | `diagnosing-bugs` |
+  | Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
+  | Salesforce | the matching skill in `.claude/skills/` |
+
+  When two disagree, the simpler result wins; none of them widens a change beyond its task.
 - Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
   its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
