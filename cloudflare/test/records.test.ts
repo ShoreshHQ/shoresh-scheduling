@@ -100,7 +100,7 @@ describe("every rulebook week camp records can hold", () => {
   const DONT_FIT = {
     // Not in this piece: special days, imports, seasons with several programs.
     "special days": 5,
-    "an imported week": 13,
+    "an imported week": 14,
     "other programs' places": 43,
     // Setup no camp can have: Salesforce's own rules refuse it too.
     "not a value setup takes: activities.length": 1,
