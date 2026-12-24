@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 /**
  * Machine-made mistakes in the TypeScript that runs on Cloudflare (skills/engine-proof/SKILL.md).
- * Each one is a real edit to one changed line; then the types and the Cloudflare tests run, and
- * the edit is taken back. A mistake nothing notices SURVIVED: a gap in the tests, or harmless.
+ * Each one is a real edit to one changed line; then the Cloudflare tests run, and the edit is taken
+ * back. The verdicts:
+ *   CAUGHT          a test file failed, and passes again without the mistake
+ *   SURVIVED        every test passed: a gap in the tests, or a harmless mistake
+ *   TYPES ONLY      every test passed, but the types don't allow it: no test covers the line
+ *   TIMED OUT       a test file didn't finish; nobody knows whether it would have failed
+ *   NO VERDICT      the test that failed also fails without the mistake
+ * Only CAUGHT counts as caught.
  *
  * Edits the files in <root>, so run it only on a throwaway checkout (.github/workflows/machine-mistakes.yml).
  * Not a mutation tool from npm: those switch a mistake on through an environment variable, which
@@ -11,11 +17,12 @@
  * Usage: node scripts/machine-mistakes.mjs <root> <base> <shard> <shards> <most per shard>
  *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root>/cloudflare and the built core.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -63,9 +70,18 @@ export function mistakesIn(ts, text, lines) {
     true
   );
   const found = [];
-  const add = (node, to, start = node.getStart(source), end = node.end) => {
-    const line = source.getLineAndCharacterOfPosition(start).line + 1;
-    if (!lines.has(line)) return;
+  const lineOf = (at) => source.getLineAndCharacterOfPosition(at).line + 1;
+  const parses = (code) =>
+    ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest).parseDiagnostics
+      .length === 0;
+  const add = (node, to) => {
+    const start = node.getStart(source);
+    const end = node.end;
+    // Any changed line of it counts: a call may start above the argument that changed.
+    let line = lineOf(start);
+    while (line <= lineOf(end) && !lines.has(line)) line += 1;
+    if (line > lineOf(end)) return;
+    if (!parses(text.slice(0, start) + to + text.slice(end))) return;
     const from = text.slice(start, end).replace(/\s+/g, " ");
     const said = from.length > 70 ? `${from.slice(0, 70)}...` : from;
     found.push({
@@ -73,7 +89,7 @@ export function mistakesIn(ts, text, lines) {
       end,
       to,
       line,
-      what: `${said}  ->  ${to || "(gone)"}`
+      what: `${said}  ->  ${to === ";" ? "(gone)" : to}`
     });
   };
   const visit = (node) => {
@@ -94,7 +110,7 @@ export function mistakesIn(ts, text, lines) {
     } else if (ts.isNumericLiteral(node)) {
       add(node, `(${node.getText(source)} + 1)`);
     } else if (ts.isExpressionStatement(node)) {
-      add(node, "");
+      add(node, ";");
     } else if (ts.isIfStatement(node)) {
       const asked = node.expression;
       add(asked, "false");
@@ -109,96 +125,175 @@ export function mistakesIn(ts, text, lines) {
   return found;
 }
 
-/** `most` of them for each of `shards` jobs, spread evenly; the same every time. */
-export function share(all, shard, shards, most) {
-  const wanted = Math.min(all.length, shards * most);
-  const tried = Array.from(
-    { length: wanted },
-    (_, i) => all[Math.floor((i * all.length) / wanted)]
-  );
-  return tried.filter((_, i) => i % shards === shard);
+/**
+ * One job's mistakes, every <shards>th of them, in an order whose first few are already spread
+ * over the whole change; the same every time.
+ */
+export function share(all, shard, shards) {
+  const spread = (i) => (i * 0.6180339887498949) % 1;
+  return all
+    .filter((_, i) => i % shards === shard)
+    .map((mistake, i) => [spread(i), mistake])
+    .sort(([a], [b]) => a - b)
+    .map(([, mistake]) => mistake);
 }
 
-function main([root, base, shard, shards, most]) {
-  const cloudflare = path.resolve(root, "cloudflare");
-  const ts = createRequire(path.join(cloudflare, "package.json"))("typescript");
-  const git = (...args) => {
-    const did = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-    if (did.status !== 0) throw new Error(did.stderr);
-    return did.stdout;
-  };
-  const diff = git(
-    ...["diff", "--unified=0", "--no-renames", "--diff-filter=d"],
-    ...[`${base}...HEAD`, "--", "cloudflare/src", "screens"]
+/** Runs a command, then stops anything it left running. "passed", "failed" or "timed out". */
+function run(command, args, cwd, limit) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      detached: true, // a group of its own, so the Workers it starts stop with it
+      stdio: "ignore"
+    });
+    const stopAll = () => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // Nothing left running.
+      }
+    };
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      stopAll();
+    }, limit);
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      stopAll();
+      resolve(late ? "timed out" : code === 0 ? "passed" : "failed");
+    });
+  });
+}
+
+function changedMistakes(root, base) {
+  const ts = createRequire(path.resolve(root, "cloudflare/package.json"))(
+    "typescript"
   );
-  const all = [...changedLines(diff)]
+  const diff = spawnSync(
+    "git",
+    [
+      ...["diff", "--unified=0", "--no-renames", "--diff-filter=d"],
+      ...[`${base}...HEAD`, "--", "cloudflare/src", "screens"]
+    ],
+    { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }
+  );
+  if (diff.status !== 0) throw new Error(diff.stderr);
+  return [...changedLines(diff.stdout)]
     .filter(([file]) => /\.ts$/.test(file) && !/\.d\.ts$|\/test\//.test(file))
     .flatMap(([file, lines]) =>
       mistakesIn(ts, readFileSync(path.join(root, file), "utf8"), lines).map(
         (mistake) => ({ file, ...mistake })
       )
     );
+}
+
+async function main([root, base, ...numbers]) {
+  const [shard, shards, most] = numbers.map(Number);
+  if (
+    base.startsWith("-") ||
+    numbers.length !== 3 ||
+    !numbers.every((n) => /^\d+$/.test(n)) ||
+    (shards > 0 && (most < 1 || shard >= shards))
+  ) {
+    throw new Error("Usage: <root> <base> <shard> <shards> <most, 1 or more>");
+  }
+  const all = changedMistakes(root, base);
+  if (shards === 0) {
+    for (const m of all) console.log(`${m.file}:${m.line}  ${m.what}`);
+    console.log(`${all.length} mistakes`);
+    return;
+  }
   const say = (text) => {
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
     }
   };
-  if (Number(shards) === 0) {
-    for (const m of all) console.log(`${m.file}:${m.line}  ${m.what}`);
-    console.log(`${all.length} mistakes`);
+  if (all.length === 0) {
+    say("No TypeScript that runs has changed, so there is no mistake to try.");
     return;
   }
-  const mine = share(all, Number(shard), Number(shards), Number(most));
-  const run = (...args) =>
-    spawnSync(args[0], args.slice(1), {
-      cwd: cloudflare,
-      encoding: "utf8",
-      timeout: 15 * 60_000,
-      killSignal: "SIGKILL"
-    });
+
+  const cloudflare = path.resolve(root, "cloudflare");
+  const limit = Number(process.env.MISTAKES_TEST_LIMIT_MS ?? 6 * 60_000);
+  // strict.test.ts proves the lint rules on code of its own, never the Worker.
   const tests = readdirSync(path.join(cloudflare, "test"))
-    .filter((file) => file.endsWith(".test.ts"))
+    .filter((file) => file.endsWith(".test.ts") && file !== "strict.test.ts")
     .sort()
     .map((file) => `test/${file}`);
-  /** What notices the files as they are now: the types, a test file, or nothing. */
-  const noticedBy = () => {
-    if (run("npm", "run", "types").status !== 0) return "the types";
-    return tests.find(
-      (file) => run("node", "--test", "--test-concurrency=1", file).status !== 0
-    );
+  const ask = (file) => {
+    // The local Worker's records: what one mistake wrote must not fail the next one's tests.
+    rmSync(path.join(cloudflare, ".wrangler/state"), {
+      recursive: true,
+      force: true
+    });
+    const args = ["--test", "--test-concurrency=1", file];
+    return run("node", args, cloudflare, limit);
   };
-  if (all.length === 0) {
-    say(
-      "No TypeScript line that runs has changed, so there is no mistake to try."
-    );
-    return;
+  const typesAllow = async () => {
+    for (const name of readdirSync(cloudflare)) {
+      if (!/^tsconfig(?!\.base).*\.json$/.test(name)) continue;
+      const args = ["node_modules/typescript/bin/tsc", "--noEmit", "-p", name];
+      if ((await run("node", args, cloudflare, limit)) !== "passed") {
+        return false;
+      }
+    }
+    return true;
+  };
+  for (const file of tests) {
+    const now = await ask(file);
+    if (now !== "passed") {
+      throw new Error(`${file} ${now} with no mistake in it: nothing to learn`);
+    }
   }
-  const before = noticedBy();
-  if (before) {
-    throw new Error(`${before} fails with no mistake in it: nothing to learn`);
-  }
-  say(`${mine.length} tried here, of ${all.length} mistakes possible.\n`);
-  say("| Verdict | Where | Mistake |\n| --- | --- | --- |");
-  let survived = 0;
-  for (const { file, line, start, end, to, what } of mine) {
-    const where = path.join(root, file);
+  if (!(await typesAllow())) throw new Error("the types fail with no mistake");
+
+  /** The verdict, given how to put the file back; it is always put back. */
+  const judge = async (restore) => {
+    for (const file of tests) {
+      const now = await ask(file);
+      if (now === "passed") continue;
+      restore();
+      if (now === "timed out") return ["TIMED OUT", file];
+      return (await ask(file)) === "passed"
+        ? ["CAUGHT", file]
+        : ["NO VERDICT", file];
+    }
+    return [(await typesAllow()) ? "SURVIVED" : "TYPES ONLY", ""];
+  };
+  say(`${all.length} mistakes possible in the whole change.\n`);
+  say("| Verdict | Test | Where | Mistake |\n| --- | --- | --- | --- |");
+  const counts = {};
+  for (const mistake of share(all, shard, shards).slice(0, most)) {
+    const where = path.join(root, mistake.file);
     const text = readFileSync(where, "utf8");
-    writeFileSync(where, text.slice(0, start) + to + text.slice(end));
-    const by = noticedBy();
-    writeFileSync(where, text);
-    if (!by) survived += 1;
-    const verdict = by ? `CAUGHT by ${by}` : "**SURVIVED**";
+    const restore = () => writeFileSync(where, text);
+    let verdict;
+    let by;
+    try {
+      writeFileSync(
+        where,
+        text.slice(0, mistake.start) + mistake.to + text.slice(mistake.end)
+      );
+      [verdict, by] = await judge(restore);
+    } finally {
+      restore();
+    }
+    counts[verdict] = (counts[verdict] ?? 0) + 1;
+    const what = mistake.what.replaceAll("|", "\\|");
     say(
-      `| ${verdict} | ${file}:${line} | \`${what.replaceAll("|", "\\|")}\` |`
+      `| ${verdict} | ${by} | ${mistake.file}:${mistake.line} | \`${what}\` |`
     );
   }
-  say(`\n${survived} of ${mine.length} survived.`);
+  const said = Object.entries(counts).map(([name, n]) => `${name} ${n}`);
+  say(`\nTried here: ${said.join(", ")}.`);
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 }

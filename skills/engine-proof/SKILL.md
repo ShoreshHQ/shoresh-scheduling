@@ -45,6 +45,7 @@ first job, and every job checks out exactly that commit; every summary prints it
 
      A range that strays outside its kind is refused. `0` skips a kind. The summary says how many of
      each kind ran.
+
    - `debug_seeds`: the first seeds of each kind run again in a debug build (overflow checks and
      debug assertions on); `0` skips.
    - `patch_dir` (empty: skip the mistakes): a folder of the chosen branch with `.patch` or `.diff`
@@ -55,6 +56,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      1,000 dense, 10,000 tight).
    - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
      verdict; by default any of those fails it.
+
 3. Find the run and watch it in the foreground:
 
    ```sh
@@ -83,10 +85,15 @@ lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `scre
    gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
    ```
 
-2. Read each job's summary: how many were possible, how many were tried, and which survived. A
-   survivor doesn't fail the run.
-3. For each survivor add a test that catches it, or say in the pull request why it changes nothing a
-   camp could see. List them all there, with how many were tried of how many.
+2. Read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
+   Only CAUGHT (Rust: `caught`) counts as caught. These don't fail the run, so look for them:
+   - SURVIVED (`missed`): every test passed.
+   - TYPES ONLY: every test passed, but TypeScript refuses it, so no test covers the line.
+   - TIMED OUT (`timeout`) and NO VERDICT: nobody knows. Rust's `unviable` did not compile, so it
+     says nothing about the tests.
+3. For each SURVIVED, `missed` or TYPES ONLY add a test that catches it, or say in the pull request
+   why it changes nothing a camp could see. List them all there, with how many were tried of how
+   many. Rust in `wasm.rs` always shows as missed: only the WebAssembly checks run it.
 
 GitHub gives us 20 machines at once, shared with every pull request's checks. This workflow uses 6
 at most; give any other mistakes run a `max-parallel` too.

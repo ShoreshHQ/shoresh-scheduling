@@ -1,4 +1,6 @@
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 // The script is an ES module, so its parts are asked in a Node of their own.
@@ -46,20 +48,138 @@ describe("machine-made mistakes", () => {
       "if (false) save();",
       "if (true) save();",
       "if (d) save();",
-      "if (!d) "
+      "if (!d) ;"
     ]);
     expect(made([4])).toEqual(["const e = f || 2;", "const e = f && (2 + 1);"]);
   });
 
-  it("shares them out with none twice, spread over the whole change", () => {
-    const parts = ask(
-      "[0, 1, 2, 3].map((s) => m.share([...Array(100).keys()], s, 4, 5))"
-    );
-    const tried = parts.flat().sort((a, b) => a - b);
-    expect(new Set(tried).size).toBe(20);
-    expect(tried[19]).toBe(95);
+  it("counts a changed line inside a longer call, and leaves out what wouldn't parse", () => {
+    const text = "save(\n  b\n);\n";
     expect(
-      ask("[0, 1].map((s) => m.share([1, 2, 3], s, 2, 5))").flat().sort()
-    ).toEqual([1, 2, 3]);
+      ask(
+        `m.mistakesIn(ts, ${JSON.stringify(text)}, new Set([2])).map((x) => [x.line, x.to])`
+      )
+    ).toEqual([[2, ";"]]);
+  });
+
+  it("shares every one out once, the first few spread over the whole change", () => {
+    const parts = ask(
+      "[0, 1, 2, 3].map((s) => m.share([...Array(101).keys()], s, 4))"
+    );
+    expect(parts.flat().sort((a, b) => a - b)).toEqual([...Array(101).keys()]);
+    for (const part of parts) {
+      const first = part.slice(0, 5).sort((a, b) => a - b);
+      expect(first[0]).toBeLessThan(35);
+      expect(first[4]).toBeGreaterThan(65);
+    }
+  });
+});
+
+describe("machine-made mistakes, run on a made-up change", () => {
+  const TYPES = path.dirname(require.resolve("typescript/package.json"));
+  let dir;
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      [
+        ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
+        ...["-c", "core.hooksPath=/dev/null", ...args]
+      ],
+      { cwd: dir, stdio: "pipe" }
+    );
+  const go = (source, test, ...numbers) => {
+    put("cloudflare/src/a.ts", source);
+    put("cloudflare/test/a.test.ts", test);
+    git("add", "-A");
+    git("commit", "-qm", "change");
+    const did = spawnSync(
+      "node",
+      [SCRIPT, dir, "HEAD~1", ...(numbers.length ? numbers : ["0", "1", "50"])],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          MISTAKES_TEST_LIMIT_MS: "8000",
+          GITHUB_STEP_SUMMARY: ""
+        }
+      }
+    );
+    expect(fs.readFileSync(path.join(dir, "cloudflare/src/a.ts"), "utf8")).toBe(
+      source
+    );
+    return did;
+  };
+  const verdicts = (did) =>
+    did.stdout
+      .split("\n")
+      .filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith("| Verdict"))
+      .map((l) => `${l.split("|")[1].trim()}: ${/`(.*)`/.exec(l)[1]}`)
+      .sort();
+  const head = 'import assert from "node:assert/strict";\n';
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "machine-mistakes-"));
+    put(".gitignore", "node_modules\nran\n");
+    put(
+      "cloudflare/tsconfig.json",
+      '{"compilerOptions":{"strict":true,"noEmit":true,"types":[],"module":"nodenext","target":"es2024"},"include":["src"]}'
+    );
+    put("cloudflare/package.json", '{"type":"module"}');
+    fs.mkdirSync(path.join(dir, "cloudflare/node_modules"));
+    fs.symlinkSync(TYPES, path.join(dir, "cloudflare/node_modules/typescript"));
+    git("init", "-q", "-b", "main");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it("says which a test caught, which survived, and which only the types stop", () => {
+    const did = go(
+      "export const big = (n: number): boolean => n > 5;\nexport const twice = (n: number): number => n + n;\nexport const yes: true = true;\n",
+      `${head}import { big } from "../src/a.ts";\nassert.ok(big(6));\nassert.ok(!big(5));\n`
+    );
+    expect(verdicts(did)).toEqual([
+      "CAUGHT: 5  ->  (5 + 1)",
+      "CAUGHT: >  ->  >=",
+      "SURVIVED: +  ->  -",
+      "TYPES ONLY: true  ->  false"
+    ]);
+    expect(did.stdout).toContain("4 mistakes possible");
+    expect(did.status).toBe(0);
+  });
+
+  it("never calls a test that didn't finish caught", () => {
+    const did = go(
+      "export const on = (): boolean => true;\n",
+      `import { on } from "../src/a.ts";\nif (!on()) setInterval(() => {}, 1000);\n`
+    );
+    expect(verdicts(did)).toEqual(["TIMED OUT: true  ->  false"]);
+  });
+
+  it("never calls one caught when the test fails without it too", () => {
+    // Passes the first time only, as a flaky test might.
+    const did = go(
+      "export const on = true;\n",
+      `import { appendFileSync, readFileSync } from "node:fs";\nappendFileSync("ran", "x");\nif (readFileSync("ran", "utf8").length > 1) throw new Error("flaky");\n`
+    );
+    expect(verdicts(did)).toEqual(["NO VERDICT: true  ->  false"]);
+  });
+
+  it("refuses tests that fail with no mistake in them, and a bad number", () => {
+    const failing = go("export const on = true;\n", "throw new Error();\n");
+    expect(failing.status).not.toBe(0);
+    expect(failing.stderr).toContain("with no mistake in it");
+    for (const most of ["0", "abc", "-1", ""]) {
+      const did = go(
+        `export const on = false; // ${most}\n`,
+        `// ${most}\n`,
+        ...["0", "1", most]
+      );
+      expect([most, did.status === 0]).toEqual([most, false]);
+    }
   });
 });

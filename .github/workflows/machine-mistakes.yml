@@ -21,13 +21,41 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  REF: ${{ inputs.ref }}
-  BASE: ${{ inputs.base }}
   MOST: ${{ inputs.most }}
 
 jobs:
+  plan:
+    # The one place the names are turned into commits; every other job checks out exactly these.
+    name: Work out the commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.plan.outputs.ref }}
+      base: ${{ steps.plan.outputs.base }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          if ! [[ "$MOST" =~ ^[1-9][0-9]{0,2}$ ]]; then
+            echo "::error::most must be a whole number from 1 to 999"
+            exit 1
+          fi
+          base=$(git rev-parse --verify --end-of-options "$BASE^{commit}")
+          echo "ref=$(git rev-parse HEAD)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
   rust:
     name: Rust, part ${{ matrix.shard }}
+    needs: plan
+    env:
+      BASE: ${{ needs.plan.outputs.base }}
     strategy:
       fail-fast: false
       # 6 machines at most, of the 20 GitHub gives us: 2026-12-24 a run on 14 held up every check.
@@ -39,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.REF }}
+          ref: ${{ needs.plan.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install
@@ -52,18 +80,25 @@ jobs:
       - name: One mistake at a time in the changed Rust, then every core test
         working-directory: core
         # --in-place: the tests read ../rulebook, which a copy of core/ alone wouldn't have.
+        shell: bash
         run: |
           git diff --relative "$BASE...HEAD" -- . > "$RUNNER_TEMP/changed.diff"
-          total=$(cargo mutants --list --in-diff "$RUNNER_TEMP/changed.diff" | wc -l)
-          echo "$total mistakes possible" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ ! -s "$RUNNER_TEMP/changed.diff" ]; then
+            echo "Nothing in core/ changed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Into a file first: a listing that fails must fail the job, not count as none.
+          cargo mutants --list --in-diff "$RUNNER_TEMP/changed.diff" > "$RUNNER_TEMP/all.txt"
+          total=$(wc -l < "$RUNNER_TEMP/all.txt")
+          echo "$total mistakes possible in the whole change" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$total" = 0 ]; then exit 0; fi
           shards=$(( (total + MOST - 1) / MOST ))
           if [ "$shards" -lt 4 ]; then shards=4; fi
           code=0
           cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
-            --shard "${{ matrix.shard }}/$shards" --output "$RUNNER_TEMP/out" || code=$?
+            --shard "${{ matrix.shard }}/$shards" --sharding round-robin --output "$RUNNER_TEMP/out" || code=$?
           for f in missed caught timeout unviable; do
-            { echo; echo "**$f**"; echo '```'; cat "$RUNNER_TEMP/out/mutants.out/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            { echo; echo "**$f: $(wc -l < "$RUNNER_TEMP/out/mutants.out/$f.txt")**"; echo '```'; cat "$RUNNER_TEMP/out/mutants.out/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           # 2: some survived. 3: some ran out of time. Both are results to read, not failures.
           case "$code" in 0|2|3) ;; *) exit "$code" ;; esac
@@ -76,6 +111,9 @@ jobs:
 
   typescript:
     name: TypeScript, part ${{ matrix.shard }}
+    needs: plan
+    env:
+      BASE: ${{ needs.plan.outputs.base }}
     strategy:
       fail-fast: false
       # 6 machines at most, of the 20 GitHub gives us: 2026-12-24 a run on 14 held up every check.
@@ -90,7 +128,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.REF }}
+          ref: ${{ needs.plan.outputs.ref }}
           path: code
           fetch-depth: 0
           persist-credentials: false
