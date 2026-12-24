@@ -3,11 +3,11 @@
  * computer or GitHub's runner, driven by Chrome's own DevTools protocol over Node's own WebSocket, so
  * nothing is installed for it. It starts with an empty profile of its own, which goes when it stops.
  */
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { startProgram } from "./program.ts";
 
 const CHROMES = [
   process.env["CHROME_PATH"],
@@ -237,7 +237,7 @@ export async function startBrowser(): Promise<Browser> {
     throw new Error("Chrome isn't on this computer (CHROME_PATH says where)");
   }
   const profile = mkdtempSync(path.join(tmpdir(), "first-screen-"));
-  const child = spawn(
+  const { child, stop } = startProgram(
     chrome,
     [
       "--headless=new",
@@ -251,37 +251,10 @@ export async function startBrowser(): Promise<Browser> {
       "--disable-sync",
       "about:blank"
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore" },
+    "SIGKILL",
+    profile
   );
-  const ended = new Promise<void>((resolve) => {
-    child.once("exit", () => {
-      resolve();
-    });
-  });
-  const kill = (): void => {
-    child.kill("SIGKILL");
-  };
-  process.once("exit", kill);
-  // Told to stop, Node ends without an "exit": Chrome would be left running.
-  const told = (): void => {
-    process.exit(1);
-  };
-  process.once("SIGINT", told);
-  process.once("SIGTERM", told);
-  const stop = async (): Promise<void> => {
-    process.off("exit", kill);
-    process.off("SIGINT", told);
-    process.off("SIGTERM", told);
-    kill();
-    await ended;
-    rmSync(profile, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 200
-    });
-  };
-
   let failed: Error | undefined;
   child.once("error", (error) => (failed = error));
   const said = path.join(profile, "DevToolsActivePort");
@@ -295,12 +268,18 @@ export async function startBrowser(): Promise<Browser> {
   }
   const [port = "", address = ""] = readFileSync(said, "utf8").split("\n");
   const socket = new WebSocket(`ws://127.0.0.1:${port}${address}`);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
+  const isOpen = await new Promise<boolean>((resolve) => {
+    socket.onopen = () => {
+      resolve(true);
+    };
     socket.onerror = () => {
-      reject(new Error("Chrome did not answer"));
+      resolve(false);
     };
   });
+  if (!isOpen) {
+    await stop();
+    throw new Error("Chrome did not answer");
+  }
 
   let count = 0;
   const waiting = new Map<number, (message: Message) => void>();
@@ -362,14 +341,8 @@ export async function startBrowser(): Promise<Browser> {
     },
     stop: async () => {
       // Asked first, so its helpers end too: killed outright, they go on writing in the profile.
-      await Promise.race([
-        send("Browser.close")
-          .catch(() => undefined)
-          .then(() => ended),
-        wait(10_000)
-      ]);
+      await stop(() => send("Browser.close"));
       socket.close();
-      await stop();
     }
   };
 }

@@ -1,0 +1,180 @@
+/**
+ * A test file that never ends, in a test or in its clean-up, is stopped by `npm test`'s time limit
+ * and named, with its Chrome and its Worker ended and their files gone.
+ */
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { startProgram } from "../local/program.ts";
+
+const FOLDER = path.resolve(import.meta.dirname, "..");
+const at = (file: string): string =>
+  JSON.stringify(pathToFileURL(path.join(FOLDER, file)).href);
+
+/** Long enough for both programs to start on a slow machine. */
+const SECONDS = 30;
+
+const HANGS = {
+  "hangs-in-a-test": 'it("never ends", () => never);',
+  "hangs-in-its-clean-up": 'after(() => never); it("passes", () => {});',
+  // Both programs left running by a test that itself passed.
+  "leaves-them-running": 'it("passes", () => {});'
+};
+
+function hanging(name: string, how: string): string {
+  return `
+    import { writeFileSync } from "node:fs";
+    import { after, before, it } from "node:test";
+    import { startBrowser } from ${at("local/browser.ts")};
+    import { workerdsOf } from ${at("local/processes.ts")};
+    import { startPlace } from ${at("test/place.ts")};
+    const never = new Promise(() => { setInterval(() => {}, 1000); });
+    before(async () => {
+      const place = await startPlace();
+      await startBrowser();
+      const { pid } = place.server();
+      writeFileSync(process.env.TMPDIR + "/${name}.json", JSON.stringify([pid, ...workerdsOf(pid)]));
+    });
+    ${how}`;
+}
+
+function runs(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Chromes whose profile is in this folder. */
+function chromesIn(folder: string): string[] {
+  return spawnSync("ps", ["-axww", "-o", "args="], { encoding: "utf8" })
+    .stdout.split("\n")
+    .filter((line) => line.includes(`--user-data-dir=${folder}`));
+}
+
+describe("a test file that never ends", () => {
+  it("npm test gives every file the limit", () => {
+    const { scripts } = JSON.parse(
+      readFileSync(path.join(FOLDER, "package.json"), "utf8")
+    ) as { scripts: Record<string, string> };
+    assert.equal(
+      scripts["test"],
+      'node --test --import ./test/limit.ts --test-concurrency=1 "test/*.test.ts"'
+    );
+  });
+
+  it("is stopped and named, and leaves nothing running", async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "time-limit-"));
+    const temporary = path.join(folder, "temporary");
+    mkdirSync(temporary);
+    try {
+      const files = Object.entries(HANGS).map(([name, how]) => {
+        const file = path.join(folder, `${name}.test.ts`);
+        writeFileSync(file, hanging(name, how));
+        return file;
+      });
+      // This test is itself run by the test runner, which won't start inside another.
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([name]) => name !== "NODE_TEST_CONTEXT"
+        )
+      );
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--test",
+          "--import",
+          "./test/limit.ts",
+          "--test-reporter=tap",
+          `--test-concurrency=${String(files.length)}`,
+          ...files
+        ],
+        {
+          cwd: FOLDER,
+          env: {
+            ...env,
+            TMPDIR: temporary,
+            TEST_FILE_SECONDS: String(SECONDS)
+          },
+          encoding: "utf8",
+          timeout: SECONDS * 3000,
+          killSignal: "SIGKILL"
+        }
+      );
+      assert.equal(run.error, undefined, run.stdout + run.stderr);
+      assert.equal(run.status, 1, run.stdout);
+      for (const [name, file] of Object.keys(HANGS).map(
+        (one, i) => [one, files[i] ?? ""] as const
+      )) {
+        assert.match(
+          run.stdout,
+          new RegExp(`^not ok \\d+ - .*${path.basename(file)}`, "m"),
+          run.stdout
+        );
+        assert.ok(
+          run.stdout.includes(`${path.basename(file)} did not end in`),
+          run.stdout
+        );
+        const started = path.join(temporary, `${name}.json`);
+        assert.ok(existsSync(started), `${name} never started its programs`);
+        const pids = JSON.parse(readFileSync(started, "utf8")) as number[];
+        assert.ok(pids.length > 1, name);
+        // Wrangler is told, and ends its own.
+        for (let i = 0; i < 100 && pids.some(runs); i++) {
+          await wait(100);
+        }
+        assert.deepEqual(pids.filter(runs), [], name);
+      }
+      assert.deepEqual(chromesIn(temporary), []);
+      assert.deepEqual(
+        readdirSync(temporary).filter((one) => one.startsWith("first-screen-")),
+        []
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
+    }
+  });
+});
+
+it("a program's files are deleted only once it has ended", async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "ends-slowly-"));
+  // Told to end, it goes on for a moment, then writes in its folder: Chrome did just that.
+  const slowly = `
+    const { mkdirSync, writeFileSync } = require("node:fs");
+    const folder = ${JSON.stringify(folder)};
+    process.on("SIGTERM", () => setTimeout(() => {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(folder + "/last", "");
+      process.exit(0);
+    }, 500));
+    writeFileSync(folder + "/started", "");
+    setInterval(() => {}, 1000);`;
+  const { child, stop } = startProgram(
+    process.execPath,
+    ["-e", slowly],
+    { stdio: "ignore" },
+    "SIGTERM",
+    folder
+  );
+  while (!existsSync(path.join(folder, "started"))) {
+    await wait(20);
+  }
+  await stop();
+  assert.equal(child.exitCode, 0);
+  assert.equal(existsSync(folder), false);
+});

@@ -6,7 +6,7 @@
  * `npm run measure` prints it. Fails when a save's rows pass what is written down there: that
  * doesn't depend on the machine, as time does.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -19,6 +19,7 @@ import type {
 import { localCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { firstRequest, meanCpuMs } from "../local/processes.ts";
+import { deleteFolder } from "../local/program.ts";
 import { SCHEDULER, startLocal } from "../local/server.ts";
 import { answerTo, generated } from "../test/engine.ts";
 
@@ -181,7 +182,7 @@ for (const size of ["small", "medium", "large"] as const) {
       await line("save", save);
     } finally {
       await server.stop();
-      rmSync(recordsIn, { recursive: true, force: true });
+      deleteFolder(recordsIn);
     }
   }
 }

@@ -1,6 +1,57 @@
 import { defineConfig } from "eslint/config";
 import { configs } from "typescript-eslint";
 
+/**
+ * The only files that may start a program, and with what, so that none is left running or has its
+ * files deleted while it still writes them (local/program.ts).
+ */
+const STARTERS = {
+  "local/program.ts": ["node:child_process"],
+  // Chrome and the Worker.
+  "local/browser.ts": ["startProgram"],
+  "local/server.ts": ["startProgram"],
+  // Asks the system which programs run.
+  "local/processes.ts": ["node:child_process"],
+  // Runs wrangler's own commands, to see them stopped.
+  "test/not-online.test.ts": ["node:child_process"],
+  // Runs test files that never end, and a program that ends slowly.
+  "test/time-limit.test.ts": ["node:child_process", "startProgram"],
+  // The Worker as uploaded, which wrangler is stopped from building.
+  "test/uploaded.test.ts": ["miniflare"]
+};
+
+const startsNothing = (but = []) => ({
+  "no-restricted-imports": [
+    "error",
+    {
+      paths: [
+        "child_process",
+        "node:child_process",
+        "cluster",
+        "node:cluster",
+        "miniflare",
+        "wrangler"
+      ]
+        .filter((name) => !but.includes(name))
+        .map((name) => ({
+          name,
+          message:
+            "Chrome and the Worker are started by local/browser.ts and local/server.ts."
+        })),
+      patterns: but.includes("startProgram")
+        ? []
+        : [
+            {
+              group: ["**/program.ts"],
+              importNames: ["startProgram"],
+              message:
+                "Chrome and the Worker are started by local/browser.ts and local/server.ts."
+            }
+          ]
+    }
+  ]
+});
+
 export default defineConfig([
   { ignores: [".wrangler/", "node_modules/"] },
   {
@@ -19,6 +70,12 @@ export default defineConfig([
     // No comment in a file can switch a rule off.
     linterOptions: { noInlineConfig: true },
     rules: {
+      ...startsNothing(),
+      // The same, asked for while running.
+      "no-restricted-syntax": [
+        "error",
+        "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]"
+      ],
       // Every kind handled by name; a `default` can't hide a kind added later.
       "@typescript-eslint/switch-exhaustiveness-check": [
         "error",
@@ -52,5 +109,9 @@ export default defineConfig([
         }
       ]
     }
-  }
+  },
+  ...Object.entries(STARTERS).map(([file, what]) => ({
+    files: [file],
+    rules: startsNothing(what)
+  }))
 ]);

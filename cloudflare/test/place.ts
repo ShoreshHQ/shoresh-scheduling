@@ -1,5 +1,5 @@
 /** Made-up camps in the real Worker and Durable Object, each test with its own. */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type {
@@ -11,6 +11,7 @@ import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
+import { deleteFolder } from "../local/program.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { generated } from "./engine.ts";
 
@@ -56,7 +57,7 @@ export async function startPlace(basePath?: string): Promise<Place> {
     },
     stop: async () => {
       await server.stop();
-      rmSync(recordsIn, { recursive: true, force: true });
+      deleteFolder(recordsIn);
     }
   };
 }

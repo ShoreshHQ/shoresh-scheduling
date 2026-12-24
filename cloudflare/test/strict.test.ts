@@ -16,7 +16,7 @@ const FILE = path.join(FOLDER, "src/worker.ts");
 const ONE_EACH = [
   "src/worker.ts",
   "test/strict.test.ts",
-  "local/server.ts",
+  "local/camp.ts",
   "bench/measure.ts",
   "build/page.ts",
   "page/page.ts"
@@ -172,6 +172,36 @@ describe("each lint rule catches its mistake", () => {
       assert.deepEqual(await rulesFor("export const a = 1;\n", at), []);
     });
   }
+
+  it("no other file starts a program", async () => {
+    const starts = [
+      'import { spawn } from "node:child_process";\nexport const a = spawn;',
+      'import { fork } from "child_process";\nexport const a = fork;',
+      'export * from "node:child_process";',
+      'import { Miniflare } from "miniflare";\nexport const a = Miniflare;',
+      'import { unstable_startWorker } from "wrangler";\nexport const a = unstable_startWorker;',
+      'import { startProgram } from "../local/program.ts";\nexport const a = startProgram;',
+      'export const a = await import("node:child_process");',
+      'export const a = await import("../local/program.ts");'
+    ];
+    for (const file of [
+      "test/page.test.ts",
+      "test/place.ts",
+      "bench/page.ts"
+    ]) {
+      for (const code of starts) {
+        const rules = await rulesFor(code, path.join(FOLDER, file));
+        assert.ok(
+          rules.some((rule) => rule?.startsWith("no-restricted-")),
+          `${file}: ${code}`
+        );
+      }
+    }
+    // Those that may are only let do their own.
+    const own = path.join(FOLDER, "local/server.ts");
+    const [spawns = ""] = starts;
+    assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
+  });
 
   it("the same rules hold in ../screens/", async () => {
     for (const [rule, code] of LINT) {
