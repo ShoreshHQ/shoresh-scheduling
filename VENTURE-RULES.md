@@ -75,7 +75,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   inside it) and keeps every file there. Mistakes are planted only in a clean copy, never in
   working files (2026-12-24: helpers mixed up or lost work three times). Every brief says so.
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
-  failure from coming back, in the same PR: a check where one can catch it, otherwise one line in the
+  failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
   (Greg, 2026-12-24).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every

@@ -28,7 +28,7 @@ not loaded yet: load each one before reading the diff.
   builds (WebAssembly, the three-machine run) are CI's: read their results, don't rerun them.
   Deliberate mistakes and long comparisons run on GitHub through `skills/engine-proof`, never in
   this Mac's queue. You can't push or start a run, so write the patches in your own folder and
-  give the coordinator that folder and the command; the coordinator commits them to the branch,
+  give the coordinator that folder and the command; the coordinator commits them to a throwaway branch,
   starts the run and sends you its results to finish the review.
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
   in the repo.

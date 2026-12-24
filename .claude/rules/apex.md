@@ -39,10 +39,12 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
   3. Put the org back, whether the tests passed or not. Deploying leaves behind what `main` doesn't
      have, and a leftover can fail the next batch. List what you added:
-     `git diff --diff-filter=A --name-only origin/main...HEAD -- force-app`. Then, in a fresh
+     `git diff --diff-filter=A --no-renames --name-only origin/main...HEAD -- force-app`. Then, in a fresh
      checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
-     your own worktree, deploy with the command from step 1 and delete each thing on the list with
-     `sf project delete source --metadata <Type>:<Name> --target-org shoresh-test --no-prompt`.
+     your own worktree, deploy with the command from step 1, then delete the whole list in one command
+     (`sf project delete source --target-org shoresh-test --no-prompt`, with a `--metadata
+     <Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
+     it says it succeeded, and remove the checkout (`git worktree remove <folder>`).
   4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
      coordinator: that run may have failed because of your leftovers.
 
