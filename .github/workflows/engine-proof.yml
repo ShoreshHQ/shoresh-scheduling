@@ -10,8 +10,6 @@ name: Engine proof
 #      the chosen tests run, and the table says caught, survived, or not tried.
 # The commit to prove is resolved once, in the first job; every job checks out exactly that commit.
 on:
-  push:
-    branches: [ci/proof-on-ci]
   workflow_dispatch:
     inputs:
       ref:
@@ -19,8 +17,8 @@ on:
         required: false
         default: ""
       diff_seeds:
-        description: "Ordinary random camps to compare (DIFF_SEEDS); 0 for none. Each shard keeps 1,000 or more"
-        default: "4000"
+        description: "Ordinary random camps to compare (DIFF_SEEDS); 0 for none"
+        default: "10000"
       diff_from:
         description: "First ordinary seed (DIFF_FROM)"
         default: "1"
@@ -28,8 +26,8 @@ on:
         description: "1 compares every recorded week in full, the biggest too (DIFF_FULL); 0 leaves the biggest out"
         default: "1"
       diff_shards:
-        description: "Jobs to split the ordinary camps over (fewer when each would keep under 1,000)"
-        default: "4"
+        description: "Jobs to split the ordinary camps over (1 keeps the odd-camp check whole; each shard keeps 1,000 or more)"
+        default: "1"
       tangled_loose_seeds:
         description: "Loose tangled camps (seeds 1 to 999,999); 0 for none"
         default: "1000"
@@ -97,18 +95,18 @@ jobs:
         id: plan
         env:
           PROOF_CODE: ${{ github.workspace }}/code
-          DIFF_SEEDS: ${{ inputs.diff_seeds || '4000' }}
-          DIFF_FROM: ${{ inputs.diff_from || '1' }}
-          DIFF_FULL: ${{ inputs.diff_full || '1' }}
-          DIFF_SHARDS: ${{ inputs.diff_shards || '4' }}
-          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds || '1000' }}
-          TANGLED_LOOSE_FROM: ${{ inputs.tangled_loose_from || '1' }}
-          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds || '1000' }}
-          TANGLED_DENSE_FROM: ${{ inputs.tangled_dense_from || '1000000' }}
-          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds || '10000' }}
-          TANGLED_TIGHT_FROM: ${{ inputs.tangled_tight_from || '2000000' }}
-          TANGLED_SHARDS: ${{ inputs.tangled_shards || '4' }}
-          DEBUG_SEEDS: ${{ inputs.debug_seeds || '30' }}
+          DIFF_SEEDS: ${{ inputs.diff_seeds }}
+          DIFF_FROM: ${{ inputs.diff_from }}
+          DIFF_FULL: ${{ inputs.diff_full }}
+          DIFF_SHARDS: ${{ inputs.diff_shards }}
+          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds }}
+          TANGLED_LOOSE_FROM: ${{ inputs.tangled_loose_from }}
+          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds }}
+          TANGLED_DENSE_FROM: ${{ inputs.tangled_dense_from }}
+          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds }}
+          TANGLED_TIGHT_FROM: ${{ inputs.tangled_tight_from }}
+          TANGLED_SHARDS: ${{ inputs.tangled_shards }}
+          DEBUG_SEEDS: ${{ inputs.debug_seeds }}
           PATCH_DIR: ${{ inputs.patch_dir }}
         run: bash scripts/engine-proof.sh plan
 
@@ -149,7 +147,7 @@ jobs:
         env:
           PROOF_CODE: ${{ github.workspace }}/code
           PROOF_SHA: ${{ needs.plan.outputs.sha }}
-          DIFF_FULL: ${{ inputs.diff_full || '1' }}
+          DIFF_FULL: ${{ inputs.diff_full }}
           SHARD_ID: ${{ matrix.id }}
           SHARD_KIND: ${{ matrix.kind }}
           SHARD_PROFILE: ${{ matrix.profile }}
@@ -197,9 +195,9 @@ jobs:
           PROOF_CODE: ${{ github.workspace }}/code
           PROOF_SHA: ${{ needs.plan.outputs.sha }}
           PATCH_DIR: ${{ inputs.patch_dir }}
-          TEST_FILTER: ${{ inputs.test_filter || 'week_differential' }}
-          MUTANT_SEEDS: ${{ inputs.mutant_seeds || '1000' }}
-          ALLOW_UNTRIED: ${{ inputs.allow_untried || '0' }}
+          TEST_FILTER: ${{ inputs.test_filter }}
+          MUTANT_SEEDS: ${{ inputs.mutant_seeds }}
+          ALLOW_UNTRIED: ${{ inputs.allow_untried }}
         run: bash scripts/engine-proof.sh mutants "$PATCH_DIR" "$TEST_FILTER"
       # Even when the job failed or ran out of time: what was decided so far.
       - uses: actions/upload-artifact@v7

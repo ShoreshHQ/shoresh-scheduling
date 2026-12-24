@@ -180,6 +180,9 @@ cmd_plan() {
     fi
   done
 
+  if [ "$dseeds" -ge $((2 * MIN_SHARD)) ] && [ "$(pieces "$dseeds" "$dshards")" -gt 1 ]; then
+    say "**Note:** the ordinary camps are split over $(pieces "$dseeds" "$dshards") shards. The test's own check that every kind of odd camp was reached runs inside each shard of 1,000 seeds or more, and some kinds are rare: seeds 1 to 1,000 reach them all, but later windows of 1,000 seeds may not, and then that shard fails with \"never reached\". One shard (the default) keeps the check whole."
+  fi
   local sha matrix asked
   sha=$(head_sha)
   [[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "could not read the commit to prove"
@@ -282,7 +285,9 @@ cmd_diff() {
         ;;
     esac
     ran=${ran:-0}
-    if [ "$rc" -ne 0 ] || [ "$failed" -ne 0 ]; then
+    if [ "$kind" = random ] && grep -q '^never reached:' "$log"; then
+      status="FAILED: these seeds never reached every kind of odd camp ($(grep -m1 '^never reached:' "$log" | cut -c15-80)); the test's own check, which does not hold for every window of seeds; the camps themselves compared equal"
+    elif [ "$rc" -ne 0 ] || [ "$failed" -ne 0 ]; then
       status="FAILED: the comparison found a difference or the test failed"
     elif [ "$passed" -ne 1 ]; then
       status="FAILED: the test filter matched $passed tests, not exactly 1"

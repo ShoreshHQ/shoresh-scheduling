@@ -19,7 +19,7 @@ first job, and every job checks out exactly that commit; every summary prints it
    ```sh
    gh workflow run engine-proof.yml --ref main \
      -f ref=my-branch \
-     -f diff_seeds=4000 -f diff_from=1 -f diff_full=1 -f diff_shards=4 \
+     -f diff_seeds=10000 -f diff_from=1 -f diff_full=1 -f diff_shards=1 \
      -f tangled_loose_seeds=1000 -f tangled_loose_from=1 \
      -f tangled_dense_seeds=1000 -f tangled_dense_from=1000000 \
      -f tangled_tight_seeds=10000 -f tangled_tight_from=2000000 -f tangled_shards=4 \
@@ -31,8 +31,11 @@ first job, and every job checks out exactly that commit; every summary prints it
    - `ref`: branch, tag or commit under test (empty: the branch the workflow was started from).
    - Ordinary seeds `diff_from` to `diff_from + diff_seeds - 1` are split over up to `diff_shards`
      jobs with no gap or overlap, each keeping 1,000 seeds or more (fewer jobs when fewer are
-     asked). The check that every kind of odd camp was reached runs only in a shard of 1,000 seeds
-     or more, and the summary says plainly when it did not run. `0` skips the ordinary camps.
+     asked). The default is one job: the test's check that every kind of odd camp was reached runs
+     inside each shard of 1,000 seeds or more, and some kinds are rare (seeds 1 to 1,000 reach all of
+     them, the windows 1,001 to 2,000, 2,001 to 3,000 and 3,001 to 4,000 do not), so a shard that
+     does not start at seed 1 can fail with "never reached" although every camp compared equal. The
+     summary says plainly when the check did not run. `0` skips the ordinary camps.
      Every ordinary shard also compares the fixed `FOUND` camps again. `diff_full=1` compares every
      recorded week in full, the biggest too; the summary says how many of how many were compared.
    - Tangled camps come in three kinds by seed, and each is asked for on its own range:
@@ -93,7 +96,7 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 1. See the shards a request would make, and the commit:
 
    ```sh
-   DIFF_SEEDS=4000 TANGLED_TIGHT_SEEDS=10000 bash scripts/engine-proof.sh plan
+   DIFF_SEEDS=10000 TANGLED_TIGHT_SEEDS=10000 bash scripts/engine-proof.sh plan
    ```
 
 2. Run one shard (kind `random`, `tangled-loose`, `tangled-dense`, `tangled-tight` or `recorded`;
