@@ -98,8 +98,9 @@ mod tests {
     use super::super::tests::{camp, ready};
     use super::*;
 
-    /// Three groups and one block; Art and Swim, each for one group at once but as `more` says.
-    fn week(more: &Value) -> WeekState {
+    /// Three groups and one block; Art and Swim, each for one group at once but as `more` says; and
+    /// what other programs do then.
+    fn week(more: &Value, others: &Value) -> WeekState {
         let mut acts = json!([{ "id": "art", "name": "Art" }, { "id": "swim", "name": "Swim" }]);
         for act in acts.as_array_mut().unwrap() {
             act.as_object_mut()
@@ -108,6 +109,7 @@ mod tests {
         }
         let mut c = camp(&["g1", "g2", "g3"], 1, 1, &acts);
         c["locations"] = json!([{ "id": "hut", "groupsThatFit": 2 }]);
+        c["otherPrograms"] = others.clone();
         ready(&c)
     }
 
@@ -136,10 +138,31 @@ mod tests {
     /// nobody can, it gets none and nobody moves.
     #[test]
     fn a_group_seated_moves_along() {
-        let st = week(&json!({}));
+        let st = week(&json!({}), &json!([]));
         let [art, swim] = ["art", "swim"].map(|a| Some(st.act_id(a)));
         let got = seated(&st, [&["art", "swim"], &["art"], &["art", "swim"]]);
         assert_eq!(got, [(true, swim), (true, art), (false, None)]);
+    }
+
+    /// A day that lists a block twice asks for a group twice, so it can have two seats at an
+    /// activity. Moving along, it leaves both.
+    #[test]
+    fn a_group_seated_twice_leaves_both_seats() {
+        let st = week(&json!({ "groupsAtOnce": 2 }), &json!([]));
+        let [art, swim] = [("art", 2.0), ("swim", 1.0)].map(|(id, at_once)| Scarce {
+            act: st.act_id(id),
+            named: st.act_id(id),
+            at_once,
+            tie: 0.0,
+        });
+        let wants = Table::new(vec![vec![art, swim], vec![art], vec![art]], Vec::new());
+        let mut matching = Matching::new(&st, &wants);
+        let [g1, g2, g3] = ["g1", "g2", "g3"].map(|g| st.group_id(g));
+        for g in [g1, g1, g2, g3] {
+            assert!(matching.seat(g, st.period_id(0, "b0"), &mut IdSet::default()));
+        }
+        assert_eq!(matching.seated.list(art.named), [g2, g3]);
+        assert_eq!(matching.seat_of(g1), Some(swim.named));
     }
 
     /// GEN-3.6, 3.4: seats are what is left beside the groups already there, for the activity and
@@ -147,7 +170,8 @@ mod tests {
     #[test]
     fn seats_are_what_is_left() {
         let two = json!({ "groupsAtOnce": 2 });
-        let mut st = week(&two);
+        let nobody = json!([]);
+        let mut st = week(&two, &nobody);
         let (art, g1, b0) = (st.act_id("art"), st.group_id("g1"), st.period_id(0, "b0"));
         let all: [&[&str]; 3] = [&["art"]; 3];
         let took = |st: &WeekState, wants| seated(st, wants).iter().filter(|x| x.0).count();
@@ -157,9 +181,30 @@ mod tests {
         let either: [&[&str]; 3] = [&["art", "swim"]; 3];
         let mut shared = two;
         shared["location"] = json!("hut");
-        let mut st = week(&shared);
+        let mut st = week(&shared, &nobody);
         assert_eq!(took(&st, either), 2);
         st.place(art, g1, b0);
         assert_eq!(took(&st, either), 1);
+    }
+
+    /// GEN-3.6, 3.4: other programs' groups have seats too, at the activity and at its place.
+    #[test]
+    fn other_programs_have_seats_too() {
+        let at = |what: &str, id: &str| {
+            json!([{ "date": "2026-07-06", "startTime": "09:00", "endTime": "10:00", "groups": 1,
+                     what: id, "names": ["Other"] }])
+        };
+        let hut = json!({ "groupsAtOnce": 2, "location": "hut" });
+        let all: [&[&str]; 3] = [&["art"]; 3];
+        for (others, left) in [
+            (json!([]), 2),
+            (at("activityId", "art"), 1),
+            (at("activityId", "swim"), 2),
+            (at("locationId", "hut"), 1),
+        ] {
+            let st = week(&hut, &others);
+            let took = seated(&st, all).iter().filter(|x| x.0).count();
+            assert_eq!(took, left, "{others}");
+        }
     }
 }

@@ -62,25 +62,20 @@ fn least_bad(st: &mut WeekState, u: &Slot) -> Option<Act> {
 }
 
 /// GEN-7.6: a cell left out for an overlapping one that stayed Open isn't busy after all, so it
-/// joins the cells to fill and is filled now. Each round takes at least one cell off those left out,
-/// so the rounds end.
+/// joins the cells to fill and is filled now. Once is enough: filling only makes groups busier, so
+/// a cell still left out stays so.
 fn finish_open(st: &mut WeekState) {
-    loop {
-        let left_out = st.busy_then.iter().map(|(_, s)| *s);
-        let freed: Vec<Slot> = left_out
-            .filter(|s| !busy_at(st, s.group, s.period))
-            .collect();
-        if freed.is_empty() {
-            return;
-        }
-        for s in &freed {
-            st.busy_then.delete(s.cell);
-            st.open_slots.push(*s);
-            st.to_fill.insert(s.cell);
-            st.empty_cells += 1;
-        }
-        never_blank(st, &freed);
+    let left_out = st.busy_then.iter().map(|(_, s)| *s);
+    let freed: Vec<Slot> = left_out
+        .filter(|s| !busy_at(st, s.group, s.period))
+        .collect();
+    for s in &freed {
+        st.busy_then.delete(s.cell);
+        st.open_slots.push(*s);
+        st.to_fill.insert(s.cell);
+        st.empty_cells += 1;
     }
+    never_blank(st, &freed);
 }
 
 #[cfg(test)]
@@ -158,8 +153,8 @@ mod tests {
     }
 
     /// GEN-7.6: a cell left out for an overlapping one that stayed Open joins the cells to fill
-    /// (open cells, their index, the empty count) and is filled; a second pass frees nothing, so
-    /// the rounds end. No rulebook case shows the cells to fill after step 7, so this pins them.
+    /// (open cells, their index, the empty count) and is filled; a second pass frees
+    /// nothing. No rulebook case shows the cells to fill after step 7, so this pins them.
     #[test]
     fn gen_7_6_a_cell_left_out_is_filled_after_all() {
         let mut st = ready(

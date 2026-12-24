@@ -291,6 +291,25 @@ mod tests {
         }
     }
 
+    /// The draws are the seed's, the activities' first; an activity and a group sharing an id have
+    /// the group's, the later one.
+    #[test]
+    fn draws_are_kept_by_id() {
+        let st = ready(&camp(
+            &["g1", "swim"],
+            1,
+            1,
+            &seats_of_one(&["art", "swim"]),
+        ));
+        let mut stream = stream_for(&format!("{}|match", st.model.seed));
+        let [art, _, g1, shared] = [(); 4].map(|()| stream.next_draw());
+        let both = ["art", "swim"].map(|a| (st.act_id(a), 1.0));
+        let (scarce, groups) = draw_ties(&st, &both);
+        let acts: Vec<f64> = scarce.iter().map(|x| x.tie).collect();
+        assert_eq!(acts, [art, shared]);
+        assert_eq!(groups.rows(), [g1, shared]);
+    }
+
     /// What is owed stops at the weekly maximum.
     #[test]
     fn owed_to_the_minimum_and_no_further_than_the_maximum() {

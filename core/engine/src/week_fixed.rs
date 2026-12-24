@@ -107,7 +107,7 @@ fn read_row(st: &mut WeekState, d: Day, g: Group) {
         .collect();
     let group = st.model.groups.get(id);
     let mut open: Vec<(usize, Slot)> = Vec::new();
-    let cells = day.blocks.iter().zip(board.periods_of(d)).take(row.len());
+    let cells = day.blocks.iter().zip(board.periods_of(d));
     for (b, (block, &period)) in cells.enumerate() {
         if covered.contains(&b) {
             continue;
@@ -248,6 +248,17 @@ mod tests {
         assert!(st.span_tails.has(b1));
         assert_eq!(st.count(st.group_id("g1"), st.act_id("hike")), 1);
         assert_eq!(st.texts_of(&st.open_slots)[0], "g1|0|b2");
+    }
+
+    /// A row holding fewer cells than the day has blocks is Open in the others, and one holding more
+    /// has none for them: step 1 gives every row a cell per block.
+    #[test]
+    fn every_row_has_a_cell_per_block() {
+        for row in [",", ",,,,"] {
+            let st = grid(&camp(&format!("{row};,,"), json!([]), "full"));
+            let own = ["g1|0|b0", "g1|0|b1", "g1|0|b2"];
+            assert_eq!(st.texts_of(&st.open_slots)[..3], own);
+        }
     }
 
     /// GEN-2.4: fill the open cells keeps every filled cell.
