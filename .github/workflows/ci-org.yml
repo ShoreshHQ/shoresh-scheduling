@@ -47,15 +47,17 @@ jobs:
         run: |
           judge="$RUNNER_TEMP/ci-pr-category.js"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [[ "$HEAD_REF" != batch/* ]]; then
-            # A single change the org never sees needs no batch. Any other, or any doubt, waits for
+            # A single change to main that the org never sees needs no batch. Any other, one stacked on
+            # another branch, or any doubt, waits for
             # one: the test org runs once for a batch of ready changes, on a batch/ branch with main
             # and each of them merged in (docs/ci-setup.md).
-            if git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge" &&
+            if [ "$BASE_REF" = main ] &&
+               git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge" &&
                answer=$(node "$judge" "$BASE_REF") && grep -qx "category=docs" <<< "$answer"; then
               echo "$answer" | tee -a "$GITHUB_OUTPUT"
             else
               echo "category=later" | tee -a "$GITHUB_OUTPUT"
-              echo "reason=a single change the test org would see: it runs there when it goes in with a batch (batch/ branch)" | tee -a "$GITHUB_OUTPUT"
+              echo "reason=a single change the test org would see, or one stacked on another branch: it runs there when it goes in with a batch (batch/ branch)" | tee -a "$GITHUB_OUTPUT"
             fi
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             if git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge"; then

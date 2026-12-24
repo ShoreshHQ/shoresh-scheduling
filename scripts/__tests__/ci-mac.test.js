@@ -45,7 +45,84 @@ describe("CI-11: the Mac checks' own workflow", () => {
 
   it("is the workflow the rerun watches, by name", () => {
     const retry = workflow("ci-mac-retry.yml");
-    expect(retry.on.workflow_run.workflows).toEqual([MAC.name]);
+    expect(retry.on).toEqual({
+      workflow_run: { workflows: [MAC.name], types: ["completed"] }
+    });
+    expect(retry.permissions).toEqual({
+      actions: "write",
+      checks: "read",
+      contents: "read"
+    });
+  });
+});
+
+describe("CI-11: the rerun, run against a made-up GitHub", () => {
+  const { execFileSync } = require("child_process");
+  const os = require("os");
+  const rerunAsked = (newest) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-mac-"));
+    const log = path.join(dir, "asked");
+    const answers = {
+      "actions/runs/7": {
+        id: 7,
+        run_attempt: 2,
+        workflow_id: 5,
+        head_branch: "fix/a",
+        event: "pull_request"
+      },
+      "actions/runs/7/attempts/2/jobs?per_page=100": {
+        jobs: [
+          { id: 1, name: "a", conclusion: "success" },
+          {
+            id: 2,
+            name: "b",
+            conclusion: "cancelled",
+            runner_name: "",
+            steps: []
+          }
+        ]
+      },
+      "check-runs/2/annotations": [
+        { message: "The job was not acquired by Runner of type hosted" }
+      ],
+      "actions/workflows/5/runs?branch=fix%2Fa&event=pull_request&per_page=1": {
+        workflow_runs: [{ id: newest }]
+      }
+    };
+    fs.writeFileSync(
+      path.join(dir, "gh"),
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+require("fs").appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
+const answer = ${JSON.stringify(answers)}[args.at(-1).replace("repos/o/r/", "")];
+if (!args.includes("POST")) console.log(JSON.stringify(answer));
+`,
+      { mode: 0o755 }
+    );
+    execFileSync(
+      process.execPath,
+      [path.join(__dirname, "..", "ci-mac-retry.js"), "7"],
+      {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: "o/r"
+        }
+      }
+    );
+    const asked = fs.readFileSync(log, "utf8").split("\n");
+    fs.rmSync(dir, { recursive: true, force: true });
+    return asked.filter((line) => line.includes("POST"));
+  };
+
+  it("asks GitHub to rerun only the jobs that didn't pass", () => {
+    expect(rerunAsked(7)).toEqual([
+      "api --method POST repos/o/r/actions/runs/7/rerun-failed-jobs"
+    ]);
+  });
+
+  it("asks nothing when a newer run has replaced it", () => {
+    expect(rerunAsked(8)).toEqual([]);
   });
 });
 

@@ -37,8 +37,8 @@ const NO_ORG_EFFECT = [
   // The org job (ci-org.yml) installs no npm package and runs only run-apex-tests.mjs, so none of
   // these reach it. A workflow not named here, ci-org.yml first of all, stays full.
   /^package(-lock)?\.json$/,
-  /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof))\.yml$/,
-  /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js)$/,
+  /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes))\.yml$/,
+  /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js|machine-mistakes\.mjs)$/,
   /^scripts\/__tests__\//,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
 ];

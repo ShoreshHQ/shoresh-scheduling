@@ -95,7 +95,7 @@ describe("which single changes need no batch", () => {
     (s) => s.id === "decide"
   );
   // Runs the workflow's own lines, with `judge` as the base branch's ci-pr-category.js.
-  const decide = (branch, judge) => {
+  const decide = (branch, judge, base = "main") => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-decide-"));
     const git = judge === null ? "exit 1" : `cat "${dir}/judge.js"`;
     fs.writeFileSync(path.join(dir, "judge.js"), judge || "");
@@ -110,7 +110,7 @@ describe("which single changes need no batch", () => {
         GITHUB_EVENT_NAME: "pull_request",
         GITHUB_OUTPUT: out,
         RUNNER_TEMP: dir,
-        BASE_REF: "main",
+        BASE_REF: base,
         HEAD_REF: branch
       }
     });
@@ -124,6 +124,10 @@ describe("which single changes need no batch", () => {
     expect(decide("fix/a", says("docs"))).toBe("docs");
     expect(decide("fix/a", says("screen"))).toBe("later");
     expect(decide("fix/a", says("full"))).toBe("later");
+  });
+
+  it("not one stacked on another branch: its answer leaves out what that branch changes", () => {
+    expect(decide("fix/a", says("docs"), "feat/b")).toBe("later");
   });
 
   it("in doubt, it waits for a batch", () => {

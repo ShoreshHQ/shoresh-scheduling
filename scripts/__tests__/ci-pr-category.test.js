@@ -151,6 +151,8 @@ describe("ci-pr-category", () => {
       "jest.harvest.config.js",
       "jest.differential.config.js",
       "scripts/ci-mac-retry.js",
+      ".github/workflows/machine-mistakes.yml",
+      "scripts/machine-mistakes.mjs",
       "scripts/old-name-allowlist.json",
       "scripts/__tests__/ci-busy.test.js"
     ]) {
@@ -172,6 +174,8 @@ describe("ci-pr-category", () => {
     expect([...new Set(ran.match(/scripts\/[\w.-]+\.m?js/g))]).toEqual([
       "scripts/run-apex-tests.mjs"
     ]);
+    // "type" decides how Node reads the org job's own .js files.
+    expect(require("../../package.json").type).toBeUndefined();
     const seen = new Set();
     const read = (file) => {
       if (seen.has(file)) return;
