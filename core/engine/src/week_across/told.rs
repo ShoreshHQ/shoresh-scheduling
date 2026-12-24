@@ -1,8 +1,6 @@
 //! What the screen is told of a kept chain (GEN-8.28, 8.31): one of the cells it changed.
 
-use serde_json::Value;
-
-use crate::progress::Now;
+use crate::progress::{Named, Now};
 use crate::week_search::SearchMove;
 use crate::week_state::{Act, Day, Group, WeekState};
 
@@ -20,7 +18,7 @@ pub(super) fn tell(
         return;
     }
     if let Some(now) = change_to_say(st, group, need, moves, last_resort) {
-        st.tell(|_| now);
+        st.tell(now);
         st.pause();
     }
 }
@@ -33,17 +31,20 @@ fn change_to_say(
     last_resort: bool,
 ) -> Option<Now> {
     let board = &st.board;
-    let (group_id, need_id) = (board.group_id(group), &board.act(need).id);
-    let block = |m: &SearchMove| Value::from(board.block(board.cut(m.cell).period));
     let cell = |code, m: &SearchMove| {
-        let of = Value::from(board.group_text(board.cut(m.cell).group));
-        Now::in_day(code, board.day_number(m.day(board)), of, block(m))
+        let cut = board.cut(m.cell);
+        Now {
+            day: Some(m.day(board)),
+            group: Some(Named::Text(cut.group)),
+            block: Some(cut.period),
+            ..Now::of(code, 8)
+        }
     };
     let opened = |m: &&SearchMove| m.from.is_some() && m.to.is_none();
     if last_resort && let Some(left) = moves.iter().find(opened) {
         return Some(Now {
-            to_activity: need_id.clone(),
-            for_group: Some(group_id.clone()),
+            to_activity: Some(need),
+            for_group: Some(group),
             ..cell("trade", left)
         });
     }
@@ -60,24 +61,24 @@ fn change_to_say(
     });
     Some(if let Some(m) = moved {
         Now {
-            group: group_id.clone(),
-            block: block(m),
-            activity: board.text_of(m.to),
-            to_activity: need_id.clone(),
-            to_day: Some(board.day_number(m.day(board))),
+            day: Some(day),
+            group: Some(Named::Id(group)),
+            block: Some(board.cut(m.cell).period),
+            activity: m.to,
+            to_activity: Some(need),
+            to_day: Some(m.day(board)),
             times: Some(st.count(group, need)),
             ..Now::of("across", 8)
         }
-        .on(board.day_number(day))
     } else if put.from.is_none() {
         Now {
-            activity: board.text_of(put.to),
+            activity: put.to,
             ..cell("place", put)
         }
     } else {
         Now {
-            activity: board.text_of(put.from),
-            to_activity: board.text_of(put.to),
+            activity: put.from,
+            to_activity: put.to,
             ..cell("move", put)
         }
     })
@@ -99,15 +100,22 @@ mod tests {
         let moves: Vec<SearchMove> = moves.iter().map(|&m| moved(&st, m)).collect();
         let (g, swim) = (st.group_id("g"), st.act_id("swim"));
         let now = change_to_say(&st, g, swim, &moves, last_resort).unwrap();
-        let text = |v: &Value| v.as_str().unwrap_or("-").to_owned();
-        let to_day = now.to_day.map_or(String::new(), |d| format!(" to day {d}"));
+        let act = |a: Option<Act>| a.map_or("-", |a| st.board.act_text(a));
+        let group = match now.group {
+            None => "-".to_owned(),
+            Some(Named::Id(g) | Named::Text(g)) => st.board.group_text(g),
+        };
+        let day = |d| st.board.day_number(d);
+        let to_day = now
+            .to_day
+            .map_or(String::new(), |d| format!(" to day {}", day(d)));
         format!(
             "{} day {}{to_day}: {} {} {}",
             now.code,
-            now.day.unwrap(),
-            text(&now.group),
-            text(&now.activity),
-            text(&now.to_activity)
+            day(now.day.unwrap()),
+            group,
+            act(now.activity),
+            act(now.to_activity)
         )
     }
 

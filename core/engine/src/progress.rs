@@ -8,11 +8,11 @@
 //! the points the screen would have been told. Nothing here is read by the build: a build with
 //! no watch does nothing at a pause, so a week is the same watched or not.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::js::num;
 use crate::read::Model;
-use crate::week_state::{Board, Slot, WeekState};
+use crate::week_state::{Act, Board, Day, Group, Period, Slot, WeekState};
 
 /// How much of a build each pass is, roughly (`week.js` SHARE): for the bar, never for the week.
 pub mod share {
@@ -30,30 +30,40 @@ pub mod share {
     pub const SEARCH: f64 = 0.33;
 }
 
-/// What the build is doing now (`progress.js` nowOf): a code, the protocol step, and the ids it
-/// names (each null where it doesn't apply; `forGroupId` only for a trade).
-#[derive(Debug, Clone, PartialEq)]
+/// A group a now names, by its id or by the id's text, as read back from a cell's key. The two
+/// differ only for a group of the grid whose id is null or missing: setup's records all have one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Named {
+    /// By its id.
+    Id(Group),
+    /// By its id's text.
+    Text(Group),
+}
+
+/// What the build is doing now (`progress.js` nowOf): a code, the protocol step, and what it
+/// names (each none where it doesn't apply; `for_group` only for a trade).
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Now {
     /// What it is doing (`NOW`).
     pub code: &'static str,
     /// The protocol step.
     pub step: u8,
-    /// The day's index.
-    pub day: Option<usize>,
-    /// The group's id.
-    pub group: Value,
-    /// The time block's id.
-    pub block: Value,
-    /// The activity's id.
-    pub activity: Value,
+    /// The day.
+    pub day: Option<Day>,
+    /// The group.
+    pub group: Option<Named>,
+    /// The time block.
+    pub block: Option<Period>,
+    /// The activity.
+    pub activity: Option<Act>,
     /// The activity it moves to, or the one a group is short of.
-    pub to_activity: Value,
+    pub to_activity: Option<Act>,
     /// The day it moves to.
-    pub to_day: Option<usize>,
+    pub to_day: Option<Day>,
     /// How many the group then has this week.
     pub times: Option<u32>,
     /// The group a trade is for.
-    pub for_group: Option<Value>,
+    pub for_group: Option<Group>,
 }
 
 impl Now {
@@ -63,78 +73,60 @@ impl Now {
             code,
             step,
             day: None,
-            group: Value::Null,
-            block: Value::Null,
-            activity: Value::Null,
-            to_activity: Value::Null,
+            group: None,
+            block: None,
+            activity: None,
+            to_activity: None,
             to_day: None,
             times: None,
             for_group: None,
         }
     }
 
-    /// `tell(st, code, step, s, activityId, to)`: a cell, and the activities it names.
-    pub fn at_cell(
-        board: &Board,
-        code: &'static str,
-        step: u8,
-        s: &Slot,
-        activity: Value,
-        to: Value,
-    ) -> Self {
+    /// `tell(st, code, step, s)`: at a cell.
+    pub fn at_cell(code: &'static str, step: u8, s: &Slot) -> Self {
         Self {
-            day: Some(board.day_number(s.day)),
-            group: board.group_id(s.group).clone(),
-            block: Value::from(board.block(s.period)),
-            activity,
-            to_activity: to,
+            day: Some(s.day),
+            group: Some(Named::Id(s.group)),
+            block: Some(s.period),
             ..Self::of(code, step)
         }
     }
 
-    /// A day and cell named by id (the search's own nows).
-    pub fn in_day(code: &'static str, d: usize, group: Value, block: Value) -> Self {
-        Self {
-            day: Some(d),
-            group,
-            block,
-            ..Self::of(code, 8)
+    /// As JSON, the way `nowOf` writes it. `build`: the build it was said in, its board and its
+    /// days' dates, for the date and toDate the watcher adds (`engine.js` build); none for one
+    /// said between builds, which names nothing.
+    fn json(&self, build: Option<(&Board, &[Value])>) -> Value {
+        let board = build.map(|(board, _)| board);
+        let day = |d: Option<Day>| Some(board?.day_number(d?));
+        let group = |g: Option<Named>| {
+            Some(match g? {
+                Named::Id(g) => board?.group_id(g).clone(),
+                Named::Text(g) => Value::from(board?.group_text(g)),
+            })
+        };
+        let act = |a: Option<Act>| Some(board?.act_text(a?));
+        let block = self.block.and_then(|p| Some(board?.block(p)));
+        let mut out = vec![
+            ("code", json!(self.code)),
+            ("step", json!(self.step)),
+            ("dayIndex", json!(day(self.day))),
+            ("groupId", json!(group(self.group))),
+            ("blockId", json!(block)),
+            ("activityId", json!(act(self.activity))),
+            ("toActivityId", json!(act(self.to_activity))),
+            ("toDayIndex", json!(day(self.to_day))),
+            ("times", json!(self.times)),
+        ];
+        if self.for_group.is_some() {
+            out.push(("forGroupId", json!(group(self.for_group.map(Named::Id)))));
         }
-    }
-
-    /// The same, on day d.
-    #[must_use]
-    pub fn on(self, d: usize) -> Self {
-        Self {
-            day: Some(d),
-            ..self
+        if let Some((_, dates)) = build {
+            let date = |d| day(d).and_then(|d| dates.get(d));
+            out.push(("date", json!(date(self.day))));
+            out.push(("toDate", json!(date(self.to_day))));
         }
-    }
-
-    /// As JSON, the way `nowOf` writes it; `dates`: the week's days' dates, for the date and
-    /// toDate a build's watcher adds (`engine.js` build), or None for a now said outside a build.
-    fn json(&self, dates: Option<&[Value]>) -> Value {
-        let idx = |d: Option<usize>| d.map_or(Value::Null, Value::from);
-        let mut out = Map::new();
-        out.insert("code".into(), Value::from(self.code));
-        out.insert("step".into(), Value::from(self.step));
-        out.insert("dayIndex".into(), idx(self.day));
-        out.insert("groupId".into(), self.group.clone());
-        out.insert("blockId".into(), self.block.clone());
-        out.insert("activityId".into(), self.activity.clone());
-        out.insert("toActivityId".into(), self.to_activity.clone());
-        out.insert("toDayIndex".into(), idx(self.to_day));
-        out.insert("times".into(), self.times.map_or(Value::Null, Value::from));
-        if let Some(g) = &self.for_group {
-            out.insert("forGroupId".into(), g.clone());
-        }
-        if let Some(dates) = dates {
-            let date =
-                |d: Option<usize>| d.and_then(|d| dates.get(d)).cloned().unwrap_or(Value::Null);
-            out.insert("date".into(), date(self.day));
-            out.insert("toDate".into(), date(self.to_day));
-        }
-        Value::Object(out)
+        out.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }
 }
 
@@ -187,11 +179,10 @@ impl WeekState {
         self.watch.is_some()
     }
 
-    /// Tells the watcher what the build is doing now (`tell`, `st.watch.now = ...`); `now` is
-    /// only made when watched.
-    pub fn tell(&mut self, now: impl FnOnce(&Board) -> Now) {
+    /// Tells the watcher what the build is doing now (`tell`, `st.watch.now = ...`).
+    pub fn tell(&mut self, now: Now) {
         if let Some(w) = self.watch.as_mut() {
-            w.now = now(&self.board);
+            w.now = now;
         }
     }
 
@@ -200,7 +191,7 @@ impl WeekState {
         if let Some(w) = self.watch.as_mut() {
             w.pauses.push(Pause {
                 at: w.at,
-                now: w.now.clone(),
+                now: w.now,
                 settled: w.settled,
             });
         }
@@ -292,9 +283,9 @@ impl Points {
 
     /// One build's pauses on its part of the bar (`engine.js` build), and its last, when it is
     /// done. From the pause after the one where it became known that this is the only build, the
-    /// rest of it runs on to `alone_to`. `left`: whether the build left a cell for never-blank, so
-    /// a stricter one follows.
-    pub(crate) fn build(&mut self, pauses: &[Pause], bar: Bar, left: bool) {
+    /// rest of it runs on to `alone_to`. `board`: the build's; `left`: whether it left a cell for
+    /// never-blank, so a stricter one follows.
+    pub(crate) fn build(&mut self, pauses: &[Pause], board: &Board, bar: Bar, left: bool) {
         // Where the build, and the bar, were when it became known, if it is.
         let mut alone: Option<(f64, f64, f64)> = None;
         for p in pauses {
@@ -302,7 +293,7 @@ impl Points {
             if alone.is_none() && p.settled == Some(false) {
                 alone = bar.alone_to.map(|end| (p.at, own, end));
             }
-            self.last = p.now.json(Some(&self.dates));
+            self.last = p.now.json(Some((board, &self.dates)));
             self.push(match alone {
                 Some((then, at, end)) if then < 1.0 => {
                     at + ((p.at - then) / (1.0 - then)) * (end - at)
@@ -320,6 +311,7 @@ impl Points {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::read::read_setup;
 
     fn pause(at: f64, settled: Option<bool>) -> Pause {
         Pause {
@@ -345,13 +337,16 @@ mod tests {
             share: 0.5,
             alone_to: Some(1.0),
         };
+        let camp =
+            json!({ "activities": [{ "id": "a" }], "days": [{ "dateValue": "2026-07-06" }] });
+        let model = read_setup(&camp).unwrap();
         let mut p = Points::default();
         let pauses = [
             pause(0.0, None),
             pause(0.5, Some(false)),
             pause(0.75, Some(false)),
         ];
-        p.build(&pauses, bar, false);
+        p.build(&pauses, &Board::new(&model), bar, false);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.625, 1.0]);
         // Left a cell for never-blank: the build keeps its half, and so does its last pause.
         let mut p = Points::default();
@@ -360,19 +355,47 @@ mod tests {
             pause(0.5, Some(true)),
             pause(0.75, Some(true)),
         ];
-        p.build(&pauses, bar, true);
+        p.build(&pauses, &Board::new(&model), bar, true);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.375, 0.5]);
     }
 
-    /// The date a build's watcher adds is the week's day's; a now said outside a build has none.
+    /// A group with a null id reads "null" once it has been part of a cell's key.
+    #[test]
+    fn a_null_id_said_by_its_text() {
+        let camp = json!({ "activities": [{ "id": "swim" }],
+            "days": [{ "dateValue": "2026-07-06", "groups": [{ "id": null }], "blocks": [] }] });
+        let board = Board::new(&read_setup(&camp).unwrap());
+        let g = board.grid_groups().next().unwrap();
+        let say = |group| {
+            let now = Now {
+                group: Some(group),
+                ..Now::of("move", 8)
+            };
+            now.json(Some((&board, &[])))["groupId"].clone()
+        };
+        assert_eq!(say(Named::Id(g)), Value::Null);
+        assert_eq!(say(Named::Text(g)), json!("null"));
+    }
+
+    /// The date a build's watcher adds is the week's day's; a now said between builds has none.
     #[test]
     fn a_builds_now_carries_its_dates() {
-        let mut now = Now::of("across", 8);
-        now.day = Some(1);
-        now.to_day = Some(0);
-        let dates = [Value::from("2026-07-06"), Value::from("2026-07-07")];
-        let j = now.json(Some(&dates));
+        let dates = ["2026-07-06", "2026-07-07"].map(Value::from);
+        let camp = json!({ "activities": [{ "id": "swim" }], "groups": [{ "id": "g" }],
+            "days": dates.each_ref().map(|d| json!({ "dateValue": d, "groups": [{ "id": "g" }],
+                                                     "blocks": [{ "id": "b0" }] })) });
+        let st = WeekState::new(&read_setup(&camp).unwrap());
+        let days: Vec<Day> = st.board.week_days().collect();
+        let now = Now {
+            day: Some(days[1]),
+            to_day: Some(days[0]),
+            for_group: Some(st.group_id("g")),
+            ..Now::of("across", 8)
+        };
+        let j = now.json(Some((&st.board, &dates)));
         assert_eq!((&j["date"], &j["toDate"]), (&dates[1], &dates[0]));
-        assert!(Now::of("read", 1).json(None).get("date").is_none());
+        assert_eq!((&j["dayIndex"], &j["forGroupId"]), (&json!(1), &json!("g")));
+        let read = Now::of("read", 1).json(None);
+        assert!(read.get("date").is_none() && read.get("forGroupId").is_none());
     }
 }
