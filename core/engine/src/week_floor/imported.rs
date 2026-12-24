@@ -160,6 +160,12 @@ mod tests {
             assert!(same_frame(&days, &imported));
             assert_eq!(filled(&cx, &days, &imported), found, "{this} {last_year}");
         }
+        // Two days of one date: the second has the row the first found, even for another id that
+        // reads the same.
+        let text = json!({ "id": "null" });
+        let here = one_group(&[&null]);
+        assert_eq!(filled(&cx, &one_group(&[&null, &text]), &here), 2);
+        assert_eq!(filled(&cx, &one_group(&[&text, &null]), &here), 0);
         let days = one_group(&[&null, &null]);
         assert_eq!(filled(&cx, &days, &one_group(&[&missing, &null])), 2);
         assert_eq!(filled(&cx, &days, &one_group(&[&null, &missing])), 0);
