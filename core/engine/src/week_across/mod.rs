@@ -251,6 +251,21 @@ mod tests {
         st.place(st.act_id(act), st.group_id(g), st.period_id(d, b));
     }
 
+    /// A cell a chain changed: its group, day and block, what it held and holds now ("" for Open).
+    pub(super) fn moved(
+        st: &WeekState,
+        (g, d, b, from, to): (&str, usize, &str, &str, &str),
+    ) -> SearchMove {
+        let act = |id: &str| (!id.is_empty()).then(|| st.act_id(id));
+        SearchMove {
+            cell: st.cell_id(g, d, b),
+            from: act(from),
+            to: act(to),
+            why: "minimum",
+            to_fill: Vec::new(),
+        }
+    }
+
     /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
     pub(super) fn lake_week(days: usize, extra: &Value) -> WeekState {
         let mut acts = vec![
