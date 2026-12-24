@@ -183,7 +183,7 @@ mod tests {
             st.search.work_left = left;
             st.watch = Some(Box::default());
             move_across_days(&mut st, false);
-            assert_eq!(st.take_pauses().len(), told);
+            assert_eq!(st.told(), told);
         }
     }
 

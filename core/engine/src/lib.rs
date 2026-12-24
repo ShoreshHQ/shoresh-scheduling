@@ -76,5 +76,5 @@ pub mod week_state;
 pub mod why;
 pub mod words;
 
-pub use door::answer;
+pub use door::{answer, answer_heard};
 pub use failure::{Failure, Problem};

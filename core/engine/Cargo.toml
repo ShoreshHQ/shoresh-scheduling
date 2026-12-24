@@ -11,6 +11,11 @@ publish.workspace = true
 # cdylib: the .wasm file the screens and Cloudflare load; rlib: the rulebook runner and tests.
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# The browser's copy (cloudflare/page/): a Generate says how far it is as it goes, through two
+# functions the browser gives it (src/wasm.rs). Off, the .wasm imports nothing.
+live = []
+
 [dependencies]
 # float_roundtrip: a number with a fraction or exponent is read to the nearest value, as
 # JavaScript's JSON.parse reads it (without it, serde_json can land one step off, as 0.094375 for

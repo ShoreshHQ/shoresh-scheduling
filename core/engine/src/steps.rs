@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::checks::{Checked, ShownDay, check_week};
 use crate::grid::identity;
 use crate::js::{JsMap, num, truthy};
-use crate::progress::{Points, share};
+use crate::progress::{Fill, Points, Watch, share};
 use crate::read::{Model, read_setup, split_replaced};
 use crate::setup::{list, read_days, read_parts_of_day};
 use crate::terms::Terms;
@@ -61,21 +61,19 @@ const BUILD_STEPS: [(Through, &str); 7] = [
 /// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
 /// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
 /// leniency (GEN-8.4).
-/// watched: each pause written down for the screen (`progress.rs`); the build is the same either
+/// watch: hears each pause, for the screen (`progress.rs`); the build is the same either
 /// way. The bar's parts are `week.js`'s (`share`), worked out as it works them.
 pub fn build(
     model: &Model,
     run_work_left: u64,
     strict: bool,
-    watched: bool,
+    watch: Option<Watch>,
     told: &mut dyn FnMut(&'static str, &WeekState),
 ) -> WeekState {
     let mut st = WeekState::new(model);
     st.lenient_repair = !strict;
     st.run_work_left = Some(run_work_left);
-    if watched {
-        st.watch = Some(Box::default());
-    }
+    st.watch = watch.map(Box::new);
     // Where the bar is (`week.js` at).
     let mut at = 0.0;
     for (through, name) in BUILD_STEPS {
@@ -157,23 +155,22 @@ pub(crate) struct Run<'a> {
     pub(crate) points: Option<Points>,
 }
 
-/// A build's part of the screen's bar (`engine.js` build): it fills from `from` by `share`;
-/// `once`, it may be the only build in its part, and then runs on to `end`; `code`, a second
-/// build, said first.
+/// A build's part of the screen's bar; `code`, a second build, said first.
 #[derive(Clone, Copy)]
 struct Bar {
-    from: f64,
-    share: f64,
-    once: bool,
-    end: f64,
+    fill: Fill,
     code: Option<&'static str>,
 }
 
 impl Run<'_> {
     fn build(&mut self, model: &Model, strict: bool, bar: Bar) -> Built {
-        if let (Some(p), Some(code)) = (self.points.as_mut(), bar.code) {
-            p.again(code, bar.from);
-        }
+        let watch = self.points.take().map(|mut p| {
+            if let Some(code) = bar.code {
+                p.again(code, bar.fill.from);
+            }
+            p.start(bar.fill);
+            Watch::after(p)
+        });
         self.builds += 1;
         let n = self.builds;
         let out = &mut self.out;
@@ -181,22 +178,17 @@ impl Run<'_> {
         // JS may give a negative limit; every limit is read as `work >= limit` with work never
         // negative, so 0 stops at the same place.
         let left = self.run_work.saturating_sub(self.work_used);
-        let watched = self.points.is_some();
-        let mut state = build(model, left, strict, watched, &mut |name, st| {
+        let mut state = build(model, left, strict, watch, &mut |name, st| {
             if !record {
                 return;
             }
             out.push(json!({ "step": name, "build": n, "state": state(st, through_of(name)) }));
         });
-        if let Some(p) = self.points.as_mut() {
-            let pauses = state.take_pauses();
-            p.build(
-                &pauses,
-                (bar.from, bar.share, bar.end),
-                bar.once,
-                state.left_for_never_blank,
-            );
-        }
+        self.points = state.watch.take().map(|w| {
+            let mut p = w.into_points();
+            p.done(state.left_for_never_blank);
+            p
+        });
         self.work_used += state.rule_checks + state.looks_used;
         self.rule_checks += state.rule_checks;
         let built = write_days(model, &state);
@@ -234,10 +226,12 @@ impl Run<'_> {
         code: Option<&'static str>,
     ) -> Built {
         let half = Bar {
-            from,
-            share: share / 2.0,
-            once,
-            end: from + share,
+            fill: Fill {
+                from,
+                share: share / 2.0,
+                end: from + share,
+                once,
+            },
             code,
         };
         let first = self.build(model, false, half);
@@ -245,10 +239,12 @@ impl Run<'_> {
             return first;
         }
         let again = Bar {
-            from: from + share / 2.0,
-            share: share / 2.0,
-            once: false,
-            end: 1.0,
+            fill: Fill {
+                from: from + share / 2.0,
+                share: share / 2.0,
+                end: 1.0,
+                once: false,
+            },
             code: Some("again"),
         };
         let strict = self.build(model, true, again);
