@@ -6,8 +6,7 @@ use serde_json::Value;
 use super::chain::{Chain, May};
 use super::{Cells, by_rank, fits};
 use crate::progress::Now;
-use crate::week_options::{blocked_by, can_place};
-use crate::week_rules::rule;
+use crate::week_options::{Blocker, blocked_by, can_place};
 use crate::week_state::{Act, Cell, IdSet, Slot, WeekState};
 
 /// How many moves deep.
@@ -96,10 +95,10 @@ impl Chain<'_> {
             // Whose session keeps it out: the group's own, or another group's in this period.
             let blocker = blocked_by(self.st, act, u.group, u.period);
             let (pool, last_seat) = match blocker {
-                Some(rule::ONCE_A_DAY | rule::WEEKLY_MAX) => {
+                Some(Blocker::OnceADay | Blocker::WeeklyMax) => {
                     (self.cells.by_group.get(u.group), false)
                 }
-                Some(rule::GROUPS_AT_ONCE) => (self.cells.by_period.get(u.period), true),
+                Some(Blocker::GroupsAtOnce) => (self.cells.by_period.get(u.period), true),
                 _ => continue,
             };
             let sessions = pool.iter().filter(|s| self.may_move(s.cell, act, held));
