@@ -235,7 +235,7 @@ Week builder's shared state (typed, convention points 1, 5, 10; PR #803): `engin
 | `joined.rs` | Pairs whose text keys read the same share one entry |
 | `mod.rs` | Place and unplace |
 
-Tests only: `week_reference/` is the old code, to delete when the last `week_*` file is typed and split. `week_differential.rs` runs it against the new code on every recorded week and on random camps, half small and half wider (up to 6 groups, 8 activities, 4 blocks), one seed in seven with half a group more from other programs; three small camps are also built at every work limit. `FOUND` lists seeds that once differed; they are always compared. `week_differential/tangled.rs` adds camps whose ids share a key (a "|" in an id), 12,000 a run (`TANGLED_FROM`, `TANGLED_SEEDS`); `found.json` holds the five such camps that once differed, always compared.
+Tests only: `week_reference/` is the old code, to delete when the last `week_*` file is typed and split. `week_differential.rs` runs it against the new code on every recorded week and on random camps, half small and half wider (up to 6 groups, 8 activities, 4 blocks), one seed in seven with half a group more from other programs; three small camps are also built at every work limit. `FOUND` lists seeds that once differed; they are always compared. `week_differential/tangled.rs` adds camps whose ids share a key (a "|" in an id), 12,000 a run (`TANGLED_FROM`, `TANGLED_SEEDS`); `found.json` holds five such camps that once differed and one that catches a mistake no other test does (a move that owes a session to the wrong group), always compared.
 
 Week search (typed, convention points 1, 5, 7, 10; PR #806): `engine/src/week_search/` replaces `week_search.rs`.
 
