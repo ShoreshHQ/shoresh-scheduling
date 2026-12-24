@@ -13,6 +13,7 @@ use super::tangled::tangled_camp;
 use super::{Dice, compare, env, random_camp};
 use crate::js::text;
 use crate::random::Mulberry32;
+use crate::read::read_setup;
 use crate::steps::{self, RUN_WORK};
 
 /// The imported week's items: every activity of the camp, one it no longer has, and what no build
@@ -244,16 +245,35 @@ fn reached(camp: &Value, work: u64, seen: &mut BTreeMap<String, u32>) {
         }
     }
     if used == "seeded" {
-        // In a full build, an activity the grid keeps is one a lock holds.
-        let grid = steps.iter().find(|s| s["step"] == "2").unwrap();
-        let kept = grid["state"]["keptCells"].as_array().unwrap();
-        if kept.iter().any(|k| text(k.get(1)).starts_with("A:")) {
+        let grid = &steps.iter().find(|s| s["step"] == "2").unwrap()["state"];
+        let locked = locked_cells(camp);
+        let is_locked = |k: Option<&Value>| locked.contains(&text(k));
+        let kept = grid["keptCells"].as_array().unwrap();
+        if kept
+            .iter()
+            .any(|k| is_locked(k.get(0)) && text(k.get(1)).starts_with("A:"))
+        {
             note("seeded, a held lock");
         }
-        if !grid["state"]["lockedOpen"].as_array().unwrap().is_empty() {
+        let open = grid["lockedOpen"].as_array().unwrap();
+        if open.iter().any(|k| is_locked(Some(k))) {
             note("seeded, a locked Open cell");
         }
     }
+}
+
+/// The cells the camp's locks name, by key (`group|day|block`), of groups in setup: one that isn't
+/// keeps its cells without a lock.
+fn locked_cells(camp: &Value) -> Vec<String> {
+    let model = read_setup(camp).unwrap();
+    let locks = camp["locks"].as_array().into_iter().flatten();
+    let own = locks.filter(|lock| model.groups.has(&lock["groupId"]));
+    own.filter_map(|lock| {
+        let day = model.days.iter().find(|day| day.date == lock["date"])?;
+        let [group, block] = ["groupId", "blockId"].map(|of| text(lock.get(of)));
+        Some(format!("{group}|{}|{block}", day.index))
+    })
+    .collect()
 }
 
 const MUST_REACH: [&str; 11] = [
