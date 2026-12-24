@@ -24,7 +24,7 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   | --------------- | ------ | -------------------------------------------------------------------- |
   | `unknownCall`   | 400    | The request names a call other than `generate`                       |
   | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                    |
   | `wrongMethod`   | 405    | Another method than the address takes                                |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
 
@@ -126,14 +126,14 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **353 of the rulebook's 434 week cases are stored and opened the same.**
+- **353 of the rulebook's 435 week cases are stored and opened the same.**
 - **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
 - **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
   build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
 - Only one case has an elective set in it, so electives are the least proven part.
 
-The other 81 are listed in the test, with why: 61 need what isn't kept yet (other programs 43, imported weeks 13, special days 5) and 20
+The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
 hold setup no camp can have, or a deleted group's row.
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
