@@ -31,6 +31,8 @@ use crate::week_options::can_place;
 use crate::week_reference as old;
 use crate::week_state::{Group, Id, WeekState};
 
+mod tangled;
+
 // ── What both builds hold ──────────────────────────────────────────────────
 
 /// What a new build holds that its step case doesn't write.
@@ -753,9 +755,12 @@ fn every_recorded_week_is_the_same_on_both() {
     assert!(differ.is_empty(), "{}\n{}", differ.len(), differ.join("\n"));
 }
 
-/// Seeds a long run once found the two builds apart on: a cell's key naming another day's slot, and
-/// a repair lifting two multi-block placements at once. Always compared.
-const FOUND: [u32; 2] = [108_251, 113_426];
+/// Seeds only a long run reaches, always compared. Two once found the two builds apart: a cell's
+/// key naming another day's slot, and a repair lifting two multi-block placements at once. Four
+/// reach what few camps do in a repair's chain: an activity its group can't have, whose id names one
+/// it can; a multi-block placement with a held cell; one that
+/// starts in a kept cell; a peer's cell whose key names another slot.
+const FOUND: [u32; 6] = [108_251, 113_426, 4945, 4142, 2657, 23_402];
 
 /// Seeded random camps, everything compared.
 #[test]
