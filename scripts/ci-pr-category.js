@@ -17,7 +17,7 @@
 const { execFileSync } = require("child_process");
 
 // Paths CI never deploys and the org check never runs. They only affect the
-// "LWC Jest and Code Analyzer" and Mac checks, which always runs.
+// "LWC Jest and Code Analyzer" and Mac checks, which always run.
 const NO_ORG_EFFECT = [
   /^docs\//,
   /^\.claude\//,

@@ -73,7 +73,7 @@ the files the pull request changes and picks one of three:
 
 | Category | What changed                                                                                                                                                                                                                                                                                                                          | What the org check does                                            |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), Jest and lint settings, `package.json`, the workflows other than `ci-org.yml`, and the scripts only they run | Passes at once. Doesn't wait in line for the test org or touch it. |
+| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), Jest and lint settings, `package.json`, the other checks' workflows and scripts (named in the script; a new one is `full`) | Passes at once. Doesn't wait in line for the test org or touch it. |
 | `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files                                                                                                              | Deploys to the test org (proves it deploys); no Apex tests.        |
 | `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, `ci-org.yml`, other `scripts/`, `config/`                                                                                                                                                                                                                      | Deploys and runs the Apex tests the change can affect (below).     |
 
@@ -578,8 +578,8 @@ the package's namespace (`HereComesThe`, from `sfdx-project.json`) linked to it,
 Dev Hub's daily allowance of new test orgs isn't used up. Then it deletes the old test org,
 creates a new 30-day one with the namespace, hands its login to GitHub as `SFDX_AUTH_URL_CI`
 (nothing is shown on screen or saved to a file), and prints the new org's namespace and expiry
-date. Then re-run the failed check: on the pull request, **Checks** tab → **CI** →
-**Re-run all jobs**. Each renewal is also a clean from-scratch check.
+date. Then re-run the failed check: on the pull request, **Checks** tab →
+**Salesforce test org** → **Re-run all jobs**. Each renewal is also a clean from-scratch check.
 
 Current test org: created 2026-11-18, expires 2026-12-19, on the new Dev Hub (Developer Edition org 00Dbm000014tFy6, signed up 2026-10-20). The old Dev Hub (00DgK00000VLOOr) was frozen by Salesforce on 2026-10-20 because a sign-in came through a VPN, and with one admin it could not be unfrozen. Turn any VPN off before signing in to Salesforce.
 
