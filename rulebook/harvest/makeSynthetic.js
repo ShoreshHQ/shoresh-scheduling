@@ -161,6 +161,73 @@ function electiveCamp() {
   };
 }
 
+/**
+ * A week kept from the import (step 8's floor) that holds three of the director's own cells, each
+ * where the import has another activity: Bunk 1's locked Archery, Bunk 2's locked Open cell and
+ * Bunk 2's Canoe put there by hand (which locks it), an activity Bunk 2 isn't set up for. Swim and
+ * Drama share the pool, so the first build, placing Swim, leaves Bunk 2 two cells emptier.
+ */
+function lockedImportCamp() {
+  const base = camp({
+    groups: 2,
+    blocks: 4,
+    dates: DATES.slice(0, 1),
+    activities: [
+      {
+        id: "swim",
+        name: "Swim",
+        location: "pool",
+        length: 2,
+        timesPerWeekMin: 1,
+        groupsAtOnce: 1,
+        priority: "High"
+      },
+      { id: "canoe", name: "Canoe", groupsAtOnce: 1 },
+      { id: "hike", name: "Hike", groupsAtOnce: 1 },
+      {
+        id: "drama",
+        name: "Drama",
+        location: "pool",
+        length: 2,
+        groupsAtOnce: 1
+      },
+      { id: "archery", name: "Archery", groupsAtOnce: 1 },
+      { id: "music", name: "Music", groupsAtOnce: 1 }
+    ],
+    eligibilities: [
+      { id: "e1", activity: "swim", group: "g1" },
+      { id: "e2", activity: "canoe", group: "g1" },
+      { id: "e3", activity: "hike", group: "g1" },
+      { id: "e4", activity: "drama", group: "g2" },
+      { id: "e5", activity: "music", group: "g1" }
+    ]
+  });
+  const item = (id, name) => ({ kind: "A", id, name });
+  const lock = (groupId, blockId) => ({ date: DATES[0], groupId, blockId });
+  return {
+    ...base,
+    locations: [{ id: "pool", name: "Pool", groupsThatFit: 1, sortOrder: 1 }],
+    days: base.days.map((day) => ({
+      ...day,
+      items: [item("archery", "Archery"), item("canoe", "Canoe")],
+      rows: [",,1,", ",,,2"]
+    })),
+    locks: [lock("g1", "b2"), lock("g2", "b2"), lock("g2", "b3")],
+    imported: base.days.map((day) => ({
+      ...day,
+      items: [
+        item("canoe", "Canoe"),
+        item("hike", "Hike"),
+        item("music", "Music"),
+        item("drama", "Drama"),
+        item("archery", "Archery")
+      ],
+      rows: ["1,2,3,3", "4,^,5,5"]
+    })),
+    importedName: "Week 1 (imported)"
+  };
+}
+
 const CASES = [
   {
     name: "a short week whose minimums the camp chose to lower (WEEK-4.2)",
@@ -222,6 +289,11 @@ const CASES = [
       activities: [{ id: "swim", name: "Swim" }],
       eligibilities: [{ id: "e1", activity: "swim", group: "nobody" }]
     })
+  },
+  {
+    name: "a week kept from the import holds the director's lock, locked Open cell and hand edit (GEN-8.21)",
+    protocol: ["GEN-8.21", "GEN-8.22", "GEN-2.3", "GEN-2.5", "GEN-2.9"],
+    camp: lockedImportCamp()
   }
 ];
 
