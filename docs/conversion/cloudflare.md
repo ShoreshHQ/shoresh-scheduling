@@ -145,25 +145,28 @@ Free limits, read 2026-12-24
 request, 100,000 requests a day, 5 million rows read and 100,000 written a day, 1 GB an object. The objects' page
 says 30 seconds a request, and also "the same" limits as any Worker; this is held to 10 ms.
 
-Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51615362991), all at the
-one address and in the one object a camp has. Of each time, about 3.6 ms is only the asking and
-answering. A half locked week costs a save the most, since each row goes through the core's lock gate:
+Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51634957606), all at the
+one address and in the one object a camp has. Of each time, about 2.5 ms is only the asking and
+answering. GitHub's machines differ: a slower one the same day (run 51615362991) took 7.0 to 9.6 ms for
+the large camp's three. A half locked week costs a save the most, since each row goes through the core's
+lock gate. Asking it only about rows that changed was tried and not kept: over two runs each way the
+large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on a Mac).
 
 | Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
 | ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
-| Small  | 60    | 28              | 5             | 7.0      | 15 / 4                    | 1.1           | 6.0      | 6.3                   |
-| Medium | 330   | 48              | 11            | 7.7      | 24 / 6                    | 3.2           | 6.3      | 8.0                   |
-| Large  | 840   | 66              | 16            | 8.0      | 31 / 6                    | 4.7           | 7.0      | 9.6                   |
+| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.0      | 4.9                   |
+| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 4.9      | 6.7                   |
+| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.7      | 8.4                   |
 
 - **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
   of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved
-  until 00:00 UTC, which is evening in North America.
+  until 00:00 UTC, late afternoon or evening in North America.
 - **Time fits, but the large camp is close to 10 ms**, more so on the first request after a pause: that
-  and the request that put the camp to sleep took 13 to 17 ms together. Going over now and then is let
+  and the request that put the camp to sleep took 10 to 17 ms together. Going over now and then is let
   through. Cloudflare's own machines were not measured; a trial on a free account would settle it.
-- **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.7, 4.4
-  and 11.6 ms (small, medium, large; in Node on the same machine), on top of the save.
+- **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.7, 4.7
+  and 12.3 ms (small, medium, large; in Node on the same machine), on top of the save.
 
 ### Its refusals
 
