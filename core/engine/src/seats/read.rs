@@ -136,6 +136,8 @@ impl<'a> Request<'a> {
                 let name = opt_text(c, "name")?.or(key).unwrap_or(id);
                 Ok(Linked { id, key, name })
             })?,
+            // A caller sends each period once: one sent twice gives a camper two seats, counted
+            // as one.
             linked_times: rows(input, "linkedChoiceTimes", |m| {
                 let linked = id(m, "linkedChoiceId")?;
                 let time = id(m, "timeId")?;

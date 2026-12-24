@@ -61,7 +61,7 @@ pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
 
     let mut solved = Vec::new();
     let mut dropped = Vec::new();
-    for (at, (time, set_seats)) in camp.times.iter().zip(&set_seats).enumerate() {
+    for (at, (time, set_seats)) in camp.times.iter().zip(set_seats).enumerate() {
         let (mut seats, not_run) = one_time::solve(at, time, set_seats, &choices);
         seats.sort_by_key(|s| s.camper.at);
         let seats: Vec<Value> = seats.iter().map(|s| s.to_json(time.id)).collect();

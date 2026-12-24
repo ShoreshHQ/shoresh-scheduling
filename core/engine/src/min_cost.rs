@@ -11,14 +11,12 @@
 //!
 //! That fallback, and the path walk's exits for a missing or looping path, are reachable only
 //! from a seating with a negative-cost cycle in it. Successive shortest paths from no seats never
-//! makes one (each pass seats along a cheapest path, so the seating stays cheapest for its size),
-//! whatever the costs, so `min_cost_assign` never takes them: 200,000 random tables with costs
-//! from -5 to 5 never reached the JavaScript's fallback (review of #764). They are kept, as the
-//! JavaScript keeps the fallback and the missing-step exit. The walk's bound is Rust's own: the
-//! JavaScript's walk has none, and on such a seating would loop for ever where this one
-//! gives up (no seating a run makes reaches it, so no case differs). The unit tests below reach
-//! the backwards search's failure and the walk's bound directly from such a seating; the fallback
-//! loop itself and the walk's missing-step exit stay unrun.
+//! makes one with whole ranks, all a camp can store: each pass seats along a cheapest path, so the
+//! seating stays cheapest for its size. Fractional ranks can reach it by rounding: sums taken in
+//! another order differ in their last digit, and a cycle that costs nothing reads as below 0. The
+//! walk's bound is Rust's own: the JavaScript's walk has none, and on such a table loops for ever
+//! where this one gives up and leaves the rows still waiting unseated. The unit tests below pin
+//! such a table, and reach each search directly from a seating with a cycle.
 
 /// What a row costs in a column it may not take.
 pub const FORBIDDEN: f64 = f64::INFINITY;
@@ -118,7 +116,8 @@ impl Seating<'_> {
         }
         for _ in 0..self.seat.len() + self.room.len() {
             let mut changed = false;
-            // A row reaches a column it isn't in.
+            // A row reaches a column it isn't in. Its own is left out by name: with fractional
+            // ranks, rounding can make stepping back into it look cheaper, and move a seat.
             for (row, (seat, to)) in self.seat.iter().zip(&mut to_row).enumerate() {
                 let costs = self.costs(row);
                 for &(col, from) in &moved {
@@ -268,5 +267,44 @@ mod tests {
     #[test]
     fn leaves_a_row_out_when_nothing_has_room() {
         assert_eq!(min_cost_assign(&[1.0, 1.0], &[1]), vec![Some(0), None]);
+    }
+
+    const NO: f64 = FORBIDDEN;
+
+    /// Rounding makes a cycle here: the JavaScript never returns, so nothing compares the two.
+    #[test]
+    fn a_cycle_made_by_rounding_ends_with_the_last_row_unseated() {
+        #[rustfmt::skip]
+        let cost = [
+            0.1, 0.7, NO,
+            0.1, 0.7, 2.2,
+            0.7, NO, NO,
+        ];
+        assert_eq!(
+            min_cost_assign(&cost, &[1, 1, 1]),
+            vec![Some(0), Some(1), None]
+        );
+        // The same choices in whole ranks seat everyone.
+        let whole = cost.map(|c| (c * 10.0).round());
+        assert_eq!(
+            min_cost_assign(&whole, &[1, 1, 1]),
+            vec![Some(1), Some(2), Some(0)]
+        );
+    }
+
+    /// The backwards search never steps a row back into its own column: here rounding would make
+    /// that look cheaper, and row 1 would be seated in row 0's place.
+    #[test]
+    fn a_row_never_steps_back_into_its_own_column() {
+        #[rustfmt::skip]
+        let cost = [
+            0.7, 1.1,
+            0.6, NO,
+            NO, 2.2,
+            0.2, 1.1,
+            0.1, 0.6,
+        ];
+        let want = vec![Some(1), None, None, Some(0), Some(0)];
+        assert_eq!(min_cost_assign(&cost, &[2, 1]), want);
     }
 }

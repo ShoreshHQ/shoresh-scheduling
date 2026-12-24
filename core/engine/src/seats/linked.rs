@@ -9,6 +9,7 @@ use crate::min_cost::{FORBIDDEN, min_cost_assign};
 
 use super::camp::{Camp, Camper};
 use super::choices::{Choices, Held};
+use super::output::{How, Seat};
 use super::read::{LinkedTime, Request};
 
 /// A linked choice taken whole: every period the run can give it, or none.
@@ -23,15 +24,6 @@ pub struct Set<'a> {
     times: Vec<usize>,
     /// The fewest seats left at any period, after locks.
     room: u32,
-}
-
-/// A seat a set gives.
-pub struct SetSeat<'a> {
-    pub camper: Camper<'a>,
-    pub activity: &'a str,
-    pub set_id: &'a str,
-    pub key: &'a str,
-    pub held: Held,
 }
 
 /// A time and an activity or offering, as one text joined by a NUL: two pairs that join alike
@@ -117,8 +109,8 @@ pub fn sets<'a>(request: &'a Request<'a>, camp: &Camp<'a>) -> Vec<Set<'a>> {
 }
 
 /// Who gets each set: the seats at each of the run's times, in camper order.
-pub fn place<'a>(camp: &Camp<'a>, sets: &[Set<'a>], choices: &Choices) -> Vec<Vec<SetSeat<'a>>> {
-    let mut seats: Vec<Vec<SetSeat>> = camp.times.iter().map(|_| Vec::new()).collect();
+pub fn place<'a>(camp: &Camp<'a>, sets: &[Set<'a>], choices: &Choices) -> Vec<Vec<Seat<'a>>> {
+    let mut seats: Vec<Vec<Seat>> = camp.times.iter().map(|_| Vec::new()).collect();
     // A camper away at one of a set's times, or holding a locked seat at one (the lock stands),
     // can't take it whole.
     let wants = |camper: Camper, at: usize, set: &Set| -> Option<Held> {
@@ -153,12 +145,14 @@ pub fn place<'a>(camp: &Camp<'a>, sets: &[Set<'a>], choices: &Choices) -> Vec<Ve
         };
         for (time, activity) in &set.periods {
             if let Some(seats) = seats.get_mut(*time) {
-                seats.push(SetSeat {
+                seats.push(Seat {
                     camper: *camper,
                     activity,
-                    set_id: set.id,
-                    key: set.key,
-                    held: *held,
+                    how: How::Linked {
+                        set_id: set.id,
+                        key: set.key,
+                        held: *held,
+                    },
                 });
             }
         }

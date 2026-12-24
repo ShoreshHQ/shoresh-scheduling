@@ -7,7 +7,6 @@ use crate::min_cost::{FORBIDDEN, min_cost_assign};
 
 use super::camp::{Camper, ElectiveTime};
 use super::choices::{Choices, Held};
-use super::linked::SetSeat;
 use super::output::{Dropped, How, Reason, Seat};
 use super::read::Offering;
 
@@ -49,7 +48,7 @@ struct Row<'a> {
 pub fn solve<'a>(
     at: usize,
     time: &ElectiveTime<'a>,
-    linked: &[SetSeat<'a>],
+    linked: Vec<Seat<'a>>,
     choices: &Choices<'a>,
 ) -> (Vec<Seat<'a>>, Vec<Dropped<'a>>) {
     let mut seats = taken(at, time, linked, choices);
@@ -126,7 +125,7 @@ pub fn solve<'a>(
 fn taken<'a>(
     at: usize,
     time: &ElectiveTime<'a>,
-    linked: &[SetSeat<'a>],
+    linked: Vec<Seat<'a>>,
     choices: &Choices<'a>,
 ) -> Vec<Seat<'a>> {
     let locked = time.locked.iter().map(|l| {
@@ -141,15 +140,6 @@ fn taken<'a>(
                 rank: choices.at(l.camper, key, at).map(|h| h.rank),
             },
         }
-    });
-    let linked = linked.iter().map(|s| Seat {
-        camper: s.camper,
-        activity: s.activity,
-        how: How::Linked {
-            set_id: s.set_id,
-            key: s.key,
-            held: s.held,
-        },
     });
     let mut seats: Vec<Seat> = locked.chain(linked).collect();
     seats.sort_by_key(|s| s.camper.at);

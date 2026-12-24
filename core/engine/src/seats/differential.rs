@@ -849,15 +849,17 @@ fn random_camps_answer_as_before() {
 fn random_tables_match_as_before() {
     let mut r = Draw(Mulberry32::new(setting("DIFF_FROM", 1)));
     let fractions = [0.1, 0.2, 0.3, 0.7, 1.1, 1e16, 1.0, -0.3, 1000.0];
+    let tenths = [0.1, 0.2, 0.3, 0.6, 0.7, 1.1, 2.2, 3.3];
     let (mut moved, mut left_out) = (0, 0);
     for table in 0..setting("DIFF_SEEDS", 20_000) {
         let (rows, cols) = (r.below(14), 1 + r.below(6));
-        let (kind, blank) = (r.below(4), r.of(&[0.0, 0.1, 0.5]));
+        let (kind, blank) = (r.below(5), r.of(&[0.0, 0.1, 0.5]));
         let mut cell = |_| {
             (!r.chance(blank)).then(|| match kind {
                 0 => (1 + r.below(3)) as f64,
                 1 => r.of(&fractions),
                 2 => r.below(9) as f64 - 4.0,
+                3 => r.of(&tenths),
                 _ => r.0.next_draw(),
             })
         };
