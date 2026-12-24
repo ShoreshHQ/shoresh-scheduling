@@ -3,11 +3,11 @@
  * Machine-made mistakes in the TypeScript that runs on Cloudflare (skills/engine-proof/SKILL.md).
  * Each one is a real edit to one changed line; then the Cloudflare tests run, and the edit is taken
  * back. The verdicts:
- *   CAUGHT          a test file failed, and passes again without the mistake
+ *   CAUGHT          a test file failed twice, and passes again without the mistake
  *   SURVIVED        every test passed: a gap in the tests, or a harmless mistake
  *   TYPES ONLY      every test passed, but the types don't allow it: no test covers the line
  *   TIMED OUT       a test file didn't finish; nobody knows whether it would have failed
- *   NO VERDICT      the test that failed also fails without the mistake
+ *   NO VERDICT      the test failed only once, or fails without the mistake too
  * Only CAUGHT counts as caught.
  *
  * Edits the files in <root>, so run it only on a throwaway checkout (.github/workflows/machine-mistakes.yml).
@@ -174,7 +174,14 @@ function changedMistakes(root, base) {
   const diff = spawnSync(
     "git",
     [
-      ...["diff", "--unified=0", "--no-renames", "--diff-filter=d"],
+      ...[
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--unified=0",
+        "--no-renames",
+        "--diff-filter=d"
+      ],
       ...[`${base}...HEAD`, "--", "cloudflare/src", "screens"]
     ],
     { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }
@@ -211,8 +218,9 @@ async function main([root, base, ...numbers]) {
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
     }
   };
-  if (all.length === 0) {
-    say("No TypeScript that runs has changed, so there is no mistake to try.");
+  const mine = share(all, shard, shards).slice(0, most);
+  if (mine.length === 0) {
+    say(`${all.length} mistakes possible in the whole change; 0 for this job.`);
     return;
   }
 
@@ -255,9 +263,11 @@ async function main([root, base, ...numbers]) {
     for (const file of tests) {
       const now = await ask(file);
       if (now === "passed") continue;
-      restore();
       if (now === "timed out") return ["TIMED OUT", file];
-      return (await ask(file)) === "passed"
+      // Asked again with the mistake, then without it: one chance failure must not count.
+      const again = await ask(file);
+      restore();
+      return again === "failed" && (await ask(file)) === "passed"
         ? ["CAUGHT", file]
         : ["NO VERDICT", file];
     }
@@ -266,7 +276,7 @@ async function main([root, base, ...numbers]) {
   say(`${all.length} mistakes possible in the whole change.\n`);
   say("| Verdict | Test | Where | Mistake |\n| --- | --- | --- | --- |");
   const counts = {};
-  for (const mistake of share(all, shard, shards).slice(0, most)) {
+  for (const mistake of mine) {
     const where = path.join(root, mistake.file);
     const text = readFileSync(where, "utf8");
     const restore = () => writeFileSync(where, text);

@@ -93,7 +93,7 @@ lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `scre
      says nothing about the tests.
 3. For each SURVIVED, `missed` or TYPES ONLY add a test that catches it, or say in the pull request
    why it changes nothing a camp could see. List them all there, with how many were tried of how
-   many. Rust in `wasm.rs` always shows as missed: only the WebAssembly checks run it.
+   many, and list TIMED OUT, NO VERDICT and `unviable` as unknown. Rust in `wasm.rs` always shows as missed: only the WebAssembly checks run it.
 
 GitHub gives us 20 machines at once, shared with every pull request's checks. This workflow uses 6
 at most; give any other mistakes run a `max-parallel` too.

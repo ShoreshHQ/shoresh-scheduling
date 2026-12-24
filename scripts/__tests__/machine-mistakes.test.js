@@ -169,6 +169,15 @@ describe("machine-made mistakes, run on a made-up change", () => {
     expect(verdicts(did)).toEqual(["NO VERDICT: true  ->  false"]);
   });
 
+  it("never calls one caught when its test failed only once", () => {
+    // Fails the second time it is asked, whatever the code says.
+    const did = go(
+      "export const on = true;\n",
+      `import { appendFileSync, readFileSync } from "node:fs";\nappendFileSync("ran", "x");\nif (readFileSync("ran", "utf8").length === 2) throw new Error("chance");\n`
+    );
+    expect(verdicts(did)).toEqual(["NO VERDICT: true  ->  false"]);
+  });
+
   it("refuses tests that fail with no mistake in them, and a bad number", () => {
     const failing = go("export const on = true;\n", "throw new Error();\n");
     expect(failing.status).not.toBe(0);
