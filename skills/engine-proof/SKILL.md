@@ -15,7 +15,7 @@ workflow is extra: no required check waits for it.
 2. Start it. Every input is optional; these are the defaults:
 
    ```sh
-   gh workflow run engine-proof.yml --repo ShoreshHQ/shoresh-scheduling --ref main \
+   gh workflow run engine-proof.yml --ref main \
      -f ref=my-branch \
      -f diff_seeds=1000 -f diff_from=1 -f diff_full=1 -f diff_shards=4 \
      -f tangled_seeds=1000 -f tangled_from=1 -f tangled_shards=4 \
@@ -36,8 +36,8 @@ workflow is extra: no required check waits for it.
 3. Find the run and watch it in the foreground:
 
    ```sh
-   gh run list --repo ShoreshHQ/shoresh-scheduling --workflow engine-proof.yml --limit 3
-   gh run watch RUN_ID --repo ShoreshHQ/shoresh-scheduling --exit-status
+   gh run list --workflow engine-proof.yml --limit 3
+   gh run watch RUN_ID --exit-status
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states how many
@@ -56,8 +56,8 @@ workflow is extra: no required check waits for it.
 
 ## Run it by hand (a person, or the Mac)
 
-On the shared Mac, hold the heavy-job lock around each command (`mkdir /tmp/shoresh-heavy.lock`
-to take it, `rmdir` to release it; never remove another's) and keep the defaults of 2 cargo jobs
+On the shared Mac, hold the heavy-job lock around each command (the lock folder named in CLAUDE.md: `mkdir` it
+to take it, `rmdir` to release it, never remove another's) and keep the defaults of 2 cargo jobs
 and 2 test threads. Run from the repository root, with the Rust from `core/rust-toolchain.toml`.
 
 1. See the shards a request would make:

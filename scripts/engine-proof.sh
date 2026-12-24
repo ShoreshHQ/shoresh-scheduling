@@ -9,7 +9,7 @@
 #
 # Every setting arrives as an environment variable, never pasted into a command. A run that
 # compared no camp, or a test filter that matched no test, fails: silence is never a pass.
-# Shared Mac: take /tmp/shoresh-heavy.lock around each run (the default is 2 cargo jobs).
+# Shared Mac: take the heavy-job lock around each run (CLAUDE.md names it) (the default is 2 cargo jobs).
 set -euo pipefail
 set -m # background jobs get their own process group, so a time limit can stop cargo's children too
 
