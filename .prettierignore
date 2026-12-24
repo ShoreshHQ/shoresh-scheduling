@@ -21,3 +21,5 @@ docs/design/setup/
 jest/desktop-engine/
 rulebook/cases/week/
 rulebook/cases/steps/
+# The benchmark's camps, written by rulebook/differential/__tests__/cloudflareCamps.test.js
+cloudflare/bench/camps/
