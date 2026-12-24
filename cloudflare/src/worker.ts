@@ -7,7 +7,8 @@
  */
 import engine from "../../core/target/wasm32-unknown-unknown/release/engine.wasm";
 import { insideBase } from "./base-path.ts";
-import { Core, startEngine, type Reply } from "./core.ts";
+import { Core, startEngine } from "./core.ts";
+import { statusOf } from "./status.ts";
 
 export interface Env {
   /** Set only by local/server.ts, when it starts the Worker on this computer. */
@@ -19,7 +20,10 @@ export interface Env {
 /** The biggest request taken: the large synthetic camp's is 17 KB (bench/camps/). */
 const MOST_BYTES = 1024 * 1024;
 
-const core = new Core(() => startEngine(engine));
+const core = new Core(() => {
+  console.log("The core started.");
+  return startEngine(engine);
+});
 
 /** The Worker's own no, in the shape the core refuses in (core-shape.md, section 2). */
 function refusal(status: number, says: string, field?: string): Response {
@@ -32,18 +36,6 @@ function refusal(status: number, says: string, field?: string): Response {
     },
     { status, headers: { "cache-control": "no-store" } }
   );
-}
-
-/** The status a web door gives each kind of reply (core-shape.md, section 2). */
-function statusOf(kind: Reply["kind"]): number {
-  switch (kind) {
-    case "answer":
-      return 200;
-    case "refused":
-      return 400;
-    case "changedSince":
-      return 409;
-  }
 }
 
 /** The request's bytes, or null once they pass the limit (whatever its headers claimed). */

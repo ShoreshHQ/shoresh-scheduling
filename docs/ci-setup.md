@@ -520,7 +520,7 @@ shows how many seconds it took.
 ## Dependency updates (Dependabot)
 
 `.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch
-updates, grouped, and one for the GitHub Actions' minor and patch updates. Each major update gets
+updates, grouped, one for the Cloudflare part's own npm packages (`cloudflare/`) the same way, and one for the GitHub Actions' minor and patch updates. Each major update gets
 a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
 #623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
 every job). Each is a single change like any other: the

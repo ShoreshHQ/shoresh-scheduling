@@ -27,19 +27,28 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   | `wrongMethod`   | 405    | Anything but POST                                            |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (there is no sign-in yet) |
 
-- **Cloudflare's free plan doesn't fit it as it stands:** the numbers and the options are in
-  `cloudflare/README.md`, "Does it fit Cloudflare's limits?".
+- **It stays as the proof that the core runs in workerd**, byte for byte on every week in the shared
+  rulebook. A camp's week is not built here (next).
+
+## Where the week is worked out: in the person's browser
+
+Decided 2026-12-24. On Cloudflare the person's browser runs the core, as in Salesforce today, and the
+Worker is for the records and the screens' calls. Cloudflare's free plan gives a request 10 ms of processor time, and
+that doesn't fit: on GitHub's Linux machine (2026-12-24, CI run 51597749226) the benchmark's small
+camp took 76 ms, the medium 114 ms and the large 958 ms, once running, and one 12-cell week 340 ms.
+No size of camp is safe, so there is no size cap. Memory was never the problem: 7 MB of 128 for the
+large camp. All the figures: `cloudflare/README.md`, "Does it fit Cloudflare's limits?".
 
 ## Planned
 
 - **The camp's own free Cloudflare account.** Making it and accepting Cloudflare's terms is the
-  camp's; for the rehearsal, Greg makes the builders' account and accepts the terms, never an
-  agent (P, step 6).
+  camp's. The rehearsal uses an account that already exists; signing in to it and accepting terms
+  stay Greg's, never an agent's (P, step 6).
 - **Screens:** the core half of every screen (rules, words, door calls, record shape) in plain
   TypeScript, drawn by Cloudflare's own drawing layer: whichever is quickest there (maybe React),
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
-- **Back end:** a Worker that answers the screens' calls, running the Rust core as WebAssembly
-  (one call so far, above).
+- **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
+  (above).
 - **Records:** kept in a Durable Object. The core still needs its own "two saves clash" guard;
   Salesforce's row locks don't come with it (A:250).
 - **Sign-in:** Cloudflare Access, with who may sign in chosen by the camp. Shoresh keeps no

@@ -80,12 +80,16 @@ export class Core {
 
   /**
    * Asks the core. An engine that stopped part way is broken for good (core/README.md), so it is
-   * dropped and a fresh one asked once more; when that fails too, this throws.
+   * dropped and a fresh one asked once more; when that fails too, this throws. The first failure
+   * is logged, so a core that keeps breaking is seen though every answer comes out right.
    */
   ask(request: Uint8Array): Reply {
     try {
       return this.#ask(request);
-    } catch {
+    } catch (error) {
+      // Only what kind of failure: never the request, nor anything made from it.
+      const kind = error instanceof Error ? error.name : "unknown";
+      console.error(`The core failed (${kind}); asking a fresh one.`);
       return this.#ask(request);
     }
   }
