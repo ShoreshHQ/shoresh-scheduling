@@ -193,8 +193,10 @@ mod tests {
 
     use serde_json::json;
 
-    use super::super::tests::{lake_week, put, week};
+    use super::super::chain::{Placement, Step};
+    use super::super::tests::{lake_week, put, week, week_of};
     use super::super::{PAIR_WORK, best_chain, put_in};
+    use super::{Chain, open_on};
     use crate::week_search::SearchMove;
     use crate::week_state::{Act, WeekState};
 
@@ -255,5 +257,29 @@ mod tests {
         let mut st = lake_week(2, &extra);
         let (_, moves) = swim_chain(&mut st, true);
         assert_eq!(moves.unwrap(), [["g|1|b0", "Open", "swim"]]);
+    }
+
+    /// GEN-8.26: only the days the chain moved something on are looked at. Group "g|0"'s cell on
+    /// Tuesday at "b" and group "g"'s on Monday at "1|b" have one key, `g|0|1|b`: moving g's Arts
+    /// along Monday leaves Monday as full, and that Tuesday cell is not looked at.
+    #[test]
+    fn gen_8_26_only_the_days_moved_on_are_looked_at() {
+        let arts = json!([{ "id": "arts", "name": "Arts" }]);
+        let mut st = week_of(2, &["b", "1|b"], &["g", "g|0"], &arts, &json!([]));
+        put(&mut st, "arts", "g", 0, "1|b");
+        let (act, group) = (st.act_id("arts"), st.group_id("g"));
+        let [from, to] = ["1|b", "b"].map(|b| Placement {
+            act,
+            group,
+            period: st.period_id(0, b),
+        });
+        let board = Rc::clone(&st.board);
+        let mut chain = Chain::new(&mut st, &board, (group, act), 1, false);
+        chain.take(Step::Lifted(from));
+        assert!(chain.a_day_has_more_open());
+        chain.take(Step::Placed(to));
+        assert!(!chain.a_day_has_more_open());
+        let tuesday = board.day_of(chain.st.period_id(1, "b"));
+        assert!(open_on(chain.st, tuesday) > *chain.before.open.get(tuesday));
     }
 }
