@@ -10,38 +10,49 @@ use std::rc::Rc;
 use serde_json::Value;
 
 use crate::at_camp::at_camp;
+use crate::check_inputs::ElectivePlace;
 use crate::js::text;
 use crate::kept::{Run, keeps, lock_key, runs_of};
 use crate::week_options::fillable;
-use crate::week_state::{Day, Group, Kept, Slot, Table, WeekState};
+use crate::week_state::{Act, Day, Group, Kept, Place, Slot, Table, WeekState};
 
-/// GEN-2.1, 2.2, 2.9, 2.10: a kept run goes into the ledgers. An activity counts toward weekly
-/// totals, once a day and its place; a fixed or recurring activity takes up its place; an
-/// elective set takes up each of its offerings' places (one group per division taking it); an
-/// activity off this week takes up its place and counts toward nothing else.
+/// What a kept item is to the build, read once from the grid's own record of it.
+enum Item {
+    /// An activity running this week.
+    Activity(Act),
+    /// Something the build doesn't place, and where it is: a fixed or recurring activity, or one
+    /// off this week (GEN-2.10); a trip or an event is nowhere.
+    At(Option<Place>),
+    /// An elective set: its id as text, and where its offerings are.
+    Electives(String, Vec<ElectivePlace>),
+}
+
+impl Item {
+    fn read(st: &WeekState, item: &Value) -> Self {
+        let id_text = text(item.get("id"));
+        let id = item.get("id").unwrap_or(&Value::Null);
+        let at = |l: Option<&Value>| Self::At(l.and_then(|l| st.board.place_with_id(l)));
+        match text(item.get("kind")).as_str() {
+            "A" => st
+                .board
+                .act_called(&id_text)
+                .map_or_else(|| at(st.model.every_activity.get(id)), Self::Activity),
+            "F" | "R" => at(st.model.set_time_location.get(id)),
+            "E" => {
+                let places = st.model.elective_places.get(id).cloned();
+                Self::Electives(id_text, places.unwrap_or_default())
+            }
+            _ => Self::At(None),
+        }
+    }
+}
+
+/// GEN-2.1, 2.2, 2.9, 2.10: a kept run goes into the ledgers. An activity running this week counts
+/// toward weekly totals, once a day and its place; an elective set takes up each of its offerings'
+/// places (one group per division taking it); anything else only takes up its place.
 fn keep_run(st: &mut WeekState, d: Day, g: Group, run: &Run) {
     let board = Rc::clone(&st.board);
-    let kind = text(run.item.get("kind"));
-    let id = run.item.get("id").cloned().unwrap_or(Value::Null);
-    let id_text = text(run.item.get("id"));
-    let act = if kind == "A" {
-        board.act_called(&id_text)
-    } else {
-        None
-    };
-    // Where something the build doesn't place is, by its own record.
-    let place = match kind.as_str() {
-        "F" | "R" => st.model.set_time_location.get(&id),
-        "A" if act.is_none() => st.model.every_activity.get(&id),
-        _ => None,
-    }
-    .and_then(|l| board.place_with_id(l));
-    let offered = if kind == "E" {
-        st.model.elective_places.get(&id).cloned()
-    } else {
-        None
-    }
-    .unwrap_or_default();
+    let item = Item::read(st, &run.item);
     let periods = board.periods_of(d).iter().skip(run.first).take(run.length);
     for (i, &p) in periods.enumerate() {
         let k = board.cell(g, p);
@@ -51,21 +62,27 @@ fn keep_run(st: &mut WeekState, d: Day, g: Group, run: &Run) {
             head: i == 0,
         };
         st.kept_cells.set(k, kept);
-        for place in &offered {
-            st.occupy_elective(&id_text, place, g, p);
-        }
-        if let Some(a) = act {
-            st.assigned.set(k, a);
-            if i > 0 {
-                st.span_tails.set(k, ());
+        match &item {
+            &Item::Activity(a) => {
+                st.assigned.set(k, a);
+                if i > 0 {
+                    st.span_tails.set(k, ());
+                }
+                st.join_activity(a, g, p);
+                if let Some(l) = board.place_of(a) {
+                    st.occupy(l, g, p, Some(a));
+                }
             }
-            st.join_activity(a, g, p);
-        }
-        if let Some(l) = act.map_or(place, |a| board.place_of(a)) {
-            st.occupy(l, g, p, act);
+            &Item::At(Some(l)) => st.occupy(l, g, p, None),
+            Item::At(None) => {}
+            Item::Electives(set, places) => {
+                for place in places {
+                    st.occupy_elective(set, place, g, p);
+                }
+            }
         }
     }
-    if let Some(a) = act {
+    if let Item::Activity(a) = item {
         st.count_session(a, g, d);
     }
 }
@@ -82,50 +99,48 @@ fn read_row(st: &mut WeekState, d: Day, g: Group) {
     let Some(row) = day.cells.get(id) else {
         return;
     };
-    let cells = row.len();
-    let runs: Vec<Run> = runs_of(row)
-        .into_iter()
-        .filter(|run| keeps(&st.model, day, id, run))
-        .collect();
+    let mut runs = runs_of(row);
+    runs.retain(|run| keeps(&st.model, day, id, run));
     let covered: BTreeSet<usize> = runs
         .iter()
         .flat_map(|run| run.first..run.first + run.length)
         .collect();
-    let availability = st.model.groups.get(id).map(|grp| &grp.availability);
-    let mut open = Vec::new();
-    for (b, (block, &p)) in day.blocks.iter().zip(board.periods_of(d)).enumerate() {
-        if b >= cells || covered.contains(&b) {
+    let group = st.model.groups.get(id);
+    let mut open: Vec<(usize, Slot)> = Vec::new();
+    let cells = day.blocks.iter().zip(board.periods_of(d));
+    for (b, (block, &period)) in cells.enumerate() {
+        if covered.contains(&b) {
             continue;
         }
-        let k = board.cell(g, p);
-        let locked = st
-            .model
-            .locks
-            .contains(&lock_key(&day.date, id, &block.key()));
-        match availability {
-            Some(_) if locked => st.locked_open.set(k, ()),
-            None => st.locked_open.set(k, ()),
-            Some(av) if !at_camp(av.as_str(), block.part_of_day.as_str()) => st.away.set(k, ()),
-            Some(_) => open.push((b, p, k)),
+        let cell = board.cell(g, period);
+        let lock = lock_key(&day.date, id, &block.key());
+        let Some(group) = group.filter(|_| !st.model.locks.contains(&lock)) else {
+            st.locked_open.set(cell, ());
+            continue;
+        };
+        if at_camp(group.availability.as_str(), block.part_of_day.as_str()) {
+            let slot = Slot {
+                group: g,
+                day: d,
+                period,
+                cell,
+            };
+            open.push((b, slot));
+        } else {
+            st.away.set(cell, ());
         }
     }
     for run in &runs {
         keep_run(st, d, g, run);
     }
-    let blocks: Vec<usize> = open.iter().map(|(b, _, _)| *b).collect();
+    let blocks: Vec<usize> = open.iter().map(|&(b, _)| b).collect();
     let chosen = fillable(st, d, &blocks, &covered, board.eligible(g));
-    for (b, period, cell) in open {
-        let slot = Slot {
-            group: g,
-            day: d,
-            period,
-            cell,
-        };
+    for (b, slot) in open {
         st.free_slots.push(slot);
         if chosen.contains(&b) {
             st.open_slots.push(slot);
         } else {
-            st.busy_then.set(cell, slot);
+            st.busy_then.set(slot.cell, slot);
         }
     }
 }
@@ -192,6 +207,36 @@ mod tests {
         st
     }
 
+    /// GEN-2.1, 2.2, 2.10: a fixed and a recurring activity, an elective set and an activity off
+    /// this week each take up their place and count toward nothing else.
+    #[test]
+    fn gen_2_1_what_the_build_does_not_place_takes_up_its_place() {
+        let mut c = camp("1,2,3;4,,", json!([]), "fillOpen");
+        c["fixedActivities"] = json!([{ "id": "flag", "name": "Flag", "location": "lake" }]);
+        c["recurringActivities"] = json!([{ "id": "lunch", "name": "Lunch", "location": "lake" }]);
+        let art = json!({ "id": "art", "name": "Art", "location": "lake" });
+        c["activities"].as_array_mut().unwrap().push(art);
+        c["weekExceptions"] = json!([{ "id": "x", "week": "w", "activity": "art" }]);
+        c["electiveOfferings"] = json!([{ "electiveSet": "chugim", "activity": "swim" }]);
+        c["days"][0]["items"] = json!([
+            { "kind": "F", "id": "flag", "name": "Flag" },
+            { "kind": "R", "id": "lunch", "name": "Lunch" },
+            { "kind": "A", "id": "art", "name": "Art" },
+            { "kind": "E", "id": "chugim", "name": "Chugim", "placed": true }
+        ]);
+        let st = grid(&c);
+        assert_eq!(st.kept_cells.len(), 4);
+        assert!(st.assigned.is_empty() && st.usage_count.is_empty());
+        let lake = st.board.place_with_id(&json!("lake")).unwrap();
+        let there = ["b0", "b1", "b2"].map(|b| {
+            let there = st.board.place_time(lake, st.period_id(0, b));
+            let who = st.place_usage.list(there);
+            assert!(who.iter().all(|o| o.act.is_none()));
+            who.len()
+        });
+        assert_eq!(there, [2, 1, 1]);
+    }
+
     /// GEN-2.3: a full build clears what isn't locked; a lock on any cell of a multi-block
     /// activity keeps all of it, counted (GEN-2.9).
     #[test]
@@ -203,6 +248,17 @@ mod tests {
         assert!(st.span_tails.has(b1));
         assert_eq!(st.count(st.group_id("g1"), st.act_id("hike")), 1);
         assert_eq!(st.texts_of(&st.open_slots)[0], "g1|0|b2");
+    }
+
+    /// A row holding fewer cells than the day has blocks is Open in the others, and one holding more
+    /// has none for them: step 1 gives every row a cell per block.
+    #[test]
+    fn every_row_has_a_cell_per_block() {
+        for row in [",", ",,,,"] {
+            let st = grid(&camp(&format!("{row};,,"), json!([]), "full"));
+            let own = ["g1|0|b0", "g1|0|b1", "g1|0|b2"];
+            assert_eq!(st.texts_of(&st.open_slots)[..3], own);
+        }
     }
 
     /// GEN-2.4: fill the open cells keeps every filled cell.

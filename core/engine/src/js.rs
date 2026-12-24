@@ -368,7 +368,9 @@ pub fn or_zero(x: Option<f64>) -> f64 {
 }
 
 /// A sort comparator written `x || y || ...` in JavaScript, each term a difference: the first
-/// term that is neither 0 nor NaN decides; none, and the two are equal.
+/// term that is neither 0 nor NaN decides; none, and the two are equal. Only the old week build, in
+/// tests, still sorts by it.
+#[cfg(test)]
 pub fn compare_by(terms: &[f64]) -> Ordering {
     terms
         .iter()
@@ -464,6 +466,14 @@ mod tests {
         }
         assert_eq!(to_number(&json!(true)), 1.0);
         assert_eq!(to_number(&json!(null)), 0.0);
+    }
+
+    /// JavaScript's `||` comparator: 0 and NaN pass to the next term.
+    #[test]
+    fn compare_by_reads_like_javascript() {
+        assert_eq!(compare_by(&[0.0, f64::NAN, -2.0]), Ordering::Less);
+        assert_eq!(compare_by(&[f64::NAN]), Ordering::Equal);
+        assert!(max(0.0, f64::NAN).is_nan());
     }
 
     #[test]

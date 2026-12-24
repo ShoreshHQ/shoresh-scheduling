@@ -9,7 +9,7 @@ what each place offers; it is not a promise to change Shoresh for one camp.
 | Place | Can a camp run its summer there? | Status |
 |---|---|---|
 | **Salesforce** (the camp's own Salesforce) | **Full** | Built |
-| **Cloudflare** (the camp's own free Cloudflare account) | **Part** | Not built yet |
+| **Cloudflare** (the camp's own free Cloudflare account) | **Part** | Started; no camp can use it yet |
 
 ## Salesforce: Full, Built
 
@@ -23,13 +23,14 @@ seats, special days, imports, learned answers and camp words.
 | Outside systems read published weeks and final seats (`Read_*` permission sets) | Built |
 | Flow actions for the same outside capabilities | Built |
 
-## Cloudflare: Part, Not built yet
+## Cloudflare: Part, started
 
 Planned for step 6 of the conversion. Sign-in is Cloudflare Access, with the camp choosing who
 may sign in; records are kept in a Durable Object; a camp file can be saved and opened.
 
-**What's missing today:** all of it. Nothing of the Cloudflare part exists yet: no program
-answering the screens, no record keeping, no sign-in, no install skill. It stays **Part** until
+**What's missing today:** nearly all of it. A first program builds a week, on a developer's
+computer only (`cloudflare/README.md`); there are no screens, no record keeping, no sign-in and no
+install skill. It stays **Part** until
 the protocol says it is Full.
 
 | Extra | Status |
