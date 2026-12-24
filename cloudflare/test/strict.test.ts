@@ -77,7 +77,15 @@ const TYPES: [string, number, string][] = [
 ];
 
 describe("each lint rule catches its mistake", () => {
-  const eslint = new ESLint({ cwd: FOLDER });
+  // In CI the lint reads each file from disk once; here the text it is given changes each time.
+  const eslint = new ESLint({
+    cwd: FOLDER,
+    overrideConfig: {
+      languageOptions: {
+        parserOptions: { disallowAutomaticSingleRunInference: true }
+      }
+    }
+  });
   const rulesFor = async (code: string): Promise<(string | null)[]> => {
     const results = await eslint.lintText(code, { filePath: FILE });
     return results.flatMap(({ messages }) =>
