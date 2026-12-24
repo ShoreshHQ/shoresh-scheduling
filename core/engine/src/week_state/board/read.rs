@@ -224,6 +224,7 @@ impl Board {
                     division: division(model.groups.get(id).map(|g| &g.division)),
                     named_division: division(by_text.get(t).copied()),
                     eligible: Vec::new(),
+                    minimums: Vec::new(),
                 }
             })
             .collect();
@@ -259,6 +260,13 @@ impl Board {
                 off,
                 act,
             });
+        }
+        let acts = Table::new(acts, ActRow::default());
+        let group_acts = Joined::new(&group_texts, &act_texts);
+        for (g, row) in groups.iter_mut().enumerate() {
+            let own = row.eligible.iter();
+            let own = own.map(|&a| (group_acts.of(Group::new(g), a), acts.get(a).act.min));
+            row.minimums = own.filter(|(_, min)| *min > 0.0).collect();
         }
         let kept_places = model
             .set_time_location
@@ -303,7 +311,7 @@ impl Board {
             ),
             others_doing: others(&model.other_activity, &act_times, &act_texts, &period_texts),
             cells: Joined::new(&group_texts, &period_texts),
-            group_acts: Joined::new(&group_texts, &act_texts),
+            group_acts,
             group_day_acts: Joined::new(&group_texts, &day_acts),
             cell_acts: Joined::new(&cell_texts, &act_texts),
             act_groups: Joined::new(&act_texts, &group_texts),
@@ -322,7 +330,7 @@ impl Board {
             groups: Table::new(groups, GroupRow::default()),
             days: Table::new(grid.days, DayRow::default()),
             periods: Table::new(grid.periods, PeriodRow::default()),
-            acts: Table::new(acts, ActRow::default()),
+            acts,
             places: Table::new(places, PlaceRow::default()),
             divisions: Table::new(divisions, Value::Null),
             act_named,

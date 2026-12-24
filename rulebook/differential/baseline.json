@@ -1,11 +1,11 @@
 {
-  "why": "Ratios to the yardstick (bench.js), from CI's ubuntu-24.04 runner on PR #810's final commit (run 51498129657, 2026-12-24); the size is still PR #806's. Margin: 50% on time, 5% on size.",
+  "why": "Ratios to the yardstick (bench.js), from CI's ubuntu-24.04 runner on PR #813's final commit (run 51586595209, 2026-12-24). Margin: 50% on time, 5% on size.",
   "margin": 0.5,
   "sizeMargin": 0.05,
-  "wasmBytes": 1705826,
+  "wasmBytes": 1704287,
   "camps": {
-    "small": { "rustColdMs": 0.336, "rustWarmMs": 0.298 },
-    "medium": { "rustColdMs": 0.482, "rustWarmMs": 0.462 },
-    "large": { "rustColdMs": 4.494, "rustWarmMs": 4.485 }
+    "small": { "rustColdMs": 0.305, "rustWarmMs": 0.292 },
+    "medium": { "rustColdMs": 0.416, "rustWarmMs": 0.402 },
+    "large": { "rustColdMs": 4.201, "rustWarmMs": 4.159 }
   }
 }

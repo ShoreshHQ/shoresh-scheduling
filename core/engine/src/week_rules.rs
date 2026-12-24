@@ -28,7 +28,9 @@ pub const RELAX_ORDER: [&str; 6] = [
     rule::PLACE_CAPACITY,
 ];
 
-/// What never-blank may bend (GEN-7.1, GEN-7.3): the weekly max only.
+/// What never-blank may bend (GEN-7.1, GEN-7.3): the weekly max only. The build asks for that one
+/// by name (`week_options::allowed`); the old build, in tests, asks this list.
+#[cfg(test)]
 pub const PREFERENCES: [&str; 1] = [rule::WEEKLY_MAX];
 
 /// Why a cell stays Open (GEN-9.6), as its code (`why`).
