@@ -27,11 +27,22 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
 ## How the work runs
 
+- **Work in short, quick rounds that each move the product forward** ("we should be moving using an
+  agile approach. We should be able to do rapid and quick iterations and testing that move the
+  needle forward", Greg, 2026-12-24). Small pieces, merged as soon as they pass. Independent pieces
+  run side by side, not in a queue: agents, workflows, or sessions started and archived when done,
+  without asking first. If a check or a way of working is slow, find a better one and switch, saying
+  what changed. Quicker never means less proof or less safety: every rule here still holds.
+- **Prove each thing once, in the right place.** Builders run the quick checks as they go; the long
+  random-camp and deliberate-mistake runs happen once, on the final code, on GitHub's machines. The
+  independent reviewer reads every line and hunts where those runs are weakest, rather than
+  repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and PR; the coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16).
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
-  needs to know, never by job title. At most 2 to 4 at once on this Mac. Each brief states the
+  needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
+  helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
   goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
 - Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
   its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
