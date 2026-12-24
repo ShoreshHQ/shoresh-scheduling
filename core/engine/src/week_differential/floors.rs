@@ -99,13 +99,19 @@ fn reblank(d: &mut Dice, list: &mut [Value]) {
 fn disturb(d: &mut Dice, camp: &mut Value, imported: &mut Vec<Value>) {
     let day = d.below(imported.len());
     let list = |day: &mut Value, of: &str| day[of].as_array_mut().unwrap().clone();
-    match d.below(9) {
+    match d.below(10) {
         0 => imported.reverse(),
         1 => drop(imported.remove(day)),
         2 => imported.push(
             json!({ "dateValue": "2027-01-01", "blocks": [], "groups": [],
                                    "items": [], "rows": [] }),
         ),
+        9 => {
+            // A day with no date is no day of the week.
+            let mut undated = imported[day].clone();
+            undated["dateValue"] = d.pick(&[Value::Null, json!("")]);
+            imported.insert(day, undated);
+        }
         3 => imported[day]["problem"] = json!("unreadable"),
         4 => camp["days"][day]["problem"] = json!("unreadable"),
         5 => {
@@ -138,11 +144,13 @@ fn disturb(d: &mut Dice, camp: &mut Value, imported: &mut Vec<Value>) {
     }
 }
 
-pub(super) fn floor_camp(seed: u32) -> Value {
+pub(crate) fn floor_camp(seed: u32) -> Value {
     let mut d = Dice(Mulberry32::new(seed ^ 0x2545_f491));
     let mut camp = match seed % 5 {
         0 => tangled_camp(1 + seed),
         1 => tangled_camp(1_000_000 + seed),
+        // Tight ones, which are often built twice (GEN-8.4).
+        2 => tangled_camp(2_000_000 + seed),
         _ => random_camp(seed).0,
     };
     camp["mode"] = json!(if d.chance(0.04) { "fillOpen" } else { "full" });

@@ -196,6 +196,9 @@ mod tests {
 
     use super::*;
     use crate::checks::Needed;
+    use crate::read::read_setup;
+    use crate::steps::RUN_WORK;
+    use crate::week_differential::floors::floor_camp;
 
     /// An empty week and the week as imported (its groups in another order): g3's swim at b0
     /// with the lake already full, two hikes one block long (hike runs two), an activity setup no
@@ -241,5 +244,51 @@ mod tests {
         let mut other_rule = checked(5, &[("g2", 1.0)], 2);
         other_rule.bends.push(("x".into(), vec![rule::ONCE_A_DAY]));
         assert!(!fuller(&first, &other_rule) && !fuller(&other_rule, &first));
+    }
+    /// What decided between the first build and the one from the imported week, where that week
+    /// was the fuller, and whether each was the stricter of its two (GEN-8.4).
+    fn decided(camp: &Value) -> Option<[&'static str; 3]> {
+        let model = read_setup(camp).ok()?;
+        let imported = days_imported(camp, &model);
+        let (found, kept) = floor(&mut Run::new(camp, RUN_WORK), &model);
+        let there = found.imported.filter(|_| found.used != Used::None)?;
+        // What the floor promises, whatever the builds are.
+        assert_eq!(found.built, kept.checked.filled);
+        assert_eq!(found.reason.is_some(), found.built < there);
+        let mut run = Run::new(camp, RUN_WORK);
+        let first = run.build_best(&model, 0.0, 0.5, None);
+        let seeded = build_from(&mut run, &model, &imported);
+        let [a, b] = [&seeded, &first].map(|b| &b.checked);
+        assert!(found.built == a.filled.max(b.filled));
+        let sessions = |c: &Checked| c.needed.iter().map(|s| s.missing).sum::<f64>();
+        let by = match a.filled.cmp(&b.filled) {
+            Ordering::Greater => "more cells",
+            Ordering::Less => "fewer cells",
+            Ordering::Equal if groups_short(a) != groups_short(b) => "groups short",
+            Ordering::Equal if sessions(a).total_cmp(&sessions(b)).is_ne() => "sessions short",
+            Ordering::Equal if fuller(a, b) || fuller(b, a) => "weekly max",
+            Ordering::Equal => "a tie",
+        };
+        assert!(by != "a tie" || found.used == Used::First);
+        let strict = |b: &Built, yes, no| if b.state.lenient_repair { no } else { yes };
+        Some([
+            by,
+            strict(&first, "first: stricter kept", "first: lenient kept"),
+            strict(&seeded, "imported: stricter kept", "imported: lenient kept"),
+        ])
+    }
+
+    /// GEN-8.22: random camps reach every way the choice is made, and the week kept is never
+    /// emptier than the other build.
+    #[test]
+    fn gen_8_22_random_camps_decide_every_way() {
+        let mut seen = std::collections::BTreeMap::new();
+        for seed in 1..=2000 {
+            for what in decided(&floor_camp(seed)).into_iter().flatten() {
+                *seen.entry(what).or_insert(0) += 1;
+            }
+        }
+        println!("{seen:#?}");
+        assert_eq!(seen.len(), 10, "{seen:?}");
     }
 }
