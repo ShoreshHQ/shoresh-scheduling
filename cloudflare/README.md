@@ -83,7 +83,56 @@ The local tools also leave out any Cloudflare sign-in found in the computer's se
 
 ## Does it fit Cloudflare's limits?
 
-NUMBERS
+**Memory, yes. Processor time on the free plan, no, not even for small camps.** Every camp measured
+fits the paid plan ($5 a month) many times over.
+
+Cloudflare's published limits, read 2026-12-24
+([limits](https://developers.cloudflare.com/workers/platform/limits/),
+[prices](https://developers.cloudflare.com/workers/platform/pricing/)):
+
+|                          | Free   | Paid                                  |
+| ------------------------ | ------ | ------------------------------------- |
+| Processor time a request | 10 ms  | 30 seconds, or up to 5 minutes if set |
+| Memory                   | 128 MB | 128 MB                                |
+
+Going over 10 ms now and then is let through; "consistently" is not, and the request is stopped.
+
+Measured by `npm run measure` on GitHub's Linux machine (2026-12-24). A cell is one group in one time
+block on one day. "First build" is on a Worker just started, "each after" on one already running:
+
+| Benchmark camp | Cells | First build | Each after | Memory |
+| -------------- | ----- | ----------- | ---------- | ------ |
+| Small          | 60    | 180 ms      | 76 ms      | 3 MB   |
+| Medium         | 330   | 240 ms      | 114 ms     | 4 MB   |
+| Large          | 840   | 1,210 ms    | 958 ms     | 7 MB   |
+
+How hard a week is matters more than its size, so every week case in the rulebook was timed too
+(each build after the first; about 3 ms of each is only the asking and answering):
+
+| Cells        | Camps | Middle | 9 in 10 under | Most   | Over 10 ms |
+| ------------ | ----- | ------ | ------------- | ------ | ---------- |
+| Under 10     | 194   | 3 ms   | 4 ms          | 20 ms  | 2          |
+| 10-24        | 78    | 4 ms   | 27 ms         | 340 ms | 19         |
+| 25-49        | 37    | 10 ms  | 206 ms        | 356 ms | 18         |
+| 50-99        | 59    | 29 ms  | 142 ms        | 634 ms | 35         |
+| 100-199      | 53    | 84 ms  | 384 ms        | 992 ms | 47         |
+| 200 and over | 13    | 20 ms  | 612 ms        | 784 ms | 9          |
+
+**So there is no cap on a camp's size that makes the free plan's 10 ms safe**, and none is set. One
+12-cell week takes 340 ms, 34 times the limit; 3 groups with 4 time blocks over 5 days is already 60
+cells, where most weeks are over. These are GitHub's machine's times. Cloudflare's own differ, and
+only a trial there would show them; a Mac takes about half to two thirds as long, still over.
+
+Ways forward, none built:
+
+1. **Build the week inside the Durable Object** that will keep the records. Cloudflare's
+   [page on those](https://developers.cloudflare.com/durable-objects/platform/limits/) gives 30
+   seconds a request and lists no lower figure for the free plan, but also says they have "the same"
+   limits as any Worker. If the 30 seconds holds on the free plan, every camp here fits with no cap.
+   One trial on a free account would settle it.
+2. **Build the week in the person's browser.** The core is the same file there. The Worker then only
+   keeps and checks records, and Cloudflare's limit stops mattering for builds.
+3. **The paid plan**, $5 a month for the account: the large camp uses about 1 of its 30 seconds.
 
 ## What it depends on
 
