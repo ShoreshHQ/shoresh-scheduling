@@ -61,7 +61,7 @@ the files the pull request changes and picks one of three:
 
 | Category | What changed                                                                                                                                                                                                             | What the org check does                                            |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), Jest and lint settings                                                           | Passes at once. Doesn't wait in line for the test org or touch it. |
+| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), Jest and lint settings                                                           | Passes at once. Doesn't wait in line for the test org or touch it. |
 | `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files | Deploys to the test org (proves it deploys); no Apex tests.        |
 | `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, CI, `scripts/`, `package.json`, `config/`                                                                                                         | Deploys and runs the Apex tests the change can affect (below).     |
 
@@ -438,13 +438,24 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `scripts/engine-wasm-check.mjs` or
+They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `scripts/engine-wasm-check.mjs` or
 this workflow ("Which core checks this change needs"), and always on main, nightly and by hand.
 All of them count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
 that first check said the change doesn't need it.
 
 Locally, on the shared Mac: `source ~/.profile`, then in `core/` every cargo build with `-j 2`
 (a guard blocks it otherwise; `cargo fmt` needs none).
+
+## The Cloudflare part ("Cloudflare Worker, run locally")
+
+The Worker in `cloudflare/` (`cloudflare/README.md`) runs on the CI machine itself, in workerd, the
+program Cloudflare runs Workers in. The job builds the core's WebAssembly, then checks strict
+TypeScript and strict lint, plays every week case in the shared rulebook through the Worker byte for
+byte, sends it bad requests, proves each strict rule catches a deliberate mistake, and prints what
+each week costs beside Cloudflare's limits (it fails on memory, never on time). It has no
+Cloudflare sign-in and no secret, and uploads nothing. It runs when the core jobs run (above) and
+counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and scans read only
+`force-app` and `connect`, so they never see this folder.
 
 ## Real-browser accessibility check (by hand, not in CI)
 
@@ -509,7 +520,7 @@ shows how many seconds it took.
 ## Dependency updates (Dependabot)
 
 `.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch
-updates, grouped, and one for the GitHub Actions' minor and patch updates. Each major update gets
+updates, grouped, one for the Cloudflare part's own npm packages (`cloudflare/`) the same way, and one for the GitHub Actions' minor and patch updates. Each major update gets
 a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
 #623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
 every job). Each is a single change like any other: the

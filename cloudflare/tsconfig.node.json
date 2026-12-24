@@ -1,0 +1,10 @@
+// The tests, the measuring and the local server: Node programs.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // "dom" for WebAssembly, which Node has but its types leave out.
+    "lib": ["es2024", "dom", "dom.asynciterable"],
+    "types": ["node"]
+  },
+  "include": ["test", "local", "bench"]
+}

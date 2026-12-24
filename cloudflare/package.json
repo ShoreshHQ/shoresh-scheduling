@@ -1,0 +1,26 @@
+{
+  "name": "week-builder-cloudflare",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Cloudflare part: a Worker that runs the Rust core. Runs on this computer only (README.md).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "node local/dev.ts",
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
+    "measure": "node bench/measure.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "wrangler": "4.177.0"
+  }
+}
