@@ -2,8 +2,7 @@
 //! the cells it needs, place it, and put back what that left short, itself by a chain.
 
 use super::chain::Chain;
-use crate::week_options::{blocked_by, can_place};
-use crate::week_rules::rule;
+use crate::week_options::{Blocker, blocked_by, can_place};
 use crate::week_state::{Act, Cell, Group, IdSet, Slot};
 
 /// The cells a session would take, and the head of the multi-block placement to lift for each that
@@ -100,7 +99,7 @@ impl Chain<'_> {
             lifted.extend(self.lift(k));
         }
         let blocker = blocked_by(self.st, act, head.group, head.period);
-        let moved = if blocker == Some(rule::GROUPS_AT_ONCE) && depth > 0 {
+        let moved = if blocker == Some(Blocker::GroupsAtOnce) && depth > 0 {
             self.free_a_seat(act, head, held)
         } else {
             Vec::new()
