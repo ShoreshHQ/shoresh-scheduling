@@ -1,9 +1,9 @@
 # Cloudflare part: what is only true there
 
-Citations: see `README.md`. **Three pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
-builds one week with the Rust core; sign-in with roles in front of it; and the camp's records, which
-open a week and save a built one for the people the camp let in. All run on a developer's own computer
-only. No camp can use them yet: there are no screens, and it can't be put online. The rest of this page
+Citations: see `README.md`. **Four pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
+builds one week with the Rust core; sign-in with roles in front of it; the camp's records, which
+open a week and save a built one for the people the camp let in; and the first page, one week with
+Generate. All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
 is the plan (P, "The shape" and step 6), not drawn from built code.
 
 ## Built: one call, build a week
@@ -50,7 +50,7 @@ threats. What is only true there:
 - **Two addresses about people:** `GET /me` (who is asking, their role, what it allows) and
   `GET /people` (the camp's list, admins only). Answers are `{"answer":...}`.
 - **A change** (any POST) must send `Origin` as Shoresh's own site and `Content-Type: application/json`.
-- **These refusals carry their sentence** (`words`, beside `problem`), since no screen words them yet:
+- **These refusals carry their sentence** (`words`, beside `problem`), and a browser opening a page gets it as a plain page:
 
   | `says`            | Status | When                                                        |
   | ----------------- | ------ | ----------------------------------------------------------- |
@@ -218,6 +218,22 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 `src/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
+
+## Built: the first page, one week
+
+`GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
+to run it and what is tested; `screens/README.md`, "`week/`", what decides what it shows.
+
+- **The look is today's:** the grid, rail, checks and progress bar use the Salesforce screens' own
+  style files and tokens, read when the page is built, so the two can't drift apart.
+- **The words are today's:** `as-today.test.ts` runs today's own code beside the new for every rulebook
+  week records can hold.
+- **Drawn with no framework:** plain TypeScript. One read-only screen doesn't need one; the choice for
+  editing screens is still open (below).
+- **The page's copy of the core** is built with the `live` feature (`core/README.md`, "WebAssembly"), so
+  it can say how far a Generate is while it runs. Cancel ends its background worker.
+- **What isn't there yet:** Generate again (Rebuild keeps the old week as a version, so it comes with
+  versions), hand edits, locks, the Group and Activity views, choosing another week.
 
 ## Planned
 

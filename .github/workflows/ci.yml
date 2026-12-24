@@ -268,10 +268,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine or the core's checks changed."
+            echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 

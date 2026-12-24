@@ -438,7 +438,7 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, `scripts/engine-wasm-check.mjs` or
+They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs` or
 this workflow ("Which core checks this change needs"), and always on main, nightly and by hand.
 All of them count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
 that first check said the change doesn't need it.
@@ -452,7 +452,7 @@ The Worker in `cloudflare/` (`cloudflare/README.md`) runs on the CI machine itse
 program Cloudflare runs Workers in. The job builds the core's WebAssembly, then checks strict
 TypeScript and strict lint, plays every week case in the shared rulebook through the Worker byte for
 byte, saves and reads back every one camp records can hold, brings a camp's tables up to date from
-each earlier version, sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
+each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, phone width), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
 each week costs beside Cloudflare's limits (it fails on memory or on rows written, never on time). It has no
 Cloudflare sign-in and no secret, and uploads nothing. It runs when the core jobs run (above) and
 counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and scans read only
