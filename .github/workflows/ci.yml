@@ -246,8 +246,8 @@ jobs:
           process.exit(ok ? 0 : 1); })"
 
   core-changes:
-    # Whether this change touches the Rust core or what it is held to (core/README.md): the core
-    # jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
+    # Whether this change touches the Rust core, what it is held to (core/README.md) or the
+    # Cloudflare part that runs it: the core and Cloudflare jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
     # (the changed files can't be listed): run.
     name: Which core checks this change needs
     runs-on: ubuntu-24.04
@@ -268,10 +268,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|cloudflare/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/, the JavaScript engine or the core's checks changed."
+            echo "Nothing in core/, rulebook/, cloudflare/, the JavaScript engine or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -368,6 +368,53 @@ jobs:
           name: engine-wasm
           path: core/target/wasm32-unknown-unknown/release/engine.wasm
 
+  cloudflare:
+    # The Cloudflare part (cloudflare/README.md): the Worker that runs the core's WebAssembly, in
+    # workerd, the program Cloudflare runs Workers in, on this runner only. Nothing here signs in
+    # to Cloudflare or uploads anything, and no secret is used.
+    name: Cloudflare Worker, run locally
+    needs: core-changes
+    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: -D warnings
+      CARGO_TERM_COLOR: never
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - name: The Rust pinned in core/rust-toolchain.toml
+        working-directory: core
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: core-wasm-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
+      - name: Build the WebAssembly
+        working-directory: core
+        run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+      - run: npm ci
+      - name: Strict TypeScript
+        run: npm run types
+      - name: Strict lint, every warning an error
+        run: npm run lint
+      - name: Every rulebook week through the Worker, bad requests, and each strict rule's own proof
+        run: npm test
+      - name: What a week costs against Cloudflare's limits
+        # Prints processor time (never judged: it depends on the machine) and fails only when
+        # memory passes Cloudflare's limit (cloudflare/README.md).
+        run: npm run measure
+
   static:
     # The one check the merge procedure looks for: passes only when all the jobs above pass.
     name: LWC Jest and Code Analyzer
@@ -380,7 +427,8 @@ jobs:
         connector,
         core-changes,
         core-engine,
-        core-wasm
+        core-wasm,
+        cloudflare
       ]
     if: ${{ always() }}
     steps:
@@ -389,10 +437,10 @@ jobs:
           RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }}
           # The core jobs may be skipped only when "Which core checks" said this change doesn't need them.
           CORE_RUN: ${{ needs.core-changes.outputs.run }}
-          CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }}
+          CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }} ${{ needs.cloudflare.result }}
         run: |
           echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system / which core checks: $RESULTS"
-          echo "Core engine on each system / as WebAssembly (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
+          echo "Core engine on each system / as WebAssembly / Cloudflare Worker (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
           for r in $CORE_RESULTS; do
             if [ "$r" = "skipped" ] && [ "$CORE_RUN" = "no" ]; then
               continue

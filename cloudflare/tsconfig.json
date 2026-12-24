@@ -1,0 +1,9 @@
+// The Worker itself. Tests and tools have their own (tsconfig.node.json): they run in Node.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src"]
+}

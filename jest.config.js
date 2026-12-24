@@ -63,6 +63,8 @@ module.exports = {
     ...(jestConfig.testPathIgnorePatterns || []),
     "/__tests__/data/",
     // The engine differential needs the Rust engine built (jest.differential.config.js).
-    "/rulebook/differential/"
+    "/rulebook/differential/",
+    // The Cloudflare part has its own tests, run by Node (cloudflare/README.md).
+    "<rootDir>/cloudflare/"
   ]
 };

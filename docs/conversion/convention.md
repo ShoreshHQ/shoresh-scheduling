@@ -113,13 +113,15 @@ the same answers.
 *How it is applied (the coordinator's technical reading, 2026-12-22):* modules follow
 responsibility, not the old JS or Apex file layout, with typed seams between them and parsing,
 planning and output apart (point 1). Several Rust files were large when this was written. Split by
-job since: `checks.rs` (PR #792), `learned_screen.rs` (PR #795), `week_search.rs` (PR #806) and
-`week_repair.rs` (PR #808). Still large: `seats.rs` and the other `week_*` files (`letters.rs` is a generated table). Each is split and
-simplified when its step moves onto types under point 5's old == new proof, one ticket at a time
-(point 9), not in one large reshuffle. Simplifying removes duplication, workarounds the old platform
-needed, and paths proven dead by the differential run or a test, and lets the type system carry
-what checks used to. It never changes an answer or the order of errors (point 3): a change in
-answers is a separate, flagged decision. A PR that grows an already large file says why.
+job since: `checks.rs` (PR #792), `learned_screen.rs` (PR #795), `week_search.rs` (PR #806),
+`week_repair.rs` (PR #808), `week_across.rs` (PR #810), `week_options.rs` (PR #812) and
+`week_place.rs` (PR #813). Still large: `seats.rs` and `week_floor.rs` (`letters.rs` is a generated
+table). Each is split and simplified when its step moves onto types under point 5's old == new
+proof, one ticket at a time (point 9), not in one large reshuffle. Simplifying removes duplication,
+workarounds the old platform needed, and paths proven dead by the differential run or a test, and
+lets the type system carry what checks used to. It never changes an answer or the order of errors
+(point 3): a change in answers is a separate, flagged decision. A PR that grows an already large
+file says why.
 
 ## What a PR must show
 

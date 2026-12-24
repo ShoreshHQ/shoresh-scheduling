@@ -13,8 +13,9 @@ use crate::random::Mulberry32;
 use crate::steps::RUN_WORK;
 
 /// Camps the two builds once came apart on. The first three: a chain lifted a multi-block placement
-/// that doesn't cover the cell it needs. The last two: it refilled a cell of the session it had
-/// just placed.
+/// that doesn't cover the cell it needs. The next two: it refilled a cell of the session it had
+/// just placed. The last never differed: it catches a move that owes the lifted session to the
+/// group the cell's key reads back as.
 const FOUND: &str = include_str!("found.json");
 
 /// How tangled a camp is, by its seed.
@@ -199,7 +200,7 @@ pub(super) fn tangled_camp(seed: u32) -> Value {
 #[test]
 fn camps_found_before_are_the_same_on_both() {
     let camps: Vec<Value> = serde_json::from_str(FOUND).unwrap();
-    assert_eq!(camps.len(), 5);
+    assert_eq!(camps.len(), 6);
     for (i, camp) in camps.iter().enumerate() {
         assert_eq!(compare(camp, RUN_WORK).err(), None, "camp {i}");
     }
