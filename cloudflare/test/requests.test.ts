@@ -26,6 +26,7 @@ describe("requests the Worker refuses", () => {
   ): Promise<{ status: number; text: string; headers: Headers }> => {
     const response = await fetch(`${server.url}${address}`, {
       method: "POST",
+      headers: server.headers,
       body,
       ...init
     });
@@ -116,7 +117,7 @@ describe("requests the Worker refuses", () => {
       // No content-length: Node sends it in pieces ("chunked").
       const request = httpRequest(
         `${server.url}/week`,
-        { method: "POST" },
+        { method: "POST", headers: server.headers },
         (response) => {
           response.resume();
           resolve(response.statusCode);
@@ -133,7 +134,9 @@ describe("requests the Worker refuses", () => {
     const address = await send("{}", {}, "/");
     assert.equal(address.text, refused("noSuchAddress"));
     assert.equal(address.status, 404);
-    const response = await fetch(`${server.url}/week`);
+    const response = await fetch(`${server.url}/week`, {
+      headers: server.headers
+    });
     assert.equal(await response.text(), refused("wrongMethod"));
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("allow"), "POST");

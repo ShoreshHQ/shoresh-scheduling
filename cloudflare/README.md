@@ -5,18 +5,18 @@ other place uses. Send it a made-up camp; it sends back the week, byte for byte 
 rulebook expects.
 
 **On Cloudflare a camp's week will be worked out in the person's browser**, as it is in Salesforce
-today: the free plan gives a Worker too little time for it (below). So this Worker's one call stays
-as the proof that the core runs, byte for byte, in the program Cloudflare runs Workers in. Later
-pieces add what a Worker is for here: records, sign-in and the screens.
+today: the free plan gives a Worker too little time for it (below). So this Worker's one camp call
+stays as the proof that the core runs, byte for byte, in the program Cloudflare runs Workers in.
+Later pieces add records and the screens.
 
-This is the first piece only. It keeps no records, has no sign-in and no screens, and runs **only on
-the computer you start it on**. What comes later, and what is only true of Cloudflare:
+It answers only people the camp let in. It keeps no records and has no screens yet, and runs **only
+on the computer you start it on**. What comes later, and what is only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
 ## Run it
 
 You need Node 22.19 or newer and the Rust in `core/rust-toolchain.toml`. It uses no Cloudflare
-account and no sign-in. On the shared Mac, `source ~/.profile` first.
+account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
 # 1. Build the core (from core/)
@@ -27,12 +27,14 @@ npm ci
 npm run dev
 ```
 
-It says `Ready: POST http://127.0.0.1:8787/week`. In another window, from `cloudflare/`, build the
+It says `Ready: POST http://127.0.0.1:8787/week`, and signs you in as a made-up owner, as Cloudflare
+Access would (`local/access.ts`). In another window, from `cloudflare/`, build the
 benchmark's small made-up camp:
 
 ```sh
 (printf '{"call":"generate","camp":'; cat bench/camps/small.json; printf '}') |
-  curl --data-binary @- http://127.0.0.1:8787/week
+  curl --data-binary @- -H 'Origin: http://127.0.0.1:8787' -H 'Content-Type: application/json' \
+    http://127.0.0.1:8787/week
 ```
 
 The week comes back as JSON. Ctrl+C stops the Worker; it stops by itself after an hour.
@@ -55,29 +57,122 @@ runs Workers in, and talk to it over HTTP:
 | `week.test.ts`       | Every week case in the shared rulebook, through the Worker, byte for byte                                                                 |
 | `requests.test.ts`   | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards |
 | `base-path.test.ts`  | It answers only inside its own part of a site                                                                                             |
+| `sign-in.test.ts`    | Nobody gets in without a genuine sign-in, a place on the list and a role that allows it ("What is defended")                              |
 | `core.test.ts`       | If the core breaks part way, a fresh one is asked once more                                                                               |
 | `not-online.test.ts` | It can't go online by accident                                                                                                            |
+| `uploaded.test.ts`   | What would be uploaded is `src/worker.ts`, with nothing from `local/` in it, and lets only the owner in                                   |
 | `strict.test.ts`     | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                          |
 
 ## What is here
 
-| Path               | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `src/core.ts`      | The one doorway to the Rust core; everything else asks through it   |
-| `src/status.ts`    | The status each kind of reply gets                                  |
-| `src/worker.ts`    | The Worker: one address, `POST /week`                               |
-| `src/base-path.ts` | Which addresses are the Worker's                                    |
-| `local/`           | Starts it on this computer, and stops anything that would upload it |
-| `bench/`           | The measuring, and the three made-up camps it uses                  |
-| `wrangler.jsonc`   | The Worker's settings                                               |
+| Path               | What it does                                                      |
+| ------------------ | ----------------------------------------------------------------- |
+| `src/core.ts`      | The one doorway to the Rust core; everything else asks through it |
+| `src/worker.ts`    | What Cloudflare runs                                              |
+| `src/requests.ts`  | Every request's path: sign-in, person, address, role              |
+| `src/own-page.ts`  | Whether a change came from Shoresh's own page                     |
+| `src/sign-in.ts`   | Checks Access's token; `src/keys.ts` holds the team's keys        |
+| `src/people.ts`    | Who the camp lets in; `src/roles.ts` says what each may do        |
+| `src/settings.ts`  | What the camp's owner sets                                        |
+| `src/week.ts`      | `POST /week`: builds a week; `src/status.ts` its status           |
+| `src/base-path.ts` | Which addresses are the Worker's                                  |
+| `local/`           | Starts it on this computer, with a made-up Access and people      |
+| `bench/`           | The measuring, and the three made-up camps it uses                |
+| `wrangler.jsonc`   | The Worker's settings                                             |
 
 `BASE_PATH` in `wrangler.jsonc` says where on its site the Worker lives: `/`, or a path such as
 `/try` when something else serves the rest. Under `/try` it answers `/try/week`, never `/tryout`.
 
+## Who gets in, and what they may do
+
+Shoresh keeps no passwords. Cloudflare Access signs people in, and gives each request a signed token
+that says who it is. The Worker lets a request in only when all of these are true, in this order:
+
+1. The token is genuine: signed by the camp's own Access team, for this app, not expired.
+2. Shoresh knows the person: the owner named at install, or someone on the camp's list.
+3. The person's role allows it.
+
+Anything else is refused in one plain sentence. Why goes to the Worker's own log, with no names.
+
+| May                                           | Admin | Scheduler |
+| --------------------------------------------- | ----- | --------- |
+| See the camp and its schedules (`seeCamp`)    | Yes   | Yes       |
+| Set up, build, change, publish (`changeCamp`) | Yes   | Yes       |
+| Accept Shoresh's terms (`acceptTerms`)        | Yes   | No        |
+| See who may use Shoresh (`choosePeople`)      | Yes   | No        |
+
+These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
+(`docs/conversion/core.md`, section 5). `src/roles.ts` is the only table, and every address in
+`src/requests.ts` must name what it needs. Nothing accepts terms or changes the list yet.
+
+**The list of people is the owner alone until the records piece.** That piece gives `src/worker.ts`
+a `People` (`src/people.ts`: one call, `all()`) that reads the camp's Durable Object. The owner
+setting stays an admin whatever the list says, so whoever holds the camp's Cloudflare account can
+always get back in. On a developer's computer `local/server.ts` has a made-up list.
+
+### What the camp's owner sets
+
+For the go-live step; nothing can be put online yet. Screen names are from Cloudflare's own pages, read
+2026-12-24, and haven't been clicked through. In the Cloudflare dashboard:
+
+1. **Zero Trust**, **Settings**: note the team domain, `<team>.cloudflareaccess.com`.
+2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
+   **Self-hosted and private**, **Add public hostname**: choose the domain, and the path when Shoresh
+   shares its site (`try`, for `BASE_PATH` `/try`).
+3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
+   Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
+4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the
+   cookie's path, and set **SameSite** to **Lax**.
+5. In the same place, **Additional settings**: copy the Application Audience (AUD) tag, 64 letters
+   and numbers.
+6. **Workers & Pages**, the Worker, **Settings**, **Variables and Secrets**, **Add** each of these
+   three, then **Deploy**:
+
+| Setting              | What it is                                                              |
+| -------------------- | ----------------------------------------------------------------------- |
+| `ACCESS_TEAM_DOMAIN` | `https://<team>.cloudflareaccess.com`, with no `/` at the end           |
+| `ACCESS_AUD`         | The tag from step 5                                                     |
+| `OWNER_EMAIL`        | One whole email address: the owner's, as they sign in to Access with it |
+
+A missing or wrong one lets nobody in. None goes in this repository; `keep_vars` in `wrangler.jsonc`
+keeps them when a newer Shoresh is put over it.
+
+### What is defended
+
+Tests are in `sign-in.test.ts` unless named.
+
+| Threat                                               | What stops it                                                                                                                                                                    | Test                                                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Someone gets round Access and asks the Worker itself | No token, no answer, at any address                                                                                                                                              | "every address asks for a sign-in first"                                                           |
+| A made-up or changed token                           | The signature is checked with the team's published keys, by RS256 only, whatever the token says                                                                                  | "the sign-in": another key, alg none, swapped, tampered                                            |
+| A real token from another app or team, or an old one | Audience, issuer, expiry and start are checked                                                                                                                                   | "the sign-in": for another app, another team, expired                                              |
+| A plain email header or cookie says who it is        | Neither is read                                                                                                                                                                  | "refused: none, whatever the plain email header..."                                                |
+| Access changes its keys, or takes one back           | A new key is fetched when first seen; an old one is dropped within the hour                                                                                                      | "the team's keys": when changed                                                                    |
+| Access is down or slow                               | One try of 3 seconds, then 10 seconds' rest; keys held longer than an hour are not trusted. Refused, never let in                                                                | "the team's keys": when Access gives..., never answers                                             |
+| Made-up key names used to flood Access               | The same 10 seconds' rest limits repeats. It doesn't limit a burst: requests that come before Access's first answer ask once each at most. People whose key is held still get in | "made-up key names can't make the Worker ask again...", "...sent at once ask once each at most..." |
+| A huge token, or two in one header                   | Over 16 KB is refused before any of it is decoded; two are not one token                                                                                                         | "the sign-in": longer than 16 KB, two good ones                                                    |
+| The list has the owner as less than an admin         | The owner setting wins, and they are listed once                                                                                                                                 | "the owner stays an admin, listed once..."                                                         |
+| An answer or a log line gives people away            | Browsers keep no answer (`no-store`, `nosniff`); the log says why or what kind of error, never who; the list shows emails and roles only                                         | "no answer or refusal is kept...", "why goes to the log...", "when something breaks..."            |
+| What is uploaded has the local stand-ins in it       | It is built and run by itself: only `src/` and the core, the owner alone on the list, the real clock                                                                             | `uploaded.test.ts`                                                                                 |
+| Access lets in someone the camp didn't list          | Shoresh's own list, whole emails only; an unknown role or a person listed twice is refused                                                                                       | "refused everywhere"                                                                               |
+| A scheduler does what only an admin may              | The roles table, read in one place                                                                                                                                               | "may do just what the table says"                                                                  |
+| A setting is missing or mistyped                     | Nobody is let in                                                                                                                                                                 | "missing or wrong settings let nobody in"                                                          |
+| Another site sends a change as a signed-in person    | A change must name Shoresh's own site (`Origin`) and be JSON, which a form or link can't send                                                                                    | "a request that isn't from Shoresh's own page"; `uploaded.test.ts`, "a change from..."             |
+| It goes online by accident                           | The next section                                                                                                                                                                 | `not-online.test.ts`                                                                               |
+
+**Not defended: a script running on the same site.** When Shoresh lives at a path such as `/try`, the
+rest of the site is, to a browser, the same place. A harmful script on the public page could act as a
+signed-in person who opens it. Nothing the Worker checks can tell them apart. A camp's real Shoresh
+should have an address of its own (one only it uses, on the camp's domain).
+
+**No library checks the token.** It is one algorithm and four claims, so `src/sign-in.ts` and
+`src/keys.ts` use the crypto built into the platform. `jose`, the library in Cloudflare's example, is well
+kept, but would be the Worker's only outside code, for the part that matters most.
+
 ## It can't go online by accident
 
-There is no sign-in yet, so anyone who found it could use it. Until there is one, three things stand
-in the way, and `not-online.test.ts` holds each:
+Putting it online is Greg's decision, in a step of its own. Until then, three things stand in the
+way, and `not-online.test.ts` holds each:
 
 1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started it
    (`local/only-local.ts`). That covers `deploy`, `versions upload` and any `wrangler dev` typed by
@@ -144,16 +239,17 @@ records takes 59 to 63 MB, under half the limit, and the core keeps it for as lo
 
 ## What it depends on
 
-Six packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
+Eight packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
 itself, which is only the files in `src/` and the core.
 
-| Package                       | Why                                                                 |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `wrangler`                    | Cloudflare's own tool: builds the Worker and runs it in workerd     |
-| `typescript`                  | The strict type check. 6.0, because the lint rules can't read 7 yet |
-| `@cloudflare/workers-types`   | What a Worker can use, for that check                               |
-| `@types/node`                 | The same for the tests and tools, which run in Node                 |
-| `eslint`, `typescript-eslint` | The strict lint                                                     |
+| Package                       | Why                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler`                    | Cloudflare's own tool: builds the Worker and runs it in workerd                                                               |
+| `esbuild`, `miniflare`        | The parts of wrangler that build a Worker and run it, for `uploaded.test.ts`. Keep both at the versions wrangler itself names |
+| `typescript`                  | The strict type check. 6.0, because the lint rules can't read 7 yet                                                           |
+| `@cloudflare/workers-types`   | What a Worker can use, for that check                                                                                         |
+| `@types/node`                 | The same for the tests and tools, which run in Node                                                                           |
+| `eslint`, `typescript-eslint` | The strict lint                                                                                                               |
 
 Wrangler's reports to Cloudflare are off: usage in `wrangler.jsonc` (`send_metrics`), and usage,
 error reports and its look-up of where you are in `local/server.ts`. Start it with `npm run dev`,
