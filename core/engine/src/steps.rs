@@ -24,7 +24,7 @@ use crate::week_state::{Board, Cell, Id, Kept, Ledger, Occupant, Slot, User, Wee
 use crate::week_written::{locked_placements, write_days};
 use crate::why::check_model;
 
-/// How far a build is taken: through step 2, or on through step 3.
+/// A protocol step of a build, in the order a build runs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Through {
     /// Step 2, lay down what's fixed.
@@ -41,20 +41,23 @@ pub enum Through {
     Search,
 }
 
+impl Through {
+    /// The step cases' name for it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fixed => "2",
+            Self::Options => "3",
+            Self::Place => "4-6",
+            Self::Repair => "8.1-8.8",
+            Self::NeverBlank => "7",
+            Self::Search => "8.10-8.18",
+        }
+    }
+}
+
 /// GEN-8.8: the most work one Generate may do, over every build it makes (`engine.js` RUN_WORK):
 /// rule checks plus cells the search looked at. The first build may use all of it.
 pub const RUN_WORK: u64 = 40_000_000;
-
-/// Every protocol step, in the order a build runs them, with the step case's name for each.
-const BUILD_STEPS: [(Through, &str); 7] = [
-    (Through::Fixed, "2"),
-    (Through::Options, "3"),
-    (Through::Place, "4-6"),
-    (Through::Repair, "8.1-8.8"),
-    (Through::NeverBlank, "7"),
-    (Through::Search, "8.10-8.18"),
-    (Through::Search, ""),
-];
 
 /// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
 /// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
@@ -66,7 +69,7 @@ pub fn build(
     run_work_left: u64,
     strict: bool,
     watched: bool,
-    told: &mut dyn FnMut(&'static str, &WeekState),
+    told: &mut dyn FnMut(Through, &WeekState),
 ) -> WeekState {
     let mut st = WeekState::new(model);
     st.lenient_repair = !strict;
@@ -74,57 +77,36 @@ pub fn build(
     if watched {
         st.watch = Some(Box::default());
     }
-    // Where the bar is (`week.js` at).
-    let mut at = 0.0;
-    for (through, name) in BUILD_STEPS {
-        if name.is_empty() {
-            break;
-        }
-        match through {
-            Through::Fixed => {
-                st.pause();
-                read_grid(&mut st);
-            }
-            Through::Options => {
-                // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the
-                // early goals.
-                draw_tie_keys(&mut st);
-                start_repairs(&mut st);
-                read_early_goals(&mut st);
-            }
-            Through::Place => {
-                st.pause();
-                st.pass(0.0, share::ROUNDS);
-                place_by_priority(&mut st);
-            }
-            Through::Repair => {
-                at = share::ROUNDS;
-                st.bar_at(at);
-                st.pause();
-                at = run_repairs(&mut st, at);
-            }
-            Through::NeverBlank => {
-                st.bar_at(at);
-                run_never_blank(&mut st);
-                at += share::NEVER_BLANK;
-            }
-            Through::Search => {
-                st.pass(at, share::SEARCH);
-                search_week(&mut st);
-                explain_open(&mut st);
-            }
-        }
-        told(name, &st);
-    }
-    st
-}
 
-/// The step's kind by the step case's name.
-fn through_of(name: &str) -> Through {
-    BUILD_STEPS
-        .iter()
-        .find(|(_, n)| *n == name)
-        .map_or(Through::Search, |(t, _)| *t)
+    st.pause();
+    read_grid(&mut st);
+    told(Through::Fixed, &st);
+
+    // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the early goals.
+    draw_tie_keys(&mut st);
+    start_repairs(&mut st);
+    read_early_goals(&mut st);
+    told(Through::Options, &st);
+
+    st.pause();
+    st.pass(0.0, share::ROUNDS);
+    place_by_priority(&mut st);
+    told(Through::Place, &st);
+
+    st.bar_at(share::ROUNDS);
+    st.pause();
+    let at = run_repairs(&mut st, share::ROUNDS);
+    told(Through::Repair, &st);
+
+    st.bar_at(at);
+    run_never_blank(&mut st);
+    told(Through::NeverBlank, &st);
+
+    st.pass(at + share::NEVER_BLANK, share::SEARCH);
+    search_week(&mut st);
+    explain_open(&mut st);
+    told(Through::Search, &st);
+    st
 }
 
 /// A finished build: its ledgers, its week written out, and that week read back and checked.
@@ -213,14 +195,13 @@ impl<'a> Run<'a> {
         // negative, so 0 stops at the same place.
         let left = self.run_work.saturating_sub(self.work_used);
         let watched = self.points.is_some();
-        let mut st = build(model, left, strict, watched, &mut |name, st| {
-            if !record {
-                return;
+        let mut st = build(model, left, strict, watched, &mut |step, st| {
+            if record {
+                out.push(json!({ "step": step.name(), "build": n, "state": state(st, step) }));
             }
-            out.push(json!({ "step": name, "build": n, "state": state(st, through_of(name)) }));
         });
         if let Some(p) = self.points.as_mut() {
-            p.build(&st.take_pauses(), bar, st.left_for_never_blank);
+            p.build(&st.take_pauses(), &st.board, bar, st.left_for_never_blank);
         }
         self.charge(st.rule_checks);
         self.work_used += st.looks_used;
