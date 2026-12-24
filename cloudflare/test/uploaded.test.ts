@@ -11,9 +11,10 @@ import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
 import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
-import { buildPage } from "../build/page.ts";
+import { BUILT, buildPage } from "../build/page.ts";
 import { published, startAccess } from "../local/access.ts";
 import { fromOwnPage } from "../src/own-page.ts";
+import { unpack } from "../src/packed.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 /** Where the built files would be, if they were written. */
@@ -27,6 +28,7 @@ const { config } = ts.parseConfigFileTextToJson(
 ) as {
   config: {
     main: string;
+    assets?: unknown;
     compatibility_date: string;
     exports: { Camp: { type: "durable-object"; storage: "sqlite" } };
   };
@@ -128,15 +130,22 @@ describe("the Worker that would be uploaded", () => {
 
   const send = async (
     address: string,
-    token: string,
+    token: string | undefined,
     headers: Record<string, string> = {},
     body?: string
-  ): Promise<{ status: number; text: string }> => {
+  ): Promise<{ status: number; type: string | null; text: string }> => {
     const response = await worker.dispatchFetch(`${SITE}${address}`, {
-      headers: { "cf-access-jwt-assertion": token, ...headers },
+      headers: {
+        ...(token !== undefined && { "cf-access-jwt-assertion": token }),
+        ...headers
+      },
       ...(body === undefined ? {} : { method: "POST", body })
     });
-    return { status: response.status, text: await response.text() };
+    return {
+      status: response.status,
+      type: response.headers.get("content-type"),
+      text: await response.text()
+    };
   };
 
   it("is src/worker.ts", () => {
@@ -167,6 +176,22 @@ describe("the Worker that would be uploaded", () => {
     });
   });
 
+  it("gives none of the page's files to someone signed out or not on the list, and all to the owner", async () => {
+    const { files } = unpack(new Uint8Array(readFileSync(BUILT)).buffer);
+    assert.ok(files.length > 5);
+    for (const { address, type, etag } of files) {
+      for (const token of [undefined, access.signIn("stranger@camp.example")]) {
+        const got = await send(address, token, { "if-none-match": etag });
+        assert.equal(got.status, 403, address);
+        assert.match(got.text, /"signInNeeded"|"notOnTheList"/);
+      }
+      const got = await send(address, access.signIn(OWNER));
+      assert.deepEqual([got.status, got.type], [200, type], address);
+    }
+    // Nor does Cloudflare serve any file by itself, before the Worker is asked.
+    assert.equal(config.assets, undefined);
+  });
+
   it("asks the camp's own records, once signed in", async () => {
     const week = { what: "week", season: "s", program: "p", week: "w" };
     const page = { origin: SITE, "content-type": "application/json" };
@@ -177,6 +202,27 @@ describe("the Worker that would be uploaded", () => {
     assert.match(stranger.text, /"notOnTheList"/);
     const door = await send("/local/run", access.signIn(OWNER), page, "[]");
     assert.equal(door.status, 404);
+  });
+
+  it("keeps everything in the one object called camp, whatever a request says", async () => {
+    const week = { what: "week", season: "s", program: "p", week: "w" };
+    for (const [query, header] of [
+      ["", {}],
+      ["?camp=other", {}],
+      ["?camp=other", { "x-local-camp": "other", "x-camp": "other" }]
+    ] as const) {
+      const got = await send(
+        `/records/read${query}`,
+        access.signIn(OWNER),
+        { origin: SITE, "content-type": "application/json", ...header },
+        JSON.stringify({ ...week, week: "other" })
+      );
+      assert.match(got.text, /"noSuchWeek"/);
+    }
+    const objects = await worker.getDurableObjectNamespace("CAMP");
+    assert.deepEqual(await worker.listDurableObjectIds("Camp"), [
+      objects.idFromName("camp").toString()
+    ]);
   });
 
   it("refuses everyone else, and a sign-in Access didn't make", async () => {

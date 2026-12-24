@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Change } from "../../screens/records/records.ts";
-import type { LocalCamp } from "../local/camp.ts";
+import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import type { Statement } from "../local/tables.ts";
@@ -242,5 +242,66 @@ describe("the camp's list of people", () => {
       assert.equal(roleNamed(role), role);
       assert.ok(rightsOf(role).seeCamp);
     }
+  });
+});
+
+describe("every address there is", () => {
+  it("takes this method and needs this", async () => {
+    const local = place.camp();
+    const response = await local.send(`${place.server().url}/local/routes`, {});
+    assert.deepEqual(await response.json(), [
+      ["/", "GET", "seeCamp"],
+      ["/page.css", "GET", "seeCamp"],
+      ["/page.js", "GET", "seeCamp"],
+      ["/core-worker.js", "GET", "seeCamp"],
+      ["/engine.wasm", "GET", "seeCamp"],
+      ["/files/inter-latin-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-600-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-600-normal.woff2", "GET", "seeCamp"],
+      ["/files/jetbrains-mono-latin-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/jetbrains-mono-latin-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/OFL-Inter.txt", "GET", "seeCamp"],
+      ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
+      ["/records/read", "POST", "seeCamp"],
+      ["/records/save", "POST", "changeCamp"],
+      ["/week", "POST", "changeCamp"],
+      ["/me", "GET", "seeCamp"],
+      ["/people", "GET", "choosePeople"]
+    ]);
+  });
+});
+
+describe("the local door to a camp's tables", () => {
+  it("is shut to a page of another site: nothing is run without the camp's name", async () => {
+    const { url } = place.server();
+    // As such a page can send it unasked: a plain POST, to the camp `npm run dev` uses.
+    const body = JSON.stringify([
+      { query: `CREATE TABLE "left_behind" ("a" TEXT) STRICT`, values: [] }
+    ]);
+    const plain = { "content-type": "text/plain", origin: "https://a.example" };
+    const got = await fetch(`${url}/local/run`, {
+      method: "POST",
+      headers: plain,
+      body
+    });
+    assert.equal(got.status, 403);
+    const asks = await fetch(`${url}/local/run`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://a.example",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "x-local-camp"
+      }
+    });
+    assert.equal(asks.headers.get("access-control-allow-origin"), null);
+    assert.equal(asks.headers.get("access-control-allow-headers"), null);
+    const [found] = await localCamp(place.server(), "camp").run({
+      query: `SELECT "name" FROM sqlite_schema WHERE "name" = 'left_behind'`,
+      values: []
+    });
+    assert.deepEqual(found?.rows, []);
   });
 });

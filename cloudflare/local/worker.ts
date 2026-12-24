@@ -8,11 +8,11 @@
  */
 import type { Change, WhatToRead } from "../../screens/records/records.ts";
 import { CampWeeks } from "../src/camp-week.ts";
-import { Camp, theCamp } from "../src/camp.ts";
+import { Camp } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
 import { migrate } from "../src/migrations.ts";
-import { listFrom, type Listed } from "../src/people.ts";
-import { answering } from "../src/requests.ts";
+import type { Listed, Person } from "../src/people.ts";
+import { answering, ROUTES } from "../src/requests.ts";
 import type { Env } from "../src/settings.ts";
 import type { Statement } from "./tables.ts";
 
@@ -93,12 +93,6 @@ interface LocalEnv extends Env {
 }
 
 const worker = answering<LocalEnv>({
-  people: (env) => {
-    const madeUp = env.LOCAL_PEOPLE;
-    return madeUp === undefined
-      ? listFrom(theCamp(env))
-      : { all: () => Promise.resolve(JSON.parse(madeUp) as Listed[]) };
-  },
   ask: (env) => (url, init) => {
     const { origin, pathname } = new URL(url);
     return origin === env.ACCESS_TEAM_DOMAIN
@@ -116,6 +110,14 @@ async function local(
   camp: DurableObjectStub<LocalCamp>
 ): Promise<Response> {
   switch (action) {
+    case "routes":
+      return Response.json(
+        [...ROUTES].map(([address, { method, needs }]) => [
+          address,
+          method,
+          needs
+        ])
+      );
     case "run":
       return new Response(await camp.run(await request.text()));
     case "count-read":
@@ -135,15 +137,44 @@ async function local(
   }
 }
 
+/**
+ * Stands in for the camp's binding: the made-up camp this request is about, under the one name the
+ * Worker may ask for, with the made-up people in place of its list when there are some.
+ */
+function onlyThe(
+  camp: DurableObjectStub<LocalCamp>,
+  madeUp: string | undefined
+): LocalEnv["CAMP"] {
+  const reached =
+    madeUp === undefined
+      ? camp
+      : {
+          read: (request: string) => camp.read(request),
+          save: (request: string, person: Person) => camp.save(request, person),
+          people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
+        };
+  return {
+    getByName: (name: string) => {
+      if (name !== "camp") {
+        throw new Error("asked for another object than the camp's");
+      }
+      return reached;
+    }
+  } as unknown as LocalEnv["CAMP"];
+}
+
 export { LocalCamp as Camp };
 
 export default {
   async fetch(request, env) {
-    const camp = env.CAMP.getByName(
-      request.headers.get("x-local-camp") ?? "camp"
-    );
+    const named = request.headers.get("x-local-camp");
+    const camp = env.CAMP.getByName(named ?? "camp");
     const { pathname } = new URL(request.url);
     if (env.RUNS_ON === "this computer" && pathname.startsWith("/local/")) {
+      // A page of another site can't send this header without asking first, and is never told yes.
+      if (named === null) {
+        return new Response("name the camp in x-local-camp", { status: 403 });
+      }
       try {
         return await local(pathname.slice("/local/".length), request, camp);
       } catch (error) {
@@ -159,7 +190,7 @@ export default {
     }
     return worker.fetch(signedIn, {
       ...env,
-      CAMP: { getByName: () => camp } as unknown as LocalEnv["CAMP"]
+      CAMP: onlyThe(camp, env.LOCAL_PEOPLE)
     });
   }
 } satisfies ExportedHandler<LocalEnv>;

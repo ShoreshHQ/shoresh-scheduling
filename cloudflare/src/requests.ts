@@ -10,8 +10,14 @@ import { theCamp, type Camp } from "./camp.ts";
 import type { Ask } from "./keys.ts";
 import { logFailure } from "./log.ts";
 import { fromOwnPage } from "./own-page.ts";
-import { opensPage, pageFile, refusalPage } from "./page.ts";
-import { personWith, withOwner, type People, type Person } from "./people.ts";
+import { opensPage, PAGE_FILES, refusalPage } from "./page.ts";
+import {
+  listFrom,
+  personWith,
+  withOwner,
+  type People,
+  type Person
+} from "./people.ts";
 import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "./roles.ts";
@@ -21,7 +27,6 @@ import { buildWeek } from "./week.ts";
 
 /** What differs between a camp's Shoresh and one on a developer's computer. */
 export interface Place<E extends Env> {
-  readonly people: (env: E) => People;
   readonly ask: (env: E) => Ask;
   readonly now: (request: Request) => number;
 }
@@ -38,7 +43,15 @@ interface Route {
   ) => Response | Promise<Response>;
 }
 
-const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
+type Routes = ReadonlyMap<string | null, Route>;
+
+/** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
+export const ROUTES: Routes = new Map<string, Route>([
+  // The page's own files, carried in the Worker: signed in and let in, like everything else.
+  ...[...PAGE_FILES].map(([address, reply]): [string, Route] => [
+    address,
+    { method: "GET", needs: "seeCamp", reply }
+  ]),
   [
     // A POST, though it changes nothing: what to open is told in its body.
     "/records/read",
@@ -89,14 +102,6 @@ const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
   ]
 ]);
 
-/** The addresses above, and the page's own files, which need the same sign-in and a role. */
-function routeOf(address: string | null): Route | undefined {
-  const file = pageFile(address);
-  return file === null
-    ? ROUTES.get(address)
-    : { method: "GET", needs: "seeCamp", reply: file };
-}
-
 const ASK = "Ask whoever looks after Shoresh at your camp";
 
 async function respond<E extends Env>(
@@ -132,7 +137,9 @@ async function respond<E extends Env>(
           "Sign in to use Shoresh. If you just did, reload the page."
         );
   }
-  const listed = place.people(env);
+  // Both made for this request alone: neither the camp nor its list is held on to.
+  const camp = theCamp(env);
+  const listed = listFrom(camp);
   const person = await personWith(who.email, settings.owner, listed);
   if (person === null) {
     return refusalInWords(
@@ -142,7 +149,7 @@ async function respond<E extends Env>(
     );
   }
   const address = insideBase(env.BASE_PATH, new URL(request.url).pathname);
-  const route = routeOf(address);
+  const route = ROUTES.get(address);
   if (route === undefined) {
     return refusal(404, "noSuchAddress");
   }
@@ -167,7 +174,7 @@ async function respond<E extends Env>(
   }
   return route.reply(request, person, {
     people: withOwner(settings.owner, listed),
-    camp: theCamp(env)
+    camp
   });
 }
 

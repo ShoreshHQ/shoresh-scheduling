@@ -7,7 +7,7 @@ export interface Listed {
   readonly role: string;
 }
 
-/** Where the list is kept: the camp's Durable Object, or a test's own. Throws when it can't be read. */
+/** The camp's list of people. Throws when it can't be read. */
 export interface People {
   all(): Promise<readonly Listed[]>;
 }

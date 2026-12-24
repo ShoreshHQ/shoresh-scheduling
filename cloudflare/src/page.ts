@@ -4,10 +4,9 @@
  * them on its own, so no setting can open a way past sign-in.
  */
 import built from "../page/built/page.bin";
-import { unpack } from "./packed.ts";
+import { unpack, type PageFile } from "./packed.ts";
 
 const { files, refusal } = unpack(built);
-const byAddress = new Map(files.map((file) => [file.address, file]));
 
 /**
  * What a browser lets the page do. Nothing unless named: its own scripts, styles, fonts and
@@ -28,17 +27,14 @@ const HEADERS = {
     "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 };
 
-/** The reply for one of the page's addresses, or null when it isn't one. */
-export function pageFile(
-  address: string | null
-): ((request: Request) => Response) | null {
-  const file = address === null ? undefined : byAddress.get(address);
-  if (file === undefined) {
-    return null;
-  }
+/** The page's addresses, each with its reply. */
+export const PAGE_FILES: ReadonlyMap<string, (request: Request) => Response> =
+  new Map(files.map((file) => [file.address, replyWith(file)]));
+
+function replyWith(file: PageFile): (request: Request) => Response {
   return (request) => {
     const { pathname, search } = new URL(request.url);
-    if (address === "/" && !pathname.endsWith("/")) {
+    if (file.address === "/" && !pathname.endsWith("/")) {
       // At /try the page's own files would be looked for beside it, not inside it.
       return new Response(null, {
         status: 302,
