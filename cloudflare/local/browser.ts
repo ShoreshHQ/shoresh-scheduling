@@ -262,11 +262,24 @@ export async function startBrowser(): Promise<Browser> {
     child.kill("SIGKILL");
   };
   process.once("exit", kill);
+  // Told to stop, Node ends without an "exit": Chrome would be left running.
+  const told = (): void => {
+    process.exit(1);
+  };
+  process.once("SIGINT", told);
+  process.once("SIGTERM", told);
   const stop = async (): Promise<void> => {
     process.off("exit", kill);
+    process.off("SIGINT", told);
+    process.off("SIGTERM", told);
     kill();
     await ended;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    rmSync(profile, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200
+    });
   };
 
   let failed: Error | undefined;
@@ -348,6 +361,13 @@ export async function startBrowser(): Promise<Browser> {
         .map(({ id }) => id);
     },
     stop: async () => {
+      // Asked first, so its helpers end too: killed outright, they go on writing in the profile.
+      await Promise.race([
+        send("Browser.close")
+          .catch(() => undefined)
+          .then(() => ended),
+        wait(10_000)
+      ]);
       socket.close();
       await stop();
     }

@@ -23,8 +23,12 @@ before(async () => {
   browser = await startBrowser();
 });
 after(async () => {
-  await browser.stop();
-  await place.stop();
+  // The Worker stops even if the browser won't, or the test would wait for it.
+  try {
+    await browser.stop();
+  } finally {
+    await place.stop();
+  }
 });
 
 const addressOf = (camp: CampWeek, base = place.server().url): string => {

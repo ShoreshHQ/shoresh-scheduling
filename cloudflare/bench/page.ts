@@ -115,6 +115,9 @@ try {
     console.log(`  the same loop, alone: ${work.toFixed(0)} ms`);
   }
 } finally {
-  await browser.stop();
-  await place.stop();
+  try {
+    await browser.stop();
+  } finally {
+    await place.stop();
+  }
 }
