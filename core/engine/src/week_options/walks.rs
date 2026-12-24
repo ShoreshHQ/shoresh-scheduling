@@ -9,7 +9,7 @@ use crate::week_state::{Act, Group, Period, WeekState};
 /// (GEN-4.6): 0, 1 or 2, counted between the nearest placements before and after with an area.
 pub fn walks_added(st: &WeekState, a: Act, g: Group, p: Period) -> i8 {
     let board = &st.board;
-    let here = named(board.act(a).area.as_ref());
+    let here = board.act(a).area.as_deref();
     if here.is_none() {
         return 0;
     }
@@ -24,23 +24,19 @@ pub fn walks_added(st: &WeekState, a: Act, g: Group, p: Period) -> i8 {
 }
 
 /// The area of camp of what is in a group's cell: an activity's own, a fixed or recurring
-/// activity's place's.
+/// activity's place's. A blank area was read as none (`setup::area_key`).
 fn area_at(st: &WeekState, g: Group, p: Period) -> Option<&str> {
     let k = st.board.cell(g, p);
     if let Some(&a) = st.assigned.get(k) {
-        return named(st.board.act(a).area.as_ref());
+        return st.board.act(a).area.as_deref();
     }
     let item = &st.kept_cells.get(k)?.item;
     if !matches!(text(item.get("kind")).as_str(), "F" | "R") {
         return None;
     }
     let id = item.get("id").unwrap_or(&Value::Null);
-    named(st.model.areas.get(st.model.set_time_location.get(id)?))
-}
-
-/// An area, unless it is blank: a blank area is no area.
-fn named(area: Option<&String>) -> Option<&str> {
-    area.map(String::as_str).filter(|x| !x.is_empty())
+    let place = st.model.set_time_location.get(id)?;
+    st.model.areas.get(place).map(String::as_str)
 }
 
 #[cfg(test)]
@@ -57,8 +53,17 @@ mod tests {
         let mut c = camp(&three(), "1,,2");
         c["mode"] = json!("fillOpen");
         let at = |id: &str| json!({ "id": id, "name": id, "location": id, "noGroupLimit": true });
-        c["activities"] = json!([at("lake"), at("field"), at("hut"), at("nowhere")]);
+        c["activities"] = json!([
+            at("lake"),
+            at("field"),
+            at("hut"),
+            at("nowhere"),
+            at("hike")
+        ]);
+        c["activities"][4]["location"] = json!("hut");
+        c["activities"][4]["length"] = json!(2);
         c["recurringActivities"] = json!([{ "id": "lunch", "name": "Lunch", "location": "field" }]);
+        c["fixedActivities"] = json!([{ "id": "flag", "name": "Flag", "location": "field" }]);
         c["locations"] = json!([
             { "id": "lake", "area": "North" }, { "id": "field", "area": "South" },
             { "id": "hut", "area": "East" }, { "id": "nowhere", "area": "" }
@@ -66,7 +71,8 @@ mod tests {
         c["days"][0]["items"] = json!([
             { "kind": "A", "id": "lake", "name": "Lake" },
             { "kind": "R", "id": "lunch", "name": "Lunch" },
-            { "kind": "A", "id": "nowhere", "name": "Nowhere" }
+            { "kind": "A", "id": "nowhere", "name": "Nowhere" },
+            { "kind": "F", "id": "flag", "name": "Flag" }
         ]);
         let mut walks = |rows: &str, act: &str, block: &str| {
             c["days"][0]["rows"] = json!([rows]);
@@ -87,5 +93,9 @@ mod tests {
         assert_eq!(walks(",3,2", "lake", "b0"), 1);
         assert_eq!(walks("1,,2", "nowhere", "b1"), 0);
         assert_eq!(walks(",,", "lake", "b1"), 0);
+        assert_eq!(walks("1,2,", "field", "b2"), 0);
+        assert_eq!(walks(",4,", "lake", "b0"), 1);
+        // After a multi-block activity is after all of it.
+        assert_eq!(walks(",1,", "hike", "b0"), 0);
     }
 }

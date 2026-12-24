@@ -245,29 +245,42 @@ mod tests {
             .collect();
         assert_eq!(filled(&day, "g1"), ["m12"]);
         day.extend([
-            ("no id", "11:00", "12:00"),
+            ("null", "11:00", "12:00"),
             ("settled", "11:30", "12:30"),
-            ("null", "14:00", "15:00"),
+            ("no id", "14:00", "15:00"),
         ]);
         let mut c = camp(&blocks(&day), &",".repeat(day.len() - 1));
-        c["days"][0]["blocks"][13]["id"] = json!(null);
-        let part = |b: &Value| {
-            let part = if b["id"] == "null" {
-                "Afternoon"
-            } else {
-                "Morning"
-            };
-            json!({ "id": b["id"], "partOfDay": part })
-        };
-        c["timeBlocks"] = c["days"][0]["blocks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(part)
-            .collect();
+        c["days"][0]["blocks"][15]["id"] = json!(null);
+        let morning = |b: &Value| json!({ "id": b["id"], "partOfDay": "Morning" });
+        let own = c["days"][0]["blocks"].as_array().unwrap();
+        c["timeBlocks"] = own[..15].iter().map(morning).collect();
         c["groups"][0]["availability"] = json!("MorningOnly");
         c["activities"] = json!([{ "id": "swim", "name": "Swim" }]);
         let st = built(&c);
         assert_eq!(st.texts_of(&st.open_slots), ["g1|0|m12", "g1|0|settled"]);
+        // Up to 12, the settled cell isn't in the way: the two are weighed as one run, as the old
+        // build weighed them (no placement can then take both, GEN-3.9).
+        let blocks = c["days"][0]["blocks"].as_array_mut().unwrap();
+        blocks.drain(..13);
+        c["activities"] = json!([{ "id": "hike", "name": "Hike", "length": 2 }]);
+        let st = built(&c);
+        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|null", "g1|0|settled"]);
+    }
+
+    /// GEN-3.10: a run of cells holds what activities laid end to end can, a cell left over: with
+    /// only a two-block hike, three in a row hold as much as two, so the earlier end decides.
+    #[test]
+    fn gen_3_10_a_run_may_have_a_cell_left_over() {
+        let day = [
+            ("a", "09:00", "10:00"),
+            ("sooner", "10:00", "10:45"),
+            ("b", "11:00", "12:00"),
+            ("later", "10:00", "10:50"),
+        ];
+        let mut c = camp(&blocks(&day), ",,,");
+        c["activities"] = json!([{ "id": "hike", "name": "Hike", "length": 2 }]);
+        let st = built(&c);
+        let filled = st.texts_of(&st.open_slots);
+        assert_eq!(filled, ["g1|0|a", "g1|0|sooner", "g1|0|b"]);
     }
 }
