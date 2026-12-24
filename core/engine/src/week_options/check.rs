@@ -190,4 +190,25 @@ mod tests {
         assert_eq!(allowed(&mut st, hike, g, b1), Some(false));
         assert_eq!(st.rule_checks, 9);
     }
+
+    /// GEN-3.14: When it runs leaves out the boxes of blocks a day has. A camp with a "|" in an id
+    /// can ask about a block the day doesn't have, and then nothing is left out.
+    #[test]
+    fn gen_3_14_a_block_the_day_does_not_have_is_never_left_out() {
+        let mut c = camp(&three(), ",,");
+        let mut tuesday = c["days"][0].clone();
+        tuesday["dateValue"] = json!("2026-07-07");
+        tuesday["blocks"][0]["id"] = json!("b0|x");
+        tuesday["blocks"][2]["id"] = json!("b3");
+        c["days"] = json!([c["days"][0], tuesday]);
+        c["activities"][1]["offTimes"] = json!([
+            { "timeBlock": "b2", "day": "Monday" }, { "timeBlock": "b2", "day": "Tuesday" }
+        ]);
+        let st = built(&c);
+        let swim = st.act_id("swim");
+        assert!(!runs_here(&st, swim, st.period_id(0, "b2")));
+        let missing = st.period_id(1, "b2");
+        assert_eq!(st.board.index_of(missing), None);
+        assert!(runs_here(&st, swim, missing));
+    }
 }
