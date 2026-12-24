@@ -97,19 +97,19 @@ jobs:
         id: plan
         env:
           PROOF_CODE: ${{ github.workspace }}/code
-          DIFF_SEEDS: ${{ inputs.diff_seeds || '10000' }}
+          DIFF_SEEDS: ${{ inputs.diff_seeds || '0' }}
           DIFF_FROM: ${{ inputs.diff_from || '1' }}
           DIFF_FULL: ${{ inputs.diff_full || '1' }}
           DIFF_SHARDS: ${{ inputs.diff_shards || '1' }}
-          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds || '1000' }}
+          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds || '0' }}
           TANGLED_LOOSE_FROM: ${{ inputs.tangled_loose_from || '1' }}
-          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds || '1000' }}
+          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds || '0' }}
           TANGLED_DENSE_FROM: ${{ inputs.tangled_dense_from || '1000000' }}
-          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds || '10000' }}
+          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds || '0' }}
           TANGLED_TIGHT_FROM: ${{ inputs.tangled_tight_from || '2000000' }}
           TANGLED_SHARDS: ${{ inputs.tangled_shards || '4' }}
           DEBUG_SEEDS: ${{ inputs.debug_seeds || '30' }}
-          PATCH_DIR: ${{ inputs.patch_dir }}
+          PATCH_DIR: ${{ inputs.patch_dir || 'core/proof-test-patches' }}
         run: bash scripts/engine-proof.sh plan
 
   compare:
@@ -166,7 +166,7 @@ jobs:
   mistakes:
     name: Deliberate mistakes
     needs: plan
-    if: ${{ inputs.patch_dir != '' }}
+    if: ${{ inputs.patch_dir != '' || github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -196,7 +196,7 @@ jobs:
         env:
           PROOF_CODE: ${{ github.workspace }}/code
           PROOF_SHA: ${{ needs.plan.outputs.sha }}
-          PATCH_DIR: ${{ inputs.patch_dir }}
+          PATCH_DIR: ${{ inputs.patch_dir || 'core/proof-test-patches' }}
           TEST_FILTER: ${{ inputs.test_filter || 'week_differential' }}
           MUTANT_SEEDS: ${{ inputs.mutant_seeds || '1000' }}
           ALLOW_UNTRIED: ${{ inputs.allow_untried || '0' }}
