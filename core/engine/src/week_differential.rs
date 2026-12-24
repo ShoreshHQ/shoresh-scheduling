@@ -31,6 +31,7 @@ use crate::week_options::can_place;
 use crate::week_reference as old;
 use crate::week_state::{Group, Id, WeekState};
 
+mod floors;
 mod tangled;
 
 // ── What both builds hold ──────────────────────────────────────────────────

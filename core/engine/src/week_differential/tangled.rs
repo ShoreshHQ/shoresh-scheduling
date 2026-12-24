@@ -51,7 +51,7 @@ fn draw(d: &mut Dice, mut ids: Vec<Value>, n: usize) -> Vec<Value> {
         .collect()
 }
 
-fn tangled_camp(seed: u32) -> Value {
+pub(super) fn tangled_camp(seed: u32) -> Value {
     let kind = Kind::of(seed);
     let tight = kind == Kind::Tight;
     let mut d = Dice(Mulberry32::new(seed ^ 0x5bd1_e995));
