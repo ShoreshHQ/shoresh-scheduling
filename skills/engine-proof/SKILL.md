@@ -1,38 +1,57 @@
 ---
 name: engine-proof
-description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The old build against the new on chosen fresh seeds (ordinary, tangled, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the chosen tests: caught, survived, or not tried). Use when a builder or reviewer needs a long differential or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
+description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The old build against the new on chosen fresh seeds (ordinary, the three kinds of tangled camp, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the chosen tests: caught, survived, or not tried). Use when a builder or reviewer needs a long differential or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
 ---
 
 # Engine proof on GitHub
 
 Everything is in `scripts/engine-proof.sh`; `.github/workflows/engine-proof.yml` only calls it on
 GitHub's standard Linux runners (free for this public repo, no secrets, `contents: read`). The
-workflow is extra: no required check waits for it.
+workflow is extra: no required check waits for it. The commit to prove is resolved once, in the
+first job, and every job checks out exactly that commit; every summary prints it.
 
 ## Start a run on GitHub
 
-1. Push the branch to prove. The workflow can only be started once it is on `main`.
+1. Commit and push the branch to prove, and the folder of patches too. The workflow can only be
+   started once it is on `main`.
 2. Start it. Every input is optional; these are the defaults:
 
    ```sh
    gh workflow run engine-proof.yml --ref main \
      -f ref=my-branch \
-     -f diff_seeds=1000 -f diff_from=1 -f diff_full=1 -f diff_shards=4 \
-     -f tangled_seeds=1000 -f tangled_from=1 -f tangled_shards=4 \
+     -f diff_seeds=4000 -f diff_from=1 -f diff_full=1 -f diff_shards=4 \
+     -f tangled_loose_seeds=1000 -f tangled_loose_from=1 \
+     -f tangled_dense_seeds=1000 -f tangled_dense_from=1000000 \
+     -f tangled_tight_seeds=10000 -f tangled_tight_from=2000000 -f tangled_shards=4 \
      -f debug_seeds=30 \
-     -f patch_dir=core/proof-patches -f test_filter=week_differential -f mutant_seeds=200
+     -f patch_dir=core/proof-patches -f test_filter=week_differential \
+     -f mutant_seeds=1000 -f allow_untried=0
    ```
 
    - `ref`: branch, tag or commit under test (empty: the branch the workflow was started from).
-   - Ordinary seeds `diff_from` to `diff_from + diff_seeds - 1` are split over `diff_shards` jobs
-     with no gap or overlap; `0` skips them. Every ordinary shard also compares the fixed
-     `FOUND` camps again. `diff_full=1` adds the biggest recorded weeks.
-   - Tangled seeds work the same. Seeds from 1,000,000 are the denser camps, from 2,000,000 the
-     tight ones: set `tangled_from` to reach them.
+   - Ordinary seeds `diff_from` to `diff_from + diff_seeds - 1` are split over up to `diff_shards`
+     jobs with no gap or overlap, each keeping 1,000 seeds or more (fewer jobs when fewer are
+     asked). The check that every kind of odd camp was reached runs only in a shard of 1,000 seeds
+     or more, and the summary says plainly when it did not run. `0` skips the ordinary camps.
+     Every ordinary shard also compares the fixed `FOUND` camps again. `diff_full=1` compares every
+     recorded week in full, the biggest too; the summary says how many of how many were compared.
+   - Tangled camps come in three kinds by seed, and each is asked for on its own range:
+     - loose: seeds 1 to 999,999 (default 1 to 1,000)
+     - dense: seeds 1,000,000 to 1,999,999 (default 1,000,000 to 1,000,999)
+     - tight: seeds 2,000,000 and up (default 2,000,000 to 2,009,999)
+
+     A range that strays outside its kind is refused. `0` skips a kind. The summary says how many of
+     each kind ran.
    - `debug_seeds`: the first seeds of each kind run again in a debug build (overflow checks and
      debug assertions on); `0` skips.
-   - `patch_dir` (empty: skip the mistakes): a folder of the chosen branch with `.patch` files in
-     `git diff` form, one deliberate mistake each. `test_filter` is a test name or part of one.
+   - `patch_dir` (empty: skip the mistakes): a folder of the chosen branch with `.patch` or `.diff`
+     files in `git diff` form, one deliberate mistake each. A name must be plain: letters, digits,
+     `.`, `_` and `-`, starting with a letter or digit; anything else fails the run. `test_filter`
+     is a test name or part of one. Each mistake runs the ordinary camps for `mutant_seeds` (1,000
+     or more, so the odd-camp check runs) and the tangled test's own default sweep (1,000 loose,
+     1,000 dense, 10,000 tight).
+   - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
+     verdict; by default any of those fails it.
 3. Find the run and watch it in the foreground:
 
    ```sh
@@ -40,55 +59,65 @@ workflow is extra: no required check waits for it.
    gh run watch RUN_ID --exit-status
    ```
 
-4. Read the result: the job "Engine proof, totals" must be green. Its summary states how many
-   camps really ran, and that the seed ranges are covered exactly once. The "Deliberate mistakes"
-   job's summary has the table: CAUGHT, SURVIVED, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only
-   CAUGHT counts as caught. A survivor is a gap in the tests: report it, don't hide it.
+4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
+   how many camps really ran (ordinary, loose, dense, tight, recorded weeks), whether the odd-camp
+   check ran, and that the seed ranges are covered exactly once. It also counts the mistakes:
+   caught, survived, other. Green does not mean every mistake was caught. The "Deliberate
+   mistakes" job's summary has the table, one row written as each verdict comes in: CAUGHT (with
+   every failing test), SURVIVED, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only CAUGHT counts as
+   caught. A survivor is a gap in the tests: report it, don't hide it.
 
 ## What fails the run
 
 - Zero camps ran, or a shard ran a different number than it was asked, or its test filter did not
   match exactly one test.
 - The tests fail on the clean copy (then no verdict on any mistake would mean anything), or the
-  filter matches no test.
-- No patch file in `patch_dir`.
+  filter matches no test, or the tangled test ran fewer than its default sweep.
+- No patch file in `patch_dir`, or a patch or folder name that is not plain.
+- A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`).
 - A comparison finds a difference (the shard's log names the seeds).
+- A number written with leading zeros (`010`) is refused, not read as eight.
 
 ## Run it by hand (a person, or the Mac)
 
-On the shared Mac, hold the heavy-job lock around each command (the lock folder named in CLAUDE.md: `mkdir` it
-to take it, `rmdir` to release it, never remove another's) and keep the defaults of 2 cargo jobs
-and 2 test threads. Run from the repository root, with the Rust from `core/rust-toolchain.toml`.
+A run by hand proves the committed HEAD of the repository, not the files on disk: commit first,
+the patch folder too. The script refuses a repository with uncommitted changes in `core/`,
+`rulebook/` or the patch folder.
 
-1. See the shards a request would make:
+On the shared Mac, hold the heavy-job lock around each command: take it with
+`mkdir /tmp/shoresh-heavy.lock` (if that fails, someone else holds it: wait and retry), release it
+with `rmdir /tmp/shoresh-heavy.lock`, and never remove another session's. The script defaults to 2
+cargo jobs and 2 test threads. Run from the repository root, with the Rust from
+`core/rust-toolchain.toml`.
+
+1. See the shards a request would make, and the commit:
 
    ```sh
-   DIFF_SEEDS=1000 TANGLED_SEEDS=1000 bash scripts/engine-proof.sh plan
+   DIFF_SEEDS=4000 TANGLED_TIGHT_SEEDS=10000 bash scripts/engine-proof.sh plan
    ```
 
-2. Run one shard (`random`, `tangled` or `recorded`; profile `release` or `debug`; first seed;
-   count):
+2. Run one shard (kind `random`, `tangled-loose`, `tangled-dense`, `tangled-tight` or `recorded`;
+   profile `release` or `debug`; first seed; count):
 
    ```sh
-   bash scripts/engine-proof.sh diff my-shard random release 1 250
-   bash scripts/engine-proof.sh diff my-shard tangled debug 1 20
+   bash scripts/engine-proof.sh diff my-shard random release 1 1000
+   bash scripts/engine-proof.sh diff my-shard tangled-dense debug 1000000 20
    DIFF_FULL=1 bash scripts/engine-proof.sh diff recorded recorded release 0 0
    ```
 
-3. Try deliberate mistakes (the patch folder is read from the working tree, the clean copy is
-   `git archive HEAD`):
+3. Try deliberate mistakes (the clean copy is `git archive HEAD`, built from scratch for each):
 
    ```sh
-   MUTANT_SEEDS=200 bash scripts/engine-proof.sh mutants core/proof-patches week_differential
+   MUTANT_SEEDS=1000 bash scripts/engine-proof.sh mutants core/proof-patches week_differential
    ```
 
 4. Settings: `PROOF_WORK` (scratch folder, default under the temp folder), `PROOF_OUT` (count files
-   and logs), `PROOF_JOBS`, `PROOF_TEST_THREADS`, `MUTANT_MINUTES` (limit per mistake, default 20).
-   Results go to the screen, or to `$GITHUB_STEP_SUMMARY` on GitHub.
+   and logs), `PROOF_JOBS`, `PROOF_TEST_THREADS`, `MUTANT_MINUTES` (limit per mistake, default 20),
+   `ALLOW_UNTRIED`. Results go to the screen, or to `$GITHUB_STEP_SUMMARY` on GitHub.
 
 ## Make a deliberate mistake
 
 1. Edit one line of Rust that a test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
 2. Put the file back with `git checkout -- core/engine/src/FILE.rs`. Patches are only files in the
-   folder; they never change the source.
+   folder; they never change the source. Commit the patch.
 3. A patch goes stale when the code around it changes: "DID NOT APPLY" says so. Make it again.

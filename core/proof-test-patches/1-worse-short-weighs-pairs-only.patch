@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/week_search/solver.rs b/core/engine/src/week_search/solver.rs
+index b16e537e..180d884a 100644
+--- a/core/engine/src/week_search/solver.rs
++++ b/core/engine/src/week_search/solver.rs
+@@ -173,7 +173,7 @@ fn now_in(st: &WeekState, k: Cell) -> Option<Act> {
+ // larger; a group already short may trade a short session for another group's.
+ fn worse_short(now: &Shortfall, before: &Shortfall) -> bool {
+     let ([pairs, sessions], [had_pairs, had_sessions]) = (now.counts(), before.counts());
+-    pairs > had_pairs || sessions > had_sessions
++    pairs > had_pairs || (false && sessions > had_sessions)
+ }
+ 
+ fn lost_minimum(now: &Shortfall, before: &Shortfall) -> bool {
