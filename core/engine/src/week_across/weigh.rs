@@ -282,4 +282,31 @@ mod tests {
         let tuesday = board.day_of(chain.st.period_id(1, "b"));
         assert!(open_on(chain.st, tuesday) > *chain.before.open.get(tuesday));
     }
+
+    /// GEN-8.25: a chain that leaves the group newly short of an activity is not kept, though it
+    /// leaves fewer sessions short in all: Swim and Arts for Crafts, which the group needs too.
+    #[test]
+    fn gen_8_25_never_newly_short_even_with_fewer_short() {
+        for (crafts_min, kept) in [(0, true), (1, false)] {
+            let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 },
+                              { "id": "arts", "name": "Arts", "timesPerWeekMin": 1 },
+                              { "id": "crafts", "name": "Crafts", "timesPerWeekMin": crafts_min }]);
+            let mut st = week(1, &["g"], &acts, &json!([]));
+            put(&mut st, "crafts", "g", 0, "b0");
+            let group = st.group_id("g");
+            let [crafts, swim, arts] =
+                [("crafts", "b0"), ("swim", "b0"), ("arts", "b1")].map(|(a, b)| Placement {
+                    act: st.act_id(a),
+                    group,
+                    period: st.period_id(0, b),
+                });
+            let board = Rc::clone(&st.board);
+            let mut chain = Chain::new(&mut st, &board, (group, swim.act), 1, false);
+            for step in [Step::Lifted(crafts), Step::Placed(swim), Step::Placed(arts)] {
+                chain.take(step);
+            }
+            chain.weigh();
+            assert_eq!(chain.best.is_some(), kept);
+        }
+    }
 }
