@@ -2,6 +2,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const yaml = require("js-yaml");
 const {
   categorize,
   MIRRORED_SCREENS,
@@ -70,9 +71,9 @@ describe("ci-pr-category", () => {
         "force-app/main/default/classes/SlotIds.cls"
       ])
     ).toBe("full");
-    // Its WebAssembly check is a script, so still full.
+    // Its own checks' scripts, too.
     expect(category(["core/Cargo.lock", "scripts/engine-wasm-check.mjs"])).toBe(
-      "full"
+      "docs"
     );
   });
 
@@ -138,13 +139,61 @@ describe("ci-pr-category", () => {
     }
   });
 
-  it("full: CI, scripts, project and org config", () => {
+  it("docs: the other checks' own files, which the org job never reads", () => {
     for (const f of [
       ".github/workflows/ci.yml",
-      "scripts/run-apex-tests.mjs",
-      "sfdx-project.json",
+      ".github/workflows/ci-mac.yml",
+      ".github/workflows/ci-mac-retry.yml",
+      ".github/workflows/engine-proof.yml",
+      ".github/dependabot.yml",
       "package.json",
       "package-lock.json",
+      "jest.harvest.config.js",
+      "jest.differential.config.js",
+      "scripts/ci-mac-retry.js",
+      "scripts/old-name-allowlist.json",
+      "scripts/__tests__/ci-busy.test.js"
+    ]) {
+      expect([f, category([f])]).toEqual([f, "docs"]);
+      expect(category([f, "force-app/main/default/classes/SlotIds.cls"])).toBe(
+        "full"
+      );
+    }
+  });
+
+  it("the org job installs no npm package and runs only the files that stay full", () => {
+    // Why package.json and the other checks' files can be docs above: fails if that changes.
+    const root = path.join(__dirname, "..", "..");
+    const job = yaml.load(
+      fs.readFileSync(path.join(root, ".github/workflows/ci-org.yml"), "utf8")
+    ).jobs["scratch-org"];
+    const ran = job.steps.map((s) => s.run || "").join("\n");
+    expect(ran).not.toMatch(/npm (ci|run|test)|npm install(?! --global)|npx/);
+    expect([...new Set(ran.match(/scripts\/[\w.-]+\.m?js/g))]).toEqual([
+      "scripts/run-apex-tests.mjs"
+    ]);
+    const seen = new Set();
+    const read = (file) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const text = fs.readFileSync(path.join(root, file), "utf8");
+      for (const [, next] of text.matchAll(
+        /(?:from |require\()"\.\/([\w.-]+)"/g
+      )) {
+        read(`scripts/${/\.m?js$/.test(next) ? next : `${next}.js`}`);
+      }
+    };
+    read("scripts/run-apex-tests.mjs");
+    expect(seen.size).toBeGreaterThan(1);
+    for (const f of seen) expect([f, category([f])]).toEqual([f, "full"]);
+  });
+
+  it("full: the org's workflow, scripts, project and org config", () => {
+    for (const f of [
+      ".github/workflows/ci-org.yml",
+      ".github/workflows/something-new.yml",
+      "scripts/run-apex-tests.mjs",
+      "sfdx-project.json",
       "config/project-scratch-def.json",
       ".forceignore"
     ]) {

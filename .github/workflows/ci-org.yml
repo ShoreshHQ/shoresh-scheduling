@@ -1,0 +1,222 @@
+name: Salesforce test org
+
+# The one job that uses the shared test org, in a file of its own so that a change to the other
+# checks (ci.yml, ci-mac.yml) doesn't count as a change to this one (scripts/ci-pr-category.js).
+on:
+  pull_request:
+  # Nightly full Apex run on main: the safety net for pull requests that skipped Apex tests.
+  # 07:15 UTC is 03:15 New York time in summer, 02:15 in winter (docs/ci-setup.md).
+  schedule:
+    - cron: "15 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  # A new push cancels the older run of the same pull request. A nightly or by-hand
+  # full run gets a group of its own (its run id), so it is never cancelled by a merge, nor
+  # replaced while waiting by a second by-hand run: GitHub keeps only one waiting run per group.
+  # They take turns in the test org at the org job instead (docs/ci-setup.md, CI-8).
+  group: ci-org-${{ github.event_name }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'latest' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pr-category:
+    name: Which org checks this change needs
+    runs-on: ubuntu-24.04
+    outputs:
+      category: ${{ steps.decide.outputs.category }}
+      reason: ${{ steps.decide.outputs.reason }}
+      apex_tests: ${{ steps.pick.outputs.apex_tests }}
+      apex_reason: ${{ steps.pick.outputs.apex_reason }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Decide from the changed files
+        # docs: no org check needed, so it may merge on its own; later: a single change the org
+        # would see, tested there in a batch; screen: deploy only; full: deploy and every Apex test.
+        # scripts/ci-pr-category.js says full whenever in doubt. Nightly and by-hand runs: full.
+        # It runs the base branch's copy, so a pull request can't loosen the rules it is judged by.
+        id: decide
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          judge="$RUNNER_TEMP/ci-pr-category.js"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [[ "$HEAD_REF" != batch/* ]]; then
+            # A single change the org never sees needs no batch. Any other, or any doubt, waits for
+            # one: the test org runs once for a batch of ready changes, on a batch/ branch with main
+            # and each of them merged in (docs/ci-setup.md).
+            if git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge" &&
+               answer=$(node "$judge" "$BASE_REF") && grep -qx "category=docs" <<< "$answer"; then
+              echo "$answer" | tee -a "$GITHUB_OUTPUT"
+            else
+              echo "category=later" | tee -a "$GITHUB_OUTPUT"
+              echo "reason=a single change the test org would see: it runs there when it goes in with a batch (batch/ branch)" | tee -a "$GITHUB_OUTPUT"
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            if git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge"; then
+              node "$judge" "$BASE_REF" | tee -a "$GITHUB_OUTPUT"
+            else
+              echo "category=full" | tee -a "$GITHUB_OUTPUT"
+              echo "reason=the base branch has no scripts/ci-pr-category.js, so running everything" | tee -a "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "category=full" | tee -a "$GITHUB_OUTPUT"
+            echo "reason=$GITHUB_EVENT_NAME run: the full Apex suite on $GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+          fi
+      - name: Pick the Apex tests this change can affect
+        # scripts/ci-apex-tests.js: the test classes that name a changed class, directly or
+        # through other classes; `all` whenever in doubt. Base branch's copy, as above.
+        # Nightly and by-hand runs: all.
+        id: pick
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] &&
+             git show "origin/$BASE_REF:scripts/ci-apex-tests.js" > "$RUNNER_TEMP/ci-apex-tests.js"; then
+            node "$RUNNER_TEMP/ci-apex-tests.js" "$BASE_REF" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "apex_tests=all" | tee -a "$GITHUB_OUTPUT"
+            echo "apex_reason=every Apex test class ($GITHUB_EVENT_NAME run)" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  scratch-org:
+    name: Scratch org deploy and Apex tests
+    runs-on: ubuntu-24.04
+    # A hung run would hold the shared-test-org line for GitHub's 6-hour default. A full run
+    # (every class) takes 45 to 65 minutes, so 90 leaves room without holding the line for long.
+    timeout-minutes: 90
+    needs: pr-category
+    # Pushes to main don't run this file; main's full Apex run is the nightly one.
+    # !cancelled(): if the category check fails, this still runs, and runs everything.
+    if: ${{ !cancelled() }}
+    # Every batch/ pull request deploys to the one test org (scripts/renew-test-org.sh makes it).
+    # Greg's rule: exactly two orgs, the Dev Hub and this test org; CI never creates one.
+    # One run at a time, so two pull requests never deploy over each other. The others wait
+    # in line, first come first served: queue: max keeps up to 100 waiting. Without it GitHub
+    # keeps only one waiting and cancels it when another arrives (docs/ci-setup.md).
+    # A docs-only pull request, or a single change waiting for its batch, never touches the
+    # org, so it gets a group of its own and doesn't wait in that line; the check still
+    # reports, and passes. Every other run, whatever started it (pull request, nightly,
+    # by hand), is in the one group, so two never use the org at once (CI-8).
+    concurrency:
+      group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      SFDX_AUTH_URL_CI: ${{ secrets.SFDX_AUTH_URL_CI }}
+      # Anything but a successful category check with an answer means full.
+      CATEGORY: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.category || 'full' }}
+      # no for docs and for a single change waiting for its batch; yes otherwise, and when in doubt.
+      ORG: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && 'no' || 'yes' }}
+      REASON: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.reason || 'the category check did not finish, so running everything' }}
+      # all, none, or the comma-separated test classes the change can affect.
+      APEX_TESTS: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.apex_tests || 'all' }}
+      APEX_REASON: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.apex_reason || 'the category check did not finish, so running everything' }}
+    steps:
+      - name: What this change needs
+        run: |
+          case "$CATEGORY" in
+            docs)   what="No org check needed: nothing deployed, no Apex tests. It needs no batch." ;;
+            later)  what="Not tested on the org yet: it goes in through a batch, which is. Don't merge it on its own." ;;
+            screen) what="Deploy to the test org, no Apex tests." ;;
+            *)      case "$APEX_TESTS" in
+                      all) what="Deploy to the test org and run every Apex test." ;;
+                      none) what="Deploy to the test org; no Apex test can be affected." ;;
+                      *)   what="Deploy to the test org and run these Apex tests: ${APEX_TESTS//,/, }." ;;
+                    esac ;;
+          esac
+          echo "Category: ${CATEGORY:-full}. $what"
+          echo "Why: $REASON"
+          echo "Apex tests: $APEX_REASON"
+          {
+            echo "### Category: ${CATEGORY:-full}"
+            echo "$what"
+            echo
+            echo "Why: $REASON"
+            echo
+            echo "Apex tests: $APEX_REASON"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v7
+        if: env.ORG == 'yes'
+        with:
+          # A pull request tests its own head, as it always did. A nightly or by-hand run can
+          # sit in the line behind a long batch run while main moves on, so it takes the branch
+          # as it is NOW, when this step finally runs, not the commit it was triggered on
+          # (2026-12-09: a nightly queued on an old main deployed it over the batch just merged).
+          # A branch name makes checkout fetch that branch's latest commit (docs/ci-setup.md, CI-8).
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.ref_name }}
+      - name: Say which commit the org gets
+        if: env.ORG == 'yes'
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            what="this pull request's own commit"
+          else
+            what="$GITHUB_REF_NAME as it was when this job started (the run was triggered on ${GITHUB_SHA})"
+          fi
+          echo "Testing commit $sha: $what"
+          git log -1 --format='%h %s' HEAD
+          {
+            echo "### Commit tested: \`${sha}\`"
+            echo "$what"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the shared test org secret is set
+        if: env.ORG == 'yes'
+        run: |
+          if [ -z "$SFDX_AUTH_URL_CI" ]; then
+            echo "::error::The SFDX_AUTH_URL_CI secret is not set. Run scripts/renew-test-org.sh (see docs/ci-setup.md)."
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        if: env.ORG == 'yes'
+        with:
+          node-version: 22
+      - name: Install Salesforce CLI
+        if: env.ORG == 'yes'
+        run: npm install --global @salesforce/cli@2.154.4
+      - name: Log in to the shared test org
+        if: env.ORG == 'yes'
+        run: |
+          if ! echo "$SFDX_AUTH_URL_CI" | sf org login sfdx-url --sfdx-url-stdin - --alias ci --set-default; then
+            echo "::error::Could not log in to the shared test org. It has probably expired (they last 30 days). Run scripts/renew-test-org.sh (see docs/ci-setup.md), then re-run this check."
+            exit 1
+          fi
+      - name: Deploy
+        if: env.ORG == 'yes'
+        run: |
+          if [ -z "$(find force-app -type f ! -name .gitkeep)" ]; then
+            echo "::notice::No metadata in force-app yet; nothing to deploy."
+          else
+            # The shared org is also deployed to by hand, so its change tracking reports
+            # conflicts; the repository is always what should end up in the org.
+            sf project deploy start --source-dir force-app --ignore-conflicts --test-level NoTestRun --wait 30
+            # Tests that run as the org's admin (no runAs) read Shoresh fields through the
+            # Shoresh Scheduler permission set: the admin profile gets no access to fields a
+            # deploy adds. A fresh test org starts without it (2026-10-20); already having it is fine.
+            if ! out=$(sf org assign permset --name Scheduler --json 2>&1); then
+              if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
+                echo "::error::Could not give the test org's admin the Shoresh Scheduler permission set."
+                echo "$out"
+                exit 1
+              fi
+            fi
+          fi
+      - name: Apex tests
+        # Skipped only for docs and screen-only pull requests; anything unrecognised runs them.
+        if: env.ORG == 'yes' && env.CATEGORY != 'screen' && env.APEX_TESTS != 'none'
+        # One class at a time, run directly: queued runs (RunLocalTests) count against the test
+        # org's daily allowance of 500 queued test classes, which CI and sessions share, and a
+        # busy day used it up (2026-10-16). See docs/ci-setup.md.
+        # A pull request runs only the classes its change can affect (APEX_TESTS); nightly and
+        # by-hand runs, and any pull request in doubt, run all of them.
+        run: |
+          if [ "$APEX_TESTS" = "all" ]; then
+            node scripts/run-apex-tests.mjs
+          else
+            node scripts/run-apex-tests.mjs --class-names "$APEX_TESTS"
+          fi

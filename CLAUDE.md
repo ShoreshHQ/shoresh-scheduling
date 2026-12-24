@@ -24,13 +24,15 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Every screen follows the design system:** the visual spec in `docs/design/` and its tokens in
   `c/tokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
 - No namespace, package, or package version without Greg's go-ahead.
-- **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after both CI checks pass
-  on its latest commit and an independent review is done. GitHub auto-merge stays off: on the free
-  plan this private repo cannot require checks, so auto-merge would not wait for the tests.
-- **Changes go in as batches** (Greg, 2026-11-24): only a `batch/` pull request uses the test org.
-  A single change's PR gets the quick checks and reviews, its org check says `later`, and it is
-  never merged on its own; the coordinator merges ready changes into a `batch/` branch and merges
-  that once it is green (`docs/ci-setup.md`, "Changes go in as batches").
+- **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after every check passes
+  on its latest commit and an independent review is done. GitHub auto-merge stays off: `main`
+  requires no checks, so auto-merge would not wait for the tests.
+- **Batches are for Salesforce changes, or for several ready changes at once** (Greg, 2026-11-24,
+  2026-12-24): only a `batch/` pull request uses the test org. A change whose org check says `docs`
+  merges by itself once it contains current `main`, every check has passed on that commit, and its
+  review is done; its changelog and wiki edits go with it. One that says `later` is never merged on
+  its own: the coordinator merges ready changes into a `batch/` branch and merges that once it is
+  green (`docs/ci-setup.md`, "Salesforce changes go in as batches").
 - **Never queue a full Apex test run in shoresh-test** (no `--test-level RunLocalTests`, no
   `sf apex run test` without `--synchronous`). The org allows 500 queued test-class runs per rolling
   24 hours, and past that every queued run fails at once. Run tests one class at a time with
