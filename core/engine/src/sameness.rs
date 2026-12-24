@@ -206,4 +206,34 @@ mod tests {
                                         { "id": "hall", "groupsThatFit": 1, "area": "Main" }] });
         assert_eq!(built(twins, one), ["Arts@- x1", "Zumba@- x1"]);
     }
+    /// GEN-2.10: an activity off this week that the build keeps still uses its place, so it isn't
+    /// another's own.
+    #[test]
+    fn gen_2_10_a_kept_activity_off_this_week_uses_its_place() {
+        let list = json!([{ "id": "s", "name": "Swim", "location": "lake", "groupsAtOnce": 5 },
+                          { "id": "b", "name": "Boat", "location": "lake" }]);
+        let week = |rows: Value| {
+            json!({ "mode": "fillOpen", "weekId": "w",
+                "weekExceptions": [{ "id": "x", "week": "w", "activity": "b" }],
+                "days": [{ "dateValue": "2026-07-06", "blocks": [{ "id": "b0" }],
+                           "groups": [{ "id": "g" }], "items": [{ "kind": "A", "id": "b" }],
+                           "rows": rows }] })
+        };
+        assert_eq!(built(list.clone(), week(json!([""]))), ["Swim@- x2"]);
+        assert_eq!(built(list, week(json!(["1"]))), ["Swim@lake x5"]);
+    }
+
+    /// GEN-3.17, 9.10: the order off times are read in is no setting.
+    #[test]
+    fn gen_3_17_off_times_in_any_order() {
+        let act = |id: &str, name: &str, days: [&str; 2]| {
+            let off = |i: usize| json!({ "id": format!("o{i}"), "activity": id, "timeBlock": "b0", "day": days[i] });
+            json!({ "id": id, "name": name, "offTimes": [off(0), off(1)] })
+        };
+        let twins = [["Monday", "Tuesday"], ["Tuesday", "Monday"]];
+        for [zumba, arts] in [twins, [twins[1], twins[0]]] {
+            let list = json!([act("a", "Zumba", zumba), act("b", "Arts", arts)]);
+            assert_eq!(built(list, json!({})), ["Arts@- x1", "Zumba@- x1"]);
+        }
+    }
 }
