@@ -1,0 +1,16 @@
+// Runs on this computer only, through `npm run dev` (README.md, "It can't go online by accident").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "week-builder",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  // Where on its site it lives: "/", or a path such as "/try" when something else serves the rest.
+  "vars": { "BASE_PATH": "/" },
+  // Nothing about its use is sent to Cloudflare (local/server.ts turns the rest off).
+  "send_metrics": false,
+  // No web address, even if it were uploaded.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Stops every command that would upload it: upload is not on the short list it allows.
+  "build": { "command": "node local/only-local.ts" }
+}

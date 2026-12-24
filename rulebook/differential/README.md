@@ -9,6 +9,7 @@ as today's JavaScript engine, and must not get slower.
 | `seeds.js`, `__tests__/seeds-*.test.js` | Both engines on seeded random synthetic camps, in two files Jest runs side by side: zero differences, byte for byte |
 | `__tests__/recorded.test.js`            | Both engines on every recorded week case                                                                            |
 | `__tests__/bench.test.js`               | The benchmark and its guard                                                                                         |
+| `__tests__/cloudflareCamps.test.js`     | Holds the camps `cloudflare/` measures (`cloudflare/bench/camps/`) to the benchmark's own                           |
 | `camps.js`                              | The seeded camps: the engine tests' own generators, plus camps of a set size                                        |
 | `compare.js`                            | One camp through both engines, written the same way                                                                 |
 | `wasmEngine.js`                         | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                         |

@@ -76,6 +76,18 @@ describe("ci-pr-category", () => {
     );
   });
 
+  it("docs: the Cloudflare part, which Salesforce never gets", () => {
+    expect(
+      category(["cloudflare/src/worker.ts", "cloudflare/package-lock.json"])
+    ).toBe("docs");
+    expect(
+      category([
+        "cloudflare/src/worker.ts",
+        "force-app/main/default/classes/SlotIds.cls"
+      ])
+    ).toBe("full");
+  });
+
   it("screen: LWC bundles and static resources, with or without docs", () => {
     expect(category(["force-app/main/default/lwc/about/about.js"])).toBe(
       "screen"

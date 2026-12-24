@@ -28,6 +28,8 @@ const NO_ORG_EFFECT = [
   // check them.
   /^core\//,
   /^rulebook\//,
+  // The Cloudflare part (cloudflare/README.md): its own program, never deployed to Salesforce.
+  /^cloudflare\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/
