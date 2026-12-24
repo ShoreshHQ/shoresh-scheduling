@@ -44,6 +44,11 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
   helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
   goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+- **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
+  to pause and make sure that our architecture and the system around the code base and the way that
+  the code is operating is working as expected and improving it"). Run `skills/architecture-check`
+  when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
+  starts it unasked; it runs beside other work and stops it only for a real mistake.
 - **Every brief names the skills for its work, and the helper loads them before starting** (Greg,
   2026-12-24: installed since 2026-12-13, but the conversion's helpers weren't loading them). At most
   three each; the report says which were loaded and what each changed, and the coordinator checks.
