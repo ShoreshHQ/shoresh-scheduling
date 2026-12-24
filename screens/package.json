@@ -1,5 +1,5 @@
 {
-  "name": "shoresh-screens",
+  "name": "week-builder-screens",
   "version": "0.0.0",
   "private": true,
   "description": "What Shoresh's screens know and do, in plain TypeScript with no framework and no platform (README.md).",

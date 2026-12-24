@@ -76,7 +76,10 @@ describe("a reply that isn't the camp's own", () => {
     assert.ok(asked);
     const [url, init] = asked;
     assert.equal(url, "/try/records/read");
-    assert.equal(new Headers(init.headers).get("x-shoresh"), "1");
+    assert.equal(
+      new Headers(init.headers).get("content-type"),
+      "application/json"
+    );
     assert.ok(init.signal, "and never waits for ever");
   });
 });

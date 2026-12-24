@@ -63,7 +63,7 @@ export function recordsOnTheWeb(
     try {
       const response = await send(`${base}/records/${address}`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-shoresh": "1" },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(WAIT_MS)
       });
