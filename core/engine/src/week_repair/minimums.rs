@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use super::chain::{Chain, May};
 use super::{Cells, Trade};
-use crate::progress::Now;
+use crate::progress::{Named, Now};
 use crate::week_state::{Act, Cell, Group, IdSet, WeekState};
 
 /// GEN-8.3: how deep a chain goes, and the work of its own a chain that lifts multi-block
@@ -36,9 +36,9 @@ pub(super) fn min_repair(st: &mut WeekState, cells: &Cells) {
             if st.out_of_run_work() {
                 return;
             }
-            st.tell(|b| Now {
-                group: b.group_id(group).clone(),
-                activity: b.act(act).id.clone(),
+            st.tell(Now {
+                group: Some(Named::Id(group)),
+                activity: Some(act),
                 ..Now::of("short", 8)
             });
             st.pause();

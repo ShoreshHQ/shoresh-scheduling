@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use chain::{Chain, Step};
 
-use crate::progress::Now;
+use crate::progress::{Named, Now};
 use crate::week_search::{SearchMove, out_of_work};
 use crate::week_state::{Act, Board, Cell, Day, Group, GroupAct, IdSet, Ledger, WeekState};
 
@@ -54,9 +54,9 @@ pub fn move_across_days(st: &mut WeekState, last_resort: bool) -> IdSet<Day> {
             let Some(need) = board.acts().find(to_try) else {
                 break;
             };
-            st.tell(|b| Now {
-                group: b.group_id(group).clone(),
-                activity: b.act(need).id.clone(),
+            st.tell(Now {
+                group: Some(Named::Id(group)),
+                activity: Some(need),
                 ..Now::of("short", 8)
             });
             st.pause();

@@ -2,8 +2,6 @@
 
 use std::rc::Rc;
 
-use serde_json::Value;
-
 use super::{Round, Suits};
 use crate::progress::Now;
 use crate::week_options::can_place;
@@ -25,7 +23,7 @@ pub(super) fn fill(st: &mut WeekState, slots: &[Slot], round: Round) {
         if st.assigned.has(s.cell) {
             continue;
         }
-        st.tell(|b| Now::at_cell(b, "options", 3, s, Value::Null, Value::Null));
+        st.tell(Now::at_cell("options", 3, s));
         st.pause();
         let fit: Vec<Act> = choices(st, &board, s, round).collect();
         let ranked = fit
@@ -34,7 +32,10 @@ pub(super) fn fill(st: &mut WeekState, slots: &[Slot], round: Round) {
         let best = ranked.min_by(|(_, x), (_, y)| x.order(y));
         if let Some((a, _)) = best {
             st.place(a, s.group, s.period);
-            st.tell(|b| Now::at_cell(b, "place", 4, s, b.act(a).id.clone(), Value::Null));
+            st.tell(Now {
+                activity: Some(a),
+                ..Now::at_cell("place", 4, s)
+            });
             st.pause();
         }
     }

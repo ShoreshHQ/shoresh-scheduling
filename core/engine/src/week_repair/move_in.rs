@@ -1,8 +1,6 @@
 //! Repair 3 (GEN-8.6): an empty cell every fitting activity is kept out of by one of its own
 //! sessions gets that session, and the cell it left is filled the same way.
 
-use serde_json::Value;
-
 use super::chain::{Chain, May};
 use super::{Cells, by_rank, fits};
 use crate::progress::Now;
@@ -41,7 +39,7 @@ pub(super) fn fill_repair(st: &mut WeekState, cells: &Cells) {
             return;
         }
         st.part(i, cells.all.len());
-        st.tell(|b| Now::at_cell(b, "fill", 8, u, Value::Null, Value::Null));
+        st.tell(Now::at_cell("fill", 8, u));
         st.pause();
         let mut chain = Chain::new(st, cells, May::default());
         if let Some(Filled::MovedIn(m)) = chain.fill(u, DEPTH, &mut IdSet::default()) {
@@ -54,13 +52,17 @@ pub(super) fn fill_repair(st: &mut WeekState, cells: &Cells) {
 /// (`full`), or the group's own session moved into u (`shift`). A cell filled directly is not told.
 fn tell_move(st: &mut WeekState, u: &Slot, m: &Move) {
     let instead = st.assigned.get(m.from.cell).copied();
-    st.tell(|b| {
-        let id = b.act(m.act).id.clone();
-        if m.last_seat {
-            Now::at_cell(b, "full", 8, &m.from, id, b.text_of(instead))
-        } else {
-            Now::at_cell(b, "shift", 8, u, id, Value::Null)
+    let said = if m.last_seat {
+        Now {
+            to_activity: instead,
+            ..Now::at_cell("full", 8, &m.from)
         }
+    } else {
+        Now::at_cell("shift", 8, u)
+    };
+    st.tell(Now {
+        activity: Some(m.act),
+        ..said
     });
     st.pause();
 }

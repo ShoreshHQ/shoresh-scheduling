@@ -282,4 +282,15 @@ mod tests {
         assert_eq!(st.texts_of(&st.open_slots), ["g1|0|b1", "g1|0|b2"]);
         assert_eq!(st.empty_cells, 2);
     }
+    /// GEN-2.9: a kept activity is known by its id's text: one sent with a null id is the activity
+    /// whose id is "null".
+    #[test]
+    fn gen_2_9_a_kept_activity_by_its_ids_text() {
+        let mut c = camp("1,,;,,", json!([]), "fillOpen");
+        c["activities"][1]["id"] = json!("null");
+        c["days"][0]["items"] = json!([{ "kind": "A", "id": null, "name": "Swim" }]);
+        let st = grid(&c);
+        assert_eq!(st.held("g1", 0, "b0"), Some("null"));
+        assert_eq!(st.count(st.group_id("g1"), st.act_id("null")), 1);
+    }
 }

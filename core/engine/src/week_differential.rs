@@ -31,6 +31,7 @@ use crate::week_options::can_place;
 use crate::week_reference as old;
 use crate::week_state::{Group, Id, WeekState};
 
+pub(crate) mod floors;
 mod tangled;
 
 // ── What both builds hold ──────────────────────────────────────────────────
@@ -132,21 +133,12 @@ fn compare_build(camp: &Value, run_work: u64, strict: bool) -> Result<(), String
         a.push(json!([step, state, more_of_old(st)]));
     });
     steps::build(&model, run_work, strict, None, &mut |step, st| {
-        b.push(json!([step, steps::state(st, through(step)), more_of(st)]));
+        b.push(json!([step.name(), steps::state(st, step), more_of(st)]));
     });
     for (a, b) in a.iter().zip(&b) {
         same("a step", a, b)?;
     }
     same("the steps", &json!(a.len()), &json!(b.len()))
-}
-
-fn through(step: &str) -> Through {
-    match step {
-        "2" => Through::Fixed,
-        "3" => Through::Options,
-        "8.10-8.18" => Through::Search,
-        _ => Through::Place,
-    }
 }
 
 fn old_through(step: &str) -> old::steps::Through {
@@ -165,9 +157,25 @@ fn compare_answer(camp: &Value, run_work: u64) -> Result<Value, String> {
     same("the answer", &was, &whole).map(|()| whole)
 }
 
-/// Everything there is to compare on one camp: each build, the steps of the whole run (the build
-/// from an imported week too), what the screen is told, and the answer.
+/// GEN-9.10: the activities as a build works with them, on both. The old build reads the new
+/// ones, so nothing else would find these apart.
+fn compare_acts(camp: &Value) -> Result<(), String> {
+    let Ok(model) = read_setup(camp) else {
+        return Ok(());
+    };
+    let was = old::sameness::acts_as_built(&model);
+    let now = crate::sameness::acts_as_built(&model);
+    same(
+        "the activities",
+        &json!(format!("{was:?}")),
+        &json!(format!("{now:?}")),
+    )
+}
+
+/// Everything there is to compare on one camp: the activities as built, each build, the steps of
+/// the whole run (the build from an imported week too), what the screen is told, and the answer.
 fn compare(camp: &Value, run_work: u64) -> Result<Value, String> {
+    compare_acts(camp)?;
     compare_build(camp, run_work, false)?;
     compare_build(camp, run_work, true)?;
     let (a, b) = (
@@ -858,7 +866,7 @@ fn unplacing_undoes_placing() {
             continue;
         };
         steps::build(&model, RUN_WORK, false, None, &mut |step, st| {
-            if step != "3" && step != "4-6" {
+            if !matches!(step, Through::Options | Through::Place) {
                 return;
             }
             let mut st = st.clone();
