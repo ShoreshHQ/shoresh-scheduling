@@ -2,7 +2,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CampWeek, WhatToRead } from "../../screens/records/records.ts";
+import type {
+  CampWeek,
+  Day,
+  WhatToRead
+} from "../../screens/records/records.ts";
 import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
@@ -55,18 +59,26 @@ export function weekOf(camp: CampWeek): WhatToRead {
   };
 }
 
-/** Locks one cell of the week's first group on its first day, by where it is in the day. */
-export function lockCell(camp: CampWeek, block: number): CampWeek {
-  const [day, ...rest] = camp.schedule.days;
+function firstDayOf(camp: CampWeek): Day {
+  const [day] = camp.schedule.days;
   if (day === undefined) {
     throw new Error("the made-up camp has no days");
   }
+  return day;
+}
+
+/** Locks one cell of the week's first group on its first day, by where it is in the day. */
+export function lockCell(camp: CampWeek, block: number): CampWeek {
+  const day = firstDayOf(camp);
   const locks = day.groups.map((_, g) =>
     day.blocks.map((_block, b) => (g === 0 && b === block ? "1" : "")).join(",")
   );
   return {
     ...camp,
-    schedule: { ...camp.schedule, days: [{ ...day, locks }, ...rest] }
+    schedule: {
+      ...camp.schedule,
+      days: [{ ...day, locks }, ...camp.schedule.days.slice(1)]
+    }
   };
 }
 
@@ -85,11 +97,37 @@ export async function campUnderTest(place: Place): Promise<CampUnderTest> {
     }),
     unreachable: recordsOnTheWeb("http://127.0.0.1:1"),
     built: generated,
-    lockFirstCell: async () => {
-      const [day] = lockCell(camp, 0).schedule.days;
+    lock: async (d, group) => {
+      const day = camp.schedule.days[d];
       await local.run({
         query: `UPDATE "scheduleDay" SET "locks" = ? WHERE "date" = ?`,
-        values: [JSON.stringify(day?.locks), day?.date ?? ""]
+        values: [
+          JSON.stringify(
+            day?.groups.map((_, g) =>
+              day.blocks
+                .map((_block, b) => (g === group && b === 0 ? "1" : ""))
+                .join(",")
+            )
+          ),
+          day?.date ?? ""
+        ]
+      });
+    },
+    setLunch: async () => {
+      const day = firstDayOf(camp);
+      await local.run({
+        query: `UPDATE "scheduleDay" SET "items" = ?, "rows" = ? WHERE "date" = ?`,
+        values: [
+          JSON.stringify([{ kind: "F", id: "lunch", name: "Lunch" }]),
+          JSON.stringify(
+            day.groups.map((_, g) =>
+              day.blocks
+                .map((_block, b) => (g === 0 && b === 1 ? "1" : ""))
+                .join(",")
+            )
+          ),
+          day.date
+        ]
       });
     },
     changeSetup: async () => {

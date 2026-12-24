@@ -3,11 +3,16 @@
  * (screens/records/web.ts asks them).
  */
 import { bytesOf } from "./body.ts";
-import type { Camp } from "./camp.ts";
 import { logFailure } from "./log.ts";
 import { refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 import type { Who } from "./who.ts";
+
+/** The camp's records as the Worker reaches them (camp.ts): text in, text back. */
+interface Records {
+  read(request: string): Promise<string>;
+  save(request: string, who: Who): Promise<string>;
+}
 
 /** The benchmark's large camp saves 5 KB; the core keeps at most 120 KB of notes with a week. */
 export const MOST_BYTES = 512 * 1024;
@@ -30,7 +35,7 @@ export async function answerRecords(
   action: "read" | "save",
   request: Request,
   who: Who,
-  camp: DurableObjectStub<Camp>
+  camp: Records
 ): Promise<Response> {
   const bytes = await bytesOf(request, MOST_BYTES);
   if (bytes === null) {

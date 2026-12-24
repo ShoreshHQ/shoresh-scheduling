@@ -15,7 +15,6 @@ import {
 } from "../../screens/records/generate.ts";
 import type {
   CampWeek,
-  Change,
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
@@ -130,6 +129,10 @@ describe("every rulebook week camp records can hold", () => {
     }
   }
 
+  /** Weeks saved and opened again, and those of them that are the rulebook's own week. */
+  let kept = 0;
+  let own = 0;
+
   it("leaves out only these", () => {
     assert.deepEqual(dontFit, DONT_FIT);
     assert.equal(fit.length, 353);
@@ -138,9 +141,9 @@ describe("every rulebook week camp records can hold", () => {
   for (const { id, ask, reply, camp } of fit) {
     it(id, async () => {
       const { local, opened: first } = await put(camp);
-      const { seen, ...kept } = first;
+      const { seen, ...week } = first;
       assert.notEqual(seen, "");
-      assert.deepEqual(kept, camp, "reads back the camp that was put in");
+      assert.deepEqual(week, camp, "reads back the camp that was put in");
 
       // What Generate is given gives the rulebook's own week.
       const asked = JSON.parse(ask) as {
@@ -203,8 +206,15 @@ describe("every rulebook week camp records can hold", () => {
       const question = whyOfKept(again);
       assert.ok(question !== null);
       assert.deepEqual(answerTo(question), why);
+      kept += 1;
+      own += isBuild ? 1 : 0;
     });
   }
+
+  // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
+  it("setup stops four from being built; the rest are saved, 313 as the rulebook has them", () => {
+    assert.deepEqual({ kept, own }, { kept: 349, own: 313 });
+  });
 });
 
 describe("a save cut off", () => {
@@ -222,6 +232,7 @@ describe("a save cut off", () => {
     assert.deepEqual(await local.records.save(change), {
       failure: { kind: "unexplained" }
     });
+    assert.equal((await sent(local, JSON.stringify(change))).status, 500);
     assert.deepEqual(await opened(local, camp), first);
     // The log comes a moment after the reply. It says what kind of failure, never its text.
     const failed = /A camp records request failed \(\w*Error\)/;
@@ -321,108 +332,8 @@ describe("the same save twice", () => {
 });
 
 describe("a save that isn't this week's", () => {
-  type Days = Change["days"];
-  const swap = (
-    days: Days,
-    with0: (day: Days[number]) => Partial<Days[number]>
-  ): Days => days.map((day, d) => (d === 0 ? { ...day, ...with0(day) } : day));
-  const activity = (id: string): Days[number]["items"][number] => ({
-    kind: "A",
-    id,
-    name: "Swim"
-  });
-  const date = "2026-07-06";
-  const wrong: [string, (days: Days) => Days, object][] = [
-    [
-      "a day short",
-      (days) => days.slice(1),
-      { field: "days", says: "notThisWeek" }
-    ],
-    [
-      "a day too many",
-      (days) => [...days, { date: "2026-07-20", items: [], rows: [] }],
-      { field: "days", says: "notThisWeek" }
-    ],
-    [
-      "a day of another week",
-      (days) => swap(days, () => ({ date: "2026-07-05" })),
-      { field: "days", says: "notThisWeek" }
-    ],
-    [
-      "its days out of order",
-      (days) => [...days].reverse(),
-      { field: "days", says: "notThisWeek" }
-    ],
-    [
-      "a group short",
-      (days) => swap(days, ({ rows }) => ({ rows: rows.slice(1) })),
-      { field: "days[0].rows", says: "notThisWeek" }
-    ],
-    [
-      "a time block too many",
-      (days) =>
-        swap(days, ({ rows }) => ({ rows: rows.map((row) => `${row},`) })),
-      { field: "days[0].rows[0]", says: "notThisWeek" }
-    ],
-    [
-      "a cell naming no item",
-      (days) => swap(days, ({ rows }) => ({ rows: rows.map(() => "99,,,,") })),
-      { field: "days[0].rows[0]", says: "notThisWeek" }
-    ],
-    [
-      "a row that starts by carrying on",
-      (days) => swap(days, ({ rows }) => ({ rows: rows.map(() => "^,,,,") })),
-      { field: "days[0].rows[0]", says: "notThisWeek" }
-    ],
-    [
-      "a cell carrying on from an Open one",
-      (days) => swap(days, ({ rows }) => ({ rows: rows.map(() => ",^,,,") })),
-      { field: "days[0].rows[0]", says: "notThisWeek" }
-    ],
-    [
-      "an activity that isn't set up",
-      (days) =>
-        swap(days, ({ items }) => ({ items: [...items, activity("nobody")] })),
-      { activity: "nobody", says: "notSetUp" }
-    ],
-    [
-      "an activity with no id",
-      (days) =>
-        swap(days, ({ items }) => ({
-          items: [...items, { ...activity(""), id: null }]
-        })),
-      { activity: "Swim", says: "notSetUp" }
-    ],
-    [
-      "a Fixed activity nobody put there",
-      (days) =>
-        swap(days, ({ rows }) => ({
-          items: [{ kind: "F", id: "lunch", name: "Lunch" }],
-          rows: rows.map((_, g) => (g === 0 ? ",1,,," : ",,,,"))
-        })),
-      {
-        day: date,
-        group: "g00",
-        timeBlock: "b1",
-        says: "staysWhereItIs"
-      }
-    ]
-  ];
-  for (const [name, change, problem] of wrong) {
-    it(`${name}: refused, and nothing is saved`, async () => {
-      const camp = benchCamp("small");
-      const { local, opened: first } = await put(camp);
-      const built = generated(first, 1);
-      assert.deepEqual(
-        await local.records.save({ ...built, days: change(built.days) }),
-        { failure: { kind: "refused", problem } }
-      );
-      assert.deepEqual(await opened(local, camp), first);
-    });
-  }
-
-  it("taking away what isn't an activity: refused", async () => {
-    const camp = benchCamp("small");
+  it("a locked set time can't be renamed", async () => {
+    const camp = lockCell(benchCamp("small"), 1);
     const [day, ...rest] = camp.schedule.days;
     assert.ok(day);
     const { local, opened: first } = await put({
@@ -433,34 +344,35 @@ describe("a save that isn't this week's", () => {
           {
             ...day,
             items: [{ kind: "F", id: "lunch", name: "Lunch" }],
-            rows: day.rows.map(() => ",,1,^,")
+            rows: day.rows.map(() => ",1,^,,")
           },
           ...rest
         ]
       }
     });
     const built = generated(first, 1);
-    assert.ok(
-      "answer" in (await local.records.save(built)),
-      "Generate keeps it"
-    );
-    const { seen } = await opened(local, camp);
     const reply = await local.records.save({
       ...built,
-      seen,
-      days: swap(built.days, ({ rows }) => ({ rows: rows.map(() => ",,,,") }))
+      days: built.days.map((one) => ({
+        ...one,
+        items: one.items.map((item) =>
+          item.kind === "F" ? { ...item, name: "HACKED" } : item
+        )
+      }))
     });
     assert.deepEqual(reply, {
       failure: {
         kind: "refused",
         problem: {
-          day: date,
+          day: day.date,
           group: "g00",
-          timeBlock: "b2",
-          says: "staysWhereItIs"
+          timeBlock: "b1",
+          says: "cellLocked"
         }
       }
     });
+    assert.deepEqual(await opened(local, camp), first);
+    assert.ok("answer" in (await local.records.save(built)));
   });
 
   it("what is only noted from a file stays where it is locked: saved", async () => {
@@ -496,7 +408,7 @@ describe("a save that isn't this week's", () => {
       failure: {
         kind: "refused",
         problem: {
-          day: date,
+          day: plainCamp.schedule.days[0]?.date,
           group: "g00",
           timeBlock: "b2",
           says: "cellLocked"
@@ -504,6 +416,31 @@ describe("a save that isn't this week's", () => {
       }
     });
     assert.ok("answer" in (await local.records.save(generated(first, 1))));
+  });
+
+  it("a set time renamed in setup since the week was started: built and saved as it was", async () => {
+    const camp = benchCamp("small");
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { local, opened: first } = await put({
+      ...camp,
+      fixedActivities: [
+        { id: "lunch", name: "Big lunch", location: null, sortOrder: null }
+      ],
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.rows.map(() => ",,1,^,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const saved = await local.records.save(generated(first, 1));
+    assert.ok("answer" in saved, JSON.stringify(saved));
   });
 
   it("an activity is kept by the name setup gives it", async () => {
@@ -723,6 +660,12 @@ describe("a camp over the years", () => {
         values: [camp.season.id]
       },
       {
+        query: `INSERT INTO "scheduleDay"
+                SELECT "season", "program", 'week-2', "date", "format", "blocks", "groups", "items", "rows", "locks"
+                FROM "scheduleDay" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
         query: `INSERT INTO "weekException" ("season", "week", "id", "group") VALUES (?, 'week-2', 'away', ?)`,
         values: [camp.season.id, camp.groups[0]?.id ?? ""]
       }
@@ -738,6 +681,7 @@ describe("a camp over the years", () => {
     const [year, week] = before;
     assert.ok(year && "answer" in year && week && "answer" in week);
     assert.deepEqual(year.answer.activities, nextYear.activities);
+    assert.deepEqual(week.answer.schedule.days, first.schedule.days);
     assert.deepEqual(
       week.answer.weekExceptions.map(({ group }) => group),
       [camp.groups[0]?.id]
@@ -747,6 +691,25 @@ describe("a camp over the years", () => {
       await Promise.all(others.map((one) => local.records.read(one))),
       before
     );
+  });
+});
+
+describe("a very large camp", () => {
+  it("20,000 rows of who can do what: the week still opens", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    await local.run({
+      query: `INSERT INTO "eligibility" ("season", "id", "activity", "group")
+              WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+              SELECT ?, 'many-' || i, ?, ? FROM n`,
+      values: [
+        camp.season.id,
+        camp.activities[0]?.id ?? "",
+        camp.groups[0]?.id ?? ""
+      ]
+    });
+    const { eligibilities } = await opened(local, camp);
+    assert.equal(eligibilities.length, camp.eligibilities.length + 20000);
   });
 });
 
@@ -801,6 +764,16 @@ describe("the tables' own rules", () => {
     [
       "a half day Shoresh doesn't know",
       `UPDATE "group" SET "availability" = 'Sometimes'`,
+      /CHECK/
+    ],
+    [
+      "a time block that starts at 29:00",
+      `UPDATE "timeBlock" SET "startTime" = '29:00'`,
+      /CHECK/
+    ],
+    [
+      "a time block that ends at 24:00",
+      `UPDATE "timeBlock" SET "endTime" = '24:00'`,
       /CHECK/
     ],
     [

@@ -7,7 +7,9 @@
  *   whole, and running them twice does nothing.
  * - A step changes tables and little else. Rewriting a camp's every row could pass the free plan's
  *   rows a day, so a day's cells carry their `format` and are read either way instead.
- * - A step may add; it takes nothing away that the version before still reads.
+ * - A step takes nothing away that a camp typed.
+ * - There is no going back over a step: the version before refuses tables it doesn't know. A bad
+ *   update is fixed by the next one, after a backup.
  */
 
 /**
@@ -77,8 +79,12 @@ CREATE TABLE "timeBlock" (
   "id" TEXT NOT NULL,
   "program" TEXT NOT NULL,
   "name" TEXT NOT NULL,
-  "startTime" TEXT NOT NULL CHECK ("startTime" GLOB '[0-2][0-9]:[0-5][0-9]'),
-  "endTime" TEXT NOT NULL CHECK ("endTime" GLOB '[0-2][0-9]:[0-5][0-9]'),
+  "startTime" TEXT NOT NULL CHECK (
+    "startTime" GLOB '[01][0-9]:[0-5][0-9]' OR "startTime" GLOB '2[0-3]:[0-5][0-9]'
+  ),
+  "endTime" TEXT NOT NULL CHECK (
+    "endTime" GLOB '[01][0-9]:[0-5][0-9]' OR "endTime" GLOB '2[0-3]:[0-5][0-9]'
+  ),
   "partOfDay" TEXT NOT NULL CHECK ("partOfDay" IN ('Morning', 'Afternoon')),
   "sortOrder" INTEGER,
   PRIMARY KEY ("season", "id"),

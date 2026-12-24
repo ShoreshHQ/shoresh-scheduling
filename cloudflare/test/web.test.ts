@@ -3,9 +3,13 @@
  * the days a camp runs, which the core is told (screens/records/generate.ts).
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { campDays } from "../../screens/records/generate.ts";
+import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
 import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import { answerRecords } from "../src/records-door.ts";
 
 const WEEK = {
   what: "week",
@@ -81,6 +85,76 @@ describe("a reply that isn't the camp's own", () => {
       "application/json"
     );
     assert.ok(init.signal, "and never waits for ever");
+  });
+});
+
+describe("a save the camp's records never finished, told by the Worker", () => {
+  /** The Worker's door, in front of records that reply like this. */
+  const through =
+    (save: () => Promise<string>, statuses: number[] = []): Send =>
+    async (url, init) => {
+      const response = await answerRecords(
+        "save",
+        new Request(`https://camp.example${url}`, init),
+        { email: "scheduler@example.com", role: "scheduler" },
+        { save, read: save }
+      );
+      statuses.push(response.status);
+      return response;
+    };
+  const change: Change = {
+    ...WEEK,
+    what: "builtWeek",
+    seen: "1.2",
+    option: 1,
+    days: [],
+    notes: null
+  };
+
+  it("no reply from them: 502 with nothing in it, which is no answer", async () => {
+    const statuses: number[] = [];
+    const send = through(() => Promise.reject(new Error("gone")), statuses);
+    assert.deepEqual(await recordsOnTheWeb("", send).save(change), {
+      failure: { kind: "noAnswer" }
+    });
+    assert.deepEqual(statuses, [502]);
+    const reply = await send("/records/save", { method: "POST", body: "{}" });
+    assert.equal(await reply.text(), "");
+  });
+
+  it("a failure they can't explain: 500, never 200", async () => {
+    const statuses: number[] = [];
+    const failure = { kind: "unexplained" };
+    const send = through(
+      () => Promise.resolve(JSON.stringify({ failure })),
+      statuses
+    );
+    assert.deepEqual(await recordsOnTheWeb("", send).save(change), { failure });
+    assert.deepEqual(statuses, [500]);
+  });
+});
+
+describe("the reasons a cell is left Open", () => {
+  it("are the core's own, every one", () => {
+    const source = (file: string): string =>
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../core/engine/src/${file}`),
+        "utf8"
+      );
+    const codes = new Map(
+      [
+        ...source("week_rules.rs").matchAll(/pub const (\w+): &str = "(\w+)"/g)
+      ].map(([, name, code]) => [name, code])
+    );
+    const [, arms = ""] =
+      /pub fn open_why\(.*?match code \{(.*?)_ =>/s.exec(source("words.rs")) ??
+      [];
+    assert.deepEqual(
+      [...arms.matchAll(/why::(\w+) =>/g)]
+        .map(([, name]) => codes.get(name))
+        .sort(),
+      [...OPEN_REASONS].sort()
+    );
   });
 });
 

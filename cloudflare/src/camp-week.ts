@@ -85,8 +85,16 @@ function cellsOf(row: string, blocks: number): string[] {
 }
 
 /**
- * What a cell holds, as the core names it: "" Open, `A:swim`, or `^A:swim` carrying on. A damaged
- * row that carries on from nothing is Open there, as every screen reads it.
+ * What an item is, for telling one from another. An activity set up is its id, called what setup
+ * calls it; anything else, set up or only noted from a file, is its id and its name.
+ */
+function nameOf({ kind, id, name }: Item): string {
+  return `${kind}:${JSON.stringify(kind === "A" && id !== null ? [id] : [id, name])}`;
+}
+
+/**
+ * What a cell holds, as the core's lock gate compares them: "" Open, an item, or `^` and the item
+ * it carries on. A damaged row that carries on from nothing is Open there, as every screen reads it.
  */
 function slotsOf(cells: readonly string[], items: readonly Item[]): string[] {
   let owner = "";
@@ -95,7 +103,7 @@ function slotsOf(cells: readonly string[], items: readonly Item[]): string[] {
       return owner && `^${owner}`;
     }
     const held = items[Number(cell) - 1];
-    owner = held === undefined ? "" : `${held.kind}:${held.id ?? held.name}`;
+    owner = held === undefined ? "" : nameOf(held);
     return owner;
   });
 }
@@ -111,6 +119,39 @@ function readable(cells: readonly string[], items: number): boolean {
 interface KeptDay {
   readonly row: Row;
   readonly items: Item[];
+}
+
+/** The ids of a kept day's groups or time blocks. */
+function idsOf(value: SqlStorageValue | undefined): Set<string> {
+  return new Set((kept(value) as { id: string }[]).map(({ id }) => id));
+}
+
+/** The first note that isn't about this week's cells or the camp's activities, or null. */
+function problemWithNotes(
+  notes: Change["notes"],
+  days: readonly KeptDay[],
+  activities: ReadonlyMap<SqlStorageValue | undefined, string>
+): Answer<Saved> | null {
+  const cells = new Map(
+    days.map(({ row }) => [
+      row["date"],
+      { groups: idsOf(row["groups"]), blocks: idsOf(row["blocks"]) }
+    ])
+  );
+  const wrong = (notes?.open ?? []).findIndex(
+    ([date, group, block, , shortGroup = group, shortActivity]) => {
+      const day = cells.get(date);
+      return !(
+        day?.groups.has(group) === true &&
+        day.blocks.has(block) &&
+        day.groups.has(shortGroup) &&
+        (shortActivity === undefined || activities.has(shortActivity))
+      );
+    }
+  );
+  return wrong === -1
+    ? null
+    : refused("notThisWeek", { field: `notes.open[${String(wrong)}]` });
 }
 
 const itemsKept = list(item, Infinity);
@@ -276,6 +317,9 @@ export class CampWeeks {
     }));
     const notes = change.notes === null ? null : JSON.stringify(change.notes);
     const [seenSetup, seenWeek] = change.seen.split(".");
+    // Made from the camp as it is now, a new name is a change to save. Sent again after an activity
+    // was renamed, it is still the same save.
+    const isCurrent = seenSetup === now["setup"] && seenWeek === now["week"];
     if (
       now["option"] === change.option &&
       now["notes"] === notes &&
@@ -284,7 +328,7 @@ export class CampWeeks {
         ({ row, items }, d) =>
           row["date"] === sent[d]?.date &&
           row["rows"] === written[d]?.rows &&
-          JSON.stringify(named(items)) === written[d]?.items
+          JSON.stringify(isCurrent ? items : named(items)) === written[d]?.items
       )
     ) {
       // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
@@ -297,7 +341,9 @@ export class CampWeeks {
     if (seenSetup !== now["setup"]) {
       return changedSince("setupChangedSince", about);
     }
-    const problem = this.#problemWith(days, sent, names);
+    const problem =
+      this.#problemWith(days, sent, names) ??
+      problemWithNotes(change.notes, days, names);
     if (problem !== null) {
       return problem;
     }
@@ -368,6 +414,7 @@ export class CampWeeks {
       if (rows.length !== groups.length) {
         return refused("notThisWeek", { field: `days[${String(d)}].rows` });
       }
+      const used = new Set<string>();
       for (const [g, row] of rows.entries()) {
         const cells = cellsOf(row, blocks.length);
         if (cells.length !== blocks.length || !readable(cells, items.length)) {
@@ -375,6 +422,7 @@ export class CampWeeks {
             field: `days[${String(d)}].rows[${String(g)}]`
           });
         }
+        cells.forEach((cell) => used.add(cell));
         const was = slotsOf(cellsOf(before[g] ?? "", blocks.length), day.items);
         const now = slotsOf(cells, items);
         const at = (b: number): Record<string, string> => ({
@@ -395,6 +443,15 @@ export class CampWeeks {
         if (moved !== -1) {
           return refused("staysWhereItIs", at(moved));
         }
+      }
+      // Every cell's was checked above, so only one in no cell could be made up.
+      const unused = items.findIndex(
+        ({ kind }, i) => kind !== "A" && !used.has(String(i + 1))
+      );
+      if (unused !== -1) {
+        return refused("notThisWeek", {
+          field: `days[${String(d)}].items[${String(unused)}]`
+        });
       }
     }
     return null;

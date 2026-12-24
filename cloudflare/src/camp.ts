@@ -16,19 +16,25 @@ const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
 export class Camp extends DurableObject {
   readonly #weeks: CampWeeks;
+  readonly #storage: DurableObjectStorage;
   /** Whether its tables are the ones this code reads (migrations.ts). */
-  readonly #tables: "ready" | "newer" | "broken";
+  #tables: "ready" | "newer" | "broken";
 
   constructor(state: DurableObjectState, env: object) {
     super(state, env);
-    try {
-      this.#tables = migrate(state.storage) ? "ready" : "newer";
-    } catch (error) {
-      // The step that failed was put back; it is tried again when the camp next starts.
-      logFailure("The camp's tables could not be brought up to date", error);
-      this.#tables = "broken";
-    }
+    this.#storage = state.storage;
+    this.#tables = this.#broughtUpToDate();
     this.#weeks = new CampWeeks(state.storage, core);
+  }
+
+  #broughtUpToDate(): "ready" | "newer" | "broken" {
+    try {
+      return migrate(this.#storage) ? "ready" : "newer";
+    } catch (error) {
+      // The step that failed was put back; the next request tries it again.
+      logFailure("The camp's tables could not be brought up to date", error);
+      return "broken";
+    }
   }
 
   /** Each takes the request's text and gives the reply's, so it crosses to the Worker as it is. */
@@ -47,6 +53,9 @@ export class Camp extends DurableObject {
     shape: Shape<T>,
     work: (asked: T) => Answer<object>
   ): string {
+    if (this.#tables === "broken") {
+      this.#tables = this.#broughtUpToDate();
+    }
     if (this.#tables !== "ready") {
       return JSON.stringify(
         this.#tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED

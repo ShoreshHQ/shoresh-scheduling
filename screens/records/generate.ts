@@ -32,8 +32,8 @@ function weekdayOf(date: string): number {
 /**
  * The days the camp runs and its first day of the week, 1 Monday to 7 Sunday: the day after its
  * longest run of days off (WEEK-1.2); a camp that runs every day, the season's first day. No days
- * set is Monday to Friday. The core takes the answer and has no call that works it out, so this is
- * `c/importEngine` campFirstDay and programDays, again.
+ * set is Monday to Friday. The rule isn't in the Rust core, which is told the answer: this is
+ * `c/importEngine` campFirstDay and programDays, again, as Apex has its own.
  */
 export function campDays(
   days: readonly string[],

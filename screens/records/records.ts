@@ -26,7 +26,8 @@ import {
   texts,
   whole,
   yes,
-  type Of
+  type Of,
+  type Shape
 } from "./shape.ts";
 
 export interface CampRecords {
@@ -45,8 +46,11 @@ const weekday = oneOf(
   "Saturday",
   "Sunday"
 );
-/** No camp has this many of anything; it only stops a runaway request. */
-const MANY = 5000;
+/**
+ * No camp has this many of anything: 500 groups each named for 200 activities, the longest list
+ * there is, is as many. It only stops a runaway request, which its size stops sooner.
+ */
+const MANY = 100_000;
 
 /** One program's week, with everything Generate needs. */
 export const whatToRead = record({
@@ -197,16 +201,58 @@ export const day = record({
 });
 export type Day = Of<typeof day>;
 
+/** Every reason the core gives for a cell left Open (`open_why`, core/engine/src/words.rs). */
+export const OPEN_REASONS = [
+  "overlap",
+  "length",
+  "full",
+  "noneFor",
+  "searched",
+  "minCost",
+  "budget",
+  "trade",
+  "offTime"
+] as const;
+const openReason = oneOf(...OPEN_REASONS);
+
+/** The date, group, time block and why; then the group and activity it was left short for. */
+type OpenNote = readonly [
+  date: string,
+  group: string,
+  timeBlock: string,
+  why: (typeof OPEN_REASONS)[number],
+  shortGroup?: string,
+  shortActivity?: string
+];
+const openNote: Shape<OpenNote> = (value, at) => {
+  const [day = "", group = "", block = "", why, ...short] = texts(4, 6)(
+    value,
+    at
+  );
+  return [
+    date(day, `${at}[0]`),
+    group,
+    block,
+    openReason(why, `${at}[3]`),
+    ...(short as [string?, string?])
+  ];
+};
+
+/** A blank setting taken as 1, which one and whose: an activity's or a location's. */
+type BlankNote = readonly [field: "atOnce" | "fit", id: string];
+const blankNote: Shape<BlankNote> = (value, at) => {
+  const [field, whose = ""] = texts(2)(value, at);
+  return [oneOf("atOnce", "fit")(field, `${at}[0]`), whose];
+};
+
 /**
  * Why cells are Open, as the core writes it to be kept with the week (its `writeWhy` call's
  * `notes`): codes and ids, said in the camp's words when shown.
  */
 export const notes = record({
   v: whole(1, 1),
-  /** The date, group, time block and why; then the group and activity it was left short for. */
-  open: list(texts(4, 6), 20000),
-  /** A blank setting taken as 1: which setting, and whose. */
-  blank: list(texts(2), MANY),
+  open: list(openNote, MANY),
+  blank: list(blankNote, MANY),
   /** What the imported week holds a build to. None is kept yet, so there is nothing to say. */
   floor: nothing,
   cut: whole(0, 1000000)

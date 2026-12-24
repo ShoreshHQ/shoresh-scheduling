@@ -59,9 +59,10 @@ the browser it asks `POST /records/read` and `POST /records/save`; here the camp
 | How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. Whatever changes setup must give its season a new revision in the same transaction                                                                              |
 | The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
 
-**Stricter than Salesforce in one place.** There, a save after setup changed is checked cell by cell
-against the new setup; here it is refused and the week is built again. A build takes a second and
-the whole check doesn't have to run on the Worker. The first hand edit will want the finer answer.
+**A save after setup changed is refused**, whichever place keeps the records, and the week is built
+again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
+own screens check such a save cell by cell today; how they come to this doorway is settled when that
+adapter is written. The first hand edit will want the finer answer.
 
 ### When the tables change
 
@@ -70,7 +71,10 @@ its first request, so a camp that updates a year late goes through every step it
 
 - A step and its number are written together or not at all: cut off, it runs again; done, never twice.
 - A released step is never edited (`migrations.test.ts` holds each to what it made); the next change is a new step.
-- A step adds and never takes away what the version before still reads, so the last version can be put back.
+- **There is no going back over a step.** The version before refuses the camp's tables once a step it
+  doesn't know has run. A bad update is fixed by going forward, with a new version, so a camp takes a
+  backup before it updates. No step takes away anything a camp typed.
+- A step that fails is put back whole and tried again at the next request.
 - It never rewrites every row of a camp, which could pass the free plan's 100,000 rows a day. A
   day carries its `format`, so an old one is read as it is and written the new way at its next save.
 - Tables made by a newer Shoresh are refused (`savedByNewerVersion`), untouched, never guessed at.
@@ -94,17 +98,25 @@ saves over it.
 ### What Generate reads, and where it is kept
 
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
-into a save. Each of the 353 rulebook week cases that camp records can hold is saved, opened, built to the
-rulebook's own week, saved again and opened again the same (`records.test.ts`). The other 81 are listed there,
-with why: 61 need what isn't kept yet (other programs 43, imported weeks 13, special days 5) and 20
+into a save (`records.test.ts`, which also holds these counts):
+
+- **353 of the rulebook's 434 week cases are stored and opened the same.**
+- **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
+  build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+  in a way records can't hold (0, and "2" as text).
+- Only one case has an elective set in it, so electives are the least proven part.
+
+The other 81 are listed in the test, with why: 61 need what isn't kept yet (other programs 43, imported weeks 13, special days 5) and 20
 hold setup no camp can have, or a deleted group's row.
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
 
 - **Starting a week** (its days, time blocks, groups and set times): only Salesforce does it. Until
   the core does, a week has to be put in already started, as the made-up camp is.
-- **The camp's first day and how many days it runs**, which `generate` is told: worked out again in
-  `campDays`, a small copy of `c/importEngine` (WEEK-1.2).
+- **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
+  which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
+  `campDays` is a third copy, checked by its own cases.
 - **Other programs' places** in the same week. A season with a second program is refused
   (`otherProgramsNotReadYet`): built without them, two groups could be sent to one place unsaid.
 - **The notes kept with a week** (why a cell is Open) come from a second call, `writeWhy`, so the
@@ -117,8 +129,9 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 
 The browser built the week, so the Worker checks what the browser could get wrong or make up:
 that it is made from the camp's latest copy; that it is this week's days, groups and time blocks;
-that every activity is set up; that locked cells stay (the core's own lock gate, LOCK-4.13); and that
-set times, electives, special events and trips stay. An activity's name is always setup's.
+that every activity is set up; that locked cells stay (the core's own lock gate, LOCK-4.13); that
+set times, electives, special events and trips stay, by the same name, with none added; and that the
+notes are about this week's cells, for a reason the core gives. An activity's name is always setup's.
 
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
@@ -143,6 +156,9 @@ answering. A half locked week costs a save the most, since each row goes through
 | Large  | 840   | 66              | 16            | 8.0      | 31 / 6                    | 4.7           | 7.0      | 9.6                   |
 
 - **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
+- **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
+  of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved
+  until 00:00 UTC, which is evening in North America.
 - **Time fits, but the large camp is close to 10 ms**, more so on the first request after a pause: that
   and the request that put the camp to sleep took 13 to 17 ms together. Going over now and then is let
   through. Cloudflare's own machines were not measured; a trial on a free account would settle it.
@@ -153,16 +169,16 @@ answering. A half locked week costs a save the most, since each row goes through
 
 In the core's shape, as above. Read and save, 400 unless it says otherwise:
 
-| `says`                                             | When                                               |
-| -------------------------------------------------- | -------------------------------------------------- |
-| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where               |
-| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save |
-| `noSuchWeek`                                       | The season, program or week isn't there            |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                   |
-| `notThisWeek`                                      | Its days, groups or time blocks aren't the week's  |
-| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block     |
-| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened             |
-| `savedByNewerVersion`                              | A newer Shoresh kept it                            |
+| `says`                                             | When                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                    |
+| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                      |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                 |
+| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                        |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell      |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block of what was moved, renamed or taken away |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
 
 A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
 
