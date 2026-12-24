@@ -12,7 +12,7 @@ use super::{DayWhy, free_on, groups_on, out_of_work, start_search};
 use crate::progress::Now;
 use crate::week_across::move_across_days;
 use crate::week_options::shortfall;
-use crate::week_state::{Act, Cell, Day, Slot, WeekState};
+use crate::week_state::{Act, Board, Cell, Day, Slot, WeekState};
 
 // GEN-8.17, "Step 8 budget": the most steps of a region's search, the first try at a fuller day, a
 // whole day's search, and each try of the minimums pass.
@@ -34,6 +34,13 @@ pub struct SearchMove {
     pub why: &'static str,
     /// The cells the change filled.
     pub to_fill: Vec<Cell>,
+}
+
+impl SearchMove {
+    /// The cell's day, as its key reads back.
+    pub fn day(&self, board: &Board) -> Day {
+        board.day_of(board.cut(self.cell).period)
+    }
 }
 
 /// GEN-8.10 to 8.18, 8.24 to 8.32: step 8 over every day, then the minimums pass, the moves between

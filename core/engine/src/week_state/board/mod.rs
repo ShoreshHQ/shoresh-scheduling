@@ -245,7 +245,11 @@ impl Board {
 
     /// The periods a placement starting at this one covers: its head and whatever of its tail
     /// fits in the day.
-    pub fn covers(&self, a: Act, p: Period) -> impl Iterator<Item = Period> + Clone + '_ {
+    pub fn covers(
+        &self,
+        a: Act,
+        p: Period,
+    ) -> impl DoubleEndedIterator<Item = Period> + Clone + '_ {
         let tail = self.length(a).saturating_sub(1);
         std::iter::once(p).chain(self.after(p).iter().copied().take(tail))
     }
