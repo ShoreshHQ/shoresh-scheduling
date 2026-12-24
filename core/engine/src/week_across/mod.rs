@@ -206,13 +206,31 @@ mod tests {
         activities: &Value,
         elig: &Value,
     ) -> WeekState {
-        let blocks = json!([{ "id": "b0", "startTime": "09:00", "endTime": "10:00" },
-                            { "id": "b1", "startTime": "10:00", "endTime": "11:00" }]);
+        week_of(days, &["b0", "b1"], groups, activities, elig)
+    }
+
+    /// The same, with these blocks each day.
+    pub(super) fn week_of(
+        days: usize,
+        blocks: &[&str],
+        groups: &[&str],
+        activities: &Value,
+        elig: &Value,
+    ) -> WeekState {
+        let blocks: Vec<Value> = blocks
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                json!({ "id": id, "startTime": format!("{:02}:00", 9 + i),
+                        "endTime": format!("{:02}:00", 10 + i) })
+            })
+            .collect();
+        let row = ",".repeat(blocks.len() - 1);
         let ids: Vec<Value> = groups.iter().map(|g| json!({ "id": g })).collect();
         let days: Vec<Value> = (0..days)
             .map(|d| {
                 json!({ "dateValue": format!("2026-07-{:02}", 6 + d), "blocks": blocks,
-                        "groups": ids, "items": [], "rows": vec![","; groups.len()] })
+                        "groups": ids, "items": [], "rows": vec![row.clone(); groups.len()] })
             })
             .collect();
         let named: Vec<Value> = groups

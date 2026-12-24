@@ -203,3 +203,32 @@ fn placement_at(st: &WeekState, k: Cell) -> Option<Placement> {
         period: cut.period,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use serde_json::json;
+
+    use super::super::tests::{put, week_of};
+    use super::*;
+
+    /// GEN-8.24: a session never takes the place of one of its own activity. Group "g|0"'s cell at
+    /// block "b" and group "g"'s at "0|b" have one key, `g|0|0|b`: Swim there is no session of
+    /// "g|0"'s, and still isn't lifted for one.
+    #[test]
+    fn gen_8_24_an_activity_never_makes_way_for_itself() {
+        let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 },
+                          { "id": "arts", "name": "Arts" }]);
+        for (held, clears) in [("swim", false), ("arts", true)] {
+            let blocks = ["0", "b", "0|b"];
+            let mut st = week_of(1, &blocks, &["g", "g|0"], &acts, &json!([]));
+            put(&mut st, held, "g", 0, "0|b");
+            let (swim, group) = (st.act_id("swim"), st.group_id("g|0"));
+            let there = [st.period_id(0, "b")];
+            let board = Rc::clone(&st.board);
+            let mut chain = Chain::new(&mut st, &board, (group, swim), 1, false);
+            assert_eq!(chain.clear(swim, group, &there), clears);
+        }
+    }
+}
