@@ -1,0 +1,410 @@
+/**
+ * One program's week, open on a screen: Shoresh's part of the week screen, whatever draws it.
+ *
+ * `openWeek` starts reading at once. `state` is always what the screen should show, whole and in the
+ * camp's words; `onChange` says when it is another one. `do` takes one of the actions in
+ * `state.can`, and ignores any other, so a second click or a late key does nothing.
+ *
+ * What it keeps to:
+ * - A built week is shown only as what the core gave, and says so until it is saved.
+ * - A save is made from the week as it was opened. If that changed since, nothing is written, and
+ *   the way on is Reload.
+ * - Nothing is thrown, and nothing is drawn from here.
+ */
+import type { Answer, Failure } from "../records/failure.ts";
+import {
+  generateRequest,
+  saveOf,
+  whyOfBuilt,
+  whyOfKept,
+  type BuiltWeek
+} from "../records/generate.ts";
+import type {
+  CampRecords,
+  Change,
+  Notes,
+  OpenedWeek,
+  WhatToRead
+} from "../records/records.ts";
+import {
+  campWordsIn,
+  campWordsRequest,
+  type CampWords,
+  type CampWordsAnswer
+} from "./camp-words.ts";
+import { checksOf, type Checks, type WhyAnswer } from "./checks.ts";
+import { dayNamesOf, type DayName } from "./days.ts";
+import { needsFreshPage, notOpened, notSaved } from "./failures.ts";
+import { shownDays, type AtCamp, type ShownDay } from "./grid.ts";
+import { progressLines, type Now } from "./progress.ts";
+
+/** The Rust core, working where it can't hold the screen up. */
+export interface CoreAtWork {
+  /**
+   * The core's reply to a request, both as JSON text (core/engine/src/door.rs). While a week is
+   * built, `heard` is told how far it is, 0 to 1, and now and then what it is doing, also as JSON.
+   * Rejects when the core can't answer, and when `stop` stops it.
+   */
+  ask(
+    request: string,
+    heard?: (part: number, now: string | null) => void
+  ): Promise<string>;
+  /** Stops whatever it is doing. It can be asked again. */
+  stop(): void;
+}
+
+export type Action =
+  /** Build the week, and save it. */
+  | "generate"
+  /** Stop building; the week stays as it was. */
+  | "cancel"
+  /** Send the same built week to be saved again. */
+  | "saveAgain"
+  /** Read the week again, as it is saved now. */
+  | "reload";
+
+export interface OpenedState {
+  readonly is: "open";
+  readonly season: string;
+  readonly program: string;
+  readonly week: string;
+  readonly days: readonly ShownDay[];
+  /** The week's checks; null until it is built. */
+  readonly checks: Checks | null;
+  /** Under way: how far, 0 to 1 (null until known), and what it is doing now (null: nothing to say). */
+  readonly busy: {
+    readonly doing: "building" | "saving";
+    readonly part: number | null;
+    readonly line: string | null;
+  } | null;
+  /** The last thing to tell the person. A problem stays until it is acted on. */
+  readonly said: {
+    readonly tone: "done" | "problem" | "changedSince";
+    readonly words: string;
+    /** Only the whole page loaded again helps: the sign-in ended, or Shoresh is newer now. */
+    readonly needsFreshPage: boolean;
+  } | null;
+  readonly can: readonly Action[];
+}
+
+export type WeekState =
+  | { readonly is: "opening"; readonly can: readonly Action[] }
+  | {
+      readonly is: "notOpened";
+      readonly words: string;
+      readonly needsFreshPage: boolean;
+      readonly can: readonly Action[];
+    }
+  | OpenedState;
+
+export interface OpenWeek {
+  readonly state: WeekState;
+  /** Calls back at each change; gives how to stop that. */
+  onChange(listener: () => void): () => void;
+  /** Settles once everything the action started is done. */
+  do(action: Action): Promise<void>;
+}
+
+/** The first build of a week is Option 1. */
+const OPTION = 1;
+
+function done(words: string): NonNullable<OpenedState["said"]> {
+  return { tone: "done", words, needsFreshPage: false };
+}
+
+/** A week and everything needed to say it. */
+interface Week {
+  readonly opened: OpenedWeek;
+  readonly words: CampWords;
+  readonly dayName: (date: string) => DayName;
+  readonly atCamp: AtCamp;
+}
+
+/** The week as it is once this save is done. */
+function withSaved(opened: OpenedWeek, change: Change): OpenedWeek {
+  return {
+    ...opened,
+    schedule: {
+      option: change.option,
+      notes: change.notes,
+      days: opened.schedule.days.map((day, d) => ({
+        ...day,
+        ...change.days[d]
+      }))
+    }
+  };
+}
+
+export function openWeek(
+  records: CampRecords,
+  core: CoreAtWork,
+  what: WhatToRead
+): OpenWeek {
+  const listeners = new Set<() => void>();
+  let state: WeekState = { is: "opening", can: [] };
+  let week: Week | undefined;
+  /** A built week not known to be saved. */
+  let unsaved: Change | undefined;
+  /** Counts what was started, so what an earlier one finds out late is dropped. */
+  let latest = 0;
+
+  const show = (next: WeekState): void => {
+    state = next;
+    listeners.forEach((listener) => {
+      listener();
+    });
+  };
+
+  async function askCore<T>(
+    request: string,
+    heard?: (part: number, now: string | null) => void
+  ): Promise<T> {
+    const reply = JSON.parse(await core.ask(request, heard)) as {
+      readonly answer?: T;
+    };
+    if (reply.answer === undefined) {
+      throw new Error("the core refused the request");
+    }
+    return reply.answer;
+  }
+
+  /** Who is at camp when, for the groups and times of day this week has. */
+  async function atCampIn({ groups, timeBlocks }: OpenedWeek): Promise<AtCamp> {
+    const known = new Map<string, boolean>();
+    for (const availability of new Set(groups.map((one) => one.availability))) {
+      for (const partOfDay of new Set(timeBlocks.map((one) => one.partOfDay))) {
+        known.set(
+          `${availability}|${partOfDay}`,
+          await askCore<boolean>(
+            JSON.stringify({ call: "atCamp", availability, partOfDay })
+          )
+        );
+      }
+    }
+    return (availability, partOfDay) =>
+      known.get(`${availability}|${partOfDay}`) ?? true;
+  }
+
+  /** An open week as it is on the screen, with nothing under way. */
+  function opened(
+    { opened: now, words, dayName, atCamp }: Week,
+    why: WhyAnswer | null,
+    rest: Pick<OpenedState, "said" | "can">
+  ): OpenedState {
+    return {
+      is: "open",
+      season: now.season.name,
+      program: now.program.name,
+      week: now.week.name,
+      days: shownDays(now, words, dayName, atCamp),
+      checks: why && checksOf(now, why, words, dayName),
+      busy: null,
+      ...rest
+    };
+  }
+
+  async function read(): Promise<void> {
+    const mine = ++latest;
+    const isLatest = (): boolean => mine === latest;
+    const again = state.is === "open";
+    unsaved = undefined;
+    // A week already on the screen stays there until its newer self is read.
+    show(
+      state.is === "open" ? { ...state, can: [] } : { is: "opening", can: [] }
+    );
+    const reply = await records.read(what);
+    if (!isLatest()) {
+      return;
+    }
+    const failed = (failure: Failure): void => {
+      if (isLatest()) {
+        show({
+          is: "notOpened",
+          words: notOpened(failure),
+          needsFreshPage: needsFreshPage(failure),
+          can: ["reload"]
+        });
+      }
+    };
+    if ("failure" in reply) {
+      failed(reply.failure);
+      return;
+    }
+    const { answer } = reply;
+    try {
+      const words = campWordsIn(
+        await askCore<CampWordsAnswer>(campWordsRequest(answer))
+      );
+      const atCamp = await atCampIn(answer);
+      const kept = whyOfKept(answer);
+      const why = kept === null ? null : await askCore<WhyAnswer>(kept);
+      if (!isLatest()) {
+        return;
+      }
+      week = { opened: answer, words, dayName: dayNamesOf(answer), atCamp };
+      show(
+        opened(week, why, {
+          said: again ? done(`${answer.week.name} as saved now.`) : null,
+          can: kept === null ? ["generate"] : []
+        })
+      );
+    } catch {
+      failed({ kind: "unexplained" });
+    }
+  }
+
+  async function save(
+    from: Week,
+    change: Change,
+    built: OpenedState,
+    isLatest: () => boolean
+  ): Promise<void> {
+    show({
+      ...built,
+      busy: { doing: "saving", part: 1, line: null },
+      said: null,
+      can: []
+    });
+    const reply: Answer<{ readonly seen: string }> = await records.save(change);
+    if (!isLatest()) {
+      return;
+    }
+    if ("failure" in reply) {
+      const { failure } = reply;
+      const changed = failure.kind === "changedSince";
+      show({
+        ...built,
+        said: {
+          tone: changed ? "changedSince" : "problem",
+          words: notSaved(failure, from.opened, from.words, from.dayName),
+          needsFreshPage: needsFreshPage(failure)
+        },
+        can: changed ? ["reload"] : ["saveAgain", "reload"]
+      });
+      return;
+    }
+    unsaved = undefined;
+    week = {
+      ...from,
+      opened: { ...withSaved(from.opened, change), seen: reply.answer.seen }
+    };
+    const { placed, total } = built.checks ?? { placed: 0, total: 0 };
+    show({
+      ...built,
+      said: done(
+        `${from.opened.week.name} generated. ${String(placed)} of ${String(total)} placed.`
+      ),
+      can: []
+    });
+  }
+
+  async function generate(from: Week, before: OpenedState): Promise<void> {
+    const mine = ++latest;
+    const isLatest = (): boolean => mine === latest;
+    const { opened: asOpened, words, dayName } = from;
+    const say = progressLines(asOpened, words, dayName);
+    let line: string | null = null;
+    const building = (part: number | null): void => {
+      show({
+        ...before,
+        busy: { doing: "building", part, line },
+        said: null,
+        can: ["cancel"]
+      });
+    };
+    building(null);
+    const notGenerated = (why: string): void => {
+      if (isLatest()) {
+        show({
+          ...before,
+          said: {
+            tone: "problem",
+            words: `${asOpened.week.name} wasn't generated. ${why}`,
+            needsFreshPage: false
+          },
+          can: ["generate"]
+        });
+      }
+    };
+    let change: Change;
+    let built: OpenedState;
+    try {
+      const answer = await askCore<
+        | ({ readonly ok: true } & BuiltWeek)
+        | { readonly ok: false; readonly error: string }
+      >(generateRequest(asOpened, OPTION), (part, now) => {
+        if (isLatest()) {
+          line = (now && say(JSON.parse(now) as Now)) ?? line;
+          building(part);
+        }
+      });
+      if (!answer.ok) {
+        notGenerated(answer.error);
+        return;
+      }
+      const why = await askCore<WhyAnswer & { readonly notes: Notes | null }>(
+        whyOfBuilt(asOpened, OPTION, answer)
+      );
+      change = saveOf(asOpened, OPTION, answer, why.notes);
+      built = opened({ ...from, opened: withSaved(asOpened, change) }, why, {
+        said: null,
+        can: []
+      });
+    } catch {
+      notGenerated("Try again.");
+      return;
+    }
+    if (isLatest()) {
+      unsaved = change;
+      await save(from, change, built, isLatest);
+    }
+  }
+
+  async function act(action: Action): Promise<void> {
+    if (!state.can.includes(action)) {
+      return;
+    }
+    if (action === "reload") {
+      await read();
+      return;
+    }
+    if (state.is !== "open" || week === undefined) {
+      return;
+    }
+    switch (action) {
+      case "generate":
+        await generate(week, state);
+        return;
+      case "saveAgain":
+        if (unsaved !== undefined) {
+          const mine = ++latest;
+          await save(week, unsaved, state, () => mine === latest);
+        }
+        return;
+      case "cancel":
+        latest += 1;
+        core.stop();
+        show({
+          ...state,
+          busy: null,
+          said: done(`Stopped. ${week.opened.week.name} wasn't changed.`),
+          can: ["generate"]
+        });
+        return;
+    }
+  }
+
+  void read();
+  return {
+    get state() {
+      return state;
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    do: act
+  };
+}

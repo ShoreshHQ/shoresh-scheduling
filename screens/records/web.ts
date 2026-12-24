@@ -2,7 +2,7 @@
  * Camp records kept behind a web address: how a browser reaches the camp's own Worker. Any place
  * that answers `<base>/records/read` and `<base>/records/save` alike can be reached with it.
  */
-import type { Answer, Failure, Problem } from "./failure.ts";
+import { refused, type Answer, type Failure, type Problem } from "./failure.ts";
 import {
   openedWeek,
   saved,
@@ -65,8 +65,16 @@ export function recordsOnTheWeb(
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
+        redirect: "manual",
         signal: AbortSignal.timeout(WAIT_MS)
       });
+      // Nothing of Shoresh's sends a page elsewhere: the camp's sign-in does, once it has ended.
+      if (
+        response.type === "opaqueredirect" ||
+        (response.status >= 300 && response.status < 400)
+      ) {
+        return refused("signInNeeded");
+      }
       reply = await response.json();
     } catch {
       return NO_ANSWER;
