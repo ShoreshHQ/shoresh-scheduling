@@ -1,0 +1,34 @@
+/** What the camp's owner sets when installing (README.md, "What the camp's owner sets"). */
+import { emailOf } from "./people.ts";
+
+export interface Env {
+  /** Set only by local/server.ts, when it starts the Worker on this computer. */
+  readonly RUNS_ON?: string;
+  /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
+  readonly BASE_PATH: string;
+  /** The camp's Cloudflare Access address, `https://<team>.cloudflareaccess.com`. */
+  readonly ACCESS_TEAM_DOMAIN?: string;
+  /** The Application Audience (AUD) tag Access gave this app. */
+  readonly ACCESS_AUD?: string;
+  /** The first person let in, always an admin. */
+  readonly OWNER_EMAIL?: string;
+}
+
+export interface Settings {
+  readonly team: string;
+  readonly audience: string;
+  readonly owner: string;
+}
+
+const TEAM = /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/;
+const AUDIENCE = /^[0-9a-f]{64}$/;
+
+/** The settings, or null when any is missing or isn't what it should be: then nobody is let in. */
+export function settingsOf(env: Env): Settings | null {
+  const team = env.ACCESS_TEAM_DOMAIN ?? "";
+  const audience = env.ACCESS_AUD ?? "";
+  const owner = emailOf(env.OWNER_EMAIL);
+  return TEAM.test(team) && AUDIENCE.test(audience) && owner !== null
+    ? { team, audience, owner }
+    : null;
+}

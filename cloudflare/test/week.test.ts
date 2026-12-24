@@ -32,6 +32,7 @@ describe("the shared rulebook's week cases, through the Worker", () => {
       for (const { id, ask, reply } of cases) {
         const response = await fetch(`${server.url}/week`, {
           method: "POST",
+          headers: server.headers,
           body: ask
         });
         const got = Buffer.from(await response.arrayBuffer());

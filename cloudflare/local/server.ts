@@ -5,6 +5,7 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { startAccess, type LocalAccess } from "./access.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 export const WRANGLER = path.join(
@@ -35,6 +36,10 @@ export interface LocalServer {
   /** Where workerd's inspector listens (bench/measure.ts reads the memory in use there). */
   readonly inspectorPort: number;
   readonly pid: number;
+  /** The stand-in for Cloudflare Access in front of it. */
+  readonly access: LocalAccess;
+  /** What Shoresh's own page sends with a request, signed in as the made-up owner. */
+  readonly headers: Readonly<Record<string, string>>;
   readonly stop: () => Promise<void>;
 }
 
@@ -46,7 +51,25 @@ export interface Options {
   readonly saysWhereItRuns?: boolean;
   /** Where on its site it lives; wrangler.jsonc's own when left out. */
   readonly basePath?: string;
+  /** The Worker as it would be uploaded (src/worker.ts), without this folder's stand-ins. */
+  readonly asUploaded?: boolean;
+  /** Signs the made-up owner in on every request that isn't signed in, as Access would. */
+  readonly signsOwnerIn?: boolean;
+  /** Settings to give it instead of these; undefined leaves one out. */
+  readonly settings?: Readonly<Record<string, string | undefined>>;
 }
+
+/** Everyone here is made up. `helper` has a role Shoresh doesn't know. */
+export const OWNER = "owner@camp.example";
+export const SCHEDULER = "scheduler@camp.example";
+const PEOPLE = [
+  { email: "admin@camp.example", role: "admin" },
+  { email: SCHEDULER, role: "scheduler" },
+  { email: "look@camp.example", role: "scheduler" },
+  { email: "helper@camp.example", role: "helper" },
+  { email: "twice@camp.example", role: "scheduler" },
+  { email: "Twice@camp.example", role: "admin" }
+];
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -68,23 +91,35 @@ function freePort(): Promise<number> {
 export async function startLocal(options: Options): Promise<LocalServer> {
   const port = options.port ?? (await freePort());
   const inspectorPort = await freePort();
-  const says =
-    options.saysWhereItRuns === false ? [] : ["--var", "RUNS_ON:this computer"];
-  const base =
-    options.basePath === undefined
-      ? []
-      : ["--var", `BASE_PATH:${options.basePath}`];
+  const access = await startAccess();
+  const settings: Record<string, string | undefined> = {
+    RUNS_ON: options.saysWhereItRuns === false ? undefined : "this computer",
+    BASE_PATH: options.basePath,
+    ACCESS_TEAM_DOMAIN: access.team,
+    ACCESS_AUD: access.audience,
+    OWNER_EMAIL: OWNER,
+    LOCAL_KEYS: access.url,
+    LOCAL_PEOPLE: JSON.stringify(PEOPLE),
+    LOCAL_SIGN_IN:
+      options.signsOwnerIn === true
+        ? access.signIn(OWNER, options.minutes * 60)
+        : undefined,
+    ...options.settings
+  };
+  const vars = Object.entries(settings).flatMap(([name, value]) =>
+    value === undefined ? [] : ["--var", `${name}:${value}`]
+  );
   const child = spawn(
     process.execPath,
     [
       WRANGLER,
       "dev",
+      options.asUploaded === true ? "src/worker.ts" : "local/worker.ts",
       "--local",
       ...["--ip", "127.0.0.1", "--port", String(port)],
       ...["--inspector-port", String(inspectorPort)],
       "--show-interactive-dev-session=false",
-      ...says,
-      ...base
+      ...vars
     ],
     { cwd: FOLDER, env: QUIET_ENV, stdio: ["ignore", "pipe", "pipe"] }
   );
@@ -102,6 +137,7 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     clearTimeout(limit);
     process.off("exit", kill);
     kill();
+    access.stop();
     await ended;
   };
 
@@ -118,14 +154,22 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     child.once("error", reject);
     child.once("exit", () => {
       clearTimeout(limit);
+      access.stop();
       reject(new Error(`The Worker did not start:\n${said}`));
     });
   });
   if (child.pid === undefined) {
     throw new Error("The Worker did not start");
   }
+  const url = `http://127.0.0.1:${String(port)}`;
   return {
-    url: `http://127.0.0.1:${String(port)}`,
+    url,
+    access,
+    headers: {
+      "cf-access-jwt-assertion": access.signIn(OWNER, options.minutes * 60),
+      origin: url,
+      "content-type": "application/json"
+    },
     inspectorPort,
     pid: child.pid,
     stop

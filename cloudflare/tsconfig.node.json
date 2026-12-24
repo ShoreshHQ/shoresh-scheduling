@@ -6,5 +6,6 @@
     "lib": ["es2024", "dom", "dom.asynciterable"],
     "types": ["node"]
   },
-  "include": ["test", "local", "bench"]
+  "include": ["test", "local", "bench"],
+  "exclude": ["local/worker.ts"]
 }
