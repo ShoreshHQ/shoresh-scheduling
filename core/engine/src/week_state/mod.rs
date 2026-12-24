@@ -21,7 +21,7 @@ use crate::check_inputs::ElectivePlace;
 use crate::js::text;
 use crate::read::Model;
 
-pub use board::{Board, block_text};
+pub use board::Board;
 pub use ids::{
     Act, ActGroup, ActTime, Cell, CellAct, Day, Division, Group, GroupAct, GroupDayAct, Id, Period,
     Place, PlaceTime,

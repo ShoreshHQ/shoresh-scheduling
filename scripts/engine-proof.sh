@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# The long proofs of the Rust core, old build against new, in pieces: the same script runs on
-# GitHub's Linux runners (.github/workflows/engine-proof.yml) and by hand (skills/engine-proof).
+# The long proofs of the Rust core, in pieces: the same script runs on GitHub's Linux runners
+# (.github/workflows/engine-proof.yml) and by hand (skills/engine-proof). The random camps prove the
+# rules every week must keep (core/engine/src/week_invariants/rules.rs), not that a week is the one
+# it was: that is the rulebook's, which every deliberate mistake is tried on too.
 #
 #   engine-proof.sh plan                          work out the shards and the commit, print the job matrix
-#   engine-proof.sh diff ID KIND PROFILE FROM N   one comparison shard
-#                                                 (KIND random, tangled-loose, tangled-dense, tangled-tight, recorded)
-#   engine-proof.sh mutants PATCH_DIR TEST_FILTER deliberate mistakes: caught, survived, or not tried
+#   engine-proof.sh diff ID KIND PROFILE FROM N   one shard of camps
+#                                                 (KIND random, tangled-loose, tangled-dense, tangled-tight, floors, recorded)
+#   engine-proof.sh mutants PATCH_DIR [TEST_FILTER] deliberate mistakes: caught, survived, or not tried
 #   engine-proof.sh report DIR                    check the shards' files, state the totals
 #
 # Every setting arrives as an environment variable, never pasted into a command. A run that
-# compared no camp, or a test filter that matched no test, fails: silence is never a pass.
+# checked no camp, or a test filter that matched no test, fails: silence is never a pass.
 # A run proves the committed HEAD of PROOF_CODE (default: this repository): commit first.
 # Shared Mac: take /tmp/shoresh-heavy.lock around each run (mkdir to take, rmdir to release);
 # the default is 2 cargo jobs.
@@ -23,18 +25,20 @@ JOBS="${PROOF_JOBS:-2}"
 THREADS="${PROOF_TEST_THREADS:-2}"
 export CARGO_TERM_COLOR=never
 
-# The three tests, by exact name.
-RANDOM_TEST="week_differential::random_weeks_are_the_same_on_both"
-TANGLED_TEST="week_differential::tangled::tangled_weeks_are_the_same_on_both"
-RECORDED_TEST="week_differential::every_recorded_week_is_the_same_on_both"
+# The four tests, by exact name.
+RANDOM_TEST="week_invariants::random_weeks_keep_the_rules"
+TANGLED_TEST="week_invariants::tangled::tangled_weeks_keep_the_rules"
+FLOORS_TEST="week_invariants::floors::floor_weeks_keep_the_rules"
+RECORDED_TEST="week_invariants::every_recorded_week_keeps_the_rules"
 MAX_SEED=4000000000
-# The three kinds of tangled camp by seed (week_differential/tangled.rs: Kind, DENSE, TIGHT).
+# The three kinds of tangled camp by seed (week_invariants/tangled.rs: Kind, DENSE, TIGHT).
 LOOSE_LO=1
 LOOSE_HI=999999
 DENSE_LO=1000000
 DENSE_HI=1999999
 TIGHT_LO=2000000
-# The random test checks that every kind of odd camp was reached only from this many seeds up.
+# The random and floor tests check that every kind of odd camp was reached only from this many
+# seeds up.
 REACH_FROM=1000
 # The tangled test's own default sweep: 1,000 loose, 1,000 dense, 10,000 tight.
 TANGLED_DEFAULT_SWEEP=12000
@@ -89,6 +93,11 @@ sum_results() {
     awk '{p += $1; f += $2} END {print p + 0, f + 0}'
 }
 
+# checked_in LOG: the camps a sweep says it checked ("N checked, M broken").
+checked_in() {
+  { grep -E '^[0-9]+ checked, [0-9]+ broken$' "$1" || true; } | tail -n 1 | sed -E 's/^([0-9]+) checked.*/\1/'
+}
+
 # ── plan ───────────────────────────────────────────────────────────────────
 
 ITEMS=""
@@ -139,6 +148,10 @@ cmd_plan() {
   local seeds_loose=${TANGLED_LOOSE_SEEDS:-0} from_loose=${TANGLED_LOOSE_FROM:-$LOOSE_LO}
   local seeds_dense=${TANGLED_DENSE_SEEDS:-0} from_dense=${TANGLED_DENSE_FROM:-$DENSE_LO}
   local seeds_tight=${TANGLED_TIGHT_SEEDS:-0} from_tight=${TANGLED_TIGHT_FROM:-$TIGHT_LO}
+  local fseeds=${FLOOR_SEEDS:-0} ffrom=${FLOOR_FROM:-1}
+  uint FLOOR_SEEDS "$fseeds" 0 "$MAX_SEED"
+  uint FLOOR_FROM "$ffrom" 1 "$MAX_SEED"
+  [ $((ffrom + fseeds)) -le "$MAX_SEED" ] || fail "FLOOR_FROM + FLOOR_SEEDS is past seed $MAX_SEED"
   uint DIFF_SEEDS "$dseeds" 0 "$MAX_SEED"
   uint DIFF_FROM "$dfrom" 1 "$MAX_SEED"
   uint DIFF_SHARDS "$dshards" 1 32
@@ -146,7 +159,7 @@ cmd_plan() {
   uint DEBUG_SEEDS "$dbg" 0 100000
   [ "$full" = 0 ] || [ "$full" = 1 ] || fail "DIFF_FULL must be 0 or 1, got '$full'"
   [ $((dfrom + dseeds)) -le "$MAX_SEED" ] || fail "DIFF_FROM + DIFF_SEEDS is past seed $MAX_SEED"
-  local total=$dseeds
+  local total=$((dseeds + fseeds))
   for k in loose dense tight; do
     eval "n=\$seeds_$k; f=\$from_$k"
     uint "TANGLED_${k}_SEEDS" "$n" 0 "$MAX_SEED"
@@ -169,6 +182,12 @@ cmd_plan() {
     if [ "$n" -gt "$dseeds" ]; then n=$dseeds; fi
     if [ "$n" -gt 0 ]; then add_item random-debug "ordinary seeds $dfrom-$((dfrom + n - 1)) again, debug" random debug "$dfrom" "$n"; fi
   fi
+  if [ "$fseeds" -gt 0 ]; then
+    split_range floors "imported weeks" "$ffrom" "$fseeds" "$(pieces "$fseeds" "$dshards")"
+    n=$dbg
+    if [ "$n" -gt "$fseeds" ]; then n=$fseeds; fi
+    if [ "$n" -gt 0 ]; then add_item floors-debug "imported weeks seeds $ffrom-$((ffrom + n - 1)) again, debug" floors debug "$ffrom" "$n"; fi
+  fi
   for k in loose dense tight; do
     eval "n=\$seeds_$k; f=\$from_$k"
     [ "$n" -gt 0 ] || continue
@@ -187,7 +206,7 @@ cmd_plan() {
   sha=$(head_sha)
   [[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "could not read the commit to prove"
   matrix="{\"include\":[$ITEMS]}"
-  asked="random:$dfrom:$dseeds loose:$from_loose:$seeds_loose dense:$from_dense:$seeds_dense tight:$from_tight:$seeds_tight"
+  asked="random:$dfrom:$dseeds loose:$from_loose:$seeds_loose dense:$from_dense:$seeds_dense tight:$from_tight:$seeds_tight floors:$ffrom:$fseeds"
   echo "$matrix"
   echo "commit $sha"
   say "Commit proved: \`$sha\`"
@@ -214,14 +233,14 @@ cmd_diff() {
   check_sha
   export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORK/target}"
   local test expected="n/a" found
-  local envs=(-u DIFF_SEEDS -u DIFF_FROM -u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM)
+  local envs=(-u DIFF_SEEDS -u DIFF_FROM -u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM -u FLOOR_SEEDS -u FLOOR_FROM)
   case "$kind" in
     random)
       [ "$count" -ge 1 ] || fail "a random shard needs at least one camp"
       test=$RANDOM_TEST
-      # The seeds in FOUND are always compared on top of the range (week_differential.rs).
-      found=$(sed -n 's/.*const FOUND: \[u32; \([0-9][0-9]*\)\].*/\1/p' "$CODE/core/engine/src/week_differential.rs" | head -n 1)
-      [[ $found =~ ^[0-9]+$ ]] || fail "could not read the size of FOUND in week_differential.rs"
+      # The seeds in FOUND are always checked on top of the range (week_invariants.rs).
+      found=$(sed -n 's/.*const FOUND: \[(u32, &str); \([0-9][0-9]*\)\].*/\1/p' "$CODE/core/engine/src/week_invariants.rs" | head -n 1)
+      [[ $found =~ ^[0-9]+$ ]] || fail "could not read the size of FOUND in week_invariants.rs"
       expected=$((count + found))
       envs+=("DIFF_SEEDS=$count" "DIFF_FROM=$from")
       ;;
@@ -234,11 +253,17 @@ cmd_diff() {
       expected=$count
       envs+=("TANGLED_SEEDS=$count" "TANGLED_FROM=$from")
       ;;
+    floors)
+      [ "$count" -ge 1 ] || fail "a floors shard needs at least one camp"
+      test=$FLOORS_TEST
+      expected=$count
+      envs+=("FLOOR_SEEDS=$count" "FLOOR_FROM=$from")
+      ;;
     recorded)
       test=$RECORDED_TEST
       envs+=("DIFF_FULL=${DIFF_FULL:-1}")
       ;;
-    *) fail "KIND must be random, tangled-loose, tangled-dense, tangled-tight or recorded, got '$kind'" ;;
+    *) fail "KIND must be random, tangled-loose, tangled-dense, tangled-tight, floors or recorded, got '$kind'" ;;
   esac
 
   mkdir -p "$OUT/logs"
@@ -266,29 +291,29 @@ cmd_diff() {
     local passed failed
     read -r passed failed <<<"$(sum_results "$log")"
     case "$kind" in
-      random)
-        ran=$({ grep -E '^[[:space:]]*"ids [A-Za-z]+": [0-9]+,?$' "$log" || true; } | sed -E 's/.*: ([0-9]+),?$/\1/' | awk '{s += $1} END {print s + 0}')
+      random | floors)
+        ran=$(checked_in "$log")
         if [ "$count" -ge "$REACH_FROM" ]; then
           extra="the every-kind-of-odd-camp check ran"
         else
           extra="the every-kind-of-odd-camp check did NOT run (it needs $REACH_FROM seeds or more in one shard, this one has $count)"
         fi
         ;;
-      tangled-*) ran=$({ grep -E '^[0-9]+ compared, [0-9]+ differ$' "$log" || true; } | tail -n 1 | sed -E 's/^([0-9]+) compared.*/\1/') ;;
+      tangled-*) ran=$(checked_in "$log") ;;
       recorded)
-        ran=$({ grep -E '^[0-9]+ compared, [0-9]+ left for DIFF_FULL$' "$log" || true; } | tail -n 1 | sed -E 's/^([0-9]+) compared.*/\1/')
-        left=$({ grep -E '^[0-9]+ compared, [0-9]+ left for DIFF_FULL$' "$log" || true; } | tail -n 1 | sed -E 's/^[0-9]+ compared, ([0-9]+) left.*/\1/')
+        ran=$({ grep -E '^[0-9]+ checked, [0-9]+ left for DIFF_FULL$' "$log" || true; } | tail -n 1 | sed -E 's/^([0-9]+) checked.*/\1/')
+        left=$({ grep -E '^[0-9]+ checked, [0-9]+ left for DIFF_FULL$' "$log" || true; } | tail -n 1 | sed -E 's/^[0-9]+ checked, ([0-9]+) left.*/\1/')
         ran=${ran:-0}
         left=${left:-0}
         expected=$((ran + left))
-        extra="DIFF_FULL=${DIFF_FULL:-1}: $ran of $expected recorded weeks compared"
+        extra="DIFF_FULL=${DIFF_FULL:-1}: $ran of $expected recorded weeks checked"
         ;;
     esac
     ran=${ran:-0}
-    if [ "$kind" = random ] && grep -q '^never reached:' "$log"; then
-      status="FAILED: these seeds never reached every kind of odd camp ($(grep -m1 '^never reached:' "$log" | cut -c15-80)); the test's own check, which does not hold for every window of seeds; the camps themselves compared equal"
+    if [[ $kind =~ ^(random|floors)$ ]] && grep -q '^never reached:' "$log"; then
+      status="FAILED: these seeds never reached every kind of odd camp ($(grep -m1 '^never reached:' "$log" | cut -c15-80)); the test's own check, which does not hold for every window of seeds; the camps themselves kept every rule"
     elif [ "$rc" -ne 0 ] || [ "$failed" -ne 0 ]; then
-      status="FAILED: the comparison found a difference or the test failed"
+      status="FAILED: a camp broke a rule or the test failed"
     elif [ "$passed" -ne 1 ]; then
       status="FAILED: the test filter matched $passed tests, not exactly 1"
     elif [ "$ran" -eq 0 ]; then
@@ -360,11 +385,11 @@ SAFE_NAME='^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(patch|diff)$'
 SAFE_DIR='^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$'
 
 cmd_mutants() {
-  [ $# -eq 2 ] || fail "usage: mutants PATCH_DIR TEST_FILTER"
-  local patch_dir=$1 filter=$2
+  [ $# -eq 1 ] || [ $# -eq 2 ] || fail "usage: mutants PATCH_DIR [TEST_FILTER]"
+  local patch_dir=$1 filter=${2:-}
   [[ $patch_dir =~ $SAFE_DIR ]] || fail "PATCH_DIR must be a plain relative folder (letters, digits, . _ - and /, no part starting with a dot or dash), got '$patch_dir'"
   [ -d "$CODE/$patch_dir" ] && [ ! -L "$CODE/$patch_dir" ] || fail "no folder $patch_dir in the chosen commit"
-  [[ $filter =~ ^[A-Za-z0-9_]([A-Za-z0-9_]|::)*$ ]] || fail "TEST_FILTER must be a test name or part of one (letters, digits, _ and ::), got '$filter'"
+  [ -z "$filter" ] || [[ $filter =~ ^[A-Za-z0-9_]([A-Za-z0-9_]|::)*$ ]] || fail "TEST_FILTER must be a test name or part of one (letters, digits, _ and ::), got '$filter'"
   local seeds=${MUTANT_SEEDS:-1000} minutes=${MUTANT_MINUTES:-20} allow=${ALLOW_UNTRIED:-0}
   uint MUTANT_SEEDS "$seeds" "$REACH_FROM" 100000
   uint MUTANT_MINUTES "$minutes" 1 300
@@ -386,7 +411,7 @@ cmd_mutants() {
 
   mkdir -p "$OUT/logs" "$WORK"
   # Own tests' sweeps: ordinary from MUTANT_SEEDS, tangled the test's own default (loose, dense and tight).
-  local envs=(-u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM "DIFF_SEEDS=$seeds" DIFF_FROM=1)
+  local envs=(-u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM -u FLOOR_SEEDS -u FLOOR_FROM "DIFF_SEEDS=$seeds" DIFF_FROM=1)
   local limit=$((minutes * 60))
   local rows="$OUT/mutants.tsv" info="$OUT/mutants-info.txt" p log t0 build_s run_s result detail passed failed rc
   : >"$rows"
@@ -394,7 +419,7 @@ cmd_mutants() {
 
   say "### Deliberate mistakes"
   say ""
-  say "Commit \`$SHA\`. Tests \`$filter\`, ordinary camps from seed 1 for $seeds seeds, tangled camps by the test's own default sweep. Each mistake on a clean copy, built from scratch."
+  say "Commit \`$SHA\`. Tests: ${filter:-every unit test}, then the rulebook. Ordinary camps from seed 1 for $seeds seeds, tangled camps and imported weeks by their tests' own default sweeps. Each mistake on a clean copy, built from scratch."
   say ""
 
   # The clean copy first: a filter that matches nothing, or tests that fail without any mistake,
@@ -410,6 +435,7 @@ cmd_mutants() {
   read -r passed failed <<<"$(sum_results "$OUT/logs/mutants-clean.log")"
   [ "$rc" -eq 0 ] && [ "$failed" -eq 0 ] || fail "the tests fail on the clean copy, so no verdict means anything"
   [ "$passed" -ge 1 ] || fail "the test filter '$filter' matched no test"
+  in_clean cargo test --locked -j "$JOBS" -p engine --test rulebook || fail "the rulebook fails on the clean copy"
   local clean_tests=$passed reach tangled tangled_ran
   if grep -qE "^test ${RANDOM_TEST} \.\.\. ok$" "$OUT/logs/mutants-clean.log"; then
     reach="the every-kind-of-odd-camp check RAN ($seeds ordinary seeds)"
@@ -417,10 +443,11 @@ cmd_mutants() {
     reach="the every-kind-of-odd-camp check did NOT run: the filter '$filter' leaves out the ordinary random test"
   fi
   if grep -qE "^test ${TANGLED_TEST} \.\.\. ok$" "$OUT/logs/mutants-clean.log"; then
-    tangled_ran=$({ grep -E '^[0-9]+ compared, [0-9]+ differ$' "$OUT/logs/mutants-clean.log" || true; } | tail -n 1 | sed -E 's/^([0-9]+) compared.*/\1/')
+    # Two tests at once share the log: the tangled sweep is the biggest one there.
+    tangled_ran=$({ grep -oE '[0-9]+ checked, [0-9]+ broken' "$OUT/logs/mutants-clean.log" || true; } | cut -d' ' -f1 | sort -n | tail -n 1)
     tangled_ran=${tangled_ran:-0}
-    [ "$tangled_ran" -ge "$TANGLED_DEFAULT_SWEEP" ] || fail "the tangled test compared only $tangled_ran camps, fewer than its default sweep of $TANGLED_DEFAULT_SWEEP (loose, dense and tight)"
-    tangled="tangled camps compared per run: $tangled_ran, the test's own default sweep (loose from seed 1, dense from 1,000,000, tight from 2,000,000)"
+    [ "$tangled_ran" -ge "$TANGLED_DEFAULT_SWEEP" ] || fail "the tangled test checked only $tangled_ran camps, fewer than its default sweep of $TANGLED_DEFAULT_SWEEP (loose, dense and tight)"
+    tangled="tangled camps checked per run: $tangled_ran, the test's own default sweep (loose from seed 1, dense from 1,000,000, tight from 2,000,000)"
   else
     tangled="the tangled test did NOT run: the filter '$filter' leaves it out"
   fi
@@ -461,8 +488,24 @@ cmd_mutants() {
           result="NO VERDICT (not caught)"
           detail="the filter matched no test with this mistake in"
         else
-          result="SURVIVED"
-          detail="all $passed tests passed"
+          # The tests of the parts are happy: is any recorded week, step, pause or run another?
+          t0=$SECONDS
+          run_limited "$limit" "$log" in_clean cargo test --locked -j "$JOBS" -p engine --test rulebook
+          run_s=$((run_s + SECONDS - t0))
+          read -r _ failed <<<"$(sum_results "$log")"
+          if [ "$LIMIT_HIT" -eq 1 ]; then
+            result="NO VERDICT (not caught)"
+            detail="the rulebook timed out after $minutes minutes"
+          elif [ "$failed" -gt 0 ]; then
+            result="CAUGHT"
+            detail="the rulebook: $({ grep -oE '^FAIL [^ ]+ case [^ :]+' "$log" || true; } | sed 's/^FAIL //' | sort -u | paste -sd, - | clean_text 300)"
+          elif [ "$LIMIT_RC" -ne 0 ]; then
+            result="NO VERDICT (not caught)"
+            detail="the rulebook run stopped (exit $LIMIT_RC) without a failing test"
+          else
+            result="SURVIVED"
+            detail="all $passed tests and the rulebook passed"
+          fi
         fi
       else
         build_s=$((SECONDS - t0))
@@ -534,7 +577,7 @@ cmd_report() {
   for item in ${PROOF_ASKED:-}; do
     IFS=: read -r kk kf kn <<<"$item"
     [[ $kf =~ ^[0-9]+$ ]] && [[ $kn =~ ^[0-9]+$ ]] || fail "PROOF_ASKED is odd: '$item'"
-    case "$kk" in random) kind_name=random ;; *) kind_name="tangled-$kk" ;; esac
+    case "$kk" in random | floors) kind_name=$kk ;; *) kind_name="tangled-$kk" ;; esac
     # shellcheck disable=SC2086
     if ! cat $files /dev/null | awk -F'\t' -v kind="$kind_name" '$2 == kind && $3 == "release" { print $4, $5 }' | sort -n | awk -v f="$kf" -v n="$kn" '
         BEGIN { next_ = f }
@@ -545,25 +588,27 @@ cmd_report() {
     fi
   done
 
-  local r_ran r_asked found_ran t_loose t_dense t_tight dbg_ran reach_yes reach_all
+  local r_ran r_asked found_ran f_ran t_loose t_dense t_tight dbg_ran reach_yes reach_all
   # shellcheck disable=SC2086
   r_ran=$(kind_ran "$files" random release)
   r_asked=$(printf '%s\n' "${PROOF_ASKED:-}" | tr ' ' '\n' | awk -F: '$1 == "random" {print $3 + 0}')
   r_asked=${r_asked:-0}
   found_ran=$((r_ran - r_asked))
+  f_ran=$(kind_ran "$files" floors release)
   t_loose=$(kind_ran "$files" tangled-loose release)
   t_dense=$(kind_ran "$files" tangled-dense release)
   t_tight=$(kind_ran "$files" tangled-tight release)
   # shellcheck disable=SC2086
   dbg_ran=$(cat $files /dev/null | awk -F'\t' '$3 == "debug" {s += $7} END {print s + 0}')
   # shellcheck disable=SC2086
-  reach_all=$(cat $files /dev/null | awk -F'\t' '$2 == "random" && $3 == "release"' | wc -l | tr -d ' ')
+  reach_all=$(cat $files /dev/null | awk -F'\t' '($2 == "random" || $2 == "floors") && $3 == "release"' | wc -l | tr -d ' ')
   # shellcheck disable=SC2086
-  reach_yes=$(cat $files /dev/null | awk -F'\t' '$2 == "random" && $3 == "release" && $11 ~ /check ran/' | wc -l | tr -d ' ')
+  reach_yes=$(cat $files /dev/null | awk -F'\t' '($2 == "random" || $2 == "floors") && $3 == "release" && $11 ~ /check ran/' | wc -l | tr -d ' ')
   say "**Camps that really ran:**"
   say ""
-  say "- Ordinary random: $r_ran (the asked $r_asked seeds, plus $found_ran fixed earlier-found camps compared again in every shard)."
+  say "- Ordinary random: $r_ran (the asked $r_asked seeds, plus $found_ran fixed earlier-found camps checked again in every shard)."
   say "- Tangled: $t_loose loose, $t_dense dense, $t_tight tight."
+  say "- With a week imported over them (the floor): $f_ran."
   local rec_line
   # shellcheck disable=SC2086
   rec_line=$(cat $files /dev/null | awk -F'\t' '$2 == "recorded" {print $11}' | head -n 1)
@@ -571,9 +616,9 @@ cmd_report() {
   say "- Debug repeats: $dbg_ran more camps (the same seeds again in a debug build, not new ones)."
   if [ "$reach_all" -gt 0 ]; then
     if [ "$reach_yes" -eq "$reach_all" ]; then
-      say "- The check that every kind of odd camp was reached ran in all $reach_all ordinary shards."
+      say "- The check that every kind of odd camp was reached ran in all $reach_all ordinary and imported-week shards."
     else
-      say "- **The check that every kind of odd camp was reached did NOT run in $((reach_all - reach_yes)) of $reach_all ordinary shards** (it needs 1,000 seeds or more in one shard)."
+      say "- **The check that every kind of odd camp was reached did NOT run in $((reach_all - reach_yes)) of $reach_all ordinary and imported-week shards** (it needs 1,000 seeds or more in one shard)."
     fi
   fi
   say ""
@@ -595,7 +640,7 @@ cmd_report() {
   fi
 
   if [ "${RESULT_DIFF:-success}" != success ] && [ "${RESULT_DIFF:-success}" != skipped ]; then
-    say "**A comparison shard did not succeed (${RESULT_DIFF}).**"
+    say "**A shard of camps did not succeed (${RESULT_DIFF}).**"
     bad=1
   fi
   case "${RESULT_MUTANTS:-skipped}" in success | skipped) ;; *)

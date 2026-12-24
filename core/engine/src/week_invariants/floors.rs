@@ -1,20 +1,22 @@
-//! Camps for the floor (GEN-8.19 to 8.23): the other camps ([`super::random_camp`],
+//! Camps for the floor (GEN-8.19 to 8.23): the other camps ([`super::camps`],
 //! [`super::tangled`]) with a week imported over them. Most imported weeks are full, of activities
 //! laid down at their length, so the build from them is made; some no longer have this week's
 //! frame, or have it only as its ids read joined by "|".
 //!
-//! `FLOOR_SEEDS` sets how many to compare (1,500 by default), `FLOOR_FROM` the first seed.
+//! `FLOOR_SEEDS` sets how many to check (1,500 by default), `FLOOR_FROM` the first seed.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use super::camps::{Dice, random_camp};
 use super::tangled::tangled_camp;
-use super::{Dice, compare, env, random_camp};
+use super::{env, must_reach, rules, sweep};
 use crate::js::text;
 use crate::random::Mulberry32;
 use crate::read::read_setup;
-use crate::steps::{self, RUN_WORK};
+use crate::steps;
+use crate::week_run::RUN_WORK;
 
 /// The imported week's items: every activity of the camp, one it no longer has, and what no build
 /// places.
@@ -219,7 +221,7 @@ fn one_date(days: &Value) -> bool {
         .any(|(i, d)| !d.is_empty() && dates[..i].contains(d))
 }
 
-/// What the floor came to in the run compared (this much work), and the odd shapes it met, by name.
+/// What the floor came to in the run checked (this much work), and the odd shapes it met, by name.
 fn reached(camp: &Value, work: u64, seen: &mut BTreeMap<String, u32>) {
     let mut note = |name: &str| *seen.entry(name.into()).or_insert(0) += 1;
     let steps = steps::steps_within(camp, work);
@@ -238,10 +240,10 @@ fn reached(camp: &Value, work: u64, seen: &mut BTreeMap<String, u32>) {
     }
     if floor["imported"].is_u64() {
         if joined(camp) {
-            note("compared, ids alike only joined");
+            note("checked, ids alike only joined");
         }
         if one_date(&camp["imported"]) {
-            note("compared, two days on one date");
+            note("checked, two days on one date");
         }
     }
     if used == "seeded" {
@@ -284,55 +286,30 @@ const MUST_REACH: [&str; 11] = [
     "seeded, emptier",
     "seeded, null",
     "short work",
-    "compared, ids alike only joined",
-    "compared, two days on one date",
+    "checked, ids alike only joined",
+    "checked, two days on one date",
     "seeded, a held lock",
     "seeded, a locked Open cell",
 ];
 
-/// Everything compared on every camp, one in seven with little work to spend (GEN-8.8).
+/// Every rule on each camp, one in seven with little work to spend (GEN-8.8).
 #[test]
-fn floors_are_the_same_on_both() {
+fn floor_weeks_keep_the_rules() {
     let (from, count) = (env("FLOOR_FROM", 1), env("FLOOR_SEEDS", 1500));
-    // Every other camp on each of two threads (the shared Mac's limit).
-    let run = |first: u32| {
-        let (mut seen, mut differ) = (BTreeMap::new(), Vec::new());
-        for seed in (from..from + count).filter(|seed| seed % 2 == first) {
-            let camp = floor_camp(seed);
-            let work = if seed % 7 == 0 {
-                u64::from(seed % 3000)
-            } else {
-                RUN_WORK
-            };
-            match compare(&camp, work) {
-                Ok(_) => reached(&camp, work, &mut seen),
-                Err(why) => differ.push(format!("seed {seed}: {why}")),
-            }
-        }
-        (seen, differ)
-    };
-    let (half, (mut seen, mut differ)) = std::thread::scope(|s| {
-        let half = s.spawn(|| run(1));
-        let own = run(0);
-        (half.join().unwrap(), own)
+    let seeds: Vec<u32> = (from..from + count).collect();
+    let seen = sweep(&seeds, |seed, seen| {
+        let camp = floor_camp(seed);
+        let work = if seed % 7 == 0 {
+            u64::from(seed % 3000)
+        } else {
+            RUN_WORK
+        };
+        rules::hold(&camp, work)?;
+        reached(&camp, work, seen);
+        Ok(())
     });
-    for (what, n) in half.0 {
-        *seen.entry(what).or_insert(0) += n;
-    }
-    differ.extend(half.1);
     println!("{seen:#?}");
-    let few: Vec<&str> = differ.iter().take(5).map(String::as_str).collect();
-    assert!(
-        differ.is_empty(),
-        "{} differ\n{}",
-        differ.len(),
-        few.join("\n")
-    );
     if count >= 1000 {
-        let missed: Vec<_> = MUST_REACH
-            .iter()
-            .filter(|r| !seen.contains_key(**r))
-            .collect();
-        assert!(missed.is_empty(), "never reached: {missed:?}");
+        must_reach(&MUST_REACH, &seen);
     }
 }

@@ -28,11 +28,6 @@ pub const RELAX_ORDER: [&str; 6] = [
     rule::PLACE_CAPACITY,
 ];
 
-/// What never-blank may bend (GEN-7.1, GEN-7.3): the weekly max only. The build asks for that one
-/// by name (`week_options::allowed`); the old build, in tests, asks this list.
-#[cfg(test)]
-pub const PREFERENCES: [&str; 1] = [rule::WEEKLY_MAX];
-
 /// Why a cell stays Open (GEN-9.6), as its code (`why`).
 pub mod why {
     /// The group holds something at an overlapping time (GEN-7.5).
@@ -86,9 +81,8 @@ mod tests {
     }
 
     #[test]
-    fn weekly_max_gives_way_first_and_alone_to_never_blank() {
+    fn weekly_max_gives_way_first() {
         assert_eq!(RELAX_ORDER.first(), Some(&rule::WEEKLY_MAX));
-        assert_eq!(PREFERENCES, [rule::WEEKLY_MAX]);
         assert!(priority_rank("high") < priority_rank("low"));
     }
 }

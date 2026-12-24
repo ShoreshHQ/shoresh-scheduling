@@ -1,6 +1,6 @@
 ---
 name: engine-proof
-description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The old build against the new on chosen fresh seeds (ordinary, the three kinds of tangled camp, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the chosen tests: caught, survived, or not tried). Use when a builder or reviewer needs a long differential or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
+description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The rules every built week must keep, on chosen fresh seeds (ordinary camps, the three kinds of tangled camp, camps with a week imported over them, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the unit tests and the rulebook: caught, survived, or not tried). Use when a builder or reviewer needs a long random-camp run or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
 ---
 
 # Engine proof on GitHub
@@ -9,6 +9,17 @@ Everything is in `scripts/engine-proof.sh`; `.github/workflows/engine-proof.yml`
 GitHub's standard Linux runners (free for this public repo, no secrets, `contents: read`). The
 workflow is extra: no required check waits for it. The commit to prove is resolved once, in the
 first job, and every job checks out exactly that commit; every summary prints it.
+
+## What a run proves
+
+- **The random camps** prove rules: the director's cells stay, no limit is broken, every Open cell
+  says why, the ledgers agree with the cells, the floor and the screen's bar say what is so, and the
+  same camp gives the same week (`core/engine/src/week_invariants/rules.rs`). They do not compare
+  two engines, and they can't tell that a camp got another week that keeps every rule.
+- **The rulebook** proves that: the week, every step, the progress and the work counted, byte for
+  byte as JavaScript answers them, at full work and (its run cases) at low work limits. CI runs it
+  on every push; here every deliberate mistake is tried on it after the unit tests.
+- **JavaScript against the WebAssembly** on random camps is `rulebook/differential/`, in CI.
 
 ## Start a run on GitHub
 
@@ -23,8 +34,8 @@ first job, and every job checks out exactly that commit; every summary prints it
      -f tangled_loose_seeds=1000 -f tangled_loose_from=1 \
      -f tangled_dense_seeds=1000 -f tangled_dense_from=1000000 \
      -f tangled_tight_seeds=10000 -f tangled_tight_from=2000000 -f tangled_shards=4 \
-     -f debug_seeds=30 \
-     -f patch_dir=core/proof-patches -f test_filter=week_differential \
+     -f floor_seeds=5000 -f floor_from=1 -f debug_seeds=30 \
+     -f patch_dir=core/proof-patches -f test_filter= \
      -f mutant_seeds=1000 -f allow_untried=0
    ```
 
@@ -34,10 +45,10 @@ first job, and every job checks out exactly that commit; every summary prints it
      asked). The default is one job: the test's check that every kind of odd camp was reached runs
      inside each shard of 1,000 seeds or more, and some kinds are rare (seeds 1 to 1,000 reach all of
      them, the windows 1,001 to 2,000, 2,001 to 3,000 and 3,001 to 4,000 do not), so a shard that
-     does not start at seed 1 can fail with "never reached" although every camp compared equal. The
+     does not start at seed 1 can fail with "never reached" although every camp kept every rule. The
      summary says plainly when the check did not run. `0` skips the ordinary camps.
-     Every ordinary shard also compares the fixed `FOUND` camps again. `diff_full=1` compares every
-     recorded week in full, the biggest too; the summary says how many of how many were compared.
+     Every ordinary shard also checks the fixed `FOUND` camps again. `diff_full=1` checks every
+     recorded week, the biggest too; the summary says how many of how many were checked.
    - Tangled camps come in three kinds by seed, and each is asked for on its own range:
      - loose: seeds 1 to 999,999 (default 1 to 1,000)
      - dense: seeds 1,000,000 to 1,999,999 (default 1,000,000 to 1,000,999)
@@ -45,16 +56,23 @@ first job, and every job checks out exactly that commit; every summary prints it
 
      A range that strays outside its kind is refused. `0` skips a kind. The summary says how many of
      each kind ran.
+
+   - Imported weeks: seeds `floor_from` to `floor_from + floor_seeds - 1`, split over up to
+     `diff_shards` jobs. Their own check that every odd shape was reached runs in each shard of 1,000
+     or more. `0` skips them.
    - `debug_seeds`: the first seeds of each kind run again in a debug build (overflow checks and
      debug assertions on); `0` skips.
    - `patch_dir` (empty: skip the mistakes): a folder of the chosen branch with `.patch` or `.diff`
      files in `git diff` form, one deliberate mistake each. A name must be plain: letters, digits,
      `.`, `_` and `-`, starting with a letter or digit; anything else fails the run. `test_filter`
-     is a test name or part of one. Each mistake runs the ordinary camps for `mutant_seeds` (1,000
-     or more, so the odd-camp check runs) and the tangled test's own default sweep (1,000 loose,
-     1,000 dense, 10,000 tight).
+     is a unit test's name or part of one (empty: every one). Each mistake runs the ordinary camps
+     for `mutant_seeds` (1,000 or more, so the odd-camp check runs) and the tangled and
+     imported-week tests' own default sweeps, then the whole rulebook if no unit test failed. A
+     mistake takes minutes and the job has 285: split a long list over several folders and start a
+     run for each.
    - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
      verdict; by default any of those fails it.
+
 3. Find the run and watch it in the foreground:
 
    ```sh
@@ -63,7 +81,7 @@ first job, and every job checks out exactly that commit; every summary prints it
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
-   how many camps really ran (ordinary, loose, dense, tight, recorded weeks), whether the odd-camp
+   how many camps really ran (ordinary, loose, dense, tight, imported weeks, recorded weeks), whether the odd-camp
    check ran, and that the seed ranges are covered exactly once. It also counts the mistakes:
    caught, survived, other. Green does not mean every mistake was caught. The "Deliberate
    mistakes" job's summary has the table, one row written as each verdict comes in: CAUGHT (with
@@ -78,7 +96,7 @@ first job, and every job checks out exactly that commit; every summary prints it
   filter matches no test, or the tangled test ran fewer than its default sweep.
 - No patch file in `patch_dir`, or a patch or folder name that is not plain.
 - A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`).
-- A comparison finds a difference (the shard's log names the seeds).
+- A camp breaks a rule (the shard's log names the seeds and the rule).
 - A number written with leading zeros (`010`) is refused, not read as eight.
 
 ## Run it by hand (a person, or the Mac)
@@ -99,7 +117,7 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
    DIFF_SEEDS=10000 TANGLED_TIGHT_SEEDS=10000 bash scripts/engine-proof.sh plan
    ```
 
-2. Run one shard (kind `random`, `tangled-loose`, `tangled-dense`, `tangled-tight` or `recorded`;
+2. Run one shard (kind `random`, `tangled-loose`, `tangled-dense`, `tangled-tight`, `floors` or `recorded`;
    profile `release` or `debug`; first seed; count):
 
    ```sh
@@ -111,7 +129,7 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 3. Try deliberate mistakes (the clean copy is `git archive HEAD`, built from scratch for each):
 
    ```sh
-   MUTANT_SEEDS=1000 bash scripts/engine-proof.sh mutants core/proof-patches week_differential
+   MUTANT_SEEDS=1000 bash scripts/engine-proof.sh mutants core/proof-patches
    ```
 
 4. Settings: `PROOF_WORK` (scratch folder, default under the temp folder), `PROOF_OUT` (count files

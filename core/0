@@ -1,0 +1,81 @@
+    Checking engine v0.1.0 (/Users/greg/Dev/Shoresh/worktrees/week-floor-split/core/engine)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 3.11s
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 21s
+     Running unittests src/lib.rs (target/debug/build/engine/59b34a382d05eb47/out/engine-59b34a382d05eb47)
+
+running 11 tests
+test week_invariants::floors::floor_weeks_keep_the_rules ... FAILED
+test week_invariants::random_weeks_keep_the_rules ... FAILED
+test week_invariants::running_out_of_work_anywhere_keeps_the_rules ... FAILED
+test week_invariants::tangled::tangled_weeks_found_before_are_as_they_were ... FAILED
+test week_invariants::tangled::tangled_weeks_keep_the_rules ... FAILED
+test week_invariants::weeks_found_before_are_as_they_were ... FAILED
+
+failures:
+
+---- week_invariants::floors::floor_weeks_keep_the_rules stdout ----
+1500 checked, 1110 broken
+
+thread 'week_invariants::floors::floor_weeks_keep_the_rules' (124587119) panicked at engine/src/week_invariants.rs:249:5:
+1110 broken
+seed 2: step 4-6: the ledgers and the cells disagree
+seed 6: step 4-6: the ledgers and the cells disagree
+seed 10: step 4-6: the ledgers and the cells disagree
+seed 12: step 4-6: the ledgers and the cells disagree
+seed 14: step 4-6: the ledgers and the cells disagree
+
+---- week_invariants::random_weeks_keep_the_rules stdout ----
+1006 checked, 371 broken
+
+thread 'week_invariants::random_weeks_keep_the_rules' (124587257) panicked at engine/src/week_invariants.rs:249:5:
+371 broken
+seed 2: step 4-6: the ledgers and the cells disagree
+seed 10: step 4-6: the ledgers and the cells disagree
+seed 14: step 4-6: the ledgers and the cells disagree
+seed 18: step 4-6: the ledgers and the cells disagree
+seed 20: step 4-6: the ledgers and the cells disagree
+
+---- week_invariants::running_out_of_work_anywhere_keeps_the_rules stdout ----
+
+thread 'week_invariants::running_out_of_work_anywhere_keeps_the_rules' (124587359) panicked at engine/src/week_invariants.rs:337:13:
+assertion `left == right` failed: seed 674, work 0
+  left: Some("step 4-6: the ledgers and the cells disagree")
+ right: None
+
+---- week_invariants::tangled::tangled_weeks_found_before_are_as_they_were stdout ----
+
+thread 'week_invariants::tangled::tangled_weeks_found_before_are_as_they_were' (124587360) panicked at engine/src/week_invariants/tangled.rs:206:5:
+assertion `left == right` failed
+  left: ["54449b63b926bad6", "beb4a4144b8fc25c", "f1a19b9095e7a0b9", "a45ebfca98a454c4", "d2f55cbdeff4dac0", "4cd9b8e89b6a51ad"]
+ right: ["", "", "", "", "", ""]
+
+---- week_invariants::tangled::tangled_weeks_keep_the_rules stdout ----
+12000 checked, 11983 broken
+
+thread 'week_invariants::tangled::tangled_weeks_keep_the_rules' (124587361) panicked at engine/src/week_invariants.rs:249:5:
+11983 broken
+seed 2: step 4-6: the ledgers and the cells disagree
+seed 4: step 4-6: the ledgers and the cells disagree
+seed 6: step 4-6: the ledgers and the cells disagree
+seed 8: step 4-6: the ledgers and the cells disagree
+seed 10: step 4-6: the ledgers and the cells disagree
+
+---- week_invariants::weeks_found_before_are_as_they_were stdout ----
+
+thread 'week_invariants::weeks_found_before_are_as_they_were' (124591560) panicked at engine/src/week_invariants.rs:288:5:
+assertion `left == right` failed
+  left: [(108251, "f8cc4f94d8db5b9c"), (113426, "70cf0ed121899d23"), (4945, "fc3916fbcc7e71e0"), (4142, "b4c0549ec6de5c29"), (2657, "98ea43a82711682e"), (23402, "b99858770239372e")]
+ right: [(108251, ""), (113426, ""), (4945, ""), (4142, ""), (2657, ""), (23402, "")]
+
+
+failures:
+    week_invariants::floors::floor_weeks_keep_the_rules
+    week_invariants::random_weeks_keep_the_rules
+    week_invariants::running_out_of_work_anywhere_keeps_the_rules
+    week_invariants::tangled::tangled_weeks_found_before_are_as_they_were
+    week_invariants::tangled::tangled_weeks_keep_the_rules
+    week_invariants::weeks_found_before_are_as_they_were
+
+test result: FAILED. 5 passed; 6 failed; 0 ignored; 0 measured; 218 filtered out; finished in 22.89s
+
+error: test failed, to rerun pass `-p engine --lib`
