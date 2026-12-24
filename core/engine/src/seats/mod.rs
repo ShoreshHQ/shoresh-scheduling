@@ -18,6 +18,11 @@
 //!
 //! What a director is told about a run is worked out by the seats screen, never here.
 
+#[cfg(test)]
+mod differential;
+#[cfg(test)]
+mod reference;
+
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
