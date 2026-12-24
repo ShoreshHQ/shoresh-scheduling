@@ -3,25 +3,17 @@
  * core's own reply, byte for byte.
  */
 import engine from "../../core/target/wasm32-unknown-unknown/release/engine.wasm";
-import { Core, startEngine, type Reply } from "./core.ts";
+import { Core, startEngine } from "./core.ts";
 import { refusal } from "./replies.ts";
+import { statusOf } from "./status.ts";
 
 /** The biggest request taken: the large synthetic camp's is 17 KB (bench/camps/). */
 const MOST_BYTES = 1024 * 1024;
 
-const core = new Core(() => startEngine(engine));
-
-/** The status a web door gives each kind of reply (core-shape.md, section 2). */
-function statusOf(kind: Reply["kind"]): number {
-  switch (kind) {
-    case "answer":
-      return 200;
-    case "refused":
-      return 400;
-    case "changedSince":
-      return 409;
-  }
-}
+const core = new Core(() => {
+  console.log("The core started.");
+  return startEngine(engine);
+});
 
 /** The request's bytes, or null once they pass the limit (whatever its headers claimed). */
 async function bytesOf(request: Request): Promise<Uint8Array | null> {

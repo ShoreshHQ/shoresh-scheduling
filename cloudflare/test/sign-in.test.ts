@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import {
   base64url,
   newPair,
@@ -213,6 +214,17 @@ describe("the sign-in", () => {
       send(server, "/me", { ...headers, ...later(seconds) });
     assert.equal((await at(590)).status, 200);
     assert.equal((await at(601)).status, 403);
+  });
+
+  it("why goes to the log, with no email and no token", async () => {
+    const value = signedInAs({ aud: ["b2".repeat(32)] });
+    await send(server, "/me", token(value));
+    await send(server, "/me", token(server.access.signIn("x@camp.example")));
+    // The log can trail the last answer.
+    await wait(500);
+    const lines = server.log();
+    assert.match(lines, /Refused: for another app/);
+    assert.doesNotMatch(lines, /@camp\.example|eyJ/);
   });
 
   it("one made by a clock a few seconds ahead is let in", async () => {

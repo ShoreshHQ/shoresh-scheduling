@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
@@ -44,4 +45,14 @@ describe("the shared rulebook's week cases, through the Worker", () => {
       }
     });
   }
+
+  // A core that breaks is asked again on a fresh one, so the weeks above come out right either
+  // way; the Worker's log tells. Last, so it covers them all.
+  it("one core answered every case, with no second try", async () => {
+    // The log can trail the last answer.
+    await wait(1000);
+    const lines = server.log();
+    assert.equal(lines.split("The core started.").length - 1, 1);
+    assert.doesNotMatch(lines, /The core failed/);
+  });
 });
