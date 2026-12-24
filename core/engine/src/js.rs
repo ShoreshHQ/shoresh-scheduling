@@ -50,9 +50,12 @@ pub fn text(value: Option<&Value>) -> String {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Array(items)) => items
             .iter()
-            .map(|v| match v {
-                Value::Null => String::new(),
-                other => text(Some(other)),
+            .map(|v| {
+                if v.is_null() {
+                    String::new()
+                } else {
+                    text(Some(v))
+                }
             })
             .collect::<Vec<_>>()
             .join(","),
@@ -181,7 +184,7 @@ pub fn to_number(value: &Value) -> f64 {
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Null => 0.0,
         Value::String(s) => string_to_number(s),
-        _ => f64::NAN,
+        Value::Array(_) | Value::Object(_) => f64::NAN,
     }
 }
 
@@ -199,11 +202,9 @@ pub trait MapKey {
 
 impl MapKey for Value {
     fn lookup(&self) -> String {
-        match self {
-            // The common case, kept cheap: an id is text.
-            Value::String(s) => format!("\"{s}"),
-            other => crate::canonical::canonical(other),
-        }
+        // The common case, kept cheap: an id is text.
+        self.as_str()
+            .map_or_else(|| crate::canonical::canonical(self), |s| format!("\"{s}"))
     }
 }
 

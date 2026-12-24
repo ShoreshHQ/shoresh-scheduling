@@ -82,7 +82,7 @@ fn wide_pool(d: &mut Dice, odd: Odd, letter: &str, n: usize) -> Vec<Value> {
             json!("undefined"),
             json!(""),
         ],
-        _ => return pool(odd, letter, n),
+        Odd::Plain | Odd::Twice | Odd::Words => return pool(odd, letter, n),
     };
     let mut ids = pool(Odd::Plain, letter, n);
     // The first plain id stays, for the odd ones to read like.

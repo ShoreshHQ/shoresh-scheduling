@@ -1,7 +1,7 @@
 //! The old seat rules, word for word (`seat_rules.rs` and `seat_reads.rs` before the typed step),
 //! kept under `#[cfg(test)]` as the reference the differential compares against (convention point
 //! 5). The only edit: `reads` takes its helpers from `rules`, its old home.
-#![allow(clippy::all, clippy::pedantic, dead_code)]
+#![allow(clippy::all, clippy::pedantic, clippy::iter_over_hash_type, dead_code)]
 
 pub mod rules {
     // The pure elective seat rules that live in Apex today (electives slice E7; repo ADR 0018

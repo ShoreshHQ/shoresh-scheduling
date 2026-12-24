@@ -100,7 +100,7 @@ fn walk<'v>(v: &'v Value, out: &mut Vec<(&'v str, &'v Value)>) {
             }
         }
         Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
 

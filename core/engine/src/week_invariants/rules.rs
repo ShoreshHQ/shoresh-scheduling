@@ -13,7 +13,7 @@ use crate::read::{Model, read_setup};
 use crate::steps;
 use crate::week_floor::{Reason, Used, floor};
 use crate::week_options::allowed;
-use crate::week_rules::{rule, why};
+use crate::week_rules::{OpenWhy, rule};
 use crate::week_run::{self, Built, Run, Through};
 use crate::week_state::WeekState;
 
@@ -168,11 +168,13 @@ fn same_watched(model: &Model, work: u64) -> Broken {
 fn nothing_fits_an_open_cell(built: &Built) -> Broken {
     let mut st: WeekState = built.state.clone();
     for c in &built.state.search.open_cells {
-        if matches!(
-            c.why,
-            why::TRADE | why::MIN_COST | why::SEARCHED | why::BUDGET
-        ) {
-            continue;
+        match c.why {
+            OpenWhy::Trade | OpenWhy::MinCost | OpenWhy::Searched | OpenWhy::Budget => continue,
+            OpenWhy::Overlap
+            | OpenWhy::Length
+            | OpenWhy::OffTime
+            | OpenWhy::Full
+            | OpenWhy::NoneFor => {}
         }
         let cut = st.board.cut(c.cell);
         for a in st.board.eligible(cut.group).to_vec() {
@@ -181,7 +183,7 @@ fn nothing_fits_an_open_cell(built: &Built) -> Broken {
                 let cell = st.board.cell_text(c.cell);
                 format!(
                     "{cell} is Open ({}), and {} fits it",
-                    c.why,
+                    c.why.code(),
                     st.board.act_text(a)
                 )
             })?;

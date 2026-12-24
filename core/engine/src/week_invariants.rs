@@ -69,7 +69,7 @@ fn more_of(st: &WeekState) -> Value {
                        st.repairs.lift_budget],
         "searchWork": [st.search.work_left, st.search.looks_left],
         "dayWhy": st.search.day_why.ids().zip(st.search.day_why.rows())
-            .filter_map(|(d, w)| Some((b.day_number(d), w.as_ref()?.code())))
+            .filter_map(|(d, w)| Some((b.day_number(d), format!("{:?}", w.as_ref()?))))
             .collect::<BTreeMap<_, _>>(),
     })
 }
@@ -129,7 +129,8 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
         match steps::state(st, Through::Fixed)["keptCells"].as_array() {
             Some(kept) if st.rule_checks == 0 => {
                 for k in kept {
-                    note(format!("kept {}", &text(k.get(1))[..1]));
+                    let item = text(k.get(1));
+                    note(format!("kept {}", item.split(':').next().unwrap()));
                 }
             }
             _ => {}

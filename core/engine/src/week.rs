@@ -18,15 +18,15 @@ use crate::words::{blank_setup_note, floor_note};
 /// GEN-1.3, GEN-1.4, GEN-1.11: why a setup can't be built, in camp words (`engine.js` stopWords).
 fn stop_words(says: Stop, t: &Terms) -> String {
     match says {
-        "noneRunning" => format!("No {} run this {}.", t.p_in("Activity"), t.s_in("Week")),
-        "noneSetUp" => format!("No {} are set up yet.", t.p_in("Activity")),
-        "everyDaySpecial" => format!(
+        Stop::NoneRunning => format!("No {} run this {}.", t.p_in("Activity"), t.s_in("Week")),
+        Stop::NoneSetUp => format!("No {} are set up yet.", t.p_in("Activity")),
+        Stop::EveryDaySpecial => format!(
             "Every day this {} is {}, so there is nothing to generate.",
             t.s_in("Week"),
             article(&t.s_in("SpecialDay"))
         ),
-        "noDays" => format!("This {} has no days to build.", t.s_in("Week")),
-        _ => "That option can't be built.".into(),
+        Stop::NoDays => format!("This {} has no days to build.", t.s_in("Week")),
+        Stop::BadOption => "That option can't be built.".into(),
     }
 }
 
@@ -57,9 +57,10 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
 
     // GEN-8.23: what the floor found, its reason said in camp words.
     let reason = found.reason.map(|reason| {
-        let name = match &found.name {
-            Value::Null => String::new(),
-            name => text(Some(name)),
+        let name = if found.name.is_null() {
+            String::new()
+        } else {
+            text(Some(&found.name))
         };
         let [built, imported] = [Some(found.built), found.imported].map(|n| n.map(Value::from));
         floor_note(reason.code(), &name, built.as_ref(), imported.as_ref(), t)
@@ -97,7 +98,7 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
                 "reason".into(),
                 Value::from(open_reason(&model, t, c.why, named, activity)),
             );
-            cell.insert("why".into(), Value::from(c.why));
+            cell.insert("why".into(), Value::from(c.why.code()));
             if let Some(cost) = &c.cost {
                 cell.insert("shortGroupId".into(), cost.group_id.clone());
                 // A missing activity is left out, as JSON leaves out `undefined`.

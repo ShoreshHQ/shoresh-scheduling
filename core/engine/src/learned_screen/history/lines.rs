@@ -48,8 +48,18 @@ fn held_by(row: &Answer, group: Group) -> String {
     match group {
         Group::Deleted => format!("Deleted by {}", row.who.words()),
         Group::Guessed => "Guessed in an import".into(),
-        _ if row.who.by_you => "Answered as before".into(),
-        _ => format!("Answered as before \u{b7} {}", row.who.words()),
+        Group::Classify
+        | Group::Split
+        | Group::Value
+        | Group::Other
+        | Group::PrefColumns
+        | Group::PrefLabel => {
+            if row.who.by_you {
+                "Answered as before".into()
+            } else {
+                format!("Answered as before \u{b7} {}", row.who.words())
+            }
+        }
     }
 }
 

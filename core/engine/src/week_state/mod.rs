@@ -202,6 +202,14 @@ impl WeekState {
         self.count_on(g, d, a) > 0
     }
 
+    /// Adds a cell to the ones to fill, after step 2: only step 2's own cells are listed by group
+    /// and by period.
+    pub(crate) fn add_to_fill(&mut self, slot: Slot) {
+        self.open_slots.push(slot);
+        self.to_fill.insert(slot.cell);
+        self.empty_cells += 1;
+    }
+
     /// Counts one more session of an activity for a group, that week and that day.
     pub(crate) fn count_session(&mut self, a: Act, g: Group, d: Day) {
         self.usage_count.add_one(self.board.group_act(g, a));

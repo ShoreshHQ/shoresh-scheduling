@@ -145,7 +145,7 @@ fn ms_of(value: &Value) -> Option<f64> {
         Value::String(s) => parse_ms(s).map(|ms| ms as f64),
         Value::Number(n) => n.as_f64().filter(|x| x.abs() <= 8.64e15).map(f64::trunc),
         Value::Bool(true) => Some(1.0),
-        _ => None,
+        Value::Null | Value::Bool(false) | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
