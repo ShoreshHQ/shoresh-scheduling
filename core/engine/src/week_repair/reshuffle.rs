@@ -1,8 +1,6 @@
 //! Repair 1 (GEN-8.1): an empty cell is filled directly, or by lifting one placement in its way
 //! and refilling the cell that left.
 
-use serde_json::Value;
-
 use super::{Cells, fits};
 use crate::progress::Now;
 use crate::week_state::{Cell, IdSet, Slot, WeekState};
@@ -24,7 +22,7 @@ pub(super) fn repair(st: &mut WeekState, cells: &Cells) {
             if st.out_of_run_work() {
                 return;
             }
-            st.tell(|b| Now::at_cell(b, "fill", 8, u, Value::Null, Value::Null));
+            st.tell(Now::at_cell("fill", 8, u));
             st.pause();
             st.repairs.lift_budget = LIFTS_PER_CELL;
             filled |= fill(st, cells, u, DEPTH, &mut IdSet::default());

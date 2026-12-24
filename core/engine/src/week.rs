@@ -6,11 +6,11 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::checks::ShownDay;
-use crate::js::{num, text};
+use crate::js::{compare_values, num, text};
 use crate::read::{Model, Stop, read_setup, split_replaced};
-use crate::steps::{RUN_WORK, Run, floor};
+use crate::steps::{RUN_WORK, Run};
 use crate::terms::{Terms, article};
+use crate::week_floor::floor;
 use crate::week_state::Day;
 use crate::why::{flag_cells, open_reason};
 use crate::words::{blank_setup_note, floor_note};
@@ -45,51 +45,36 @@ pub fn generate(camp: &Value) -> Value {
 
 /// [`generate`] with the most work the run may do (GEN-8.8; `generateWeekSteps`' runWork).
 pub fn generate_within(camp: &Value, run_work: u64) -> Value {
-    let t = Terms::new(camp.get("campWords"));
     let model = match read_setup(camp) {
         Ok(model) => model,
-        Err(says) => return json!({ "ok": false, "error": stop_words(says, &t) }),
+        Err(says) => {
+            return json!({ "ok": false, "error": stop_words(says, &Terms::new(camp.get("campWords"))) });
+        }
     };
     let mut run = Run::new(camp, run_work);
     let (found, chosen) = floor(&mut run, &model);
-    let rule_checks = run.rule_checks;
-    let t = run.terms();
+    let t = &run.terms;
 
     // GEN-8.23: what the floor found, its reason said in camp words.
-    let name = found.get("importedName").cloned().unwrap_or(Value::Null);
-    let reason = match found.get("reason").and_then(Value::as_str) {
-        Some(kind) => Value::from(floor_note(
-            kind,
-            &if crate::js::truthy(Some(&name)) {
-                text(Some(&name))
-            } else {
-                String::new()
-            },
-            found.get("built"),
-            found.get("imported"),
-            t,
-        )),
-        None => Value::Null,
-    };
-    let mut floor_out = found.as_object().cloned().unwrap_or_default();
-    floor_out.insert("reason".into(), reason);
+    let reason = found.reason.map(|reason| {
+        let name = match &found.name {
+            Value::Null => String::new(),
+            name => text(Some(name)),
+        };
+        let [built, imported] = [Some(found.built), found.imported].map(|n| n.map(Value::from));
+        floor_note(reason.code(), &name, built.as_ref(), imported.as_ref(), t)
+    });
 
-    let days: Vec<ShownDay> = chosen.built.iter().map(ShownDay::read).collect();
     let checked = &chosen.checked;
     let rest = &checked.rest;
     let get = |k: &str| rest.get(k).cloned().unwrap_or(Value::Null);
 
     // The days with the replaced ones put back as they were, in date order (withReplaced).
     let (_, replaced) = split_replaced(camp);
-    let mut all: Vec<Value> = chosen.built.clone();
+    let mut all: Vec<Value> = chosen.days;
     if !replaced.is_empty() {
         all.extend(replaced.into_iter().cloned());
-        // A stable sort by date, by UTF-16 code unit (compareText).
-        all.sort_by(|a, b| {
-            text(a.get("dateValue"))
-                .encode_utf16()
-                .cmp(text(b.get("dateValue")).encode_utf16())
-        });
+        all.sort_by(|a, b| compare_values(a.get("dateValue"), b.get("dateValue")));
     }
 
     let st = &chosen.state;
@@ -162,7 +147,7 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
         .collect();
 
     let mut out = Map::new();
-    out.insert("floor".into(), Value::Object(floor_out));
+    out.insert("floor".into(), found.json(reason));
     out.insert(
         "minimums".into(),
         model
@@ -173,7 +158,10 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
     );
     out.insert("ok".into(), Value::Bool(true));
     out.insert("days".into(), Value::Array(all));
-    out.insert("flags".into(), Value::Array(flag_cells(&days, checked)));
+    out.insert(
+        "flags".into(),
+        Value::Array(flag_cells(&chosen.shown, checked)),
+    );
     for k in ["stillNeeded", "spread", "stillNeededBy", "spreadBy"] {
         out.insert(k.into(), get(k));
     }
@@ -191,7 +179,7 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
         }
     }
     out.insert("cells".into(), get("cells"));
-    out.insert("ruleChecks".into(), Value::from(rule_checks));
+    out.insert("ruleChecks".into(), Value::from(run.rule_checks));
     out.insert("openCells".into(), Value::Array(open_cells));
     out.insert("moved".into(), Value::Array(moved));
     Value::Object(out)

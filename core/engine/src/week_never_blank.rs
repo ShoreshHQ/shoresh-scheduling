@@ -9,8 +9,6 @@
 
 use std::rc::Rc;
 
-use serde_json::Value;
-
 use crate::progress::Now;
 use crate::week_options::{allowed, busy_at, tie_of};
 use crate::week_rules::priority_rank;
@@ -31,7 +29,7 @@ fn never_blank(st: &mut WeekState, slots: &[Slot]) {
         if st.assigned.has(u.cell) {
             continue;
         }
-        st.tell(|b| Now::at_cell(b, "blank", 7, u, Value::Null, Value::Null));
+        st.tell(Now::at_cell("blank", 7, u));
         st.pause();
         if let Some(a) = least_bad(st, u) {
             st.place(a, u.group, u.period);

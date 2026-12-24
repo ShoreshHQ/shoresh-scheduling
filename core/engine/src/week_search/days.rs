@@ -3,13 +3,11 @@
 
 use std::rc::Rc;
 
-use serde_json::Value;
-
 use super::open::plainly_open;
 use super::proofs::day_holds_most;
 use super::solver::{Ask, Change, Found, Goal, Order, solve};
 use super::{DayWhy, free_on, groups_on, out_of_work, start_search};
-use crate::progress::Now;
+use crate::progress::{Named, Now};
 use crate::week_across::move_across_days;
 use crate::week_options::short_counts;
 use crate::week_state::{Act, Board, Cell, Day, Slot, WeekState};
@@ -122,7 +120,7 @@ fn fill_near(st: &mut WeekState, d: Day, open: &[Slot]) -> bool {
         if out_of_work(st) {
             return false;
         }
-        st.tell(|b| Now::at_cell(b, "search", 8, u, Value::Null, Value::Null));
+        st.tell(Now::at_cell("search", 8, u));
         st.pause();
         let region = region_around(st, u);
         let found = search(st, d, &region, Goal::Fill, Order::FewestFirst, REGION_WORK);
@@ -184,7 +182,10 @@ fn search(
 }
 
 fn say_day(st: &mut WeekState, code: &'static str, d: Day) {
-    st.tell(|b| Now::in_day(code, b.day_number(d), Value::Null, Value::Null));
+    st.tell(Now {
+        day: Some(d),
+        ..Now::of(code, 8)
+    });
 }
 
 /// GEN-8.18: a day the search can rearrange to fill as many cells while leaving fewer groups
@@ -246,19 +247,18 @@ fn record(st: &mut WeekState, d: Day, moves: &[Change], why: &'static str) {
     let Some(&(k, from, to)) = told else {
         return;
     };
-    st.tell(|b| {
-        let cut = b.cut(k);
-        let (code, activity, to_activity) = match from {
-            None => ("place", b.text_of(to), Value::Null),
-            Some(_) => ("move", b.text_of(from), b.text_of(to)),
-        };
-        let group = Value::from(b.group_text(cut.group));
-        let block = Value::from(b.block(cut.period));
-        Now {
-            activity,
-            to_activity,
-            ..Now::in_day(code, b.day_number(d), group, block)
-        }
+    let (code, activity, to_activity) = match from {
+        None => ("place", to, None),
+        Some(_) => ("move", from, to),
+    };
+    let cut = st.board.cut(k);
+    st.tell(Now {
+        day: Some(d),
+        group: Some(Named::Text(cut.group)),
+        block: Some(cut.period),
+        activity,
+        to_activity,
+        ..Now::of(code, 8)
     });
     st.pause();
 }

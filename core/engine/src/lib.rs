@@ -13,8 +13,8 @@
 //! ([`week_search`]) with the moves between days ([`week_across`]), with their step-case answers
 //! ([`steps`]); and protocol step 9, writing the why on a finished week ([`checks`], [`words`],
 //! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
-//! the later builds it and the minimum repair make, weighed on the week's checks; and a whole
-//! Generate end to end ([`week`]). Beside the engine, the rules areas: ported from Apex, the
+//! the later builds it and the minimum repair make, weighed on the week's checks, each build written
+//! out as a week ([`week_written`]); and a whole Generate end to end ([`week`]). Beside the engine, the rules areas: ported from Apex, the
 //! camp's words ([`camp_words`]), the lock gate ([`lock_gate`]), learned answers' rules
 //! ([`learned`], with [`sha256`]) and the pure elective seat rules ([`seat_rules`], [`seat_saves`]); and the
 //! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
@@ -73,6 +73,7 @@ pub mod week_repair;
 pub mod week_rules;
 pub mod week_search;
 pub mod week_state;
+pub mod week_written;
 pub mod why;
 pub mod words;
 

@@ -120,4 +120,28 @@ mod tests {
             assert_eq!(there.count(), 2);
         }
     }
+    /// GEN-4.2, 4.3: two activities sharing an id fill a day as one: Bunk 1's three-block hike and
+    /// Bunk 2's two-block one, all it has room for, go on different days.
+    #[test]
+    fn gen_4_2_a_shared_id_loads_a_day_as_one() {
+        let hike = |length: u32| {
+            json!({ "id": "hike", "name": "Hike", "length": length, "timesPerWeekMin": 1,
+                    "noGroupLimit": true })
+        };
+        let mut c = camp(&["g1", "g2"], 2, 3, &json!([hike(3), hike(2)]));
+        for d in 0..2 {
+            c["days"][d]["items"] = json!([{ "kind": "S", "id": "s", "name": "Show" }]);
+            c["days"][d]["rows"] = json!([",,", "1,,"]);
+        }
+        for option in 1..=12 {
+            c["option"] = json!(option);
+            let mut st = ready(&c);
+            place(&mut st, Round::Low);
+            let day = |g: &str| {
+                let hiking = |&d: &usize| st.held(g, d, "b1") == Some("hike");
+                (0..2).find(hiking).unwrap()
+            };
+            assert_ne!(day("g1"), day("g2"));
+        }
+    }
 }

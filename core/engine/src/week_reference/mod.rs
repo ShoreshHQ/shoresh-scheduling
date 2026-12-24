@@ -5,6 +5,7 @@
 #![allow(dead_code, clippy::all, clippy::pedantic)]
 
 pub mod progress;
+pub mod sameness;
 pub mod steps;
 pub mod week;
 pub mod week_across;

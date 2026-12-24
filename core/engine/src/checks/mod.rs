@@ -46,6 +46,15 @@ pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
 pub use model::{CheckModel, not_for};
 pub use placements::{Counted, Kind, Placement, counted_cells};
 
+/// A group short of an activity's weekly minimum (GEN-9.4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Needed {
+    /// The group's id, as its first day has it.
+    pub group: Value,
+    /// How many sessions it is short.
+    pub missing: f64,
+}
+
 /// A week checked (`checks.js` checkWeek): what the rulebook's step 9 cases compare.
 pub struct Checked {
     /// The placements.
@@ -56,6 +65,10 @@ pub struct Checked {
     pub flags: Vec<(String, String)>,
     /// Only the reasons about the placement as a whole, by key.
     pub whole_flags: Vec<(String, String)>,
+    /// Cells filled (`rest`'s `cells.filled`).
+    pub filled: usize,
+    /// Each line still needed (`rest`'s `stillNeededBy`), in order.
+    pub needed: Vec<Needed>,
     /// The rest of the answer, as JSON (overlapping, leading, walks, still needed, spread,
     /// cells, hasCoverageTargets, hasSpreadTargets, activityIds, lowered).
     pub rest: Map<String, Value>,
@@ -134,18 +147,27 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
     }
     let mut in_cells: Vec<Mark<'_>> = marks.into_iter().filter(|m| m.b.is_some()).collect();
     in_cells.extend(sharing::crowded_by_electives(&cx));
+    let still = still::still_to_place(&cx);
+    let cells = still::filled(&cx);
+    let needed = still.needed_by.iter().map(|s| Needed {
+        group: s.group.clone(),
+        missing: s.missing,
+    });
+    let needed: Vec<Needed> = needed.collect();
     let rest = output::Rest {
         overlapping: lines::cell_lines(&cx, &in_cells),
         leading: lines::leading(&cx),
         walks: lines::walks(&cx),
-        still: still::still_to_place(&cx),
-        cells: still::filled(&cx),
+        still,
+        cells,
     };
     Checked {
         placements: placed.iter().map(|x| x.p.clone()).collect(),
         bends: bends.list,
         flags: reasons.joined(),
         whole_flags: whole.joined(),
+        filled: cells.0,
+        needed,
         rest: output::write(rest, m),
     }
 }
