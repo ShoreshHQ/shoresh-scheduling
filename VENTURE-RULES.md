@@ -74,6 +74,10 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - Helpers of one session share its scratchpad, so each makes a folder of its own first (`mktemp -d`
   inside it) and keeps every file there. Mistakes are planted only in a clean copy, never in
   working files (2026-12-24: helpers mixed up or lost work three times). Every brief says so.
+- **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
+  failure from coming back, in the same PR: a check where one can catch it, otherwise one line in the
+  right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
+  (Greg, 2026-12-24).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
   check has reported and passed (2026-11-06, #300).
 - A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,
@@ -89,7 +93,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - When filtering Jest output, keep the `Test Suites:` line: a suite that fails to load shows no
   failing test. A test counts as cover only if it goes through the tool itself, and a failure is
   "load" only if the same test passes in CI. A long background job gets its own time limit and
-  stops the processes it started.
+  stops the processes it started. A test that starts a program (a browser, a server) has a
+  time limit, and stops the program before deleting its files, whether the test passes or fails
+  (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30 minutes).
 
 ## Product principles (carry into every Shoresh product)
 
