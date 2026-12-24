@@ -1,16 +1,19 @@
 /**
- * The Worker as it runs on a developer's computer: src/worker.ts, plus a door straight to a camp's
- * tables (`/local/...`), which puts the made-up camp in and lets the tests break things. Never
- * uploaded: wrangler.jsonc names src/worker.ts, which has none of this in it.
+ * The Worker as it runs on a developer's computer: the same Shoresh as src/worker.ts, with the
+ * made-up Access in local/access.ts and, for the sign-in tests, a made-up list of people. It has a
+ * door straight to a camp's tables too (`/local/...`), which puts the made-up camp in and lets the
+ * tests break things. Never uploaded: wrangler.jsonc names src/worker.ts, which has none of this in it.
  *
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
 import type { Change, WhatToRead } from "../../screens/records/records.ts";
 import { CampWeeks } from "../src/camp-week.ts";
-import { Camp } from "../src/camp.ts";
+import { Camp, theCamp } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
 import { migrate } from "../src/migrations.ts";
-import worker, { type Env } from "../src/worker.ts";
+import { listFrom, type Listed } from "../src/people.ts";
+import { answering } from "../src/requests.ts";
+import type { Env } from "../src/settings.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
@@ -53,7 +56,7 @@ class LocalCamp extends Camp {
       action === "read"
         ? weeks.read(asked as WhatToRead)
         : weeks.save(asked as Change, {
-            email: "scheduler@example.com",
+            email: "scheduler@camp.example",
             role: "scheduler"
           });
     return JSON.stringify({
@@ -81,7 +84,31 @@ class LocalCamp extends Camp {
 
 interface LocalEnv extends Env {
   readonly CAMP: DurableObjectNamespace<LocalCamp>;
+  /** Where the stand-in for Access publishes its keys. */
+  readonly LOCAL_KEYS: string;
+  /** Made-up people, as JSON, in place of the list the camp keeps (local/server.ts). */
+  readonly LOCAL_PEOPLE?: string;
+  /** `npm run dev` only: the token given to a request without one. */
+  readonly LOCAL_SIGN_IN?: string;
 }
+
+const worker = answering<LocalEnv>({
+  people: (env) => {
+    const madeUp = env.LOCAL_PEOPLE;
+    return madeUp === undefined
+      ? listFrom(theCamp(env))
+      : { all: () => Promise.resolve(JSON.parse(madeUp) as Listed[]) };
+  },
+  ask: (env) => (url, init) => {
+    const { origin, pathname } = new URL(url);
+    return origin === env.ACCESS_TEAM_DOMAIN
+      ? fetch(env.LOCAL_KEYS + pathname, init)
+      : Promise.reject(new Error("asked someone else for the keys"));
+  },
+  // A test can say it is later than it is, to see keys and sign-ins grow old.
+  now: (request) =>
+    Date.now() + Number(request.headers.get("x-local-seconds-later")) * 1000
+});
 
 async function local(
   action: string,
@@ -123,9 +150,16 @@ export default {
         return new Response(String(error), { status: 500 });
       }
     }
-    return worker.fetch(request, {
+    const signedIn = new Request(request);
+    if (
+      env.LOCAL_SIGN_IN !== undefined &&
+      !request.headers.has("cf-access-jwt-assertion")
+    ) {
+      signedIn.headers.set("cf-access-jwt-assertion", env.LOCAL_SIGN_IN);
+    }
+    return worker.fetch(signedIn, {
       ...env,
-      CAMP: { getByName: () => camp } as unknown as Env["CAMP"]
+      CAMP: { getByName: () => camp } as unknown as LocalEnv["CAMP"]
     });
   }
 } satisfies ExportedHandler<LocalEnv>;

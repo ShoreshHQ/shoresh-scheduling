@@ -10,7 +10,7 @@ import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
 import { logFailure } from "./log.ts";
 import { migrate } from "./migrations.ts";
-import type { Who } from "./who.ts";
+import type { Listed, Person } from "./people.ts";
 
 const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
@@ -42,10 +42,35 @@ export class Camp extends DurableObject {
     return this.#reply(request, whatToRead, (what) => this.#weeks.read(what));
   }
 
-  save(request: string, who: Who): string {
+  save(request: string, person: Person): string {
     return this.#reply(request, change, (asked) =>
-      this.#weeks.save(asked, who)
+      this.#weeks.save(asked, person)
     );
+  }
+
+  /** Everyone on the camp's list; null when it can't be read. */
+  people(): Listed[] | null {
+    if (this.#state() !== "ready") {
+      return null;
+    }
+    try {
+      return this.#storage.sql
+        .exec<{ email: string; role: string }>(
+          `SELECT "email", "role" FROM "person" ORDER BY "email"`
+        )
+        .toArray();
+    } catch (error) {
+      logFailure("The camp's list of people could not be read", error);
+      return null;
+    }
+  }
+
+  /** Whether its tables can be used, after another try at a step that failed. */
+  #state(): "ready" | "newer" | "broken" {
+    if (this.#tables === "broken") {
+      this.#tables = this.#broughtUpToDate();
+    }
+    return this.#tables;
   }
 
   #reply<T>(
@@ -53,12 +78,10 @@ export class Camp extends DurableObject {
     shape: Shape<T>,
     work: (asked: T) => Answer<object>
   ): string {
-    if (this.#tables === "broken") {
-      this.#tables = this.#broughtUpToDate();
-    }
-    if (this.#tables !== "ready") {
+    const tables = this.#state();
+    if (tables !== "ready") {
       return JSON.stringify(
-        this.#tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED
+        tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED
       );
     }
     let json: unknown;
@@ -76,4 +99,11 @@ export class Camp extends DurableObject {
       return JSON.stringify(UNEXPLAINED);
     }
   }
+}
+
+/** The camp's one object, always by this name. */
+export function theCamp(env: {
+  readonly CAMP: DurableObjectNamespace<Camp>;
+}): DurableObjectStub<Camp> {
+  return env.CAMP.getByName("camp");
 }

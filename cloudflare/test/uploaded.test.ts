@@ -1,0 +1,226 @@
+/**
+ * The Worker that would be uploaded is the real one: src/worker.ts, with none of local/ in it. It
+ * is built here as wrangler builds it (esbuild) and run in workerd (miniflare), both of them
+ * wrangler's own, since wrangler itself is stopped from building it (local/only-local.ts). What it
+ * asks the internet comes to this test instead, and goes no further.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { build, type BuildResult } from "esbuild";
+import { Miniflare, Response as Answer } from "miniflare";
+import ts from "typescript";
+import { published, startAccess } from "../local/access.ts";
+import { fromOwnPage } from "../src/own-page.ts";
+
+const FOLDER = path.resolve(import.meta.dirname, "..");
+/** Where the built files would be, if they were written. */
+const OUT = path.join(FOLDER, "never-written");
+const OWNER = "owner@camp.example";
+const SITE = "https://week.camp.example";
+
+const { config } = ts.parseConfigFileTextToJson(
+  "wrangler.jsonc",
+  readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8")
+) as {
+  config: {
+    main: string;
+    compatibility_date: string;
+    exports: { Camp: { type: "durable-object"; storage: "sqlite" } };
+  };
+};
+
+/** What wrangler.jsonc names, built. The core comes out as a file beside it, as it is. */
+function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
+  return build({
+    absWorkingDir: FOLDER,
+    entryPoints: { worker: config.main },
+    bundle: true,
+    external: ["cloudflare:workers"],
+    format: "esm",
+    loader: { ".wasm": "copy" },
+    metafile: true,
+    outdir: OUT,
+    write: false
+  });
+}
+
+describe("the Worker that would be uploaded", () => {
+  let worker: Miniflare;
+  let bundle: Awaited<ReturnType<typeof built>>;
+  const asked: string[] = [];
+  let access: Awaited<ReturnType<typeof startAccess>>;
+
+  before(async () => {
+    access = await startAccess();
+    bundle = await built();
+    const vars = {
+      RUNS_ON: "this computer",
+      BASE_PATH: "/",
+      ACCESS_TEAM_DOMAIN: access.team,
+      ACCESS_AUD: access.audience,
+      OWNER_EMAIL: OWNER
+    };
+    worker = new Miniflare({
+      // Nothing is asked of Cloudflare or told to it.
+      cf: false,
+      telemetry: { enabled: false },
+      workers: [
+        {
+          config: {
+            name: "uploaded",
+            compatibilityDate: config.compatibility_date,
+            manifest: {
+              mainModule: "worker.js",
+              modulesRoot: OUT,
+              modules: Object.fromEntries(
+                bundle.outputFiles.map((file) => [
+                  path.relative(OUT, file.path),
+                  {
+                    type: file.path.endsWith(".wasm") ? "wasm" : "esm",
+                    contents: new Uint8Array(file.contents)
+                  }
+                ])
+              )
+            },
+            exports: config.exports,
+            env: {
+              ...Object.fromEntries(
+                Object.entries(vars).map(([name, value]) => [
+                  name,
+                  { type: "text", value }
+                ])
+              ),
+              CAMP: {
+                type: "durable-object",
+                worker: "uploaded",
+                exportName: "Camp"
+              }
+            }
+          },
+          dev: {
+            outboundService: {
+              type: "fetcher",
+              handler: (request) => {
+                asked.push(request.url);
+                const keys = [published(access.pair)];
+                return new Answer(JSON.stringify({ keys }));
+              }
+            }
+          }
+        }
+      ]
+    });
+    await worker.ready;
+  });
+  after(async () => {
+    access.stop();
+    await worker.dispose();
+  });
+
+  const send = async (
+    address: string,
+    token: string,
+    headers: Record<string, string> = {},
+    body?: string
+  ): Promise<{ status: number; text: string }> => {
+    const response = await worker.dispatchFetch(`${SITE}${address}`, {
+      headers: { "cf-access-jwt-assertion": token, ...headers },
+      ...(body === undefined ? {} : { method: "POST", body })
+    });
+    return { status: response.status, text: await response.text() };
+  };
+
+  it("is src/worker.ts", () => {
+    assert.equal(config.main, "src/worker.ts");
+  });
+
+  it("has nothing in it but src/, what a screen asks, and the core", () => {
+    const inside = Object.keys(bundle.metafile.inputs);
+    assert.ok(inside.includes("src/requests.ts"));
+    assert.deepEqual(
+      inside.filter(
+        (file) => !/^(?:src|\.\.\/screens\/records)\/[\w-]+\.ts$/.test(file)
+      ),
+      ["../core/target/wasm32-unknown-unknown/release/engine.wasm"]
+    );
+  });
+
+  it("lets the owner in, as the only person on the list", async () => {
+    const me = await send("/me", access.signIn(OWNER));
+    assert.match(me.text, /"email":"owner@camp\.example","role":"admin"/);
+    assert.equal(me.status, 200);
+    const people = await send("/people", access.signIn(OWNER));
+    assert.deepEqual(JSON.parse(people.text), {
+      answer: [{ email: OWNER, role: "admin" }]
+    });
+  });
+
+  it("asks the camp's own records, once signed in", async () => {
+    const week = { what: "week", season: "s", program: "p", week: "w" };
+    const page = { origin: SITE, "content-type": "application/json" };
+    const read = (token: string): ReturnType<typeof send> =>
+      send("/records/read", token, page, JSON.stringify(week));
+    assert.match((await read(access.signIn(OWNER))).text, /"noSuchWeek"/);
+    const stranger = await read(access.signIn("stranger@camp.example"));
+    assert.match(stranger.text, /"notOnTheList"/);
+    const door = await send("/local/run", access.signIn(OWNER), page, "[]");
+    assert.equal(door.status, 404);
+  });
+
+  it("refuses everyone else, and a sign-in Access didn't make", async () => {
+    for (const email of ["admin@camp.example", "scheduler@camp.example"]) {
+      const got = await send("/me", access.signIn(email));
+      assert.match(got.text, /"says":"notOnTheList"/);
+      assert.equal(got.status, 403);
+    }
+    const stranger = await startAccess();
+    stranger.stop();
+    const got = await send("/me", stranger.signIn(OWNER));
+    assert.match(got.text, /"says":"signInNeeded"/);
+  });
+
+  it("goes by the real time, whatever the local tests' clock header says", async () => {
+    const clock = (seconds: number): Record<string, string> => ({
+      "x-local-seconds-later": String(seconds)
+    });
+    const old = await send("/me", access.signIn(OWNER, -60), clock(-3600));
+    assert.match(old.text, /"says":"signInNeeded"/);
+    const good = await send("/me", access.signIn(OWNER), clock(7200));
+    assert.equal(good.status, 200);
+  });
+
+  it("asks nobody but the camp's Access team, and only for its keys", () => {
+    assert.ok(asked.length > 0);
+    for (const url of asked) {
+      assert.equal(url, `${access.team}/cdn-cgi/access/certs`);
+    }
+  });
+
+  // Here as well as in sign-in.test.ts: wrangler's local server changes the Origin on its way in.
+  const origins: [string, string, boolean][] = [
+    ["its own page", SITE, true],
+    ["its own address without https", SITE.replace("https", "http"), false],
+    ["an address that starts with its own", `${SITE}.evil.example`, false],
+    ["its own address on another port", `${SITE}:8443`, false],
+    ["an address its own ends with", "https://camp.example", false],
+    ["a page that hides where it is", "null", false],
+    ["nowhere named", "", false]
+  ];
+  for (const [name, origin, own] of origins) {
+    it(`a change from ${name} is ${own ? "taken" : "refused"}`, async () => {
+      const headers = { origin, "content-type": "application/json" };
+      const got = await send("/week", access.signIn(OWNER), headers, "{}");
+      assert.match(got.text, own ? /requestHasNoCall/ : /fromAnotherSite/);
+      const request = new Request(`${SITE}/week`, { method: "POST", headers });
+      assert.equal(fromOwnPage(request), own);
+    });
+  }
+
+  it("http is told from https the other way round too", () => {
+    const headers = { origin: SITE, "content-type": "application/json" };
+    const url = `${SITE.replace("https", "http")}/week`;
+    assert.equal(fromOwnPage(new Request(url, { headers })), false);
+  });
+});

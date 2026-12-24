@@ -1,6 +1,7 @@
 /** One made-up camp in a Worker on this computer: its records as a browser reaches them, and its tables. */
 import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
 import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import type { LocalServer } from "./server.ts";
 import { statementsFor, type Statement, type Value } from "./tables.ts";
 
 export interface Ran {
@@ -30,9 +31,17 @@ export interface LocalCamp {
   readonly restart: () => Promise<void>;
 }
 
-export function localCamp(url: string, name: string): LocalCamp {
+/** Asked as the made-up owner, unless a request says otherwise. The server is read each time: a test may start it again. */
+export function localCamp(
+  server: Pick<LocalServer, "url" | "headers">,
+  name: string
+): LocalCamp {
+  const { url } = server;
   const send: Send = (address, init) => {
-    const headers = new Headers(init.headers);
+    const headers = new Headers({
+      ...server.headers,
+      ...Object.fromEntries(new Headers(init.headers))
+    });
     headers.set("x-local-camp", name);
     return fetch(address, { ...init, headers });
   };

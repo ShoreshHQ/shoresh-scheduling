@@ -96,7 +96,7 @@ describe("a save the camp's records never finished, told by the Worker", () => {
       const response = await answerRecords(
         "save",
         new Request(`https://camp.example${url}`, init),
-        { email: "scheduler@example.com", role: "scheduler" },
+        { email: "scheduler@camp.example", role: "scheduler" },
         { save, read: save }
       );
       statuses.push(response.status);

@@ -4,12 +4,17 @@
  */
 import { localCamp } from "./camp.ts";
 import { benchCamp } from "./made-up.ts";
-import { startLocal } from "./server.ts";
+import { OWNER, startLocal } from "./server.ts";
 
 const MINUTES = 60;
-const server = await startLocal({ minutes: MINUTES, port: 8787 });
+const server = await startLocal({
+  minutes: MINUTES,
+  port: 8787,
+  signsOwnerIn: true,
+  settings: { LOCAL_PEOPLE: undefined }
+});
 const camp = benchCamp("medium");
-const { records, put } = localCamp(server.url, "camp");
+const { records, put } = localCamp(server, "camp");
 const week = {
   what: "week",
   season: camp.season.id,
@@ -21,8 +26,9 @@ if ("failure" in there && there.failure.kind === "refused") {
   await put(camp);
 }
 console.log(
-  `Ready: POST ${server.url}/week, or read the made-up camp's week:
-  curl -d '${JSON.stringify(week)}' ${server.url}/records/read
+  `Ready: POST ${server.url}/week, signed in as the made-up ${OWNER}. Or read the made-up camp's week:
+  curl -H 'Origin: ${server.url}' -H 'Content-Type: application/json' \\
+    -d '${JSON.stringify(week)}' ${server.url}/records/read
 Ctrl+C stops it (it stops by itself after ${String(MINUTES)} minutes).`
 );
 const stop = (): void => {

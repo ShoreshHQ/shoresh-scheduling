@@ -29,13 +29,22 @@ export async function startPlace(): Promise<Place> {
     startLocal({
       minutes: 15,
       recordsIn,
+      settings: { LOCAL_PEOPLE: undefined },
       ...(port !== undefined && { port })
     });
   let server = await start();
   let made = 0;
+  const now = {
+    get url() {
+      return server.url;
+    },
+    get headers() {
+      return server.headers;
+    }
+  };
   return {
     server: () => server,
-    camp: () => localCamp(server.url, `camp-${String(++made)}`),
+    camp: () => localCamp(now, `camp-${String(++made)}`),
     crash: async (kill) => {
       const port = Number(new URL(server.url).port);
       kill();

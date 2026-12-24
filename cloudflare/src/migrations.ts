@@ -270,7 +270,18 @@ CREATE TABLE "scheduleDay" (
 ) STRICT, WITHOUT ROWID;
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE];
+/**
+ * Who may use Shoresh, each with a role in the words of roles.ts. Capitals make no difference to an
+ * email (NOCASE is A to Z alone, as `emailOf` has it), so nobody is on it twice.
+ */
+const PEOPLE = `
+CREATE TABLE "person" (
+  "email" TEXT PRIMARY KEY COLLATE NOCASE,
+  "role" TEXT NOT NULL CHECK ("role" IN ('admin', 'scheduler'))
+) STRICT, WITHOUT ROWID;
+`;
+
+const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE];
 
 export const LATEST = STEPS.length;
 

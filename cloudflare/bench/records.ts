@@ -19,7 +19,7 @@ import type {
 import { localCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { firstRequest, meanCpuMs } from "../local/processes.ts";
-import { startLocal } from "../local/server.ts";
+import { SCHEDULER, startLocal } from "../local/server.ts";
 import { answerTo, generated } from "../test/engine.ts";
 
 /** A save writes the week's own row and one for each of its days. */
@@ -27,6 +27,9 @@ const MOST_WRITTEN = 1 + 5;
 
 const kb = (value: object): string =>
   (JSON.stringify(value).length / 1024).toFixed(1);
+
+/** Who asks: the last of a list this long, read again for each request. */
+const LISTED = 20;
 
 /** Every other cell locked, so a save asks the core's lock gate about every row. */
 function halfLocked(camp: CampWeek): CampWeek {
@@ -66,15 +69,33 @@ for (const size of ["small", "medium", "large"] as const) {
   for (const locked of [false, true]) {
     const camp = locked ? halfLocked(benchCamp(size)) : benchCamp(size);
     const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-records-"));
-    const server = await startLocal({ minutes: 10, recordsIn });
+    const server = await startLocal({
+      minutes: 10,
+      recordsIn,
+      settings: { LOCAL_PEOPLE: undefined }
+    });
+    const asScheduler = {
+      ...server.headers,
+      "cf-access-jwt-assertion": server.access.signIn(SCHEDULER)
+    };
     try {
-      const local = localCamp(server.url, "camp");
+      const local = localCamp(
+        { url: server.url, headers: asScheduler },
+        "camp"
+      );
       await local.put(camp);
+      await local.run(
+        ...Array.from({ length: LISTED }, (_, i) => ({
+          query: `INSERT INTO "person" VALUES (?, 'scheduler')`,
+          values: [i === 0 ? SCHEDULER : `person-${String(i)}@camp.example`]
+        }))
+      );
       // A week built there, only to tell which workerd is the Worker's own: the rest is too quick.
       const { pid } = await firstRequest(server, async () => {
         await (
           await fetch(`${server.url}/week`, {
             method: "POST",
+            headers: server.headers,
             body: generateRequest(benchCamp("large"), 1)
           })
         ).arrayBuffer();
@@ -111,10 +132,18 @@ for (const size of ["small", "medium", "large"] as const) {
         ({ seen } = reply.answer);
       };
       if (!locked) {
-        const ms = await meanCpuMs(pid, async () => {
-          await (await fetch(`${server.url}/`)).arrayBuffer();
-        });
-        nothing.push(ms.toFixed(1));
+        for (const [who, headers] of [
+          ["signed out", {}],
+          ["the owner, whom no list is read for", server.headers],
+          [`one of a list of ${String(LISTED)}`, asScheduler]
+        ] as const) {
+          const ms = await meanCpuMs(pid, async () => {
+            await (
+              await fetch(`${server.url}/nowhere`, { headers })
+            ).arrayBuffer();
+          });
+          nothing.push(`| ${size} | ${who} | ${ms.toFixed(1)} |`);
+        }
       }
       const cells = camp.schedule.days.reduce(
         (sum, { blocks, groups }) => sum + blocks.length * groups.length,
@@ -157,7 +186,7 @@ for (const size of ["small", "medium", "large"] as const) {
   }
 }
 console.log(
-  `\nOf each, a request that does nothing takes: ${nothing.join(", ")} ms. "Asleep" counts two: one puts it to sleep.`
+  `\nEach is asked by one of a list of ${String(LISTED)}, whose rows are read too and not counted above. "Asleep" counts two: one puts it to sleep.\n\nOf each, a request that asks for nothing:\n\n| Camp | Asked by | Each, ms |\n|---|---|---|\n${nothing.join("\n")}`
 );
 console.log(
   "\nThe core's own work on a week as saved, in Node on this machine, and the camp's size kept:\n"

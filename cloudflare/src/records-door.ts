@@ -4,14 +4,14 @@
  */
 import { bytesOf } from "./body.ts";
 import { logFailure } from "./log.ts";
-import { refusal } from "./replies.ts";
+import type { Person } from "./people.ts";
+import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
-import type { Who } from "./who.ts";
 
 /** The camp's records as the Worker reaches them (camp.ts): text in, text back. */
 interface Records {
   read(request: string): Promise<string>;
-  save(request: string, who: Who): Promise<string>;
+  save(request: string, person: Person): Promise<string>;
 }
 
 /** The benchmark's large camp saves 5 KB; the core keeps at most 120 KB of notes with a week. */
@@ -34,7 +34,7 @@ function statusOfText(reply: string): number {
 export async function answerRecords(
   action: "read" | "save",
   request: Request,
-  who: Who,
+  person: Person,
   camp: Records
 ): Promise<Response> {
   const bytes = await bytesOf(request, MOST_BYTES);
@@ -44,15 +44,17 @@ export async function answerRecords(
   const text = new TextDecoder().decode(bytes);
   let reply: string;
   try {
-    reply = await (action === "read" ? camp.read(text) : camp.save(text, who));
+    reply = await (action === "read"
+      ? camp.read(text)
+      : camp.save(text, person));
   } catch (error) {
     // The camp's records didn't reply, so whether a save was done can't be known: no answer, as
     // from any gateway (core-shape.md, section 2). Sending it again is safe.
     logFailure("The camp's records did not answer", error);
-    return new Response(null, { status: 502 });
+    return new Response(null, { status: 502, headers: HEADERS });
   }
   return new Response(reply, {
     status: statusOfText(reply),
-    headers: { "content-type": "application/json", "cache-control": "no-store" }
+    headers: { ...HEADERS, "content-type": "application/json" }
   });
 }

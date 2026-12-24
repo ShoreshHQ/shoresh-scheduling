@@ -29,7 +29,7 @@ Planned for step 6 of the conversion. Sign-in is Cloudflare Access, with the cam
 may sign in; records are kept in a Durable Object; a camp file can be saved and opened.
 
 **What's missing today:** nearly all of it. A first program builds a week, on a developer's
-computer only (`cloudflare/README.md`); there are no screens, no record keeping, no sign-in and no
+computer only (`cloudflare/README.md`); sign-in, and opening and saving a week, are built and tested there too. There are no screens and no
 install skill. It stays **Part** until
 the protocol says it is Full.
 

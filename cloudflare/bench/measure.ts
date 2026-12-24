@@ -75,6 +75,7 @@ function coreBytes(module: WebAssembly.Module, ask: string): number {
 async function build(server: LocalServer, ask: string): Promise<void> {
   const response = await fetch(`${server.url}/week`, {
     method: "POST",
+    headers: server.headers,
     body: ask
   });
   await response.arrayBuffer();
@@ -133,7 +134,9 @@ try {
     build(server, benchAsk("medium"))
   );
   const nothing = await meanCpuMs(pid, async () => {
-    await (await fetch(`${server.url}/`)).arrayBuffer();
+    await (
+      await fetch(`${server.url}/`, { headers: server.headers })
+    ).arrayBuffer();
   });
   const work = workCounts();
   const times: { id: string; cells: number; ms: number }[] = [];

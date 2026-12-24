@@ -22,6 +22,7 @@ import { cases, open } from "../../screens/records/test/cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
 import { workerdsOf } from "../local/processes.ts";
+import { OWNER } from "../local/server.ts";
 import { answerTo, generated } from "./engine.ts";
 import {
   campUnderTest,
@@ -311,7 +312,7 @@ describe("the same save twice", () => {
       values: []
     };
     const before = await local.run(kept);
-    assert.equal(before[0]?.rows[0]?.["savedBy"], "scheduler@example.com");
+    assert.equal(before[0]?.rows[0]?.["savedBy"], OWNER);
     await local.records.save(change);
     assert.deepEqual(await local.run(kept), before);
   });
@@ -573,7 +574,7 @@ describe("a request that can't be read", () => {
     const status = await new Promise<number | undefined>((resolve, reject) => {
       const request = httpRequest(
         `${place.server().url}/records/save`,
-        { method: "POST" },
+        { method: "POST", headers: place.server().headers },
         (response) => {
           response.resume();
           resolve(response.statusCode);

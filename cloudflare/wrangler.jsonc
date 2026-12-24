@@ -11,6 +11,8 @@
     "bindings": [{ "name": "CAMP", "class_name": "Camp" }]
   },
   "exports": { "Camp": { "type": "durable-object", "storage": "sqlite" } },
+  // The settings the camp's owner makes in the dashboard stay when a newer one is put over it.
+  "keep_vars": true,
   // Nothing about its use is sent to Cloudflare (local/server.ts turns the rest off).
   "send_metrics": false,
   // No web address, even if it were uploaded.

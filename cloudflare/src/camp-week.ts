@@ -17,7 +17,7 @@ import {
 } from "../../screens/records/records.ts";
 import { list, readAs } from "../../screens/records/shape.ts";
 import type { Core } from "./core.ts";
-import type { Who } from "./who.ts";
+import type { Person } from "./people.ts";
 
 type Row = Record<string, SqlStorageValue>;
 
@@ -267,12 +267,13 @@ export class CampWeeks {
   }
 
   /** Saves a built week, or says why not with nothing written. */
-  save(change: Change, who: Who): Answer<Saved> {
+  /** `person` is who saves it: sign-in has checked them, and that they may. */
+  save(change: Change, person: Person): Answer<Saved> {
     // Anything thrown inside puts back every row it wrote.
-    return this.#storage.transactionSync(() => this.#save(change, who));
+    return this.#storage.transactionSync(() => this.#save(change, person));
   }
 
-  #save(change: Change, who: Who): Answer<Saved> {
+  #save(change: Change, person: Person): Answer<Saved> {
     const { season, program, week } = change;
     const about = { program, week };
     const [now] = this.#rows(
@@ -354,7 +355,7 @@ export class CampWeeks {
       revision,
       change.option,
       notes,
-      who.email,
+      person.email,
       new Date().toISOString(),
       season,
       program,

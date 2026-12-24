@@ -1,5 +1,5 @@
 /**
- * The Worker can't go online by accident while it has no sign-in (README.md). Never run a command
+ * The Worker can't go online by accident (README.md). Never run a command
  * that uploads without `--dry-run` here: with it, wrangler builds the upload and stops, with no
  * account and no sign-in. Never run `--remote` at all: it may sign in.
  */
@@ -142,7 +142,11 @@ describe("not online by accident", () => {
   });
 
   it("a Worker not told it runs on this computer refuses everything", async () => {
-    const server = await startLocal({ minutes: 2, saysWhereItRuns: false });
+    const server = await startLocal({
+      minutes: 2,
+      asUploaded: true,
+      saysWhereItRuns: false
+    });
     try {
       for (const address of [
         "/week",
@@ -153,6 +157,7 @@ describe("not online by accident", () => {
       ]) {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
+          headers: server.headers,
           body: '{"call":"generate","camp":{}}'
         });
         assert.equal(response.status, 503);
