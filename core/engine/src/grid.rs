@@ -68,6 +68,12 @@ pub fn identity(item: &Value) -> String {
     format!("{kind}:{named}")
 }
 
+/// The id of the activity an item is, null when it has none; nothing for any other kind of item.
+pub fn activity_id(item: &Value) -> Option<&Value> {
+    let is = item.get("kind").and_then(Value::as_str) == Some("A");
+    is.then(|| item.get("id").unwrap_or(&Value::Null))
+}
+
 /// A cell as the engine names it: `""` Open, `kind:id`, or `^kind:id` carrying on.
 pub fn slot(cell: Option<&Held>) -> String {
     match cell {

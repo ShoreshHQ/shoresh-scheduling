@@ -12,6 +12,16 @@ use crate::random::stream_for;
 use crate::week_options::{can_place, early_score};
 use crate::week_state::{Act, Group, IdSet, Slot, Table, WeekState};
 
+/// A scarce activity as a period weighs it.
+#[derive(Debug, Clone, Copy)]
+struct Weighed {
+    scarce: Scarce,
+    /// How much of what it can still give the groups are owed: from 1 on, every seat is needed.
+    urgency: f64,
+    /// Its tie-break draw.
+    tie: f64,
+}
+
 /// GEN-4.4: matches the scarce activities period by period, when a group has no cell to spare.
 /// The low round's multi-block activities go in before them, while they still have room.
 pub(super) fn place(st: &mut WeekState) {
@@ -25,18 +35,23 @@ pub(super) fn place(st: &mut WeekState) {
     }
     spans::place(st, Round::Low);
     let (scarce, ties) = draw_ties(st, &scarce);
-    let periods: Vec<Vec<Slot>> = board
-        .week_days()
-        .flat_map(|d| board.periods_of(d))
+    let periods = periods_to_fill(st);
+    let mut left = periods.as_slice();
+    while let [_, later @ ..] = left {
+        place_period(st, &scarce, &ties, left);
+        left = later;
+    }
+}
+
+/// Each period's cells to fill, in the week's order; a period with none isn't one.
+fn periods_to_fill(st: &WeekState) -> Vec<Vec<Slot>> {
+    let board = &st.board;
+    let periods = board.week_days().flat_map(|d| board.periods_of(d));
+    periods
         .map(|&p| st.open_slots_by_period.get(p).iter())
         .map(|at| at.filter_map(|&i| st.open_slots.get(i).copied()).collect())
         .filter(|here: &Vec<Slot>| !here.is_empty())
-        .collect();
-    let mut left = periods.as_slice();
-    while let [here, later @ ..] = left {
-        place_period(st, &scarce, &ties, here, left);
-        left = later;
-    }
+        .collect()
 }
 
 /// How many groups can do the activity at once, when it is scarce: one block long, with a weekly
@@ -65,7 +80,7 @@ fn is_tight(st: &WeekState, g: Group) -> bool {
 
 /// The tie-break draws of the matching, the scarce activities' and then the groups'. They are kept
 /// by id, so an activity and a group sharing one share the group's draw.
-fn draw_ties(st: &WeekState, scarce: &[(Act, f64)]) -> (Vec<Scarce>, Table<Group, f64>) {
+fn draw_ties(st: &WeekState, scarce: &[(Act, f64)]) -> (Vec<(Scarce, f64)>, Table<Group, f64>) {
     let board = &st.board;
     let mut stream = stream_for(&format!("{}|match", st.model.seed));
     let mut draws: JsMap<f64> = JsMap::new();
@@ -74,11 +89,14 @@ fn draw_ties(st: &WeekState, scarce: &[(Act, f64)]) -> (Vec<Scarce>, Table<Group
         draws.set(id.clone(), stream.next_draw());
     }
     let tie = |id| draws.get(id).copied().unwrap_or_default();
-    let scarce = scarce.iter().map(|&(act, at_once)| Scarce {
-        act,
-        named: board.named_act(act),
-        at_once,
-        tie: tie(&board.act(act).id),
+    let scarce = scarce.iter().map(|&(act, at_once)| {
+        let named = board.named_act(act);
+        let seats = Scarce {
+            act,
+            named,
+            at_once,
+        };
+        (seats, tie(&board.act(act).id))
     });
     let groups = board.grid_groups().map(|g| tie(board.group_id(g)));
     (scarce.collect(), Table::new(groups.collect(), 0.0))
@@ -93,18 +111,17 @@ fn owed(st: &WeekState, a: Act, g: Group) -> f64 {
 }
 
 /// One period: its groups seated by a [`Matching`], and each then given its seat, or the first of
-/// what it wants that still fits. `left`: this period's cells to fill (`here`) and each later one's.
+/// what it wants that still fits. `left`: this period's cells to fill, then each later one's.
 fn place_period(
     st: &mut WeekState,
-    scarce: &[Scarce],
+    scarce: &[(Scarce, f64)],
     ties: &Table<Group, f64>,
-    here: &[Slot],
     left: &[Vec<Slot>],
 ) {
-    let urgent = by_urgency(st, scarce, left.len());
-    let free = free_groups(st, scarce, ties, here, left);
-    let wants = wants(st, &urgent, &free);
-    let seats = seats(st, &urgent, &free, &wants);
+    let weighed = weigh(st, scarce, left.len());
+    let free = free_groups(st, &weighed, ties, left);
+    let wants = wants(st, &weighed, &free);
+    let seats = seats(st, &weighed, &free, &wants);
     for (s, seat) in free.iter().zip(seats) {
         let wanted = wants.get(s.group).iter().map(|x| x.act);
         let mut options = seat.into_iter().chain(wanted);
@@ -114,13 +131,8 @@ fn place_period(
     }
 }
 
-/// Each activity with how much of what it can still give the groups are owed: from 1 on, every
-/// seat is needed.
-fn by_urgency<'a>(
-    st: &WeekState,
-    scarce: &'a [Scarce],
-    periods_left: usize,
-) -> Vec<(&'a Scarce, f64)> {
+/// Each activity with its urgency, this many periods left, this one included.
+fn weigh(st: &WeekState, scarce: &[(Scarce, f64)], periods_left: usize) -> Vec<Weighed> {
     let board = &st.board;
     let urgency = |x: &Scarce| {
         let groups = board.grid_groups().filter(|&g| board.is_for(x.act, g));
@@ -129,16 +141,20 @@ fn by_urgency<'a>(
         let seats = x.at_once * periods_left as f64;
         total / seats
     };
-    scarce.iter().map(|x| (x, urgency(x))).collect()
+    let weighed = scarce.iter().map(|&(scarce, tie)| Weighed {
+        scarce,
+        urgency: urgency(&scarce),
+        tie,
+    });
+    weighed.collect()
 }
 
-/// The period's empty cells, the group with the fewest cells to spare first: its empty cells from
-/// now on, less what it is owed.
+/// This period's empty cells, the group with the fewest cells to spare first: its empty cells from
+/// now on, this period's too, less what it is owed.
 fn free_groups(
     st: &WeekState,
-    scarce: &[Scarce],
+    weighed: &[Weighed],
     ties: &Table<Group, f64>,
-    here: &[Slot],
     left: &[Vec<Slot>],
 ) -> Vec<Slot> {
     let is_empty = |s: &&Slot| !st.assigned.has(s.cell);
@@ -149,10 +165,11 @@ fn free_groups(
         }
     }
     let to_spare = |g: Group| {
-        let own = scarce.iter().filter(|x| st.board.is_for(x.act, g));
-        f64::from(*cells.get(g)) - own.map(|x| owed(st, x.act, g)).sum::<f64>()
+        let acts = weighed.iter().map(|x| x.scarce.act);
+        let own = acts.filter(|&a| st.board.is_for(a, g));
+        f64::from(*cells.get(g)) - own.map(|a| owed(st, a, g)).sum::<f64>()
     };
-    let free = here.iter().filter(is_empty);
+    let free = left.first().into_iter().flatten().filter(is_empty);
     let mut free: Vec<(f64, &Slot)> = free.map(|s| (to_spare(s.group), s)).collect();
     free.sort_by(|(x_spare, x), (y_spare, y)| {
         let tie = |s: &Slot| *ties.get(s.group);
@@ -163,28 +180,25 @@ fn free_groups(
 
 /// What each free group is still owed and could do now: what best keeps the early goal first, then
 /// the most urgent, then by the tie key.
-fn wants(
-    st: &mut WeekState,
-    urgent: &[(&Scarce, f64)],
-    free: &[Slot],
-) -> Table<Group, Vec<Scarce>> {
+fn wants(st: &mut WeekState, weighed: &[Weighed], free: &[Slot]) -> Table<Group, Vec<Scarce>> {
     let board = Rc::clone(&st.board);
     let mut wants = Table::filled(board.group_count(), Vec::new());
     for s in free {
-        let mut own = urgent.to_vec();
-        own.retain(|(x, _)| {
-            board.is_for(x.act, s.group)
-                && owed(st, x.act, s.group) > 0.0
-                && can_place(st, x.act, s.group, s.period)
+        let mut own = weighed.to_vec();
+        own.retain(|x| {
+            let a = x.scarce.act;
+            board.is_for(a, s.group)
+                && owed(st, a, s.group) > 0.0
+                && can_place(st, a, s.group, s.period)
         });
-        let early = |x: &Scarce| early_score(st, x.act, s.group, s.day);
-        own.sort_by(|(x, x_urgency), (y, y_urgency)| {
-            let urgency = y_urgency.total_cmp(x_urgency);
+        let early = |x: &Weighed| early_score(st, x.scarce.act, s.group, s.day);
+        own.sort_by(|x, y| {
+            let urgency = y.urgency.total_cmp(&x.urgency);
             let ties = x.tie.total_cmp(&y.tie);
             early(x).cmp(&early(y)).then(urgency).then(ties)
         });
         if let Some(row) = wants.get_mut(s.group) {
-            *row = own.into_iter().map(|(x, _)| *x).collect();
+            *row = own.into_iter().map(|x| x.scarce).collect();
         }
     }
     wants
@@ -194,14 +208,14 @@ fn wants(
 /// groups left at whatever they want.
 fn seats(
     st: &WeekState,
-    urgent: &[(&Scarce, f64)],
+    weighed: &[Weighed],
     free: &[Slot],
     wants: &Table<Group, Vec<Scarce>>,
 ) -> Vec<Option<Act>> {
-    let is_critical = |&&(_, urgency): &&(&Scarce, f64)| urgency >= 1.0 - 1e-9;
-    let named = |(x, _): &(&Scarce, f64)| x.named;
-    let mut can_wait: IdSet<Act> = urgent.iter().map(named).collect();
-    let critical = urgent.iter().filter(is_critical).map(named);
+    let named = |x: &Weighed| x.scarce.named;
+    let mut can_wait: IdSet<Act> = weighed.iter().map(named).collect();
+    let critical = weighed.iter().filter(|x| x.urgency >= 1.0 - 1e-9);
+    let critical = critical.map(named);
     critical.for_each(|a| can_wait.remove(a));
 
     let mut matching = Matching::new(st, wants);
@@ -305,7 +319,7 @@ mod tests {
         let [art, _, g1, shared] = [(); 4].map(|()| stream.next_draw());
         let both = ["art", "swim"].map(|a| (st.act_id(a), 1.0));
         let (scarce, groups) = draw_ties(&st, &both);
-        let acts: Vec<f64> = scarce.iter().map(|x| x.tie).collect();
+        let acts: Vec<f64> = scarce.iter().map(|(_, tie)| *tie).collect();
         assert_eq!(acts, [art, shared]);
         assert_eq!(groups.rows(), [g1, shared]);
     }
@@ -323,5 +337,52 @@ mod tests {
         st.place(swim, g1, st.period_id(0, "b0"));
         st.place(swim, g1, st.period_id(1, "b0"));
         assert_eq!(owed(&st, swim, g1), 0.0);
+    }
+    /// GEN-4.4: the cells a group has left are this period's too. One with two of them (a day can
+    /// list a block twice) has more to spare than one with one, whatever the draws say.
+    #[test]
+    fn gen_4_4_this_periods_cells_count_as_left() {
+        let st = ready(&camp(&["g1", "g2"], 1, 1, &seats_of_one(&["art"])));
+        let here = periods_to_fill(&st).remove(0);
+        let (one, two) = (here[0], here[1]);
+        let ties = Table::new(vec![0.1, 0.2], 0.0);
+        let first = |here: Vec<Slot>| free_groups(&st, &[], &ties, &[here])[0].group;
+        assert_eq!(first(vec![one, two]), one.group);
+        assert_eq!(first(vec![one, one, two]), two.group);
+    }
+
+    /// GEN-4.4: a period no group has a cell to fill in isn't one of those left.
+    #[test]
+    fn gen_4_4_a_period_with_nothing_to_fill_is_not_left() {
+        let mut c = camp(&["g1", "g2"], 1, 3, &seats_of_one(&["art"]));
+        c["days"][0]["items"] = json!([{ "kind": "S", "id": "s", "name": "Show" }]);
+        c["days"][0]["rows"] = json!([",1,", ",1,1"]);
+        let cells = periods_to_fill(&ready(&c))
+            .iter()
+            .map(Vec::len)
+            .collect::<Vec<_>>();
+        assert_eq!(cells, [2, 1]);
+    }
+
+    /// GEN-4.4: an activity owed exactly as much as it can still give is critical: it gets its
+    /// group first, though the group would rather have another. Owed less, it can wait.
+    #[test]
+    fn gen_4_4_critical_when_every_seat_is_needed() {
+        let st = ready(&camp(&["g1"], 1, 1, &seats_of_one(&["art", "swim"])));
+        let [art, swim] = ["art", "swim"].map(|id| Scarce {
+            act: st.act_id(id),
+            named: st.act_id(id),
+            at_once: 1.0,
+        });
+        let wants = Table::new(vec![vec![swim, art]], Vec::new());
+        let free = periods_to_fill(&st).remove(0);
+        for (urgency, got) in [(1.0, art), (0.99, swim)] {
+            let weighed = [(art, urgency), (swim, 0.5)].map(|(scarce, urgency)| Weighed {
+                scarce,
+                urgency,
+                tie: 0.0,
+            });
+            assert_eq!(seats(&st, &weighed, &free, &wants), [Some(got.act)]);
+        }
     }
 }

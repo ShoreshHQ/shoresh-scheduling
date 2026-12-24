@@ -12,8 +12,6 @@ pub(super) struct Scarce {
     pub named: Act,
     /// How many groups can do it at once.
     pub at_once: f64,
-    /// Its tie-break draw.
-    pub tie: f64,
 }
 
 /// Who has which seat of a period, nothing placed yet.
@@ -119,7 +117,6 @@ mod tests {
             act: st.act_id(id),
             named: st.act_id(id),
             at_once: st.board.act(st.act_id(id)).at_once.unwrap(),
-            tie: 0.0,
         };
         let rows = wants.iter().map(|own| own.iter().map(scarce).collect());
         let wants = Table::new(rows.collect(), Vec::new());
@@ -153,7 +150,6 @@ mod tests {
             act: st.act_id(id),
             named: st.act_id(id),
             at_once,
-            tie: 0.0,
         });
         let wants = Table::new(vec![vec![art, swim], vec![art], vec![art]], Vec::new());
         let mut matching = Matching::new(&st, &wants);
