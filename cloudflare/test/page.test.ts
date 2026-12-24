@@ -181,6 +181,33 @@ describe("opening a week and generating it", () => {
     assert.deepEqual(page.complaints, []);
   });
 
+  it("does the same when it lives at /try, opened without the last /", async () => {
+    const at = await startPlace("/try");
+    try {
+      const camp = benchCamp("small");
+      const local = at.campNamed("try");
+      await local.put(camp);
+      const want = await builtFrom(local, camp);
+      const page = await browser.page();
+      await page.headers({
+        "x-local-camp": "try",
+        "cf-access-jwt-assertion": at.server().access.signIn(OWNER)
+      });
+      await page.goto(
+        addressOf(camp, `${at.server().url}/try`).replace("/?", "?")
+      );
+      await page.until(`document.querySelector("${GENERATE}") !== null`);
+      await generate(page);
+      await page.reload();
+      await ready(page);
+      await sameAsTheCore(page, want);
+      assert.equal(await page.run("location.pathname"), "/try/");
+      assert.deepEqual(page.complaints, []);
+    } finally {
+      await at.stop();
+    }
+  });
+
   it("shows several of the rulebook's weeks as the core gave them", async () => {
     const work = workCounts();
     // Long activities, set times, electives, trades, a search and groups away.

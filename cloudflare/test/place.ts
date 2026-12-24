@@ -24,13 +24,14 @@ export interface Place {
 }
 
 /** The Worker, keeping its records in a folder of its own that goes when it stops. */
-export async function startPlace(): Promise<Place> {
+export async function startPlace(basePath?: string): Promise<Place> {
   const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-records-"));
   const start = (port?: number): Promise<LocalServer> =>
     startLocal({
       minutes: 15,
       recordsIn,
       settings: { LOCAL_PEOPLE: undefined },
+      ...(basePath !== undefined && { basePath }),
       ...(port !== undefined && { port })
     });
   let server = await start();
@@ -45,8 +46,8 @@ export async function startPlace(): Promise<Place> {
   };
   return {
     server: () => server,
-    camp: () => localCamp(now, `camp-${String(++made)}`),
-    campNamed: (name) => localCamp(now, name),
+    camp: () => localCamp(now, `camp-${String(++made)}`, basePath),
+    campNamed: (name) => localCamp(now, name, basePath),
     crash: async (kill) => {
       const port = Number(new URL(server.url).port);
       kill();
