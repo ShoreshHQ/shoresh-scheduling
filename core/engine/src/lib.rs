@@ -73,6 +73,7 @@ pub mod week_repair;
 pub mod week_rules;
 pub mod week_search;
 pub mod week_state;
+pub mod week_written;
 pub mod why;
 pub mod words;
 

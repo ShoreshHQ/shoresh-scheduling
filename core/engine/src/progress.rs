@@ -11,6 +11,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::num;
+use crate::read::Model;
 use crate::week_state::{Board, Slot, WeekState};
 
 /// How much of a build each pass is, roughly (`week.js` SHARE): for the bar, never for the week.
@@ -247,6 +248,18 @@ impl WeekState {
     }
 }
 
+/// A build's part of the screen's bar.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Bar {
+    /// Where it starts.
+    pub(crate) from: f64,
+    /// How much of the bar it is.
+    pub(crate) share: f64,
+    /// Where it runs on to once the minimum repair has settled that no stricter build follows
+    /// (GEN-8.4); none for the stricter build itself.
+    pub(crate) alone_to: Option<f64>,
+}
+
 /// The points a Generate tells the screen (`engine.js` generateWeekSteps' yields, each with
 /// `watch.now`), written as the rulebook's progress cases hold them: `[at, now]`.
 #[derive(Debug, Default)]
@@ -255,12 +268,13 @@ pub struct Points {
     /// What the screen was told last (`watch.now`).
     last: Value,
     /// The week's days' dates (the first build's days).
-    pub(crate) dates: Vec<Value>,
+    dates: Vec<Value>,
 }
 
 impl Points {
     /// Step 1 read the setup: the Generate's first pause (`yield 0`, `NOW.READ`).
-    pub(crate) fn read(&mut self) {
+    pub(crate) fn read(&mut self, model: &Model) {
+        self.dates = model.days.iter().map(|d| d.date.clone()).collect();
         self.last = Now::of("read", 1).json(None);
         self.push(0.0);
     }
@@ -276,27 +290,30 @@ impl Points {
         self.push(from);
     }
 
-    /// One build's pauses on the bar (`engine.js` build): it fills from `from` by `share`; `once`,
-    /// it may be the only build in its part of the bar: once the minimum repair has settled that
-    /// it is (the pause after), the rest of the build runs on to `end` instead. `left`: whether the
-    /// build left a cell for never-blank, for its last pause.
-    pub(crate) fn build(&mut self, pauses: &[Pause], bar: (f64, f64, f64), once: bool, left: bool) {
-        let (from, share, end) = bar;
-        // Where the bar was when it became known this is the only build, if it is.
-        let mut alone: Option<(f64, f64)> = None;
+    /// One build's pauses on its part of the bar (`engine.js` build), and its last, when it is
+    /// done. From the pause after the one where it became known that this is the only build, the
+    /// rest of it runs on to `alone_to`. `left`: whether the build left a cell for never-blank, so
+    /// a stricter one follows.
+    pub(crate) fn build(&mut self, pauses: &[Pause], bar: Bar, left: bool) {
+        // Where the build, and the bar, were when it became known, if it is.
+        let mut alone: Option<(f64, f64, f64)> = None;
         for p in pauses {
-            let f = p.at;
-            if once && alone.is_none() && p.settled == Some(false) {
-                alone = Some((f, from + share * f));
+            let own = bar.from + bar.share * p.at;
+            if alone.is_none() && p.settled == Some(false) {
+                alone = bar.alone_to.map(|end| (p.at, own, end));
             }
             self.last = p.now.json(Some(&self.dates));
-            let at = match alone {
-                Some((af, aat)) if af < 1.0 => aat + ((f - af) / (1.0 - af)) * (end - aat),
-                _ => from + share * f,
-            };
-            self.push(at);
+            self.push(match alone {
+                Some((then, at, end)) if then < 1.0 => {
+                    at + ((p.at - then) / (1.0 - then)) * (end - at)
+                }
+                _ => own,
+            });
         }
-        self.push(if once && !left { end } else { from + share });
+        self.push(match bar.alone_to {
+            Some(end) if !left => end,
+            _ => bar.from + bar.share,
+        });
     }
 }
 
@@ -323,13 +340,18 @@ mod tests {
     /// built again; once the minimum repair settles that it won't be, the rest runs on to the end.
     #[test]
     fn gen_8_4_the_only_build_runs_on_to_the_end() {
+        let bar = Bar {
+            from: 0.0,
+            share: 0.5,
+            alone_to: Some(1.0),
+        };
         let mut p = Points::default();
         let pauses = [
             pause(0.0, None),
             pause(0.5, Some(false)),
             pause(0.75, Some(false)),
         ];
-        p.build(&pauses, (0.0, 0.5, 1.0), true, false);
+        p.build(&pauses, bar, false);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.625, 1.0]);
         // Left a cell for never-blank: the build keeps its half, and so does its last pause.
         let mut p = Points::default();
@@ -338,7 +360,7 @@ mod tests {
             pause(0.5, Some(true)),
             pause(0.75, Some(true)),
         ];
-        p.build(&pauses, (0.0, 0.5, 1.0), true, true);
+        p.build(&pauses, bar, true);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.375, 0.5]);
     }
 
