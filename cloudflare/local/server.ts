@@ -12,12 +12,22 @@ export const WRANGLER = path.join(
   "node_modules/wrangler/bin/wrangler.js"
 );
 
-/** This computer's settings, less any Cloudflare sign-in: nothing here needs an account. */
-const NO_SIGN_IN = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => !/^(CLOUDFLARE|CF)_/.test(name)
-  )
-);
+/**
+ * This computer's settings, less any Cloudflare sign-in: nothing here needs an account. Out go
+ * Cloudflare's own settings, and the login `wrangler login` saves: wrangler looks for that in the
+ * home folder, so it is given an empty one.
+ */
+const EMPTY_HOME = path.join(FOLDER, ".wrangler/home");
+const NO_SIGN_IN = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !/^(CLOUDFLARE|CF)_/.test(name)
+    )
+  ),
+  HOME: EMPTY_HOME,
+  USERPROFILE: EMPTY_HOME,
+  XDG_CONFIG_HOME: EMPTY_HOME
+};
 
 /** Wrangler's own settings: it reports nothing, and asks the internet for nothing. */
 export const QUIET_ENV: NodeJS.ProcessEnv = {
@@ -35,6 +45,8 @@ export interface LocalServer {
   /** Where workerd's inspector listens (bench/measure.ts reads the memory in use there). */
   readonly inspectorPort: number;
   readonly pid: number;
+  /** Everything the Worker and wrangler have logged so far. */
+  readonly log: () => string;
   readonly stop: () => Promise<void>;
 }
 
@@ -90,13 +102,19 @@ export async function startLocal(options: Options): Promise<LocalServer> {
       "local/worker.ts",
       "--local",
       ...["--ip", "127.0.0.1", "--port", String(port)],
+      ...["--inspector-ip", "127.0.0.1"],
       ...["--inspector-port", String(inspectorPort)],
       "--show-interactive-dev-session=false",
       ...says,
       ...base,
       ...records
     ],
-    { cwd: FOLDER, env: QUIET_ENV, stdio: ["ignore", "pipe", "pipe"] }
+    {
+      cwd: FOLDER,
+      // only-local.ts lets this one build go on.
+      env: { ...QUIET_ENV, STARTED_BY: "local/server.ts" },
+      stdio: ["ignore", "pipe", "pipe"]
+    }
   );
   const ended = new Promise<void>((resolve) => {
     child.once("exit", () => {
@@ -138,6 +156,7 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     url: `http://127.0.0.1:${String(port)}`,
     inspectorPort,
     pid: child.pid,
+    log: () => said,
     stop
   };
 }

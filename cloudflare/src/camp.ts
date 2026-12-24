@@ -8,6 +8,7 @@ import { change, whatToRead } from "../../screens/records/records.ts";
 import { readAs, type Shape } from "../../screens/records/shape.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
+import { logFailure } from "./log.ts";
 import { migrate } from "./migrations.ts";
 import type { Who } from "./who.ts";
 
@@ -24,10 +25,7 @@ export class Camp extends DurableObject {
       this.#tables = migrate(state.storage) ? "ready" : "newer";
     } catch (error) {
       // The step that failed was put back; it is tried again when the camp next starts.
-      console.error(
-        "The camp's tables could not be brought up to date:",
-        error
-      );
+      logFailure("The camp's tables could not be brought up to date", error);
       this.#tables = "broken";
     }
     this.#weeks = new CampWeeks(state.storage, core);
@@ -64,8 +62,8 @@ export class Camp extends DurableObject {
       const asked = readAs(shape, json);
       return JSON.stringify("failure" in asked ? asked : work(asked.answer));
     } catch (error) {
-      // Nothing was written. Why stays in the camp's own log; the caller hears only that it failed.
-      console.error("A camp records request failed:", error);
+      // Nothing was written.
+      logFailure("A camp records request failed", error);
       return JSON.stringify(UNEXPLAINED);
     }
   }

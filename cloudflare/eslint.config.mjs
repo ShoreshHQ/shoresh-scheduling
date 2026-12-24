@@ -4,7 +4,7 @@ import { configs } from "typescript-eslint";
 export default defineConfig([
   { ignores: [".wrangler/", "node_modules/"] },
   {
-    files: ["**/*.ts"],
+    files: ["**/*.{ts,mts,cts}"],
     extends: [configs.strictTypeChecked, configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: {

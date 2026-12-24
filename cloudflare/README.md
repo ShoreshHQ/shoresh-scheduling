@@ -5,14 +5,19 @@ other place uses, and keeps the camp's records in its own database (a "Durable O
 made-up camp; it sends back the week, byte for byte what the shared rulebook expects. Or open the
 made-up camp it keeps, and save a built week.
 
+**On Cloudflare a camp's week will be worked out in the person's browser**, as it is in Salesforce
+today: the free plan gives a Worker too little time for it (below). So this Worker's one call stays
+as the proof that the core runs, byte for byte, in the program Cloudflare runs Workers in. What a
+Worker is for here is the camp's records; sign-in and the screens come later.
+
 These are the first pieces only. It has no sign-in and no screens, and runs **only on the computer you
 start it on**. What comes later, and what is only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
 ## Run it
 
-You need Node 22.19 or newer and the Rust in `core/rust-toolchain.toml`. No Cloudflare account and
-no sign-in. On the shared Mac, `source ~/.profile` first.
+You need Node 22.19 or newer and the Rust in `core/rust-toolchain.toml`. It uses no Cloudflare
+account and no sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
 # 1. Build the core (from core/)
@@ -64,6 +69,8 @@ runs Workers in, and talk to it over HTTP:
 | Path                                               | What it does                                                                                                                                         |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/core.ts`                                      | The one doorway to the Rust core; everything else asks through it                                                                                    |
+| `src/status.ts`                                    | The status each kind of reply gets                                                                                                                   |
+| `src/log.ts`                                       | What a failure leaves in the log: its kind, never camp data                                                                                          |
 | `src/worker.ts`                                    | The Worker: which address does what, and who is asking                                                                                               |
 | `src/records-door.ts`                              | `POST /records/read` and `POST /records/save`                                                                                                        |
 | `src/camp.ts`                                      | The camp's Durable Object                                                                                                                            |
@@ -81,21 +88,29 @@ runs Workers in, and talk to it over HTTP:
 
 ## It can't go online by accident
 
-There is no sign-in yet, so anyone who found it could use it. Until there is one, three things each
-stop that alone, and `not-online.test.ts` holds the first two:
+There is no sign-in yet, so anyone who found it could use it. Until there is one, three things stand
+in the way, and `not-online.test.ts` holds each:
 
-1. Every wrangler command that would upload it (`deploy`, `versions upload`) stops before it builds
-   anything: `local/only-local.ts` allows `wrangler dev` and nothing else.
-2. The Worker refuses every request (503) unless it was told it runs on this computer, which only
-   `local/server.ts` tells it.
-3. It has no web address: `workers_dev` and `preview_urls` are off and it has no route.
+1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started it
+   (`local/only-local.ts`). That covers `deploy`, `versions upload` and any `wrangler dev` typed by
+   hand. `wrangler dev --remote`, which runs the code on Cloudflare, is one of those,
+   but it may sign in to Cloudflare first, so don't type it. The tests never run it, only plain
+   `wrangler dev`, which the stop can't tell from it.
+2. **The Worker refuses every request** (503) unless it was told it runs on this computer, which
+   only `local/server.ts` tells it.
+3. **It has no web address:** in `wrangler.jsonc`, `workers_dev` and `preview_urls` are off, there is
+   no route, and nothing is marked `remote`.
 
-The local tools also leave out any Cloudflare sign-in found in the computer's settings.
+These stop accidents, not someone who edits the files or turns it on in Cloudflare's dashboard.
+
+`npm run dev`, `npm test` and `npm run measure` start wrangler with an empty home folder and without
+the computer's `CLOUDFLARE_` and `CF_` settings, so a login saved by `wrangler login` is not used.
+Wrangler typed by hand does use it. The Worker they start listens on this computer only (127.0.0.1).
 
 ## Does it fit Cloudflare's limits?
 
-**Memory, yes. Processor time on the free plan, no, not even for small camps.** Every camp measured
-fits the paid plan ($5 a month) many times over.
+**Memory, yes. Processor time on the free plan, no, not even for small camps.** That is why the week
+is worked out in the person's browser on Cloudflare, and why there is no cap on a camp's size.
 
 Cloudflare's published limits, read 2026-12-24
 ([limits](https://developers.cloudflare.com/workers/platform/limits/),
@@ -108,7 +123,8 @@ Cloudflare's published limits, read 2026-12-24
 
 Going over 10 ms now and then is let through; "consistently" is not, and the request is stopped.
 
-Measured by `npm run measure` on GitHub's Linux machine (2026-12-24). A cell is one group in one time
+Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51597749226; every later
+run prints its own). A cell is one group in one time
 block on one day. "First build" is on a Worker just started, "each after" on one already running:
 
 | Benchmark camp | Cells | First build | Each after | Memory |
@@ -129,21 +145,14 @@ How hard a week is matters more than its size, so every week case in the ruleboo
 | 100-199      | 53    | 84 ms  | 384 ms        | 992 ms | 47         |
 | 200 and over | 13    | 20 ms  | 612 ms        | 784 ms | 9          |
 
-**So there is no cap on a camp's size that makes the free plan's 10 ms safe**, and none is set. One
-12-cell week takes 340 ms, 34 times the limit; 3 groups with 4 time blocks over 5 days is already 60
-cells, where most weeks are over. These are GitHub's machine's times. Cloudflare's own differ, and
-only a trial there would show them; a Mac takes about half to two thirds as long, still over.
+How hard a week is decides it, so no size is safe: one 12-cell week takes 340 ms, 34 times the free
+limit, and 3 groups with 4 time blocks over 5 days is already 60 cells, where more than half of the
+weeks are over. These are GitHub's machine's times; Cloudflare's own were not measured. A Mac takes
+about half to two thirds as long, still over. The paid plan ($5 a month) would fit every camp here:
+the large one uses about 1 of its 30 seconds.
 
-Ways forward, none built:
-
-1. **Build the week inside the Durable Object** that keeps the records. Cloudflare's
-   [page on those](https://developers.cloudflare.com/durable-objects/platform/limits/) gives 30
-   seconds a request and lists no lower figure for the free plan, but also says they have "the same"
-   limits as any Worker. If the 30 seconds holds on the free plan, every camp here fits with no cap.
-   One trial on a free account would settle it.
-2. **Build the week in the person's browser.** The core is the same file there. The Worker then only
-   keeps and checks records, and Cloudflare's limit stops mattering for builds.
-3. **The paid plan**, $5 a month for the account: the large camp uses about 1 of its 30 seconds.
+The most memory a request can make the core take is far higher than a camp's: 1 MB of very many tiny
+records takes 59 to 63 MB, under half the limit, and the core keeps it for as long as it runs.
 
 Opening and saving a week costs far less: `docs/conversion/cloudflare.md`, "What it costs".
 

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Core, startEngine, type Engine } from "../src/core.ts";
+import { statusOf } from "../src/status.ts";
 
 const REQUEST = new TextEncoder().encode("{}");
 
@@ -58,6 +59,54 @@ describe("the doorway to the core", () => {
       assert.equal(started(), 2);
     });
   }
+
+  it("logs the first failure, with nothing of the request in it", (t) => {
+    const log = t.mock.method(console, "error", () => undefined);
+    const { core } = coreOf(standIn(GOOD, "trap"), standIn(GOOD));
+    core.ask(new TextEncoder().encode("a camper's name"));
+    assert.deepEqual(
+      log.mock.calls.map((call) => call.arguments),
+      [["The core failed (RuntimeError); asking a fresh one."]]
+    );
+  });
+
+  it("reads the reply where the core's memory is after it grew", () => {
+    const engine = standIn(GOOD);
+    const { core, started } = coreOf({
+      ...engine,
+      answer: (length) => {
+        // Growing moves the memory: a view taken before this is empty after it.
+        engine.memory.grow(1);
+        return engine.answer(length);
+      }
+    });
+    assert.equal(new TextDecoder().decode(core.ask(REQUEST).json), GOOD);
+    assert.equal(started(), 1);
+  });
+
+  it("a reply stays as it was while another request is answered", () => {
+    const engine = standIn(GOOD);
+    let text = '{"answer":"first"}';
+    const { core } = coreOf({
+      ...engine,
+      answer: () => {
+        const reply = new TextEncoder().encode(text);
+        new Uint8Array(engine.memory.buffer).set(reply, engine.output());
+        return reply.length;
+      }
+    });
+    const first = core.ask(REQUEST);
+    text = '{"answer":"other"}';
+    core.ask(REQUEST);
+    assert.equal(new TextDecoder().decode(first.json), '{"answer":"first"}');
+  });
+
+  it("gives each kind of reply its status", () => {
+    // The week call never answers "changed since", so the Worker's own tests can't meet it.
+    assert.equal(statusOf("answer"), 200);
+    assert.equal(statusOf("refused"), 400);
+    assert.equal(statusOf("changedSince"), 409);
+  });
 
   it("throws when the fresh engine breaks too, and starts anew next time", () => {
     const { core, started } = coreOf(

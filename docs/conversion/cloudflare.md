@@ -28,8 +28,17 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   | `wrongMethod`   | 405    | Anything but POST                                            |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (there is no sign-in yet) |
 
-- **Cloudflare's free plan doesn't fit it as it stands:** the numbers and the options are in
-  `cloudflare/README.md`, "Does it fit Cloudflare's limits?".
+- **It stays as the proof that the core runs in workerd**, byte for byte on every week in the shared
+  rulebook. A camp's week is not built here (next).
+
+## Where the week is worked out: in the person's browser
+
+Decided 2026-12-24. On Cloudflare the person's browser runs the core, as in Salesforce today, and the
+Worker is for the records and the screens' calls. Cloudflare's free plan gives a request 10 ms of processor time, and
+that doesn't fit: on GitHub's Linux machine (2026-12-24, CI run 51597749226) the benchmark's small
+camp took 76 ms, the medium 114 ms and the large 958 ms, once running, and one 12-cell week 340 ms.
+No size of camp is safe, so there is no size cap. Memory was never the problem: 7 MB of 128 for the
+large camp. All the figures: `cloudflare/README.md`, "Does it fit Cloudflare's limits?".
 
 ## Built: the camp's records
 
@@ -123,7 +132,22 @@ Free limits, read 2026-12-24
 request, 100,000 requests a day, 5 million rows read and 100,000 written a day, 1 GB an object. The objects' page
 says 30 seconds a request, and also "the same" limits as any Worker; this is held to 10 ms.
 
-The numbers: `npm run measure`, in `cloudflare/`.
+Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51615362991), all at the
+one address and in the one object a camp has. Of each time, about 3.6 ms is only the asking and
+answering. A half locked week costs a save the most, since each row goes through the core's lock gate:
+
+| Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
+| ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
+| Small  | 60    | 28              | 5             | 7.0      | 15 / 4                    | 1.1           | 6.0      | 6.3                   |
+| Medium | 330   | 48              | 11            | 7.7      | 24 / 6                    | 3.2           | 6.3      | 8.0                   |
+| Large  | 840   | 66              | 16            | 8.0      | 31 / 6                    | 4.7           | 7.0      | 9.6                   |
+
+- **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
+- **Time fits, but the large camp is close to 10 ms**, more so on the first request after a pause: that
+  and the request that put the camp to sleep took 13 to 17 ms together. Going over now and then is let
+  through. Cloudflare's own machines were not measured; a trial on a free account would settle it.
+- **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.7, 4.4
+  and 11.6 ms (small, medium, large; in Node on the same machine), on top of the save.
 
 ### Its refusals
 
@@ -149,13 +173,13 @@ its own right. Only the saver's email is kept.
 ## Planned
 
 - **The camp's own free Cloudflare account.** Making it and accepting Cloudflare's terms is the
-  camp's; for the rehearsal, Greg makes the builders' account and accepts the terms, never an
-  agent (P, step 6).
+  camp's. The rehearsal uses an account that already exists; signing in to it and accepting terms
+  stay Greg's, never an agent's (P, step 6).
 - **Screens:** the core half of every screen (rules, words, door calls, record shape) in plain
   TypeScript, drawn by Cloudflare's own drawing layer: whichever is quickest there (maybe React),
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
-- **Back end:** a Worker that answers the screens' calls, running the Rust core as WebAssembly
-  (one call so far, above).
+- **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
+  (above).
 - **The rest of the records:** setup editing, hand edits, versions, publishing, imports, other
   programs and special days, through the same doorway.
 - **Sign-in:** Cloudflare Access, with who may sign in chosen by the camp. Shoresh keeps no

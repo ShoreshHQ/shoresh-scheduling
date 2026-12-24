@@ -223,6 +223,13 @@ describe("a save cut off", () => {
       failure: { kind: "unexplained" }
     });
     assert.deepEqual(await opened(local, camp), first);
+    // The log comes a moment after the reply. It says what kind of failure, never its text.
+    const failed = /A camp records request failed \(\w*Error\)/;
+    for (let i = 0; i < 50 && !failed.test(place.server().log()); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.match(place.server().log(), failed);
+    assert.doesNotMatch(place.server().log(), /cut off/);
     await local.restart();
     assert.deepEqual(await opened(local, camp), first);
     await local.run({ query: `DROP TRIGGER "breaks"`, values: [] });

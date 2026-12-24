@@ -27,6 +27,15 @@ updates:
     ignore:
       - dependency-name: "@sa11y/*"
         versions: [">= 8.4.0"]
+  # The Cloudflare part has its own packages (cloudflare/README.md).
+  - package-ecosystem: npm
+    directory: /cloudflare
+    schedule:
+      interval: weekly
+    groups:
+      cloudflare:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

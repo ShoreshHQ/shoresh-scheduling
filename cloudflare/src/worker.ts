@@ -9,10 +9,11 @@
 import { insideBase } from "./base-path.ts";
 import { bytesOf } from "./body.ts";
 import type { Camp } from "./camp.ts";
-import type { Reply } from "./core.ts";
 import { core } from "./engine.ts";
 import { answerRecords } from "./records-door.ts";
+import { logFailure } from "./log.ts";
 import { refusal } from "./replies.ts";
+import { statusOf } from "./status.ts";
 import type { Who } from "./who.ts";
 
 export { Camp } from "./camp.ts";
@@ -37,18 +38,6 @@ const WHO: Who = { email: "scheduler@example.com", role: "scheduler" };
 
 /** The camp's records: one object for the whole camp, always by this name. */
 const CAMP = "camp";
-
-/** The status a web door gives each kind of reply (core-shape.md, section 2). */
-function statusOf(kind: Reply["kind"]): number {
-  switch (kind) {
-    case "answer":
-      return 200;
-    case "refused":
-      return 400;
-    case "changedSince":
-      return 409;
-  }
-}
 
 /** The call a request names; undefined when it can't be read or names none. */
 function callOf(bytes: Uint8Array): unknown {
@@ -112,8 +101,7 @@ export default {
     try {
       return await respond(request, env);
     } catch (error) {
-      // What went wrong stays in the Worker's own log; the caller hears only that it did.
-      console.error("A request failed:", error);
+      logFailure("A request failed", error);
       return Response.json(
         { failure: { kind: "unexplained" } },
         { status: 500, headers: { "cache-control": "no-store" } }
