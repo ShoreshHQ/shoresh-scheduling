@@ -27,8 +27,9 @@ not loaded yet: load each one before reading the diff.
   (`cargo test -j 2`, `cargo clippy -j 2`; a guard blocks any Rust build without `-j 2`). Heavy
   builds (WebAssembly, the three-machine run) are CI's: read their results, don't rerun them.
   Deliberate mistakes and long comparisons run on GitHub through `skills/engine-proof`, never in
-  this Mac's queue. You can't push or start a run, so give the coordinator the patches and the
-  command, and finish the review from the run's results.
+  this Mac's queue. You can't push or start a run, so write the patches in your own folder and
+  give the coordinator that folder and the command; the coordinator commits them to the branch,
+  starts the run and sends you its results to finish the review.
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
   in the repo.
 - The `tools:` line can't narrow Bash to these commands, so these limits are on you to keep.

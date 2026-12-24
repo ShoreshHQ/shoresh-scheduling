@@ -31,11 +31,22 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   didn't compile.
 - **Run your own test classes first**, so a new test never runs for the first time in a batch
   (2026-12-19: #771 and #774 each failed after more than an hour and needed a second full run; #779
-  ran its own class first and its batch passed). Only when no CI run is using the org: deploy your
-  branch (the command above without `--dry-run`), then run each test class you wrote or changed with
-  `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`. Then put the org
-  back: deploy `main` the same way, and delete from the org only what your branch added. If the org
-  is busy, push without it and say in the PR that the class has not run.
+  ran its own class first and its batch passed). One helper at a time has the org: ask the
+  coordinator for the turn, and say when it is back. CI doesn't wait for you, so check for a CI run
+  before every step, not once.
+  1. Deploy your branch (the command above without `--dry-run`).
+  2. Run each test class you wrote or changed:
+     `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
+  3. Put the org back, whether the tests passed or not. Deploying leaves behind what `main` doesn't
+     have, and a leftover can fail the next batch. List what you added:
+     `git diff --diff-filter=A --name-only origin/main...HEAD -- force-app`. Then, in a fresh
+     checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
+     your own worktree, deploy with the command from step 1 and delete each thing on the list with
+     `sf project delete source --metadata <Type>:<Name> --target-org shoresh-test --no-prompt`.
+  4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
+     coordinator: that run may have failed because of your leftovers.
+
+  If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.

@@ -16,13 +16,13 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
 - A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
   (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was
-  loosened anyway, tell Greg in plain words before the batch merges (Greg, 2026-11-27).
+  loosened anyway, tell Greg in plain words before it merges (Greg, 2026-11-27).
 - Finish the piece before reporting: its known rough spots and leftovers get fixed, and a
   helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
-  be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and report once,
-  when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
+  be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and give the
+  finished report once, when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
   after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
-  only for the compile dry run and the test classes it wrote or changed, one at a time (the repo's
+  only for the compile dry run and, on its turn, the test classes it wrote or changed (the repo's
   `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
