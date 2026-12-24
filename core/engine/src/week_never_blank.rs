@@ -13,65 +13,65 @@ use serde_json::Value;
 
 use crate::progress::Now;
 use crate::week_options::{allowed, busy_at, tie_of};
-use crate::week_rules::{lex_less, priority_rank};
+use crate::week_rules::priority_rank;
 use crate::week_state::{Act, Slot, WeekState};
 
-/// GEN-7.1 to 7.5, 7.8 (`weekNeverBlank.js` neverBlank): each cell of `slots` still empty gets an
-/// activity the group is set up for (7.2) that fits every limit, bending only its weekly max
-/// (7.3): smallest overage first, then high priority, then the one the group has had least, then
-/// the tie key (7.4). Nothing allowed fits: the cell stays Open (7.8). Its dots come from the
-/// checks on the finished week, like any other cell's.
-pub fn never_blank(st: &mut WeekState, slots: &[Slot]) {
-    let board = Rc::clone(&st.board);
+/// Step 7 as `week.js` runs it: every cell to fill, then the cells freed after it.
+pub fn run_never_blank(st: &mut WeekState) {
+    let slots = st.open_slots.clone();
+    never_blank(st, &slots);
+    finish_open(st);
+}
+
+/// GEN-7.1 to 7.5, 7.8: each of these cells still empty gets the least bad activity that may go
+/// there; where none may, it stays Open. Its dots come from the checks on the finished week, like
+/// any other cell's.
+fn never_blank(st: &mut WeekState, slots: &[Slot]) {
     for u in slots {
         if st.assigned.has(u.cell) {
             continue;
         }
         st.tell(|b| Now::at_cell(b, "blank", 7, u, Value::Null, Value::Null));
         st.pause();
-        let mut best: Option<(Act, [f64; 4])> = None;
-        // GEN-7.2: never an activity the group isn't set up for.
-        for &a in board.eligible(u.group) {
-            // GEN-7.1: a limit forbids it (None); only the weekly max may bend.
-            let Some(over_max) = allowed(st, a, u.group, u.period) else {
-                continue;
-            };
-            let act = board.act(a);
-            let had = st.sessions(u.group, a);
-            // GEN-7.3: how far over its weekly max it goes (the bend's only measure). `max` is
-            // there whenever the weekly max bends (`check` bends it only then).
-            let over = if over_max {
-                had + 1.0 - act.max.unwrap_or(f64::NAN)
-            } else {
-                0.0
-            };
-            // A cell with no draw ranks as `undefined` does in JavaScript: never less.
-            let tie = tie_of(st, u, a).unwrap_or(f64::NAN);
-            let rank = [over, f64::from(priority_rank(act.priority)), had, tie];
-            if best.as_ref().is_none_or(|(_, r)| lex_less(&rank, r)) {
-                best = Some((a, rank));
-            }
-        }
-        if let Some((a, _)) = best {
+        if let Some(a) = least_bad(st, u) {
             st.place(a, u.group, u.period);
         }
     }
 }
 
-/// GEN-7.6 (`weekNeverBlank.js` finishOpen): a cell left out for an overlapping one that stayed
-/// Open isn't busy after all, so it joins the cells to fill and is filled now. Each round frees at
-/// least one cell, so the rounds end; there are never more rounds than free cells, plus one.
-pub fn finish_open(st: &mut WeekState) {
-    let mut round = 0;
-    while round <= st.free_slots.len() {
-        let freed: Vec<Slot> = st
-            .busy_then
-            .iter()
-            .map(|(_, s)| *s)
+/// Of the activities set up for the group (GEN-7.2) that fit every limit here, bending only the
+/// weekly max (GEN-7.1): the one the least over its max (7.3), then high priority, then the one the
+/// group has had least, then by the tie key (7.4).
+fn least_bad(st: &mut WeekState, u: &Slot) -> Option<Act> {
+    let board = Rc::clone(&st.board);
+    let mut may: Vec<Act> = board.eligible(u.group).to_vec();
+    may.retain(|&a| allowed(st, a, u.group, u.period).is_some());
+    let ranked = may.into_iter().map(|a| {
+        let (act, had) = (board.act(a), st.count(u.group, a));
+        let max = act.max.unwrap_or(f64::INFINITY);
+        let over = (f64::from(had) + 1.0 - max).max(0.0);
+        // Step 3 draws a key for every free cell and activity, and only free cells are filled.
+        let tie = tie_of(st, u, a).unwrap_or(f64::INFINITY);
+        (a, over, (priority_rank(act.priority), had), tie)
+    });
+    let best = ranked.min_by(|(_, x_over, x, x_tie), (_, y_over, y, y_tie)| {
+        let ties = x_tie.total_cmp(y_tie);
+        x_over.total_cmp(y_over).then(x.cmp(y)).then(ties)
+    });
+    best.map(|(a, ..)| a)
+}
+
+/// GEN-7.6: a cell left out for an overlapping one that stayed Open isn't busy after all, so it
+/// joins the cells to fill and is filled now. Each round takes at least one cell off those left out,
+/// so the rounds end.
+fn finish_open(st: &mut WeekState) {
+    loop {
+        let left_out = st.busy_then.iter().map(|(_, s)| *s);
+        let freed: Vec<Slot> = left_out
             .filter(|s| !busy_at(st, s.group, s.period))
             .collect();
         if freed.is_empty() {
-            break;
+            return;
         }
         for s in &freed {
             st.busy_then.delete(s.cell);
@@ -80,15 +80,7 @@ pub fn finish_open(st: &mut WeekState) {
             st.empty_cells += 1;
         }
         never_blank(st, &freed);
-        round += 1;
     }
-}
-
-/// Step 7 as `week.js` runs it: every cell to fill, then the cells freed after it.
-pub fn run_never_blank(st: &mut WeekState) {
-    let slots = st.open_slots.clone();
-    never_blank(st, &slots);
-    finish_open(st);
 }
 
 #[cfg(test)]
