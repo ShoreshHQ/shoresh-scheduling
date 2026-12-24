@@ -1,0 +1,199 @@
+name: Engine proof
+
+# Extra and by hand only (skills/engine-proof/SKILL.md): the long proofs of the Rust core that the
+# shared Mac would run for hours, on GitHub's standard Linux runners instead. It is not part of CI
+# and no required check waits for it. All the logic is in scripts/engine-proof.sh, which a person
+# can run too.
+#   1. The old build against the new on seeds you choose, in shards (ordinary random camps, tangled
+#      camps, every recorded week), in release, plus a small debug repeat.
+#   2. Deliberate mistakes: each patch in a folder of the chosen branch is applied to a clean copy,
+#      the chosen tests run, and the table says caught, survived, or not tried.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to prove (empty: the branch this workflow was started from)"
+        required: false
+        default: ""
+      diff_seeds:
+        description: "Ordinary random camps to compare (DIFF_SEEDS); 0 for none"
+        default: "1000"
+      diff_from:
+        description: "First ordinary seed (DIFF_FROM)"
+        default: "1"
+      diff_full:
+        description: "1 compares every recorded week in full, the biggest too (DIFF_FULL); 0 leaves the biggest out"
+        default: "1"
+      diff_shards:
+        description: "Jobs to split the ordinary camps over"
+        default: "4"
+      tangled_seeds:
+        description: "Tangled camps to compare (TANGLED_SEEDS); 0 for none. Seeds from 1,000,000 are denser, from 2,000,000 tighter"
+        default: "1000"
+      tangled_from:
+        description: "First tangled seed (TANGLED_FROM)"
+        default: "1"
+      tangled_shards:
+        description: "Jobs to split the tangled camps over"
+        default: "4"
+      debug_seeds:
+        description: "Camps of each kind to run again in a debug build (0 for none)"
+        default: "30"
+      patch_dir:
+        description: "Folder of the chosen branch holding .patch files, one deliberate mistake each (empty: skip)"
+        default: ""
+      test_filter:
+        description: "Tests to run against each deliberate mistake: a test name or part of one"
+        default: "week_differential"
+      mutant_seeds:
+        description: "Camps of each differential in a deliberate-mistake run"
+        default: "200"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  plan:
+    name: Work out the shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shards: ${{ steps.plan.outputs.shards }}
+      diff_seeds: ${{ steps.plan.outputs.diff_seeds }}
+      diff_from: ${{ steps.plan.outputs.diff_from }}
+      tangled_seeds: ${{ steps.plan.outputs.tangled_seeds }}
+      tangled_from: ${{ steps.plan.outputs.tangled_from }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Shards that tile the asked seeds exactly once
+        id: plan
+        env:
+          DIFF_SEEDS: ${{ inputs.diff_seeds }}
+          DIFF_FROM: ${{ inputs.diff_from }}
+          DIFF_FULL: ${{ inputs.diff_full }}
+          DIFF_SHARDS: ${{ inputs.diff_shards }}
+          TANGLED_SEEDS: ${{ inputs.tangled_seeds }}
+          TANGLED_FROM: ${{ inputs.tangled_from }}
+          TANGLED_SHARDS: ${{ inputs.tangled_shards }}
+          DEBUG_SEEDS: ${{ inputs.debug_seeds }}
+        run: bash scripts/engine-proof.sh plan
+
+  compare:
+    name: ${{ matrix.name }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      PROOF_JOBS: 4
+      CARGO_TARGET_DIR: ${{ runner.temp }}/proof-target
+      PROOF_OUT: ${{ runner.temp }}/proof-out
+    steps:
+      # The script comes from the commit this workflow was started from; the code under test from
+      # the chosen ref, so an older branch needs no copy of the script.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          path: code
+          persist-credentials: false
+      - name: The Rust pinned in core/rust-toolchain.toml
+        working-directory: code/core
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/proof-target
+          key: proof-${{ matrix.profile }}-${{ hashFiles('code/core/rust-toolchain.toml', 'code/core/Cargo.lock') }}
+      - name: The comparison
+        env:
+          PROOF_CODE: ${{ github.workspace }}/code
+          DIFF_FULL: ${{ inputs.diff_full }}
+          SHARD_ID: ${{ matrix.id }}
+          SHARD_KIND: ${{ matrix.kind }}
+          SHARD_PROFILE: ${{ matrix.profile }}
+          SHARD_FROM: ${{ matrix.from }}
+          SHARD_COUNT: ${{ matrix.count }}
+        run: bash scripts/engine-proof.sh diff "$SHARD_ID" "$SHARD_KIND" "$SHARD_PROFILE" "$SHARD_FROM" "$SHARD_COUNT"
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: proof-count-${{ matrix.id }}
+          path: ${{ runner.temp }}/proof-out/count-*.tsv
+          if-no-files-found: warn
+
+  mistakes:
+    name: Deliberate mistakes
+    needs: plan
+    if: ${{ inputs.patch_dir != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      PROOF_JOBS: 4
+      CARGO_TARGET_DIR: ${{ runner.temp }}/proof-target
+      PROOF_OUT: ${{ runner.temp }}/proof-out
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          path: code
+          persist-credentials: false
+      - name: The Rust pinned in core/rust-toolchain.toml
+        working-directory: code/core
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/proof-target
+          key: proof-mistakes-${{ hashFiles('code/core/rust-toolchain.toml', 'code/core/Cargo.lock') }}
+      - name: Each patch on a clean copy, then the chosen tests
+        env:
+          PROOF_CODE: ${{ github.workspace }}/code
+          PATCH_DIR: ${{ inputs.patch_dir }}
+          TEST_FILTER: ${{ inputs.test_filter }}
+          MUTANT_SEEDS: ${{ inputs.mutant_seeds }}
+        run: bash scripts/engine-proof.sh mutants "$PATCH_DIR" "$TEST_FILTER"
+
+  report:
+    name: Engine proof, totals
+    # The one line to read: passes only when every shard ran, ran camps, and the seeds are covered once.
+    needs: [plan, compare, mistakes]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: proof-count-*
+          path: counts
+          merge-multiple: true
+      - name: Totals, and every shard accounted for
+        env:
+          PROOF_SHARDS: ${{ needs.plan.outputs.shards }}
+          DIFF_SEEDS: ${{ needs.plan.outputs.diff_seeds }}
+          DIFF_FROM: ${{ needs.plan.outputs.diff_from }}
+          TANGLED_SEEDS: ${{ needs.plan.outputs.tangled_seeds }}
+          TANGLED_FROM: ${{ needs.plan.outputs.tangled_from }}
+          RESULT_DIFF: ${{ needs.compare.result }}
+          RESULT_MUTANTS: ${{ needs.mistakes.result }}
+        run: bash scripts/engine-proof.sh report counts
