@@ -16,6 +16,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)                                               |
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)                                                |
 | `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)                                                 |
+| `cases/runs.json`                 | Whole Generates of chosen camps at chosen amounts of work: every step, point, week and count (below)                                      |
 | `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                                                                |
 | `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)                                                 |
 | `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                                                    |
@@ -136,6 +137,23 @@ bar): at each pause of `generateWeekSteps`, a point `[at, now]`, how far the bar
 days, a repair's shift); the rest keep the count, the ends and the digest. `npm run
 rulebook:progress` makes the file from the week cases (`harvest/makeProgress.js`); CI checks it
 (`__tests__/progress-*.test.js`, and the Rust runner through the door's `progress`).
+
+## A run case
+
+`cases/runs.json` holds camps chosen for the weeks they lead to, each built at a few amounts of work
+(`docs/engine/protocol.md`, GEN-8.8), so a Generate that runs short is held to its answers as closely
+as one that finishes. Every step's whole state is kept, as a step case keeps it; the progress points
+are kept as most progress cases keep them.
+
+```json
+{ "id": "runs-001", "from": ["…where the camp comes from…"], "protocol": ["GEN-8.8", …],
+  "camp": { … },
+  "runs": [ { "work": 1834, "steps": [ … ], "progress": { … }, "week": { … }, "ruleChecks": 1834 } ] }
+```
+
+To add one, add its line with only each run's `work` and run `npm run rulebook:runs`
+(`harvest/makeRuns.js`), which answers every run again. CI checks the file in both engines
+(`__tests__/runs.test.js` and the Rust runner).
 
 ## A step 9 case
 
