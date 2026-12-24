@@ -96,8 +96,6 @@ jobs:
     timeout-minutes: 300
     env:
       PROOF_JOBS: 4
-      CARGO_TARGET_DIR: ${{ runner.temp }}/proof-target
-      PROOF_OUT: ${{ runner.temp }}/proof-out
     steps:
       # The script comes from the commit this workflow was started from; the code under test from
       # the chosen ref, so an older branch needs no copy of the script.
@@ -117,7 +115,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ${{ runner.temp }}/proof-target
+            ${{ runner.temp }}/engine-proof/target
           key: proof-${{ matrix.profile }}-${{ hashFiles('code/core/rust-toolchain.toml', 'code/core/Cargo.lock') }}
       - name: The comparison
         env:
@@ -133,7 +131,7 @@ jobs:
         if: ${{ always() }}
         with:
           name: proof-count-${{ matrix.id }}
-          path: ${{ runner.temp }}/proof-out/count-*.tsv
+          path: ${{ runner.temp }}/engine-proof/out/count-*.tsv
           if-no-files-found: warn
 
   mistakes:
@@ -144,8 +142,6 @@ jobs:
     timeout-minutes: 300
     env:
       PROOF_JOBS: 4
-      CARGO_TARGET_DIR: ${{ runner.temp }}/proof-target
-      PROOF_OUT: ${{ runner.temp }}/proof-out
     steps:
       - uses: actions/checkout@v7
         with:
@@ -163,7 +159,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ${{ runner.temp }}/proof-target
+            ${{ runner.temp }}/engine-proof/target
           key: proof-mistakes-${{ hashFiles('code/core/rust-toolchain.toml', 'code/core/Cargo.lock') }}
       - name: Each patch on a clean copy, then the chosen tests
         env:
