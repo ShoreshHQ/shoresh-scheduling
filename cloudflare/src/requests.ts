@@ -7,8 +7,9 @@
  */
 import { insideBase } from "./base-path.ts";
 import type { Ask } from "./keys.ts";
+import { fromOwnPage } from "./own-page.ts";
 import { personWith, withOwner, type People, type Person } from "./people.ts";
-import { answer, refusal, refusalInWords } from "./replies.ts";
+import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "./roles.ts";
 import { settingsOf, type Env } from "./settings.ts";
 import { SignIn } from "./sign-in.ts";
@@ -55,23 +56,14 @@ const ROUTES: ReadonlyMap<string | null, Route> = new Map<string, Route>([
     {
       method: "GET",
       needs: "choosePeople",
-      reply: async (_request, _person, people) => answer(await people.all())
+      reply: async (_request, _person, people) => {
+        const all = await people.all();
+        // These two alone, whatever else is kept about a person.
+        return answer(all.map(({ email, role }) => ({ email, role })));
+      }
     }
   ]
 ]);
-
-/**
- * Whether Shoresh's own page sent this. A browser names the site a request comes from (Origin), and
- * a page can't change that. A plain form, even one on the same site outside the base path, can't
- * send JSON. A script running on the same site can do both (README.md, "Not defended").
- */
-function fromOwnPage(request: Request): boolean {
-  const type = request.headers.get("content-type") ?? "";
-  return (
-    request.headers.get("origin") === new URL(request.url).origin &&
-    /^application\/json(?:;|$)/i.test(type)
-  );
-}
 
 const ASK = "Ask whoever looks after Shoresh at your camp";
 
@@ -155,12 +147,10 @@ export function answering<E extends Env>(
         signIn ??= new SignIn(place.ask(env));
         return await respond(request, env, place, signIn);
       } catch (error) {
-        // What went wrong stays in the Worker's own log; the caller hears only that it did.
-        console.error("A request failed:", error);
-        return Response.json(
-          { failure: { kind: "unexplained" } },
-          { status: 500, headers: { "cache-control": "no-store" } }
-        );
+        // Only its kind: its message may hold a person's name or email.
+        const kind = error instanceof Error ? error.name : typeof error;
+        console.error(`A request failed (${kind}).`);
+        return unexplained();
       }
     }
   };

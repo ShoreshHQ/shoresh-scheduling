@@ -12,6 +12,7 @@ import type { Settings } from "./settings.ts";
 export type Problem =
   | "no token"
   | "not a token"
+  | "too long"
   | "another algorithm"
   | "signed by a key the team doesn't have"
   | "the team's keys can't be reached"
@@ -24,6 +25,9 @@ export type Problem =
 
 /** Access's clock and this one may differ this much when a token has just been made. */
 const CLOCKS_APART_S = 30;
+
+/** The longest token read. Access's own are a few KB. */
+const MOST_LETTERS = 16 * 1024;
 
 function bytesOf(base64url: string): Uint8Array {
   const text = atob(base64url.replaceAll("-", "+").replaceAll("_", "/"));
@@ -88,6 +92,9 @@ export class SignIn {
     const token = request.headers.get("cf-access-jwt-assertion");
     if (token === null) {
       return { problem: "no token" };
+    }
+    if (token.length > MOST_LETTERS) {
+      return { problem: "too long" };
     }
     const [, head, body, signature] =
       /^([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(token) ?? [];

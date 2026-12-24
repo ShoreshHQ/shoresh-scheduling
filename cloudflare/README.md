@@ -60,6 +60,7 @@ runs Workers in, and talk to it over HTTP:
 | `sign-in.test.ts`    | Nobody gets in without a genuine sign-in, a place on the list and a role that allows it ("What is defended")                              |
 | `core.test.ts`       | If the core breaks part way, a fresh one is asked once more                                                                               |
 | `not-online.test.ts` | It can't go online by accident                                                                                                            |
+| `uploaded.test.ts`   | What would be uploaded is `src/worker.ts`, with nothing from `local/` in it, and lets only the owner in                                   |
 | `strict.test.ts`     | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                          |
 
 ## What is here
@@ -69,6 +70,7 @@ runs Workers in, and talk to it over HTTP:
 | `src/core.ts`      | The one doorway to the Rust core; everything else asks through it |
 | `src/worker.ts`    | What Cloudflare runs                                              |
 | `src/requests.ts`  | Every request's path: sign-in, person, address, role              |
+| `src/own-page.ts`  | Whether a change came from Shoresh's own page                     |
 | `src/sign-in.ts`   | Checks Access's token; `src/keys.ts` holds the team's keys        |
 | `src/people.ts`    | Who the camp lets in; `src/roles.ts` says what each may do        |
 | `src/settings.ts`  | What the camp's owner sets                                        |
@@ -139,20 +141,24 @@ keeps them when a newer Shoresh is put over it.
 
 Tests are in `sign-in.test.ts` unless named.
 
-| Threat                                               | What stops it                                                                                                     | Test                                                    |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Someone gets round Access and asks the Worker itself | No token, no answer, at any address                                                                               | "every address asks for a sign-in first"                |
-| A made-up or changed token                           | The signature is checked with the team's published keys, by RS256 only, whatever the token says                   | "the sign-in": another key, alg none, swapped, tampered |
-| A real token from another app or team, or an old one | Audience, issuer, expiry and start are checked                                                                    | "the sign-in": for another app, another team, expired   |
-| A plain email header or cookie says who it is        | Neither is read                                                                                                   | "refused: none, whatever the plain email header..."     |
-| Access changes its keys, or takes one back           | A new key is fetched when first seen; an old one is dropped within the hour                                       | "the team's keys": when changed                         |
-| Access is down or slow                               | One try of 3 seconds, then 10 seconds' rest; keys held longer than an hour are not trusted. Refused, never let in | "the team's keys": when Access gives..., never answers  |
-| Made-up key names used to flood Access               | The same 10 seconds' rest                                                                                         | "made-up key names can't make the Worker ask again..."  |
-| Access lets in someone the camp didn't list          | Shoresh's own list, whole emails only; an unknown role or a person listed twice is refused                        | "refused everywhere"                                    |
-| A scheduler does what only an admin may              | The roles table, read in one place                                                                                | "may do just what the table says"                       |
-| A setting is missing or mistyped                     | Nobody is let in                                                                                                  | "missing or wrong settings let nobody in"               |
-| Another site sends a change as a signed-in person    | A change must name Shoresh's own site (`Origin`) and be JSON, which a form or link can't send                     | "a request that isn't from Shoresh's own page"          |
-| It goes online by accident                           | The next section                                                                                                  | `not-online.test.ts`                                    |
+| Threat                                               | What stops it                                                                                                                                                                    | Test                                                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Someone gets round Access and asks the Worker itself | No token, no answer, at any address                                                                                                                                              | "every address asks for a sign-in first"                                                           |
+| A made-up or changed token                           | The signature is checked with the team's published keys, by RS256 only, whatever the token says                                                                                  | "the sign-in": another key, alg none, swapped, tampered                                            |
+| A real token from another app or team, or an old one | Audience, issuer, expiry and start are checked                                                                                                                                   | "the sign-in": for another app, another team, expired                                              |
+| A plain email header or cookie says who it is        | Neither is read                                                                                                                                                                  | "refused: none, whatever the plain email header..."                                                |
+| Access changes its keys, or takes one back           | A new key is fetched when first seen; an old one is dropped within the hour                                                                                                      | "the team's keys": when changed                                                                    |
+| Access is down or slow                               | One try of 3 seconds, then 10 seconds' rest; keys held longer than an hour are not trusted. Refused, never let in                                                                | "the team's keys": when Access gives..., never answers                                             |
+| Made-up key names used to flood Access               | The same 10 seconds' rest limits repeats. It doesn't limit a burst: requests that come before Access's first answer ask once each at most. People whose key is held still get in | "made-up key names can't make the Worker ask again...", "...sent at once ask once each at most..." |
+| A huge token, or two in one header                   | Over 16 KB is refused before any of it is decoded; two are not one token                                                                                                         | "the sign-in": longer than 16 KB, two good ones                                                    |
+| The list has the owner as less than an admin         | The owner setting wins, and they are listed once                                                                                                                                 | "the owner stays an admin, listed once..."                                                         |
+| An answer or a log line gives people away            | Browsers keep no answer (`no-store`, `nosniff`); the log says why or what kind of error, never who; the list shows emails and roles only                                         | "no answer or refusal is kept...", "why goes to the log...", "when something breaks..."            |
+| What is uploaded has the local stand-ins in it       | It is built and run by itself: only `src/` and the core, the owner alone on the list, the real clock                                                                             | `uploaded.test.ts`                                                                                 |
+| Access lets in someone the camp didn't list          | Shoresh's own list, whole emails only; an unknown role or a person listed twice is refused                                                                                       | "refused everywhere"                                                                               |
+| A scheduler does what only an admin may              | The roles table, read in one place                                                                                                                                               | "may do just what the table says"                                                                  |
+| A setting is missing or mistyped                     | Nobody is let in                                                                                                                                                                 | "missing or wrong settings let nobody in"                                                          |
+| Another site sends a change as a signed-in person    | A change must name Shoresh's own site (`Origin`) and be JSON, which a form or link can't send                                                                                    | "a request that isn't from Shoresh's own page"; `uploaded.test.ts`, "a change from..."             |
+| It goes online by accident                           | The next section                                                                                                                                                                 | `not-online.test.ts`                                                                               |
 
 **Not defended: a script running on the same site.** When Shoresh lives at a path such as `/try`, the
 rest of the site is, to a browser, the same place. A harmful script on the public page could act as a
@@ -233,16 +239,17 @@ records takes 59 to 63 MB, under half the limit, and the core keeps it for as lo
 
 ## What it depends on
 
-Six packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
+Eight packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
 itself, which is only the files in `src/` and the core.
 
-| Package                       | Why                                                                 |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `wrangler`                    | Cloudflare's own tool: builds the Worker and runs it in workerd     |
-| `typescript`                  | The strict type check. 6.0, because the lint rules can't read 7 yet |
-| `@cloudflare/workers-types`   | What a Worker can use, for that check                               |
-| `@types/node`                 | The same for the tests and tools, which run in Node                 |
-| `eslint`, `typescript-eslint` | The strict lint                                                     |
+| Package                       | Why                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler`                    | Cloudflare's own tool: builds the Worker and runs it in workerd                                                               |
+| `esbuild`, `miniflare`        | The parts of wrangler that build a Worker and run it, for `uploaded.test.ts`. Keep both at the versions wrangler itself names |
+| `typescript`                  | The strict type check. 6.0, because the lint rules can't read 7 yet                                                           |
+| `@cloudflare/workers-types`   | What a Worker can use, for that check                                                                                         |
+| `@types/node`                 | The same for the tests and tools, which run in Node                                                                           |
+| `eslint`, `typescript-eslint` | The strict lint                                                                                                               |
 
 Wrangler's reports to Cloudflare are off: usage in `wrangler.jsonc` (`send_metrics`), and usage,
 error reports and its look-up of where you are in `local/server.ts`. Start it with `npm run dev`,

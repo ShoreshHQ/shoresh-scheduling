@@ -8,7 +8,10 @@
 export type Ask = (url: string, init: RequestInit) => Promise<Response>;
 
 const KEEP_MS = 60 * 60_000;
-/** After an answer or a failure, how long before asking again, so made-up `kid`s can't cause a flood. */
+/**
+ * How long after an answer or a failure before asking again, so made-up `kid`s can't make it ask
+ * again and again. It limits repeats, not requests that come at once (`find`).
+ */
 const REST_MS = 10_000;
 /** How long Access may take, its whole answer included. There is no second try. */
 const MOST_WAIT_MS = 3_000;
@@ -73,8 +76,10 @@ export class Keys {
     if (now - this.#askedAt < REST_MS) {
       return fresh ? "unknown" : "unreachable";
     }
-    // Requests that come while this one waits ask for themselves: they can't wait on another
-    // request's answer in a Worker, and refusing them would break a page's first load.
+    // The rest starts only when an answer is back. Requests that come before then ask for
+    // themselves, once each: they can't wait on another request's answer in a Worker, and refusing
+    // them would break a page's first load. So many made-up `kid`s sent at once ask as many times;
+    // people whose key is held never get this far, and are let in meanwhile.
     const keys = await this.#published(team);
     this.#askedAt = now;
     if (keys === null) {

@@ -71,13 +71,17 @@ export interface Options {
   readonly settings?: Readonly<Record<string, string | undefined>>;
 }
 
-/** Everyone here is made up. `helper` has a role Shoresh doesn't know. */
+/**
+ * Everyone here is made up. `helper` has a role Shoresh doesn't know. The owner is listed as less
+ * than an admin, and `look` has more kept than Shoresh's list shows.
+ */
 export const OWNER = "owner@camp.example";
 export const SCHEDULER = "scheduler@camp.example";
 const PEOPLE = [
+  { email: "Owner@Camp.Example", role: "scheduler" },
   { email: "admin@camp.example", role: "admin" },
   { email: SCHEDULER, role: "scheduler" },
-  { email: "look@camp.example", role: "scheduler" },
+  { email: "look@camp.example", role: "scheduler", note: "made up" },
   { email: "helper@camp.example", role: "helper" },
   { email: "twice@camp.example", role: "scheduler" },
   { email: "Twice@camp.example", role: "admin" }

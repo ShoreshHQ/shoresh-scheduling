@@ -1,9 +1,13 @@
 /** The Worker's own answers, in the shapes the core answers in (core-shape.md, section 2). */
+
+/** On every answer: no browser keeps it, or takes it for anything but the JSON it says it is. */
+export const HEADERS = {
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff"
+};
+
 export function answer(value: unknown): Response {
-  return Response.json(
-    { answer: value },
-    { headers: { "cache-control": "no-store" } }
-  );
+  return Response.json({ answer: value }, { headers: HEADERS });
 }
 
 /** A no about what was asked for. */
@@ -27,6 +31,14 @@ export function refusalInWords(
 function refused(status: number, problem: object, words?: string): Response {
   return Response.json(
     { failure: { kind: "refused", problem, ...(words && { words }) } },
-    { status, headers: { "cache-control": "no-store" } }
+    { status, headers: HEADERS }
+  );
+}
+
+/** Something broke. The caller hears only that it did. */
+export function unexplained(): Response {
+  return Response.json(
+    { failure: { kind: "unexplained" } },
+    { status: 500, headers: HEADERS }
   );
 }

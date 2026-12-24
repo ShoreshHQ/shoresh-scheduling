@@ -4,7 +4,7 @@
  */
 import engine from "../../core/target/wasm32-unknown-unknown/release/engine.wasm";
 import { Core, startEngine } from "./core.ts";
-import { refusal } from "./replies.ts";
+import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 
 /** The biggest request taken: the large synthetic camp's is 17 KB (bench/camps/). */
@@ -68,6 +68,6 @@ export async function buildWeek(request: Request): Promise<Response> {
   const reply = core.ask(bytes);
   return new Response(reply.json, {
     status: statusOf(reply.kind),
-    headers: { "content-type": "application/json", "cache-control": "no-store" }
+    headers: { ...HEADERS, "content-type": "application/json" }
   });
 }

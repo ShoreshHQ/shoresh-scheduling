@@ -121,12 +121,32 @@ describe("the sign-in", () => {
   const good = (): [string, string, string] =>
     partsOf(server.access.signIn(OWNER));
 
+  const whole = (): string => server.access.signIn(OWNER);
+  /** A good token with this much extra in it, and how long it came out. */
+  const padded = (letters: number, from: number, to: number): string => {
+    const value = signedInAs({ padding: "x".repeat(letters) });
+    assert.ok(value.length > from && value.length <= to, String(value.length));
+    return value;
+  };
+  const LONGEST = 16 * 1024;
+
   const refused: [string, () => string][] = [
     ["expired an hour ago", () => signedInAs({ exp: now() - HOUR })],
     ["expired this second", () => signedInAs({ exp: now() })],
     ["with no expiry", () => signedInAs({ exp: undefined })],
     ["with an expiry that is text", () => signedInAs({ exp: "9999999999" })],
-    ["not valid for five minutes yet", () => signedInAs({ nbf: now() + 300 })],
+    // Past the 30 seconds two clocks may differ, and not by much.
+    ["not valid for 45 seconds yet", () => signedInAs({ nbf: now() + 45 })],
+    ["two good ones in one header", () => `${whole()}, ${whole()}`],
+    [
+      "a good one, then another",
+      () => `${whole()}, ${signedInAs({}, {}, stranger)}`
+    ],
+    ["a good one, then a word", () => `${whole()},token`],
+    [
+      "a good one longer than 16 KB",
+      () => padded(12_000, LONGEST, LONGEST + 1000)
+    ],
     ["with a start that is text", () => signedInAs({ nbf: "0" })],
     ["for another app", () => signedInAs({ aud: ["b2".repeat(32)] })],
     ["for no app", () => signedInAs({ aud: undefined })],
@@ -192,6 +212,11 @@ describe("the sign-in", () => {
     });
   }
 
+  it("one just under 16 KB is let in", async () => {
+    const value = padded(11_500, LONGEST - 1000, LONGEST);
+    assert.equal((await send(server, "/me", token(value))).status, 200);
+  });
+
   it("refused: none, whatever the plain email header or the cookie says", async () => {
     const got = await send(server, "/me", {
       "cf-access-authenticated-user-email": OWNER,
@@ -220,6 +245,12 @@ describe("the sign-in", () => {
     const value = signedInAs({ aud: ["b2".repeat(32)] });
     await send(server, "/me", token(value));
     await send(server, "/me", token(server.access.signIn("x@camp.example")));
+    const notAllowed = await send(
+      server,
+      "/people",
+      token(server.access.signIn(SCHEDULER))
+    );
+    assert.equal(notAllowed.text, no("notAllowed"));
     // The log can trail the last answer.
     await wait(500);
     const lines = server.log();
@@ -286,6 +317,38 @@ describe("the team's keys", () => {
     }
     assert.equal(server.access.asked, 1);
     assert.equal((await me(signIn(server.access.pair))).status, 200);
+  });
+
+  it("made-up key names sent at once ask once each at most, and keep nobody else out", async () => {
+    const good = signIn(server.access.pair);
+    assert.equal((await me(good)).status, 200);
+    const madeUp = signIn(newPair("made-up"));
+    // Access answers nobody until all have asked, or for two seconds.
+    const waiting: (() => void)[] = [];
+    server.access.answers = (response) => {
+      waiting.push(() => {
+        response.end(JSON.stringify({ keys: [published(server.access.pair)] }));
+      });
+    };
+    const all = Array.from({ length: 40 }, () => me(madeUp, 11));
+    for (let i = 0; i < 40 && waiting.length < 40; i++) {
+      await wait(50);
+    }
+    // The rest limits repeats, not this: more than one asks.
+    assert.ok(waiting.length > 1, String(waiting.length));
+    assert.equal((await me(good, 11)).status, 200);
+    server.access.answers = undefined;
+    for (const answer of waiting) {
+      answer();
+    }
+    for (const { status } of await Promise.all(all)) {
+      assert.equal(status, 403);
+    }
+    // One was the good sign-in's, before them.
+    assert.ok(server.access.asked <= 41, String(server.access.asked));
+    const asked = server.access.asked;
+    assert.equal((await me(madeUp, 12)).status, 403);
+    assert.equal(server.access.asked, asked);
   });
 
   it("a page's first requests, sent together, are all let in", async () => {
@@ -416,6 +479,68 @@ describe("people and roles", () => {
     });
   }
 
+  it("the owner stays an admin, listed once, when the list has them as less", async () => {
+    // local/server.ts lists them as a scheduler, in other capitals.
+    const people = await send(server, "/people", as(OWNER));
+    const { answer } = JSON.parse(people.text) as {
+      answer: { email: string; role: string }[];
+    };
+    assert.deepEqual(
+      answer.filter(({ email }) => email.toLowerCase() === OWNER),
+      [{ email: OWNER, role: "admin" }]
+    );
+  });
+
+  it("the list shows emails and roles, and nothing else kept about a person", async () => {
+    const people = await send(server, "/people", as(OWNER));
+    assert.match(people.text, /look@camp\.example/);
+    assert.doesNotMatch(people.text, /note|made up/);
+  });
+
+  it("no answer or refusal is kept by a browser, or taken for another type", async () => {
+    const signedIn = as(OWNER);
+    const kinds: [number, string, Headers, string?][] = [
+      [200, "/me", signedIn],
+      [200, "/people", signedIn],
+      [403, "/me", {}],
+      [403, "/me", as("stranger@camp.example")],
+      [403, "/people", as(SCHEDULER)],
+      [403, "/week", token(server.access.signIn(OWNER)), "{}"],
+      [404, "/nowhere", signedIn],
+      [405, "/me", signedIn, "{}"],
+      [400, "/week", signedIn, "{}"],
+      [400, "/week", signedIn, '{"call":"other"}']
+    ];
+    for (const [status, address, headers, body] of kinds) {
+      const got = await send(server, address, headers, body);
+      const what = `${address} ${got.text}`;
+      assert.equal(got.status, status, what);
+      assert.equal(got.headers.get("cache-control"), "no-store", what);
+      assert.equal(got.headers.get("x-content-type-options"), "nosniff", what);
+      assert.match(got.headers.get("content-type") ?? "", /^application\/json/);
+    }
+  });
+
+  it("when something breaks, neither the caller nor the log hears whose request it was", async () => {
+    // Not JSON, so reading the list throws, with this text in the error.
+    const broken = await startLocal({
+      minutes: 2,
+      settings: { LOCAL_PEOPLE: "x@camp.example" }
+    });
+    try {
+      const got = await send(broken, "/me", broken.headers);
+      assert.equal(got.status, 500);
+      assert.equal(got.text, '{"failure":{"kind":"unexplained"}}');
+      assert.equal(got.headers.get("cache-control"), "no-store");
+      assert.equal(got.headers.get("x-content-type-options"), "nosniff");
+      await wait(500);
+      assert.match(broken.log(), /A request failed \(SyntaxError\)\./);
+      assert.doesNotMatch(broken.log(), /@camp|not valid JSON/);
+    } finally {
+      await broken.stop();
+    }
+  });
+
   it("capitals in an email make no difference", async () => {
     const got = await send(server, "/me", as("Scheduler@Camp.Example"));
     assert.match(got.text, /"email":"scheduler@camp\.example"/);
@@ -444,6 +569,10 @@ describe("people and roles", () => {
     const cases: [string, () => Headers][] = [
       ["from another site", () => ({ origin: "https://elsewhere.example" })],
       ["from a page that hides where it is", () => ({ origin: "null" })],
+      [
+        "from an address that starts with this one's",
+        () => ({ origin: `${server.url}.evil.example` })
+      ],
       [
         "from this site's name on another port",
         () => ({ origin: "http://127.0.0.1:1" })
