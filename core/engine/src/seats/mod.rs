@@ -678,7 +678,7 @@ fn solve(input: &Input) -> (Vec<Seat>, Vec<Value>) {
                         .collect()
                 })
                 .collect();
-            let placed = min_cost_assign(&cost, remaining);
+            let placed = min_cost_assign(&flat(&cost), &whole(remaining));
             for (c, j) in rows.iter().zip(placed) {
                 if let Some(j) = j {
                     seat.set((*c).clone(), j);
@@ -808,6 +808,16 @@ fn solve(input: &Input) -> (Vec<Seat>, Vec<Value>) {
         compare_text(&a.time_id, &b.time_id).then_with(|| compare_text(&a.camper_id, &b.camper_id))
     });
     (seats, dropped)
+}
+
+fn flat(cost: &[Vec<Option<f64>>]) -> Vec<f64> {
+    let all = cost.iter().flatten();
+    all.map(|c| c.unwrap_or(crate::min_cost::FORBIDDEN))
+        .collect()
+}
+
+fn whole(room: &[f64]) -> Vec<u32> {
+    room.iter().map(|r| r.ceil() as u32).collect()
 }
 
 fn at(v: &[f64], i: usize) -> f64 {
@@ -941,7 +951,7 @@ fn place_linked_choices(
         })
         .collect();
 
-    let placed = min_cost_assign(&cost, &capacity);
+    let placed = min_cost_assign(&flat(&cost), &whole(&capacity));
     for (camper, j) in rows.iter().zip(placed) {
         let Some((id, members)) = j.and_then(|j| columns.get(j)).copied() else {
             continue;
