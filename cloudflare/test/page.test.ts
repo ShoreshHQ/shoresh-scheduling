@@ -289,7 +289,16 @@ describe("opening a week and generating it", () => {
       ) > 100,
       "the bar can be seen"
     );
+    // What it was working on is ended, not left running where nobody sees it.
+    await page.run(`(() => {
+      const end = Worker.prototype.terminate;
+      Worker.prototype.terminate = function () {
+        window.ended = true;
+        return end.call(this);
+      };
+    })()`);
     await page.click("[data-action=cancel]");
+    await page.until("window.ended === true");
     await page.until("document.querySelector('.notice') !== null");
     assert.equal(await page.text(".notice"), "Stopped. Week 1 wasn't changed.");
     const longest = Number(await page.run("window.longest"));
