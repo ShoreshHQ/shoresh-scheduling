@@ -7,7 +7,7 @@ import type { Camp } from "./camp.ts";
 import { refusal } from "./replies.ts";
 import type { Who } from "./who.ts";
 
-/** A made-up camp of 60 groups saves 40 KB; the core keeps at most 120 KB of notes. */
+/** The benchmark's large camp saves 5 KB; the core keeps at most 120 KB of notes with a week. */
 export const MOST_BYTES = 512 * 1024;
 
 const STATUS = { refused: 400, changedSince: 409, unexplained: 500 } as const;

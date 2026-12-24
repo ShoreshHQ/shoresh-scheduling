@@ -22,7 +22,7 @@ const query = (text: string): Statement => ({ query: text, values: [] });
  */
 const AS_RELEASED = [
   "31ba1038b301098e174f05d8805d3f54bb7f2d9af567d8aedcde5c32960a4d05",
-  "SCHEDULE_HASH"
+  "86ba4cc077685e2691f5a8d09be23cb3c37bfda7c9dc665233a82aa2a7780daf"
 ];
 
 const SCHEDULE = /"schedule(?:Day)?"/;
@@ -124,6 +124,15 @@ describe("a camp's tables brought up to date", () => {
     await local.restart();
     assert.equal(await says(local), "weekNotStarted");
     assert.deepEqual(await stepsDone(local), [1, 2]);
+  });
+
+  it("tables a step couldn't finish are never read, even when they look right", async () => {
+    const local = place.camp();
+    await local.put(camp);
+    // As if only the step's number were lost: running it again fails.
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 2`));
+    await local.restart();
+    assert.equal(await says(local), "unexplained");
   });
 
   it("an older Shoresh put back refuses a newer one's tables, and changes nothing", async () => {

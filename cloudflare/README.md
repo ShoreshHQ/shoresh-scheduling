@@ -1,11 +1,12 @@
 # The Cloudflare part
 
 A small program (a Cloudflare "Worker") that builds a camp's week with the same Rust core every
-other place uses. Send it a made-up camp; it sends back the week, byte for byte what the shared
-rulebook expects.
+other place uses, and keeps the camp's records in its own database (a "Durable Object"). Send it a
+made-up camp; it sends back the week, byte for byte what the shared rulebook expects. Or open the
+made-up camp it keeps, and save a built week.
 
-This is the first piece only. It keeps no records, has no sign-in and no screens, and runs **only on
-the computer you start it on**. What comes later, and what is only true of Cloudflare:
+These are the first pieces only. It has no sign-in and no screens, and runs **only on the computer you
+start it on**. What comes later, and what is only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
 ## Run it
@@ -22,7 +23,8 @@ npm ci
 npm run dev
 ```
 
-It says `Ready: POST http://127.0.0.1:8787/week`. In another window, from `cloudflare/`, build the
+It puts one made-up camp in (kept in `.wrangler/state` between runs), and says `Ready` with a line to
+read its week. In another window, from `cloudflare/`, build the
 benchmark's small made-up camp:
 
 ```sh
@@ -45,25 +47,34 @@ CI runs all four on every change here, in `core/` or in `rulebook/` ("Cloudflare
 locally"; `docs/ci-setup.md`). The tests start the Worker in workerd, the program Cloudflare itself
 runs Workers in, and talk to it over HTTP:
 
-| Test                 | What it proves                                                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `week.test.ts`       | Every week case in the shared rulebook, through the Worker, byte for byte                                                                 |
-| `requests.test.ts`   | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards |
-| `base-path.test.ts`  | It answers only inside its own part of a site                                                                                             |
-| `core.test.ts`       | If the core breaks part way, a fresh one is asked once more                                                                               |
-| `not-online.test.ts` | It can't go online by accident                                                                                                            |
-| `strict.test.ts`     | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                          |
+| Test                 | What it proves                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `week.test.ts`       | Every week case in the shared rulebook, through the Worker, byte for byte                                                                                    |
+| `requests.test.ts`   | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards                    |
+| `records.test.ts`    | What every place that keeps records must do; every rulebook week they can hold, saved and read back; saves that are wrong, cut off by a crash, or sent twice |
+| `migrations.test.ts` | Tables brought up to date from each earlier step with a camp in them; a failed step put back; a newer camp left alone                                        |
+| `web.test.ts`        | What a browser hears when the reply isn't the camp's own                                                                                                     |
+| `base-path.test.ts`  | It answers only inside its own part of a site                                                                                                                |
+| `core.test.ts`       | If the core breaks part way, a fresh one is asked once more                                                                                                  |
+| `not-online.test.ts` | It can't go online by accident                                                                                                                               |
+| `strict.test.ts`     | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                                             |
 
 ## What is here
 
-| Path               | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `src/core.ts`      | The one doorway to the Rust core; everything else asks through it   |
-| `src/worker.ts`    | The Worker: one address, `POST /week`                               |
-| `src/base-path.ts` | Which addresses are the Worker's                                    |
-| `local/`           | Starts it on this computer, and stops anything that would upload it |
-| `bench/`           | The measuring, and the three made-up camps it uses                  |
-| `wrangler.jsonc`   | The Worker's settings                                               |
+| Path                                               | What it does                                                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core.ts`                                      | The one doorway to the Rust core; everything else asks through it                                                                                    |
+| `src/worker.ts`                                    | The Worker: which address does what, and who is asking                                                                                               |
+| `src/records-door.ts`                              | `POST /records/read` and `POST /records/save`                                                                                                        |
+| `src/camp.ts`                                      | The camp's Durable Object                                                                                                                            |
+| `src/camp-week.ts`                                 | A week opened from its tables, and a built one saved                                                                                                 |
+| `src/migrations.ts`                                | The tables, in numbered steps                                                                                                                        |
+| `src/engine.ts`, `body.ts`, `replies.ts`, `who.ts` | The core as this Worker loads it; a request's bytes up to a limit; a refusal; the signed-in person                                                   |
+| `../screens/records/`                              | What a screen asks and what every place answers (`../screens/README.md`)                                                                             |
+| `src/base-path.ts`                                 | Which addresses are the Worker's                                                                                                                     |
+| `local/`                                           | Starts it on this computer with a made-up camp and a door to its tables (`local/worker.ts`, never uploaded), and stops anything that would upload it |
+| `bench/`                                           | The measuring, and the three made-up camps it uses                                                                                                   |
+| `wrangler.jsonc`                                   | The Worker's settings                                                                                                                                |
 
 `BASE_PATH` in `wrangler.jsonc` says where on its site the Worker lives: `/`, or a path such as
 `/try` when something else serves the rest. Under `/try` it answers `/try/week`, never `/tryout`.
@@ -125,7 +136,7 @@ only a trial there would show them; a Mac takes about half to two thirds as long
 
 Ways forward, none built:
 
-1. **Build the week inside the Durable Object** that will keep the records. Cloudflare's
+1. **Build the week inside the Durable Object** that keeps the records. Cloudflare's
    [page on those](https://developers.cloudflare.com/durable-objects/platform/limits/) gives 30
    seconds a request and lists no lower figure for the free plan, but also says they have "the same"
    limits as any Worker. If the 30 seconds holds on the free plan, every camp here fits with no cap.
@@ -134,10 +145,12 @@ Ways forward, none built:
    keeps and checks records, and Cloudflare's limit stops mattering for builds.
 3. **The paid plan**, $5 a month for the account: the large camp uses about 1 of its 30 seconds.
 
+Opening and saving a week costs far less: `docs/conversion/cloudflare.md`, "What it costs".
+
 ## What it depends on
 
 Six packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
-itself, which is only the files in `src/` and the core.
+itself, which is only the files in `src/` and `../screens/records/`, and the core.
 
 | Package                       | Why                                                                 |
 | ----------------------------- | ------------------------------------------------------------------- |

@@ -659,6 +659,90 @@ describe("a request that can't be read", () => {
   });
 });
 
+describe("a group away this week", () => {
+  it("nothing is built for it; the others are, and it is saved", async () => {
+    const camp = benchCamp("small");
+    const [away, ...others] = camp.groups;
+    assert.ok(away);
+    const exception = {
+      id: "away",
+      activity: null,
+      location: null,
+      group: away.id,
+      fixedActivity: null,
+      recurringActivity: null
+    };
+    const { local, opened: first } = await put({
+      ...camp,
+      weekExceptions: [exception]
+    });
+    const change = generated(first, 1);
+    const at = first.schedule.days[0]?.groups.findIndex(
+      ({ id }) => id === away.id
+    );
+    assert.ok(at !== undefined && at >= 0);
+    change.days.forEach(({ rows }, d) => {
+      assert.equal(rows[at], first.schedule.days[d]?.rows[at]);
+      assert.equal(rows.filter((row) => /\d/.test(row)).length, others.length);
+    });
+    assert.ok("answer" in (await local.records.save(change)));
+  });
+});
+
+describe("a camp over the years", () => {
+  it("another season, and another week, are never mixed in or touched", async () => {
+    const camp = benchCamp("medium");
+    const { local, opened: first } = await put(camp);
+    // Next year's: a copy, so every id is there twice.
+    const nextYear: CampWeek = {
+      ...camp,
+      season: { ...camp.season, id: "season-2", name: "Summer 2027" },
+      activities: camp.activities.map((one) => ({
+        ...one,
+        name: `${one.name} 2`
+      }))
+    };
+    await local.put(nextYear);
+    // And another week this year, with a group away.
+    await local.run(
+      {
+        query: `INSERT INTO "week" SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
+                FROM "week" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
+        query: `INSERT INTO "schedule" SELECT "season", "program", 'week-2', "revision", "option", "notes", NULL, NULL
+                FROM "schedule" WHERE "season" = ?`,
+        values: [camp.season.id]
+      },
+      {
+        query: `INSERT INTO "weekException" ("season", "week", "id", "group") VALUES (?, 'week-2', 'away', ?)`,
+        values: [camp.season.id, camp.groups[0]?.id ?? ""]
+      }
+    );
+    assert.deepEqual(await opened(local, camp), first);
+    const others = [
+      weekOf(nextYear),
+      { ...weekOf(camp), week: "week-2" }
+    ] as const;
+    const before = await Promise.all(
+      others.map((one) => local.records.read(one))
+    );
+    const [year, week] = before;
+    assert.ok(year && "answer" in year && week && "answer" in week);
+    assert.deepEqual(year.answer.activities, nextYear.activities);
+    assert.deepEqual(
+      week.answer.weekExceptions.map(({ group }) => group),
+      [camp.groups[0]?.id]
+    );
+    assert.ok("answer" in (await local.records.save(generated(first, 1))));
+    assert.deepEqual(
+      await Promise.all(others.map((one) => local.records.read(one))),
+      before
+    );
+  });
+});
+
 describe("a week Generate can't be given yet", () => {
   it("one that was never started: refused", async () => {
     const camp = benchCamp("small");
