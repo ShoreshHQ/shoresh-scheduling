@@ -10,6 +10,8 @@ name: Engine proof
 #      the chosen tests run, and the table says caught, survived, or not tried.
 # The commit to prove is resolved once, in the first job; every job checks out exactly that commit.
 on:
+  push:
+    branches: [ci/proof-on-ci]
   workflow_dispatch:
     inputs:
       ref:
@@ -95,18 +97,18 @@ jobs:
         id: plan
         env:
           PROOF_CODE: ${{ github.workspace }}/code
-          DIFF_SEEDS: ${{ inputs.diff_seeds }}
-          DIFF_FROM: ${{ inputs.diff_from }}
-          DIFF_FULL: ${{ inputs.diff_full }}
-          DIFF_SHARDS: ${{ inputs.diff_shards }}
-          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds }}
-          TANGLED_LOOSE_FROM: ${{ inputs.tangled_loose_from }}
-          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds }}
-          TANGLED_DENSE_FROM: ${{ inputs.tangled_dense_from }}
-          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds }}
-          TANGLED_TIGHT_FROM: ${{ inputs.tangled_tight_from }}
-          TANGLED_SHARDS: ${{ inputs.tangled_shards }}
-          DEBUG_SEEDS: ${{ inputs.debug_seeds }}
+          DIFF_SEEDS: ${{ inputs.diff_seeds || '10000' }}
+          DIFF_FROM: ${{ inputs.diff_from || '1' }}
+          DIFF_FULL: ${{ inputs.diff_full || '1' }}
+          DIFF_SHARDS: ${{ inputs.diff_shards || '1' }}
+          TANGLED_LOOSE_SEEDS: ${{ inputs.tangled_loose_seeds || '1000' }}
+          TANGLED_LOOSE_FROM: ${{ inputs.tangled_loose_from || '1' }}
+          TANGLED_DENSE_SEEDS: ${{ inputs.tangled_dense_seeds || '1000' }}
+          TANGLED_DENSE_FROM: ${{ inputs.tangled_dense_from || '1000000' }}
+          TANGLED_TIGHT_SEEDS: ${{ inputs.tangled_tight_seeds || '10000' }}
+          TANGLED_TIGHT_FROM: ${{ inputs.tangled_tight_from || '2000000' }}
+          TANGLED_SHARDS: ${{ inputs.tangled_shards || '4' }}
+          DEBUG_SEEDS: ${{ inputs.debug_seeds || '30' }}
           PATCH_DIR: ${{ inputs.patch_dir }}
         run: bash scripts/engine-proof.sh plan
 
@@ -147,7 +149,7 @@ jobs:
         env:
           PROOF_CODE: ${{ github.workspace }}/code
           PROOF_SHA: ${{ needs.plan.outputs.sha }}
-          DIFF_FULL: ${{ inputs.diff_full }}
+          DIFF_FULL: ${{ inputs.diff_full || '1' }}
           SHARD_ID: ${{ matrix.id }}
           SHARD_KIND: ${{ matrix.kind }}
           SHARD_PROFILE: ${{ matrix.profile }}
@@ -195,9 +197,9 @@ jobs:
           PROOF_CODE: ${{ github.workspace }}/code
           PROOF_SHA: ${{ needs.plan.outputs.sha }}
           PATCH_DIR: ${{ inputs.patch_dir }}
-          TEST_FILTER: ${{ inputs.test_filter }}
-          MUTANT_SEEDS: ${{ inputs.mutant_seeds }}
-          ALLOW_UNTRIED: ${{ inputs.allow_untried }}
+          TEST_FILTER: ${{ inputs.test_filter || 'week_differential' }}
+          MUTANT_SEEDS: ${{ inputs.mutant_seeds || '1000' }}
+          ALLOW_UNTRIED: ${{ inputs.allow_untried || '0' }}
         run: bash scripts/engine-proof.sh mutants "$PATCH_DIR" "$TEST_FILTER"
       # Even when the job failed or ran out of time: what was decided so far.
       - uses: actions/upload-artifact@v7
