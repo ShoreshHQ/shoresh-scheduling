@@ -68,7 +68,7 @@ runs Workers in, and talk to it over HTTP:
 | ------------------ | ----------------------------------------------------------------- |
 | `src/core.ts`      | The one doorway to the Rust core; everything else asks through it |
 | `src/worker.ts`    | What Cloudflare runs                                              |
-| `src/shoresh.ts`   | Every request's path: sign-in, person, address, role              |
+| `src/requests.ts`  | Every request's path: sign-in, person, address, role              |
 | `src/sign-in.ts`   | Checks Access's token; `src/keys.ts` holds the team's keys        |
 | `src/people.ts`    | Who the camp lets in; `src/roles.ts` says what each may do        |
 | `src/settings.ts`  | What the camp's owner sets                                        |
@@ -101,7 +101,7 @@ Anything else is refused in one plain sentence. Why goes to the Worker's own log
 
 These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
 (`docs/conversion/core.md`, section 5). `src/roles.ts` is the only table, and every address in
-`src/shoresh.ts` must name what it needs. Nothing accepts terms or changes the list yet.
+`src/requests.ts` must name what it needs. Nothing accepts terms or changes the list yet.
 
 **The list of people is the owner alone until the records piece.** That piece gives `src/worker.ts`
 a `People` (`src/people.ts`: one call, `all()`) that reads the camp's Durable Object. The owner
@@ -157,7 +157,7 @@ Tests are in `sign-in.test.ts` unless named.
 **Not defended: a script running on the same site.** When Shoresh lives at a path such as `/try`, the
 rest of the site is, to a browser, the same place. A harmful script on the public page could act as a
 signed-in person who opens it. Nothing the Worker checks can tell them apart. A camp's real Shoresh
-should have an address of its own (such as `shoresh.` in front of the camp's domain).
+should have an address of its own (one only it uses, on the camp's domain).
 
 **No library checks the token.** It is one algorithm and four claims, so `src/sign-in.ts` and
 `src/keys.ts` use the crypto built into the platform. `jose`, the library in Cloudflare's example, is well

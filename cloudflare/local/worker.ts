@@ -5,7 +5,7 @@
  */
 import type { Listed } from "../src/people.ts";
 import type { Env } from "../src/settings.ts";
-import { shoresh } from "../src/shoresh.ts";
+import { answering } from "../src/requests.ts";
 
 interface LocalEnv extends Env {
   /** Where the stand-in for Access publishes its keys. */
@@ -16,7 +16,7 @@ interface LocalEnv extends Env {
   readonly LOCAL_SIGN_IN?: string;
 }
 
-const worker = shoresh<LocalEnv>({
+const worker = answering<LocalEnv>({
   people: (env) => ({
     all: () => Promise.resolve(JSON.parse(env.LOCAL_PEOPLE) as Listed[])
   }),

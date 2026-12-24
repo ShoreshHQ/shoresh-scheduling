@@ -144,7 +144,7 @@ async function respond<E extends Env>(
   return route.reply(request, person, people);
 }
 
-export function shoresh<E extends Env>(
+export function answering<E extends Env>(
   place: Place<E>
 ): { fetch(request: Request, env: E): Promise<Response> } {
   let signIn: SignIn | undefined;
