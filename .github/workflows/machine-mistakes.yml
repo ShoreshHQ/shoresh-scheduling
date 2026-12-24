@@ -1,0 +1,109 @@
+name: Machine-made mistakes
+
+# Extra and by hand only (skills/engine-proof/SKILL.md): plants a mistake in one changed line at a
+# time and says whether any test notices. Not part of CI; no required check waits for it. A
+# survivor doesn't fail the run: someone reads it and adds a test, or says why it is harmless.
+on:
+  push:
+    branches: [ci/machine-mistakes]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to try"
+        required: true
+      base:
+        description: "Only lines changed since this branch or commit"
+        default: "origin/main"
+      most:
+        description: "Most mistakes in each of the 4 Rust and 4 TypeScript jobs"
+        default: "12"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  REF: ${{ inputs.ref || '28464f5eb403ecc145ca2e3f7a34b019743e1085' }}
+  BASE: ${{ inputs.base || 'd9fd192cde945894a7071671a5678339db56bb8c' }}
+  MOST: ${{ inputs.most || '12' }}
+
+jobs:
+  rust:
+    name: Rust, part ${{ matrix.shard }}
+    env:
+      REF: ${{ inputs.ref || '78ed2faaf11ef4644964c50ee8d1de11349950fc' }}
+      BASE: ${{ inputs.base || 'b70a0edc717160ebaa8872ea9a2ae953b0c054ce' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install
+        working-directory: core
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}
+      - run: command -v cargo-mutants || cargo install --locked cargo-mutants@27.1.0
+      - name: One mistake at a time in the changed Rust, then every core test
+        working-directory: core
+        # --in-place: the tests read ../rulebook, which a copy of core/ alone wouldn't have.
+        run: |
+          git diff --relative "$BASE...HEAD" -- . > "$RUNNER_TEMP/changed.diff"
+          total=$(cargo mutants --list --in-diff "$RUNNER_TEMP/changed.diff" | wc -l)
+          echo "$total mistakes possible" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$total" = 0 ]; then exit 0; fi
+          shards=$(( (total + MOST - 1) / MOST ))
+          if [ "$shards" -lt 4 ]; then shards=4; fi
+          code=0
+          cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
+            --shard "${{ matrix.shard }}/$shards" --output "$RUNNER_TEMP/out" || code=$?
+          for f in missed caught timeout unviable; do
+            { echo; echo "**$f**"; echo '```'; cat "$RUNNER_TEMP/out/mutants.out/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          # 2: some survived. 3: some ran out of time. Both are results to read, not failures.
+          case "$code" in 0|2|3) ;; *) exit "$code" ;; esac
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: rust-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/mutants.out/*.txt
+          if-no-files-found: ignore
+
+  typescript:
+    name: TypeScript, part ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          path: code
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The core's WebAssembly, which the Worker loads
+        working-directory: code/core
+        run: |
+          rustup toolchain install
+          cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+      - run: npm ci
+        working-directory: code/cloudflare
+      - name: One mistake at a time in the changed TypeScript, then the types and every test
+        run: node scripts/machine-mistakes.mjs code "$BASE" "${{ matrix.shard }}" 4 "$MOST"
