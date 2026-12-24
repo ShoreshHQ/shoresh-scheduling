@@ -56,10 +56,11 @@ function inNodeMs(ask: string): string {
 }
 
 console.log(
-  "\n| Camp | Cells | Request | Rows read | Rows written | Sent KB | Answered KB | First, ms | Each after, ms |"
+  "\n| Camp | Cells | Request | Rows read | Rows written | Sent KB | Answered KB | Each, ms | When the camp was asleep, ms |"
 );
 console.log("|---|---|---|---|---|---|---|---|---|");
 const checks: string[] = [];
+const nothing: string[] = [];
 let most = 0;
 for (const size of ["small", "medium", "large"] as const) {
   for (const locked of [false, true]) {
@@ -69,6 +70,15 @@ for (const size of ["small", "medium", "large"] as const) {
     try {
       const local = localCamp(server.url, "camp");
       await local.put(camp);
+      // A week built there, only to tell which workerd is the Worker's own: the rest is too quick.
+      const { pid } = await firstRequest(server, async () => {
+        await (
+          await fetch(`${server.url}/week`, {
+            method: "POST",
+            body: generateRequest(benchCamp("large"), 1)
+          })
+        ).arrayBuffer();
+      });
       const week = {
         what: "week",
         season: camp.season.id,
@@ -100,6 +110,12 @@ for (const size of ["small", "medium", "large"] as const) {
         }
         ({ seen } = reply.answer);
       };
+      if (!locked) {
+        const ms = await meanCpuMs(pid, async () => {
+          await (await fetch(`${server.url}/`)).arrayBuffer();
+        });
+        nothing.push(ms.toFixed(1));
+      }
       const cells = camp.schedule.days.reduce(
         (sum, { blocks, groups }) => sum + blocks.length * groups.length,
         0
@@ -108,16 +124,18 @@ for (const size of ["small", "medium", "large"] as const) {
         action: "read" | "save",
         send: () => Promise<void>
       ): Promise<void> => {
-        await local.restart();
-        const { pid, first } = await firstRequest(server, send);
         const each = await meanCpuMs(pid, send);
+        const starting = await meanCpuMs(pid, async () => {
+          await local.restart();
+          await send();
+        });
         const body = action === "read" ? week : next();
         const cost = await local.count(action, body);
         seen = cost.reply.answer?.seen ?? seen;
         most = Math.max(most, cost.rowsWritten);
         const name = `${action === "read" ? "Open" : "Save"}${locked ? ", half locked" : ""}`;
         console.log(
-          `| ${size} | ${String(cells)} | ${name} | ${String(cost.rowsRead)} | ${String(cost.rowsWritten)} | ${kb(body)} | ${kb(cost.reply)} | ${first.toFixed(0)} | ${each.toFixed(1)} |`
+          `| ${size} | ${String(cells)} | ${name} | ${String(cost.rowsRead)} | ${String(cost.rowsWritten)} | ${kb(body)} | ${kb(cost.reply)} | ${each.toFixed(1)} | ${starting.toFixed(1)} |`
         );
         if (action === "save" && !locked) {
           const now = await read();
@@ -138,6 +156,9 @@ for (const size of ["small", "medium", "large"] as const) {
     }
   }
 }
+console.log(
+  `\nOf each, a request that does nothing takes: ${nothing.join(", ")} ms. "Asleep" counts two: one puts it to sleep.`
+);
 console.log(
   "\nThe core's own work on a week as saved, in Node on this machine, and the camp's size kept:\n"
 );
