@@ -8,7 +8,9 @@ use std::rc::Rc;
 use super::bounds::Bounds;
 use super::open::Cost;
 use super::over_run;
-use crate::week_options::{Shortfall, allowed, head_of, shortfall, tie_of};
+use crate::week_options::{
+    ShortCounts, Shortfall, allowed, head_of, short_counts, shortfall, tie_of,
+};
 use crate::week_rules::{lex_less, priority_rank};
 use crate::week_state::{
     Act, Board, Cell, Day, Group, Id, IdSet, Ledger, Period, Slot, Table, WeekState,
@@ -171,8 +173,8 @@ fn now_in(st: &WeekState, k: Cell) -> Option<Act> {
 
 // GEN-8.12: a move never takes a group below a minimum it meets, and never makes either count
 // larger; a group already short may trade a short session for another group's.
-fn worse_short(now: &Shortfall, before: &Shortfall) -> bool {
-    let ([pairs, sessions], [had_pairs, had_sessions]) = (now.counts(), before.counts());
+fn worse_short([pairs, sessions]: ShortCounts, before: &Shortfall) -> bool {
+    let [had_pairs, had_sessions] = before.counts();
     pairs > had_pairs || sessions > had_sessions
 }
 
@@ -372,11 +374,11 @@ impl Solver {
     /// Every cell is decided: keeps the arrangement if it is the best so far. (It fills enough:
     /// [`Solver::too_few`] has just said so.)
     fn weigh(&mut self, st: &WeekState) {
-        let short = shortfall(st, &self.groups);
-        let [pairs, sessions] = match self.ask.goal {
+        let short = match self.ask.goal {
             Goal::FillAnyway => [0.0, 0.0],
-            Goal::Fill | Goal::Minimums => short.counts(),
+            Goal::Fill | Goal::Minimums => short_counts(st, &self.groups),
         };
+        let [pairs, sessions] = short;
         let rank = [
             pairs,
             sessions,
@@ -386,13 +388,13 @@ impl Solver {
         let ranks_first = self.best.as_ref().is_none_or(|b| lex_less(&rank, &b.rank));
         let fuller = self.best.as_ref().is_some_and(|b| self.filled > b.filled);
         let better = match self.ask.goal {
-            Goal::Fill => !worse_short(&short, &self.short_before) && (fuller || ranks_first),
+            Goal::Fill => !worse_short(short, &self.short_before) && (fuller || ranks_first),
             Goal::FillAnyway => fuller || ranks_first,
             Goal::Minimums => {
                 ranks_first
-                    && !worse_short(&short, &self.short_before)
-                    && !lost_minimum(&short, &self.short_before)
-                    && lex_less(&short.counts(), &self.short_before.counts())
+                    && !worse_short(short, &self.short_before)
+                    && lex_less(&short, &self.short_before.counts())
+                    && !lost_minimum(&shortfall(st, &self.groups), &self.short_before)
             }
         };
         if !better {
@@ -406,7 +408,10 @@ impl Solver {
             bends: self.bends,
             changes: self.changes,
             cost: (self.ask.goal == Goal::FillAnyway)
-                .then(|| Cost::of(&self.board, &short, &self.short_before))
+                .then(|| {
+                    let short = shortfall(st, &self.groups);
+                    Cost::of(&self.board, &short, &self.short_before)
+                })
                 .flatten(),
             placed: heads
                 .filter_map(|s| Some((now_in(st, s.cell)?, s)))

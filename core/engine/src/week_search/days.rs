@@ -11,7 +11,7 @@ use super::solver::{Ask, Change, Found, Goal, Order, solve};
 use super::{DayWhy, free_on, groups_on, out_of_work, start_search};
 use crate::progress::Now;
 use crate::week_across::move_across_days;
-use crate::week_options::shortfall;
+use crate::week_options::short_counts;
 use crate::week_state::{Act, Board, Cell, Day, Slot, WeekState};
 
 // GEN-8.17, "Step 8 budget": the most steps of a region's search, the first try at a fuller day, a
@@ -197,7 +197,7 @@ fn raise_minimums(st: &mut WeekState) {
         let all: Vec<Cell> = free_on(st, d).iter().map(|s| s.cell).collect();
         let mut pass = 0.0;
         loop {
-            let left = shortfall(st, &groups).sessions;
+            let [_, left] = short_counts(st, &groups);
             if left == 0.0 || pass > left || out_of_work(st) {
                 break;
             }

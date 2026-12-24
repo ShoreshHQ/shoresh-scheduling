@@ -15,6 +15,9 @@ Rust (run as WebAssembly), the screens' rules and words in plain TypeScript, and
 comes out differently on another machine, a platform leaking into the core, and a "simplification"
 that isn't one.
 
+If you were given this file to follow rather than started as this agent, the three skills above are
+not loaded yet: load each one before reading the diff.
+
 ## Limits
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
