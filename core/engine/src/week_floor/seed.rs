@@ -111,4 +111,25 @@ mod tests {
         assert_eq!(st.assigned.len(), 2);
         assert_eq!(st.held("g1", 0, "b0"), Some("swim"));
     }
+    /// GEN-8.20, 8.21: "a|b" and "a", "b" read as one frame, so the imported week can have more
+    /// blocks than this one. An activity past this week's last block goes where a block with no
+    /// id is, and nowhere without one.
+    #[test]
+    fn gen_8_21_a_block_past_this_weeks() {
+        let seeded = |blocks: Value| {
+            let camp = json!({ "groups": [{ "id": "g" }], "activities": [{ "id": "swim" }],
+                "days": [{ "dateValue": "2026-07-06", "blocks": blocks,
+                           "groups": [{ "id": "g" }], "items": [], "rows": [""] }] });
+            let imported = json!({ "dateValue": "2026-07-06",
+                "blocks": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "groups": [{ "id": "g" }],
+                "items": [{ "kind": "A", "id": "swim" }], "rows": [",,1"] });
+            let model = read_setup(&camp).unwrap();
+            let days = read_days(&[&imported], &read_parts_of_day(None));
+            let st = seed(&model, &days);
+            let cells = st.assigned.iter().map(|(k, _)| st.board.cell_text(k));
+            cells.collect::<Vec<_>>()
+        };
+        assert_eq!(seeded(json!([{ "id": "a|b" }, {}])), ["g|0|undefined"]);
+        assert!(seeded(json!([{ "id": "a|b" }, { "id": "c" }])).is_empty());
+    }
 }
