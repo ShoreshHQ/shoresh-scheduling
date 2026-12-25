@@ -6,7 +6,7 @@
  * a week just built and one opened later, so both say the same.
  */
 import type {
-  Change,
+  BuiltWeekSave,
   CampWeek,
   Day,
   DayCells,
@@ -269,7 +269,7 @@ export function saveOf(
   option: number,
   built: BuiltWeek,
   notes: Notes | null
-): Change {
+): BuiltWeekSave {
   return {
     what: "builtWeek",
     season: opened.season.id,

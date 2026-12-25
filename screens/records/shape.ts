@@ -154,6 +154,23 @@ export function recordAnd<S extends Shapes, M extends Shapes>(
   return record({ ...base.shapes, ...more });
 }
 
+/** One of several records, told apart by the field `by`. */
+export function kindsOf<S extends Record<string, Shape<unknown>>>(
+  by: string,
+  shapes: S
+): Shape<Of<S[keyof S]>> {
+  return (value, at) => {
+    const kind = isFields(value) ? value[by] : undefined;
+    const shape =
+      typeof kind === "string" && Object.hasOwn(shapes, kind)
+        ? shapes[kind]
+        : undefined;
+    return shape === undefined
+      ? wrong(isFields(value) ? (at === "" ? by : `${at}.${by}`) : at)
+      : (shape(value, at) as Of<S[keyof S]>);
+  };
+}
+
 export function readAs<T>(
   shape: Shape<T>,
   value: unknown

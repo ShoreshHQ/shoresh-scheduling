@@ -5,6 +5,7 @@
  * (in-browser.ts) both read a week this way, so it is written once.
  */
 import type { Item } from "./records.ts";
+import { slotOf, slotsOf } from "./slots.ts";
 
 /** A day's row in its own cells; a day with no time blocks has none. */
 export function cellsOf(row: string, blocks: number): string[] {
@@ -19,30 +20,18 @@ export function readable(cells: readonly string[], items: number): boolean {
 }
 
 /**
- * What an item is, for telling one from another. An activity set up is its id, called what setup
- * calls it; anything else, set up or only noted from a file, is its id and its name.
+ * What a built week's cells hold, for telling what Generate moved. An activity is its id, called what
+ * setup calls it; anything else is its id and its name, as Generate changes neither.
  */
-function nameOf({ kind, id, name }: Item): string {
-  return `${kind}:${JSON.stringify(kind === "A" && id !== null ? [id] : [id, name])}`;
-}
-
-/**
- * What a cell holds, as the core's lock gate compares them: "" Open, an item, or `^` and the item
- * it carries on. A damaged row that carries on from nothing is Open there, as every screen reads it.
- */
-export function slotsOf(
+export function builtSlots(
   cells: readonly string[],
   items: readonly Item[]
 ): string[] {
-  let owner = "";
-  return cells.map((cell) => {
-    if (cell === "^") {
-      return owner && `^${owner}`;
-    }
-    const held = items[Number(cell) - 1];
-    owner = held === undefined ? "" : nameOf(held);
-    return owner;
-  });
+  return slotsOf(cells, items, (item) =>
+    item.kind === "A"
+      ? slotOf(item)
+      : `${item.kind}:${JSON.stringify([item.id, item.name])}`
+  );
 }
 
 /**
@@ -56,7 +45,7 @@ export function movedSetTime(
   return now.findIndex(
     (slot, b) =>
       slot !== was[b] &&
-      ![slot, was[b]].every((one) => /^(?:\^?A:|$)/.test(one ?? ""))
+      ![slot, was[b]].every((one) => /^(?:\^?A[:=]|$)/.test(one ?? ""))
   );
 }
 

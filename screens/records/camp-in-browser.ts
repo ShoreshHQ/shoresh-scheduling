@@ -1,15 +1,16 @@
 /**
  * A whole camp kept in the visitor's own browser, in the tab: its setup, and each week of it, from one
  * place. The rules of a setup save are the same as in the camp's own tables (`setup-store.ts`), and a
- * week's as in `in-browser.ts`, which also says what a tab doesn't check.
+ * week's as in `in-browser.ts`. Both save in one line, one at a time: neither is made over the other.
  */
 import { refused, type Answer } from "./failure.ts";
 import {
-  cellsIn,
   weekRecords,
+  type AskCore,
   type FoundWeek,
   type WhichWeek
 } from "./in-browser.ts";
+import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
 import { setupKinds, type CampRecords, type CampWeek } from "./records.ts";
 import {
   setupChange,
@@ -91,15 +92,9 @@ function weekIn(
         schedule: { option, notes, days }
       } as CampWeek,
       setup: kept.revision,
-      now: { rev, option, notes, days: cellsIn(days) },
+      now: { rev, option, notes, days },
       keep: (next) => {
-        camp.keepWeek({
-          ...schedule,
-          rev: next.rev,
-          option: next.option,
-          notes: next.notes,
-          days: days.map((day, d) => ({ ...day, ...next.days[d] }))
-        });
+        camp.keepWeek({ ...schedule, ...next });
       }
     }
   };
@@ -107,11 +102,12 @@ function weekIn(
 
 /**
  * `askCore` sends the core one request and gives back its reply's text, as `CoreAtWork.ask` does;
- * it may be a worker's.
+ * it may be a worker's. What it writes waits its turn (`inTurn`) behind every other save of the camp.
  */
 function setupRecords(
   camp: InMemory,
-  askCore: (request: string) => Promise<string>
+  askCore: AskCore,
+  inTurn: InTurn
 ): CampSetup {
   const ask = async (request: string): Promise<Answer<unknown>> =>
     JSON.parse(await askCore(request)) as Answer<unknown>;
@@ -165,32 +161,45 @@ function setupRecords(
     uses: (of) =>
       reply(usesToRead, of, (store, asked) => store.uses(asked), null),
     save: async (change) => {
-      const print = await printOf(JSON.stringify(change));
-      return reply(
-        setupChange,
-        change,
-        (store, asked) => store.save(asked, print),
-        campWordsSent
+      // As it is now: its sender may do more with it while it waits.
+      const sent = structuredClone(change);
+      const print = await printOf(JSON.stringify(sent));
+      return inTurn(() =>
+        reply(
+          setupChange,
+          sent,
+          (store, asked) => store.save(asked, print),
+          campWordsSent
+        )
       );
     },
-    startWeek: (week) =>
-      reply(
-        weekToStart,
-        week,
-        (store, asked) => store.startWeek(asked),
-        () => []
-      )
+    startWeek: (week) => {
+      const sent = structuredClone(week);
+      return inTurn(() =>
+        reply(
+          weekToStart,
+          sent,
+          (store, asked) => store.startWeek(asked),
+          () => []
+        )
+      );
+    }
   };
 }
 
 /** A whole camp in this tab: its setup, and each week of it, from one place. */
 export function campInThisBrowser(
   keeping: Keeping,
-  askCore: (request: string) => Promise<string>
+  askCore: AskCore
 ): { readonly records: CampRecords; readonly setup: CampSetup } {
   const camp = new InMemory(keeping);
+  const inTurn = oneAtATime();
   return {
-    records: weekRecords(() => Promise.resolve((which) => weekIn(camp, which))),
-    setup: setupRecords(camp, askCore)
+    records: weekRecords(
+      () => Promise.resolve((which) => weekIn(camp, which)),
+      askCore,
+      inTurn
+    ),
+    setup: setupRecords(camp, askCore, inTurn)
   };
 }
