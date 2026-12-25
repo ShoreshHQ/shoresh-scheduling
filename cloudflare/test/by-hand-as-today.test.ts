@@ -285,6 +285,16 @@ class TodaysScreen {
     return cell;
   }
 
+  /** What can go in a cell, by what was typed in it. */
+  choices(slot: Slot, text: string): object[] {
+    this.editor.editor = { slot, text, highlight: 0 };
+    const options = this.editor.editorOptions;
+    this.editor.editor = null;
+    return options
+      .filter(({ kind }) => kind !== "add")
+      .map(({ label, tag }) => ({ label, note: tag ?? null }));
+  }
+
   offers({ day, group, block }: Slot): LockOffer[] {
     const { days } = this.editor.draft.schedule;
     const { dateValue, groups, blocks } = days[day] ?? {
@@ -345,6 +355,9 @@ function numbers(seed: number): (below: number) => number {
     return Math.floor((state / 2 ** 32) * below);
   };
 }
+
+/** What a person may have typed in a cell so far. */
+const TYPED = ["", "s", "Sw im", "swsw", "Archry", "chug", "hkie", "zzzzzz"];
 
 const NAMES = [
   "",
@@ -480,6 +493,15 @@ class Both {
       this.ours.records.next.length === 0
     ) {
       const cell = { day: next(2), group: next(4), block: next(5) };
+      for (const typed of TYPED) {
+        assert.deepEqual(
+          this.ours
+            .offers(at(cell), typed)
+            ?.offers.map(({ label, note }) => ({ label, note })),
+          this.theirs.choices(cell, typed),
+          typed
+        );
+      }
       const theirs = this.theirs.offers(cell);
       const ours = this.ours.offers(at(cell))?.locks ?? [];
       assert.deepEqual(
