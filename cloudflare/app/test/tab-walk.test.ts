@@ -151,13 +151,17 @@ describe("how long a preview camp lives", () => {
       await later(old, 24);
       await comesBackToIt(old);
       await isFirst(old, true);
+      // Opened only now, with the first tab asleep: still a copy, and changed as one.
+      await closed.goto(real.url("small"));
+      await up(closed);
+      await rename(closed, "Copied Owls");
       await closed.close();
       const signed = await old.evaluate(() =>
         Object.keys(localStorage)
           .filter((one) => one.startsWith("app-left "))
           .map((one) => one.slice("app-left ".length))
       );
-      assert.equal(signed.length, 2, "each copy's own is signed for");
+      assert.equal(signed.length, 3, "each copy's own is signed for");
       assert.deepEqual(
         signed.filter((id) => ids.includes(id)),
         []
