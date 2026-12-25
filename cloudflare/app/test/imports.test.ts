@@ -529,7 +529,7 @@ describe("a list imported in Chrome", () => {
       const reading = page.waitForEvent("console", {
         predicate: (said) => said.text() === "reading"
       });
-      await giveFile(page, workbook([["Activity"], ["Chess"]]));
+      await giveFile(page, workbook({ List: [["Activity"], ["Chess"]] }));
       await reading;
       await page.clock.fastForward(29_000);
       // The menu answers while it is read.
