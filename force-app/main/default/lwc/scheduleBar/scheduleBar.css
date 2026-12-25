@@ -185,8 +185,8 @@
   padding-right: 0;
 }
 
-/* A focus ring round one menu stays clear of the next one's word. */
-.bar[data-fold="3"] .bar-part:not(:last-child) {
+/* Build and Edit are the two that touch: a focus ring round one stays clear of the other's word. */
+.bar[data-fold="3"] .bar-builds {
   padding-right: 2px;
 }
 
