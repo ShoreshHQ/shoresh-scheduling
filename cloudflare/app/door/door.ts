@@ -5,7 +5,7 @@
  */
 import type { Door } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import { hereIn, type Here, type Row, type Week, type Whole } from "./here.ts";
+import { hereIn, type Here, type Row, type Wholes } from "./here.ts";
 import type { FILES } from "./table.ts";
 import { setup } from "./setup.ts";
 import { weeks } from "./weeks.ts";
@@ -20,9 +20,9 @@ import { settings } from "./settings.ts";
 /** One family: the calls it answers, and its own part of the answers several share. */
 export interface Family {
   readonly answers: Door;
-  readonly parts?: Readonly<
-    Partial<Record<Whole, (week: Week) => Row | Promise<Row>>>
-  >;
+  readonly parts?: {
+    readonly [W in keyof Wholes]?: (about: Wholes[W]) => Row | Promise<Row>;
+  };
 }
 
 export const FAMILIES: Readonly<
@@ -62,9 +62,9 @@ export function doorOver(
   camp: CampInTab,
   made: readonly ((here: Here) => Family)[] = Object.values(FAMILIES)
 ): Door {
-  const here = hereIn(camp, async (which, week) => {
+  const here = hereIn(camp, async (which, about) => {
     const parts = await Promise.all(
-      families.map(async ({ parts }) => (await parts?.[which]?.(week)) ?? {})
+      families.map(async ({ parts }) => (await parts?.[which]?.(about)) ?? {})
     );
     return parts.reduce(together, {});
   });

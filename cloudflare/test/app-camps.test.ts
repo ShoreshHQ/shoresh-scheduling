@@ -4,65 +4,57 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { appCamp } from "../app/camps.ts";
-import { withNoTimes } from "../app/door/set-times.ts";
+import { campWithTimes, withNoTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { dayOfWeek } from "../../screens/records/generate.ts";
+import { campInThisTab, fileOf, hereIn, tab } from "./app-doors.ts";
 
 describe("the app's camps' set times", () => {
   for (const { key } of trialCamps()) {
-    it(`are where the ${key} camp's week has them, for whom it has them`, () => {
-      const camp = appCamp(key);
-      const meets = {
-        F: camp.fixedTimes.map((one) => ({ ...one, days: camp.program.days })),
-        R: camp.recurringTimes,
-        E: camp.electiveTimes
-      };
-      const isFor = (id: string, group: string): boolean => {
-        const who = camp.coverages.filter(
-          (one) => one.recurringActivity === id || one.electiveSet === id
+    it(`give the ${key} camp the very week its file has, laid down from its setup`, async () => {
+      const camp = campWithTimes(key);
+      const { schedule } = await hereIn(
+        campInThisTab(fileOf(camp), tab())
+      ).opened();
+      const away = new Set(camp.weekExceptions.map(({ group }) => group));
+      /** What each group has, cell by cell, and which cells are locked. */
+      const said = (days: typeof schedule.days, date: string): object => {
+        const day = days.find((one) => one.date === date);
+        return Object.fromEntries(
+          (day?.groups ?? []).flatMap(({ id, name }, g) => {
+            const locks = (day?.locks[g] ?? "").split(",");
+            return away.has(id)
+              ? []
+              : [
+                  [
+                    name,
+                    (day?.rows[g] ?? "")
+                      .split(",")
+                      .map(
+                        (cell, b) =>
+                          `${day?.items[Number(cell) - 1]?.name ?? cell}${locks[b] === "1" ? " locked" : ""}`
+                      )
+                  ]
+                ];
+          })
         );
-        const division = camp.groups.find((one) => one.id === group)?.division;
-        return (
-          who.length === 0 ||
-          who.some((one) => one.group === group || one.division === division)
-        );
       };
-      const blocks = camp.timeBlocks.map(({ id }) => id);
-      for (const one of [...camp.fixedTimes, ...camp.recurringTimes]) {
-        const from = blocks.indexOf(one.timeBlock ?? "");
-        assert.equal(
-          blocks[from + (one.length ?? 1) - 1],
-          one.lastTimeBlock,
-          `${one.id}'s last time block`
+      const dates = camp.schedule.days.map(({ date }) => date);
+      assert.deepEqual(
+        schedule.days.map(({ date }) => date),
+        dates
+      );
+      for (const date of dates) {
+        assert.deepEqual(
+          said(schedule.days, date),
+          said(camp.schedule.days, date),
+          date
         );
       }
-      let placed = 0;
-      for (const day of camp.schedule.days) {
-        for (const [g, row] of day.rows.entries()) {
-          for (const [b, cell] of row.split(",").entries()) {
-            const item = day.items[Number(cell) - 1];
-            if (!item || !(item.kind in meets)) {
-              continue;
-            }
-            placed += 1;
-            const at = meets[item.kind as keyof typeof meets].find(
-              ({ id }) => id === item.id
-            );
-            const where = `${item.name}, ${day.date}, ${String(day.groups[g]?.name)}`;
-            assert.ok(at, where);
-            assert.equal(at.timeBlock, day.blocks[b]?.id, where);
-            assert.ok(at.days.includes(dayOfWeek(day.date)), where);
-            assert.ok(isFor(at.id, day.groups[g]?.id ?? ""), where);
-          }
-        }
-      }
-      assert.ok(placed > 0);
     });
   }
 
   it("stop the build when one isn't said", () => {
-    const camp = appCamp("medium");
+    const camp = campWithTimes("medium");
     assert.deepEqual(withNoTimes(camp), []);
     assert.deepEqual(
       withNoTimes({ ...camp, recurringTimes: [] }),

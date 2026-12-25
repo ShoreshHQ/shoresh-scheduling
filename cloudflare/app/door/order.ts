@@ -1,5 +1,6 @@
 /** The camp's rows in the order Salesforce gives them to a screen (SeasonSetupReader, ElectiveMenus). */
-import type { Camp } from "./set-times.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
 
 type Key = string | number;
 /** Rows by what `keys` says of each, the first that differs deciding. */
@@ -29,24 +30,45 @@ const setupOrder = <T extends Listed>(rows: readonly T[]): T[] =>
     id
   ]);
 
-const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday"
-] as const;
+/** A week's lists in the order its season's setup has them: the store gives them by id. */
+export function weekInOrder<W extends object>(week: W, setup: SeasonSetup): W {
+  const lists = setup as unknown as Readonly<Record<string, unknown>>;
+  return Object.fromEntries(
+    Object.entries(week).map(([kind, rows]: [string, unknown]) => {
+      const inSetup = lists[kind];
+      if (!Array.isArray(rows) || !Array.isArray(inSetup)) {
+        return [kind, rows];
+      }
+      const at = new Map(
+        (inSetup as { readonly id?: string }[]).map(({ id }, i) => [id, i])
+      );
+      return [
+        kind,
+        by(rows as { readonly id?: string }[], ({ id }) => [at.get(id) ?? 0])
+      ];
+    })
+  ) as W;
+}
 
-export function inOrder(camp: Camp): Camp {
+export function inOrder(camp: SeasonSetup): SeasonSetup {
   const nameOf = (rows: readonly Omit<Listed, "sortOrder">[], id: string) =>
     rows.find((row) => row.id === id)?.name.toLowerCase() ?? "";
+  const placeIn = (rows: readonly { readonly id: string }[], id: string) =>
+    rows.findIndex((row) => row.id === id);
   const staffMembers = setupOrder(camp.staffMembers);
+  const divisions = setupOrder(camp.divisions);
   return {
     ...camp,
-    divisions: setupOrder(camp.divisions),
-    groups: setupOrder(camp.groups),
+    programs: setupOrder(camp.programs),
+    weeks: by(camp.weeks, ({ startDate, sortOrder, id }) => [
+      startDate,
+      sortOrder ?? -Infinity,
+      id
+    ]),
+    divisions,
+    groups: by(setupOrder(camp.groups), ({ division }) => [
+      placeIn(divisions, division)
+    ]),
     timeBlocks: by(camp.timeBlocks, ({ startTime, sortOrder, id }) => [
       startTime,
       sortOrder ?? -Infinity,
@@ -61,7 +83,7 @@ export function inOrder(camp: Camp): Camp {
     ]),
     staffMembers,
     leaders: by(camp.leaders, ({ staffMember, id }) => [
-      staffMembers.findIndex((one) => one.id === staffMember),
+      placeIn(staffMembers, staffMember),
       id
     ]),
     fixedActivities: setupOrder(camp.fixedActivities),
@@ -74,7 +96,7 @@ export function inOrder(camp: Camp): Camp {
       nameOf(camp.activities, activity),
       id
     ]),
-    coverages: by(camp.coverages, ({ id }) => [id]),
+    whoRows: by(camp.whoRows, ({ id }) => [id]),
     weekExceptions: by(camp.weekExceptions, ({ id }) => [id])
   };
 }

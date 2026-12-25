@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import type { Camp } from "../app/door/set-times.ts";
+import type { Camp } from "../app/camps.ts";
 import {
   answerWith,
   ask,
@@ -367,6 +367,26 @@ const ACTIVITIES = [
     SortOrder__c: 11
   }
 ];
+const BLOCKS = [
+  {
+    id: "b1",
+    name: "Early",
+    startTime: "09:00",
+    endTime: "09:45",
+    gone: false
+  },
+  {
+    id: "b2",
+    name: "Late",
+    startTime: "13:05",
+    endTime: "14:00",
+    gone: false
+  }
+];
+const GROUPS = [
+  { id: "g1", name: "ants", gone: false },
+  { id: "g2", name: "Bears", gone: false }
+];
 const WEEK_EXCEPTIONS = [
   { Id: "z1", Week__c: "w", Activity__c: "a2" },
   { Id: "z2", Week__c: "w", Group__c: "g3" },
@@ -528,7 +548,7 @@ describe("one camp, as today's screens are sent it", () => {
     assert.deepEqual(labels, await ask("SeasonSetupController.getLabels"));
   });
 
-  it("is its week, with its locks and without a group that is away", async () => {
+  it("is its week, with its locks, on each of its days, and without a group that is away", async () => {
     const { revision, ...week } = (await ask(
       "GeneratedScheduleController.getInputs",
       { programId: "p", weekId: "w" }
@@ -542,30 +562,20 @@ describe("one camp, as today's screens are sent it", () => {
       days: [
         {
           dateValue: "2026-07-06",
-          blocks: [
-            {
-              id: "b1",
-              name: "Early",
-              startTime: "09:00",
-              endTime: "09:45",
-              gone: false
-            },
-            {
-              id: "b2",
-              name: "Late",
-              startTime: "13:05",
-              endTime: "14:00",
-              gone: false
-            }
-          ],
-          groups: [
-            { id: "g1", name: "ants", gone: false },
-            { id: "g2", name: "Bears", gone: false },
-            { id: "g3", name: "Crows", gone: false }
-          ],
+          blocks: BLOCKS,
+          groups: GROUPS,
           items: [{ kind: "A", id: "a1", name: "Swim", gone: false }],
-          rows: ["1,", ",", ","],
-          locks: ["1,", ",", ","],
+          rows: ["1,", ","],
+          locks: ["1,", ","],
+          rain: []
+        },
+        {
+          dateValue: "2026-07-09",
+          blocks: BLOCKS,
+          groups: GROUPS,
+          items: [],
+          rows: [",", ","],
+          locks: [",", ","],
           rain: []
         }
       ],

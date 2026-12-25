@@ -1,14 +1,83 @@
 /**
- * A made-up camp as this page is given it: the trial's own file, and beside it when its set times
- * meet (camps/, which door/set-times.ts reads). One with no time given stops the build.
+ * A made-up camp as this page is given it, in the shape a tab keeps one (door/kept.ts): the trial's
+ * own file, and beside it when its set times meet and who they are for (camps/). One with no time
+ * given stops the build.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { readAs } from "../../screens/records/shape.ts";
+import type { CampWeek } from "../../screens/records/records.ts";
+import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
+import { rowKinds } from "../../screens/records/setup.ts";
+import {
+  id,
+  list,
+  readAs,
+  record,
+  type Of
+} from "../../screens/records/shape.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { setTimes, withNoTimes, type Camp } from "./door/set-times.ts";
 
-export function appCamp(key: string): Camp {
+const fixed = rowKinds.fixedActivities.shapes;
+const recurring = rowKinds.recurringActivities.shapes;
+const elective = rowKinds.electiveSets.shapes;
+const MANY = 100_000;
+
+/** Each by the activity's or set's own id, with the fields setup keeps it by. */
+export const setTimes = record({
+  fixedTimes: list(
+    record({
+      id,
+      timeBlock: fixed.timeBlock,
+      lastTimeBlock: fixed.lastTimeBlock,
+      length: fixed.length,
+      earlyDay: fixed.earlyDay,
+      earlyBlocks: fixed.earlyBlocks
+    }),
+    MANY
+  ),
+  recurringTimes: list(
+    record({
+      id,
+      timeBlock: recurring.timeBlock,
+      lastTimeBlock: recurring.lastTimeBlock,
+      length: recurring.length,
+      days: recurring.days
+    }),
+    MANY
+  ),
+  electiveTimes: list(
+    record({
+      id,
+      timeBlock: elective.timeBlock,
+      lastTimeBlock: elective.lastTimeBlock,
+      days: elective.days
+    }),
+    MANY
+  ),
+  /** Who one is for: a division or a group. None: everyone. */
+  coverages: list(rowKinds.whoRows, MANY)
+});
+
+/** One week of a camp, with when its set times meet: what this page's two files say of it. */
+export type Camp = CampWeek & Of<typeof setTimes>;
+
+/** The names of those the camp has and no row says the time of: a screen would call them unset. */
+export function withNoTimes(camp: Camp): string[] {
+  const missing = (
+    rows: readonly { readonly id: string; readonly name: string }[],
+    times: readonly { readonly id: string }[]
+  ): string[] =>
+    rows
+      .filter((one) => !times.some(({ id }) => id === one.id))
+      .map(({ name }) => name);
+  return [
+    ...missing(camp.fixedActivities, camp.fixedTimes),
+    ...missing(camp.recurringActivities, camp.recurringTimes),
+    ...missing(camp.electiveSets, camp.electiveTimes)
+  ];
+}
+
+export function campWithTimes(key: string): Camp {
   const trial = trialCamps().find((one) => one.key === key);
   const file = path.join(import.meta.dirname, "camps", `${key}.json`);
   const times = readAs(setTimes, JSON.parse(readFileSync(file, "utf8")));
@@ -22,3 +91,73 @@ export function appCamp(key: string): Camp {
   }
   return camp;
 }
+
+/** That week as the only one of a whole camp: one season, one program, not built yet. */
+export function asKept(camp: Camp): KeptCamp {
+  const { season, week, campWords, schedule } = camp;
+  const program = camp.program.id;
+  /** When it meets. Every one has a row that says so: `withNoTimes` stopped it otherwise. */
+  const meeting = <T extends { readonly id: string }>(
+    times: readonly T[],
+    of: string
+  ): T => {
+    const time = times.find(({ id }) => id === of);
+    if (time === undefined) {
+      throw new Error(`nothing says when ${of} meets`);
+    }
+    return time;
+  };
+  return {
+    format: 1,
+    campWords,
+    seasons: [
+      {
+        revision: "start",
+        setup: {
+          season,
+          campWords: [],
+          programs: [{ ...camp.program, sortOrder: null }],
+          weeks: [{ ...week, sortOrder: null }],
+          divisions: camp.divisions.map((one) => ({ ...one, program })),
+          groups: camp.groups,
+          timeBlocks: camp.timeBlocks.map((one) => ({ ...one, program })),
+          locations: camp.locations,
+          activities: camp.activities,
+          eligibilities: camp.eligibilities,
+          offTimes: camp.offTimes,
+          staffMembers: camp.staffMembers,
+          leaders: camp.leaders,
+          fixedActivities: camp.fixedActivities.map((one) => ({
+            ...one,
+            program,
+            ...meeting(camp.fixedTimes, one.id)
+          })),
+          recurringActivities: camp.recurringActivities.map((one) => ({
+            ...one,
+            program,
+            ...meeting(camp.recurringTimes, one.id)
+          })),
+          electiveSets: camp.electiveSets.map((one) => ({
+            ...one,
+            ...meeting(camp.electiveTimes, one.id)
+          })),
+          offerings: camp.offerings.map((one) => ({
+            ...one,
+            minimumToRun: null
+          })),
+          whoRows: camp.coverages,
+          weekExceptions: camp.weekExceptions.map((one) => ({
+            ...one,
+            week: week.id
+          }))
+        }
+      }
+    ],
+    schedules: [
+      { season: season.id, program, week: week.id, rev: 0, ...schedule }
+    ],
+    saves: []
+  };
+}
+
+export const appCamp = (key: string): KeptCamp => asKept(campWithTimes(key));

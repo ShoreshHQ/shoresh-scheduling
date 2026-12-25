@@ -1,231 +1,319 @@
 /**
- * The made-up camp this tab holds: the camp as its file has it, every row changed since, and the week
- * through the trial's own records (`recordsInThisBrowser`). All stay across a reload and go when the
- * tab closes.
+ * The made-up camp this tab holds: one season's setup and its weeks, in the camp's own store
+ * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
+ * changed it is as its file has it; after that it stays across a reload and goes when the tab closes.
  *
- * Whatever a call saves is a row of some kind, kept with `keep`. A kind of setup is then in what
- * `setup` answers; any other kind is a family's own, read back with `kept`.
+ * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
+ * to setup, and read back with `kept`.
  */
-import { recordsInThisBrowser } from "../../../screens/records/in-browser.ts";
+import { campInThisBrowser } from "../../../screens/records/camp-in-browser.ts";
+import type { Answer } from "../../../screens/records/failure.ts";
+import type { WhichWeek } from "../../../screens/records/in-browser.ts";
+import type { CampRecords } from "../../../screens/records/records.ts";
+import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
-  campWeek,
-  type CampRecords
-} from "../../../screens/records/records.ts";
+  LIST_KINDS,
+  type RowChange,
+  type SeasonSetup,
+  type SetupSaved
+} from "../../../screens/records/setup.ts";
+import { keyOf } from "../../../screens/records/setup-plan.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+import { thrown } from "./errors.ts";
+import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
-import { schedule, SCHEDULES } from "./schedules.ts";
-import { campKinds, setTimes, type Camp } from "./set-times.ts";
+import { startedWeek, type Started } from "./start-week.ts";
 
-export interface KeptRow {
-  /** A kind of setup, named as in the camp ("groups"), or a family's own ("schedules"). */
+export type { KeptRow };
+
+/** A row of setup that isn't as the camp's file has it. */
+export interface ChangedRow {
+  /** Which list of the season's it is in ("groups"). */
   readonly kind: string;
   readonly id: string;
-  /** The row whole, as it is now; null once it is deleted. */
+  /** As it is now, and as the file has it; null where it isn't there. */
   readonly row: object | null;
-}
-
-export interface ChangedRow extends KeptRow {
   readonly was: object | null;
 }
 
+/** What one change makes of setup, and the families' rows that go with it, all or none. */
+export interface SetupEdit {
+  readonly rows: readonly RowChange[];
+  readonly beside?: readonly KeptRow[];
+}
+
+/** One program's week as it is kept. */
+export type KeptWeek = KeptCamp["schedules"][number];
+
 export interface CampInTab {
-  /** The camp as it is now, changes and all; its week is not the built one (`records` has that). */
-  readonly setup: () => Promise<Camp>;
-  readonly records: CampRecords;
+  /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
+  readonly isLost: boolean;
+  /** The season's whole setup as it is now, each list in the order a screen shows it. */
+  readonly setup: () => Promise<SeasonSetup>;
   /**
-   * Keeps these rows, all or none, added, changed or deleted. When the tab can't keep them, or a row
-   * of setup or a schedule isn't one the camp can hold, it refuses as Apex would and nothing has
+   * One change to setup. `plan` is given setup as it is when its turn comes, and nothing else is saved
+   * until the change is; it throws what the person is to be told instead of saving. The camp's own
+   * rules are asked after it, and what they refuse is thrown in their words.
+   */
+  readonly changeSetup: (
+    plan: (now: SeasonSetup) => SetupEdit
+  ) => Promise<SetupSaved["weeksFollowed"]>;
+  /** The camp's weeks, opened and saved one at a time. */
+  readonly records: CampRecords;
+  /** What had no room in this week as it was opened, a line each; none once anyone changes it. */
+  readonly notPlaced: (program: string, week: string) => readonly string[];
+  /** Every week that has been built or changed by hand. */
+  readonly weeks: () => Promise<readonly KeptWeek[]>;
+  /**
+   * Keeps these rows of a family's own, all or none, added, changed or deleted. When the tab can't
+   * keep them, or a schedule isn't one a screen could open, it refuses as Apex would and nothing has
    * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <T>(kind: string, shape: Shape<T>) => T[];
-  /** Every row of setup kept, as it is now and as the file has it (null: it hasn't). */
+  /** Every row of setup that isn't as the file has it. */
   readonly changes: () => Promise<readonly ChangedRow[]>;
 }
 
 const LONGEST_WAIT = 15_000;
 /** One tab may open more than one camp, so each keeps its own, by its file's name. */
-const WEEK = "app-week";
-const ROWS = "app-rows";
+const KEPT = "app-kept";
 
-const isSetup = (kind: string): kind is keyof typeof campKinds =>
-  Object.hasOwn(campKinds, kind);
+type Store = ReturnType<typeof campInThisBrowser>;
 
-/** Every kind more than one family reads. Any other is for its own family to read. */
-const SHARED: Readonly<Record<string, Shape<{ readonly id: string }>>> = {
-  ...campKinds,
-  [SCHEDULES]: schedule
+/** A week no one has built or changed: it is worked out again from setup, never kept. */
+const touched = ({ schedules }: KeptCamp): KeptWeek[] =>
+  schedules.filter(({ rev, option }) => rev > 0 || option !== null);
+
+const isSameRow = (one: object, other: object): boolean => {
+  const said = (row: object): string =>
+    JSON.stringify(Object.entries(row).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return said(one) === said(other);
 };
 
-/** What is wrong with a row of a shared kind, or null: checked as it is kept, never first as it is read. */
-function whatIsWrong({ kind, id, row }: KeptRow): string | null {
-  const shape = Object.hasOwn(SHARED, kind) ? SHARED[kind] : undefined;
-  if (row === null || shape === undefined) {
-    return null;
+function setupOf(camp: KeptCamp): SeasonSetup {
+  const [season] = camp.seasons;
+  if (season === undefined) {
+    throw new Error("this camp has no season");
   }
-  const read = readAs(shape, row);
-  if ("failure" in read) {
-    return JSON.stringify(read.failure);
-  }
-  return read.answer.id === id ? null : `its id is ${read.answer.id}`;
+  return inOrder({ ...season.setup, campWords: camp.campWords });
 }
 
-/** The tab is full, or keeps nothing: known, so never "can't tell whether". */
-const notKept = (): FromServer =>
-  refusalFromServer(
-    "This browser didn't keep it. A private window may keep nothing."
-  );
-
-const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
-
-const isKeptRow = (one: Readonly<Record<keyof KeptRow, unknown>>): boolean =>
-  typeof one.kind === "string" &&
-  typeof one.id === "string" &&
-  typeof one.row === "object";
-
-function rowsKept(tab: Storage, where: string): Map<string, KeptRow> {
-  try {
-    const rows = JSON.parse(tab.getItem(where) ?? "[]") as KeptRow[];
-    if (rows.every((one) => isKeptRow(one) && whatIsWrong(one) === null)) {
-      return new Map(rows.map((one) => [keyOf(one), one]));
-    }
-  } catch {
-    // Not ours to read.
-  }
-  // One wrong row would stop every screen: none is taken, and the camp is as its file has it.
-  console.error("What this tab kept can't be read, so it isn't used.");
-  return new Map();
+function differences(was: SeasonSetup, now: SeasonSetup): ChangedRow[] {
+  return LIST_KINDS.flatMap((kind) => {
+    const byId = (setup: SeasonSetup): Map<string, object> =>
+      new Map(setup[kind].map((row) => [keyOf(kind, row), row]));
+    const [before, after] = [byId(was), byId(now)];
+    return [...new Set([...before.keys(), ...after.keys()])].flatMap((id) => {
+      const [one, other] = [before.get(id) ?? null, after.get(id) ?? null];
+      return one !== null && other !== null && isSameRow(one, other)
+        ? []
+        : [{ kind, id, row: other, was: one }];
+    });
+  });
 }
 
-/** The file's camp: a week as the records hold one, and its set times. */
-function campFrom(file: unknown): Camp | null {
-  if (typeof file !== "object" || file === null) {
-    return null;
-  }
-  const isTime = ([name]: [string, unknown]): boolean =>
-    setTimes.fields.includes(name);
-  const fields = Object.entries(file);
-  const times = readAs(setTimes, Object.fromEntries(fields.filter(isTime)));
-  const week = readAs(
-    campWeek,
-    Object.fromEntries(fields.filter((one) => !isTime(one)))
-  );
-  return "failure" in times || "failure" in week
-    ? null
-    : {
-        ...week.answer,
-        ...times.answer
-      };
-}
+export function campInThisTab(
+  file: string,
+  tab: Storage,
+  askCore: (request: string) => Promise<string>
+): CampInTab {
+  const kept = new KeptInTab(tab, `${KEPT} ${file}`);
 
-export function campInThisTab(file: string, tab: Storage): CampInTab {
-  let there: Promise<Camp> | undefined;
-  const [weekKept, rowsAt] = [`${WEEK} ${file}`, `${ROWS} ${file}`];
-  let rows = rowsKept(tab, rowsAt);
-  const got = async (): Promise<Camp> => {
+  let there: Promise<KeptCamp> | undefined;
+  const got = async (): Promise<KeptCamp> => {
     // Too long is a refusal like any other: the screen says so, with its own Try again.
     const reply = await fetch(file, {
       credentials: "omit",
       signal: AbortSignal.timeout(LONGEST_WAIT)
     });
-    const camp = reply.ok ? campFrom(await reply.json()) : null;
-    if (camp === null) {
+    const camp = reply.ok ? readAs(keptCamp, await reply.json()) : null;
+    if (camp === null || "failure" in camp) {
       throw new Error("the camp didn't come");
     }
-    return camp;
+    return camp.answer;
   };
-  const asItCame = (): Promise<Camp> =>
+  const asItCame = (): Promise<KeptCamp> =>
     (there ??= got().catch((error: unknown) => {
       there = undefined;
       throw error;
     }));
-  const changes = async (): Promise<ChangedRow[]> => {
-    const file = await asItCame();
-    return [...rows.values()].flatMap((one) =>
-      isSetup(one.kind)
-        ? [
-            {
-              ...one,
-              was: file[one.kind].find(({ id }) => id === one.id) ?? null
-            }
-          ]
-        : []
-    );
-  };
-  const setup = async (): Promise<Camp> => {
-    const camp: Record<string, unknown> = { ...(await asItCame()) };
-    for (const { kind, id, row } of rows.values()) {
-      if (!isSetup(kind)) {
-        continue;
-      }
-      const before = camp[kind] as readonly { readonly id: string }[];
-      const isThere = before.some((one) => one.id === id);
-      camp[kind] =
-        row === null
-          ? before.filter((one) => one.id !== id)
-          : isThere
-            ? before.map((one) => (one.id === id ? row : one))
-            : [...before, row];
+  const campNow = async (): Promise<KeptCamp> => {
+    try {
+      return kept.camp ?? (await asItCame());
+    } catch {
+      throw thrown({ kind: "noAnswer" });
     }
-    // Every row was read as its own kind's before it was kept.
-    return inOrder(camp as unknown as Camp);
   };
-  let wasFull = false;
-  /** They go on without a tab that keeps nothing, so whether it kept is noted here. */
-  const weekAsKept = (): CampRecords =>
-    recordsInThisBrowser(setup, {
-      read: () => tab.getItem(weekKept),
-      write: (text) => {
-        try {
-          tab.setItem(weekKept, text);
-        } catch (error) {
-          wasFull = true;
-          throw error;
+
+  /** Made again whenever what is kept changed under it: it holds a copy of its own. */
+  let store: Store | undefined;
+  /** Each week opened with nothing built or changed in it, as setup lays it down now. */
+  let started: readonly {
+    readonly week: KeptWeek;
+    readonly notPlaced: Started["notPlaced"];
+  }[] = [];
+  /** What goes with the save under way, and what became of keeping it. */
+  let beside: readonly KeptRow[] = [];
+  let outcome: { readonly error?: unknown } | null = null;
+  const storeOver = (camp: KeptCamp): Store =>
+    campInThisBrowser(
+      {
+        read: () =>
+          JSON.stringify({
+            ...camp,
+            schedules: [...touched(camp), ...started.map(({ week }) => week)]
+          }),
+        write: (text) => {
+          const next = JSON.parse(text) as KeptCamp;
+          try {
+            kept.keep({ ...next, schedules: touched(next) }, beside);
+            outcome = {};
+          } catch (error) {
+            outcome = { error };
+          }
         }
+      },
+      askCore
+    );
+
+  let last: Promise<unknown> = Promise.resolve();
+  /** One at a time: a save waits for the core between looking at the camp and keeping it. */
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const mine = last.then(work);
+    last = mine.catch(() => undefined);
+    return mine;
+  };
+
+  /**
+   * A save the store makes, and the rows that go with it. What the tab didn't keep is never shown as
+   * saved: the store went on without it, so another is made of what the tab still has.
+   */
+  async function saved<T>(
+    save: (store: Store) => Promise<Answer<T>>,
+    rows: readonly KeptRow[]
+  ): Promise<Answer<T>> {
+    store ??= storeOver(await campNow());
+    beside = rows;
+    outcome = null;
+    const answer = await save(store);
+    const wrote = outcome as { readonly error?: unknown } | null;
+    beside = [];
+    if (wrote !== null && "error" in wrote) {
+      store = undefined;
+      throw wrote.error;
+    }
+    if (wrote === null && "answer" in answer && rows.length > 0) {
+      // Nothing of the store's changed, so it kept nothing: these still are.
+      kept.keep(kept.camp, rows);
+    }
+    return answer;
+  }
+
+  /**
+   * What the store answers about a week, started first when no one has built or changed it. It is laid
+   * down again after every change to setup, so it is always as setup is now.
+   */
+  async function ofWeek<T>(
+    which: WhichWeek,
+    ask: () => Promise<Answer<T>>
+  ): Promise<Answer<T>> {
+    const answer = await ask();
+    if (
+      !("failure" in answer) ||
+      answer.failure.kind !== "refused" ||
+      answer.failure.problem.says !== "weekNotStarted"
+    ) {
+      return answer;
+    }
+    const [setup, { schedules }] = [setupOf(await campNow()), await asItCame()];
+    const { days, notPlaced } = await startedWeek(
+      setup,
+      which,
+      schedules,
+      askCore
+    );
+    const { season, program, week } = which;
+    started = [
+      ...started,
+      {
+        week: {
+          season,
+          program,
+          week,
+          days,
+          rev: 0,
+          option: null,
+          notes: null
+        },
+        notPlaced
       }
-    });
-  let week = weekAsKept();
+    ];
+    store = undefined;
+    return ask();
+  }
+
   return {
-    setup,
+    isLost: kept.isLost,
+    setup: async () => setupOf(await campNow()),
+    changeSetup: (plan) =>
+      inTurn(async () => {
+        const camp = await campNow();
+        const { rows, beside: more = [] } = plan(setupOf(camp));
+        if (rows.length === 0) {
+          if (more.length > 0) {
+            kept.keep(kept.camp, more);
+          }
+          return null;
+        }
+        const [season] = camp.seasons;
+        const answer = await saved(
+          ({ setup }) =>
+            setup.save({
+              what: "setup",
+              season: season?.setup.season.id ?? "",
+              seen: season?.revision ?? null,
+              rows: [...rows]
+            }),
+          more
+        );
+        if ("failure" in answer) {
+          throw thrown(answer.failure);
+        }
+        started = [];
+        store = undefined;
+        return answer.answer.weeksFollowed;
+      }),
     records: {
-      read: (what) => week.read(what),
-      async save(change) {
-        const answer = await week.save(change);
-        if (wasFull) {
-          // As the tab still has it: a week it didn't keep is never shown as saved.
-          wasFull = false;
-          week = weekAsKept();
-          throw notKept();
-        }
-        return answer;
-      }
+      read: (what) =>
+        inTurn(() =>
+          ofWeek(what, async () => {
+            store ??= storeOver(await campNow());
+            return store.records.read(what);
+          })
+        ),
+      save: (change) =>
+        inTurn(() =>
+          ofWeek(change, () => saved(({ records }) => records.save(change), []))
+        )
     },
-    keep(changed) {
-      for (const one of changed) {
-        const wrong = whatIsWrong(one);
-        if (wrong !== null) {
-          console.error(`Not kept: ${keyOf(one)}: ${wrong}`);
-          throw refusalFromServer(
-            "That didn't work, and nothing was changed.",
-            `${keyOf(one)}: ${wrong}`
-          );
-        }
+    notPlaced: (program, week) =>
+      started.find(
+        (one) => one.week.program === program && one.week.week === week
+      )?.notPlaced ?? [],
+    weeks: async () => touched(await campNow()),
+    keep(rows) {
+      const ofSetup = rows.find(({ kind }) =>
+        LIST_KINDS.some((one) => one === kind)
+      );
+      if (ofSetup !== undefined) {
+        throw new Error(`${ofSetup.kind} is changed with changeSetup`);
       }
-      const next = new Map(rows);
-      for (const one of changed) {
-        next.set(keyOf(one), one);
-      }
-      try {
-        tab.setItem(rowsAt, JSON.stringify([...next.values()]));
-      } catch {
-        throw notKept();
-      }
-      rows = next;
+      kept.keep(kept.camp, rows);
     },
     kept: (kind, shape) =>
-      [...rows.values()]
+      kept.rows
         .filter((one) => one.kind === kind && one.row !== null)
         .map(({ row }) => {
           const read = readAs(shape, row);
@@ -234,6 +322,7 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
           }
           return read.answer;
         }),
-    changes
+    changes: async () =>
+      differences(setupOf(await asItCame()), setupOf(await campNow()))
   };
 }

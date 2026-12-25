@@ -3,15 +3,13 @@
  * background worker: the same call, and the same answer as today's engine gives. app/build.ts puts
  * it in that file's place, so the screen is unchanged.
  */
-import { coreInBackground } from "../../page/core-in-background.ts";
 import { CoreNotStarted } from "../../../screens/week/open-week.ts";
 import { thrown } from "../door/errors.ts";
+import { core } from "./core.ts";
 import { requestFor, weekIn } from "./request.ts";
 
 /** How often the screen is asked whether it still wants the week (Cancel, or another week open). */
 const ASK_MS = 50;
-
-const core = coreInBackground("../engine.wasm", "../core-worker.js");
 
 /**
  * onProgress(part, now): how far, 0 to 1, and what it is doing, as c/engine's NOW says it.

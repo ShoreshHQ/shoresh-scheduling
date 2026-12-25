@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import type { Camp } from "../app/door/set-times.ts";
+import { asKept, type Camp } from "../app/camps.ts";
+import { replyTo } from "./engine.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 const LWC = path.join(REPO, "force-app/main/default/lwc");
@@ -51,10 +52,10 @@ export function stepsShown(answered) {
   answerWith(Object.fromEntries(answered.map((call) => [call, () => Promise.resolve(null)])));
   return guideSteps(buildTerms([])).map((step) => step.key);
 }
-export async function inputOf(camp, option) {
+export async function inputOver(camp, file, askCore, option) {
   const kept = new Map();
   const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab);
+  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), tab, askCore);
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
   const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));
@@ -102,7 +103,24 @@ export async function appModules(): Promise<AppModules> {
   try {
     const file = path.join(folder, "app.mjs");
     writeFileSync(file, outputFiles[0]?.contents ?? "");
-    return (await import(pathToFileURL(file).href)) as AppModules;
+    const loaded = (await import(pathToFileURL(file).href)) as AppModules & {
+      readonly inputOver: (
+        camp: Camp,
+        file: object,
+        askCore: (request: string) => Promise<string>,
+        option: number
+      ) => ReturnType<AppModules["inputOf"]>;
+    };
+    return {
+      ...loaded,
+      inputOf: (camp, option) =>
+        loaded.inputOver(
+          camp,
+          asKept(camp),
+          (request) => Promise.resolve(replyTo(request)),
+          option
+        )
+    };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

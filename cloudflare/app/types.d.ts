@@ -28,6 +28,17 @@ declare module "c/schema" {
   export const PARENT: Readonly<Record<string, Names>>;
   export const OBJECT: Names;
 }
+declare module "c/setupKinds" {
+  /** What the screens may save of a kind of record, by its object; undefined for any other. */
+  export function setupKind(termOrObject: unknown):
+    | {
+        readonly named: boolean;
+        readonly parent: string | null;
+        readonly order: string | null;
+        readonly saves: readonly string[];
+      }
+    | undefined;
+}
 /** Today's own words, where words/ puts this page's in their place (build.ts). */
 declare module "todays/aboutText" {
   export const LEGAL: Readonly<Record<string, unknown>>;

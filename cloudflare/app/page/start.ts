@@ -5,6 +5,7 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
+import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { menuInARow } from "./menu-row.ts";
@@ -24,7 +25,15 @@ if (sessionStorage.getItem("app-camp") !== key) {
     // A tab that keeps nothing starts each reload on Roots.
   }
 }
-const camp = campInThisTab(`../camps/${key}.json`, sessionStorage);
+const LOST = {
+  title:
+    "Your changes in this tab couldn't be read, so this camp is back to how it started.",
+  message: "",
+  variant: "error"
+};
+const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, (request) =>
+  core.ask(request)
+);
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);
 dragByTouch(document);
@@ -37,6 +46,12 @@ camp.setup().then(
     menuInARow(document);
     document.body.append(createElement("c-app", { is: App }));
     document.getElementById("opening")?.remove();
+    if (camp.isLost) {
+      // Said as the screens say their own news; it stays until it is closed.
+      document.dispatchEvent(
+        new CustomEvent("lightning__showtoast", { detail: LOST })
+      );
+    }
   },
   () => {
     sayItDidntOpen("Your camp didn't open");

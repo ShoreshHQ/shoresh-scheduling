@@ -56,12 +56,20 @@ const opened = (page: Page): Promise<void> =>
 const cellsOf = async (page: Page): Promise<string[]> =>
   (await page.locator(BUILT_CELL).allInnerTexts()).map((text) => text.trim());
 
+/** This camp's week is built and kept in this tab. */
+const keptWeek = (page: Page, camp: string): Promise<unknown> =>
+  page.waitForFunction(
+    (one) =>
+      /"schedules":\[\{/.test(
+        sessionStorage.getItem(`app-kept ../camps/${one}.json`) ?? ""
+      ),
+    camp
+  );
+
 /** Generated, saved in this tab, and settled. */
 async function built(page: Page): Promise<string[]> {
   await page.locator(BUILT_CELL).first().waitFor();
-  await page.waitForFunction(
-    () => sessionStorage.getItem("app-week ../camps/medium.json") !== null
-  );
+  await keptWeek(page, "medium");
   await page.waitForTimeout(1200);
   const cells = await cellsOf(page);
   assert.ok(cells.filter((text) => text !== "").length > 30);
@@ -274,7 +282,7 @@ describe("the app, walked", () => {
       assert.equal(await page.locator('[data-id="busy"]').count(), 0);
       assert.equal(
         await page.evaluate(() =>
-          sessionStorage.getItem("app-week ../camps/medium.json")
+          sessionStorage.getItem("app-kept ../camps/medium.json")
         ),
         null
       );
@@ -493,6 +501,77 @@ describe("the app, walked", () => {
       { allowed: notYet(SAVE_SLOTS) }
     ));
 
+  it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "staff").click();
+      const names = page.locator('[data-screen="staff"] lightning-input input');
+      const named = (): Promise<string[]> =>
+        names.evaluateAll((all) =>
+          all.map((one) => (one as HTMLInputElement).value)
+        );
+      await names.first().waitFor();
+      const before = await named();
+      // The table's last row is the blank one, for a new person.
+      await names.last().fill("Robin Example");
+      await names.last().press("Enter");
+      await page.getByRole("button", { name: "Delete Robin Example" }).waitFor({
+        state: "attached"
+      });
+      await page.reload();
+      await names.first().waitFor();
+      assert.ok((await named()).includes("Robin Example"));
+      await picture(page, "20-added-row");
+      const at = (await named()).indexOf("Robin Example");
+      await names.nth(at).fill("Robin Sample");
+      await names.nth(at).press("Enter");
+      await saved(page).waitFor();
+      await names.nth(at).hover();
+      await page
+        .getByRole("button", { name: "Delete Robin Sample" })
+        .first()
+        .click();
+      const sure = page
+        .locator("dialog, [role=dialog], [role=alertdialog]")
+        .getByRole("button", { name: "Delete Robin Sample" });
+      await picture(page, "21-delete-question");
+      await sure.click();
+      await page.waitForTimeout(800);
+      assert.deepEqual(await named(), before);
+      await page.reload();
+      await names.first().waitFor();
+      assert.deepEqual(await named(), before);
+    }));
+
+  it("says once that what this tab kept couldn't be read, and opens the camp as it started", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        const news = page.getByRole("alert").filter({
+          hasText:
+            "Your changes in this tab couldn't be read, so this camp is back to how it started."
+        });
+        await news.waitFor();
+        assert.equal(await news.count(), 1);
+        await picture(page, "22-changes-lost");
+        await page.reload();
+        await opened(page);
+        await page.waitForTimeout(800);
+        assert.equal(await news.count(), 0);
+      },
+      {
+        start: (page) =>
+          page.addInitScript(() => {
+            if (sessionStorage.getItem("damaged-once") === null) {
+              sessionStorage.setItem("damaged-once", "yes");
+              sessionStorage.setItem("app-kept ../camps/medium.json", "[{");
+            }
+          }),
+        allowed: ["What this tab kept can't be read, so it isn't used."]
+      }
+    ));
+
   it("says a full tab didn't keep a built week, and shows none", () =>
     chrome.walked(
       DESK,
@@ -516,7 +595,7 @@ describe("the app, walked", () => {
         start: (page) =>
           page.addInitScript(() => {
             Storage.prototype.setItem = function (key: string, text: string) {
-              if (key.startsWith("app-week")) {
+              if (key.startsWith("app-kept")) {
                 throw new DOMException("Full", "QuotaExceededError");
               }
               // As the browser's own does it.
@@ -532,7 +611,7 @@ describe("the app, walked", () => {
       for (const [name, says] of [
         ["Fixed activities", /Lunch[^]*Period 5/],
         ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
-        ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Everyone/]
+        ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Lower Camp/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();
         await page.waitForTimeout(900);
@@ -906,11 +985,7 @@ describe("the app, walked", () => {
           assert.equal(await page.title(), `${name} · Shoresh`);
           await menu(page, "generatedSchedule").click();
           await page.locator(GENERATE).click();
-          await page.waitForFunction(
-            (one) =>
-              sessionStorage.getItem(`app-week ../camps/${one}.json`) !== null,
-            key
-          );
+          await keptWeek(page, key);
           await page.waitForTimeout(1200);
           kept.set(key, await cellsOf(page));
           await picture(page, `18-${key}`);
