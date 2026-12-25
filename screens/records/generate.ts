@@ -160,6 +160,9 @@ export function campForCore(
       week: week.id
     })),
     electiveOfferings: opened.offerings,
+    ...(opened.replacedDates.length > 0 && {
+      replacedDates: opened.replacedDates
+    }),
     programs: [
       {
         divisions: opened.divisions.map((division) => ({

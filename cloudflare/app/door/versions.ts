@@ -18,6 +18,7 @@ import {
   checkedName,
   listed,
   listedIn,
+  NAME_LIMIT,
   newSchedule,
   scheduleRowOf
 } from "./version-rows.ts";
@@ -42,9 +43,25 @@ function onDraft(here: Here, screen: Screen) {
   const draftOf = ({ scheduleId }: Sent) =>
     draftToEdit(here, scheduleId, screen);
   return {
+    /** The week as it is before a rainy day: an automatic name is shortened, never refused (WEEK-6.14). */
+    keepAsItIs: async (sent: Sent) => {
+      const draft = await draftOf(sent);
+      const { name } = sent;
+      const { id, rows } = newSchedule(draft, {
+        name: checkedName(
+          typeof name === "string" && name.length > NAME_LIMIT
+            ? `${name.slice(0, NAME_LIMIT - 3)}...`
+            : name,
+          draft.week
+        ),
+        reason: "AutoSaved"
+      });
+      here.camp.keep(rows);
+      return id;
+    },
     saveVersion: async (sent: Sent) => {
       const draft = await draftOf(sent);
-      const { id, rows } = newSchedule(here.camp, draft, {
+      const { id, rows } = newSchedule(draft, {
         name: checkedName(sent["name"], draft.week),
         reason: "SavedByHand"
       });
@@ -114,6 +131,8 @@ export const versions = (here: Here): Family => {
       "GeneratedScheduleController.unpublish": generated.unpublish,
 
       "ManualBuildController.saveVersion": manual.saveVersion,
+      "RainyDayController.keepGeneratedWeek": generated.keepAsItIs,
+      "RainyDayController.keepManualWeek": manual.keepAsItIs,
       "ManualBuildController.restoreVersion": async (sent) => {
         const isRestored = await manual.restore(sent);
         const draft = keptSchedules(here).find(

@@ -321,60 +321,70 @@ describe("versions and publishing, walked", () => {
   }
 
   it("shows a group renamed in setup as a change to publish", () =>
-    chrome.walked(DESK, async (page) => {
-      await page.locator('c-roots [data-card="weeks"]').waitFor();
-      await go(page, "generatedSchedule");
-      const screen = on(page, "generated-schedule");
-      await changesTheWeek(page, () =>
-        page.locator('[data-id="generate"] button').click()
-      );
-      const publish = screen.within.locator('[data-id="publish"]');
-      const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-      const menu = screen.within.locator(
-        '[data-id="published-menu"] [data-id="button"]'
-      );
-      await publish.click();
-      await ask.locator('[data-id="yes"]').click();
-      await menu.waitFor();
-      await go(page, "groups");
-      const field = page
-        .locator('[data-screen="groups"] lightning-input input')
-        .first();
-      await field.fill("Acorn Owls");
-      await field.press("Enter");
-      await page.waitForFunction(() =>
-        Object.values(sessionStorage).some((text) =>
-          String(text).includes("Acorn Owls")
-        )
-      );
-      await go(page, "generatedSchedule");
-      await publish.click();
-      await ask.waitFor();
-      assert.match(await ask.innerText(), /Renamed: Acorns → Acorn Owls/);
-      await ask.locator('[data-id="yes"]').click();
-      await ask.waitFor({ state: "detached" });
-      const names = await screen.versions();
-      assert.equal(names.length, 1);
-      assert.match(names[0] ?? "", /^Published /);
-      // Its week is kept now: asked to delete it, setup says why not, and it is still there.
-      await go(page, "weeks");
-      const week = page
-        .locator('[data-screen="weeks"]')
-        .getByRole("button", { name: "Delete Week 1" });
-      await week.first().click();
-      await page
-        .locator("dialog, [role=dialog], [role=alertdialog]")
-        .getByRole("button", { name: "Delete Week 1" })
-        .click();
-      await page
-        .getByText(
-          /"Week 1" has published schedules, which are kept as history/
-        )
-        .first()
-        .waitFor();
-      await picture(page, "published-week-kept");
-      await week.first().waitFor({ state: "attached" });
-    }));
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await go(page, "generatedSchedule");
+        const screen = on(page, "generated-schedule");
+        await changesTheWeek(page, () =>
+          page.locator('[data-id="generate"] button').click()
+        );
+        const publish = screen.within.locator('[data-id="publish"]');
+        const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
+        const menu = screen.within.locator(
+          '[data-id="published-menu"] [data-id="button"]'
+        );
+        await publish.click();
+        await ask.locator('[data-id="yes"]').click();
+        await menu.waitFor();
+        await go(page, "groups");
+        const field = page
+          .locator('[data-screen="groups"] lightning-input input')
+          .first();
+        const was = await field.inputValue();
+        await field.fill("Acorn Owls");
+        await field.press("Enter");
+        await page.waitForFunction(() =>
+          Object.values(sessionStorage).some((text) =>
+            String(text).includes("Acorn Owls")
+          )
+        );
+        await go(page, "generatedSchedule");
+        await publish.click();
+        await ask.waitFor();
+        assert.ok(
+          (await ask.innerText()).includes(`Renamed: ${was} → Acorn Owls`)
+        );
+        await ask.locator('[data-id="yes"]').click();
+        await ask.waitFor({ state: "detached" });
+        const names = await screen.versions();
+        assert.equal(names.length, 1);
+        assert.match(names[0] ?? "", /^Published /);
+        // Its week is kept now: asked to delete it, setup says why not, and it is still there.
+        await go(page, "weeks");
+        const week = page
+          .locator('[data-screen="weeks"]')
+          .getByRole("button", { name: "Delete Week 1" });
+        await week.first().click();
+        await page
+          .locator("dialog, [role=dialog], [role=alertdialog]")
+          .getByRole("button", { name: "Delete Week 1" })
+          .click();
+        await page
+          .getByText(
+            /"Week 1" has published schedules, which are kept as history/
+          )
+          .first()
+          .waitFor();
+        await picture(page, "published-week-kept");
+        await week.first().waitFor({ state: "attached" });
+      },
+      {
+        // No camper's choices are in this one's week, which would be what keeps it.
+        at: "try/small/"
+      }
+    ));
 
   it("saves and restores by keyboard alone", () =>
     chrome.walked(DESK, async (page) => {

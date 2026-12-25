@@ -335,12 +335,12 @@ export async function buildApp(): Promise<void> {
   put("app.css", text(path.join(HERE, "page/page.css")));
   const page = text(path.join(HERE, "page/index.html"));
   const camps = appCamps();
-  for (const { key, name, kept } of camps) {
+  for (const { key, name, file } of camps) {
     put(
       `${key}/index.html`,
       page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
     );
-    put(`camps/${key}.json`, JSON.stringify(kept));
+    put(`camps/${key}.json`, JSON.stringify(file));
   }
   // The choice of camp is the trial's own page, with its own files.
   put("index.html", choicePage(camps));

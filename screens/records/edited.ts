@@ -198,8 +198,14 @@ type Edited =
 /** What setup calls a record now, or undefined when it has none. */
 export type SetupName = (kind: Item["kind"], id: string) => string | undefined;
 
-/** The same, for a place that holds the whole of a camp's setup at once. */
-export function setupNameIn(camp: CampWeek): SetupName {
+/**
+ * The same, for a place that holds the whole of a camp's setup at once. A week holds no special events,
+ * so a place that has them says them, and a cell may be given one (the screen's drawer offers them).
+ */
+export function setupNameIn(
+  camp: CampWeek,
+  events: readonly { readonly id: string; readonly name: string }[] = []
+): SetupName {
   return (kind, id) => {
     const rows = {
       A: camp.activities,
@@ -207,7 +213,7 @@ export function setupNameIn(camp: CampWeek): SetupName {
       R: camp.recurringActivities,
       E: camp.electiveSets,
       D: [],
-      S: [],
+      S: events,
       T: []
     }[kind];
     return rows.find((one) => one.id === id)?.name;
@@ -328,10 +334,9 @@ function itemsFor(
         here ??
         (name === undefined ? undefined : { ...item, name }) ??
         (isSetTime(slot) ? elsewhere : undefined) ??
-        // Undo puts back what only a file or another screen had named: nothing here knows it.
-        (leaves !== null && (item.id === null || "SDT".includes(item.kind))
-          ? item
-          : undefined);
+        // Undo puts back what only a file or another screen had named: nothing here knows it. Only a
+        // thing named, never one with a record that is gone (Apex: "That special event was not found").
+        (leaves !== null && item.id === null ? item : undefined);
       if (known === undefined) {
         return { is: "notSetUp", item };
       }
@@ -546,7 +551,10 @@ export function savedByHand(
     case "wrong":
       return refused("notThisWeek", { field: made.field });
     case "notSetUp":
-      return refused("notSetUp", { activity: made.item.id ?? made.item.name });
+      return refused("notSetUp", {
+        activity: made.item.id ?? made.item.name,
+        kind: made.item.kind
+      });
     case "made":
       return {
         days: made.days,

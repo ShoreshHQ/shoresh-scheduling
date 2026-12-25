@@ -1,5 +1,6 @@
 /** Changes to setup as its store takes them, made from what a screen sends (setup-saves.ts and the rest). */
 import {
+  MOST_NOTES,
   rowKinds,
   type Kind,
   type RowChange,
@@ -12,6 +13,7 @@ import {
   type About,
   type CampInTab,
   type KeptRow,
+  type Picked,
   type SetupEdit
 } from "./camp.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
@@ -20,7 +22,6 @@ import {
   fullSetup,
   knownToCamp,
   goneHolderRow,
-  MOST_NOTES,
   moreRow,
   typeRow,
   type FullSetup,
@@ -137,6 +138,14 @@ const NEW: Readonly<Record<string, Row>> = {
     noSeatLimit: false,
     minimumToRun: null,
     proposed: false
+  },
+  SpecialDay: { name: "", notes: null, plan: null, sortOrder: null },
+  SpecialEvent: {
+    name: "",
+    location: null,
+    notes: null,
+    plan: null,
+    sortOrder: null
   }
 };
 export function blankRow(term: Term): Whole {
@@ -151,6 +160,7 @@ export function blankRow(term: Term): Whole {
 export class Edit implements SetupEdit {
   readonly rows: RowChange[] = [];
   readonly beside: KeptRow[] = [];
+  readonly picked: Picked[] = [];
 
   /** Adds the row, or changes the one with its id. */
   put(how: "add" | "change", term: Term, row: Whole): void {
@@ -168,7 +178,8 @@ export class Edit implements SetupEdit {
         Object.entries(row).filter(([field]) => fields.includes(field))
       )
     } as unknown as RowChange);
-    if ("notes" in row) {
+    // The store has no place for these notes; a special day's and an event's it keeps itself.
+    if ("notes" in row && !fields.includes("notes")) {
       const { id, notes } = row as unknown as More;
       if (notes !== null && notes.length > MOST_NOTES) {
         throw refusalFromServer(named(String(row["name"]), TOO_LONG));
@@ -176,6 +187,11 @@ export class Edit implements SetupEdit {
       const locationType = (row["locationType"] ?? null) as string | null;
       this.beside.push(moreRow(id, { id, locationType, notes }));
     }
+  }
+
+  /** A field a person picked, even to the value it had: what was guessed about it is forgotten. */
+  pick(id: string, field: string): void {
+    this.picked.push({ id, field });
   }
 
   /** Remembers a holder the store takes away, so that an undo can name it. */
@@ -186,6 +202,10 @@ export class Edit implements SetupEdit {
   delete(term: Term, id: string): void {
     if (term === "LocationType") {
       this.beside.push(typeRow(id, null));
+      return;
+    }
+    if (term === "LinkedChoice") {
+      this.beside.push({ kind: "linkedChoices", id, row: null });
       return;
     }
     this.rows.push({ do: "delete", kind: listOf(term) as Kind, id });
@@ -233,18 +253,22 @@ export interface Now {
 export async function changing<T>(
   camp: CampInTab,
   about: About,
-  plan: (now: Now) => T
+  plan: (now: Now) => T | Promise<T>
 ): Promise<{
   readonly answer: T;
   readonly weeksFollowed: Awaited<ReturnType<CampInTab["changeSetup"]>>;
 }> {
   let made: { readonly answer: T } | undefined;
   const weeksFollowed = await camp.changeSetup(
-    (setup: SeasonSetup) => {
+    async (setup: SeasonSetup) => {
       const edit = new Edit();
       const now = fullSetup(setup, camp);
       made = {
-        answer: plan({ now, words: setupWordsOf(setup.campWords), edit })
+        answer: await plan({
+          now,
+          words: setupWordsOf(setup.campWords),
+          edit
+        })
       };
       return edit;
     },

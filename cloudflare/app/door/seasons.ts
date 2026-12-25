@@ -3,7 +3,7 @@ import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { REQUIRED_BLANK } from "../../../screens/setup/names.ts";
 import { NEW_SEASON } from "../../../screens/setup/season.ts";
 import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
+import { seasonOrOpen, type CampInTab } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { cantSave, Edit, newId } from "./setup-edit.ts";
@@ -44,7 +44,7 @@ export async function seasonSetupOf(
 ): Promise<SeasonSetup> {
   const words = setupWordsOf(await camp.campWords());
   return camp.setup(
-    seasonId,
+    seasonOrOpen(seasonId),
     refusalFromServer(
       `That ${words.sIn("Season")} wasn't found. Reload the page.`
     )

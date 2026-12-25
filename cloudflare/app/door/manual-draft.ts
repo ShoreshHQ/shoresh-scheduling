@@ -35,11 +35,16 @@ export const CHANGED_SINCE = {
 };
 
 /** The program's groups, division by division (ProgramReads.groupsOf). */
-const groupsOf = ({ divisions, groups }: Week): Week["groups"] =>
+const groupsOf = ({
+  divisions,
+  groups
+}: Pick<Week, "divisions" | "groups">): Week["groups"] =>
   divisions.flatMap(({ id }) => groups.filter((one) => one.division === id));
 
 /** Each activity with how often and how long it is, and the groups it isn't for. */
-const options = (week: Week): Row[] =>
+export const activityOptions = (
+  week: Pick<Week, "activities" | "eligibilities" | "divisions" | "groups">
+): Row[] =>
   week.activities.map((one) => {
     const who = week.eligibilities.filter(
       ({ activity }) => activity === one.id
@@ -143,11 +148,11 @@ export async function openManualDraft(
         ...draft
       }),
       status: draft.status,
-      days: dayViews(week.schedule.days, week),
+      days: dayViews(week.schedule.days, week, week.rain),
       revisions: week.seen,
       specials: null
     },
-    activities: options(week),
+    activities: activityOptions(week),
     away: away(week),
     activityRecords: activityRows(week),
     locationRecords: week.locations.map((one) => asRecord("Location", one)),

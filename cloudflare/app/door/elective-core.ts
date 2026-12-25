@@ -1,0 +1,100 @@
+/** What electives ask the Rust core, which holds the rules of seats (core/engine/src/seat_rules). */
+import type { Answer } from "../../../screens/records/failure.ts";
+import type { Day } from "../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { CampInTab } from "./camp.ts";
+import { thrown } from "./errors.ts";
+
+/** The core's answer, or why it refused. */
+export async function asked<T>(
+  { askCoreRaw }: Pick<CampInTab, "askCoreRaw">,
+  request: object
+): Promise<Answer<T>> {
+  try {
+    return JSON.parse(await askCoreRaw(JSON.stringify(request))) as Answer<T>;
+  } catch {
+    throw thrown({ kind: "noAnswer" });
+  }
+}
+
+/** The core's answer to what it never refuses. */
+export async function answerOf<T>(
+  camp: Pick<CampInTab, "askCoreRaw">,
+  request: object
+): Promise<T> {
+  const reply = await asked<T>(camp, request);
+  if ("failure" in reply) {
+    throw thrown(reply.failure);
+  }
+  return reply.answer;
+}
+
+/** A day, a time block and a division where an elective set sits (Apex ElectivePeriod). */
+export interface ElectiveTime {
+  readonly key: string;
+  readonly day: string;
+  readonly blockId: string;
+  readonly blockName: string;
+  readonly startTime: string | null;
+  readonly blockOrder: number;
+  readonly divisionId: string | null;
+  readonly divisionOrder: number;
+  readonly groupIds: readonly string[];
+  readonly offeringIds: readonly string[];
+}
+export interface ElectiveTimes {
+  readonly times: readonly ElectiveTime[];
+  /** Every cell that holds the set, "2026-07-08|<block>|<division>|<group>". */
+  readonly cells: readonly string[];
+}
+
+/** Where a set sits on these days, and which of its offerings each time offers. */
+export const electiveTimes = (
+  camp: Pick<CampInTab, "askCoreRaw">,
+  setup: Pick<SeasonSetup, "divisions" | "eligibilities">,
+  about: {
+    readonly electiveSet: string;
+    readonly days: readonly Day[];
+    readonly groups: readonly {
+      readonly id: string;
+      readonly division: string | null;
+    }[];
+    readonly offerings: SeasonSetup["offerings"];
+  }
+): Promise<ElectiveTimes> =>
+  answerOf(camp, {
+    call: "electiveTimes",
+    electiveSet: about.electiveSet,
+    groups: about.groups.map(({ id, division }) => {
+      const its = setup.divisions.find((one) => one.id === division);
+      return {
+        id,
+        division,
+        noDivision: its?.noDivision ?? false,
+        divisionOrder: its?.sortOrder ?? null
+      };
+    }),
+    days: about.days.map(({ date, blocks, groups, items, rows }) => ({
+      day: date,
+      grid: {
+        blocks: blocks.map(({ id, name, startTime }) => ({
+          id,
+          name,
+          startTime
+        })),
+        groups: groups.map(({ id }) => id),
+        items: items.map(({ kind, id }) => ({ kind, id })),
+        rows: rows.map((row) => row.split(","))
+      }
+    })),
+    offerings: about.offerings.map(({ id, activity, proposed }) => ({
+      id,
+      activity,
+      proposed
+    })),
+    eligibility: setup.eligibilities.map(({ activity, division, group }) => ({
+      activity,
+      division,
+      group
+    }))
+  });
