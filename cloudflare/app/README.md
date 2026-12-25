@@ -75,6 +75,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
+  What a build newly places is held to setup as it is in the save's own turn (`built-by-setup.ts`).
 - **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
