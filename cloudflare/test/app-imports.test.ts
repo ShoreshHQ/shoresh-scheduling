@@ -423,6 +423,18 @@ describe("a list saved", () => {
     );
   });
 
+  it("works in the small camp too", async () => {
+    camp = campInThisTab(fileOf(campWithTimes("small")), storage);
+    answerWith(doorOver(camp));
+    const before = await camp.setup();
+    const { importId } = await save([
+      place("Pitch", { key: "p" }),
+      activity("Cricket", { refs: { Location__c: "p" }, who: ["div2"] })
+    ]);
+    undid(await undo(importId), { removed: 2 });
+    assert.deepEqual(await camp.setup(), before);
+  });
+
   it("takes a time block's part of day as the file has it, and works it out when it has none", async () => {
     const block = (Name: string, more: Fields): Sent => ({
       kind: "TimeBlock",
@@ -730,7 +742,7 @@ describe("a list is refused whole, and nothing of it is kept", () => {
         { kind: "SpecialDay", key: "d", fields: { Name: "Color War" } },
         { kind: "SpecialEvent", key: "e", fields: { Name: "Carnival <b>" } }
       ]),
-      "Nothing was saved: this copy can't keep special days or special events yet. Leave out “Color War”, “Carnival <b>”, and save again."
+      "This copy can't keep special days or special events yet. Leave out “Color War”, “Carnival <b>”, and save again."
     );
   });
 

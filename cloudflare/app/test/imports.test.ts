@@ -115,10 +115,12 @@ describe("a list imported in Chrome", () => {
   });
   after(() => chrome.stop());
 
+  /** Each list, how it comes, and the kind it adds as the screen says it. */
   const LISTS: readonly (readonly [
     screen: string,
     how: "xlsx" | "csv" | "pasted",
-    rows: Cells
+    rows: Cells,
+    adds: readonly string[]
   ])[] = [
     [
       "programs",
@@ -126,17 +128,19 @@ describe("a list imported in Chrome", () => {
       [
         ["Program", "Runs on"],
         ["Half Day", "Mon, Tue, Wed"]
-      ]
+      ],
+      ["1 program"]
     ],
-    ["divisions", "csv", [["Unit"], ["Teen Camp"]]],
+    ["divisions", "csv", [["Division"], ["Teen Camp"]], ["1 division"]],
     [
       "groups",
       "pasted",
       [
-        ["Bunk", "Unit"],
+        ["Bunk", "Division"],
         ["Zebras", "Lower Camp"],
         ["Yaks", "Upper Camp"]
-      ]
+      ],
+      ["2 Bunks"]
     ],
     [
       "timeBlocks",
@@ -144,15 +148,17 @@ describe("a list imported in Chrome", () => {
       [
         ["Time block", "Start", "End"],
         ["Late Swim", "4:00 PM", "4:45 PM"]
-      ]
+      ],
+      ["1 time block"]
     ],
     [
       "locations",
       "csv",
       [
-        ["Location", "Location type", "Groups that fit"],
+        ["Location", "Location type", "Bunks that fit"],
         ["Ball Field", "Field", 3]
-      ]
+      ],
+      ["1 location", "1 location type"]
     ],
     [
       "staff",
@@ -160,7 +166,8 @@ describe("a list imported in Chrome", () => {
       [
         ["Staff member", "Notes"],
         ["Coach Reed", "Mornings only"]
-      ]
+      ],
+      ["1 staff member"]
     ],
     [
       "activities",
@@ -169,7 +176,8 @@ describe("a list imported in Chrome", () => {
         ["Activity", "Location", "Length", "Who can do it"],
         ["Fencing", "Gym", 1, "Lower Camp"],
         ["<img src=x onerror=alert(1)>", "", 1, ""]
-      ]
+      ],
+      ["2 activities"]
     ],
     [
       "fixedActivities",
@@ -177,42 +185,123 @@ describe("a list imported in Chrome", () => {
       [
         ["Fixed activity", "Time block"],
         ["Snack", "Period 2"]
-      ]
+      ],
+      ["1 fixed activity"]
     ],
     [
       "recurringActivities",
       "xlsx",
       [
-        ["Recurring activity", "Time block", "Runs on", "Who has it"],
+        ["Recurring activity", "Time block", "Runs on", "Who"],
         ["Song Circle", "Period 2", "Tuesday", "Acorns"]
-      ]
+      ],
+      ["1 recurring activity"]
     ],
     [
       "electives",
       "csv",
       [
-        ["Elective", "Activity", "Seats"],
+        ["Elective set", "Activity", "Seats"],
         ["Chugim", "Woodshop", 10]
-      ]
+      ],
+      ["1 elective"]
     ]
   ];
-  for (const [screen, how, rows] of LISTS) {
+  for (const [screen, how, rows, adds] of LISTS) {
     it(`${screen}, ${how}`, () =>
       chrome.walked(DESK, async (page) => {
-        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        const name = String(rows[1]?.[screen === "electives" ? 1 : 0]);
         await openImport(page, screen);
         await give(page, how, rows);
-        await page.waitForTimeout(500);
-        await picture(page, `list-${screen}-review`);
-        console.log(screen, JSON.stringify(await panel(page).innerText()));
+        await picture(page, `list-${screen}-1-review`);
         const summary = await save(page);
-        await page.waitForTimeout(500);
-        await picture(page, `list-${screen}-saved`);
-        console.log(screen, "SAVED", JSON.stringify(summary));
-        console.log(screen, "UNDONE", JSON.stringify(await undo(page)));
-        await picture(page, `list-${screen}-undone`);
-        assert.ok((await keptText(page)).includes('"undoneAt":"'));
+        await picture(page, `list-${screen}-2-saved`);
+        assert.deepEqual(
+          summary.split("\n"),
+          adds.map((one) => `Added ${one}`)
+        );
+        assert.ok((await keptText(page)).includes(JSON.stringify(name)));
+        assert.equal(
+          await undo(page),
+          `Import undone. Removed ${adds.join(" and ")} it added.`
+        );
+        await picture(page, `list-${screen}-3-undone`);
+        await page.reload();
+        await page
+          .locator(`[data-id="${screen}-list-import"] [data-id="open"]`)
+          .waitFor();
+        const { rows: keptRows } = JSON.parse(await keptText(page)) as {
+          rows: { kind: string; row: { undoneAt: string | null } }[];
+        };
+        const [one, ...more] = keptRows.filter(
+          ({ kind }) => kind === "imports"
+        );
+        assert.equal(typeof one?.row.undoneAt, "string");
+        assert.equal(more.length, 0);
       }));
   }
-  void answer;
+
+  it("asks its questions, saves nothing before they are answered, and remembers the answers", () =>
+    chrome.walked(DESK, async (page) => {
+      const rows = [
+        ["Activity", "Location", "Length", "Who can do it"],
+        ["Swim", "Lake Dock", 2, ""],
+        ["Fencing", "Gym", 1, "Bears"],
+        ["Fencing", "Gym", 2, "Bears"]
+      ];
+      await openImport(page, "activities");
+      await give(page, "xlsx", rows);
+      await picture(page, "questions-1-asked");
+      assert.ok(await saveButton(page).isDisabled());
+      assert.equal(await keptText(page), "");
+      await answer(page, "Rows for “Fencing” differ", "Row 4: 2");
+      await answer(page, "“Bears” is new. What is it?", "Bunk in Lower Camp");
+      await panel(page)
+        .getByRole("button", { name: /^Use the file's/ })
+        .first()
+        .click();
+      await picture(page, "questions-2-answered");
+      assert.deepEqual((await save(page)).split("\n").sort(), [
+        "Added 1 Bunk",
+        "Added 1 activity",
+        "Changed 1 activity"
+      ]);
+      await picture(page, "questions-3-saved");
+      // The same file again, after a reload: only which of its own rows is right is asked anew.
+      await page.reload();
+      await openImport(page, "activities");
+      await give(page, "xlsx", rows);
+      await picture(page, "questions-4-asked-again");
+      assert.deepEqual(
+        await panel(page).locator("[data-card] .card-title").allInnerTexts(),
+        ["Rows for “Fencing” differ"]
+      );
+      await panel(page).locator('[data-id="close"]').click();
+      // And Settings says what was learned.
+      await page.locator('c-menu [data-screen="learned"]').click();
+      const learned = page
+        .locator("c-learned li", { hasText: "Bears" })
+        .first();
+      await learned.waitFor();
+      await learned.scrollIntoViewIfNeeded();
+      await picture(page, "questions-5-learned");
+    }));
+
+  it("refuses a list with a special day, naming it, and saves none of it", () =>
+    chrome.walked(DESK, async (page) => {
+      await openImport(page, "specialEvents");
+      await give(page, "csv", [
+        ["Special event", "Kind"],
+        ["Color War", "Special day"]
+      ]);
+      await saveButton(page).click();
+      const said = page.locator('[data-id="error"]:visible').first();
+      await said.waitFor();
+      assert.equal(
+        await said.innerText(),
+        "Nothing was saved. This copy can't keep special days yet. Leave out “Color War”, and save again."
+      );
+      await picture(page, "refused-special-day");
+      assert.equal(await keptText(page), "");
+    }));
 });

@@ -78,7 +78,7 @@ function refuseNotKept({ records }: ImportPlan, words: Words): void {
     .map(({ fields }) => quoted(fields["Name"] ?? ""));
   const more = names.length - MOST_NAMES;
   throw refusalFromServer(
-    `Nothing was saved: this copy can't keep ${kinds.map((term) => words.pIn(term)).join(" or ")} yet. Leave out ${names.slice(0, MOST_NAMES).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}, and save again.`
+    `This copy can't keep ${kinds.map((term) => words.pIn(term)).join(" or ")} yet. Leave out ${names.slice(0, MOST_NAMES).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}, and save again.`
   );
 }
 
