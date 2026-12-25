@@ -163,6 +163,21 @@ fn groups_of<'a>(setup: &'a Value, program: &Value) -> Vec<&'a Value> {
     found
 }
 
+/// Every group of the camp (`SpecialDaySeed.groupsOf`): `ORDER BY` the program's order, name and id,
+/// the division's order, name and id, then the group's own. The division's id is a key here, so tied
+/// divisions keep their groups apart, as `groups_of` does not.
+fn camp_groups_of(setup: &Value) -> Vec<&Value> {
+    let division = |g: &Value| by_id(setup, "divisions", &g["division"]);
+    let program = |g: &Value| by_id(setup, "programs", &division(g)["program"]);
+    let mut found = rows(setup, "groups");
+    found.sort_by(|a, b| {
+        setup_order(program(a), program(b))
+            .then(setup_order(division(a), division(b)))
+            .then(setup_order(a, b))
+    });
+    found
+}
+
 fn weeks_of(setup: &Value) -> Vec<&Value> {
     let mut found = rows(setup, "weeks");
     found.sort_by(|a, b| {
@@ -396,10 +411,7 @@ pub(super) fn start_special_day(request: &Value) -> Value {
         return json!({ "answer": null });
     };
     let blocks = blocks_of(setup, &program["id"]);
-    let groups: Vec<&Value> = programs
-        .iter()
-        .flat_map(|p| groups_of(setup, &p["id"]))
-        .collect();
+    let groups = camp_groups_of(setup);
     let key = |b: &Value| format!("{}|{}|{}", b["name"], b["startTime"], b["endTime"]);
     let block_at = |b: &Value| blocks.iter().position(|own| key(own) == key(b));
     let mut day = Day::open(groups.len(), blocks.len());

@@ -111,7 +111,9 @@ fn season(d: &mut Draw) -> Value {
             let mut item = set_time(d, n);
             let early_day = json!(d.pick(&WEEK));
             item["earlyDay"] = d.maybe(2, early_day);
-            item["earlyBlocks"] = d.pick(&[json!(1), json!(2), json!(0), Value::Null]).clone();
+            item["earlyBlocks"] = d
+                .pick(&[json!(1), json!(2), json!(3), json!(0), Value::Null])
+                .clone();
             item
         })
         .collect();

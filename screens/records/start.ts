@@ -13,7 +13,8 @@
  * not place special days at all; one on this week is refused here all the same, because a week with
  * one is not a plain week, until its own piece decides how it starts.
  *
- * Every refusal is `BlankWeek`'s or `ProgramReads`'s, in its words, in its order.
+ * Every refusal is `BlankWeek`'s or `ProgramReads`'s, in its words, in the order Start a blank week
+ * gives them: activities before the week's time blocks (`ManualDrafts.startWith`), as the core does.
  */
 import { refused, type Answer } from "./failure.ts";
 import { MOST_DAYS, type Day } from "./records.ts";
@@ -219,12 +220,12 @@ export function startWeek(
       `That ${words.sIn("Week")} is not in ${program.name}'s ${words.sIn("Season")}.`
     );
   }
+  if (from.activities.length === 0) {
+    return refused(`Add ${words.pIn("Activity")} first.`);
+  }
   const blocks = blocksOf(from, program.id);
   if (blocks.length === 0) {
     return refused(`Add ${words.pIn("TimeBlock")} to ${program.name} first.`);
-  }
-  if (from.activities.length === 0) {
-    return refused(`Add ${words.pIn("Activity")} first.`);
   }
   const groups = groupsAtCamp(from, program.id, week.id);
   if (groups.length === 0) {

@@ -22,11 +22,29 @@ pub(super) struct Season {
     pub(super) has_activities: bool,
 }
 
+impl Season {
+    /// Every group of the camp, program by program, in the order a special day and the screens list
+    /// them: each division's groups together, even when two divisions tie on order and name
+    /// (`SpecialDaySeed.groupsOf`, `ORDER BY` with `Division__c` before the group's own order).
+    pub(super) fn camp_groups(&self) -> Vec<&Group> {
+        let by_program = self.programs.iter().map(|program| {
+            let mut groups: Vec<&Group> = program.groups.iter().collect();
+            // Stable: within a division they are already in their own order.
+            groups.sort_by_key(|group| group.division_place);
+            groups
+        });
+        by_program.flatten().collect()
+    }
+}
+
 pub(super) struct Program {
     pub(super) id: String,
     pub(super) days: Days,
     /// In the order of the day.
     pub(super) blocks: Vec<Block>,
+    /// In a week's order, where two divisions that tie on order and name mix their groups. Set times
+    /// go into groups in this order everywhere; only the rows of a special day have another
+    /// ([`Season::camp_groups`]).
     pub(super) groups: Vec<Group>,
 }
 
@@ -43,6 +61,8 @@ pub(super) struct Group {
     pub(super) id: String,
     pub(super) name: String,
     pub(super) division: String,
+    /// Its division's place in setup's own order, where the id settles a tie, so no two share one.
+    pub(super) division_place: usize,
     pub(super) availability: Availability,
 }
 

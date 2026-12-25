@@ -789,6 +789,39 @@ function specialDayCases() {
       }
     }
   );
+  add(
+    "special-005",
+    "Two divisions whose names differ only by capitals and have no order: a special day keeps each one's groups together, but the set times still visit the groups in the week's order",
+    "Read from SpecialDaySeed.groupsOf, SetTimePlanReader (its groups), SpecialDayStart.placeInGroups",
+    camp({
+      divisions: [
+        row("d1", "Div A", { program: "main" }),
+        row("d2", "div a", { program: "main" })
+      ],
+      groups: [
+        { ...group("g1", "One", "d1"), sortOrder: 2 },
+        { ...group("g2", "Two", "d2"), sortOrder: 1 }
+      ],
+      fixedActivities: [fixed("flag", "Flag", "p1")],
+      recurringActivities: [
+        recurring("rest", "Rest", "p2", { days: MONDAY_TO_THURSDAY }),
+        recurring("swim", "Swim", "p1", { days: MONDAY_TO_THURSDAY })
+      ],
+      coverages: [who({ recurringActivity: "rest" }, { group: "g2" })]
+    }),
+    {
+      items: [F("flag", "Flag"), R("rest", "Rest")],
+      rows: ["1,,", "1,2,"],
+      said: {
+        broughtIn: [named("F", "flag"), named("R", "rest")],
+        slotTaken: ["g2", "g1"].map((id) => ({
+          kind: "R",
+          id: "swim",
+          group: id
+        }))
+      }
+    }
+  );
   return cases;
 }
 

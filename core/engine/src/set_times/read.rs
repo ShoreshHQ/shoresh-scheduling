@@ -296,7 +296,7 @@ fn read_programs(setup: &Value) -> Read<(Vec<Program>, Vec<Rank>)> {
     Ok(rows.into_iter().unzip())
 }
 
-/// Each program's groups, division by division.
+/// Each program's groups, in a week's order.
 fn read_groups(
     setup: &Value,
     program_at: &HashMap<String, usize>,
@@ -314,19 +314,20 @@ fn read_groups(
         .enumerate()
         .map(|(at, (id, _, _))| (id.clone(), at))
         .collect();
-    // Groups follow their division's order and name only (`ProgramReads.groupsOf`, `ORDER BY` the
-    // division's order, name, then the group's own): two divisions that tie there are one place, so
-    // their groups mix by the groups' own order, as Apex's do (register 171).
-    let mut division_place: Vec<usize> = Vec::with_capacity(divisions.len());
+    // A week's groups follow their division's order and name only (`ProgramReads.groupsOf`,
+    // `SetTimePlanReader`: `ORDER BY` the division's order, name, then the group's own): two
+    // divisions that tie there are one place, so their groups mix by the groups' own order. A
+    // special day's rows don't (`Season::camp_groups`; register 171).
+    let mut week_place: Vec<usize> = Vec::with_capacity(divisions.len());
     for (at, (_, _, kept)) in divisions.iter().enumerate() {
-        let tied = match (at.checked_sub(1), division_place.last()) {
+        let tied = match (at.checked_sub(1), week_place.last()) {
             (Some(before), Some(&place)) => divisions
                 .get(before)
                 .is_some_and(|(_, _, earlier)| earlier == kept)
                 .then_some(place),
             _ => None,
         };
-        division_place.push(tied.unwrap_or(at));
+        week_place.push(tied.unwrap_or(at));
     }
     let groups = sorted(setup, "groups", |g| {
         let division = id(g, "division")?;
@@ -340,11 +341,12 @@ fn read_groups(
             })?,
         };
         let at = found(&division_at, &division, "division")?;
-        let place_at = division_place.get(at).copied().unwrap_or(at);
+        let place_at = week_place.get(at).copied().unwrap_or(at);
         let group = Group {
             id: id(g, "id")?,
             name: text(g.get("name"), "name")?,
             division,
+            division_place: at,
             availability,
         };
         Ok((Place::read(g)?.after(rank(place_at)), (at, group)))

@@ -11,7 +11,7 @@ use crate::failure::Failure;
 use super::calendar::Clock;
 use super::grid::{Grid, named_once};
 use super::read::read_season;
-use super::season::{Block, Group, Program, Season, SetTime};
+use super::season::{Block, Program, SetTime};
 
 /// Where each time block of the regular day is in the special day, by name and times.
 type Places<'a> = HashMap<(&'a str, Clock, Clock), usize>;
@@ -28,7 +28,12 @@ pub fn start_special_day(request: &Value) -> Result<Value, Failure> {
     let Some(program) = season.programs.iter().find(|p| !p.blocks.is_empty()) else {
         return Ok(Value::Null);
     };
-    let groups: Vec<&Group> = season.programs.iter().flat_map(|p| &p.groups).collect();
+    let groups = season.camp_groups();
+    let row_of: HashMap<&str, usize> = groups
+        .iter()
+        .enumerate()
+        .map(|(row, group)| (group.id.as_str(), row))
+        .collect();
     let mut places = Places::new();
     let mut blocks = program.blocks.clone();
     for (at, block) in program.blocks.iter().enumerate() {
@@ -57,11 +62,14 @@ pub fn start_special_day(request: &Value) -> Result<Value, Failure> {
         } else if let Some(first) = place_of(theirs, span.clone(), &places) {
             // From a block's place in its own program's day to its place in this one.
             let here = |b: usize| (b + first).saturating_sub(span.start);
-            let rows = first_row(&season, set_time.program)..;
-            let runs = rows
-                .zip(&theirs.groups)
-                .filter(|(_, group)| set_time.who.covers(group))
-                .map(|(row, group)| (row, group.part_of(&theirs.blocks, span.clone())))
+            let runs = theirs
+                .groups
+                .iter()
+                .filter(|group| set_time.who.covers(group))
+                .filter_map(|group| {
+                    let row = *row_of.get(group.id.as_str())?;
+                    Some((row, group.part_of(&theirs.blocks, span.clone())))
+                })
                 .filter(|(_, part)| !part.is_empty())
                 .map(|(row, part)| (row, here(part.start)..here(part.end)));
             for row in grid.place(item, runs) {
@@ -84,12 +92,6 @@ pub fn start_special_day(request: &Value) -> Result<Value, Failure> {
         "otherTimes": named_once(other_times),
         "slotTaken": slot_taken,
     }))
-}
-
-/// The row of a program's first group: the camp's groups are program by program.
-fn first_row(season: &Season, program: usize) -> usize {
-    let before = season.programs.iter().take(program);
-    before.map(|p| p.groups.len()).sum()
 }
 
 fn key(block: &Block) -> (&str, Clock, Clock) {

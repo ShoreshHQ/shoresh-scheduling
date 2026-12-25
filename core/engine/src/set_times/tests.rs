@@ -856,3 +856,184 @@ fn ingest_3_16_past_the_end_comes_before_a_closed_day() {
         "pastEnd"
     );
 }
+
+fn ids(rows: &Value) -> Vec<&str> {
+    let rows = rows.as_array().unwrap().iter();
+    rows.map(|row| row["id"].as_str().unwrap()).collect()
+}
+
+fn division(id: &str, name: &str, order: Value) -> Value {
+    json!({ "id": id, "name": name, "program": "main", "sortOrder": order })
+}
+
+fn group(id: &str, division: &str, order: i64) -> Value {
+    json!({ "id": id, "name": id, "division": division, "sortOrder": order })
+}
+
+/// A new special day keeps each division's groups together, the id settling two divisions that tie
+/// on order and name (`SpecialDaySeed.groupsOf`), where a new week mixes theirs
+/// (`ProgramReads.groupsOf`). Set times go into the groups in the week's order all the same
+/// (`SetTimePlanReader`), each in its own row: so "c", for one group, is in that group's, and the
+/// groups whose slot was taken are named in the week's order.
+#[test]
+fn a_special_day_keeps_tied_divisions_apart_where_a_week_mixes_them() {
+    let setup = with(&[
+        (
+            "divisions",
+            json!([
+                division("d2", "div a", Value::Null),
+                division("d1", "Div A", Value::Null)
+            ]),
+        ),
+        (
+            "groups",
+            json!([
+                group("g1", "d1", 2),
+                group("g2", "d2", 1),
+                group("g3", "d1", 0)
+            ]),
+        ),
+        (
+            "recurringActivities",
+            json!([item("a", "p1"), item("b", "p1"), item("c", "p2")]),
+        ),
+        (
+            "coverages",
+            json!([{ "recurringActivity": "c", "group": "g2" }]),
+        ),
+    ]);
+    let week = ask("startWeek", &setup);
+    assert_eq!(
+        ids(&week["answer"]["days"][0]["groups"]),
+        ["g3", "g2", "g1"]
+    );
+    let special = &ask("startSpecialDay", &setup)["answer"];
+    assert_eq!(ids(&special["day"]["groups"]), ["g3", "g1", "g2"]);
+    assert_eq!(special["day"]["rows"], json!(["1,,", "1,,", "1,2,"]));
+    let taken = special["slotTaken"].as_array().unwrap().iter();
+    let taken: Vec<_> = taken.map(|line| line["group"].clone()).collect();
+    assert_eq!(taken, ["g3", "g2", "g1"]);
+}
+
+/// In a new week, divisions are one place only when both their order and their name tie, and then
+/// however many of them do.
+#[test]
+fn divisions_mix_their_groups_only_when_order_and_name_both_tie() {
+    let week_of = |divisions: Value| {
+        let setup = with(&[
+            ("divisions", divisions),
+            (
+                "groups",
+                json!([
+                    group("g1", "d1", 3),
+                    group("g2", "d2", 2),
+                    group("g3", "d3", 1)
+                ]),
+            ),
+        ]);
+        let reply = ask("startWeek", &setup);
+        ids(&reply["answer"]["days"][0]["groups"]).join(" ")
+    };
+    let of = |a: (&str, i64), b: (&str, i64), c: (&str, i64)| {
+        week_of(json!([
+            division("d1", a.0, json!(a.1)),
+            division("d2", b.0, json!(b.1)),
+            division("d3", c.0, json!(c.1))
+        ]))
+    };
+    assert_eq!(of(("A", 1), ("B", 1), ("C", 1)), "g1 g2 g3", "order alone");
+    assert_eq!(of(("A", 1), ("A", 2), ("A", 3)), "g1 g2 g3", "name alone");
+    assert_eq!(of(("A", 1), ("a", 1), ("A", 1)), "g3 g2 g1", "all three");
+}
+
+/// Two programs with one order are one place for their set times, which go by their own order
+/// (`SetTimePlanReader`: `ORDER BY Program__r.SortOrder__c, SortOrder__c, Name, Id`).
+#[test]
+fn set_times_of_two_programs_with_one_order_go_by_their_own() {
+    let too_long = |id: &str, program: &str, block: &str, order: i64| {
+        more(
+            item(id, block),
+            &[
+                ("program", json!(program)),
+                ("length", json!(9)),
+                ("sortOrder", json!(order)),
+            ],
+        )
+    };
+    let mut setup = with_teens(
+        &[block("t1", "teens", ("09:00", "10:00"), "Morning")],
+        &[(
+            "fixedActivities",
+            json!([
+                too_long("main's", "main", "p1", 2),
+                too_long("teens'", "teens", "t1", 1)
+            ]),
+        )],
+    );
+    setup["programs"][1]["sortOrder"] = json!(1);
+    assert_eq!(
+        ask("setTimeClash", &setup)["answer"]["item"]["id"],
+        "teens'"
+    );
+}
+
+/// CORE-3.7: an early day starts as many time blocks earlier as it says, however many.
+#[test]
+fn core_3_7_an_early_day_can_start_many_blocks_earlier() {
+    let blocks = [
+        ("p1", ("09:00", "10:00")),
+        ("p2", ("10:00", "11:00")),
+        ("p3", ("11:00", "12:00")),
+        ("p4", ("12:00", "13:00")),
+        ("p5", ("13:00", "14:00")),
+        ("p6", ("14:00", "15:00")),
+    ]
+    .map(|(id, times)| block(id, "main", times, "Morning"));
+    let rows = |early: i64| {
+        let setup = with(&[
+            ("timeBlocks", json!(blocks)),
+            (
+                "fixedActivities",
+                json!([more(
+                    item("dismissal", "p6"),
+                    &[("earlyDay", json!("Monday")), ("earlyBlocks", json!(early))]
+                )]),
+            ),
+        ]);
+        monday(&setup).1[0].clone()
+    };
+    assert_eq!(rows(3), ",,1,^,^,^");
+    assert_eq!(rows(4), ",1,^,^,^,^");
+}
+
+/// Two time blocks that start together with one order go by id: a name says nothing there.
+#[test]
+fn time_blocks_that_start_together_go_by_id_not_name() {
+    let named = |id: &str, name: &str| {
+        more(
+            block(id, "main", ("09:00", "10:00"), "Morning"),
+            &[("name", json!(name))],
+        )
+    };
+    let setup = with(&[("timeBlocks", json!([named("z", "A"), named("a", "Z")]))]);
+    let reply = ask("startWeek", &setup);
+    assert_eq!(ids(&reply["answer"]["days"][0]["blocks"]), ["a", "z"]);
+}
+
+/// A place too full twice in a day is said at the first of its equally busy moments.
+#[test]
+fn the_first_of_two_equally_busy_moments_is_said() {
+    let at_pool = |id: &str, block: &str| more(item(id, block), &[("location", json!("pool"))]);
+    let setup = with(&[
+        ("locations", json!([{ "id": "pool", "name": "Pool" }])),
+        (
+            "recurringActivities",
+            json!([at_pool("polo", "p1"), at_pool("swim", "p2")]),
+        ),
+    ]);
+    let clash = &ask("setTimeClash", &setup)["answer"];
+    assert_eq!(
+        (&clash["says"], &clash["block"]),
+        (&json!("overLocation"), &json!("p1"))
+    );
+}

@@ -210,22 +210,22 @@ describe("a week refused, in BlankWeek's words and order", () => {
     );
   });
 
-  it("the first problem is the one said, in the order Salesforce looks", () => {
+  it("the first problem is the one said, in the order Start a blank week looks (ManualDrafts.startWith)", () => {
     const nothing = camp({ timeBlocks: [], activities: [], groups: [] });
     assert.equal(
       says(startWeek(nothing, "p1", "w1", standard)),
-      "Add time blocks to Main first."
+      "Add activities first."
     );
     assert.equal(
       says(
         startWeek(
-          { ...nothing, timeBlocks: camp().timeBlocks },
+          { ...nothing, activities: camp().activities },
           "p1",
           "w1",
           standard
         )
       ),
-      "Add activities first."
+      "Add time blocks to Main first."
     );
     assert.equal(
       says(
