@@ -161,6 +161,26 @@ mod tests {
         assert_eq!(matching.seat_of(g1), Some(swim.named));
     }
 
+    /// Asked for twice, with one seat at each activity: its second seat moves its first along, and
+    /// it keeps the seat at the activity given out last, though the other changed hands since.
+    #[test]
+    fn a_group_with_two_seats_has_the_one_given_out_last() {
+        let st = week(&json!({}), &json!([]));
+        let [art, swim] = ["art", "swim"].map(|id| Scarce {
+            act: st.act_id(id),
+            named: st.act_id(id),
+            at_once: 1.0,
+        });
+        let wants = Table::new(vec![vec![art, swim]], Vec::new());
+        let mut matching = Matching::new(&st, &wants);
+        let (g1, b0) = (st.group_id("g1"), st.period_id(0, "b0"));
+        for _ in 0..2 {
+            assert!(matching.seat(g1, b0, &mut IdSet::default()));
+        }
+        assert_eq!(matching.seated.list(art.named), [g1]);
+        assert_eq!(matching.seat_of(g1), Some(swim.named));
+    }
+
     /// GEN-3.6, 3.4: seats are what is left beside the groups already there, for the activity and
     /// for the place it shares.
     #[test]

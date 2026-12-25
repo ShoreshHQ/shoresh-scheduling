@@ -131,6 +131,7 @@ mod tests {
         min_repair(&mut st, &cells);
         assert_eq!(st.repairs.work_left, work - 2);
         assert_eq!(st.repairs.min_budget, 1498);
+        assert_eq!(SPAN_LIFT_WORK, 5000);
     }
 
     /// GEN-8.31: of the cells a chain left, only another group's still empty is a trade.

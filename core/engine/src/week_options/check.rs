@@ -258,4 +258,11 @@ mod tests {
         assert_eq!(allowed(&mut st, hike, g, b0), None);
         assert!(can_place(&mut st, hike, g, b0));
     }
+
+    /// GEN-3.4, 3.6: groups there and other programs', added up as they are, against the most.
+    #[test]
+    fn gen_3_6_a_part_of_a_group_counts_as_sent() {
+        assert!(full(1, 0.5, 1.5) && full(1, 1.0, 2.0));
+        assert!(!full(1, 0.5, 2.0) && !full(0, 0.5, 1.0));
+    }
 }

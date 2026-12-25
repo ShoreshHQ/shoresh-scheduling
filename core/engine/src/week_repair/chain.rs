@@ -178,3 +178,33 @@ fn span_head(st: &WeekState, k: Cell) -> Option<Cell> {
         .take_while(|&back| st.assigned.get(back) == act)
         .find(|&back| !st.span_tails.has(back))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::ready;
+    use super::*;
+    use serde_json::json;
+
+    /// GEN-8.3: what a chain may lift as a multi-block placement is one, from any of its cells, and
+    /// only when lifting them is allowed; a one-block session is moved, not lifted.
+    #[test]
+    fn gen_8_3_only_a_multi_block_placement_is_lifted_whole() {
+        let acts = json!([{ "id": "hike", "name": "Hike", "length": 2 },
+                          { "id": "swim", "name": "Swim" }]);
+        let mut st = ready(&["g1"], 1, 3, &acts);
+        let g1 = st.group_id("g1");
+        st.place(st.act_id("hike"), g1, st.period_id(0, "b0"));
+        st.place(st.act_id("swim"), g1, st.period_id(0, "b2"));
+        let at = ["b0", "b1", "b2"].map(|b| st.cell_id("g1", 0, b));
+        let cells = Cells::new(&st);
+        for lift_spans in [false, true] {
+            let may = May {
+                lift_spans,
+                ..May::default()
+            };
+            let chain = Chain::new(&mut st, &cells, may);
+            let hike = lift_spans.then_some(at[0]);
+            assert_eq!(at.map(|k| chain.span_over(k)), [hike, hike, None]);
+        }
+    }
+}
