@@ -14,6 +14,7 @@ case "$1" in
     [ $# -eq 3 ] || usage
     if ! mkdir "$LOCK.lock" 2>/dev/null; then
       echo "Not yours: held by $(holder)" >&2
+      echo "A browser walk or pictures? Run it on GitHub now, about 4 minutes: skills/walk-the-screens" >&2
       exit 1
     fi
     # One line, so release reads the name back; no name written, no lock left behind.

@@ -36,8 +36,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
   the coordinator that folder and the command.
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
-  `skills/walk-the-screens` (2026-12-25: five helpers queued for the Mac's lock to run it). Under the
-  lock, run only the one walk you are writing.
+  `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
+  scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
+  day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
+  only the one walk you are writing.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
