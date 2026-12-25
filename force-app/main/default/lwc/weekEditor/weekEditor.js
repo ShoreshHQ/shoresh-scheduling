@@ -424,7 +424,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   menu(id) {
     return this.template.querySelector(`[data-id="${id}-menu"]`);
   }
-  /** Movement (CORE-6.21): the measure's changes of area, a row for each group, or null. */
+  /**
+   * Movement (CORE-6.21): the measure's changes of area, a row for each group, its days shown
+   * under the one that is open; or null.
+   */
   get movement() {
     const rows = (this.showChecks && this.measure?.movement) || [];
     const short = new Map(
@@ -434,14 +437,37 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       ])
     );
     return rows.length
-      ? rows.map((row) => ({
-          ...row,
-          value: `movement:${row.groupId}`,
-          daysText: row.days
-            .map((day) => `${short.get(day.dateValue)} ${day.changes}`)
-            .join(" · ")
-        }))
+      ? rows.map((row) => {
+          const value = `movement:${row.groupId}`;
+          const open = this.openGroup === value;
+          return {
+            key: row.key,
+            value,
+            name: row.name,
+            total: row.total,
+            said: `${row.name}: ${row.total} changes of ${areaWord(this.terms)}`,
+            expanded: String(open),
+            shown: open
+              ? row.days.map(({ dateValue, changes }) => ({
+                  key: `${value}|${dateValue}`,
+                  name: short.get(dateValue),
+                  changes
+                }))
+              : []
+          };
+        })
       : null;
+  }
+  /** A group's days open under it, or close again; opened, they are read out. */
+  handleMovementRow(event) {
+    this.handleGroupRow(event);
+    const { shown = [] } =
+      this.movement.find((row) => row.value === this.openGroup) || {};
+    if (shown.length) {
+      this.announce(
+        shown.map(({ name, changes }) => `${name}: ${changes}`).join(", ")
+      );
+    }
   }
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
@@ -2283,7 +2309,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return rows;
   }
 
-  /** A row with rows under it (Copy day to…): they open, or close again. */
+  /** A row with rows under it (Copy day to…, a group's Movement): they open, or close again. */
   handleGroupRow(event) {
     const value = event.currentTarget.dataset.group;
     this.openGroup = this.openGroup === value ? null : value;
@@ -2300,10 +2326,6 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   handleMenuSelect(event) {
     this.openGroup = null;
     const value = String(event.detail.value);
-    if (value.startsWith("movement:")) {
-      this.showLine({ groupId: value.slice("movement:".length) });
-      return;
-    }
     if (value.startsWith("rainy:")) {
       runRainyDay(this, value.slice("rainy:".length));
       return;

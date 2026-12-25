@@ -7332,14 +7332,14 @@ describe("Shoresh for AI tools and the command line", () => {
       ["Lakefront", "Fields"],
       nothingElse
     );
-    expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday 2."]);
+    expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
     expect(quiet.needs_a_look).toBe(false);
     for (const schedule of ["Manual Build", "Generated Schedule"]) {
       const { movement, ...rest } = await saidOf(schedule, [
         "Lakefront",
         "Fields"
       ]);
-      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday 2."]);
+      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
       expect(rest).toEqual(await saidOf(schedule, [null, null]));
     }
   });

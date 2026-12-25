@@ -327,7 +327,7 @@ mod tests {
         let kinds: Vec<&Value> = look.iter().map(|l| &l["kind"]).collect();
         assert_eq!(kinds, ["leading"], "{answer}");
         let row = json!({ "key": "walks|g1", "kind": "walks", "groupId": "g1", "name": "Bunk 1",
-                          "total": 2, "text": "Bunk 1: 2 changes of area. Monday 2.",
+                          "total": 2, "text": "Bunk 1: 2 changes of area. Monday: 2.",
                           "days": [{ "dateValue": "2026-07-06", "changes": 2 }] });
         assert_eq!(measure["movement"], json!([row]), "{answer}");
     }
