@@ -51,7 +51,10 @@ fail() {
   exit 1
 }
 
-say() { printf '%s\n' "$*" >>"${GITHUB_STEP_SUMMARY:-/dev/stdout}"; }
+# Not through /dev/stdout: on Linux it can't be opened when the caller reads us through a socket, as Node does.
+say() {
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "$*" >>"$GITHUB_STEP_SUMMARY"; else printf '%s\n' "$*"; fi
+}
 
 # uint NAME VALUE MIN MAX: a plain whole number in range, written without leading zeros.
 uint() {
