@@ -259,6 +259,96 @@ describe("a week refused, in BlankWeek's words and order", () => {
   });
 });
 
+describe("the order of a started day's blocks and groups (ProgramReads: SOQL's order)", () => {
+  const block = (id: string, sortOrder: number | null) => ({
+    id,
+    name: id,
+    startTime: "09:00",
+    endTime: "09:45",
+    partOfDay: "Morning" as const,
+    sortOrder,
+    program: "p1"
+  });
+  const division = (id: string, name: string, sortOrder: number | null) => ({
+    id,
+    name,
+    noDivision: false,
+    sortOrder,
+    program: "p1"
+  });
+  const group = (
+    id: string,
+    name: string,
+    d: string,
+    sortOrder: number | null
+  ) => ({
+    id,
+    name,
+    division: d,
+    availability: "AllDay" as const,
+    sortOrder
+  });
+
+  it("blocks at the same start: no order first, then the order, then the id without regard to capitals, then exactly", () => {
+    const given = [
+      block("x", 2),
+      block("TD", 1),
+      block("X", 2),
+      block("tc", 1),
+      block("ta", 1),
+      block("tb", null)
+    ];
+    // However they are given: the order is the data's, not the order they came in.
+    for (const timeBlocks of [given, given.toReversed()]) {
+      const [day] = days(startWeek(camp({ timeBlocks }), "p1", "w1", standard));
+      assert.deepEqual(
+        day?.blocks.map(({ id }) => id),
+        ["tb", "ta", "tc", "TD", "X", "x"]
+      );
+    }
+  });
+
+  it("groups: by their division's order (none last) and name, then their own order (none last), name and id", () => {
+    const divisions = [
+      division("dN", "0 Any", null),
+      division("d3", "Mid", 2),
+      division("dA", "Zed", 1),
+      division("dB", "alpha", 1)
+    ];
+    const given = [
+      group("g5", "G5", "dN", 1),
+      group("g4", "G4", "d3", 1),
+      group("gnull", "0", "dA", null),
+      group("g1", "b", "dA", 1),
+      group("g3", "a", "dA", 1),
+      group("g2", "A", "dA", 1),
+      group("gb1", "gb1", "dB", 1)
+    ];
+    for (const groups of [given, given.toReversed()]) {
+      for (const those of [divisions, divisions.toReversed()]) {
+        const [day] = days(
+          startWeek(camp({ divisions: those, groups }), "p1", "w1", standard)
+        );
+        assert.deepEqual(
+          day?.groups.map(({ id }) => id),
+          ["gb1", "g2", "g3", "g1", "gnull", "g4", "g5"]
+        );
+      }
+    }
+  });
+
+  it("groups with everything else the same are ordered by id", () => {
+    const from = camp({
+      groups: [group("gb", "Same", "d1", 1), group("ga", "Same", "d1", 1)]
+    });
+    const [day] = days(startWeek(from, "p1", "w1", standard));
+    assert.deepEqual(
+      day?.groups.map(({ id }) => id),
+      ["ga", "gb"]
+    );
+  });
+});
+
 describe("what is left out is refused, not left out unsaid", () => {
   const fixed = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };
   const before: [string, Partial<StartFrom>, string][] = [
