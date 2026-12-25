@@ -98,14 +98,14 @@
 .g-p,
 .g-p2 {
   font-family: var(--scheduler-font-sans);
-  font-size: 11px;
+  font-size: var(--scheduler-font-size-label);
 }
 .g-m,
 .g-mb,
 .g-pm,
 .g-pmb {
   font-family: var(--scheduler-font-mono);
-  font-size: 11px;
+  font-size: var(--scheduler-font-size-label);
   letter-spacing: 0.02em;
 }
 .g-t,

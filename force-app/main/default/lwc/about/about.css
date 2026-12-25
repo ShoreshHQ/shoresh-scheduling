@@ -33,7 +33,6 @@
 .para,
 .lede {
   margin: 0 0 var(--scheduler-s3);
-  font-size: var(--scheduler-font-size-title);
   line-height: 1.7;
 }
 
@@ -45,7 +44,6 @@
 
 .heading {
   margin: var(--scheduler-s5) 0 var(--scheduler-s2);
-  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -53,8 +51,8 @@
 /* A footnote number in the text, and the way back from its note. */
 .ref,
 .back {
-  padding: 0 1px;
-  border-radius: 2px;
+  padding: 0;
+  border-radius: var(--scheduler-radius);
   color: var(--scheduler-color-highlight);
   font-weight: 500;
   text-decoration: none;
@@ -81,7 +79,7 @@
   display: flex;
   gap: var(--scheduler-s2);
   margin-bottom: var(--scheduler-s2);
-  border-radius: 2px;
+  border-radius: var(--scheduler-radius);
   line-height: 1.6;
   color: var(--scheduler-text-2);
 }
@@ -114,7 +112,6 @@
 .parts {
   margin: 0;
   padding-left: var(--scheduler-s5);
-  font-size: var(--scheduler-font-size-title);
   line-height: 1.7;
 }
 

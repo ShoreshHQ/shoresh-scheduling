@@ -41,9 +41,12 @@
 }
 
 .lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-space-in-group);
   margin-top: var(--scheduler-s1);
-  padding-left: 22px;
-  font-size: 12px;
+  padding-left: var(--scheduler-s5);
+  font-size: var(--scheduler-font-size);
 }
 
 .line {
@@ -62,5 +65,4 @@
 .foot-said {
   flex: 1;
   text-align: left;
-  font-size: 12px;
 }

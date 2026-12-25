@@ -74,34 +74,31 @@
 }
 
 .version-meta {
-  margin-top: 1px;
-  font-size: 11px;
   color: var(--scheduler-text-2);
 }
 
 .on-screen {
   display: inline-block;
   margin-left: var(--scheduler-s1);
-  padding: 2px 6px;
-  border-radius: 10px;
+  padding: 0 var(--scheduler-s1);
+  border-radius: var(--scheduler-radius);
   background: var(--scheduler-surface-grid);
   color: var(--scheduler-color-highlight);
-  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .link {
-  /* A target at least 24px each way (WCAG 2.5.8). */
-  min-height: 24px;
-  min-width: 24px;
-  padding: 3px 6px;
+  /* One item tall, as every other control (WCAG 2.5.8 asks 24px; it is 32). */
+  box-sizing: border-box;
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
   border: none;
   border-radius: var(--scheduler-radius);
   background: none;
   color: var(--scheduler-color-highlight);
   font-family: var(--scheduler-font-sans);
-  font-size: 12px;
+  font-size: var(--scheduler-font-size);
   font-weight: 500;
   cursor: pointer;
 }
@@ -147,7 +144,8 @@
   padding: var(--scheduler-s2) var(--scheduler-s3);
 }
 
-.panel-foot lightning-button {
+.panel-foot .scheduler-item_primary,
+.rename .scheduler-item_primary {
   flex: none;
 }
 

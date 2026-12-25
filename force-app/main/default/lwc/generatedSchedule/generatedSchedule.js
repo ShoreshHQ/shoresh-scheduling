@@ -804,7 +804,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return [
       item("Rebuild", "Rebuild"),
       item("TryAnother", "Try Another"),
-      item("FillOpen", "Fill The Open Cells", this.cannotFill),
+      item("FillOpen", "Fill the Open Cells", this.cannotFill),
       { divider: true },
       ...this.optionChoices.map(({ label, value }) => ({
         ...item(`Option:${value}`, `Option ${label}`),

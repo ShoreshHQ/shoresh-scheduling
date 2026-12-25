@@ -20,7 +20,12 @@
 }
 
 .click {
-  padding: 2px var(--scheduler-s2);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  /* One item tall, as the button it names. */
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
   border: 1px solid var(--scheduler-edge);
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-surface-grid);

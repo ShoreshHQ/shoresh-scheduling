@@ -5,14 +5,14 @@
   display: inline-flex;
   align-items: center;
   /* A touch target bigger than the 6px dot itself. */
-  padding: 4px;
-  margin: -4px;
+  padding: var(--scheduler-s1);
+  margin: calc(-1 * var(--scheduler-s1));
   cursor: help;
 }
 
 .wrap:focus-visible {
-  outline: 2px solid var(--scheduler-primary);
-  outline-offset: 0;
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
   border-radius: 50%;
 }
 
@@ -34,7 +34,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 9100;
-  padding-bottom: 4px;
+  padding-bottom: var(--scheduler-s1);
   pointer-events: none;
 }
 
@@ -46,7 +46,7 @@
    dot's right edge, and wrap, so the grid's own edge never cuts them off. */
 .tip-area_cell {
   left: auto;
-  right: -4px;
+  right: calc(-1 * var(--scheduler-s1));
   transform: none;
 }
 
@@ -58,14 +58,15 @@
 
 .tip {
   display: block;
-  padding: 4px 8px;
+  padding: var(--scheduler-s1) var(--scheduler-space-control-x);
   white-space: nowrap;
-  font-size: 11px;
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   font-weight: 500;
-  font-family: var(--slds-g-font-family, inherit);
-  color: var(--slds-g-color-neutral-base-10, #181818);
-  background: var(--slds-g-color-neutral-base-100, #fff);
-  border: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  line-height: 1.25;
+  color: var(--scheduler-text-1);
+  /* The dropdown's look (c/tokens .scheduler-pop): the lightest step, one raised shadow. */
+  background: var(--scheduler-color-primary-50);
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-pop-shadow);
 }

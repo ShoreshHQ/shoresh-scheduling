@@ -1,4 +1,5 @@
 @import "c/tokens";
+@import "c/scheduleScreen";
 
 /*
  * The schedule inside a special day or event (design-research special-r1 special-day.html): the
@@ -23,22 +24,6 @@
 
 .back {
   gap: var(--scheduler-s1);
-}
-
-.back-chevron,
-.rail-icon {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.rail-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* A phone: the way back is its arrow, still read out in words, and the name has the room. */
@@ -90,17 +75,19 @@
   gap: var(--scheduler-space-in-group);
 }
 
-.notice {
-  margin: 0;
-  font-size: 13px;
-  color: var(--scheduler-text-2);
-}
-
 .import-lines {
   margin: 0 0 var(--scheduler-s3);
   padding: 0;
   list-style: none;
   color: var(--scheduler-text-2);
+}
+
+/* Both sit under the grid now, level with the time blocks' own margin. */
+.not-placed,
+.import-lines {
+  margin-top: var(--scheduler-s3);
+  margin-right: var(--scheduler-space-page-margin);
+  margin-left: var(--scheduler-space-page-margin);
 }
 
 .frame {
@@ -207,14 +194,4 @@
   .frame-row {
     flex-wrap: wrap;
   }
-}
-
-/* What had no room, as the build screens list it (c/scheduleScreen). */
-.not-placed {
-  margin-bottom: 16px;
-  padding: 8px 12px;
-  border: 1px solid var(--scheduler-caution);
-  border-radius: 8px;
-  background: var(--scheduler-caution-tint);
-  font-size: 13px;
 }

@@ -340,6 +340,17 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   file that grew past it would fail the next deploy or package version with no warning before
   (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
   the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
+- **Every screen uses the tokens** (`npm run lint` runs `scripts/style-drift.js`; Greg, 2026-12-25,
+  "why did it drift?"): outside `lwc/tokens/tokens.css`, no component stylesheet, template
+  `style=""`, static-resource sheet of ours or `cloudflare/app/page/*.css` may hold a raw text size,
+  colour (hex, named, `rgb()`), gap, corner or shadow, a colour from the old palette, or Salesforce's
+  own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
+  fallback. 0, per cent, plain numbers and hairline shadows (a 1 or 2px line in a token colour)
+  pass. `scripts/style-drift-lists.json` holds the two lists: "exceptions" (each pinned to its
+  file, value and number of uses, with its reason; today the print sheets) and "stillToRestyle"
+  (a file and its exact count: it fails if the count rises, and if it falls with the list not
+  lowered, so a restyled file leaves the list). Restyle a file by mapping each value to the token
+  Generated Schedule uses for the same job (`skills/style-drift`).
 - **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
   rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
   "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the

@@ -103,7 +103,7 @@
 .row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--scheduler-space-word);
   padding: var(--scheduler-s2) var(--scheduler-space-control-x);
   border-bottom: 1px solid var(--scheduler-rule);
 }
@@ -131,16 +131,14 @@
   color: var(--scheduler-text-2);
 }
 
-/* A row's result ("Forgotten", "Updated"): a quiet mark, as the menu's "Coming". */
+/* A row's result ("Forgotten", "Updated"): a quiet chip in the page's own words, not the mono (that is for times and the menu's section titles). */
 .flag {
   flex: none;
   padding: 0 var(--scheduler-s1);
   border: 1px solid var(--scheduler-edge);
   border-radius: var(--scheduler-s1);
   color: var(--scheduler-text-2);
-  font-family: var(--scheduler-font-mono);
-  font-size: var(--scheduler-font-size-label);
-  line-height: 16px;
+  line-height: 1.25;
 }
 
 .actions,
@@ -188,7 +186,7 @@
 /* A pattern's progress: three dots, filled as answers agree (the words say the same). */
 .meter {
   display: inline-flex;
-  gap: 3px;
+  gap: var(--scheduler-space-word);
 }
 
 .dot {
@@ -199,7 +197,7 @@
 }
 
 .dot_on {
-  background: var(--scheduler-primary);
+  background: var(--scheduler-color-highlight);
   box-shadow: none;
 }
 

@@ -91,7 +91,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--scheduler-primary);
+  background: var(--scheduler-color-highlight);
   color: var(--scheduler-color-primary-50);
   font-size: var(--scheduler-font-size-label);
   font-weight: 600;
@@ -107,7 +107,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--scheduler-s2);
-  margin: 2px 0 var(--scheduler-s2);
+  margin: 0 0 var(--scheduler-s2);
 }
 
 .step-title {

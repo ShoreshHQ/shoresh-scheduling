@@ -62,7 +62,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -106,7 +106,7 @@
 /* A linked choice being made: missing shows by its outline, as a proposed offering's row. */
 .choice_draft {
   padding: var(--scheduler-s3) 0;
-  border: 1px dashed rgba(38, 35, 27, 0.28);
+  border: 1px dashed var(--scheduler-text-2);
   border-radius: var(--scheduler-radius);
 }
 
@@ -188,7 +188,7 @@
 .period_on,
 .period_on:hover {
   background: var(--scheduler-color-highlight);
-  color: #fff;
+  color: var(--scheduler-color-primary-50);
 }
 
 .tick {
@@ -254,7 +254,7 @@
   height: var(--scheduler-control-h);
   margin: 0;
   padding: 0 var(--scheduler-space-control-x);
-  border: 1px dashed rgba(38, 35, 27, 0.28);
+  border: 1px dashed var(--scheduler-text-2);
   border-radius: var(--scheduler-radius);
   background: transparent;
   color: var(--scheduler-text-2);

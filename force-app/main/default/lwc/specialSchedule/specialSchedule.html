@@ -31,7 +31,7 @@
           title={backLabel}
           onclick={handleBack}
         >
-          <svg class="back-chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <svg class="scheduler-chevron" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M7.5 3 4.5 6l3 3"></path>
           </svg>
           <span class="back-word">{backLabel}</span>
@@ -50,7 +50,7 @@
           disabled={controlsDisabled}
           onclick={handleDownload}
         >
-          <svg class="rail-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 3v8M5 8l3 3 3-3M3 11v2h10v-2"></path>
           </svg>
           <span>Download</span>
@@ -105,32 +105,35 @@
         </div>
       </template>
       <div slot="outcome">
-        <template lwc:if={notPlaced}>
-          <div class="not-placed" role="status" data-id="not-placed">
-            <c-dot
-              label="Not placed: the cell was taken"
-              focusable
-              data-id="not-placed-dot"
-            ></c-dot>
-            <ul>
-              <template for:each={notPlaced} for:item="line">
-                <li key={line.key}>{line.text}</li>
-              </template>
-            </ul>
-          </div>
-        </template>
-        <template lwc:if={hasImportLines}>
-          <ul class="import-lines" data-id="import-lines">
-            <template for:each={importLines} for:item="line">
-              <li key={line}>{line}</li>
-            </template>
-          </ul>
-        </template>
         <template lwc:if={emptyMessage}>
           <c-empty-state title={emptyMessage} data-id="empty"></c-empty-state>
         </template>
       </div>
     </c-week-editor>
+
+    <!-- Under the grid, never above it: what a file brought and what had no room never move the grid
+         (a message never moves the screen). -->
+    <template lwc:if={notPlaced}>
+      <div class="not-placed" role="status" data-id="not-placed">
+        <c-dot
+          label="Not placed: the cell was taken"
+          focusable
+          data-id="not-placed-dot"
+        ></c-dot>
+        <ul>
+          <template for:each={notPlaced} for:item="line">
+            <li key={line.key}>{line.text}</li>
+          </template>
+        </ul>
+      </div>
+    </template>
+    <template lwc:if={hasImportLines}>
+      <ul class="import-lines" data-id="import-lines">
+        <template for:each={importLines} for:item="line">
+          <li key={line}>{line}</li>
+        </template>
+      </ul>
+    </template>
 
     <!-- Under the grid: its own time blocks (and an event's stations) added, changed, moved and
          taken out (ADR 0014 choice 16). -->

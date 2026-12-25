@@ -420,6 +420,14 @@ describe("c-generated-schedule", () => {
       });
     });
 
+    // Headings, buttons and menu items capitalize each word but the small ones (design guide §2).
+    it("the Build menu words it Fill the Open Cells, the small word in lower case", async () => {
+      const element = await opened(builtWeek());
+      expect(action(element, "FillOpen").textContent).toContain(
+        "Fill the Open Cells"
+      );
+    });
+
     // API-1.129
     it("fillingIsTheScreensFillTheOpenCells: refused where its button is off", async () => {
       const inputs = builtWeek();
