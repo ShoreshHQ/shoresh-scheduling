@@ -24,6 +24,7 @@ const fileOf = (camp: Camp): string => addressOf(asFile(camp));
 class Slow implements Shelf {
   readonly isLost = false;
   readonly isForgetful = false;
+  readonly started = 0;
   /** What it was asked to write, in order, and what of it was written. */
   readonly asked: Save[] = [];
   readonly written: Save[] = [];
@@ -114,6 +115,33 @@ const rename = (name: string): Promise<unknown> =>
     }),
     { of: OPEN_SEASON }
   );
+/** A week nobody opened yet. */
+async function unbuilt(): Promise<{
+  what: "week";
+  season: string;
+  program: string;
+  week: string;
+}> {
+  const { season, programs, weeks } = await camp.setup(OPEN_SEASON);
+  const there = await camp.weeks();
+  const [which] = programs
+    .flatMap((program) =>
+      weeks.map((week) => ({
+        what: "week" as const,
+        season: season.id,
+        program: program.id,
+        week: week.id
+      }))
+    )
+    .filter(
+      (one) =>
+        !there.some(
+          ({ program, week }) => program === one.program && week === one.week
+        )
+    );
+  assert.ok(which);
+  return which;
+}
 const gone = (id: string): KeptRow => ({
   kind: "goneHolders",
   id,
@@ -168,6 +196,42 @@ describe("what a tab keeps", () => {
     await shelf.ends(2);
     await again;
     assert.equal(await firstGroup(), "Hawks");
+  });
+
+  it("lays no week out from a change that was refused", async () => {
+    const saving = rename("Owls");
+    for (let n = 0; shelf.asked.length === 0; n++) {
+      assert.ok(n < 500);
+      await wait();
+    }
+    const which = await unbuilt();
+    // Opened while the change is on its way, so laid out from it.
+    const early = camp.whole(() => camp.records.read(which));
+    const both = [saving, early].map((one) =>
+      assert.rejects(one, refused(NO_ROOM))
+    );
+    for (let n = 0; n < 20; n++) {
+      await wait();
+    }
+    await shelf.ends(1, FULL);
+    await Promise.all(both);
+    assert.doesNotMatch(JSON.stringify(await camp.records.read(which)), /Owls/);
+  });
+
+  it("counts a change that was refused as one: what was read meanwhile is old", async () => {
+    await camp.weeks();
+    const failing = assert.rejects(
+      camp.whole(() => {
+        camp.keep([gone("t1")]);
+        return Promise.resolve();
+      }),
+      refused(NO_ROOM)
+    );
+    await wait();
+    const seen = camp.saves();
+    await shelf.ends(1, FULL);
+    await failing;
+    assert.notEqual(camp.saves(), seen);
   });
 
   it("keeps nothing for an answer that will be refused, and says so of any other failure", async () => {

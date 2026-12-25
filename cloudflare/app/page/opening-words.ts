@@ -15,11 +15,14 @@ export function waitWithoutReload(): void {
   part("reload")?.setAttribute("hidden", "");
 }
 
-export function sayItDidntOpen(title: string): void {
+export function sayItDidntOpen(
+  title: string,
+  why = "Check your connection."
+): void {
   const [heading, how] = [part("title"), part("how")];
   if (heading !== null && how !== null) {
     heading.textContent = title;
-    how.textContent = "Check your connection.";
+    how.textContent = why;
   }
   part("reload")?.removeAttribute("hidden");
 }
