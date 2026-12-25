@@ -24,7 +24,10 @@ import {
 } from "./door/elective-rows.ts";
 import type { campFile, KeptRow } from "./door/kept.ts";
 import { draftOf } from "./door/schedules.ts";
-import { trialCamps, type TrialCamp } from "../build/trial-camps.ts";
+import { trialCamps } from "../build/trial-camps.ts";
+import { campFrom } from "./camps/made-up.ts";
+import { mediumCamp } from "./camps/medium.ts";
+import { smallCamp } from "./camps/small.ts";
 
 type CampFile = Of<typeof campFile>;
 
@@ -300,12 +303,37 @@ const blankCamp: KeptCamp = {
   saves: []
 };
 
-/** Every camp this app opens, each at its own address, in the order the choice offers them. */
-export const appCamps = (): (Pick<TrialCamp, "key" | "name"> &
-  Partial<TrialCamp> & { readonly file: CampFile })[] => [
+/** A camp the app opens, at its own address: the choice says its size when it has one. */
+export interface AppCamp {
+  readonly key: string;
+  readonly name: string;
+  readonly camp?: Pick<CampWeek, "groups" | "activities">;
+  readonly file: CampFile;
+}
+const blank: AppCamp = { ...BLANK, file: { camp: blankCamp, rows: [] } };
+
+/** The camps a visitor chooses from, in that order: each the size of a real one (camps/made-up.ts). */
+export const appCamps = (): AppCamp[] => [
+  ...Object.entries({ small: smallCamp, medium: mediumCamp }).map(
+    ([key, table]) => {
+      const file = campFrom(table);
+      const setup = file.camp.seasons[0]?.setup;
+      return {
+        key,
+        name: table.name,
+        file,
+        ...(setup !== undefined && { camp: setup })
+      };
+    }
+  ),
+  blank
+];
+
+/** The tests' camps at the same addresses, small enough to say every cell of. */
+export const testCamps = (): AppCamp[] => [
   ...trialCamps().map((one) => ({
     ...one,
     file: asFile(campWithTimes(one.key))
   })),
-  { ...BLANK, file: { camp: blankCamp, rows: [] } }
+  blank
 ];
