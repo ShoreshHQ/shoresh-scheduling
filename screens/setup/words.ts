@@ -17,7 +17,11 @@ export type SetupTerm =
   | "FixedActivity"
   | "RecurringActivity"
   | "ElectiveSet"
-  | "SpecialDay";
+  | "SpecialDay"
+  | "Location"
+  | "LocationType"
+  | "RainPlan"
+  | "StaffMember";
 
 export interface SetupWords {
   readonly s: (term: SetupTerm) => string;
