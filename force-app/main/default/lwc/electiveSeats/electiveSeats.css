@@ -681,7 +681,7 @@ table {
 /* Who has no seat: the names, bunks and times each start in line. */
 .not-placed {
   display: grid;
-  grid-template-columns: 10rem 6rem 8rem minmax(0, 1fr);
+  grid-template-columns: 10rem 5rem 8rem max-content;
   gap: var(--scheduler-s4);
   text-align: left;
 }
@@ -689,6 +689,11 @@ table {
 /* A phone's bar has no room for a name there is no choosing from. */
 .bar[data-fold="3"] .rail-word {
   display: none;
+}
+
+/* The view's words stay whole there. */
+.bar[data-fold="3"] .bar-views {
+  --scheduler-bar-label-max: 5rem;
 }
 
 /* A phone: every time keeps a width its words fit in, and the board goes by sideways under its
