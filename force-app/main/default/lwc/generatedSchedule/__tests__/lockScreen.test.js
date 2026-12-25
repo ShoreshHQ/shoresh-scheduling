@@ -240,7 +240,7 @@ describe("locks on the Generated Schedule screen", () => {
         "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours."
     });
     await choose(element, "Lock Monday");
-    expect(q(element, '[data-id="conflict"] p').textContent).toBe(
+    expect(q(element, '[data-id="conflict"] span').textContent).toBe(
       "Someone else changed this schedule since you opened it."
     );
     expect(element.shadowRoot.activeElement).toBe(

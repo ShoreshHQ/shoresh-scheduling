@@ -1279,6 +1279,8 @@ grid after Update all leaves nothing; `saveWeek` gives _Try again._ for platform
 
 ## Choices (the rail, 2026-10-21)
 
+_Rainy Day… moved to Build and the counter's list too, 2026-12-25: ADR 0008 part 13._
+
 Design build step 2a, as Manual Build (ADR 0008 part 7: the frame, the rail's three parts and
 grammar, the week's arrows, Edit, the counter, Published, Versions, setup changed only at the
 menu's foot). What is Generated's own:

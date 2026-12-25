@@ -21,7 +21,7 @@ export function electiveAt(run, board, cellKey, t) {
   const personOf = (camper) => {
     const placed = board.seatAt.get(`${camper.id}|${time.key}`);
     const at = placed && placed.offering;
-    const asked = askedFor(run, board.seatAt, camper.id, t);
+    const asked = askedFor(run, board.seatAt, camper.id, t, time.key);
     return {
       key: camper.id,
       camperId: camper.id,

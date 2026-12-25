@@ -1,4 +1,11 @@
 <template>
+  <!-- Published, in the room it needs: the button itself is only as wide as its word. -->
+  <span
+    class="scheduler-item scheduler-item_primary scheduler-steady-room"
+    aria-hidden="true"
+    data-id="room"
+    ><span>Published</span><span class="scheduler-chevron"></span
+  ></span>
   <c-rail-pop
     label={label}
     primary

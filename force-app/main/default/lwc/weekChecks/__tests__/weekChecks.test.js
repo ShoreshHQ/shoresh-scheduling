@@ -93,19 +93,60 @@ describe("c-week-checks: the counter", () => {
   it("says how much there is to look at, for its row and Build's mark, each time it changes", async () => {
     const element = createElement("c-week-checks", { is: WeekChecks });
     const told = [];
-    element.addEventListener("lookchange", (e) => told.push(e.detail.words));
+    element.addEventListener("lookchange", (e) => told.push(e.detail));
     Object.assign(element, { measure: MEASURE, resetKey: 1 });
     document.body.appendChild(element);
     await flush();
     expect(text(q(element, '[data-id="placed"]'))).toBe("4of 10 placed");
-    expect(told).toEqual(["6 Open · 3 short · 1 over · 1 to look at"]);
+    const first = {
+      words: "6 Open · 3 short · 1 over · 1 to look at",
+      marked: true
+    };
+    expect(told).toEqual([first]);
     element.measure = measureWeek(
       { cells: { filled: 2, total: 2 }, placements: [] },
       [],
       DAYS
     );
     await flush();
-    expect(told).toEqual(["6 Open · 3 short · 1 over · 1 to look at", ""]);
+    expect(told).toEqual([first, { words: "", marked: false }]);
+  });
+
+  // Greg 2026-12-25: a problem must never be only somewhere nobody would look. Each kind of line,
+  // alone, brings Build's mark. By hand, Open and short are only the week not done yet: counted in
+  // the menu, not marked.
+  const ALONE = { open: [], under: [], over: [], look: [], notes: [] };
+  const ONE = { key: "k", text: "Bunk 1 · Monday · Period 2: Something" };
+  const COUNT = (count, rows) => ({ ...MEASURE.under, count, rows });
+  it.each([
+    ["Open", { open: [ONE] }, false],
+    ["short", { under: MEASURE.under }, false],
+    ["over", { over: MEASURE.over }, true],
+    ["to look at", { look: [ONE] }, true],
+    ["a note", { notes: [ONE] }, true]
+  ])("%s alone brings the mark", async (_, some, byHandToo) => {
+    const measure = {
+      ...MEASURE,
+      ...ALONE,
+      under: COUNT(0, []),
+      over: COUNT(0, []),
+      ...some
+    };
+    for (const [byHand, marked] of [
+      [false, true],
+      [true, byHandToo]
+    ]) {
+      const element = createElement("c-week-checks", { is: WeekChecks });
+      const told = [];
+      element.addEventListener("lookchange", (e) => told.push(e.detail));
+      Object.assign(element, { measure, resetKey: 1, byHand });
+      document.body.appendChild(element);
+      // eslint-disable-next-line no-await-in-loop
+      await flush();
+      expect(told).toHaveLength(1);
+      expect(told[0].marked).toBe(marked);
+      expect(told[0].words).not.toBe("");
+    }
   });
 
   // A problem must never be only somewhere nobody would look (Greg 2026-12-25).

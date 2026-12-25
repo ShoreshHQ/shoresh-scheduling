@@ -48,6 +48,7 @@
           label={weekLabel}
           value={weekId}
           options={weekOptions}
+          steady
           disabled={pickersLocked}
           onchange={handleWeek}
           data-id="week"
@@ -77,22 +78,23 @@
            says so, with Update to match setup (ADR 0015 §9). Here only when it can't be
            compared, so that is never hidden. -->
       <template lwc:if={setupProblem}>
-        <p class="notice" slot="status" data-id="setup-problem">
+        <c-bar-note class="notice" slot="status" data-id="setup-problem">
           {setupProblem}
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:if={restoreRefused}>
-        <p class="notice" slot="status" data-id="restore-refused">
+        <c-bar-note class="notice" slot="status" data-id="restore-refused">
           <span>{restoreRefusedText} ·</span>
           <button
             type="button"
+            slot="action"
             class="slds-button tool-undo"
             data-id="reload"
             onclick={handleReloadAfterRefusal}
           >
             Reload
           </button>
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:if={loading}>
         <lightning-spinner
@@ -102,14 +104,14 @@
         ></lightning-spinner>
       </template>
       <template lwc:if={error}>
-        <p
+        <c-bar-note
           slot="status"
           class="scheduler-refusal"
           role="alert"
           data-id="build-error"
         >
           {error}
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:if={leftOut}>
         <div class="not-placed" slot="outcome" role="status" data-id="left-out">

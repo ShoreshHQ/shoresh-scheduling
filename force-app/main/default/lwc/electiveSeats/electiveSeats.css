@@ -681,3 +681,37 @@ table {
 .not-placed {
   gap: var(--scheduler-s4);
 }
+
+/* A phone: every time keeps a width its words fit in, and the board goes by sideways under its
+   names, which stay in sight. */
+@media (max-width: 48em) {
+  .offer-table,
+  .camper-table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .time-head {
+    min-width: calc(var(--scheduler-u) * 26);
+    max-width: calc(var(--scheduler-u) * 32);
+  }
+
+  .corner,
+  .offer-head,
+  .camper-head,
+  .camper-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: calc(var(--scheduler-u) * 26);
+    min-width: calc(var(--scheduler-u) * 26);
+    max-width: calc(var(--scheduler-u) * 26);
+    background: var(--scheduler-surface-shelf);
+  }
+
+  .work {
+    padding-left: 0;
+  }
+}

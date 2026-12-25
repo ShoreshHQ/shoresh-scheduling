@@ -327,7 +327,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       // Lock is in the Edit menu and the build actions in Build, held meanwhile: focus goes back to
       // it, once the editor has drawn the week it was just told of.
       Promise.resolve().then(() =>
-        editMenu ? editor.focusEditMenu() : editor.focusBuildMenu()
+        editor[editMenu ? "focusEditMenu" : "focusBuildMenu"]()
       );
       return;
     }

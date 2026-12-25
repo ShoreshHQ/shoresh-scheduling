@@ -1,6 +1,8 @@
 import { LightningElement, api } from "lwc";
 import { FIELD } from "c/schema";
 import { areaWord, article } from "c/terms";
+import { BarFit } from "c/barFit";
+import { daysAWeek } from "c/setupRules";
 import { electivesOf, openCount } from "c/electiveDetails";
 import {
   activityCards,
@@ -307,6 +309,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // The drawer's measure in Group View (one bunk's), and the Open cells a held activity fits.
   bunkMeasureMemo = { key: null, checked: null, result: null };
   fitsMemo = { key: null, checked: null, result: [] };
+  barFit = new BarFit();
   // The week's replaced days, worked out once per draft's specials.
   replacedMemo = { of: null, days: new Map() };
   // The season's special events, worked out once per setup.
@@ -347,6 +350,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   disconnectedCallback() {
     window.removeEventListener("scroll", this.onScroll, true);
     window.removeEventListener("keydown", this.onPageKeyDown);
+    this.barFit.stop();
   }
 
   get t() {
@@ -403,7 +407,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     const build = this.menu("build");
     if (this.nothingToBuild) {
       build.close(false);
-      this.template.querySelector(`[data-view="${this.view}"]`).focus();
+      this.focusView();
     } else {
       build.focusAt("first");
     }
@@ -443,6 +447,50 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
   get daysClass() {
     return this.isDaily ? "bar-group" : "bar-group bar-choice_held";
+  }
+  get dayPickerClass() {
+    return this.isDaily ? "bar-folded" : "bar-folded bar-choice_held";
+  }
+  get dayValue() {
+    return String(this.dayIndex);
+  }
+  get dayOptions() {
+    return this.dayPills.map((day) => ({
+      value: String(day.index),
+      label: `${day.short}${day.special || ""}`
+    }));
+  }
+  /** The days its program runs that this week hasn't (a holiday week): their room is kept. */
+  get daysAway() {
+    const shown = this.dayPills;
+    const program = ((this.setup && this.setup.programs) || []).find(
+      (one) => one.program && one.program.Name === this.programName
+    );
+    const runs = program ? daysAWeek(program.program) : 0;
+    const { short } = shown[shown.length - 1];
+    return Array.from({ length: Math.max(0, runs - shown.length) }, (_, n) => ({
+      key: `away-${n}`,
+      short
+    }));
+  }
+  get viewOptions() {
+    return this.viewButtons.map(({ key, label }) => ({ value: key, label }));
+  }
+  /** What is on the bar, for how much room it needs (c/barFit): not which day or view shows. */
+  fitBar() {
+    const bar = this.template.querySelector('[data-id="rail"]');
+    this.barFit.watch(
+      bar,
+      [
+        this.showChoice && this.dayPills.map((day) => day.short),
+        this.viewButtons.map((button) => button.label),
+        bar.childElementCount,
+        this.nothingToBuild
+      ].join()
+    );
+  }
+  handleBarFilled() {
+    this.barFit.fit();
   }
   /** "Build, needs a look: 3 Open": what the corner says to the eye. */
   get menuName() {
@@ -907,8 +955,22 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get isActivity() {
     return this.view === "activity";
   }
+  /** The view shown: its button, or the views' drop-down on a narrow bar. */
+  focusView() {
+    const button = this.template.querySelector(`[data-view="${this.view}"]`);
+    button.focus();
+    if (this.template.activeElement !== button) {
+      this.template.querySelector('[data-id="view-picker"]')?.focus();
+    }
+  }
   handleView(event) {
-    this.view = event.currentTarget.dataset.view;
+    this.showView(event.currentTarget.dataset.view);
+  }
+  handleViewPicked(event) {
+    this.showView(event.detail.value);
+  }
+  showView(view) {
+    this.view = view;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;
@@ -932,10 +994,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         .filter(Boolean)
         .join(", "),
       pressed: String(day.index === this.dayIndex),
-      className:
-        day.index === this.dayIndex
-          ? "scheduler-item pill pill_on scheduler-raised"
-          : "scheduler-item pill"
+      title: this.specialOn(day.index),
+      className: [
+        "scheduler-item pill",
+        day.index === this.dayIndex && "pill_on scheduler-raised",
+        this.specialOn(day.index) && "pill_named"
+      ]
+        .filter(Boolean)
+        .join(" ")
     }));
   }
   /** Daily, Group and Activity: a week's, not a special day's or event's own schedule. */
@@ -973,7 +1039,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return day ? day.label : null;
   }
   handleDay(event) {
-    this.dayIndex = Number(event.currentTarget.dataset.index);
+    this.showDay(Number(event.currentTarget.dataset.index));
+  }
+  handleDayPicked(event) {
+    this.showDay(Number(event.detail.value));
+  }
+  showDay(index) {
+    this.dayIndex = index;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;
@@ -2945,6 +3017,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   renderedCallback() {
+    this.fitBar();
     this.tellOut();
     // A list whose counter went to zero is closed, so it doesn't open again by itself later.
     if (this.focusUndoAfterRender) {

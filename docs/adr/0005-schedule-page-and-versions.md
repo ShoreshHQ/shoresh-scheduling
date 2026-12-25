@@ -226,6 +226,8 @@ schedule), decisions 0002 and 0005. Shoresh desktop for look and behaviour:
     `projects/shoresh-scheduling-sf.md`, approved mock-ups `design-research/screens-r1`
     `schedules.html` and `schedules-*.png`; ADR 0015). A visual and structural change only:
     every view, Versions, Excel and Print, the special days and events behave as before.
+    - _Since 2026-12-25 the bar is every schedule's (ADR 0008 part 13): the week, the bunk and the
+      activity are drop-downs without arrows, and Versions sits where Build does on the others._
     - **Laid out as Manual Build** (ADR 0008 part 7): one rail, one hairline, then the grid's
       zone, as the frame's own zones (the page's name is read out, not shown: the menu shows
       it). Nothing can be dragged here, so there is no drawer.
@@ -272,6 +274,7 @@ schedule), decisions 0002 and 0005. Shoresh desktop for look and behaviour:
 15. **Print and Excel by what the director asks for** (2026-11-21, Greg: "build in the print
     option", "we should be able to print the whole day. by bunk. by activity. etc. go beyond the
     desktop"; PUB-6.6 to PUB-6.11). The desktop has Export to Excel only; this goes beyond it.
+    - _Since 2026-12-25, on the build screens, both are in the Publish menu (ADR 0008 part 13)._
     - **Where.** The Saved versions page, Generated Schedule and Manual Build, the same piece on
       each (`c/shoreshScheduleOut`): **Excel** and **Print** on the rail, each a menu
       (`c/shoreshPrintMenu`, ADR 0015's rail menu). On the build screens they sit before Versions

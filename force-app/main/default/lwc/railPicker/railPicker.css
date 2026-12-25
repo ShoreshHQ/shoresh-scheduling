@@ -21,3 +21,11 @@
   align-items: center;
   gap: var(--scheduler-space-in-group);
 }
+
+/* The room a choice needs, as c/railPop cuts it. */
+.room {
+  max-width: var(--scheduler-pop-label-max, none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

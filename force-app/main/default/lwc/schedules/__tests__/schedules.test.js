@@ -166,10 +166,12 @@ describe("c-schedules", () => {
         ...rail.querySelectorAll(
           '[data-id="week"], [data-id="day-pills"], .view-button, c-versions, .bar-messages, [data-id="out"]'
         )
-      ].map((el) =>
-        (el.dataset.view
-          ? el.textContent.trim()
-          : el.dataset.id || el.className || el.tagName.toLowerCase())
+      ].map(
+        (el) =>
+          (el.dataset.view && el.textContent.trim()) ||
+          el.dataset.id ||
+          el.className ||
+          el.tagName.toLowerCase()
       )
     ).toEqual([
       "week",

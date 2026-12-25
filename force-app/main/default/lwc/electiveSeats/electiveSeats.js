@@ -10,6 +10,7 @@ import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture"
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { loadStyle } from "lightning/platformResourceLoader";
 import PRINT_STYLE from "@salesforce/resourceUrl/Print";
+import { BarFit } from "c/barFit";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import {
   closeRefusal,
@@ -227,7 +228,30 @@ export default class ElectiveSeats extends LightningElement {
    * After a change, the cursor goes where focusAfter says (WCAG 2.4.3): one selector, or several
    * in order of preference, the first that is on the screen and can take it.
    */
+  barFit = new BarFit();
+
+  /** What is on the bar, for how much room it needs (c/barFit): not which view shows. */
+  fitBar() {
+    const bar = this.template.querySelector('[data-id="rail"]');
+    if (!bar) {
+      this.barFit.stop();
+      return;
+    }
+    this.barFit.watch(
+      bar,
+      [
+        bar.childElementCount,
+        this.setName,
+        this.weekId,
+        this.scheduleId,
+        this.primaryLabel,
+        this.showsAssign
+      ].join()
+    );
+  }
+
   renderedCallback() {
+    this.fitBar();
     if (
       this.printPending &&
       this.template.querySelector('[data-id="roster-print"]')
@@ -710,8 +734,20 @@ export default class ElectiveSeats extends LightningElement {
   get isByCamper() {
     return this.viewMode === "camper";
   }
+  get viewOptions() {
+    return this.viewButtons.map(({ key, label }) => ({ value: key, label }));
+  }
+
   handleView(event) {
-    this.viewMode = event.currentTarget.dataset.view;
+    this.showView(event.currentTarget.dataset.view);
+  }
+
+  handleViewPicked(event) {
+    this.showView(event.detail.value);
+  }
+
+  showView(view) {
+    this.viewMode = view;
     this.openAsked = null;
   }
 
@@ -1549,6 +1585,7 @@ export default class ElectiveSeats extends LightningElement {
     this.connected = true;
   }
   disconnectedCallback() {
+    this.barFit.stop();
     this.connected = false;
     this.endPrint();
   }

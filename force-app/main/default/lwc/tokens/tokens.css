@@ -413,6 +413,23 @@
   background: var(--scheduler-rule);
 }
 
+/* A control whose word changes keeps its longest word's room, so nothing after it moves: the control
+   and, unseen, each word it may show, in one place. */
+.scheduler-steady {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.scheduler-steady > * {
+  grid-area: 1 / 1;
+}
+
+.scheduler-steady-room {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 /* A dropdown (Edit, the counter, Versions): the lightest step, raised, one piece's corner. */
 .scheduler-pop {
   box-sizing: border-box;

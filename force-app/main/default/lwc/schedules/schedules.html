@@ -19,6 +19,7 @@
             label={weekLabel}
             value={weekId}
             options={weekOptions}
+            steady
             onchange={handleWeek}
             data-id="week"
           ></c-rail-picker>
@@ -88,11 +89,19 @@
                 data-id="activity-picker"
               ></c-rail-picker>
             </template>
+            <c-rail-picker
+              class={dayPickerClass}
+              label={dayWord}
+              value={dayValue}
+              options={dayOptions}
+              onchange={handleDayPicked}
+              data-id="day-picker"
+            ></c-rail-picker>
           </div>
         </div>
       </template>
       <template lwc:if={opened}>
-        <div class="bar-part">
+        <div class="bar-part bar-views">
           <span class="scheduler-rail-line" role="presentation"></span>
           <div class="bar-group" role="group" aria-label="View">
             <template for:each={viewButtons} for:item="button">
@@ -108,6 +117,15 @@
               </button>
             </template>
           </div>
+          <c-rail-picker
+            class="bar-folded"
+            label="View"
+            value={view}
+            options={viewOptions}
+            steady
+            onchange={handleViewPicked}
+            data-id="view-picker"
+          ></c-rail-picker>
         </div>
       </template>
       <template lwc:if={canChoose}>

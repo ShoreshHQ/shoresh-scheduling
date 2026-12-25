@@ -179,7 +179,7 @@ ul {
 }
 
 .lock_on {
-  background: var(--scheduler-text-2);
+  background: var(--scheduler-text-1);
   --scheduler-text-2: var(--scheduler-color-primary-50);
 }
 

@@ -10,7 +10,7 @@
          the end. The days' part takes the free room, so nothing after it moves with the view. -->
     <div class="bar" data-id="rail">
       <div class="bar-part">
-        <slot name="pickers"></slot>
+        <slot name="pickers" onslotchange={handleBarFilled}></slot>
       </div>
       <template lwc:if={showChoice}>
         <div class="bar-part bar-part_choice">
@@ -29,6 +29,7 @@
                   class={day.className}
                   aria-pressed={day.pressed}
                   aria-label={day.name}
+                  title={day.title}
                   data-index={day.index}
                   onclick={handleDay}
                 >
@@ -36,6 +37,15 @@
                     ><span class="pill-special">{day.special}</span></template
                   >
                 </button>
+              </template>
+              <!-- A short week keeps the room of the days it hasn't. -->
+              <template for:each={daysAway} for:item="away">
+                <span
+                  key={away.key}
+                  class="scheduler-item pill bar-choice_held"
+                  aria-hidden="true"
+                  >{away.short}</span
+                >
               </template>
             </div>
             <template lwc:if={showGroupPicker}>
@@ -48,12 +58,20 @@
                 data-id="group-picker"
               ></c-rail-picker>
             </template>
+            <c-rail-picker
+              class={dayPickerClass}
+              label={dayWord}
+              value={dayValue}
+              options={dayOptions}
+              onchange={handleDayPicked}
+              data-id="day-picker"
+            ></c-rail-picker>
           </div>
         </div>
       </template>
       <template lwc:if={draft}>
         <template lwc:if={showViews}>
-          <div class="bar-part">
+          <div class="bar-part bar-views">
             <span class="scheduler-rail-line" role="presentation"></span>
             <div class="bar-group" role="group" aria-label="View">
               <template for:each={viewButtons} for:item="button">
@@ -69,6 +87,15 @@
                 </button>
               </template>
             </div>
+            <c-rail-picker
+              class="bar-folded"
+              label="View"
+              value={view}
+              options={viewOptions}
+              steady
+              onchange={handleViewPicked}
+              data-id="view-picker"
+            ></c-rail-picker>
           </div>
         </template>
         <template lwc:if={showMenu}>
@@ -317,14 +344,15 @@
           </div>
         </template>
       </template>
-      <!-- A message shows in the bar's free room, so it coming or going leaves the grid where it is
-           (Greg 2026-11-12: a message never moves the screen). -->
+      <!-- A message has its own place, kept with or without one, so it coming or going moves nothing
+           (Greg 2026-11-12: a message never moves the screen; 2026-12-25: never a second line). -->
       <div class="bar-messages" data-id="messages">
         <template lwc:if={toolNoticeText}>
-          <p class="notice" data-id="tool-notice">
+          <c-bar-note class="notice" data-id="tool-notice">
             <span>{toolNoticeText} ·</span>
             <button
               type="button"
+              slot="action"
               class="slds-button tool-undo"
               data-id="tool-undo"
               aria-label={toolUndoLabel}
@@ -332,17 +360,18 @@
             >
               Undo
             </button>
-          </p>
+          </c-bar-note>
         </template>
         <template lwc:if={notice}>
-          <p class="notice" data-id="notice">{notice}</p>
+          <c-bar-note class="notice" data-id="notice">{notice}</c-bar-note>
         </template>
         <!-- A cell noted from a file as a special event or day: one click sets it up. -->
         <template lwc:if={setUpOffer}>
-          <p class="notice" data-id="set-up-offer">
+          <c-bar-note class="notice" data-id="set-up-offer">
             <span>{setUpOffer.text} ·</span>
             <button
               type="button"
+              slot="action"
               class="slds-button tool-undo"
               data-id="set-up"
               aria-label={setUpOffer.label}
@@ -352,7 +381,7 @@
             >
               Set it up
             </button>
-          </p>
+          </c-bar-note>
         </template>
         <slot name="status"></slot>
       </div>
@@ -373,7 +402,7 @@
             data-id="out"
           ></c-schedule-out>
         </template>
-        <slot name="end"></slot>
+        <slot name="end" onslotchange={handleBarFilled}></slot>
       </div>
     </div>
     <div class="scheduler-hairline" role="presentation"></div>

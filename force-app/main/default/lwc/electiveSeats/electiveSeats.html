@@ -105,7 +105,7 @@
           </div>
         </template>
         <template lwc:if={showsBoard}>
-          <div class="bar-part">
+          <div class="bar-part bar-views">
           <span class="scheduler-rail-line" role="presentation"></span>
           <div class="bar-group" role="group" aria-label="View">
             <template for:each={viewButtons} for:item="button">
@@ -121,6 +121,15 @@
               </button>
             </template>
           </div>
+          <c-rail-picker
+            class="bar-folded"
+            label="View"
+            value={viewMode}
+            options={viewOptions}
+            steady
+            onchange={handleViewPicked}
+            data-id="view-picker"
+          ></c-rail-picker>
           </div>
         </template>
           <template lwc:if={showsBuildMenu}>
