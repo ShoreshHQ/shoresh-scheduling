@@ -1,0 +1,120 @@
+<template>
+  <button type="button" data-id="before">Before</button>
+  <lightning-button-menu
+    label="Start from"
+    icon-name="utility:chevrondown"
+    disabled={off}
+    onselect={hear}
+    onopen={hear}
+    onclose={hear}
+    data-id="menu"
+  >
+    <template for:each={options} for:item="one">
+      <lightning-menu-item
+        key={one.value}
+        value={one.value}
+        label={one.label}
+      ></lightning-menu-item>
+    </template>
+  </lightning-button-menu>
+  <lightning-checkbox-group
+    data-id="boxes"
+    label="Days"
+    options={options}
+    value={boxes}
+    required
+    disabled={off}
+    onchange={hear}
+    onfocus={hear}
+    onblur={hear}
+  ></lightning-checkbox-group>
+  <lightning-radio-group
+    data-id="dots"
+    name="keep"
+    label="Keep"
+    variant="label-hidden"
+    options={options}
+    value={dot}
+    onchange={hear}
+  ></lightning-radio-group>
+  <lightning-radio-group
+    data-id="buttons"
+    type="button"
+    label="Together"
+    options={options}
+    value="b"
+    disabled={off}
+    onchange={hear}
+  ></lightning-radio-group>
+  <lightning-combobox
+    data-id="choice"
+    label="Version"
+    options={options}
+    value={choice}
+    required
+    onchange={hear}
+  ></lightning-combobox>
+  <lightning-textarea
+    data-id="notes"
+    label="Notes"
+    value="as saved"
+    required
+    read-only={off}
+    onchange={hear}
+  ></lightning-textarea>
+  <lightning-button
+    data-id="button"
+    label="Send"
+    disabled={off}
+    onclick={hear}
+  ></lightning-button>
+  <lightning-button-icon
+    data-id="iconButton"
+    icon-name="utility:close"
+    alternative-text="Put away"
+    disabled={off}
+    onclick={hear}
+  ></lightning-button-icon>
+  <lightning-input
+    data-id="date"
+    type="date"
+    label="First day"
+    value="2026-07-06"
+    onchange={hear}
+  ></lightning-input>
+  <lightning-input
+    data-id="time"
+    type="time"
+    label="Starts"
+    value="09:05:00.000"
+    onchange={hear}
+  ></lightning-input>
+  <p data-id="day">
+    <lightning-formatted-date-time
+      value="2026-07-06"
+      weekday="short"
+      month="short"
+      day="numeric"
+      time-zone="UTC"
+    ></lightning-formatted-date-time>
+  </p>
+  <p data-id="moment">
+    <lightning-formatted-date-time
+      value="2026-07-06T01:05:00.000Z"
+      month="short"
+      day="numeric"
+      hour="numeric"
+      minute="2-digit"
+      time-zone="America/New_York"
+    ></lightning-formatted-date-time>
+  </p>
+  <p data-id="plain">
+    <lightning-formatted-date-time
+      value="2026-07-06"
+      time-zone="UTC"
+    ></lightning-formatted-date-time>
+  </p>
+  <p data-id="none">
+    <lightning-formatted-date-time value={dot}></lightning-formatted-date-time>
+  </p>
+</template>

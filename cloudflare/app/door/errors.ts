@@ -1,0 +1,86 @@
+/** What a failed Apex call rejects with, in the shapes c/errors tells apart. */
+import type { Failure } from "../../../screens/records/failure.ts";
+
+export interface FromServer {
+  readonly ok: false;
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: object;
+  readonly body: {
+    readonly message: string;
+    readonly exceptionType?: string;
+    readonly isUserDefinedException?: boolean;
+    readonly stackTrace?: string;
+  };
+}
+
+/**
+ * Shoresh's own no, in its own words: the request threw, so nothing was done. `where`: for whoever
+ * looks into it, never shown.
+ */
+export const refusalFromServer = (message: string, where = ""): FromServer => ({
+  ok: false,
+  status: 500,
+  statusText: "Server Error",
+  headers: {},
+  body: {
+    message,
+    exceptionType: "System.AuraHandledException",
+    isUserDefinedException: false,
+    stackTrace: where
+  }
+});
+
+const isNothing = (value: unknown): boolean =>
+  value === null ||
+  value === undefined ||
+  value === "" ||
+  (typeof value === "object" && Object.values(value).every(isNothing));
+
+/**
+ * Refuses a save that holds anything more than what its answer keeps (`kept`), however little: saved
+ * without it, it would be lost unsaid. What is there but empty is nothing.
+ */
+export function refuseTheRest(
+  sent: Readonly<Record<string, unknown>>,
+  kept: readonly string[]
+): void {
+  const more = Object.keys(sent).filter(
+    (name) => !kept.includes(name) && !isNothing(sent[name])
+  );
+  if (more.length > 0) {
+    console.error(`Not kept here yet: ${more.join(", ")}`);
+    throw refusalFromServer(
+      "Nothing was saved: this copy can't keep all of that yet.",
+      more.join(", ")
+    );
+  }
+}
+
+/** No reply came: it may or may not have been done, so there is no exception to name. */
+const NO_REPLY: FromServer = {
+  ok: false,
+  status: 0,
+  statusText: "",
+  headers: {},
+  body: { message: "Disconnected or Canceled" }
+};
+
+/** A failure of the camp's records as Apex would have thrown it. */
+export function thrown(failure: Failure): FromServer {
+  switch (failure.kind) {
+    case "refused":
+      return refusalFromServer(
+        "That didn't work, and nothing was changed. Reload the page and try again.",
+        [failure.problem.says, failure.problem.field ?? ""].join(" ")
+      );
+    case "changedSince":
+      return refusalFromServer(
+        "Someone else changed this since you opened it. Reload the page to see it."
+      );
+    case "unexplained":
+      return refusalFromServer("That didn't work. Try again.");
+    case "noAnswer":
+      return NO_REPLY;
+  }
+}

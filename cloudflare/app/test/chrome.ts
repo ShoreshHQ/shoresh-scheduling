@@ -1,0 +1,116 @@
+/** A real Chrome for the app's tests, over what app/build.ts made, with the page's own policy. */
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import type { Browser, Page } from "playwright-core";
+import { serveApp } from "../serve.ts";
+
+const { chromium } = createRequire(
+  path.resolve(import.meta.dirname, "../../../package.json")
+)("playwright-core") as typeof import("playwright-core");
+
+/** No step waits longer: a page that hangs fails its test, by name. */
+const LONGEST_STEP = 20_000;
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+  /** A phone's or tablet's: touch, and no mouse. */
+  readonly touch?: boolean;
+}
+
+export interface Chrome {
+  /**
+   * Opens the page and does `walk`. Anything the browser complains of on the way, a refusal by the
+   * page's policy too, fails it, but for exactly what `allowed` lists. `start` is done before the
+   * page is asked for, and then nobody waits for it to finish loading.
+   */
+  readonly walked: (
+    size: Size,
+    walk: (page: Page) => Promise<void>,
+    but?: {
+      readonly allowed?: readonly string[];
+      readonly start?: (page: Page) => Promise<unknown>;
+      /** The address opened: the medium camp's, unless said. */
+      readonly at?: string;
+    }
+  ) => Promise<void>;
+  readonly stop: () => Promise<void>;
+}
+
+/** `folder`: something else given out, at its own top. */
+export async function startChrome(folder?: string): Promise<Chrome> {
+  const server = await serveApp(0, folder);
+  let browser: Browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome", timeout: 30_000 });
+  } catch (error) {
+    await server.stop();
+    throw error;
+  }
+  return {
+    async walked(
+      { width, height, touch = false },
+      walk,
+      {
+        allowed = [],
+        start,
+        at = folder === undefined ? "try/medium/" : ""
+      } = {}
+    ) {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        hasTouch: touch,
+        isMobile: touch
+      });
+      try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(LONGEST_STEP);
+        const complaints: string[] = [];
+        page.on("console", (said) => {
+          if (["error", "warning"].includes(said.type())) {
+            complaints.push(said.text());
+          }
+        });
+        page.on("pageerror", (error) => complaints.push(error.message));
+        await start?.(page);
+        await page.goto(server.url + at, {
+          waitUntil: start === undefined ? "load" : "commit"
+        });
+        await walk(page);
+        assert.deepEqual(complaints, allowed, "the browser complained");
+      } finally {
+        await context.close();
+      }
+    },
+    async stop() {
+      // Chrome first, and it waits for it to end: then nothing asks the server for anything.
+      await browser.close();
+      await server.stop();
+    }
+  };
+}
+
+const PICTURES = process.env["PICTURES"];
+/** Kept only when asked: `PICTURES=<folder> npm run app:test`. */
+export async function picture(page: Page, name: string): Promise<void> {
+  if (PICTURES !== undefined) {
+    mkdirSync(PICTURES, { recursive: true });
+    await page.screenshot({ path: path.join(PICTURES, `${name}.png`) });
+  }
+}
+
+/** The words of what the cursor is on, looking inside components. */
+export const focused = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) {
+      at = at.shadowRoot.activeElement;
+    }
+    return at === null || at === document.body
+      ? ""
+      : `${at.tagName} ${at.getAttribute("aria-label") ?? ""} ${at.textContent} ${at instanceof HTMLInputElement ? at.value : ""}`
+          .replace(/\s+/g, " ")
+          .trim();
+  });

@@ -49,7 +49,7 @@ const ESCAPED: Readonly<Record<string, string>> = {
   ">": "&gt;",
   '"': "&quot;"
 };
-const escaped = (text: string): string =>
+export const escaped = (text: string): string =>
   text.replace(/[&<>"]/g, (letter) => ESCAPED[letter] ?? "");
 
 /** The fonts the first view is drawn in: asked for with the page, not when the text is first drawn. */
@@ -81,7 +81,8 @@ const TENT = (/<svg[\s\S]*?<\/svg>/.exec(
   .replace(/\s+/g, " ")
   .replace(/ class="empty-icon" data-id="empty-icon"/, ' class="empty-icon"');
 
-function choicePage(camps: readonly TrialCamp[]): string {
+/** Where a camp is chosen. app/build.ts gives the same page. */
+export function choicePage(camps: readonly TrialCamp[]): string {
   const choices = camps
     .map(({ key, name, camp }) => {
       return `<li>

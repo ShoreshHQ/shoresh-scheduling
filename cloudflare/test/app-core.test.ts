@@ -1,0 +1,113 @@
+/**
+ * The app's Generated Schedule builds with the Rust core (app/core). It must be the week today's
+ * JavaScript engine builds from the very same input: the made-up camps as the app's own door and
+ * screens hand them over, on several options, with days named and numbered, and filling only the open
+ * cells. (Every rulebook week, asked of the core itself: week.test.ts.)
+ */
+import assert from "node:assert/strict";
+import { before, describe, it } from "node:test";
+import { appCamp } from "../app/camps.ts";
+import type { Camp } from "../app/door/set-times.ts";
+import { trialCamps } from "../build/trial-camps.ts";
+import { replyTo } from "./engine.ts";
+import { withSalesforceIds } from "./sf-ids.ts";
+import { appModules, type AppModules } from "./app-modules.ts";
+import { todays, type Todays } from "./todays.ts";
+
+const numbered = (camp: Camp, numberedDays: boolean): Camp => ({
+  ...camp,
+  season: { ...camp.season, numberedDays }
+});
+
+describe("the app's weeks, built by the Rust core", () => {
+  let js: Todays;
+  let app: AppModules;
+  const asked = async (input: object): Promise<object> => {
+    const week = app.weekIn(replyTo(await app.requestFor(input)), input);
+    assert.ok(week, "the core refused it");
+    return week;
+  };
+  before(async () => {
+    js = await todays();
+    app = await appModules();
+  });
+
+  for (const { key } of trialCamps()) {
+    // Its set times go through with it.
+    const camp = withSalesforceIds(appCamp(key)) as Camp;
+    it(`say on the ${key} camp what today's says as it builds`, async () => {
+      const input = await app.inputOf(camp, 1);
+      const request = await app.requestFor(input);
+      const { answer } = JSON.parse(
+        replyTo(request.replace('"generate"', '"progress"'))
+      ) as { answer: unknown[] };
+      assert.ok(answer.length > 20, String(answer.length));
+      assert.deepEqual(answer, app.stepsOf(input));
+    });
+
+    for (const [days, isNumbered] of [
+      ["named", false],
+      ["numbered", true]
+    ] as const) {
+      for (const option of [1, 2, 3]) {
+        it(`are today's on the ${key} camp, option ${String(option)}, its days ${days}`, async (t) => {
+          const input = await app.inputOf(numbered(camp, isNumbered), option);
+          // What a screen sets for its season before it builds (c/importEngine nameDaysFor).
+          const dayNaming = isNumbered
+            ? { numbered: true, firstDay: input["firstDay"] }
+            : null;
+          const theirs = (from: object): { ok: boolean } =>
+            js.inSeason({ dayNaming }, () => js.generateWeek(from)) as {
+              ok: boolean;
+            };
+          const week = theirs(input);
+          assert.equal(week.ok, true);
+          const ours = await asked(input);
+          assert.equal(js.canonical(ours), js.canonical(week));
+          if (option === 1 && isNumbered === camp.season.numberedDays) {
+            // The camp as it is, opened first: no cell left open, as on the trial's page. (`total`
+            // counts the hours a group isn't here too.)
+            const { cells, openCells } = ours as {
+              cells: { filled: number };
+              openCells: unknown[];
+            };
+            t.diagnostic(`${key}: ${String(cells.filled)} filled`);
+            assert.deepEqual(openCells, []);
+          }
+          if (key === "medium") {
+            assert.equal(/\bDay [1-5]\b/.test(js.canonical(ours)), isNumbered);
+          }
+          // Then only the open cells, over that week.
+          const more = {
+            ...input,
+            days: (ours as { days: object }).days,
+            mode: "fillOpen"
+          };
+          assert.equal(
+            js.canonical(await asked(more)),
+            js.canonical(theirs(more))
+          );
+        });
+      }
+    }
+  }
+
+  it("stops at what changes a week and isn't sent to the core yet", async () => {
+    const input = await app.inputOf(appCamp("medium"), 1);
+    for (const more of [
+      { imported: [{ dateValue: "2026-07-06" }] },
+      { replacedDates: ["2026-07-06"] },
+      { specials: { days: [{ dateValue: "2026-07-06" }] } }
+    ]) {
+      await assert.rejects(
+        app.requestFor({ ...input, ...more }),
+        /isn't sent this yet/
+      );
+    }
+  });
+
+  it("are none when the core refuses", () => {
+    const failure = { kind: "refused", problem: { says: "idNotText" } };
+    assert.equal(app.weekIn(JSON.stringify({ failure }), { days: [] }), null);
+  });
+});

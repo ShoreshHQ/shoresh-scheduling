@@ -1,0 +1,12 @@
+// The real screens' page, which runs in a browser (app/README.md).
+{
+  "extends": "./tsconfig.page.json",
+  "include": [
+    "app/page",
+    "app/door",
+    "app/core",
+    "app/words",
+    "app/test/stand-ins-page.ts",
+    "app/types.d.ts"
+  ]
+}

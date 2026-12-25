@@ -226,12 +226,15 @@ describe("each lint rule catches its mistake", () => {
     );
     assert.equal(
       scripts["types"],
-      "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json"
+      "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json"
     );
     const compiled = new Set(
-      ["tsconfig.json", "tsconfig.node.json", "tsconfig.page.json"].flatMap(
-        (name) => settings(name).fileNames
-      )
+      [
+        "tsconfig.json",
+        "tsconfig.node.json",
+        "tsconfig.page.json",
+        "tsconfig.app.json"
+      ].flatMap((name) => settings(name).fileNames)
     );
     const files = codeIn(FOLDER);
     assert.ok(files.length > ONE_EACH.length);
@@ -289,11 +292,12 @@ describe("each compiler setting catches its mistake", () => {
 
   for (const [setting, error, code] of TYPES) {
     it(`${setting}: ${code}`, () => {
-      // The Worker's settings, the tests' and tools', and the page's.
+      // The Worker's settings, the tests' and tools', and the two pages'.
       for (const name of [
         "tsconfig.json",
         "tsconfig.node.json",
-        "tsconfig.page.json"
+        "tsconfig.page.json",
+        "tsconfig.app.json"
       ]) {
         assert.deepEqual(errorsIn(code, name), [error], name);
       }

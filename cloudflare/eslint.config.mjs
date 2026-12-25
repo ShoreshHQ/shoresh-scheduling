@@ -53,7 +53,16 @@ const startsNothing = (but = []) => ({
 });
 
 export default defineConfig([
-  { ignores: [".wrangler/", "node_modules/"] },
+  {
+    ignores: [
+      ".wrangler/",
+      "node_modules/",
+      // Lightning components, compiled by Salesforce's compiler.
+      "app/lwc/",
+      "app/test/lwc/",
+      "app/built/"
+    ]
+  },
   {
     files: ["**/*.{ts,mts,cts}"],
     extends: [configs.strictTypeChecked, configs.stylisticTypeChecked],
@@ -62,7 +71,8 @@ export default defineConfig([
         project: [
           "./tsconfig.json",
           "./tsconfig.node.json",
-          "./tsconfig.page.json"
+          "./tsconfig.page.json",
+          "./tsconfig.app.json"
         ],
         tsconfigRootDir: import.meta.dirname
       }
@@ -109,6 +119,11 @@ export default defineConfig([
         }
       ]
     }
+  },
+  {
+    // The screens read a refusal in Salesforce's own shape, which is not an Error.
+    files: ["app/door/**"],
+    rules: { "@typescript-eslint/only-throw-error": "off" }
   },
   ...Object.entries(STARTERS).map(([file, what]) => ({
     files: [file],

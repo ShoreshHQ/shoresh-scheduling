@@ -1,0 +1,45 @@
+{
+  "fixedTimes": [
+    {
+      "id": "fix1",
+      "timeBlock": "b4",
+      "lastTimeBlock": "b4",
+      "length": 1,
+      "earlyDay": null,
+      "earlyBlocks": null
+    },
+    {
+      "id": "fix2",
+      "timeBlock": "b0",
+      "lastTimeBlock": "b0",
+      "length": 1,
+      "earlyDay": null,
+      "earlyBlocks": null
+    }
+  ],
+  "recurringTimes": [
+    {
+      "id": "rec1",
+      "timeBlock": "b5",
+      "lastTimeBlock": "b5",
+      "length": 1,
+      "days": ["Friday"]
+    },
+    {
+      "id": "rec2",
+      "timeBlock": "b3",
+      "lastTimeBlock": "b3",
+      "length": 1,
+      "days": ["Thursday"]
+    }
+  ],
+  "electiveTimes": [
+    {
+      "id": "a0K5g00000Chug1",
+      "timeBlock": "b2",
+      "lastTimeBlock": null,
+      "days": ["Wednesday"]
+    }
+  ],
+  "coverages": []
+}

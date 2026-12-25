@@ -1,0 +1,49 @@
+/** What the repo's JavaScript gives this folder, in as much as it is used here. */
+declare module "c/app" {
+  const App: unknown;
+  export default App;
+}
+declare module "c/place" {
+  /** Where the person is, for a reload of this tab; null forgets it. */
+  export function rememberPlace(place: object | null): void;
+}
+
+declare module "c/standIns" {
+  const StandIns: unknown;
+  export default StandIns;
+}
+declare module "c/termsText" {
+  export const SHORT_TERMS: string;
+  export const TERMS_OF_USE: string;
+  export const AI_POLICY: string;
+}
+declare module "lwc" {
+  export function createElement(tag: string, what: { is: unknown }): Element;
+}
+declare module "c/schema" {
+  type Names = Readonly<Record<string, string>>;
+  /** An object's fields and child lists as the server names them; a name it lacks is undefined. */
+  export const FIELD: Readonly<Record<string, Names>>;
+  export const CHILDREN: Readonly<Record<string, Names>>;
+  export const PARENT: Readonly<Record<string, Names>>;
+  export const OBJECT: Names;
+}
+/** Today's own words, where words/ puts this page's in their place (build.ts). */
+declare module "todays/aboutText" {
+  export const LEGAL: Readonly<Record<string, unknown>>;
+}
+declare module "todays/guideSteps" {
+  export interface Step {
+    readonly key: string;
+    readonly title: string;
+  }
+  export function guideSteps(terms: unknown): Step[];
+  export const SAMPLE_CAMP_FILE: string;
+  export const SAMPLE_CHOICES_FILE: string;
+  export const SAMPLE_ELECTIVES_FILE: string;
+}
+declare module "c/errors" {
+  /** What the cursor is on, looking inside components. */
+  export function focusedNow(): HTMLElement | null;
+  export function nowhere(el: Element | null): boolean;
+}
