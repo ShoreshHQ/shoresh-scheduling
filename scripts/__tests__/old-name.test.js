@@ -1,7 +1,14 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { check, textOf, visibleWord, globToRegExp } = require("../old-name");
+const { execFileSync } = require("child_process");
+const {
+  check,
+  trackedFiles,
+  textOf,
+  visibleWord,
+  globToRegExp
+} = require("../old-name");
 const { widened, main: guard } = require("../old-name-allowlist-guard");
 
 const entries = (list) =>
@@ -17,6 +24,26 @@ describe("old-name", () => {
       fs.symlinkSync("shoresh-kit", path.join(dir, "kit"));
       expect(textOf(dir)("kit")).toBe("shoresh-kit");
       expect(check(["kit"], textOf(dir), []).found).toHaveLength(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds the old name in a link that points nowhere, and skips a file taken out of the folder", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "old-name-lost-"));
+    try {
+      const git = (...args) => execFileSync("git", args, { cwd: dir });
+      git("init", "-q");
+      fs.symlinkSync("../shoresh-gone", path.join(dir, "lost"));
+      fs.symlinkSync("nowhere", path.join(dir, "shoresh-lost"));
+      fs.writeFileSync(path.join(dir, "deleted.js"), "shoreshTerms");
+      git("add", "-A");
+      fs.rmSync(path.join(dir, "deleted.js"));
+      const { found } = check(trackedFiles(dir), textOf(dir), []);
+      expect(found.map((f) => [f.file, f.line])).toEqual([
+        ["lost", 1],
+        ["shoresh-lost", 0]
+      ]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -120,16 +147,12 @@ describe("old-name", () => {
 
   it("the repo as it is passes, with every allowlist entry in use", () => {
     const root = path.join(__dirname, "../..");
-    const { execFileSync } = require("child_process");
     const { readAllowlist } = require("../old-name");
-    const files = execFileSync("git", ["ls-files", "-z"], {
-      cwd: root,
-      encoding: "utf8"
-    })
-      .split("\0")
-      .filter(Boolean)
-      .filter((f) => fs.existsSync(path.join(root, f)));
-    const { found, unused } = check(files, textOf(root), readAllowlist(root));
+    const { found, unused } = check(
+      trackedFiles(root),
+      textOf(root),
+      readAllowlist(root)
+    );
     expect(found).toEqual([]);
     expect(unused).toEqual([]);
   });

@@ -15,11 +15,13 @@ Don't copy those rules into the brief.
    sitting. Pieces that touch different files start now, side by side.
 2. **Write the brief**, in this order:
    - First line: "Read `skills/helper-brief/helper-rules.md` in full and follow it", with the path
-     in a checkout that has it.
+     in a checkout that has it (a worktree made from an older commit may not).
    - The goal, and what done looks like to the person using it.
    - The exact commit to start from or review, copied from git's output, and the worktree and branch name.
    - What to read, as paths, and what is already decided or ruled out.
    - Which skills, at most three, from the table below.
+   - Which tools it may use, when that isn't all of them: the test org, a browser, the web, GitHub's
+     long runs.
    - What not to touch, and which other pieces are being built beside it.
    - Where this piece is most likely to go wrong.
 3. **Pick the model.** Sonnet or Haiku for docs, small well-described fixes, second looks and
@@ -31,6 +33,8 @@ Don't copy those rules into the brief.
      `.claude/agents/salesforce-reviewer.md` too. Anything online: a second reviewer for security and
      accessibility, beside the first.
    - What the builder already proved, so the reviewer hunts elsewhere, and about ten mistakes of its own.
+   - The full pass criteria: what must be true of this piece for a PASS, one line each, so the reviewer
+     checks every one and says which it couldn't.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.
 5. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new

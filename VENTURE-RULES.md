@@ -52,11 +52,13 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
   starts it unasked; it runs beside other work and stops it only for a real mistake.
 - **Every helper starts from `skills/helper-brief`**: how to brief it, which skills it loads (at most
-  three; Greg, 2026-12-24) and the rules it reads itself. The coordinator checks its report says
-  what each skill changed.
+  three; Greg, 2026-12-24) and its rules. A helper whose brief doesn't name them reads
+  `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
+  says what each skill changed.
 - A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
-  sat unseen for 4 hours). While work runs, Greg gets one plain line at least every 45 minutes: what finished, what is running, and what
-  it is waiting for (2026-12-24: Greg had to ask three times in a week).
+  sat unseen for 4 hours). While work runs, Greg gets one plain line at least every 45 minutes:
+  what finished, what is running, and what it is waiting for (2026-12-24: Greg had to ask three
+  times in a week).
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
   failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted

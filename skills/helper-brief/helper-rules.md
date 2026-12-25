@@ -21,6 +21,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
   safety check can refuse it inside a script), and never remove one you didn't make.
 - Stop every program you started.
+- The Salesforce test org only on a turn the coordinator gives you, and only as
+  `.claude/rules/apex.md` says.
 
 ## Proof
 
@@ -31,7 +33,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
 - A test that starts a program has a time limit, and stops the program before deleting its files,
-  pass or fail.
+  pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
+  minutes).
 
 ## Before every push
 

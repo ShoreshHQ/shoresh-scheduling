@@ -153,13 +153,18 @@ function check(files, readText, allowlist) {
 
 /** Every tracked file's path; its text, or null for one that isn't text. */
 function trackedFiles(root = ROOT) {
-  return execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8"
-  })
-    .split("\0")
-    .filter(Boolean)
-    .filter((f) => fs.existsSync(path.join(root, f)));
+  return (
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: root,
+      encoding: "utf8"
+    })
+      .split("\0")
+      .filter(Boolean)
+      // lstat, not existsSync: a link that points nowhere is still a file git keeps.
+      .filter((f) =>
+        fs.lstatSync(path.join(root, f), { throwIfNoEntry: false })
+      )
+  );
 }
 
 function textOf(root = ROOT) {
@@ -201,4 +206,11 @@ function main() {
 
 if (require.main === module) process.exitCode = main();
 
-module.exports = { check, textOf, visibleWord, globToRegExp, readAllowlist };
+module.exports = {
+  check,
+  trackedFiles,
+  textOf,
+  visibleWord,
+  globToRegExp,
+  readAllowlist
+};
