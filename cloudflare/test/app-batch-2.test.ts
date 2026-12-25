@@ -617,6 +617,13 @@ describe("a season a screen sent blank", () => {
         NOT_FOUND
       );
     }
+    await assert.rejects(
+      ask("SeasonSetupController.getSeasonSetupInCamp", {
+        campId: "camp",
+        seasonId: "  "
+      }),
+      NOT_FOUND
+    );
     // The setup read of Apex, which takes none, is the season the screens open on.
     const read = (await ask("SeasonSetupController.getSeasonSetupInCamp", {
       campId: "camp"
