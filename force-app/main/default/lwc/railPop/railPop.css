@@ -23,7 +23,12 @@
 
 .mark {
   position: absolute;
-  transform: translate(-7px, -4px);
+  transform: translate(-8px, -4px);
+}
+
+/* On the green, bronze alone is too close to it: a light edge sets it off (WCAG 1.4.11). */
+.scheduler-item_primary > .mark {
+  box-shadow: 0 0 0 1.5px var(--scheduler-color-primary-50);
 }
 
 /* The week editor's rail sets these on a phone, to open its menus across the rail. A picker

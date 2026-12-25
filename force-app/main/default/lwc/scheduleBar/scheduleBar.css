@@ -181,12 +181,15 @@
   display: none;
 }
 
+/* The same width for a day or a bunk's name, so nothing after it moves with the view. */
 .bar[data-fold="3"] .bar-choice {
+  flex: none;
+  width: 2.5rem;
   min-width: 0;
 }
 
 .bar[data-fold="3"] .bar-choice > * {
-  --scheduler-pop-label-max: 2.5rem;
+  --scheduler-pop-label-max: 2.25rem;
 }
 
 .bar[data-fold="3"] .bar-messages {
