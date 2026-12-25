@@ -345,14 +345,17 @@ Each rule is clue, meaning, example, test.
     the first. What had no room is listed, once a cell and never what stayed (CORE-6.1): when the
     week is opened, restored or undone, on the Schedules page and in a special day's own schedule
     ("Not placed: the cell was taken"); when another week starts from it or it is applied to one
-    ("Soccer · Bunk 3 · Monday: Morning was taken"); and to an AI that reads, publishes, downloads
-    or saves a version of it, or makes the first change to it, after which it is stored nowhere. A
-    day with either one twice is refused when it is saved: "This schedule can't be saved as it is
+    ("Soccer · Bunk 3 · Monday: Morning was taken", or "not at camp this week" with the rest of a
+    group's); and to an AI that reads, publishes, downloads or saves a version of it, or makes the
+    first change to it, after which it is stored nowhere (a day taken off the week included). A
+    special day's is said beside the weeks it is in too, and as a publish carries it, for the
+    program's own groups only. A day with either one twice is refused when it is saved: "This schedule can't be saved as it is
     here. Reload the page."
     Test: `joined.test.js`; `ScheduleGridJoinsTest` and the shared cases
     `staticresources/JoinExamples.json`, which the Rust core builds in `joined-day.test.ts`. Code:
     `version.js` `gridOf`; `ScheduleGridJoins`, `ScheduleDays.readDay`, `ScheduleDaySaves`,
-    `NotPlacedUnsaid` (an AI's change), `ManualWeekPlacements.noRoomSaid`; `connect/client.js`
+    `NotPlacedUnsaid` (an AI's change; `ScheduleDayTriggerHandler` tells it of every day deleted),
+    `ManualWeekPlacements.noRoomFor`; `connect/client.js`
     `notPlacedOf`, `connect/exports.js` `notPlacedIn`.
 
 ## Known limits

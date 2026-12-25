@@ -458,4 +458,134 @@ private class ScheduleGridJoinsTest {
       Assert.areEqual('Published Week 1.' + said, published);
     }
   }
+
+  // WEEK-6.21: a group not at camp in the new week takes nothing with it, and all of it is listed.
+  @IsTest
+  static void startingAWeekAGroupIsAwayInListsWhatHadNoRoomToo() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id source = manualWithPeriod2Twice();
+      Test.startTest();
+      // Group A is away in Week 3.
+      ManualWeekStart.Started started = ManualWeekStart.start(
+        ids.get('Main'),
+        ids.get('Week 3'),
+        source
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Swim · Group A · Monday: not at camp this week',
+          'Soccer · Group A · Monday: not at camp this week'
+        },
+        started.leftOut
+      );
+    }
+  }
+
+  // Update to match setup deletes a day the program no longer runs, saving nothing over it.
+  @IsTest
+  static void anAiTakingAwayAWholeDayHearsWhatItHadNoRoomFor() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = manualWithPeriod2Twice();
+      update new Program__c(Id = ids.get('Main'), Monday__c = false);
+      SetupMatch.Preview shown = SetupMatchController.getSetupChanges(draftId);
+      List<Object> keys = new List<Object>();
+      for (SetupMatch.Change change : shown.changes) {
+        keys.add(change.key);
+      }
+      Test.startTest();
+      String answer = answerTo(
+        new AgentUpdateToMatch(),
+        new Map<String, Object>{
+          'changes' => keys,
+          'seen' => AgentUpdateToMatch.seenOf(shown.revisions)
+        }
+      );
+      Test.stopTest();
+      Assert.isTrue(
+        answer.contains(
+          ' Not placed before this change, the cell was taken: ' +
+            SOCCER_LEFT_OUT +
+            '.'
+        ),
+        answer
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM ScheduleDay__c
+          WHERE Schedule__c = :draftId AND Date__c = :GeneratedTestData.MONDAY
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // Undo of a Rebuild brings back the version it kept, here one with a time block twice.
+  @IsTest
+  static void anAisUndoSaysWhatTheWeekItBringsBackHadNoRoomFor() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Schedule__c version = new Schedule__c(
+        Program__c = GeneratedTestData.ids.get('Main'),
+        Week__c = GeneratedTestData.ids.get('Week 1'),
+        Name = 'Before Rebuild',
+        Status__c = ManualVersions.VERSION,
+        Origin__c = GeneratedDrafts.GENERATED,
+        SourceSchedule__c = draftId
+      );
+      insert version;
+      ManualVersions.writeDays(version.Id, ScheduleDays.read(draftId));
+      putPeriod2Twice(version.Id);
+      Map<String, Object> held = AgentUndoRecord.build(draftId, 'Rebuild')
+        .keeping(version.Id, version.Name)
+        .after(GeneratedTestData.weekNow())
+        .record();
+      Test.startTest();
+      String answer = answerTo(
+        new AgentUndo(),
+        new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(held) }
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Undone: Rebuild. Not placed, the cell was taken: ' +
+          SOCCER_LEFT_OUT +
+          '.',
+        answer
+      );
+    }
+  }
+
+  // A line the answer says isn't said again; one that only begins the same still is.
+  @IsTest
+  static void aLineIsSaidUnlessTheAnswerSaysThatWholeLine() {
+    ScheduleDays.DayGrid day = ScheduleDays.readDay(
+      GeneratedTestData.MONDAY,
+      new List<ScheduleDay__c>{
+        new ScheduleDay__c(
+          Part__c = 1,
+          Revision__c = 1,
+          GridFormatVersion__c = 1,
+          Grid__c = '{"b":[["b1","Period 1","09:00","10:00"],["b10","Period 10","10:00","11:00"]],"g":[["g1","Bunk 1"],["g1","Bunk 1"]],"i":[["A","s","Swim"],["A","a","Art"]],"r":["1,1","2,2"]}'
+        )
+      }
+    );
+    Id owner = UserInfo.getUserId();
+    NotPlacedUnsaid.wereRead(owner, new List<ScheduleDays.DayGrid>{ day });
+    String tenth = 'Art · Bunk 1 · Monday · Period 10';
+    String answer =
+      'Done.' + ScheduleDays.notPlacedSaid(new List<String>{ tenth });
+    NotPlacedUnsaid.isGone(owner, GeneratedTestData.MONDAY);
+    Assert.areEqual(
+      answer +
+        ' Not placed before this change, the cell was taken: ' +
+        'Art · Bunk 1 · Monday · Period 1.',
+      NotPlacedUnsaid.addedTo(answer)
+    );
+    Assert.areEqual('Next.', NotPlacedUnsaid.addedTo('Next.'), 'Said once');
+  }
 }

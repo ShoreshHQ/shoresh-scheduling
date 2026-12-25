@@ -9,6 +9,7 @@ public with sharing class NotPlacedUnsaid {
   // By schedule or special day or event, then day (null for a special one's own schedule).
   private static Map<Id, Map<Date, List<String>>> readOf = new Map<Id, Map<Date, List<String>>>();
   private static List<String> unsaid = new List<String>();
+  private static Set<String> said = new Set<String>();
 
   /** Days read, of a schedule or a special day or event; almost always with nothing to keep. */
   public static void wereRead(Id ownerId, List<ScheduleDays.DayGrid> days) {
@@ -41,15 +42,23 @@ public with sharing class NotPlacedUnsaid {
     }
   }
 
+  /**
+   * Lines the change's own answer says. Called as it answers, never for its question, which the
+   * answer doesn't repeat.
+   */
+  public static void areSaid(List<String> lines) {
+    said.addAll(lines);
+  }
+
   /** A change's answer with what it doesn't say yet; asked once, for one change. */
   public static String addedTo(String answer) {
     List<String> lines = new List<String>();
     for (String line : unsaid) {
-      if (!answer.contains(line)) {
+      if (!said.contains(line)) {
         lines.add(line);
       }
     }
-    unsaid.clear();
+    forget();
     return lines.isEmpty()
       ? answer
       : answer +
@@ -62,5 +71,6 @@ public with sharing class NotPlacedUnsaid {
   public static void forget() {
     readOf.clear();
     unsaid.clear();
+    said.clear();
   }
 }

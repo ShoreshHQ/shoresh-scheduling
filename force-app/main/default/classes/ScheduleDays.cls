@@ -31,6 +31,7 @@ public with sharing class ScheduleDays {
 
   /** Those lines as a sentence after an answer (" Not placed, the cell was taken: ..."); '' for none. */
   public static String notPlacedSaid(List<String> lines) {
+    NotPlacedUnsaid.areSaid(lines);
     return lines.isEmpty()
       ? ''
       : ' Not placed, the cell was taken: ' + String.join(lines, '; ') + '.';

@@ -592,9 +592,17 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   get noDaysMessage() {
     return `${this.weekName} has no days ${this.programName} runs.`;
   }
-  /** What had no room: in a blank week as it starts, or in a week restored, until it is saved. */
+  /**
+   * What had no room: in a blank week as it starts, or in a week restored, until it is saved; and
+   * in a special day it shows, until that one is.
+   */
   get notPlaced() {
-    const lines = (this.loaded && this.loaded.notPlaced) || [];
+    const { notPlaced, input } = this.loaded || {};
+    const specials = input && input.specials;
+    const lines = [
+      ...(notPlaced || []),
+      ...((specials && specials.notPlaced) || [])
+    ];
     return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 

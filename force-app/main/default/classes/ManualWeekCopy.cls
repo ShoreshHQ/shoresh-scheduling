@@ -128,6 +128,15 @@ public with sharing class ManualWeekCopy {
     target.day = day;
     target.g = SlotIds.indexOf(day.grid.groupIds(), groupId);
     target.row = target.g < 0 ? null : SlotIds.ofRow(day.grid, target.g);
+    String whyNone = target.g < 0
+      ? 'not at camp this ' + rules.weekWord()
+      : null;
+    String place =
+      ' · ' +
+      source.groups[sg].name +
+      ' · ' +
+      targetNames.get(day.day) +
+      ': ';
     for (
       ManualWeekPlacements.Placement p : ManualWeekPlacements.of(source, sg)
     ) {
@@ -138,34 +147,29 @@ public with sharing class ManualWeekCopy {
       ) {
         continue;
       }
-      String why = whyNot(p, target);
+      String why = whyNone ?? whyNot(p, target);
       if (why == null) {
         add(p, target);
       } else {
-        leftOut.add(
-          ManualWeekPlacements.nameOf(source, p.slot) +
-            ' · ' +
-            source.groups[sg].name +
-            ' · ' +
-            targetNames.get(day.day) +
-            ': ' +
-            why
-        );
+        leftOut.add(ManualWeekPlacements.nameOf(source, p.slot) + place + why);
       }
     }
-    // What the source day itself had no room for isn't there to copy, so it is listed too.
-    if (target.g >= 0) {
-      leftOut.addAll(
-        ManualWeekPlacements.noRoomSaid(sourceDay, sg, targetNames.get(day.day))
+    // What the source day itself had no room for isn't there to copy, so it is listed too:
+    // "Soccer · Bunk 3 · Monday: Period 2 was taken".
+    for (
+      ScheduleGridJoins.LeftOut each : ManualWeekPlacements.noRoomFor(
+        sourceDay,
+        sg
+      )
+    ) {
+      leftOut.add(
+        each.name + place + (whyNone ?? each.blockName + ' was taken')
       );
     }
   }
 
-  /** Why a placement can't go on the target row, or null when it can. */
+  /** Why a placement can't go on the row of a group at camp, or null when it can. */
   private String whyNot(ManualWeekPlacements.Placement p, Target target) {
-    if (target.g < 0) {
-      return 'not at camp this ' + rules.weekWord();
-    }
     String why = rules.whyNotItem(p.slot);
     if (why != null) {
       return why;

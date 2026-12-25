@@ -121,7 +121,6 @@ public with sharing class ManualVersions {
         Map<Date, Integer> revisions = new Map<Date, Integer>();
         for (ScheduleDays.DayGrid day : current) {
           revisions.put(day.day, day.revision);
-          NotPlacedUnsaid.isGone(draftId, day.day);
         }
         List<ScheduleDaySaves.DaySave> saves = new List<ScheduleDaySaves.DaySave>();
         Set<Date> restoredDays = new Set<Date>();

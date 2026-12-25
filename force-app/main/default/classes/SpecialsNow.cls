@@ -74,16 +74,17 @@ public with sharing class SpecialsNow {
     for (ScheduleSpecials.Special special : result) {
       SpecialPlans.Plan plan = plans.get(Id.valueOf(special.itemId));
       special.problem = plan.problem;
-      special.notPlaced = ScheduleGridJoins.said(
-        plan.leftOut,
-        special.dateValue
-      );
       special.grid = plan.grid == null
         ? null
         : WeekSpecials.onlyGroups(
             plan.grid,
             groupIdsOf(byDate.get(special.dateValue))
           );
+      special.notPlaced = WeekSpecials.noRoomSaid(
+        special.grid,
+        plan,
+        special.dateValue
+      );
     }
     result.addAll(events(eventNames, plans));
     ScheduleSpecials.sort(result);

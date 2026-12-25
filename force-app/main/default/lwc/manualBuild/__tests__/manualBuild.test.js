@@ -276,6 +276,17 @@ describe("c-manual-build", () => {
     expect(dot.focusable).toBe(true);
   });
 
+  it("names what a special day it shows had no room for", async () => {
+    const line = "Sack race · Bunk 1 · Tuesday · Relays";
+    getDraft.mockResolvedValue({
+      ...draft(),
+      specials: { days: [], notPlaced: [line] }
+    });
+    const element = await render(READY);
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([line]);
+  });
+
   it("is a keyboard grid with one cell in the tab order; arrows move between cells", async () => {
     getDraft.mockResolvedValue(draft());
     const element = await render();
