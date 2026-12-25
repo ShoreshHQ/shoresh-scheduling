@@ -88,7 +88,7 @@ for (const [key, about, bunks, keptForRain] of [
       }
     });
 
-    it("builds nearly full every week, with nothing kept for rain in it", async () => {
+    it("builds nearly full every week, a handful of lines to look at, nothing kept for rain in it", async () => {
       const app = await appModules();
       const forRain = setup.activities.filter(
         ({ timesPerWeekMax }) => timesPerWeekMax === 0
@@ -111,6 +111,16 @@ for (const [key, about, bunks, keptForRain] of [
         assert.ok(
           built.cells.filled >= built.cells.total * 0.97,
           `${week.name}: ${String(built.cells.filled)} of ${String(built.cells.total)}`
+        );
+        const toLookAt = [
+          built.overlapping,
+          built.leading,
+          built.walks,
+          built.spread
+        ].flatMap((lines) => lines ?? []);
+        assert.ok(
+          toLookAt.length <= 8,
+          `${week.name} opens with ${String(toLookAt.length)} lines to look at`
         );
         const days = JSON.stringify(built.days);
         for (const { id, name } of forRain) {
@@ -165,6 +175,55 @@ describe("the medium camp's electives", () => {
     }
   });
 
+  it("are never closed in a week, since campers have chosen them", () => {
+    const off = setup.weekExceptions.flatMap(({ activity, location }) =>
+      offered.filter(
+        (one) =>
+          one.activity?.id === activity ||
+          (location !== null && one.activity?.location === location)
+      )
+    );
+    assert.deepEqual(off, []);
+  });
+
+  it("are each somebody's first choice, and more want the favorites than they seat", () => {
+    for (const { id, name } of setup.weeks) {
+      const firsts = file.rows.flatMap((one) => {
+        const row = one.row as CamperChoices;
+        return one.kind === "camperChoices" && row.run === `run-${id}`
+          ? row.choices.slice(0, 1).map(({ a }) => a)
+          : [];
+      });
+      const left = offered.map(({ activity, seats }) => {
+        const wants = firsts.filter((one) => one === activity?.id).length;
+        assert.ok(
+          wants > 0,
+          `${name}: nobody's first is ${String(activity?.name)}`
+        );
+        return Math.max(0, wants - seats);
+      });
+      const without = left.reduce((sum, one) => sum + one, 0) / firsts.length;
+      assert.ok(without > 0.05 && without < 0.3, `${name}: ${String(without)}`);
+    }
+  });
+
+  it("are wanted unevenly: of those everyone may choose, the first offered at least twice as much as the last", () => {
+    const forAll = offered.filter(
+      ({ divisions }) => divisions.length === setup.divisions.length
+    );
+    const wants = (of: string | undefined): number =>
+      file.rows.filter(
+        (one) =>
+          one.kind === "camperChoices" &&
+          (one.row as CamperChoices).choices[0]?.a === of
+      ).length;
+    const [most, least] = [forAll[0], forAll.at(-1)].map((one) =>
+      wants(one?.activity?.id)
+    );
+    assert.ok(most !== undefined && least !== undefined);
+    assert.ok(most >= 2 * least, `${String(most)} and ${String(least)}`);
+  });
+
   it("have every camper's choices in every week, only of what their division is offered", () => {
     const rows = file.rows.flatMap((one) =>
       one.kind === "camperChoices" ? [one.row as CamperChoices] : []
@@ -177,7 +236,10 @@ describe("the medium camp's electives", () => {
     const names = new Map(
       offered.map(({ activity, divisions }) => [activity?.id, divisions])
     );
+    const many = new Set(rows.map(({ choices }) => choices.length));
+    assert.deepEqual([...many].sort(), [3, 4, 5]);
     for (const { id, group, choices } of rows) {
+      assert.equal(new Set(choices.map(({ a }) => a)).size, choices.length, id);
       for (const { a } of choices) {
         const divisions = names.get(a ?? "");
         assert.ok(divisions, `${id} chose ${String(a)}`);

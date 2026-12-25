@@ -1247,11 +1247,14 @@ describe("publishing the generated week", () => {
     await build([0]);
     const stale = await generated.preview();
     await build([2], { action: "Rebuild" });
+    const all = await saved();
     for (const seen of [stale.revisions, null]) {
       const { draftChanged, published } = await generated.publish(seen, null);
       assert.equal(draftChanged, true);
       assert.equal(published, null);
     }
+    // Nothing is left behind, published or not.
+    assert.deepEqual(await saved(), all);
     const published = async (): Promise<string[]> =>
       (await saved())
         .filter(({ publishedAt }) => publishedAt !== null)
@@ -1260,11 +1263,13 @@ describe("publishing the generated week", () => {
     const live = await publishNow();
     await build([3], { action: "Rebuild" });
     const { revisions } = await generated.preview();
+    const since = await saved();
     for (const seen of [null, "another"]) {
       const result = await generated.publish(revisions, seen);
       assert.equal(result.publishedChanged, true);
       assert.equal((await generated.unpublish(seen)).publishedChanged, true);
     }
+    assert.deepEqual(await saved(), since);
     assert.deepEqual(await published(), [live.id]);
   });
 

@@ -37,7 +37,6 @@ export interface ActivityTable {
   readonly week: readonly [number, number];
   /** How many bunks at once. */
   readonly bunks: number;
-  readonly periods?: number;
   /** The divisions it is for; none said: everyone. */
   readonly for?: readonly string[];
   /** What is done instead in the rain; so it is outdoors. */
@@ -54,8 +53,8 @@ export interface CampTable {
   readonly divisions: Readonly<Record<string, readonly string[]>>;
   /** Name, start and end; the afternoon begins with the first at noon or later. */
   readonly day: readonly (readonly [string, string, string])[];
-  /** How many bunks fit, and the part of camp it is in. */
-  readonly locations: Readonly<Record<string, readonly [number, string]>>;
+  /** How many bunks fit, and the part of camp it is in when that is a walk from the rest. */
+  readonly locations: Readonly<Record<string, readonly [number, string?]>>;
   readonly activities: Readonly<Record<string, ActivityTable>>;
   /** Every day, in this period. */
   readonly everyDay: Readonly<
@@ -77,10 +76,13 @@ export interface CampTable {
     readonly in: string;
     readonly on: readonly Weekday[];
     readonly for?: readonly string[];
-    /** Each activity offered, and its seats. */
+    /** Each activity offered, the most wanted first, and its seats. */
     readonly seats: Readonly<Record<string, number>>;
   };
-  /** What is off in one week, by its number from 1: an activity, a location, or a bunk that is away. */
+  /**
+   * What is off in one week, by its number from 1: an activity, a location, or a bunk that is away. No
+   * elective, nor its location: campers have chosen it.
+   */
   readonly off: readonly (readonly [number, string])[];
   /** Weeks with a day or more fewer, by their number: the last day they have. */
   readonly shortWeeks: Readonly<Record<number, Weekday>>;
@@ -203,7 +205,7 @@ function setupOf(table: CampTable): SeasonSetup {
       ...ordered(at)
     })),
     locations: Object.entries(table.locations).map(
-      ([name, [groupsThatFit, area]], at) => ({
+      ([name, [groupsThatFit, area = null]], at) => ({
         id: locationId(name),
         name,
         groupsThatFit,
@@ -215,7 +217,7 @@ function setupOf(table: CampTable): SeasonSetup {
       id: activityId(name),
       name,
       location: place(one.at),
-      length: one.periods ?? 1,
+      length: 1,
       timesPerWeekMin: one.week[0],
       timesPerWeekMax: one.week[1],
       noWeeklyMax: false,
@@ -329,9 +331,8 @@ function setupOf(table: CampTable): SeasonSetup {
 
 /** When the choices came: the same in every build. */
 const CHOSEN_AT = "2026-06-22T14:00:00.000Z";
-const CHOICES_EACH = 5;
-/** One camper in this many left the choices blank. */
-const BLANK_EACH = 60;
+/** Every camper makes this many choices, from the fewest to the most. */
+const CHOICES_EACH = { fewest: 3, most: 5 } as const;
 /** What a few campers wrote beside their choices, by the camper's place in the list. */
 const COMMENTS: Readonly<Record<number, string>> = {
   4: "Hopes to paint a mural.",
@@ -409,9 +410,7 @@ function choicesOf(
     }),
     ...weeks.flatMap(({ id: week }, w) =>
       campers.map(({ n, group, offered, id: camper }): KeptRow => {
-        const wanted =
-          n % BLANK_EACH === BLANK_EACH - 1 ? [] : wantedBy(n + 5 * w, offered);
-        const choices = wanted.map(
+        const choices = wantedBy(n, w, offered).map(
           (name, at): CamperChoices["choices"][number] => ({
             n: name,
             a: nameToId.get(name) ?? null,
@@ -438,22 +437,38 @@ function choicesOf(
   ];
 }
 
-/** What one camper wants, best first. The first few offered are favorites, so not everyone gets theirs. */
-function wantedBy(n: number, offered: readonly string[]): string[] {
-  const wanted = new Set<string>();
-  for (
-    let at = (n * n + 3 * n) % offered.length;
-    wanted.size < Math.min(CHOICES_EACH, offered.length);
-    at += 1 + (n % 3)
-  ) {
-    // Round and round the list; one had already gives way to the next.
-    let one = at % offered.length;
-    while (wanted.has(offered[one] ?? "")) {
-      one = (one + 1) % offered.length;
-    }
-    wanted.add(offered[one] ?? "");
+/** The same number from 0 up to 1 for the same two, in every build. */
+function chanceOf(camper: number, draw: number): number {
+  let mix = Math.imul(camper + 1, 0x9e3779b1) ^ Math.imul(draw + 1, 0x85ebca6b);
+  mix = Math.imul(mix ^ (mix >>> 15), 0xc2b2ae35);
+  mix = Math.imul(mix ^ (mix >>> 13), 0x27d4eb2f);
+  return ((mix ^ (mix >>> 16)) >>> 0) / 2 ** 32;
+}
+
+/** How little the last offered is wanted beside the first: the higher, the more alike they all are. */
+const EVENNESS = 4;
+/**
+ * What one camper wants in one week, best first. The earlier an elective is offered the more campers
+ * want it, so the favorites run out, and each is somebody's first.
+ */
+function wantedBy(
+  camper: number,
+  week: number,
+  offered: readonly string[]
+): string[] {
+  const left = offered.map((name, at) => ({ name, pull: 1 / (at + EVENNESS) }));
+  const { fewest, most } = CHOICES_EACH;
+  // The draws of a week: how many choices, then each of them.
+  const draw = (at: number): number => chanceOf(camper, week * (most + 1) + at);
+  const many = fewest + Math.floor(draw(0) * (most - fewest + 1));
+  const wanted: string[] = [];
+  while (wanted.length < many && left.length > 0) {
+    const all = left.reduce((sum, { pull }) => sum + pull, 0);
+    let drawn = draw(wanted.length + 1) * all;
+    const at = left.findIndex(({ pull }) => (drawn -= pull) < 0);
+    wanted.push(...left.splice(at, 1).map(({ name }) => name));
   }
-  return [...wanted];
+  return wanted;
 }
 
 /** The file a tab opens. */

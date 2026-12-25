@@ -47,25 +47,25 @@ export const mediumCamp: CampTable = {
   locations: {
     "Main Pool": [4, "Waterfront"],
     "Splash Pool": [2, "Waterfront"],
-    "Upper Field": [4, "Outdoors"],
-    "Lower Field": [3, "Outdoors"],
-    "Tennis Courts": [3, "Outdoors"],
-    "Blacktop Court": [2, "Outdoors"],
-    Playground: [3, "Outdoors"],
-    "Nature Trail": [3, "Outdoors"],
-    "Archery Range": [3, "Outdoors"],
-    "Ropes Course": [2, "Outdoors"],
-    Gym: [4, "Main Building"],
-    "Art Room": [4, "Arts Wing"],
-    "Clay Studio": [2, "Arts Wing"],
-    "Dance Studio": [4, "Arts Wing"],
-    "Music Room": [4, "Arts Wing"],
-    Theater: [4, "Arts Wing"],
-    "Teaching Kitchen": [4, "Main Building"],
-    "Discovery Lab": [4, "Main Building"],
-    "Game Lounge": [6, "Main Building"],
-    Library: [2, "Main Building"],
-    "Dining Hall": [24, "Main Building"]
+    "Upper Field": [4],
+    "Lower Field": [3],
+    "Tennis Courts": [3],
+    "Blacktop Court": [2],
+    Playground: [3],
+    "Nature Trail": [3, "Woods"],
+    "Archery Range": [3, "Woods"],
+    "Ropes Course": [2, "Woods"],
+    Gym: [4],
+    "Art Room": [4],
+    "Clay Studio": [2],
+    "Dance Studio": [4],
+    "Music Room": [4],
+    Theater: [4],
+    "Teaching Kitchen": [4],
+    "Discovery Lab": [4],
+    "Game Lounge": [6],
+    Library: [2],
+    "Dining Hall": [24]
   },
   activities: {
     "Swim Lessons": {
@@ -156,7 +156,6 @@ export const mediumCamp: CampTable = {
       at: "Ropes Course",
       week: [1, 1],
       bunks: 2,
-      periods: 2,
       for: [SENIORS, TEENS],
       inRain: "Improv",
       led: ["Coach Summit"]
@@ -219,28 +218,27 @@ export const mediumCamp: CampTable = {
     on: ["Tuesday", "Thursday"],
     seats: {
       "High Ropes": 24,
-      Tennis: 28,
+      Cooking: 24,
       Archery: 24,
       Soccer: 28,
-      Basketball: 24,
-      Baseball: 24,
       "Arts & Crafts": 28,
+      Basketball: 24,
+      "Gym Games": 30,
       Ceramics: 14,
       Dance: 28,
-      Music: 24,
-      Drama: 20,
-      Cooking: 24,
+      Tennis: 28,
       Science: 28,
-      "Gym Games": 30
+      Baseball: 24,
+      Drama: 20,
+      Music: 24
     }
   },
   // The holiday's Friday.
   shortWeeks: { 2: "Thursday" },
   off: [
-    [1, "High Ropes"],
-    [3, "Tennis Courts"],
-    [4, "Ceramics"],
-    // On an overnight trip.
+    [3, "Nature Trail"],
+    [4, "Story Time"],
+    // Away all week, camping.
     [5, "Orcas"],
     [7, "Splash Pool"]
   ]

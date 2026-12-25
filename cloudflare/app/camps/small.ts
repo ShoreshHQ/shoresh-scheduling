@@ -23,20 +23,20 @@ export const smallCamp: CampTable = {
   ],
   locations: {
     Pool: [3, "Waterfront"],
-    "Sports Field": [3, "Outdoors"],
-    "Blacktop Court": [2, "Outdoors"],
-    Playground: [2, "Outdoors"],
-    "Nature Trail": [2, "Outdoors"],
-    "Archery Range": [1, "Outdoors"],
-    Gym: [2, "Main Building"],
-    "Art Room": [2, "Main Building"],
-    "Music Room": [1, "Main Building"],
-    Stage: [1, "Main Building"],
-    "Teaching Kitchen": [1, "Main Building"],
-    "Discovery Lab": [1, "Main Building"],
-    "Game Lounge": [4, "Main Building"],
-    Library: [1, "Main Building"],
-    "Multipurpose Room": [12, "Main Building"]
+    "Sports Field": [3],
+    "Blacktop Court": [2],
+    Playground: [2],
+    "Nature Trail": [2, "Woods"],
+    "Archery Range": [1, "Woods"],
+    Gym: [2],
+    "Art Room": [2],
+    "Music Room": [1],
+    Stage: [1],
+    "Teaching Kitchen": [1],
+    "Discovery Lab": [1],
+    "Game Lounge": [4],
+    Library: [1],
+    "Multipurpose Room": [12]
   },
   activities: {
     "Swim Lessons": {
@@ -141,7 +141,7 @@ export const smallCamp: CampTable = {
   off: [
     [3, "Archery Range"],
     [5, "Cooking"],
-    // On an overnight trip.
+    // Away all week, camping.
     [6, "Wolves"]
   ]
 };

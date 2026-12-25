@@ -44,6 +44,11 @@ export interface AppModules {
   ) => {
     readonly cells: { readonly filled: number; readonly total: number };
     readonly days: readonly object[];
+    /** What the week's checks list to look at, a line each; some are left out when they have none. */
+    readonly overlapping?: readonly object[];
+    readonly leading?: readonly object[];
+    readonly walks?: readonly object[];
+    readonly spread?: readonly object[];
   } | null;
 }
 
