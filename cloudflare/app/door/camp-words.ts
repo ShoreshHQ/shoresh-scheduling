@@ -5,7 +5,7 @@
  * saving it, and says a refusal in Salesforce's sentence.
  */
 import type { RowChange } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
+import { OPEN_SEASON, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { askerOf, type Ask } from "./learned-core.ts";
 import { labelsOf, TERMS } from "./words.ts";
@@ -85,7 +85,7 @@ export async function saveCampLabels(
   sent: unknown
 ): Promise<ReturnType<typeof labelsOf>> {
   const rows = Array.isArray(sent) ? (sent as Record<string, unknown>[]) : [];
-  const { campWords } = await camp.setup();
+  const campWords = await camp.campWords();
   const reply = await ask("campWordsSave", {
     words: campWords,
     sent: rows.map(({ term, singular, plural, seen }) => ({
@@ -99,14 +99,21 @@ export async function saveCampLabels(
     refusal(reply.failure);
   }
   const saves = reply.answer as Saves;
-  await camp.changeSetup((now) => {
-    if (!isSame(now.campWords, campWords)) {
-      // Changed since it was read for this save: nothing is saved over it.
-      throw thrown({ kind: "changedSince", problem: { says: "changedSince" } });
-    }
-    return { rows: asRows(saves) };
-  });
-  return labelsOf(await camp.setup());
+  // Camp-wide: the words are the camp's, so the season the screens open on carries the change.
+  await camp.changeSetup(
+    (now) => {
+      if (!isSame(now.campWords, campWords)) {
+        // Changed since it was read for this save: nothing is saved over it.
+        throw thrown({
+          kind: "changedSince",
+          problem: { says: "changedSince" }
+        });
+      }
+      return { rows: asRows(saves) };
+    },
+    { of: OPEN_SEASON }
+  );
+  return labelsOf({ campWords: await camp.campWords() });
 }
 
 /** The camp's words as a screen asks to save them: one at a time, in turn. */

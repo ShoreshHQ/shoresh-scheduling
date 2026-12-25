@@ -14,8 +14,8 @@ import type { Answer } from "./learned-book.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { SetupDone } from "./camp.ts";
 
-const NOT_LOOKED_AT = "That can't be marked as looked at.";
-const NOT_FOUND = "That was not found. It may have been deleted.";
+export const NOT_LOOKED_AT = "That can't be marked as looked at.";
+export const NOT_FOUND = "That was not found. It may have been deleted.";
 export const PREFIX = "guessed|";
 
 export type Kind = "Activity" | "Location" | "Group" | "LinkedChoice";

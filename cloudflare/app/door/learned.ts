@@ -1,5 +1,6 @@
 /** What Shoresh learned: the remembered answers, their history, and guesses said to be right. */
 import { list, record, typed } from "../../../screens/records/shape.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Door } from "./calls.ts";
 import type { Family } from "./door.ts";
@@ -28,6 +29,8 @@ import {
   inSetupOrder,
   isGuess,
   mayLookAt,
+  NOT_FOUND,
+  NOT_LOOKED_AT,
   PREFIX,
   questionOf,
   standingOf
@@ -75,13 +78,13 @@ export const learned = (
   };
 
   /**
-   * Whether one of a pair of similar names is the camp's, which the season open on the screen says
-   * (MEMO-4.4): the core's screen offers that pair two answers, not three.
+   * Whether one of a pair of similar names is the camp's, which the season the screen has open says
+   * (MEMO-4.4): the core's screen offers that pair two answers, not three. No season: neither.
    */
   const namesIn =
-    (seasonOpen: boolean) =>
+    (season: SeasonSetup | null) =>
     async (row: Answer): Promise<"neither" | "oneIsCamps"> => {
-      if (!seasonOpen || !row.question.startsWith("similar|")) {
+      if (season === null || !row.question.startsWith("similar|")) {
         return "neither";
       }
       const described = await answered(
@@ -91,7 +94,7 @@ export const learned = (
           question: row.question,
           answer: row.answer ?? "",
           terms: [],
-          setup: namesOf(fullSetup(await camp.setup(), camp))
+          setup: namesOf(fullSetup(season, camp))
         },
         record({
           group: typed,
@@ -134,18 +137,22 @@ export const learned = (
     if (!all.some(isGuess)) {
       return newestFirst(answers).slice(0, MOST);
     }
-    const setup = await camp.setup();
-    const guesses = await Promise.all(
-      standingOf(setup, all).map(async ({ row, record }) => ({
-        ...row,
-        question: await questionOf(
-          setup.season.id,
-          record,
-          aboutOf(row).field,
-          (value) => part(ask, value)
+    // The whole camp's, as Apex lists them: each season's records name its own guesses.
+    const guesses = (
+      await Promise.all(
+        (await camp.seasons()).flatMap((setup) =>
+          standingOf(setup, all).map(async ({ row, record }) => ({
+            ...row,
+            question: await questionOf(
+              setup.season.id,
+              record,
+              aboutOf(row).field,
+              (value) => part(ask, value)
+            )
+          }))
         )
-      }))
-    );
+      )
+    ).flat();
     return newestFirst([...answers, ...guesses]).slice(0, MOST);
   }
 
@@ -161,19 +168,32 @@ export const learned = (
           : []
       ),
     "LearnedController.changeLearned": ({ campId, answerId, answer }) =>
-      inTurn(() => change(deps, campId, answerId, answer, namesIn(false))),
+      inTurn(() => change(deps, campId, answerId, answer, namesIn(null))),
     "LearnedController.changeLearnedIn": ({ seasonId, answerId, answer }) =>
       inTurn(async () => {
-        const { season } = await camp.setup();
-        if (seasonId !== season.id) {
-          throw refusalFromServer(CANNOT);
+        // Any season of the camp, as Apex finds it by its Id; no other is one.
+        const cannot = refusalFromServer(CANNOT);
+        if (typeof seasonId !== "string") {
+          throw cannot;
         }
-        return change(deps, CAMP, answerId, answer, namesIn(true));
+        const season = await camp.setup(seasonId, cannot);
+        if (season.season.id !== seasonId) {
+          throw cannot;
+        }
+        return change(deps, CAMP, answerId, answer, namesIn(season));
       }),
     "SetupGuessesController.confirmGuess": ({ recordId, field }) =>
       inTurn(async () => {
-        mayLookAt(await camp.setup(), recordId, field);
-        const guess = `${String(recordId)}|${String(field)}`;
+        // The record's own season, wherever the screens are open.
+        if (typeof recordId !== "string") {
+          throw refusalFromServer(NOT_LOOKED_AT);
+        }
+        mayLookAt(
+          await camp.setup(recordId, refusalFromServer(NOT_FOUND)),
+          recordId,
+          field
+        );
+        const guess = `${recordId}|${String(field)}`;
         const row = book
           .answers()
           .find((one) => !one.inBin && one.guess === guess);

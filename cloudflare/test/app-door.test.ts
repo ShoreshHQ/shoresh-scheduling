@@ -19,7 +19,8 @@ import {
   fileOf,
   FILES,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
 import { generated, replyTo } from "./engine.ts";
@@ -107,21 +108,24 @@ describe("today's screens' door, over the camp in this tab", () => {
 
   it("names a group that was removed", async () => {
     const camp = open(tab());
-    await camp.changeSetup(({ eligibilities, whoRows }) => {
-      const its = (rows: readonly { id: string; group: string | null }[]) =>
-        rows.filter(({ group }) => group === "g00").map(({ id }) => id);
-      return {
-        rows: [
-          { do: "delete", kind: "groups", id: "g00" },
-          ...its(eligibilities).map(
-            (id) => ({ do: "delete", kind: "eligibilities", id }) as const
-          ),
-          ...its(whoRows).map(
-            (id) => ({ do: "delete", kind: "whoRows", id }) as const
-          )
-        ]
-      };
-    });
+    await camp.changeSetup(
+      ({ eligibilities, whoRows }) => {
+        const its = (rows: readonly { id: string; group: string | null }[]) =>
+          rows.filter(({ group }) => group === "g00").map(({ id }) => id);
+        return {
+          rows: [
+            { do: "delete", kind: "groups", id: "g00" },
+            ...its(eligibilities).map(
+              (id) => ({ do: "delete", kind: "eligibilities", id }) as const
+            ),
+            ...its(whoRows).map(
+              (id) => ({ do: "delete", kind: "whoRows", id }) as const
+            )
+          ]
+        };
+      },
+      { of: OPEN_SEASON }
+    );
     await assert.rejects(
       rename("Acorn Owls", "Acorns"),
       refused(/^"Acorn Owls" was deleted by someone else\.$/)
@@ -149,7 +153,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     // Full for the camp itself; a small row alone would still go in.
     const storage = tab((_, text) => full && text.includes('"seasons"'));
     const camp = open(storage);
-    const { groups } = await camp.setup();
+    const { groups } = await camp.setup(OPEN_SEASON);
     const [first] = groups;
     assert.ok(first);
     const named = (name: string) => () => ({
@@ -159,15 +163,19 @@ describe("today's screens' door, over the camp in this tab", () => {
       beside: [{ kind: "goneHolders", id: name, row: { id: name } } as const]
     });
     const nameNow = async (one: CampInTab): Promise<string | undefined> =>
-      (await one.setup()).groups.find(({ id }) => id === first.id)?.name;
+      (await one.setup(OPEN_SEASON)).groups.find(({ id }) => id === first.id)
+        ?.name;
 
     // The camp's rules refuse it: nothing beside it is kept either.
     await assert.rejects(
-      camp.changeSetup(named(" ")),
+      camp.changeSetup(named(" "), { of: OPEN_SEASON }),
       refused(/required is blank/)
     );
     full = true;
-    await assert.rejects(camp.changeSetup(named("Owls")), refused(/keep it/));
+    await assert.rejects(
+      camp.changeSetup(named("Owls"), { of: OPEN_SEASON }),
+      refused(/keep it/)
+    );
     full = false;
     assert.equal(await nameNow(camp), first.name);
     assert.deepEqual(camp.kept("goneHolders"), []);
@@ -176,10 +184,13 @@ describe("today's screens' door, over the camp in this tab", () => {
     const seen: (string | undefined)[] = [];
     await Promise.all(
       ["Owls", "Bats"].map((name) =>
-        camp.changeSetup((now) => {
-          seen.push(now.groups.find(({ id }) => id === first.id)?.name);
-          return named(name)();
-        })
+        camp.changeSetup(
+          (now) => {
+            seen.push(now.groups.find(({ id }) => id === first.id)?.name);
+            return named(name)();
+          },
+          { of: OPEN_SEASON }
+        )
       )
     );
     assert.deepEqual(seen, [first.name, "Owls"]);
@@ -330,7 +341,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       { Id: "rec1", Name: "Tidy-Up" },
       { Name: "Cabin Clean-Up" }
     );
-    const [b0, b1] = (await camp.setup()).timeBlocks;
+    const [b0, b1] = (await camp.setup(OPEN_SEASON)).timeBlocks;
     assert.ok(b0 && b1);
     const earlier = b1.endTime.replace(/\d$/, (last) =>
       last === "0" ? "1" : "0"
@@ -506,13 +517,16 @@ describe("today's screens' door, over the camp in this tab", () => {
   it("uses nothing it kept once any of it is damaged, and still opens", async (t) => {
     const { mock } = t.mock.method(console, "error", () => undefined);
     const storage = tab();
-    await open(storage).changeSetup(({ groups }) => ({
-      rows: groups.slice(0, 1).map((row) => ({
-        do: "change",
-        kind: "groups",
-        row: { ...row, name: "Owls" }
-      }))
-    }));
+    await open(storage).changeSetup(
+      ({ groups }) => ({
+        rows: groups.slice(0, 1).map((row) => ({
+          do: "change",
+          kind: "groups",
+          row: { ...row, name: "Owls" }
+        }))
+      }),
+      { of: OPEN_SEASON }
+    );
     const kept = storage.getItem(`app-kept ${MEDIUM}`) ?? "";
     assert.equal(
       open(tab(undefined, { "app-kept": kept })).isLost,
@@ -536,7 +550,11 @@ describe("today's screens' door, over the camp in this tab", () => {
       const held = tab(undefined, { "app-kept": damaged });
       const camp = open(held);
       assert.equal(camp.isLost, true, damaged);
-      assert.equal((await camp.setup()).groups[0]?.name, "Acorns", damaged);
+      assert.equal(
+        (await camp.setup(OPEN_SEASON)).groups[0]?.name,
+        "Acorns",
+        damaged
+      );
       assert.deepEqual(await hereIn(camp).schedules(), []);
       assert.equal(mock.callCount(), before + 1, damaged);
       // The person is told once.
@@ -853,63 +871,72 @@ describe("today's screens' door, over the camp in this tab", () => {
       await rename("Oak Owls", "Acorn Owls");
       assert.equal(await changes(), null);
 
-      const { activities, offTimes } = await camp.setup();
+      const { activities, offTimes } = await camp.setup(OPEN_SEASON);
       const [swim] = activities;
       const [off] = offTimes;
       assert.ok(swim && off);
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: { ...swim, length: 2 } },
-          {
-            do: "add",
-            kind: "offTimes",
-            row: { ...off, id: "ot5", activity: "a3" }
-          },
-          // What only another week has is no change to this one.
-          {
-            do: "add",
-            kind: "weeks",
-            row: {
-              id: "w9",
-              name: "Week 9",
-              startDate: "2026-08-03",
-              endDate: "2026-08-07",
-              sortOrder: 9
+      await camp.changeSetup(
+        () => ({
+          rows: [
+            { do: "change", kind: "activities", row: { ...swim, length: 2 } },
+            {
+              do: "add",
+              kind: "offTimes",
+              row: { ...off, id: "ot5", activity: "a3" }
+            },
+            // What only another week has is no change to this one.
+            {
+              do: "add",
+              kind: "weeks",
+              row: {
+                id: "w9",
+                name: "Week 9",
+                startDate: "2026-08-03",
+                endDate: "2026-08-07",
+                sortOrder: 9
+              }
+            },
+            {
+              do: "add",
+              kind: "weekExceptions",
+              row: {
+                id: "we9",
+                week: "w9",
+                activity: "a1",
+                location: null,
+                group: null,
+                fixedActivity: null,
+                recurringActivity: null
+              }
             }
-          },
-          {
-            do: "add",
-            kind: "weekExceptions",
-            row: {
-              id: "we9",
-              week: "w9",
-              activity: "a1",
-              location: null,
-              group: null,
-              fixedActivity: null,
-              recurringActivity: null
-            }
-          }
-        ]
-      }));
+          ]
+        }),
+        { of: OPEN_SEASON }
+      );
       assert.match(
         (await changes()) ?? "",
         /^Shoresh can't compare this Session .* made: Swim, Dance\.$/
       );
       // Back as it was: no difference.
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: swim },
-          { do: "delete", kind: "offTimes", id: "ot5" }
-        ]
-      }));
+      await camp.changeSetup(
+        () => ({
+          rows: [
+            { do: "change", kind: "activities", row: swim },
+            { do: "delete", kind: "offTimes", id: "ot5" }
+          ]
+        }),
+        { of: OPEN_SEASON }
+      );
       assert.equal(await changes(), null);
       // Changed, then built again: the build is of setup as it now is.
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-        ]
-      }));
+      await camp.changeSetup(
+        () => ({
+          rows: [
+            { do: "change", kind: "activities", row: { ...swim, length: 2 } }
+          ]
+        }),
+        { of: OPEN_SEASON }
+      );
       assert.match((await changes()) ?? "", /made: Swim\.$/);
       await save(camp, (await inputs()).revision);
       assert.equal(await changes(), null);
@@ -936,14 +963,17 @@ describe("today's screens' door, over the camp in this tab", () => {
         assert.equal(built.option, 1);
 
         // A week over one it has: setup's changes are still told from the build that was kept.
-        const { activities } = await camp.setup();
+        const { activities } = await camp.setup(OPEN_SEASON);
         const [swim] = activities;
         assert.ok(swim);
-        await camp.changeSetup(() => ({
-          rows: [
-            { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-          ]
-        }));
+        await camp.changeSetup(
+          () => ({
+            rows: [
+              { do: "change", kind: "activities", row: { ...swim, length: 2 } }
+            ]
+          }),
+          { of: OPEN_SEASON }
+        );
         const { revision: now } = await inputs();
         full = true;
         await assert.rejects(

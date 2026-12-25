@@ -72,10 +72,16 @@ export interface NewSeason extends SetupEdit {
 /** A season that takes no change until it is brought back (WEEK-1.10), kept under its own id. */
 const ARCHIVED = "archivedSeasons";
 
+/**
+ * Said where the season the screens open on is truly meant (a camp-wide read or change, or a call that
+ * names no season). Every call that takes a season must be given one, so forgetting it doesn't compile.
+ */
+export const OPEN_SEASON = undefined;
+
 /** What a change is about, and so which season's it is. */
 export interface About {
-  /** The season's own id, or any row's of it. None: the season the screens open on. */
-  readonly of?: unknown;
+  /** The season's own id, or any row's of it; `OPEN_SEASON` where the season the screens open on is truly meant. */
+  readonly of: unknown;
   /** What to say when that is nowhere any more. */
   readonly gone?: FromServer;
   /** What a refusal names. Unsaid, it is the row `of` is; blank, nothing. */
@@ -94,10 +100,10 @@ export interface CampInTab {
   /** What the camp's file calls it: its season's name there. None for a camp not begun. */
   readonly nameInFile: () => Promise<string | null>;
   /**
-   * The setup of the season `of` is: its own id, or any row's of it. With no `of`, the season the
+   * The setup of the season `of` is: its own id, or any row's of it. With `OPEN_SEASON`, the season the
    * screens open on. One that is nowhere (deleted since, say) is refused, as `gone` says it.
    */
-  readonly setup: (of?: unknown, gone?: FromServer) => Promise<SeasonSetup>;
+  readonly setup: (of: unknown, gone?: FromServer) => Promise<SeasonSetup>;
   /** Whether nothing in this season may change until it is brought back (WEEK-1.10). */
   readonly isArchived: (season: string) => boolean;
   /** Archives a season, or brings it back. */
@@ -110,7 +116,7 @@ export interface CampInTab {
    */
   readonly changeSetup: (
     plan: (now: SeasonSetup) => SetupEdit,
-    about?: About
+    about: About
   ) => Promise<SetupSaved["weeksFollowed"]>;
   /** Makes a season in its turn, from the seasons there are then; refused as any change is. */
   readonly addSeason: (
@@ -150,7 +156,7 @@ export interface CampInTab {
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
   /** Every row of the season `of` is that isn't as the file has it. */
-  readonly changes: (of?: unknown) => Promise<readonly ChangedRow[]>;
+  readonly changes: (of: unknown) => Promise<readonly ChangedRow[]>;
 }
 
 const LONGEST_WAIT = 15_000;
@@ -422,7 +428,7 @@ export function campInThisTab(
     );
   const setupOf = (
     camp: KeptCamp,
-    of?: unknown,
+    of: unknown,
     gone = notFound()
   ): SeasonSetup => {
     const seasons = seasonsOf(camp);
@@ -562,7 +568,7 @@ export function campInThisTab(
         // The camp too, so that `keep` can tell whose schedule a row is without waiting for the file.
         kept.keep(camp, [{ kind: ARCHIVED, id, row: isNow ? { id } : null }]);
       }),
-    changeSetup: (plan, about = {}) =>
+    changeSetup: (plan, about) =>
       inTurn(async () => {
         const camp = await campNow();
         const now = setupOf(camp, about.of, about.gone);
