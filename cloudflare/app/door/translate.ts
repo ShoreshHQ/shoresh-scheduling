@@ -130,6 +130,11 @@ const activityRows = (camp: CampWeek): Row[] =>
     )
   );
 
+interface OffTime {
+  readonly id: string;
+  readonly day: string | null;
+  readonly timeBlock: string | null;
+}
 /**
  * Today's screens and engine know a time block on a day only, so a whole day off is that day's every
  * time block, and a time block off is that block on every day.
@@ -137,7 +142,7 @@ const activityRows = (camp: CampWeek): Row[] =>
 const offTimeRows = (camp: CampWeek, activity: string): Row[] =>
   camp.offTimes
     .filter((off) => off.activity === activity)
-    .flatMap((off) =>
+    .flatMap((off: OffTime) =>
       (off.day === null ? WEEKDAYS : [off.day]).flatMap((day) =>
         (off.timeBlock === null
           ? camp.timeBlocks.map(({ id }) => id)

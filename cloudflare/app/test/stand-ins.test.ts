@@ -253,6 +253,56 @@ describe("the lightning-* stand-ins", () => {
       assert.equal(await ask(page, "buttons", "value"), "a");
     }));
 
+  it("a list of choices says it must be filled, and what is wrong", () =>
+    chrome.walked(SIZE, async (page) => {
+      const choice = part(page, "choice").getByRole("combobox");
+      const says = async (): Promise<(string | null)[]> => [
+        await choice.getAttribute("aria-required"),
+        await choice.getAttribute("aria-invalid")
+      ];
+      assert.deepEqual(await says(), ["true", null]);
+      await choice.focus();
+      await part(page, "before").focus();
+      await part(page, "choice").getByText("Complete this field.").waitFor();
+      assert.deepEqual(await says(), ["true", "true"]);
+    }));
+
+  it("rings where the keys are in an open list or menu, and dots the one chosen", () =>
+    chrome.walked(SIZE, async (page) => {
+      /** Our forest, 6 to 1 on the list: a ring, so not told by colour alone. */
+      const RING = "solid 2px rgb(31, 102, 81)";
+      const line = (el: Element): string => {
+        const { outlineStyle, outlineWidth, outlineColor } =
+          getComputedStyle(el);
+        return `${outlineStyle} ${outlineWidth} ${outlineColor}`;
+      };
+      await part(page, "before").focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      assert.equal(
+        await page.getByRole("menuitem", { name: "Last week" }).evaluate(line),
+        RING
+      );
+      await page.keyboard.press("Escape");
+
+      await part(page, "choice").getByRole("combobox").focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowDown");
+      const option = (name: string) => page.getByRole("option", { name });
+      const dot = (el: Element): string =>
+        getComputedStyle(el, "::after").backgroundColor;
+      assert.equal(await option("A version").evaluate(line), RING);
+      assert.notEqual(await option("Last week").evaluate(line), RING);
+      assert.equal(await option("Last week").evaluate(dot), "rgb(31, 102, 81)");
+      assert.notEqual(
+        await option("A version").evaluate(dot),
+        "rgb(31, 102, 81)"
+      );
+      await picture(page, "15-open-list");
+    }));
+
   it("many lines of text are told at every key, and a blank is refused when left", () =>
     chrome.walked(SIZE, async (page) => {
       const notes = page.getByRole("textbox", { name: "Notes" });

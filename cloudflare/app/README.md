@@ -22,8 +22,21 @@ What Salesforce would supply, and who does here:
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
   whichever file never came.
-- **The terms:** left out of Settings while any of them still has a `[BLANK]` (`page/terms.ts`).
+- **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
+  leaves out the terms and "What Shoresh has learned", because today's are about the app in Salesforce. A
+  step of Getting started, and what is learned, come by themselves once every call they need is answered.
+  The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
 
-`build.ts` also swaps three lines of Salesforce's engine, so that it writes styles the way the page's
-policy allows, and stops when a new engine no longer has them. `licences.txt`, made by the build, holds
-the licence of everything of others' that the page hands out.
+`build.ts` puts those in, and also swaps three lines of Salesforce's engine, so that it writes styles the
+way the page's policy allows, and one of `c/errors`, so that no support code is offered that nobody could
+look up. It stops when any of them no longer reads as it did.
+
+`licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
+files, and stops the build at a notice or a library it has no licence for.
+
+## Before this goes online for people to use
+
+- **Trusted Types:** the page doesn't ask the browser for them yet (`require-trusted-types-for 'script'`).
+  Salesforce's engine and `page/menu-row.ts` write HTML from fixed text, which would need a policy of its own.
+- **A website of its own:** every page on one address can read what the others keep in the browser. This
+  one keeps a made-up camp in the tab, so it may share an address now; one with a real camp may not.

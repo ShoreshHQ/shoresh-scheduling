@@ -5,6 +5,7 @@
     "app/page",
     "app/door",
     "app/core",
+    "app/words",
     "app/test/stand-ins-page.ts",
     "app/types.d.ts"
   ]

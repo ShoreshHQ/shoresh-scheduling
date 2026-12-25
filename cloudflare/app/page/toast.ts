@@ -1,3 +1,5 @@
+import { focusedNow, nowhere } from "c/errors";
+
 /**
  * A screen's passing word (`ShowToastEvent`), shown as Salesforce shows it: at the top, read out,
  * with its own Close, gone by itself after a while unless it is a problem or is asked to stay.
@@ -16,6 +18,18 @@ export function showToasts(page: Document): void {
   // Read out when the reader is free; a problem (role="alert" below) breaks in.
   all.setAttribute("aria-live", "polite");
   page.body.append(all);
+  // Where the cursor was before it came to a message: Close puts it back there.
+  let from: HTMLElement | null = null;
+  page.addEventListener(
+    "focusin",
+    () => {
+      const now = focusedNow();
+      if (now !== null && !nowhere(now) && !all.contains(now)) {
+        from = now;
+      }
+    },
+    true
+  );
   page.addEventListener("lightning__showtoast", (event) => {
     const { title, message, variant, mode } = (event as CustomEvent<Said>)
       .detail;
@@ -34,7 +48,11 @@ export function showToasts(page: Document): void {
     close.className = "slds-button";
     close.textContent = "Close";
     close.addEventListener("click", () => {
+      const here = one.contains(page.activeElement);
       one.remove();
+      if (here && from?.isConnected === true) {
+        from.focus();
+      }
     });
     one.append(words, close);
     all.append(one);

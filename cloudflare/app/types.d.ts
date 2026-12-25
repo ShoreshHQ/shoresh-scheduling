@@ -23,3 +23,22 @@ declare module "c/schema" {
   export const PARENT: Readonly<Record<string, Names>>;
   export const OBJECT: Names;
 }
+/** Today's own words, where words/ puts this page's in their place (build.ts). */
+declare module "todays/aboutText" {
+  export const LEGAL: Readonly<Record<string, unknown>>;
+}
+declare module "todays/guideSteps" {
+  export interface Step {
+    readonly key: string;
+    readonly title: string;
+  }
+  export function guideSteps(terms: unknown): Step[];
+  export const SAMPLE_CAMP_FILE: string;
+  export const SAMPLE_CHOICES_FILE: string;
+  export const SAMPLE_ELECTIVES_FILE: string;
+}
+declare module "c/errors" {
+  /** What the cursor is on, looking inside components. */
+  export function focusedNow(): HTMLElement | null;
+  export function nowhere(el: Element | null): boolean;
+}

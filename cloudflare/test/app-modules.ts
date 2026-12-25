@@ -16,6 +16,8 @@ export type Step = readonly [part: number, now: unknown];
 export interface AppModules {
   /** Everything today's engine says as it builds this, a step at a time. */
   readonly stepsOf: (input: object) => Step[];
+  /** Getting started's steps, by key, on a page that answers only these calls. */
+  readonly stepsShown: (answered: readonly string[]) => string[];
   /** Generate's whole input for this camp's week, read through the door as the screen reads it. */
   readonly inputOf: (
     camp: CampWeek,
@@ -24,6 +26,7 @@ export interface AppModules {
 }
 
 const ENTRY = `
+import { guideSteps } from "${APP}/words/guide.ts";
 import { answerWith, apexCall } from "${APP}/door/calls.ts";
 import { campInThisTab } from "${APP}/door/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
@@ -37,6 +40,10 @@ export function stepsOf(input) {
     said.push([part, JSON.parse(JSON.stringify(watch.now ?? null))]);
   }
   return said;
+}
+export function stepsShown(answered) {
+  answerWith(Object.fromEntries(answered.map((call) => [call, () => Promise.resolve(null)])));
+  return guideSteps(buildTerms([])).map((step) => step.key);
 }
 export async function inputOf(camp, option) {
   const kept = new Map();
@@ -65,6 +72,9 @@ export async function appModules(): Promise<AppModules> {
             const module = asked.slice("c/".length);
             return { path: path.join(LWC, module, `${module}.js`) };
           });
+          at.onResolve({ filter: /^todays\/guideSteps$/ }, () => ({
+            path: path.join(LWC, "guide/guideSteps.js")
+          }));
           at.onResolve({ filter: /^@salesforce\// }, (asked) => ({
             path: asked.path,
             namespace: "salesforce"

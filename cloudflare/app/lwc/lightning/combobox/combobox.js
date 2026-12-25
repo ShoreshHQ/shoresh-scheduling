@@ -58,6 +58,12 @@ export default class Combobox extends LightningElement {
   get expanded() {
     return this.open ? "true" : "false";
   }
+  get asked() {
+    return this.required ? "true" : null;
+  }
+  get invalid() {
+    return this.message ? "true" : null;
+  }
   get off() {
     return this.disabled || this.readOnly;
   }

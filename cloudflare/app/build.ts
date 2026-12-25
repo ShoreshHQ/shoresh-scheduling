@@ -18,12 +18,12 @@ import {
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
 import { LIVE_CORE, pageScript } from "../build/page.ts";
+import { asText, partsOf } from "./licences.ts";
 import { HEADERS, POLICY } from "../src/policy.ts";
 
 const HERE = import.meta.dirname;
@@ -107,7 +107,8 @@ const NOT_MADE = path.join(HERE, "lwc/not-made");
 /** The app's own files that it asks Salesforce for by name, and where each is here. */
 const RESOURCES: Readonly<Record<string, string>> = {
   Fonts: "fonts",
-  License: "app-licence.txt",
+  // The app's own licence, and everyone else's after it (licences.ts).
+  License: "licences.txt",
   Print: "print.css",
   SampleCamp: "sample-camp",
   SheetJS: "sheetjs.js",
@@ -158,11 +159,45 @@ export default class extends LightningElement {
   }
 };
 
+const TODAYS_WORDS: Readonly<Record<string, string>> = {
+  "todays/aboutText": path.join(LWC, "about/aboutText.js"),
+  "todays/guideSteps": path.join(LWC, "guide/guideSteps.js")
+};
+/** Settings says only what is so on this page: which words, whose, and this page's in their place. */
+const WORDS_HERE: readonly (readonly [string, string, string])[] = [
+  ["./aboutText", path.join(LWC, "about/about.js"), "about.ts"],
+  ["./guideSteps", path.join(LWC, "guide/guide.js"), "guide.ts"]
+];
+/** Nobody here can look a support code up, so none is offered; the console still has it (c/errors). */
+const SUPPORT_CODE = "const forSupport = (code) => ` For support: ${code}.`;";
+const noSupportCode: Plugin = {
+  name: "no support code",
+  transform(code, id) {
+    if (id.split("?")[0] !== path.join(LWC, "errors/errors.js")) {
+      return null;
+    }
+    if (!code.includes(SUPPORT_CODE)) {
+      this.error("c/errors no longer offers a support code as it did.");
+    }
+    return code.replace(SUPPORT_CODE, 'const forSupport = () => "";');
+  }
+};
+
 const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
       return path.join(HERE, "door/calls.ts");
+    }
+    // Today's own words, for the ones here that begin from them.
+    if (id.startsWith("todays/")) {
+      return TODAYS_WORDS[id] ?? null;
+    }
+    const instead = WORDS_HERE.find(
+      ([asked, by]) => id === asked && from?.split("?")[0] === by
+    )?.[2];
+    if (instead !== undefined) {
+      return path.join(HERE, "words", instead);
     }
     // The one place the week's builder is chosen: the Rust core, in place of c/engine.
     if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
@@ -191,6 +226,8 @@ interface Script {
   readonly code: string;
   /** Every file it was made from. */
   readonly from: readonly string[];
+  /** The same script with every comment in it. */
+  readonly whole: string;
 }
 
 /** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
@@ -204,6 +241,7 @@ export async function script(
       typescript,
       salesforce,
       stylesByScript,
+      noSupportCode,
       lwc({
         rootDir: REPO,
         exclude: ["**/*.ts", "**/not-made/*"],
@@ -233,97 +271,20 @@ export async function script(
   const first = readFileSync(imitation, "utf8")
     .replace(/process\.env\.NODE_ENV/g, '"production"')
     .replace(/^export .*$/gm, "");
-  const { code } = await transform(`(()=>{${first}})();\n${output[0].code}`, {
+  const whole = `(()=>{${first}})();\n${output[0].code}`;
+  const { code } = await transform(whole, {
     minify: true,
     legalComments: "none",
     target: "es2024"
   });
   return {
     code: `/*! Others' work in this file, and its licences: licences.txt */\n${code}`,
-    from: [...from, imitation]
+    from: [...from, imitation],
+    whole
   };
 }
 
 const text = (file: string): string => readFileSync(file, "utf8");
-
-/** Whose work a file is: the folder of its package, or null for one of ours. */
-function packageOf(file: string): string | null {
-  const [, folder] =
-    /^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file) ?? [];
-  return folder ?? null;
-}
-
-/** The licence a package came with, in full. One without stops the build. */
-function licenceIn(folder: string): string {
-  const files = readdirSync(folder);
-  const name =
-    files.find((file) => file === "LICENSE-MIT") ??
-    files.find((file) => /^licen[cs]e/i.test(file));
-  if (name === undefined) {
-    throw new Error(`${folder} has no licence file`);
-  }
-  return text(path.join(folder, name)).trim();
-}
-
-/** The crates in the core: those locked, and fetched to build it (the rest are never compiled). */
-function crates(): string[] {
-  const registry = path.join(
-    process.env["CARGO_HOME"] ?? path.join(homedir(), ".cargo"),
-    "registry/src"
-  );
-  const fetched = readdirSync(registry).map((one) => path.join(registry, one));
-  const locked = [
-    ...text(path.join(REPO, "core/Cargo.lock")).matchAll(
-      /name = "(.+)"\nversion = "(.+)"\nsource/g
-    )
-  ];
-  return locked.flatMap(([, name = "", version = ""]) =>
-    fetched
-      .map((folder) => path.join(folder, `${name}-${version}`))
-      .filter((folder) => existsSync(folder))
-      .slice(0, 1)
-  );
-}
-
-/** Everyone else's work the page hands out, each with its licence in full. */
-function licences(from: readonly string[]): string {
-  const packages = [
-    ...new Set(from.map((file) => packageOf(file.replace(/^\0/, ""))))
-  ].filter((folder) => folder !== null);
-  const core = crates();
-  const rust = core.find((folder) => folder.includes("/serde_json-"));
-  if (packages.length < 2 || rust === undefined) {
-    throw new Error(
-      "What the page is made of can't be told, nor its licences."
-    );
-  }
-  return [
-    ...packages.map((folder) => {
-      const { name, version } = JSON.parse(
-        text(path.join(folder, "package.json"))
-      ) as { name: string; version: string };
-      return [`${name} ${version}, in app.js`, licenceIn(folder)];
-    }),
-    ...core.map((folder) => [
-      `${path.basename(folder)}, in engine.wasm`,
-      licenceIn(folder)
-    ]),
-    [
-      "The Rust standard library, in engine.wasm",
-      `Copyright (c) The Rust Project Contributors\n\n${licenceIn(rust)}`
-    ],
-    ...["Inter", "JetBrainsMono"].map((font) => [
-      `${font}, in fonts/`,
-      text(path.join(inForce("Fonts"), `OFL-${font}.txt`)).trim()
-    ]),
-    [
-      "SheetJS Community Edition, sheetjs.js",
-      `(C) 2013-present SheetJS -- http://sheetjs.com\n\n${text(inForce("License")).trimEnd()}`
-    ]
-  ]
-    .map(([whose, licence]) => `${whose ?? ""}\n\n${licence ?? ""}\n`)
-    .join(`\n${"-".repeat(72)}\n\n`);
-}
 
 /** The files a browser is given squeezed, where that makes them smaller (fonts already are). */
 const SHRINKS = /\.(?:html|js|css|json|txt|wasm|csv|xlsx)$/;
@@ -347,9 +308,22 @@ export async function buildApp(): Promise<void> {
   const put = (name: string, content: string | Uint8Array): void => {
     writeFileSync(path.join(BUILT, name), content);
   };
-  const { code, from } = await script(path.join(HERE, "page/start.ts"));
+  const core = readFileSync(LIVE_CORE);
+  const made = await script(path.join(HERE, "page/start.ts"));
+  const parts = partsOf({
+    files: made.from,
+    script: made.whole,
+    core,
+    resource: inForce
+  });
+  put("licences.txt", asText(parts));
+  // Settings' list is of the same parts (words/about.ts).
+  const [before, after, ...others] = made.code.split("PARTS_OF_THIS_PAGE");
+  if (before === undefined || after === undefined || others.length > 0) {
+    throw new Error("Settings' list of parts isn't there, once, to fill in.");
+  }
+  const code = `${before}${JSON.stringify(parts.map(({ name, under }) => `${name} (${under})`))}${after}`;
   put("app.js", code);
-  put("licences.txt", licences(from));
   const { outputFiles } = await build({
     entryPoints: [path.join(HERE, "page/opening.ts")],
     bundle: true,
@@ -362,7 +336,6 @@ export async function buildApp(): Promise<void> {
   put("app.css", text(path.join(HERE, "page/page.css")));
   put("index.html", text(path.join(HERE, "page/index.html")));
   put("camp.json", text(CAMP));
-  const core = readFileSync(LIVE_CORE);
   if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
     throw new Error(
       "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
@@ -371,6 +344,9 @@ export async function buildApp(): Promise<void> {
   put("engine.wasm", core);
   put("core-worker.js", await pageScript('import "./core-worker.ts";'));
   for (const [name, as] of Object.entries(RESOURCES)) {
+    if (name === "License") {
+      continue;
+    }
     cpSync(inForce(name), path.join(BUILT, as), { recursive: true });
   }
   squeeze(BUILT);

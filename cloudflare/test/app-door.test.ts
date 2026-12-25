@@ -7,6 +7,7 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
+import { appModules } from "./app-modules.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 const LWC = path.join(REPO, "force-app/main/default/lwc");
@@ -42,6 +43,7 @@ const { campInThisTab } = await import("../app/door/camp.ts");
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { FILES } = await import("../app/door/table.ts");
+const { stepsShown } = await appModules();
 
 type Call = (sent?: object) => Promise<unknown>;
 const ask = (name: string, sent?: object): Promise<unknown> =>
@@ -165,5 +167,38 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.deepEqual(body, { message: "Disconnected or Canceled" });
       return true;
     });
+  });
+
+  it("gets started with a step only once every call it needs is answered", () => {
+    const all = Object.values(FILES).flat() as string[];
+    const without = (...calls: string[]) =>
+      stepsShown(all.filter((call) => !calls.includes(call)));
+    // Giving people access is a Salesforce admin's: never here.
+    assert.deepEqual(without(), [
+      "sample",
+      "season",
+      "week",
+      "electives",
+      "publish"
+    ]);
+    assert.deepEqual(stepsShown([]), []);
+    assert.deepEqual(without("GeneratedScheduleController.publish"), [
+      "sample",
+      "season",
+      "week",
+      "electives"
+    ]);
+    assert.deepEqual(without("ImportController.saveSetup"), [
+      "week",
+      "electives",
+      "publish"
+    ]);
+    assert.deepEqual(
+      without(
+        "ElectiveSeatsController.finalizeRun",
+        "GeneratedScheduleController.saveWeek"
+      ),
+      ["sample", "season", "publish"]
+    );
   });
 });

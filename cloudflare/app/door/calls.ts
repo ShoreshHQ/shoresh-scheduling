@@ -10,6 +10,8 @@ let door: Door = {};
 export function answerWith(answers: Door): void {
   door = answers;
 }
+/** Whether this page answers it yet. */
+export const isAnswered = (name: string): boolean => Object.hasOwn(door, name);
 
 type Told = (answer: {
   readonly data: unknown;
@@ -20,7 +22,7 @@ export function apexCall(name: string): unknown {
   const call = async (sent: Sent = {}): Promise<unknown> => {
     // Copied both ways, as going over the network does: neither side holds the other's objects.
     const given: unknown = JSON.parse(JSON.stringify(sent));
-    const answer = Object.hasOwn(door, name) ? door[name] : undefined;
+    const answer = isAnswered(name) ? door[name] : undefined;
     if (answer === undefined) {
       console.error(`Not answered here yet: ${name}`);
       throw refusalFromServer("That isn't here yet.", name);

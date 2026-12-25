@@ -46,6 +46,14 @@
     disabled={off}
     onchange={hear}
   ></lightning-radio-group>
+  <lightning-combobox
+    data-id="choice"
+    label="Version"
+    options={options}
+    value={choice}
+    required
+    onchange={hear}
+  ></lightning-combobox>
   <lightning-textarea
     data-id="notes"
     label="Notes"

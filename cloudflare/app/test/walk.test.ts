@@ -356,7 +356,22 @@ describe("the app, walked", () => {
       await problem.waitFor();
       await page.getByText("Renamed.").waitFor({ state: "detached" });
       await problem.getByRole("button", { name: "Close" }).click();
-      assert.equal(await problem.count(), 0);
+      // Closed, by pointer or by key, the cursor is back where it was.
+      const place = menu(page, "groups");
+      for (const close of [
+        () => problem.getByRole("button", { name: "Close" }).click(),
+        () => problem.getByRole("button", { name: "Close" }).press("Enter")
+      ]) {
+        await say({
+          title: "Not renamed",
+          message: "Try again.",
+          variant: "error"
+        });
+        await place.focus();
+        await close();
+        assert.equal(await problem.count(), 0);
+        assert.match(await focused(page), /^A Bunks/);
+      }
     }));
 
   it("shows the screen first on a phone, its menu closed to one row", () =>
@@ -413,21 +428,19 @@ describe("the app, walked", () => {
       }
     ));
 
-  it("keeps the terms out of Settings until their last blank is filled", async () => {
-    const whole = readFileSync(path.join(BUILT, "app.js"), "utf8");
+  it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
+    const file = (name: string): string =>
+      readFileSync(path.join(BUILT, name), "utf8");
+    const [whole, html] = [file("app.js"), file("index.html")];
     const BLANKS = [
       "[WEBSITE]",
       "[EFFECTIVE DATE]",
       "[GOVERNING LAW]",
       "[SECURITY CONTACT]"
     ];
-    /** Settings, with only these left blank. */
-    const settings = (left: readonly string[], shown: boolean) => {
-      const app = BLANKS.filter((one) => !left.includes(one)).reduce(
-        (now, one) => now.replaceAll(one, "filled"),
-        whole
-      );
-      return chrome.walked(
+    /** Settings, with only these left blank, on a page that says the terms are its own, or doesn't. */
+    const settings = (left: readonly string[], own: boolean, shown: boolean) =>
+      chrome.walked(
         DESK,
         async (page) => {
           await opened(page);
@@ -436,36 +449,156 @@ describe("the app, walked", () => {
           const ways = page.getByRole("button", {
             name: /Terms of Use|AI Use Policy/
           });
-          assert.equal(await ways.count(), shown ? 2 : 0, left.join());
           const about = page.locator("c-about");
-          assert.equal(
-            (await about.innerText()).includes("The short version"),
-            shown,
-            left.join()
-          );
-          assert.doesNotMatch(await about.innerText(), /\[[A-Z]/);
+          const says = await about.innerText();
+          assert.equal(await ways.count(), shown ? 2 : 0, left.join());
+          assert.equal(says.includes("The short version"), shown, left.join());
+          assert.doesNotMatch(says, /\[[A-Z]/);
           if (shown) {
             await ways.first().click();
             await about.getByText("Effective filled.").waitFor();
           }
-          await about.locator('[data-id="legal"]').scrollIntoViewIfNeeded();
-          await picture(page, `11-legal-${shown ? "filled" : "blank"}`);
         },
         {
           allowed: NOT_LEARNED,
-          start: (page) =>
-            page.route("**/app.js", (route) =>
-              route.fulfill({ contentType: "text/javascript", body: app })
-            )
+          start: async (page) => {
+            await page.route("**/app.js", (route) =>
+              route.fulfill({
+                contentType: "text/javascript",
+                body: BLANKS.filter((one) => !left.includes(one)).reduce(
+                  (now, one) => now.replaceAll(one, "filled"),
+                  whole
+                )
+              })
+            );
+            await page.route("http://127.0.0.1:*/", (route) =>
+              route.fulfill({
+                contentType: "text/html",
+                body: own
+                  ? html.replace(/data-terms="[^"]*"/, 'data-terms="shown"')
+                  : html
+              })
+            );
+          }
         }
       );
-    };
-    await settings([], true);
+    await settings([], true, true);
+    await settings([], false, false);
     for (const one of BLANKS) {
-      await settings([one], false);
+      await settings([one], true, false);
     }
-    await settings(BLANKS, false);
   });
+
+  it("says in Settings only what is so on this page", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "learned").click();
+        const all = page.locator('[data-screen="learned"]:visible').last();
+        await page.getByRole("button", { name: "Getting started" }).click();
+        await picture(page, "11-settings");
+        const says = await all.innerText();
+        for (const untrue of [
+          /Salesforce/,
+          /AppExchange/,
+          /\badmin/i,
+          /connect/i,
+          /\bAI\b|artificial/,
+          /export/i,
+          /uninstall/i,
+          /has learned/,
+          /isn't here yet/
+        ]) {
+          assert.doesNotMatch(says, untrue);
+        }
+        // The one step that works here: the walk by mouse is its clicks.
+        assert.deepEqual(
+          await page.locator("c-guide [data-click]").allInnerTexts(),
+          ["Generated Schedule", "Generate a schedule"]
+        );
+        assert.equal(
+          await page.locator("c-about .notes-rule").isVisible(),
+          false
+        );
+        // Its parts are the ones whose licences the page gives, all of them.
+        const parts = await page
+          .locator('c-about [data-id="parts"] li')
+          .allInnerTexts();
+        const licences = await page.evaluate(async () =>
+          (await fetch("licences.txt")).text()
+        );
+        assert.deepEqual(
+          parts.map((part) => part.replace(/ \([^(]*\)$/, "")),
+          `\n${licences}`
+            .split(`\n${"-".repeat(72)}\n`)
+            .map((one) => /^\s*(.*), in /.exec(one)?.[1])
+        );
+        assert.equal(
+          await page.locator('[data-id="licence-text"]').getAttribute("href"),
+          "licences.txt"
+        );
+      },
+      { allowed: NOT_LEARNED }
+    ));
+
+  it("offers no support code when something fails that it can't explain", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        const refusal = page.locator(".scheduler-refusal:visible").first();
+        await refusal.waitFor();
+        await picture(page, "16-not-explained");
+        assert.doesNotMatch(
+          await refusal.innerText(),
+          /support|\w{3}-\w{3}\./i
+        );
+      },
+      {
+        start: async (page) => {
+          await page.route("**/engine.wasm", (route) =>
+            route.fulfill({ contentType: "application/wasm", body: "broken" })
+          );
+          await page.addInitScript(() => {
+            // Its code and what went wrong are said there: new each time.
+            console.error = () => undefined;
+          });
+        }
+      }
+    ));
+
+  it("shows where the cursor is in high contrast, which takes shadows away", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await opened(page);
+      await menu(page, "groups").click();
+      await page.locator(FIRST_GROUP).first().waitFor();
+      await page.waitForTimeout(900);
+      const seen = new Set<string>();
+      for (let n = 0; n < 40; n++) {
+        await page.keyboard.press("Tab");
+        const [what, line] = await page.evaluate(() => {
+          let at = document.activeElement;
+          while (at?.shadowRoot?.activeElement) {
+            at = at.shadowRoot.activeElement;
+          }
+          if (at === null || at === document.body) {
+            return ["", ""];
+          }
+          const { outlineStyle, outlineWidth } = getComputedStyle(at);
+          return [at.tagName, `${outlineStyle} ${outlineWidth}`];
+        });
+        if (what !== "") {
+          seen.add(what);
+          assert.equal(line, "solid 2px", what);
+        }
+      }
+      assert.ok(seen.has("INPUT") && seen.has("BUTTON"));
+      await picture(page, "14-high-contrast");
+    }));
 
   it("is sent squeezed, with every licence", () =>
     chrome.walked(DESK, async (page) => {
@@ -478,6 +611,11 @@ describe("the app, walked", () => {
         assert.match(headers["content-encoding"] ?? "", /^(br|gzip)$/, file);
         assert.match(headers["cache-control"] ?? "", /no-transform/, file);
       }
+      const sample = await page.evaluate(async () => {
+        const reply = await fetch("sample-camp/sample-camp.xlsx");
+        return `${String(reply.status)} ${reply.headers.get("content-type") ?? ""}`;
+      });
+      assert.match(sample, /^200 .*spreadsheetml/);
       const licences = await page.evaluate(async () => {
         const link = document.querySelector<HTMLLinkElement>("[rel=license]");
         return (await fetch(link?.href ?? "")).text();
@@ -486,7 +624,11 @@ describe("the app, walked", () => {
         "@lwc/engine-dom",
         "@lwc/synthetic-shadow",
         "serde_json",
-        "Inter,"
+        "Inter,",
+        "Copyright (c) 2016 The Polymer Project Authors",
+        "Copyright (c) 2014 The Polymer Authors",
+        "hashbrown 0",
+        "dlmalloc 0"
       ]) {
         assert.ok(licences.includes(whose), whose);
       }

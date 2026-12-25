@@ -118,8 +118,8 @@ abbr[title] {
 
 .slds-button:focus-visible,
 .slds-input_faux:focus-visible {
-  outline: none;
-  box-shadow: var(--scheduler-focus-ring);
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: 2px;
 }
 
 .slds-button:disabled {
@@ -214,9 +214,9 @@ abbr[title] {
 
 .slds-textarea:focus,
 .slds-input:focus {
-  outline: none;
   border-color: var(--scheduler-color-highlight);
-  box-shadow: 0 0 0 1px var(--scheduler-color-highlight);
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -1px;
 }
 
 .slds-textarea:disabled,
@@ -348,6 +348,12 @@ fieldset .slds-radio {
   background: var(--scheduler-surface-grid);
 }
 
+/* c/tokens' menu row: the ring where the keys are. */
+.slds-dropdown__item:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -2px;
+}
+
 .slds-dropdown__item[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
@@ -465,10 +471,8 @@ input[type="radio"] {
   }
 
   .menu-row:focus-visible {
-    outline: none;
-    box-shadow:
-      0 0 0 2px #f6f8f5,
-      0 0 0 4px #1f6651;
+    outline: 2px solid #1f6651;
+    outline-offset: 2px;
   }
 
   body:has(c-menu) .menu-row[aria-expanded="false"] ~ c-app .menu-col {
@@ -501,11 +505,36 @@ input[type="radio"] {
   }
 }
 
-/* Terms with a blank still in them aren't shown, nor a way in to them (terms.ts). */
-.terms-unfinished
+/* ---------- what isn't so on this page, left out of Settings (settings.ts) ---------- */
+.without-terms
   c-about
-  :is([data-id="short-title"], [data-id="short-terms"], .document) {
+  :is([data-id="short-title"], [data-id="short-terms"], .document),
+.without-learned
+  c-learned
+  > :is(
+    [data-id="rail"],
+    [data-id="rail"] + .scheduler-hairline,
+    .list,
+    .list + .scheduler-hairline
+  ),
+/* About's notes, when it has none. */
+c-about .notes-rule:has(+ .notes:empty) {
   display: none;
+}
+
+/* High contrast takes shadows away, and the components draw their focus with one. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px !important;
+  }
+
+  .slds-dropdown,
+  .slds-modal__container,
+  .menu-row,
+  .toast {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* What a finger drags (touch-drag.ts), in the look of what it picked up. */

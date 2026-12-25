@@ -466,7 +466,7 @@ week, reload. It passes only if the browser complains of nothing, under the page
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
 pictures it took are the run's `real-screens-pictures`. It runs when the core jobs do and also when
-any screen (`lwc/`) or static resource changes, and counts in "LWC Jest and Code Analyzer".
+any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 
 ## Real-browser accessibility check (by hand, not in CI)
 

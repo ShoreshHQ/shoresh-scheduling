@@ -253,8 +253,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       run: ${{ steps.decide.outputs.run }}
-      # The real screens' walk: also when any screen, or a file it asks Salesforce for, changes.
-      screens: ${{ steps.decide.outputs.screens }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -275,9 +273,6 @@ jobs:
           else
             echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
-            if ! grep -qE '^(force-app/main/default/(lwc|staticresources)/|scripts/build-connect\.js$)' <<< "$files"; then
-              echo "screens=no" | tee -a "$GITHUB_OUTPUT"
-            fi
           fi
 
   core-engine:
@@ -429,14 +424,42 @@ jobs:
         # (cloudflare/README.md).
         run: npm run measure
 
+  screens-changes:
+    # Whether the real screens' walk runs: when the core checks do, and when any screen, or a file it
+    # asks Salesforce for, changes. A job of its own: "Which core checks" has the Mac's same steps.
+    name: Whether this change needs the real screens' walk
+    needs: core-changes
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: needs.core-changes.outputs.run == 'no'
+        with:
+          fetch-depth: 0
+      - name: Decide from the changed files
+        id: decide
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CORE_RUN: ${{ needs.core-changes.outputs.run }}
+        run: |
+          if [ "$CORE_RUN" = "no" ] \
+            && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
+            && ! grep -qE '^(force-app/main/default/(lwc|staticresources)/|scripts/build-connect\.js$|NOTICE$)' <<< "$files"; then
+            echo "No screen, and nothing a screen asks Salesforce for, changed."
+            echo "run=no" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "run=yes" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   real-screens:
     # Today's Lightning components as a plain web page (cloudflare/app/README.md): built, then walked
     # in the runner's own Chrome by mouse, keyboard and touch, under the page's own policy. Any
     # console error fails it, and so does a Salesforce engine the build no longer knows. Nothing
     # here goes online, and no secret is used.
     name: The real screens, walked
-    needs: core-changes
-    if: ${{ needs.core-changes.outputs.screens != 'no' }}
+    needs: screens-changes
+    if: ${{ needs.screens-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -493,17 +516,18 @@ jobs:
         core-engine,
         core-wasm,
         cloudflare,
+        screens-changes,
         real-screens
       ]
     if: ${{ always() }}
     steps:
       - name: All quick checks passed
         env:
-          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }}
+          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }} ${{ needs.screens-changes.result }}
           # The core jobs may be skipped only when "Which core checks" said this change doesn't need them.
           CORE_RUN: ${{ needs.core-changes.outputs.run }}
           CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }} ${{ needs.cloudflare.result }}
-          SCREENS_RUN: ${{ needs.core-changes.outputs.screens }}
+          SCREENS_RUN: ${{ needs.screens-changes.outputs.run }}
           SCREENS_RESULT: ${{ needs.real-screens.result }}
         run: |
           echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system / which core checks: $RESULTS"

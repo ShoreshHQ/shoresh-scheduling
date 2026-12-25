@@ -28,6 +28,7 @@
   display: flex;
   align-items: center;
   min-height: var(--scheduler-control-h);
+  gap: var(--scheduler-s2);
   padding: 0 var(--scheduler-space-control-x);
   border-radius: var(--scheduler-radius);
   font-weight: 400;
@@ -40,6 +41,33 @@
   background: var(--scheduler-surface-grid);
 }
 
+/* c/tokens' menu row: the ring where the keys are, and the dot on the one chosen. */
+.slds-listbox__option.slds-has-focus {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -2px;
+}
+
 .slds-listbox__option[aria-selected="true"] {
   font-weight: 500;
+}
+
+.slds-listbox__option[aria-selected="true"]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--scheduler-color-highlight);
+}
+
+@media (forced-colors: active) {
+  .list {
+    border: 1px solid CanvasText;
+  }
+
+  .slds-listbox__option[aria-selected="true"]::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
