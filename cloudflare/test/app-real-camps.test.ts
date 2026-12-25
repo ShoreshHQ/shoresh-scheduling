@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
-import { CAMPERS_PER_BUNK, WEEKS } from "../app/camps/made-up.ts";
+import { WEEKS } from "../app/camps/made-up.ts";
 import type { CamperChoices } from "../app/door/elective-rows.ts";
 import { ask, answerWith, campInThisTab, doorOver, tab } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
@@ -14,6 +14,18 @@ const setupIn = (key: string) => {
   assert.ok(file && setup);
   return { file, setup };
 };
+
+/** Each camper's choices for one week. */
+const choicesIn = (
+  { rows }: ReturnType<typeof setupIn>["file"],
+  week: string
+): CamperChoices[] =>
+  rows.flatMap((one) => {
+    const row = one.row as CamperChoices;
+    return one.kind === "camperChoices" && row.run === `run-${week}`
+      ? [row]
+      : [];
+  });
 
 it("a visitor and the walks choose from the same addresses", () => {
   const keys = ["small", "medium", "blank"];
@@ -36,7 +48,13 @@ for (const [key, about, bunks, keptForRain] of [
 
     it(`has about ${String(about)} campers a week, for ${String(WEEKS)} weeks in a row`, () => {
       assert.equal(setup.groups.length, bunks);
-      assert.ok(Math.abs(bunks * CAMPERS_PER_BUNK - about) <= about / 10);
+      for (const { id, name } of setup.weeks) {
+        const campers = new Set(choicesIn(file, id).map((one) => one.camper));
+        assert.ok(
+          Math.abs(campers.size - about) <= about / 10,
+          `${name}: ${String(campers.size)} campers`
+        );
+      }
       assert.equal(setup.weeks.length, 8);
       const days = setup.weeks.map(({ startDate, endDate }, at) => {
         const [start, end] = [startDate, endDate].map((one) =>
@@ -124,17 +142,13 @@ for (const [key, about, bunks, keptForRain] of [
   });
 }
 
-for (const [key, choosers] of [
-  ["small", ["Middles", "Seniors"]],
-  // Said for nobody, it is for everyone.
-  ["medium", []]
+for (const [key, everyone, away] of [
+  ["small", 154, ["Week 6", "Wolves"]],
+  ["medium", 308, ["Week 5", "Orcas"]]
 ] as const)
   describe(`the ${key} camp's electives`, () => {
     const { file, setup } = setupIn(key);
-    const inIt = setup.divisions.filter(
-      ({ name }) =>
-        choosers.length === 0 || choosers.some((one) => one === name)
-    );
+    const inIt = setup.divisions;
     const [set] = setup.electiveSets;
     const offered = setup.offerings.map(({ activity, seats }) => {
       const only = setup.eligibilities.filter(
@@ -152,27 +166,38 @@ for (const [key, choosers] of [
       };
     });
 
+    /** Every camper's bunk, from the choices of all weeks; none: not in a bunk yet. */
+    const bunkOf = new Map(
+      setup.weeks
+        .flatMap(({ id }) => choicesIn(file, id))
+        .map(({ camper, group }) => [camper, group])
+    );
+
     /** An elective's seats are for each division apart: how many campers it has, and what it is offered. */
     const choosing = inIt.map(({ id, name }) => {
-      const bunks = setup.groups.filter(({ division }) => division === id);
+      const bunks = new Set<string | null>(
+        setup.groups
+          .filter(({ division }) => division === id)
+          .map((one) => one.id)
+      );
       return {
         name,
-        bunks: new Set<string | null>(bunks.map((one) => one.id)),
-        campers: bunks.length * CAMPERS_PER_BUNK,
+        bunks,
+        campers: [...bunkOf.values()].filter((bunk) => bunks.has(bunk)).length,
         offered: offered.filter(({ divisions }) => divisions.includes(id))
       };
     });
 
-    it("have a seat for every camper of each division", () => {
+    it("are for every division, with a seat for each of its campers and as many to choose from as a camper may choose", () => {
       assert.ok(set);
-      const saidFor = setup.whoRows.filter(
-        ({ electiveSet }) => electiveSet === set.id
-      );
+      // Said for nobody, it is for everyone.
       assert.deepEqual(
-        saidFor.map(({ division }) => division),
-        choosers.length === 0 ? [] : inIt.map(({ id }) => id)
+        setup.whoRows.filter(({ electiveSet }) => electiveSet === set.id),
+        []
       );
       for (const { name, campers, offered: theirs } of choosing) {
+        assert.ok(campers > 0, name);
+        assert.ok(theirs.length >= 5, `${name}: ${String(theirs.length)}`);
         const seats = theirs.reduce((sum, one) => sum + one.seats, 0);
         assert.ok(
           seats >= campers,
@@ -203,12 +228,7 @@ for (const [key, choosers] of [
 
     it("are each somebody's first choice, and more want the favorites than they seat", () => {
       for (const { id, name } of setup.weeks) {
-        const rows = file.rows.flatMap((one) => {
-          const row = one.row as CamperChoices;
-          return one.kind === "camperChoices" && row.run === `run-${id}`
-            ? [row]
-            : [];
-        });
+        const rows = choicesIn(file, id);
         const firsts = new Set(rows.map(({ choices }) => choices[0]?.a));
         assert.equal(firsts.size, offered.length, name);
         const without = choosing.flatMap(({ bunks, offered: theirs }) =>
@@ -242,20 +262,40 @@ for (const [key, choosers] of [
       assert.ok(most >= 2 * least, `${String(most)} and ${String(least)}`);
     });
 
-    it("have every camper's choices in every week, only of what their division is offered", () => {
-      const rows = file.rows.flatMap((one) =>
-        one.kind === "camperChoices" ? [one.row as CamperChoices] : []
+    it("have 3 to 5 choices from every camper at camp that week, and none from a bunk that is away", () => {
+      const [awayWeek, awayBunk] = away;
+      const people = file.rows.flatMap((one) =>
+        one.kind === "campers" ? [one.row as { id: string; name: string }] : []
       );
-      const campers = choosing.reduce((sum, one) => sum + one.campers, 0);
-      assert.equal(rows.length, campers * WEEKS);
+      assert.equal(people.length, everyone);
+      assert.equal(new Set(people.map(({ name }) => name)).size, everyone);
+      for (const { id: week, name } of setup.weeks) {
+        const gone = setup.groups.find(
+          (one) => one.name === awayBunk && name === awayWeek
+        )?.id;
+        const rows = choicesIn(file, week);
+        assert.deepEqual(
+          rows.map(({ camper }) => camper).sort(),
+          people
+            .map(({ id }) => id)
+            .filter((id) => gone === undefined || bunkOf.get(id) !== gone)
+            .sort(),
+          name
+        );
+        assert.equal(rows.length < everyone, name === awayWeek, name);
+        const many = new Set(rows.map(({ choices }) => choices.length));
+        assert.deepEqual([...many].sort(), [3, 4, 5], name);
+      }
+    });
+
+    it("are chosen once each, only of what the camper's division is offered", () => {
+      const rows = setup.weeks.flatMap(({ id }) => choicesIn(file, id));
       const divisionOf = new Map(
         setup.groups.map(({ id, division }) => [id, division])
       );
       const names = new Map(
         offered.map(({ activity, divisions }) => [activity?.id, divisions])
       );
-      const many = new Set(rows.map(({ choices }) => choices.length));
-      assert.deepEqual([...many].sort(), [3, 4, 5]);
       for (const { id, group, choices } of rows) {
         assert.equal(
           new Set(choices.map(({ a }) => a)).size,
@@ -272,9 +312,5 @@ for (const [key, choosers] of [
           );
         }
       }
-      const people = file.rows.flatMap((one) =>
-        one.kind === "campers" ? [(one.row as { name: string }).name] : []
-      );
-      assert.equal(new Set(people).size, campers);
     });
   });

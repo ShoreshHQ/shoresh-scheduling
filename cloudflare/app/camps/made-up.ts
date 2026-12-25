@@ -75,8 +75,7 @@ export interface CampTable {
     readonly name: string;
     readonly in: string;
     readonly on: readonly Weekday[];
-    readonly for?: readonly string[];
-    /** Each activity offered, the most wanted first, and its seats for each division: they choose apart. */
+    /** Each activity offered to every division it is for, the most wanted first, and its seats for each division: they choose apart. */
     readonly seats: Readonly<Record<string, number>>;
   };
   /**
@@ -152,15 +151,11 @@ function setupOf(table: CampTable): SeasonSetup {
   const { electives } = table;
   const set =
     electives === undefined ? null : idFor("electives", electives.name);
-  const who = (
-    of: { recurringActivity: string } | { electiveSet: string },
-    divisions: readonly string[]
-  ) =>
+  const who = (recurringActivity: string, divisions: readonly string[]) =>
     divisions.map((name) => ({
-      recurringActivity: null,
+      recurringActivity,
       electiveSet: null,
-      ...of,
-      id: `who-${Object.values(of).join()}-${divisionId(name)}`,
+      id: `who-${recurringActivity}-${divisionId(name)}`,
       division: divisionId(name),
       group: null
     }));
@@ -308,12 +303,9 @@ function setupOf(table: CampTable): SeasonSetup {
             noSeatLimit: false,
             minimumToRun: null
           })),
-    whoRows: [
-      ...Object.entries(table.someDays).flatMap(([name, one]) =>
-        who({ recurringActivity: idFor("recurring", name) }, one.for ?? [])
-      ),
-      ...(set === null ? [] : who({ electiveSet: set }, electives?.for ?? []))
-    ],
+    whoRows: Object.entries(table.someDays).flatMap(([name, one]) =>
+      who(idFor("recurring", name), one.for ?? [])
+    ),
     weekExceptions: table.off.map(([week, name], at) => ({
       id: `off-in-week-${String(at + 1)}`,
       activity: name in table.activities ? activityId(name) : null,
@@ -340,10 +332,18 @@ const COMMENTS: Readonly<Record<number, string>> = {
   251: "Wants to try something new."
 };
 
-/** Every camper who chooses, and their choices for every week, best first, seats still to assign. */
+/** Every camper who chooses, and their choices for every week they are at camp, best first, seats still to assign. */
 function choicesOf(
   { electives, activities: tables }: CampTable,
-  { season, weeks, groups, divisions, activities, electiveSets }: SeasonSetup
+  {
+    season,
+    weeks,
+    groups,
+    divisions,
+    activities,
+    electiveSets,
+    weekExceptions
+  }: SeasonSetup
 ): KeptRow[] {
   const [set] = electiveSets;
   if (electives === undefined || set === undefined) {
@@ -356,10 +356,6 @@ function choicesOf(
   const nameToId = new Map(activities.map(({ id, name }) => [name, id]));
   const divisionName = new Map(divisions.map(({ id, name }) => [id, name]));
   const campers = groups
-    .filter(
-      ({ division }) =>
-        electives.for?.includes(divisionName.get(division) ?? "") ?? true
-    )
     .flatMap(({ id: group, division }) =>
       Array.from({ length: CAMPERS_PER_BUNK }, () => ({
         group,
@@ -373,6 +369,9 @@ function choicesOf(
       // The last to join isn't in a bunk yet.
       group: n === all.length - 1 ? null : one.group
     }));
+  const isAway = (bunk: string | null, week: string): boolean =>
+    bunk !== null &&
+    weekExceptions.some((off) => off.group === bunk && off.week === week);
   const runOf = (week: string): string => `run-${week}`;
   return [
     ...campers.map(({ n, id }): KeptRow => ({
@@ -409,30 +408,32 @@ function choicesOf(
       return { kind: "electiveRuns", id: run.id, row: run };
     }),
     ...weeks.flatMap(({ id: week }, w) =>
-      campers.map(({ n, group, offered, id: camper }): KeptRow => {
-        const choices = wantedBy(n, w, offered).map(
-          (name, at): CamperChoices["choices"][number] => ({
-            n: name,
-            a: nameToId.get(name) ?? null,
-            l: null,
-            add: null,
-            r: at + 1,
-            k: "ranked",
-            d: null,
-            p: null
-          })
-        );
-        const row: CamperChoices = {
-          id: `choices-${week}-${camper}`,
-          run: runOf(week),
-          camper,
-          group,
-          choices,
-          importedChoices: choices,
-          manualChange: false
-        };
-        return { kind: "camperChoices", id: row.id, row };
-      })
+      campers
+        .filter(({ group }) => !isAway(group, week))
+        .map(({ n, group, offered, id: camper }): KeptRow => {
+          const choices = wantedBy(n, w, offered).map(
+            (name, at): CamperChoices["choices"][number] => ({
+              n: name,
+              a: nameToId.get(name) ?? null,
+              l: null,
+              add: null,
+              r: at + 1,
+              k: "ranked",
+              d: null,
+              p: null
+            })
+          );
+          const row: CamperChoices = {
+            id: `choices-${week}-${camper}`,
+            run: runOf(week),
+            camper,
+            group,
+            choices,
+            importedChoices: choices,
+            manualChange: false
+          };
+          return { kind: "camperChoices", id: row.id, row };
+        })
     )
   ];
 }

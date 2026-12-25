@@ -21,6 +21,8 @@ export const smallCamp: CampTable = {
     ["Period 6", "14:15", "15:00"],
     ["Dismissal", "15:05", "15:30"]
   ],
+  // At an elective's time a place holds a group of each division it is offered to (ELECT-5.15), so each
+  // fits as many as may choose what is there.
   locations: {
     Pool: [3, "Waterfront"],
     "Sports Field": [3],
@@ -29,11 +31,11 @@ export const smallCamp: CampTable = {
     "Nature Trail": [2, "Woods"],
     "Archery Range": [2, "Woods"],
     Gym: [2],
-    "Art Room": [2],
+    "Art Room": [3],
     "Music Room": [1],
-    Stage: [2],
-    "Teaching Kitchen": [2],
-    "Discovery Lab": [2],
+    Stage: [3],
+    "Teaching Kitchen": [3],
+    "Discovery Lab": [3],
     "Game Lounge": [4],
     Library: [1],
     "Multipurpose Room": [12]
@@ -140,7 +142,6 @@ export const smallCamp: CampTable = {
     name: "Electives",
     in: "Period 5",
     on: ["Tuesday", "Thursday"],
-    for: [MIDDLES, SENIORS],
     seats: {
       Archery: 8,
       Cooking: 8,
@@ -148,7 +149,10 @@ export const smallCamp: CampTable = {
       "Arts & Crafts": 8,
       Soccer: 10,
       Science: 8,
-      Drama: 8
+      Drama: 8,
+      // The youngest's own, beside the five above that suit them too.
+      "Playground Time": 10,
+      "Story Time": 8
     }
   },
   // The holiday's Friday.
