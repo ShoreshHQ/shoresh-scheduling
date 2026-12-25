@@ -71,7 +71,7 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
     // GEN-8.23: what the floor found, its reason said in camp words.
     let reason = found.reason.map(|reason| {
         let note = FloorNote {
-            kind: reason.code().into(),
+            reason,
             name: found.name.clone(),
             built: Some(found.built.into()),
             imported: found.imported.map(Value::from),

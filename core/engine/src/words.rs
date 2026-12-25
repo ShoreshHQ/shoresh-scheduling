@@ -5,6 +5,7 @@
 
 use crate::js::{text, truthy};
 use crate::terms::{Terms, article, listed};
+use crate::week_floor::Reason;
 use crate::week_rules::{OpenWhy, Rule};
 use serde_json::{Value, json};
 
@@ -114,9 +115,8 @@ pub fn blank_setup_note(field: &str, name: &str, t: &Terms) -> String {
 
 /// GEN-8.23: what the floor has to say.
 pub struct FloorNote {
-    /// "frame": the imported week no longer matches this one; otherwise this week is still emptier
-    /// than it.
-    pub kind: Value,
+    /// What the floor has to say.
+    pub reason: Reason,
     /// The imported week's name, null when it has none.
     pub name: Value,
     /// This week's cells filled.
@@ -131,7 +131,7 @@ impl FloorNote {
     pub fn read(floor: &Value) -> Option<Self> {
         let of = |name: &str| floor.get(name).filter(|v| truthy(Some(v))).cloned();
         Some(Self {
-            kind: of("reason")?,
+            reason: Reason::read(&of("reason")?),
             name: of("importedName").unwrap_or_default(),
             built: floor.get("built").cloned(),
             imported: floor.get("imported").cloned(),
@@ -141,7 +141,7 @@ impl FloorNote {
     /// The note as a week's notes keep it. A count not given is left out, as JSON.stringify leaves
     /// out undefined.
     pub fn json(&self) -> Value {
-        let mut out = json!({ "kind": self.kind, "name": self.name });
+        let mut out = json!({ "kind": self.reason.code(), "name": self.name });
         for (name, count) in [("built", &self.built), ("imported", &self.imported)] {
             if let (Some(out), Some(count)) = (out.as_object_mut(), count) {
                 out.insert(name.into(), count.clone());
@@ -160,7 +160,7 @@ pub fn floor_note(floor: &FloorNote, t: &Terms) -> String {
     } else {
         format!(" (\"{}\")", text(Some(&floor.name)))
     };
-    if text(Some(&floor.kind)) == "frame" {
+    if floor.reason == Reason::Frame {
         return format!(
             "The imported {week}{called} no longer matches this {week}'s days, {} or {}, so it wasn't compared.",
             t.p_in("TimeBlock"),
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(
             floor_note(
                 &FloorNote {
-                    kind: "emptier".into(),
+                    reason: Reason::Emptier,
                     name: "Week 1".into(),
                     built: Some(1.into()),
                     imported: Some(3.into()),
@@ -222,5 +222,14 @@ mod tests {
             ),
             "This week has 1 cell filled; the imported week (\"Week 1\") has 3."
         );
+    }
+
+    /// GEN-8.23: the floor's note by its code; none when the floor has nothing to say.
+    #[test]
+    fn gen_8_23_the_floors_note_by_its_code() {
+        let note = |reason: Value| FloorNote::read(&json!({ "reason": reason, "built": 1 }));
+        assert_eq!(note(json!("frame")).unwrap().reason, Reason::Frame);
+        assert_eq!(note(json!("emptier")).unwrap().reason, Reason::Emptier);
+        assert!(note(Value::Null).is_none());
     }
 }

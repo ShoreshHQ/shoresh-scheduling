@@ -33,7 +33,7 @@ pub(crate) enum Used {
 
 /// GEN-8.20, 8.23: what the floor has to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Reason {
+pub enum Reason {
     /// The imported week has another frame, so it wasn't compared.
     Frame,
     /// The week kept is still emptier than the imported one.
@@ -41,6 +41,14 @@ pub(crate) enum Reason {
 }
 
 impl Reason {
+    /// The reason a code says. Any but "frame" is worded as emptier (`words.js` floorNote).
+    pub fn read(code: &Value) -> Self {
+        match code.as_str() {
+            Some("frame") => Self::Frame,
+            _ => Self::Emptier,
+        }
+    }
+
     /// Its code, which `words::floor_note` words.
     pub(crate) fn code(self) -> &'static str {
         match self {
