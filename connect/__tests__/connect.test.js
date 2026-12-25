@@ -7263,6 +7263,48 @@ describe("Shoresh for AI tools and the command line", () => {
     }
   });
 
+  // CORE-6.21, API-1.30: noted beside what needs a look, on either schedule, as on the screen.
+  it("changesOfAreaAreSaid: read_week_checks says each group's changes of area, and they are nothing to look at", async () => {
+    const {
+      walkingDraft
+    } = require("../../force-app/main/default/lwc/weekEditor/__tests__/data/draftFixture.js");
+    const checks = async () => familyModules("checks");
+    const saidOf = async (schedule, areas) => {
+      const draft = walkingDraft(areas);
+      const inputs = {
+        programId: "p1",
+        weekId: "w1",
+        days: draft.schedule.days,
+        groups: [
+          { Id: "g1", Name: "Bunk 1" },
+          { Id: "g2", Name: "Bunk 2" }
+        ],
+        activities: draft.activityRecords,
+        locations: draft.locationRecords
+      };
+      const read = {
+        ...(schedule === "Manual Build" ? { draft } : { inputs }),
+        setup: {},
+        labels: [],
+        accepted: "[]"
+      };
+      const got = await call(
+        "read_week_checks",
+        { season: "Summer 2026", week: "Week 1", program: "Main", schedule },
+        { run: async () => `HTTP/1.1 200\n\n${JSON.stringify(read)}`, checks }
+      );
+      return JSON.parse(got.text);
+    };
+    for (const schedule of ["Manual Build", "Generated Schedule"]) {
+      const { movement, ...rest } = await saidOf(schedule, [
+        "Lakefront",
+        "Fields"
+      ]);
+      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday 2."]);
+      expect(rest).toEqual(await saidOf(schedule, [null, null]));
+    }
+  });
+
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const checks = async () => familyModules("checks");

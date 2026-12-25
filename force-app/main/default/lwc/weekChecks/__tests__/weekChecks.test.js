@@ -344,6 +344,42 @@ describe("c-week-checks: the counter", () => {
       expect(element.shadowRoot.activeElement).toBe(q(element, ".look-row"));
     });
 
+    // CORE-6.21: "Looks right" kept for a day's changes of area, from when they were lines here.
+    it("a line accepted when movement was one of these reads cleanly and hides nothing", async () => {
+      const DAY = "walks|2026-06-29|g1";
+      readAccepted.mockResolvedValue(
+        JSON.stringify([{ k: `${DAY}|3`, s: DAY, n: 3 }])
+      );
+      const moved = measureWeek(
+        {
+          ...CHECKED,
+          walks: [
+            {
+              groupId: "g1",
+              name: "Bunk 1",
+              total: 3,
+              text: "Bunk 1: 3 changes of area. Monday 3.",
+              days: [{ dateValue: "2026-06-29", changes: 3 }]
+            }
+          ]
+        },
+        ACTIVITIES,
+        DAYS
+      );
+      const listed = async (measure) => {
+        const element = render({ measure, scheduleId: "s1" });
+        await flush();
+        expect(element.shadowRoot.textContent).not.toContain("Couldn't read");
+        return element.shadowRoot.textContent;
+      };
+      expect(moved.movement).toHaveLength(1);
+      expect(await listed(moved)).toBe(await listed(MEASURE));
+      // An AI reads it apart, and nothing else it reads moves.
+      const { movement, ...read } = counterWords(moved, []);
+      expect(movement).toEqual(["Bunk 1: 3 changes of area. Monday 3."]);
+      expect(read).toEqual(counterWords(MEASURE, []));
+    });
+
     it("goes once every line is accepted, and says so, for focus to go to the menu's word", async () => {
       const element = await open({
         measure: { ...NOTHING, under: MEASURE.under, over: MEASURE.over }

@@ -128,7 +128,6 @@ export function manualMeasure(draft, { t, setup, setupDots }) {
     draft,
     weekDays,
     setupDots,
-    planName: null,
-    terms: t
+    planName: null
   });
 }
