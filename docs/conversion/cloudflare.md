@@ -295,11 +295,14 @@ handing it over. The rest is the camp's Durable Object:
 
 | Groups | Time blocks | Days | Built: KB sent | Built: ms, all / in front | Every cell by hand: KB sent | Every cell by hand: ms, all / in front |
 | ------ | ----------- | ---- | -------------- | ------------------------- | --------------------------- | -------------------------------------- |
-| 22     | 8           | 5    | 9              | 5.0 / 3.6                 | 30                          | 25 / 3.5                               |
-| 60     | 10          | 5    | 15             | 5.7 / 3.8                 | 75                          | 136 / 3.8                              |
-| 60     | 10          | 14   | 33             | 8.0 / 3.8                 | 195                         | 348 / 4.4                              |
-| 22     | 8           | 56   | 47             | 11.5 / 3.8                | 258                         | 198 / 4.7                              |
-| 60     | 10          | 56   | 117            | 21.0 / 3.8                | 756                         | 1376 / 6.3                             |
+| 22     | 8           | 5    | 9              | 3.3 / 3.6                 | 30                          | 6.6 / 3.5                              |
+| 60     | 10          | 5    | 15             | 5.3 / 3.8                 | 75                          | 12 / 3.8                               |
+| 60     | 10          | 14   | 33             | 6.0 / 3.8                 | 195                         | 29 / 4.4                               |
+| 22     | 8           | 56   | 47             | 9.2 / 3.8                 | 258                         | 48 / 4.7                               |
+| 60     | 10          | 56   | 117            | 15.3 / 3.8                | 756                         | 96 / 6.3                               |
+
+"All" and "in front" are from two runs, so the smallest can cross. A change by hand reads and writes each
+day once (`hand-edit-work.test.ts` counts it); before that the last line took 1,376 ms.
 
 **Which limit holds each part** (read 2026-12-25):
 

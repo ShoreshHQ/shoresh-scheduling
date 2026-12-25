@@ -280,6 +280,11 @@ Cloudflare's published limits, read 2026-12-24
 
 Going over 10 ms now and then is let through; "consistently" is not, and the request is stopped.
 
+Saving a week costs the Worker in front about 4 ms, and the camp's own object 1 to 2 ms for 60 groups with 10 time
+blocks for 5 days, 12 ms for 56 days, and 90 ms when all 56 days are changed by hand in one step (a Mac, 2026-12-25).
+Whether a free account's object has 10 ms or 30 seconds is not plain from Cloudflare's pages:
+`docs/conversion/cloudflare.md`, "What it costs".
+
 Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51597749226; every later
 run prints its own). A cell is one group in one time
 block on one day. "First build" is on a Worker just started, "each after" on one already running:
