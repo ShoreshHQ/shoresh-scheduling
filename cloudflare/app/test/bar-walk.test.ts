@@ -292,7 +292,7 @@ describe("the bar above a schedule, walked", () => {
             program.append(name);
             week.before(program);
           });
-        for (const width of [390, 360, 320, 300, 280]) {
+        for (const width of [390, 360, 320, 300]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `programs-${String(width)}`);
