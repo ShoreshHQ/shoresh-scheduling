@@ -25,6 +25,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   after checking that the named helper and its job have ended.
 - Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
   held lock looked abandoned for 16 minutes while three helpers waited).
+- Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
+  `rm -rf "${D:?}"` (2026-12-25: a clean-up line, stopped before it ran, would have deleted the home
+  folder had its temporary folder not been made).
 - Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
   could have hit another session's script).
 - The Salesforce test org only on a turn the coordinator gives you, and only as
