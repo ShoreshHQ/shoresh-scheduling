@@ -22,7 +22,8 @@ const GROUPS = ["Acorns", "Badgers", "Marmots"];
 
 /** A sheet for each day: a row for each time, a column for each group, `cell` saying what is in one. */
 const week = (
-  cell: (group: number, time: number, day: number) => string
+  cell: (group: number, time: number, day: number) => string,
+  times: readonly string[] = TIMES
 ): Buffer =>
   workbook(
     Object.fromEntries(
@@ -30,7 +31,7 @@ const week = (
         day,
         [
           ["Time", ...GROUPS],
-          ...TIMES.map((time, t) => [
+          ...times.map((time, t) => [
             time,
             ...GROUPS.map((_, g) => cell(g, t, d))
           ])
@@ -113,6 +114,24 @@ const seasonsNow = (page: Page) =>
     }));
   });
 
+/** Each saved version's days. */
+const versionsKept = (page: Page) =>
+  page.evaluate(() => {
+    const { rows } = JSON.parse(
+      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
+    ) as {
+      rows: {
+        kind: string;
+        row: {
+          days: { blocks: { name: string }[]; rows: string[] }[];
+        } | null;
+      }[];
+    };
+    return rows.flatMap(({ kind, row }) =>
+      kind === "schedules" && row !== null ? [row.days] : []
+    );
+  });
+
 describe("last year's schedules in Chrome", () => {
   let chrome: Chrome;
   before(async () => {
@@ -184,6 +203,77 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(sorted(undone.activities), sorted(answered.activities));
       assert.deepEqual(sorted(undone.groups), sorted(answered.groups));
       assert.equal(undone.versions, 2);
+    }));
+
+  it("with two time blocks the camp has as one, keep it once, and say what lost its place (INGEST-4.20)", () =>
+    chrome.walked(DESK, async (page) => {
+      await openLastYear(page);
+      await give(
+        page,
+        week(cellAt, ["8:00-8:20", "8:20-8:45", ...TIMES.slice(1)])
+      );
+      for (const kept of await screen(page)
+        .getByRole("button", { name: "Keep Period 1, 8:00–8:45" })
+        .all()) {
+        await kept.click();
+      }
+      await picture(page, "joined-1-answered");
+      await save(page, "Add, 1 question for later");
+      await picture(page, "joined-2-saved");
+      // The first of the two has the cell; each activity of the second is listed.
+      assert.equal(
+        await part(page, "unplaced").locator("h3").innerText(),
+        "15 placements are not in last year's version"
+      );
+      const lost = await part(page, "unplaced")
+        .locator("[data-unplaced]")
+        .allInnerTexts();
+      assert.deepEqual(
+        lost.map((line) => line.split("\t").slice(0, 3)),
+        [...CELLS]
+          .sort()
+          .map((name) => [name, "3", "something else is already in that cell"])
+      );
+      assert.match(lost[0] ?? "", /Acorns, Day 1, 8:20-8:45/);
+      const [version = [], ...others] = await versionsKept(page);
+      assert.equal(others.length, 0);
+      assert.equal(version.length, DAYS.length);
+      for (const { blocks } of version) {
+        assert.deepEqual(
+          blocks.map(({ name }) => name),
+          ["Period 1", "Period 2", "Period 3", "Period 4"]
+        );
+      }
+
+      // Restored, it is what was kept, so there is nothing more to list.
+      await part(page, "continue").click();
+      await page.locator('c-menu [data-screen="generatedSchedule"]').click();
+      const built = page.locator('div[data-id="generated-schedule"]:visible');
+      await built.locator('[data-id="versions-button"]').click();
+      await picture(page, "joined-3-versions");
+      await built.locator('.version [data-action="open"]').click();
+      const cells = built.locator("c-schedule-grid [data-cell]");
+      await cells.first().waitFor();
+      const asKept = [
+        "Swim",
+        "Archery",
+        "Pottery",
+        "Gaga Ball",
+        "Gaga Ball",
+        "Dance",
+        "Dance",
+        "Swim"
+      ];
+      const shown = async (): Promise<string[]> =>
+        (await cells.allInnerTexts()).map(
+          (text) => text.trim().split("\n").at(-1) ?? ""
+        );
+      assert.deepEqual(await shown(), asKept);
+      await built
+        .getByText("Restored Imported from last year.xlsx.", { exact: true })
+        .first()
+        .waitFor();
+      await picture(page, "joined-4-restored");
     }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>
