@@ -183,15 +183,15 @@ describe("a workbook is refused", () => {
     await refused(formatted("0".repeat(256)), long);
     await opened(formatted(`"${letters(253)}"`, 40_000));
     await refused(formatted(`"${letters(253)}"`, 200_000));
-    // A cell shows one part of a format, and a format none has costs nothing.
-    const parts = Array.from({ length: 12 }, () => letters(18)).join(";");
-    await opened(formatted(`"${parts}"`, 200_000));
-    await refused(formatted(`"${letters(18)};${letters(200)}"`, 250_000));
-    for (const quote of ["&quot;", "&#34;", "&#x0022;"]) {
-      const inQuotes = `${quote}${"aaaaaaaaa;".repeat(20)}${quote}`;
-      await refused(formatted(`"${inQuotes}"`, 250_000));
+    // Whole, whatever it says: SheetJS doesn't end a part at every semicolon.
+    for (const its of ["_;", "*;", "&#92;;", "a;"]) {
+      await refused(formatted(`"${its.repeat(100)}"`, 250_000));
     }
-    // Nor does what is no cell.
+    // Money's four parts, in shekels too, on more cells than any camp's file has.
+    const shekels = "_ [$₪-he-IL] * #,##0.00_ ";
+    const money = `${shekels};${shekels};_ [$₪-he-IL] * &quot;-&quot;??_ ;_ @_ `;
+    await opened(formatted(`"${money}"`, 300_000));
+    // A format none has costs nothing, nor does what is no cell.
     await opened(
       workbookOf({
         [SHEET]: sheet(ONE, "<cx></cx>".repeat(250_000)),
@@ -289,6 +289,13 @@ describe("an old .xls is refused", () => {
       );
     await opened(having(format(255), numbers(40_000)));
     await refused(having(format(255), format(4), numbers(200_000)));
+    // Or as an older .xls says a format.
+    const older = record(
+      0x001e,
+      Buffer.from(`\xff${"0".repeat(255)}`, "latin1")
+    );
+    await opened(having(older, numbers(40_000)));
+    await refused(having(older, numbers(200_000)));
     await refused(
       having(
         format(255),
