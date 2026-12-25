@@ -8,6 +8,8 @@ description: Put Shoresh's open trial (the made-up camps at /try, static files o
 The trial is static files in `cloudflare/trial/built`, served by a Worker with no code of ours
 (`cloudflare/trial/wrangler.jsonc`). It lives on a path (`/try`) of a site another site owns, so
 the one real risk is touching that site. Nothing here names a host or an account: Greg signs in to Cloudflare; an agent never does, and never accepts terms or types a password.
+Whoever is doing it may delete the two routes at once if something is wrong (E1), and tells Greg
+straight after.
 
 Greg has decided to go online, at the site already named to the agent who does this; the steps
 need not ask that again, only who decides what is left (the routes, the settings, taking it down).
@@ -34,16 +36,22 @@ The real app is never put on this hostname, not even to rehearse it.
 3. Build the core with the script, never with plain `cargo build`: in `core`,
    `./build-wasm.sh --features live --target-dir target/live`. Then in `cloudflare`, `npm ci` and
    `npm run trial:build`. Both builds refuse a core that names a folder of whoever built it.
-4. Greg signs in to Cloudflare. Confirm it is the right account.
+4. Greg signs in to Cloudflare. Confirm it is the right account with `npx wrangler whoami`. At the
+   end, `npx wrangler logout` only if the sign-in was made just for this.
 
 ## C. Set
 
 1. Add a Configuration Rule for the path `/try` and paths starting `/try/`: Rocket Loader, Web
    Analytics, Zaraz, the tag gateway and Email Obfuscation off.
-2. If the HTTPS redirect is off, turn it on for `/try` only (site-wide is Greg's call). No HSTS, no Access.
+2. Add a Redirect Rule for http requests to `/try` or paths starting `/try/`: same host and path, to
+   https, keeping the query, status 302 at first. Not "Always Use HTTPS", which covers the whole site.
+   No HSTS, no Access.
 3. Bot Fight Mode and Network Error Logging affect the whole site: do not change them without Greg.
-4. Rehearse without uploading, in `cloudflare`:
+4. Rehearse without uploading, in `cloudflare`, typing exactly this command (no script name and no
+   `--assets`):
    `npx wrangler deploy --config trial/wrangler.jsonc --route '<host>/try' --route '<host>/try/*' --dry-run`
+   It must say about 0.3 KiB total upload and "No bindings found". The real Worker's code would show
+   about 3,600 KiB: if it does, stop.
 5. Run it again without `--dry-run`. Exactly those two routes, never `/try*` (it would take `/tryouts`).
 
 ## D. Check straight after, in a private window
@@ -52,12 +60,14 @@ The real app is never put on this hostname, not even to rehearse it.
 2. `/try/`, both camps, `page.js`, `page.css`, `engine.wasm`, a camp file and a font all carry the
    strict policy and `nosniff`. Pages also say `no-transform`.
 3. `/try/nothing-here` is a 404.
-4. No `set-cookie` (including `cf_clearance`), `report-to` or `nel` on `/try`. If `nel` or
-   `report-to` appears, ask Greg.
+4. No `set-cookie` (including `cf_clearance`) on `/try`. `nel` and `report-to` may be there from the
+   site's own setting: that doesn't stop going live, and turning them off is Greg's choice.
 5. The page source has no script except ours, the browser console shows no errors, and every request
    stays under `/try/`.
 6. On a computer and a phone: choose a camp, Generate, reload, go Back.
-7. The other site's home page and `/tryouts` match what was saved in A6.
+7. The other site's home page and `/tryouts` match what was saved in A6. `/try` and `/tryouts` are
+   already empty 404s, so tell them apart by our strict policy header: `/try/nothing-here` has it,
+   `/tryouts` doesn't.
 8. The Worker has exactly two routes and no `workers.dev` or preview address.
 9. Share the address with its last slash (`<host>/try/`).
 
@@ -65,7 +75,8 @@ The real app is never put on this hostname, not even to rehearse it.
 
 1. Cloudflare dashboard, Workers & Pages, `open-trial`, Settings, Domains & Routes: delete both
    routes. The other site answers `/try` again.
-2. In a private window, check that `/try/` is gone and the other site works.
+2. In a private window, check that `/try/` no longer has our strict policy header (it is an empty 404
+   again) and the other site works.
 3. Remove the Configuration Rule, and the HTTPS rule if one was added.
 4. Delete the `open-trial` Worker once nobody needs it to find the cause.
 5. Nothing of anyone's is stored with us. Tabs already open keep working until closed.
