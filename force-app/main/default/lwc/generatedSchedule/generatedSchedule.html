@@ -15,6 +15,8 @@
       program-name={programName}
       save-runs={saveRuns}
       restoring={editsWait}
+      undo-before={startedOverText}
+      onundobefore={handleUndoStartOver}
       locks={editorLocks}
       check-with={checkWith}
       setup-dots={setupDots}
@@ -168,12 +170,7 @@
            Manual Build's Clear week offers Undo (Greg's decision 2, 2026-10-20; Rebuild, Greg
            2026-11-12). -->
       <template lwc:if={startedOverText}>
-        <c-bar-note
-          class="notice"
-          slot="status"
-          data-only-way
-          data-id="started-over"
-        >
+        <c-bar-note class="notice" slot="status" data-id="started-over">
           <span>{startedOverText} ·</span>
           <button
             type="button"

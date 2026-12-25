@@ -5,15 +5,13 @@ import { LightningElement } from "lwc";
  * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
- * data-only-way: its button is the only way on, so an ordinary message never takes its place.
+ * data-only-way: its button is the only way on from a problem, so no other message takes its place.
  * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
 export default class BarNote extends LightningElement {
   cut = false;
   whole = null;
   behind = false;
-  // Whether its words or its button have focus.
-  hasKeys = false;
 
   connectedCallback() {
     const { host } = this.template;
@@ -23,8 +21,10 @@ export default class BarNote extends LightningElement {
       show: (is) => {
         this.behind = !is;
         host.toggleAttribute("data-behind", !is);
-        return !is && this.hasKeys;
       },
+      // Whether its words or its button have focus.
+      held: false,
+      freed: null,
       left: null
     };
     // Once the bar it is on is drawn and listening.
@@ -109,7 +109,15 @@ export default class BarNote extends LightningElement {
   }
 
   handleKeys = (event) => {
-    this.hasKeys = event.type === "focusin";
+    const { host } = this.template;
+    const to = event.relatedTarget;
+    if (event.type === "focusin") {
+      this.note.held = true;
+    } else if (to ? !host.contains(to) : document.hasFocus()) {
+      // Not for another window in front: focus is here still when this one is back.
+      this.note.held = false;
+      this.note.freed?.();
+    }
   };
   handleEnter() {
     this.whole = this.cut ? this.said : null;

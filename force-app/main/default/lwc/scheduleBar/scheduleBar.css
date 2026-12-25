@@ -219,7 +219,7 @@
 /* The same width for a day or a bunk's name, so nothing after it moves with the view. */
 .bar[data-fold="3"] .bar-choice {
   flex: none;
-  width: 2.625rem;
+  width: 2.5rem;
   min-width: 0;
 }
 

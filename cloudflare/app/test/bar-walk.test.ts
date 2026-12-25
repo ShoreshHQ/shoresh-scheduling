@@ -317,7 +317,7 @@ describe("the bar above a schedule, walked", () => {
         const older = within.locator('[data-id="tool-notice"]');
         await older.waitFor();
         // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
-        // they go to Edit, where Undo still is.
+        // the Undo stays until they leave it.
         await older.locator("button").focus();
         await within
           .locator("c-week-editor")
@@ -325,7 +325,8 @@ describe("the bar above a schedule, walked", () => {
             editor.say("Saved again.");
           });
         await page.waitForTimeout(300);
-        assert.equal(await focusedWord(page), "Edit");
+        assert.equal(await focusedWord(page), "Undo");
+        assert.ok(await older.locator("button").isVisible(), "Undo is there");
         await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
         await page.keyboard.press("ControlOrMeta+c");
         const newer = within.locator('[data-id="notice"]');
@@ -344,7 +345,7 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
-  it("keeps a message whose button is the only way back from a newer one", () =>
+  it("shows what was just pressed after a Rebuild, its Undo still in Edit", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -356,14 +357,19 @@ describe("the bar above a schedule, walked", () => {
         await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
         await page.keyboard.press("ControlOrMeta+c");
         const newer = within.locator('[data-id="notice"]');
-        await newer.waitFor({ state: "attached" });
+        await newer.waitFor();
         await page.waitForTimeout(200);
-        await picture(page, "only-way-back");
-        assert.ok(await undo.isVisible(), "the Rebuild's Undo is still there");
-        const box = await newer.boundingBox();
-        assert.ok(box && box.width <= 1, "the newer is only read out");
-        await undo.click();
-        await undo.waitFor({ state: "detached" });
+        assert.equal(await undo.isVisible(), false, "the newest has the place");
+        await within
+          .locator('[data-id="edit-menu"] [data-id="button"]')
+          .first()
+          .click();
+        const row = within.locator('[data-id="undo"]');
+        await row.waitFor();
+        assert.equal(await row.getAttribute("title"), "Undo: Rebuilt Week 1");
+        await picture(page, "undo-rebuild");
+        await row.click();
+        await within.getByText("Undone: Rebuilt Week 1.").first().waitFor();
       },
       { at: "try/medium/" }
     ));

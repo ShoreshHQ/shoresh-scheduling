@@ -263,6 +263,9 @@ describe("c-manual-build: rainy day", () => {
     expect(error).toBe(
       "The rainy day could not be applied. The name is too long."
     );
+    // Tried again: what stopped it last time goes.
+    await rainy(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 
   it("only full cells: still one step, with the marks and Undo", async () => {

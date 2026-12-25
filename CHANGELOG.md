@@ -28,6 +28,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Every schedule's bar is one line that fits its window: Week, Days, Daily, Bunk and Activity, then
+  Build, Edit and Publish as menus. Edit holds undo (a Rebuild's and a Start Over's too), copy,
+  locks and clear; Publish also holds Print, Excel and Versions; Build holds the Why list, and
+  Movement: each bunk's changes of area, its days on a click (2026-12-25).
 - An activity that's off this week keeps its location when Generate builds the week around its
   locked cell, and when Fill the open cells fills around it, locked or not, so nothing else is put
   there (2026-12-11).

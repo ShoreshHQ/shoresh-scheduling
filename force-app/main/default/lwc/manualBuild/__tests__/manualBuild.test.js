@@ -1058,6 +1058,23 @@ describe("c-manual-build", () => {
     ]);
   });
 
+  it("adding an activity again takes away what stopped it last time", async () => {
+    getDraft.mockResolvedValue(draft());
+    addActivity.mockRejectedValueOnce({ body: { message: "No access." } });
+    addActivity.mockReturnValue(new Promise(() => {}));
+    const element = await render();
+    const add = async () => {
+      await press(cell(element, "0-1"), "Enter");
+      await press(await type(element, "Archery"), "Enter");
+    };
+    await add();
+    expect(q(element, '[data-id="build-error"]').textContent).toContain(
+      '"Archery" not added.'
+    );
+    await add();
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+  });
+
   it("an error goes away once a save works", async () => {
     getDraft.mockResolvedValue(draft());
     addActivity.mockRejectedValueOnce({
