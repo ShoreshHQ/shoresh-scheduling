@@ -510,7 +510,14 @@ export const setupCases: Readonly<
   },
 
   "the season itself, and a camp word, can be changed": async (camp) => {
-    const before = await full(camp);
+    const first = await full(camp);
+    await saved(
+      camp,
+      first,
+      put("seasons", { ...first.season, shrinkShortWeek: true })
+    );
+    const before = await open(camp.setup);
+    assert.equal(before.season.shrinkShortWeek, true);
     await saved(
       camp,
       before,
@@ -1274,6 +1281,9 @@ export const setupCases: Readonly<
       // Sent again it is still done; an older change to it isn't made to come back.
       assert.deepEqual(await camp.setup.save(change), answer);
       assert.deepEqual(await camp.setup.save({ ...change, rows: [] }), CHANGED);
+      // Its id isn't: what was once saved under it is still known.
+      const reused = aSeason(camp.words, SEASON, "Another");
+      assert.deepEqual(await camp.setup.save(reused), CHANGED);
       // Its name is free again.
       answerOf(
         await camp.setup.save(aSeason(camp.words, "season-c", "Summer 2026"))

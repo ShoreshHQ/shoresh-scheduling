@@ -649,7 +649,8 @@ describe("a camp over the years", () => {
     // And another week this year, with a group away.
     await local.run(
       {
-        query: `INSERT INTO "week" SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
+        query: `INSERT INTO "week" ("season", "id", "name", "startDate", "endDate")
+                SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
                 FROM "week" WHERE "season" = ?`,
         values: [camp.season.id]
       },
@@ -726,7 +727,8 @@ describe("a week Generate can't be given yet", () => {
     const camp = benchCamp("small");
     const { local } = await put(camp);
     await local.run({
-      query: `INSERT INTO "program" VALUES (?, 'p2', 'Trips', '[]')`,
+      query: `INSERT INTO "program" ("season", "id", "name", "days")
+              VALUES (?, 'p2', 'Trips', '[]')`,
       values: [camp.season.id]
     });
     const read = await local.records.read(weekOf(camp));

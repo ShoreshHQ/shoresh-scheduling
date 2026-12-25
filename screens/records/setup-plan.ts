@@ -48,7 +48,7 @@ interface Link {
 }
 
 /**
- * Every link between setup's rows. Salesforce blanks an off time's time block and a leader's staff
+ * Every link between setup's rows, each kind's after those of the kinds it points at. Salesforce blanks an off time's time block and a leader's staff
  * member when those are deleted, and then reads neither row again (`ActivityOffTimes.of`,
  * `ActivityLeaders.of`); here the row goes, since an off time with a day alone means the whole day.
  */
@@ -385,24 +385,21 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
   return null;
 }
 
-/** Takes out every row that goes with one no longer there. */
+/**
+ * Takes out every row that goes with one no longer there. Once through is enough: `LINKS` has each
+ * kind after the kinds it points at.
+ */
 function takeWhatGoes(was: Rows, rows: Rows): void {
-  const goes = LINKS.filter(({ onDelete }) => onDelete === "goes");
-  let found = true;
-  while (found) {
-    found = false;
-    for (const { from, field, to } of goes) {
-      const targets = anyRows(rows, to);
-      const before = anyRows(was, to);
+  for (const { from, field, to, onDelete } of LINKS) {
+    if (onDelete === "goes") {
       for (const [id, row] of anyRows(rows, from)) {
         const target = row[field];
         if (
           typeof target === "string" &&
-          !targets.has(target) &&
-          before.has(target)
+          !anyRows(rows, to).has(target) &&
+          anyRows(was, to).has(target)
         ) {
           anyRows(rows, from).delete(id);
-          found = true;
         }
       }
     }
