@@ -78,6 +78,28 @@ describe("c-engine: elective sets", () => {
     expect(readElectivePlaces(undefined, undefined).size).toBe(0);
   });
 
+  // ELECT-4.13: an offering whose activity or place is closed takes no room; the same cases as
+  // core/engine/src/check_inputs.rs elect_4_13_a_closed_activity_or_place_takes_no_room.
+  it("leaves out an offering whose activity or place is closed", () => {
+    const activities = nsRecord([
+      { Id: "archery", Location__c: "range" },
+      { Id: "pottery", Location__c: "studio" }
+    ]);
+    const offerings = nsRecord([
+      { Id: "o1", ElectiveSet__c: SET, Activity__c: "archery" },
+      { Id: "o2", ElectiveSet__c: SET, Activity__c: "pottery" }
+    ]);
+    const placesWith = (closed) =>
+      (
+        readElectivePlaces(offerings, activities, undefined, closed).get(SET) ||
+        []
+      ).map((p) => p.locationId);
+    expect(placesWith([])).toEqual(["range", "studio"]);
+    expect(placesWith(["archery"])).toEqual(["studio"]);
+    expect(placesWith(["range"])).toEqual(["studio"]);
+    expect(placesWith(["archery", "studio"])).toEqual([]);
+  });
+
   it("keeps a placed set where it is, and builds around it", () => {
     const result = generateWeek(input());
     expect(result.ok).toBe(true);
