@@ -954,6 +954,52 @@ describe("a camp worksheet", () => {
     await assert.rejects(save([change({ Name: "Closing" })]), says(UNREADABLE));
   });
 
+  it("keeps the weeks as it writes them, though the programs' days change with them (WEEK-2.7)", async () => {
+    const noMonday: Sent = {
+      kind: "Program",
+      id: "p2",
+      fields: { Monday__c: false },
+      seen: { fields: { Monday__c: true } }
+    };
+    const weeksNow = async () =>
+      (await camp.setup(OPEN_SEASON)).weeks.map((week) => [
+        week.name,
+        week.startDate,
+        week.endDate
+      ]);
+    const before = await weeksNow();
+    const ended: Sent = {
+      kind: "Week",
+      id: "w2",
+      fields: { EndDate__c: "2026-07-09" },
+      seen: { fields: { EndDate__c: "2026-07-10" } }
+    };
+    const added: Sent = {
+      kind: "Week",
+      key: "Week:Closing",
+      fields: {
+        Name: "Closing",
+        StartDate__c: "2026-07-20",
+        EndDate__c: "2026-07-22"
+      }
+    };
+    twoWeeks();
+    // One changed or added keeps them all: the save writes the season's weeks.
+    const second = ["Week 2", "2026-07-13", "2026-07-17"];
+    for (const [record, weeks] of [
+      [ended, [["Week 1", "2026-07-06", "2026-07-09"], second]],
+      [added, [...before, second, ["Closing", "2026-07-20", "2026-07-22"]]]
+    ] as const) {
+      const { weeksFollowed, importId } = await worksheet({
+        records: [noMonday, record]
+      });
+      assert.equal(weeksFollowed, null);
+      assert.deepEqual(await weeksNow(), weeks);
+      await undo(importId);
+      assert.deepEqual(await weeksNow(), [...before, second]);
+    }
+  });
+
   it("changes, adds and clears the camp's words, and Undo puts each back", async () => {
     const before = await words();
     const plan = {

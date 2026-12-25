@@ -64,7 +64,7 @@ const setTime = (one: Item, keys: Keys): Row => ({
 });
 const newSetTime = (one: Item, keys: Keys): Row => ({
   program: keys.must(one.text("programKey"), "Program"),
-  name: one.text("name"),
+  name: one.name(),
   location: keys.of(one.text("locationKey"), "Location"),
   ...setTime(one, keys)
 });
@@ -80,7 +80,7 @@ const times = (one: Item): Row => ({
 const clockOf = (one: Item, name: string): string =>
   (one.text(name) ?? "").padStart(5, "0");
 const named = (one: Item): Row => ({
-  name: one.text("name"),
+  name: one.name(),
   sortOrder: one.whole("sortOrder")
 });
 
@@ -130,7 +130,7 @@ const SAVED: readonly Listed[] = [
     list: "locations",
     term: "Location",
     added: (one) => ({
-      name: one.text("name"),
+      name: one.name(),
       groupsThatFit: one.whole("groupsThatFit")
     })
   },
@@ -170,7 +170,7 @@ const SAVED: readonly Listed[] = [
     term: "ElectiveSet",
     // Its time as the file shows it; none when it shows none (ELECT-7.2, 7.5).
     added: (one, keys) => ({
-      name: one.text("name"),
+      name: one.name(),
       ...(hasTime(one) && {
         timeBlock: keys.of(one.text("blockKey"), "TimeBlock"),
         lastTimeBlock: keys.of(one.text("lastBlockKey"), "TimeBlock"),

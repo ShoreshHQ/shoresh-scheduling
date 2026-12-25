@@ -75,7 +75,7 @@ export function saveSpecialDays(
     const day = dayIn(one.value("day"));
     const weeks = [one, ...one.rows("also").map((also) => new Item(also))];
     return {
-      name: (one.text("name") ?? "").slice(0, MOST_NAME).toWellFormed(),
+      name: one.name(MOST_NAME),
       plan: planIn(one, keys),
       on: weeks.map((week) => ({ week: weekOf(week, keys), day }))
     };

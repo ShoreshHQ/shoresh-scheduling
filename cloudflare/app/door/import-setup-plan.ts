@@ -38,6 +38,10 @@ export class Item {
   text(name: string): string | null {
     return textIn(this.#sent[name]);
   }
+  /** What a new one is called, as Salesforce keeps it: no spaces at its ends, cut first to its `most`. */
+  name(most = Infinity): string {
+    return (this.text("name") ?? "").slice(0, most).toWellFormed().trim();
+  }
   texts(name: string): readonly string[] {
     return textsIn(this.#sent[name]);
   }

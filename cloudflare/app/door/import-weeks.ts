@@ -20,13 +20,22 @@ interface Scheduled {
   readonly days: readonly { readonly date: string }[];
 }
 
-/** What the weeks did, or why they stayed, in the screen's sentence; null when nothing asked them to. */
+/**
+ * What the weeks did, or why they stayed, in the screen's sentence; null when nothing asked them to, or
+ * when the import writes any of the season's weeks itself: then all are as it leaves them
+ * (SetupWrite.weeksWritten).
+ */
 export function followDays(
   writer: Writer,
   schedules: readonly Scheduled[],
   words: Words
 ): string | null {
-  const { draft } = writer;
+  const { draft, made, changes } = writer;
+  if (
+    [...made, ...changes].some((one) => "term" in one && one.term === "Week")
+  ) {
+    return null;
+  }
   const programs = draft.rows("Program") as unknown as Program[];
   const hasNewDays = draft.now.programs.some(({ id, days }) => {
     const now = programs.find((one) => one.id === id)?.days ?? days;
