@@ -471,7 +471,7 @@ describe("versions of the generated week", () => {
     open(storage);
     await build([0], { option: 2 });
     const id = await generated.save("First");
-    await build([2, 3], { action: "FillOpen", option: 5, notes: true });
+    await build([2, 3], { action: "Rebuild", option: 5, notes: true });
     const before = await inputs();
     assert.notEqual(before.engine.notes, null);
     assert.deepEqual(await generated.restore(id, before.revision), []);
@@ -498,19 +498,22 @@ describe("versions of the generated week", () => {
     await build([0]);
     const id = await generated.save("First");
     const { revision } = await inputs();
-    await build([2], { action: "FillOpen" });
+    await build([2], { action: "Rebuild" });
     for (const stale of [revision, null, undefined, ""]) {
       assert.equal(await generated.restore(id, stale), null);
     }
     assert.equal(mondays((await inputs()).days), ",2,3,,1,");
-    assert.equal((await versions()).length, 1);
+    assert.deepEqual(
+      (await versions()).map(({ name }) => name),
+      ["Before Rebuild", "First"]
+    );
   });
 
   it("come back though setup was renamed meanwhile", async () => {
     const camp = open();
     await build([0]);
     const id = await generated.save("First");
-    await build([2], { action: "FillOpen" });
+    await build([2], { action: "Rebuild" });
     const { revision } = await inputs();
     await change(camp, "fixedActivities", "fix1", { name: "Picnic" });
     await change(camp, "activities", "a1", { name: "Bows" });
@@ -1104,7 +1107,7 @@ describe("publishing the generated week", () => {
     assert.equal(unchanged.published?.id, first.id);
     assert.equal((await saved()).length, 1);
 
-    const changed = await build([2, 3], { action: "FillOpen" });
+    const changed = await build([2, 3], { action: "Rebuild" });
     assert.equal(changed.published?.changedSince, true);
     // The published copy is as it was.
     assert.equal(mondays((await view(first.id)).days), "3,2,,,1,");
@@ -1117,8 +1120,11 @@ describe("publishing the generated week", () => {
     assert.equal(preview.published?.changedSince, true);
     const second = await publishNow();
     assert.notEqual(second.id, first.id);
-    const [now, old, ...more] = await saved();
-    assert.deepEqual(more, []);
+    const all = await saved();
+    const [now, old, ...more] = all.filter(
+      ({ name }) => name !== "Before Rebuild"
+    );
+    assert.deepEqual([all.length, more], [3, []]);
     assert.ok(now && old);
     assert.equal(now.id, second.id);
     assert.equal(old.id, first.id);
@@ -1144,10 +1150,12 @@ describe("publishing the generated week", () => {
       camp.keep([{ kind: "scheduleFacts", id, row }]);
     }
     assert.equal((await inputs()).published?.publishedAt, savedAt);
-    await build([2], { action: "FillOpen" });
+    await build([2], { action: "Rebuild" });
     const { id } = await publishNow();
     assert.deepEqual(
-      (await saved()).map((one) => [one.id, one.publishedAt === savedAt]),
+      (await saved())
+        .filter(({ name }) => name !== "Before Rebuild")
+        .map((one) => [one.id, one.publishedAt === savedAt]),
       [
         [id, false],
         ["two", true],
@@ -1155,7 +1163,9 @@ describe("publishing the generated week", () => {
       ]
     );
     assert.deepEqual(
-      (await versions()).map((one) => one.id),
+      (await versions())
+        .filter(({ name }) => name !== "Before Rebuild")
+        .map((one) => one.id),
       ["two", "one"]
     );
   });
@@ -1241,25 +1251,31 @@ describe("publishing the generated week", () => {
     open();
     await build([0]);
     const stale = await generated.preview();
-    await build([2], { action: "FillOpen" });
+    await build([2], { action: "Rebuild" });
+    const all = await saved();
     for (const seen of [stale.revisions, null]) {
       const { draftChanged, published } = await generated.publish(seen, null);
       assert.equal(draftChanged, true);
       assert.equal(published, null);
     }
-    assert.deepEqual(await saved(), []);
+    // Nothing is left behind, published or not.
+    assert.deepEqual(await saved(), all);
+    const published = async (): Promise<string[]> =>
+      (await saved())
+        .filter(({ publishedAt }) => publishedAt !== null)
+        .map(({ id }) => id);
+    assert.deepEqual(await published(), []);
     const live = await publishNow();
-    await build([3], { action: "FillOpen" });
+    await build([3], { action: "Rebuild" });
     const { revisions } = await generated.preview();
+    const since = await saved();
     for (const seen of [null, "another"]) {
       const result = await generated.publish(revisions, seen);
       assert.equal(result.publishedChanged, true);
       assert.equal((await generated.unpublish(seen)).publishedChanged, true);
     }
-    assert.deepEqual(
-      (await saved()).map(({ id }) => id),
-      [live.id]
-    );
+    assert.deepEqual(await saved(), since);
+    assert.deepEqual(await published(), [live.id]);
   });
 
   it("is taken back by Unpublish, which keeps it as history", async () => {
@@ -1281,7 +1297,7 @@ describe("publishing the generated week", () => {
     assert.equal(kept.publishedAt, first.publishedAt);
     // Publishing again is a first publish; and history comes back into the week.
     assert.equal((await generated.preview()).published, null);
-    await build([2], { action: "FillOpen" });
+    await build([2], { action: "Rebuild" });
     assert.deepEqual(
       await generated.restore(first.id, (await inputs()).revision),
       []
