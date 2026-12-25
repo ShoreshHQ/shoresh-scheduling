@@ -76,7 +76,7 @@ export interface CampTable {
     readonly in: string;
     readonly on: readonly Weekday[];
     readonly for?: readonly string[];
-    /** Each activity offered, the most wanted first, and its seats. */
+    /** Each activity offered, the most wanted first, and its seats for each division: they choose apart. */
     readonly seats: Readonly<Record<string, number>>;
   };
   /**
