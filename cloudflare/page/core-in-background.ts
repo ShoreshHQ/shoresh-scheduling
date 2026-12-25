@@ -74,8 +74,22 @@ async function whyNotLoaded(script: string): Promise<CoreNotStarted> {
   return new CoreNotStarted(noAnswer);
 }
 
+/** One core, given out in the two ways it is asked, so that nobody has to know which to choose. */
+export interface CoreInBackground {
+  /** For building a week, which a person may cancel: that stops the core for everyone waiting. */
+  readonly forBuilds: CoreAtWork;
+  /**
+   * For a save. It isn't what was cancelled, and its question changes nothing, so when the core is
+   * stopped it is asked once more, of the fresh one.
+   */
+  readonly forSaves: (request: string) => Promise<string>;
+}
+
 /** `wasm` and `script` are addresses. Neither is fetched before the first question. */
-export function coreInBackground(wasm: string, script: string): CoreAtWork {
+export function coreInBackground(
+  wasm: string,
+  script: string
+): CoreInBackground {
   let compiled: Promise<WebAssembly.Module> | undefined;
   let current: Started | undefined;
   let count = 0;
@@ -153,51 +167,44 @@ export function coreInBackground(wasm: string, script: string): CoreAtWork {
     return started;
   };
 
+  const ask: CoreAtWork["ask"] = async (request, heard) => {
+    const before = stops;
+    const dropIfStopped = (): void => {
+      if (stops !== before) {
+        throw new CoreStopped();
+      }
+    };
+    compiled ??= compile(wasm);
+    let module: WebAssembly.Module;
+    try {
+      module = await compiled;
+    } catch (error) {
+      // Fetched again at the next question.
+      compiled = undefined;
+      throw error;
+    }
+    dropIfStopped();
+    const { ready, worker } = (current ??= start(module));
+    await ready;
+    dropIfStopped();
+    return new Promise((resolve, reject) => {
+      const id = ++count;
+      waiting.set(id, { heard, resolve, reject });
+      send(worker, { ask: id, request });
+    });
+  };
+
   return {
-    ask: async (request, heard) => {
-      const before = stops;
-      const dropIfStopped = (): void => {
-        if (stops !== before) {
-          throw new CoreStopped();
-        }
-      };
-      compiled ??= compile(wasm);
-      let module: WebAssembly.Module;
+    forBuilds: { ask, stop },
+    forSaves: async (request) => {
       try {
-        module = await compiled;
+        return await ask(request);
       } catch (error) {
-        // Fetched again at the next question.
-        compiled = undefined;
+        if (error instanceof CoreStopped) {
+          return ask(request);
+        }
         throw error;
       }
-      dropIfStopped();
-      const { ready, worker } = (current ??= start(module));
-      await ready;
-      dropIfStopped();
-      return new Promise((resolve, reject) => {
-        const id = ++count;
-        waiting.set(id, { heard, resolve, reject });
-        send(worker, { ask: id, request });
-      });
-    },
-    stop
-  };
-}
-
-/**
- * Asks for a save. Cancelling a build stops the core for everyone waiting on it, and a save isn't
- * what was cancelled: its question changes nothing, so it is asked once more, of the fresh core.
- */
-export async function askForSave(
-  core: CoreAtWork,
-  request: string
-): Promise<string> {
-  try {
-    return await core.ask(request);
-  } catch (error) {
-    if (error instanceof CoreStopped) {
-      return core.ask(request);
     }
-    throw error;
-  }
+  };
 }
