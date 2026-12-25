@@ -485,7 +485,26 @@ describe("a save that isn't this week's", () => {
   });
 });
 
+const NO_PROGRAM = [undefined, null, 7, [], "", " "] as const;
+
 describe("a request that can't be read", () => {
+  it("a week opened with no program that is one: refused", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    for (const program of NO_PROGRAM) {
+      const got = await sent(
+        local,
+        JSON.stringify({ ...weekOf(camp), program }),
+        "read"
+      );
+      assert.equal(
+        got.text,
+        refusedWith({ field: "program", says: "requestMissing" })
+      );
+      assert.equal(got.status, 400);
+    }
+  });
+
   const badly: [
     string,
     (change: Record<string, unknown>) => unknown,
@@ -513,6 +532,11 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: 7 }),
       { field: "week", says: "requestMissing" }
     ],
+    ...NO_PROGRAM.map((program): (typeof badly)[number] => [
+      `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
+      (change) => ({ ...change, program }),
+      { field: "program", says: "requestMissing" }
+    ]),
     [
       "an option that isn't whole",
       (change) => ({ ...change, option: 1.5 }),

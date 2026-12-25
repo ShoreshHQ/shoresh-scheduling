@@ -7,7 +7,6 @@ import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
 import { rainOf, type RainDays } from "./rain-marks.ts";
 import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
-import { planNamedNow } from "./week-specials.ts";
 import { setupWordsOf } from "./words.ts";
 
 type Names = Pick<
@@ -34,6 +33,8 @@ export const rowsSent = (value: unknown): Row[] =>
 /** A week, and the season's special days and events with the days they are on. */
 export type Week = OpenedWeek &
   Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates"> & {
+    /** The whole season's: a special day or event can hold any program's, the week only its own's. */
+    readonly seasonSetup: SeasonSetup;
     /** What rainy days left on its days. */
     readonly rain: RainDays;
   };
@@ -148,16 +149,13 @@ export function hereIn(
     if ("failure" in read) {
       throw thrown(read.failure);
     }
-    const { specialEvents, specialDates } = now;
+    const { specialDays, specialEvents, specialDates } = now;
     return namedNow({
       ...weekInOrder(read.answer, now),
-      // The whole camp's, so named by all of setup: the week holds only its own program's.
-      specialDays: now.specialDays.map((one) => ({
-        ...one,
-        plan: one.plan && planNamedNow(one.plan, now)
-      })),
+      specialDays,
       specialEvents,
       specialDates,
+      seasonSetup: now,
       rain: rainOf(camp, draftOf(read.answer.program.id, read.answer.week.id))
     });
   };

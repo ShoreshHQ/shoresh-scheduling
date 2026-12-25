@@ -221,7 +221,7 @@ export function clashQuestion(
   return {
     request: JSON.stringify({
       call: "setTimeClash",
-      setup: setTimesForCore(next)
+      setup: setTimesForCore(next, "timed")
     }),
     refusal: (reply) => {
       if ("failure" in reply) {

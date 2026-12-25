@@ -40,7 +40,7 @@ export function otherProgramsRequest(
     program,
     week,
     setup: {
-      ...setTimesForCore(setup),
+      ...setTimesForCore(setup, "all"),
       activities: setup.activities.map(({ id, name, location }) => ({
         id,
         name,

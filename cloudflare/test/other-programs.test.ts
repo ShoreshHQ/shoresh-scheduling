@@ -10,6 +10,7 @@ import { otherProgramsOf } from "../local/other-programs.ts";
 import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import { generateRequest } from "../../screens/records/generate.ts";
 import { recordsInThisBrowser } from "../../screens/records/in-browser.ts";
+import { otherProgramsRequest } from "../../screens/records/other-programs.ts";
 import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { answerTo, replyTo } from "./engine.ts";
@@ -89,6 +90,72 @@ function whole(
     () => published
   ).records;
 }
+
+it("a published week still counts a fixed or recurring activity whose time was since taken away", () => {
+  const row = (id: string): object => ({ id, name: id, sortOrder: 1 });
+  const noTime = {
+    program: "teens",
+    timeBlock: null,
+    lastTimeBlock: null,
+    length: 1,
+    location: "lake"
+  };
+  const setup = {
+    programs: [
+      { ...row("main"), days: ["Monday"] },
+      { ...row("teens"), days: ["Monday"] }
+    ],
+    weeks: [
+      { ...row("week-1"), startDate: "2026-06-29", endDate: "2026-07-03" }
+    ],
+    divisions: [{ ...row("cit"), program: "teens" }],
+    groups: [{ ...row("teen-1"), division: "cit", availability: "AllDay" }],
+    timeBlocks: [],
+    locations: [{ ...row("lake"), groupsThatFit: 1 }],
+    activities: [],
+    fixedActivities: [
+      { ...row("flag"), ...noTime, earlyBlocks: 0, earlyDay: null }
+    ],
+    recurringActivities: [{ ...row("dip"), ...noTime, days: ["Monday"] }],
+    whoRows: [],
+    weekExceptions: []
+  } as unknown as Parameters<typeof otherProgramsRequest>[0];
+  const time = { name: "Early", startTime: "08:30", endTime: "09:30" };
+  const request = otherProgramsRequest(
+    setup,
+    { program: "main", week: "week-1" },
+    [
+      {
+        program: "teens",
+        days: [
+          {
+            date: "2026-06-29",
+            blocks: [
+              { id: "b1", ...time },
+              { id: "b2", ...time, startTime: "09:30", endTime: "10:30" }
+            ],
+            groups: [{ id: "teen-1", name: "teen-1" }],
+            items: [
+              { kind: "F", id: "flag", name: "flag" },
+              { kind: "R", id: "dip", name: "dip" }
+            ],
+            rows: ["1,2"]
+          }
+        ]
+      }
+    ]
+  );
+  const { answer } = JSON.parse(replyTo(request ?? "")) as {
+    answer: { names: string[]; startTime: string }[];
+  };
+  assert.deepEqual(
+    answer.map(({ names, startTime }) => [startTime, ...names]),
+    [
+      ["08:30", "flag"],
+      ["09:30", "dip"]
+    ]
+  );
+});
 
 /** Its own row's place always counts with an activity; these cases say it doesn't. */
 const NO_CAMP_COULD = 5;

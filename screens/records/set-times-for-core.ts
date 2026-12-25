@@ -22,15 +22,17 @@ type SetTime =
 
 /**
  * A fixed or recurring activity kept before the records held times has none until someone chooses it
- * (migrations.ts, step 7): it never happens, so it is left out with its rows, which the core would
- * refuse without it. Nothing here is about an activity, an elective set or a special day.
+ * (migrations.ts, step 7): setup puts it nowhere, so `timed` leaves it out with its rows, which the core
+ * would refuse without it. `all` is for a question about schedules too: a week published while it had a
+ * time still holds it. Nothing here is about an activity, an elective set or a special day.
  */
 export function setTimesForCore(
-  setup: SetTimesOf
+  setup: SetTimesOf,
+  which: "timed" | "all"
 ): Readonly<Record<string, unknown>> {
   const { programs, weeks, divisions, groups, timeBlocks, locations } = setup;
   const timed = <T extends SetTime>(rows: readonly T[]): T[] =>
-    rows.filter(({ timeBlock }) => timeBlock !== null);
+    rows.filter(({ timeBlock }) => which === "all" || timeBlock !== null);
   const fixedActivities = timed(setup.fixedActivities);
   const recurringActivities = timed(setup.recurringActivities);
   const idsOf = (rows: readonly SetTime[]): ReadonlySet<string | null> =>

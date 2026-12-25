@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
@@ -550,6 +551,114 @@ async function twoPrograms(camp: {
   );
 }
 
+const MIXED =
+  "a season, program and week that aren't one another's: none is opened, or saved over";
+
+/** Two seasons and two programs, each with weeks of its own, asked for in every wrong mix. */
+async function mixed(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  const NEXT = "next-season";
+  const rows = EVERY_KIND.filter(({ kind }) =>
+    /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+  );
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(changeOf(await open(camp.setup), ...rows));
+  // The next season is the same again, every id its own.
+  const { rows: made } = aSeason(words, NEXT, "Summer 2027");
+  const ids = new Set(
+    [...made, ...rows].map((one) =>
+      "row" in one && "id" in one.row ? one.row.id : ""
+    )
+  );
+  const itsOwn = <T>(all: T): T =>
+    JSON.parse(JSON.stringify(all), (_key, value: unknown) =>
+      typeof value === "string" && value !== NEXT && ids.has(value)
+        ? `next-${value}`
+        : value
+    ) as T;
+  await camp.setup.save(itsOwn(aSeason(words, NEXT, "Summer 2027")));
+  await camp.setup.save(
+    changeOf(await open(camp.setup, NEXT), ...itsOwn(rows))
+  );
+  const ours = { season: SEASON, program: "main", week: "week-1" };
+  const theirs = { season: NEXT, program: "next-main", week: "next-week-1" };
+  const teens = { ...ours, program: "teens" };
+  const read = async (which: typeof ours): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...which });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  for (const which of [ours, theirs]) {
+    await camp.setup.startWeek({ what: "startWeek", ...which });
+    assert.ok(
+      "answer" in (await camp.records.save(generated(await read(which), 1)))
+    );
+  }
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...TEENS.filter(({ kind }) => !/^(?:fixed|recurring)/.test(kind))
+    )
+  );
+  const built = generated(await read(ours), 2);
+  const all = async (): Promise<object[]> => [
+    await read(ours),
+    await read(theirs),
+    await open(camp.setup),
+    await open(camp.setup, NEXT)
+  ];
+  const before = await all();
+  const refusedAs = (says: string, { program, week }: typeof ours): object => ({
+    failure: { kind: "refused", problem: { says, program, week } }
+  });
+
+  const mixes = [ours.season, theirs.season].flatMap((season) =>
+    [ours.program, theirs.program].flatMap((program) =>
+      [ours.week, theirs.week].map((week) => ({ season, program, week }))
+    )
+  );
+  const wrong = mixes.filter(
+    (mix) => ![ours, theirs].some((one) => isDeepStrictEqual(one, mix))
+  );
+  assert.equal(wrong.length, 6);
+  for (const mix of [...wrong, { ...theirs, program: "teens" }]) {
+    const what = JSON.stringify(mix);
+    const gone = refusedAs("noSuchWeek", mix);
+    assert.deepEqual(
+      await camp.records.read({ what: "week", ...mix }),
+      gone,
+      `read ${what}`
+    );
+    assert.deepEqual(
+      await camp.records.save({ ...built, ...mix }),
+      gone,
+      `save ${what}`
+    );
+  }
+  assert.deepEqual(await all(), before);
+
+  // A week built for one program, sent as the other's of the same season: not started, then started.
+  assert.deepEqual(
+    await camp.records.save({ ...built, ...teens }),
+    refusedAs("noSuchWeek", teens)
+  );
+  await camp.setup.startWeek({ what: "startWeek", ...teens });
+  const blank = await read(teens);
+  assert.deepEqual(
+    await camp.records.save({ ...built, ...teens, seen: blank.seen }),
+    {
+      failure: {
+        kind: "refused",
+        problem: { says: "notThisWeek", field: "days" }
+      }
+    }
+  );
+  assert.deepEqual(await read(teens), blank);
+  assert.deepEqual(await all(), before);
+}
+
 const AT_ONCE =
   "a save of setup and a save of a week at the same moment: neither is made over the other";
 
@@ -740,6 +849,7 @@ describe("setup kept in the browser", () => {
   it(STARTED_WEEK, () => startedWeek(inBrowser()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(inBrowser()));
   it(TWO_PROGRAMS, () => twoPrograms(inBrowser()));
+  it(MIXED, () => mixed(inBrowser()));
   it(AT_ONCE, () => savedAtOnce(inBrowser()));
   it(`${AT_ONCE}, the core answering in its own time`, () =>
     savedAtOnce(inBrowser(inItsOwnTime)));
@@ -1059,6 +1169,7 @@ describe("setup kept in the camp's own tables", () => {
   it(STARTED_WEEK, () => startedWeek(place.camp()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(place.camp()));
   it(TWO_PROGRAMS, () => twoPrograms(place.camp()));
+  it(MIXED, () => mixed(place.camp()));
   it(AT_ONCE, () => savedAtOnce(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {

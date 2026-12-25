@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { TEEN_ROWS, TEENS } from "../app/camps/two-programs.ts";
-import { ask } from "./app-doors.ts";
+import { ask, OPEN_SEASON } from "./app-doors.ts";
 import {
   CANOE,
   DAYS,
@@ -150,6 +150,131 @@ it("a special day of the whole camp says both programs' names as they are now, i
     assert.match(said, /"Picnic"/);
     assert.doesNotMatch(said, /"Lunch"|"Teen 1"/);
   }
+});
+
+interface Shown {
+  readonly name: string;
+  readonly gone: boolean;
+}
+interface Special {
+  readonly specialDayId: string;
+  readonly plan: {
+    readonly groups: readonly Shown[];
+    readonly items: readonly Shown[];
+  };
+  readonly whole: Special["plan"] | null;
+}
+
+it("a special day marks as removed only what no program has any more, on every screen", async () => {
+  const { id } = (await ask("SetupTablesController.saveRow", {
+    record: { sobjectType: "SpecialDay__c", Season__c: "season", Name: "Zoo" }
+  })) as { id: string };
+  await ask("SpecialPlacingController.putOnDay", {
+    request: { specialDayId: id, weekId: ONE, day: "Monday", answer: null }
+  });
+  // Put on it by hand: Main's Lunch, for a group of the Teens; and one activity that is then deleted.
+  const { schedule } = (await ask("SpecialScheduleController.openPlan", {
+    itemId: id
+  })) as {
+    schedule: {
+      days: readonly [{ blocks: Rows; groups: Rows; rows: readonly string[] }];
+    };
+  };
+  const [day] = schedule.days;
+  const at = day.blocks.length - 2;
+  const teen = day.groups.findIndex((one) => one["id"] === "teen-1");
+  const open = day.rows[teen]?.split(",").slice(at);
+  assert.deepEqual(open, ["", ""]);
+  await main.setup({
+    do: "add",
+    kind: "activities",
+    row: {
+      ...(await main.camp.setup(OPEN_SEASON)).activities[0],
+      id: "kites",
+      name: "Kites"
+    }
+  });
+  await ask("SpecialScheduleController.saveCells", {
+    itemId: id,
+    edits: [
+      {
+        runs: [
+          {
+            groupId: "teen-1",
+            blockIds: idsOf(day.blocks).slice(at),
+            before: ["", ""],
+            after: ["F:fix1", "A:kites"]
+          }
+        ]
+      }
+    ]
+  });
+  await main.setup({ do: "delete", kind: "activities", id: "kites" });
+  await main.start("Manual", ONE);
+  await teens.start("Manual", ONE);
+  for (const weeks of [main, teens]) {
+    const program = weeks === main ? PROGRAM : TEENS;
+    const shown = (await ask("SchedulesController.openSchedule", {
+      scheduleId: weeks.draft("Manual", ONE)
+    })) as { specials: { days: Special[] } };
+    for (const { specials } of [
+      (await inputs(program)) as { specials: { days: Special[] } },
+      (await drafted(program)) as { specials: { days: Special[] } },
+      shown
+    ]) {
+      const [zoo] = specials.days;
+      assert.ok(zoo);
+      for (const plan of [zoo.plan, zoo.whole ?? zoo.plan]) {
+        const gone = [...plan.groups, ...plan.items].filter((one) => one.gone);
+        assert.deepEqual(
+          gone.map(({ name }) => name),
+          ["Kites"]
+        );
+        assert.ok(plan.items.some(({ name }) => name === "Lunch"));
+      }
+    }
+  }
+});
+
+it("an event says another program's activity in it as it is named now, and not as removed", async () => {
+  // Its editor refuses a fixed activity, so the schedule is written as a file could bring it.
+  await main.setup({
+    do: "add",
+    kind: "specialEvents",
+    row: {
+      id: "fair",
+      name: "Fair",
+      notes: null,
+      location: null,
+      sortOrder: null,
+      plan: {
+        revision: 1,
+        blocks: [
+          { id: "fair-b", name: "Noon", startTime: "12:15", endTime: "13:15" }
+        ],
+        groups: [{ id: "tent", name: "Tent" }],
+        items: [{ kind: "F", id: "fix1", name: "Lunch" }],
+        rows: ["1"]
+      }
+    }
+  });
+  await teens.start("Manual", ONE);
+  await teens.put("Manual", ONE, [0, "teen-1", 1], ["S:fair"]);
+  await main.change("fixedActivities", "fix1", { name: "Picnic" });
+  const { specials } = (await ask("SchedulesController.openSchedule", {
+    scheduleId: teens.draft("Manual", ONE)
+  })) as { specials: { events: Pick<Special, "plan">[] } };
+  assert.deepEqual(
+    specials.events.map(({ plan }) =>
+      [...plan.groups, ...plan.items].map(({ name, gone }) => [name, gone])
+    ),
+    [
+      [
+        ["Tent", false],
+        ["Picnic", false]
+      ]
+    ]
+  );
 });
 
 describe("a published week of the other program", () => {
