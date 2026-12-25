@@ -198,6 +198,7 @@ describe("how long a preview camp lives", () => {
           await real.context.addInitScript(() => {
             delete (Document.prototype as { wasDiscarded?: boolean })
               .wasDiscarded;
+            delete (globalThis as { navigation?: unknown }).navigation;
           });
         }
         const page = await real.camp("small");
@@ -250,6 +251,41 @@ describe("how long a preview camp lives", () => {
       await page.reload();
       assert.equal(await firstBunk(page), "Oak Owls");
       assert.deepEqual(await kept(page), ids, "the first tab keeps its own");
+    }));
+
+  it("a copy closed before it opened all it came with signs only for what it opened", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp("small");
+      await page.goto(real.url("medium"));
+      await up(page);
+      const ids = await kept(page);
+      const copy = await real.copyOf(page);
+      await firstBunk(copy);
+      const its = (await kept(copy)).filter((id) => !ids.includes(id));
+      assert.equal(its.length, 1);
+      // Asleep, the first tab takes nothing back.
+      await real.sleeps(page);
+      const other = await real.camp();
+      await copy.bringToFront();
+      await copy.close();
+      await other.waitForTimeout(500);
+      assert.deepEqual(await signed(other), its);
+    }));
+
+  it("a copy made twelve hours on has twelve more, not a day of its own", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      const halfADay = (): void => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 12 * 3_600_000;
+      };
+      await real.context.addInitScript(halfADay);
+      const copy = await real.copyOf(page);
+      assert.equal(await firstBunk(copy), "Acorn Owls");
+      await copy.evaluate(halfADay);
+      await comesBackToIt(copy);
+      await isFirst(copy, true);
     }));
 
   it("signs for a camp whose tab is closed in front, and not when it is closed from another tab", () =>

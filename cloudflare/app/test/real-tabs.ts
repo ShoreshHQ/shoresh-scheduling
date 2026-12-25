@@ -248,6 +248,10 @@ export class RealTabs {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     const [port] = readFileSync(said, "utf8").split("\n");
+    if (args.length > 0) {
+      // The tabs it brings back go to the first page meanwhile: one just on its way isn't seen by who connects.
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
     const browser = await chromium.connectOverCDP(
       `http://127.0.0.1:${String(port)}`,
       { noDefaults: true }
