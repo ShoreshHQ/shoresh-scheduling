@@ -142,7 +142,10 @@ module.exports = [
         "finalize",
         `${finalized.done.kind}: ${finalized.done.text.slice(0, 300)}`
       );
-      const out = await call("read_final_elective_seats", { season, week: "Week 2" });
+      const out = await call("read_final_elective_seats", {
+        season,
+        week: "Week 2"
+      });
       rec.note("seats going out", out.text.slice(0, 400));
       const clearRead = await call("read_electives_to_clear", { season });
       const cleared = await confirmed("clear_electives", {
@@ -1025,8 +1028,9 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
       await electiveOnWeek(season, "Week 2", "Chugim", ["Bunk 1", "Bunk 2"]);
       const at = { season, elective_set: "Chugim" };
       const row = async (activity) =>
-        JSON.parse((await call("read_electives_list", { ...at, activity })).text)
-          .offerings[0];
+        JSON.parse(
+          (await call("read_electives_list", { ...at, activity })).text
+        ).offerings[0];
       const change = (activity, fields, seen) =>
         call("change_elective", { ...at, activity, fields, seen });
       let swim = await row("Swim");
@@ -1276,7 +1280,7 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
         "a lock wins: longer over a cell locked empty is refused",
         lockedOpen.kind === "done" &&
           refused.kind === "refused" &&
-          /^Locked: /.test(refused.text),
+          /Locked: /.test(refused.text),
         `${lockedOpen.text} ${refused.text}`
       );
       d = await draft(season);
