@@ -256,6 +256,37 @@ describe("the camp's words", () => {
     assert.equal(shown(await wordOf("Group")), "Cabin / Cabins");
   });
 
+  it("save nothing over words that someone changed while they were being checked", async () => {
+    let meanwhile = false;
+    // Between the core's answer and the keeping, another save of setup changes the camp's words.
+    storage = tab();
+    camp = campInThisTab(MEDIUM, storage, async (request) => {
+      const reply = replyTo(request);
+      if (!meanwhile && request.includes('"campWordsSave"')) {
+        meanwhile = true;
+        await camp.changeSetup(() => ({
+          rows: [
+            {
+              do: "add",
+              kind: "campWords",
+              row: { term: "Location", singular: "Spot", plural: "Spots" }
+            }
+          ]
+        }));
+      }
+      return reply;
+    });
+    answerWith(doorOver(camp));
+    await assert.rejects(
+      save(word("Group", "Cabin", "Cabins", "Bunk / Bunks")),
+      says(
+        "Someone else changed this since you opened it. Reload the page to see it."
+      )
+    );
+    assert.equal(shown(await wordOf("Group")), "Bunk / Bunks");
+    assert.equal(shown(await wordOf("Location")), "Spot / Spots");
+  });
+
   it("keep nothing when the tab keeps nothing, and say so", async () => {
     storage = tab((_key, text) => text.includes('"campWords":[{'));
     open();

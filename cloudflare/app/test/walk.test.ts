@@ -884,7 +884,6 @@ describe("the app, walked", () => {
           /\bAI\b|artificial/,
           /export/i,
           /uninstall/i,
-          /has learned/,
           /isn't here yet/
         ]) {
           assert.doesNotMatch(says, untrue);
@@ -918,6 +917,121 @@ describe("the app, walked", () => {
       },
       { allowed: LEARNED }
     ));
+
+  it("changes the camp's words, so every screen says them at once, and after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "campWords").click();
+      const box = page.locator(
+        'input[data-term="Group"][data-field="singular"]'
+      );
+      await box.waitFor();
+      assert.equal(await box.inputValue(), "Bunk");
+      await box.fill("Cabin");
+      await box.press("Enter");
+      await saved(page).waitFor();
+      await picture(page, "30-camp-words-changed");
+      // Every screen uses it at once: the menu's, and the screen's own.
+      await menu(page, "groups").getByText("Cabins").first().waitFor();
+      await menu(page, "groups").click();
+      await page
+        .locator('[data-screen="groups"]:visible')
+        .getByText("Cabins")
+        .first()
+        .waitFor();
+      await picture(page, "31-camp-words-on-a-screen");
+      await page.reload();
+      await opened(page);
+      await menu(page, "groups").getByText("Cabins").first().waitFor();
+      await menu(page, "campWords").click();
+      assert.equal(await box.inputValue(), "Cabin");
+    }));
+
+  it("says what Shoresh learned: nothing at first, then each answer, changed, forgotten and brought back", async () => {
+    const rows = [
+      ["kind|Lunch 1", "recurring"],
+      ["kind|Lunch 2", "recurring"],
+      ["kind|Swim", "activity"],
+      ["deleted|Activity||Riflery", "deleted"]
+    ].map(([question, answer], at) => ({
+      kind: "learned",
+      id: `learned-0000000${String(at + 1)}`,
+      row: {
+        id: `learned-0000000${String(at + 1)}`,
+        question,
+        answer,
+        shape: null,
+        fromSuggestion: false,
+        fromLearned: false,
+        guess: null,
+        savedAt: `2026-07-03T12:0${String(at)}:00.000Z`,
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null,
+        inBin: false
+      }
+    }));
+    const learned = (page: Page) =>
+      page.locator('[data-screen="learned"]:visible c-learned').last();
+    await chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "learned").click();
+      await learned(page).locator('[data-id="empty"]').waitFor();
+      await picture(page, "40-learned-empty");
+    });
+    await chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "learned").click();
+        const shown = learned(page).locator('[data-id="lines"] > li');
+        await shown.first().waitFor();
+        await picture(page, "41-learned-rows");
+        const titles = (): Promise<string[]> =>
+          learned(page).locator('[data-id="title"]').allInnerTexts();
+        const before = await titles();
+        assert.ok(before.length >= 3, before.join());
+        // Change one answer, and undo it.
+        const swim = learned(page).locator("li", { hasText: "Swim" }).first();
+        await swim.locator('[data-id="change"]').click();
+        await swim.locator('[data-id="choice"]').first().click();
+        await swim.locator('[data-id="save"]').click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor();
+        await picture(page, "42-learned-changed");
+        await learned(page).locator('[data-id="undo"]').first().click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor({
+          state: "detached"
+        });
+        // Forget one: it goes from the list for good, and stays gone after a reload.
+        const riflery = learned(page)
+          .locator("li", { hasText: "Riflery" })
+          .first();
+        await riflery.locator('[data-id="forget"]').click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor();
+        await picture(page, "43-learned-forgotten");
+        await page.reload();
+        await opened(page);
+        await menu(page, "learned").click();
+        await shown.first().waitFor();
+        assert.equal(
+          (await titles()).some((one) => /Riflery/.test(one)),
+          false
+        );
+      },
+      {
+        start: (page) =>
+          page.addInitScript((kept) => {
+            const key = "app-kept ../camps/medium.json";
+            if (sessionStorage.getItem(key) === null) {
+              sessionStorage.setItem(
+                key,
+                JSON.stringify({ camp: null, rows: kept })
+              );
+            }
+          }, rows)
+      }
+    );
+  });
 
   it("offers no support code when something fails that it can't explain", () =>
     chrome.walked(

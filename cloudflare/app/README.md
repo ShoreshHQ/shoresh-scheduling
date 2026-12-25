@@ -34,7 +34,7 @@ What Salesforce would supply, and who does here:
 - **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
   whichever file never came.
 - **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
-  leaves out the terms and "What Shoresh has learned", because today's are about the app in Salesforce. A
+  leaves out the terms, because today's are about the app in Salesforce. A
   step of Getting started, and what is learned, come by themselves once every call they need is answered.
   The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
 
@@ -70,6 +70,17 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 - **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
+- **Camp words** (`door/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
+  the core (`campWordsSave`) saying what each word becomes and refusing in Salesforce's sentences. Every screen
+  and every sentence reads them at once, and they stay across a reload.
+- **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
+  `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
+  answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
+  only guessed has `guess` set to `"<record id>|<field>"` and its answer is the value it kept (`SetupGuessValues`).
+  Forgotten answers stay in the rows with `inBin`, so Undo brings them back as they were. What may be changed to,
+  a forgotten pattern's marker, a guess's values and the names in its question are the core's
+  (`learned-core.ts` asks it), and a guess whose field is no longer what was guessed is forgotten the next time
+  anything reads guesses (`learned-guesses.ts`), where Salesforce does it in the record's own trigger.
 
 A season with more than one program opens in setup, but not its weeks: the store can't read the places another
 program fills yet, and would double-book them.

@@ -158,6 +158,28 @@ describe("what is learned, read", () => {
     ]);
   });
 
+  it("lists no more than 5,000, the newest", async () => {
+    const minute = (at: number): string =>
+      new Date(Date.UTC(2026, 6, 3, 0, at)).toISOString();
+    plant(
+      ...Array.from({ length: 5002 }, (_, at) =>
+        learnedAt(
+          0,
+          `a${String(at).padStart(5, "0")}`,
+          `kind|Q ${String(at)}`,
+          "fixed",
+          {
+            savedAt: minute(at)
+          }
+        )
+      )
+    );
+    const rows = await getLearned();
+    assert.equal(rows.length, 5000);
+    assert.equal(rows[0]?.id, "a05001");
+    assert.equal(rows[4999]?.id, "a00002");
+  });
+
   it("is kept across a reload of the tab", async () => {
     plant(learnedAt(1, "a1", "kind|Lunch", "fixed"));
     open();
