@@ -4,9 +4,10 @@
          the activity; how to look at it; then Versions, where other screens have Build; and
          Excel and Print. -->
     <div class="bar" data-id="rail">
-      <div class="bar-part bar-group">
+      <div class="bar-part bar-group bar-week">
         <template lwc:if={hasSeveralPrograms}>
           <c-rail-picker
+            class="scheduler-first-pick"
             label={programLabel}
             value={programId}
             options={programOptions}
@@ -130,7 +131,7 @@
         </div>
       </template>
       <template lwc:if={canChoose}>
-        <div class="bar-part">
+        <div class="bar-part bar-gives">
           <span class="scheduler-rail-line" role="presentation"></span>
           <c-versions
             read-only={readOnly}

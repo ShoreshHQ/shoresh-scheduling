@@ -387,13 +387,18 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.historyVersion += 1;
   }
 
-  // What the week has to look at, in the Build menu's first row's words ("3 Open"); "" for nothing.
-  lookWords = "";
-  // Whether that brings the mark on Build.
-  lookMarked = false;
+  // What the Why list last said there is to look at. It can't take it back once it is gone.
+  look = { words: "", marked: false };
   handleLookChange(event) {
-    this.lookWords = event.detail.words;
-    this.lookMarked = event.detail.marked;
+    this.look = event.detail;
+  }
+  /** What the week has to look at, in the Build menu's first row's words ("3 Open"); "" for nothing. */
+  get lookWords() {
+    return this.showChecks ? this.look.words : "";
+  }
+  /** Whether that brings the mark on Build. */
+  get lookMarked() {
+    return this.showChecks && this.look.marked;
   }
   get nothingToLookAt() {
     return !this.lookWords;
@@ -419,7 +424,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   menu(id) {
     return this.template.querySelector(`[data-id="${id}-menu"]`);
   }
-  /** Notes on walking between areas of camp, a row for each group, or null. */
+  /** Movement (CORE-6.21): the measure's changes of area, a row for each group, or null. */
   get movement() {
     const rows = (this.showChecks && this.measure?.movement) || [];
     const short = new Map(
@@ -854,8 +859,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         draft: this.draft,
         weekDays: this.namedDays(weekDays),
         setupDots: this.setupDots,
-        planName: this.planName,
-        terms: this.terms
+        planName: this.planName
       });
     }
     return memo.result;
@@ -1177,7 +1181,6 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return handleTakeOffSpecial(this);
   }
 
-  /** The counter is the week's: not shown on a day a special day replaces (decision 47.4). */
   /** The week's checks: not a special day's own schedule, nor a day one replaces (47.4). */
   get showChecks() {
     return !this.planName && !this.hasNoDays && !this.replacedShown;

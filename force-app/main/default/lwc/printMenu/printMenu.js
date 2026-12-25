@@ -7,7 +7,7 @@ export { choiceOf, kindRows } from "./rows";
  * Print or Excel as a rail menu (PUB-6.6): the whole week, then Day, the bunk, activity, location
  * and division words, each opening its choices under it ("Every Bunk" first where there are
  * several), one open at a time. On the Schedules page, and on Generated Schedule and Manual Build
- * in an archived season; there otherwise the Versions menu holds the same rows (c-out-rows).
+ * in an archived season; there otherwise the Publish menu holds the same rows (c-publish-menu).
  *
  * label: "Print" or "Excel". alternativeText: its name when the word alone isn't ("Download
  * Excel", Greg 2026-11-12). choices: c/scheduleExport printChoices. primary: the

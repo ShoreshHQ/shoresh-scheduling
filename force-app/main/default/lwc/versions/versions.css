@@ -16,7 +16,7 @@
 .button-text {
   max-width: min(
     calc(var(--scheduler-u) * 64),
-    var(--scheduler-bar-version-max, 100vw)
+    var(--scheduler-bar-label-max, 100vw)
   );
   overflow: hidden;
   text-overflow: ellipsis;

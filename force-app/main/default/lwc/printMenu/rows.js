@@ -1,6 +1,6 @@
 /**
  * The rows of Excel or Print, the same in the Schedules page's menus (c-print-menu) and in the
- * Versions menu (c-out-rows): the whole week, then each kind with its choices, one kind open.
+ * Publish menu (c-publish-menu): the whole week, then each kind with its choices, one kind open.
  * choices: c/scheduleExport printChoices. openKind: the kind whose choices show.
  */
 export function kindRows(choices, openKind) {

@@ -75,8 +75,8 @@ export default class WeekChecks extends LightningElement {
   unreadProblem = "";
   // After Accept: focus goes to the line now at this place in the list ({ index }).
   focusAfterRender = null;
-  // What lookchange last said.
-  told = { words: "", marked: false };
+  // What lookchange last said: nothing yet, so a new list says even that it has nothing.
+  told = null;
 
   @api
   get resetKey() {
@@ -341,7 +341,7 @@ export default class WeekChecks extends LightningElement {
 
   renderedCallback() {
     const look = { words: this.rowWords, marked: this.marked };
-    if (this.told.words !== look.words || this.told.marked !== look.marked) {
+    if (this.told?.words !== look.words || this.told?.marked !== look.marked) {
       this.told = look;
       this.dispatchEvent(new CustomEvent("lookchange", { detail: look }));
     }
