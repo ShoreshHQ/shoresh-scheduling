@@ -382,3 +382,113 @@ fn a_length_past_any_day_is_cut_at_its_end() {
         json!([",1,^", ",1,^"])
     );
 }
+
+/// SPECIAL-2.1: a new special day starts from the regular day's time blocks, so another program's
+/// activity comes in only where those blocks are there, one after another, at the same times.
+#[test]
+fn special_2_1_only_in_time_blocks_the_special_day_has() {
+    let other_times = |second: (&str, &str, &str)| {
+        let mut setup = setup();
+        let add = |list: &mut Value, row: Value| list.as_array_mut().unwrap().push(row);
+        add(
+            &mut setup["programs"],
+            json!({ "id": "teens", "name": "Teens", "days": ["Monday"] }),
+        );
+        for (id, (name, start, end)) in [("t1", ("Period 1", "09:00", "10:00")), ("t2", second)] {
+            add(
+                &mut setup["timeBlocks"],
+                json!({ "id": id, "name": name, "program": "teens", "startTime": start,
+                    "endTime": end, "partOfDay": "Morning" }),
+            );
+        }
+        setup["fixedActivities"] = json!([more(
+            item("hike", "t1"),
+            &[("program", json!("teens")), ("length", json!(2))]
+        )]);
+        ask("startSpecialDay", &setup)["answer"]["otherTimes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(other_times(("Period 2", "10:00", "11:00")), 0);
+    // The same name, but it ends at another time.
+    assert_eq!(other_times(("Period 2", "10:00", "11:30")), 1);
+    // A block the day has, but not the next one.
+    assert_eq!(other_times(("Period 3", "13:00", "14:00")), 1);
+}
+
+/// SPECIAL-1.1: a special day takes the place of the regular day on its date: one date, in its own
+/// week, however long the week is.
+#[test]
+fn special_1_1_one_date_in_its_own_week() {
+    let setup = with(&[
+        (
+            "weeks",
+            json!([
+                { "id": "w1", "name": "Week 1", "startDate": "2026-07-06", "endDate": "2026-07-17" },
+                { "id": "w2", "name": "Week 2", "startDate": "2026-07-20", "endDate": "2026-07-24" }
+            ]),
+        ),
+        (
+            "specialDates",
+            json!([
+                { "week": "w1", "day": "Monday", "specialDay": "trip" },
+                { "week": "w2", "day": "Monday", "specialDay": "colors" }
+            ]),
+        ),
+    ]);
+    assert_eq!(
+        ask("startWeek", &setup)["answer"]["replaced"],
+        json!([{ "date": "2026-07-06", "specialDay": "trip" }])
+    );
+}
+
+/// CORE-3.7: "only that day": the earlier block is held at its place on the early day alone.
+#[test]
+fn core_3_7_the_early_block_fills_its_place_only_that_day() {
+    let at_gym = ("location", json!("gym"));
+    let clash_on = |day: &str| {
+        let setup = with(&[
+            (
+                "programs",
+                json!([{ "id": "main", "name": "Main", "days": ["Monday", "Tuesday"] }]),
+            ),
+            (
+                "groups",
+                json!([{ "id": "g1", "name": "Cedar", "division": "d1", "availability": "AfternoonOnly" }]),
+            ),
+            (
+                "timeBlocks",
+                json!([
+                    { "id": "p1", "name": "1", "program": "main", "startTime": "13:00", "endTime": "14:00", "partOfDay": "Afternoon" },
+                    { "id": "p2", "name": "2", "program": "main", "startTime": "14:00", "endTime": "15:00", "partOfDay": "Afternoon" }
+                ]),
+            ),
+            (
+                "locations",
+                json!([{ "id": "gym", "name": "Gym", "groupsThatFit": 1 }]),
+            ),
+            (
+                "fixedActivities",
+                json!([more(
+                    item("dismissal", "p2"),
+                    &[
+                        at_gym.clone(),
+                        ("earlyDay", json!("Monday")),
+                        ("earlyBlocks", json!(1))
+                    ]
+                )]),
+            ),
+            (
+                "recurringActivities",
+                json!([more(
+                    item("ball", "p1"),
+                    &[at_gym.clone(), ("days", json!([day]))]
+                )]),
+            ),
+        ]);
+        ask("setTimeClash", &setup)["answer"]["says"].clone()
+    };
+    assert_eq!(clash_on("Monday"), "sameGroup");
+    assert_eq!(clash_on("Tuesday"), Value::Null);
+}
