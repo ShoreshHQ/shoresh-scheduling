@@ -367,16 +367,25 @@ describe("today's screens' door, over the camp in this tab", () => {
       const storage = tab();
       const camp = open(storage);
       const { revision, days } = await inputs();
-      // Every cell open, the locked ones too.
-      const emptied = (await hereIn(camp).opened()).schedule.days.map(
-        ({ date, blocks, groups }) => ({
-          dateValue: date,
-          items: [],
-          rows: groups.map(() => blocks.map(() => "").join(","))
+      // The week as it is built, but for its one locked cell, left Open.
+      const week = await hereIn(camp).opened();
+      const moved = generated(week, 1).days.map(({ date, ...day }, d) => ({
+        ...day,
+        dateValue: date,
+        rows: day.rows.map((row, g) => {
+          const locks = week.schedule.days[d]?.locks[g]?.split(",") ?? [];
+          let isLocked = false;
+          return row
+            .split(",")
+            .map((cell, b) => {
+              isLocked = cell === "^" ? isLocked : locks[b] === "1";
+              return isLocked ? "" : cell;
+            })
+            .join(",");
         })
-      );
+      }));
       await assert.rejects(
-        save(camp, revision, { days: emptied, engineNotes: null }),
+        save(camp, revision, { days: moved, engineNotes: null }),
         refused(/^That didn't work, and nothing was changed/)
       );
       const without = open(storage, MEDIUM, () =>
