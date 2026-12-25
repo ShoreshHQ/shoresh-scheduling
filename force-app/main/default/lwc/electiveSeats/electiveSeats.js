@@ -32,12 +32,13 @@ import {
   buildBoard,
   bunkName,
   engineInput,
-  moveTargets,
   needsLook,
+  rankAt,
   problemSections,
   readRun
 } from "./seats";
 import { askedFor } from "./asked";
+import { electiveAt } from "./time";
 import {
   camperScheduleSheets,
   campersSheets,
@@ -55,14 +56,14 @@ const COMMITTED = "Committed";
 const DRAFT = "Draft";
 const CHANGED = "Changed since";
 const FINAL = "Final";
-const ROSTER_HEADING = '[data-id="roster-heading"]';
+const TIME = '[data-id="time"]';
 const PRIMARY = '[data-id="primary"]';
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
 const BUILD_MENU = '[data-id="build-menu"]';
 // The run's menu: where the cursor goes after Finalize (the main button is then held for good)
 // and after Start a new version (the menu it was chosen from).
-const STATE_MENU = '[data-id="state"]';
-const DOWNLOAD_MENU = '[data-id="download"]';
+const STATE_MENU = PRIMARY;
+const DOWNLOAD_MENU = PRIMARY;
 const CLEAR_HEADING = '[data-id="clear-heading"]';
 // A large camp's save goes on in the background (repo ADR 0018 choice 59): the screen reads it
 // again this often, its button saying how far it got, until it is done or stopped.
@@ -177,8 +178,6 @@ export default class ElectiveSeats extends LightningElement {
   loadTicket = 0;
   // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
   answered = 0;
-  // The name being dragged to another offering: { camperId, cell }.
-  dragging = null;
   // Downloads: the final run as they read it (one read per run and revision), and the rosters
   // on paper while they print.
   downloadHeld = null;
@@ -482,6 +481,14 @@ export default class ElectiveSeats extends LightningElement {
   get setOptions() {
     return this.sets.map((s) => ({ label: s.Name, value: s.Id }));
   }
+  /** One set is only named; with more, it is a choice. */
+  get asksSet() {
+    return this.sets.length > 1;
+  }
+  get setName() {
+    const set = this.sets.find(({ Id }) => Id === this.setId);
+    return set ? set.Name : "";
+  }
   get weekOptions() {
     return this.weeks.map((w) => ({ label: w.Name, value: w.Id }));
   }
@@ -580,10 +587,6 @@ export default class ElectiveSeats extends LightningElement {
       await this.newVersion();
       return;
     }
-    if (value === "clear") {
-      await this.openClear(STATE_MENU);
-      return;
-    }
     if (value && value !== this.runId) {
       this.runId = value;
       this.error = null;
@@ -661,23 +664,23 @@ export default class ElectiveSeats extends LightningElement {
   get showsPrimary() {
     return this.editable && !this.hasNoTimes;
   }
-  get showsCounter() {
-    return !this.hasNoTimes && (this.isAssigned || this.isFinal);
+  /** Something in Build needs a look: someone not placed, or what its Why says. */
+  get buildMark() {
+    return (
+      !this.hasNoTimes &&
+      (this.isAssigned || this.isFinal) &&
+      !!this.board &&
+      needsLook(this.board)
+    );
   }
-  get counter() {
-    const board = this.board;
-    return board
-      ? {
-          count: String(board.counter.placed),
-          label: `of ${board.counter.total} placed`,
-          name: `${board.counter.placed} of ${board.counter.total} placed`,
-          mark: needsLook(board)
-        }
-      : null;
+  get buildName() {
+    return this.buildMark ? "Build, needs a look" : "Build";
   }
   get problemList() {
     const board = this.board;
-    return board ? problemSections(board, this.t) : [];
+    return board
+      ? problemSections(board, this.t).filter(({ key }) => key !== "unplaced")
+      : [];
   }
   get hasProblems() {
     return this.problemList.length > 0;
@@ -685,8 +688,8 @@ export default class ElectiveSeats extends LightningElement {
 
   get viewButtons() {
     return [
-      ["offering", `By ${this.t.sIn("Activity")}`],
-      ["camper", `By ${this.t.sIn("Camper")}`]
+      ["offering", `By ${this.t.s("Activity")}`],
+      ["camper", `By ${this.t.s("Camper")}`]
     ].map(([key, label]) => ({
       key,
       label,
@@ -762,7 +765,7 @@ export default class ElectiveSeats extends LightningElement {
   }
   /** "Change seats" (the camp's word), in the menu of final seats. */
   get changeSeatsLabel() {
-    return `Change ${this.t.pIn("Seats")}`;
+    return `Change ${this.t.p("Seats")}`;
   }
   /** Change seats: from final seats, while no draft is being worked on. */
   get offersNewVersion() {
@@ -785,10 +788,32 @@ export default class ElectiveSeats extends LightningElement {
     if (this.saveProgress) {
       return `Saving ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`;
     }
-    return this.isAssigned ? "Finalize" : `Assign ${this.t.pIn("Seats")}`;
+    if (this.isFinal) return FINAL;
+    return this.isAssigned ? "Finalize" : `Assign ${this.t.p("Seats")}`;
   }
-  get primaryDisabled() {
-    return this.busy;
+  /** Nobody seated yet: the green button seats them; then it is Finalize's menu. */
+  get showsAssign() {
+    return (
+      this.showsBoard && this.changeable && !this.hasNoTimes && !this.isAssigned
+    );
+  }
+  get canFinalize() {
+    return this.changeable && this.isAssigned && !this.hasNoTimes;
+  }
+  get showsClear() {
+    return this.editable && this.showsBoard;
+  }
+  async handleFinalizeMenu(event) {
+    const { value } = event.detail;
+    if (value === "finalize") {
+      await this.finalize();
+    } else if (this.downloadRows.some((row) => row.value === value)) {
+      await this.download(value);
+    } else if (value === "print") {
+      await this.printRosters();
+    } else {
+      await this.handleRunMenu(event);
+    }
   }
   get showsAssignAgain() {
     return this.changeable && this.isAssigned && !this.hasNoTimes;
@@ -801,13 +826,21 @@ export default class ElectiveSeats extends LightningElement {
   }
   /** The rail's Build menu: Import choices and Assign again, when either can be done. */
   get showsBuildMenu() {
-    return this.showsBringInRow || this.showsAssignAgain;
+    return (
+      this.showsBringInRow ||
+      this.showsAssignAgain ||
+      this.showsClear ||
+      this.hasNotPlaced ||
+      this.hasProblems
+    );
   }
   handleBuildMenu(event) {
     if (event.detail.value === "bring-in") {
       this.handleBringIn();
     } else if (event.detail.value === "assign-again") {
       this.handleAssignAgain();
+    } else if (event.detail.value === "clear") {
+      this.openClear(BUILD_MENU);
     }
   }
 
@@ -1078,14 +1111,13 @@ export default class ElectiveSeats extends LightningElement {
       ...row,
       cells: row.cells.map((cell) => ({
         ...cell,
-        className: cellClass(cell, cell.key === this.openCell),
+        className: cellClass(cell),
         name: cellName(row, cell, this.lookWords(cell)),
         lookWords: this.lookWords(cell),
         countText: cell.dropped ? "Dropped" : String(cell.count),
         droppedText: cell.dropped
           ? `had ${cell.dropped.had} of ${cell.dropped.needed}`
           : "",
-        pressed: String(cell.key === this.openCell),
         offeredNot: !cell.offered
       }))
     }));
@@ -1104,44 +1136,21 @@ export default class ElectiveSeats extends LightningElement {
   get columnSpan() {
     return String(this.columns.length + 1);
   }
-  get roster() {
-    const board = this.board;
-    if (!board || !this.openCell) return null;
-    const row = board.offeringRows.find((r) =>
-      r.cells.some((c) => c.key === this.openCell)
-    );
-    const cell = row && row.cells.find((c) => c.key === this.openCell);
-    if (!cell) return null;
-    const run = this.run;
-    const targets = moveTargets(run, cell.column.time, cell.offering.id);
-    const people = cell.roster
-      .map((placed) => ({
-        key: placed.seat.id,
-        camperId: placed.camper.id,
-        name: placed.camper.name,
-        ...this.askedOf(placed.camper.id),
-        // DIV-1.5: a bunk sharing its name with another, with its division.
-        group: placed.camper.group
-          ? bunkName(run, placed.camper.group.name, placed.camper.groupId)
-          : `No ${this.t.sIn("Group")}`,
-        locked: !!placed.seat.locked,
-        lockedText: String(!!placed.seat.locked),
-        lockName: `${placed.seat.locked ? "Unlock" : "Lock"} ${placed.camper.name}`,
-        moveName: `Move ${placed.camper.name} to…`,
-        targets,
-        canMove: this.changeable && targets.length > 0,
-        draggable: String(this.changeable && targets.length > 0)
-      }))
-      .sort((a, b) => (a.name || "").localeCompare(b.name || "", "en"));
-    return {
-      heading: `${cell.offering.name} · ${cell.column.label}`,
-      people,
-      empty: people.length === 0,
-      // No line at 0 (or with no limit): a zero never asks for attention (word walk W3).
-      free: cell.free ? `${countOf(this.t, cell.free, "Seats")} free` : "",
-      day: cell.column.time.day,
-      blockId: cell.column.time.blockId
-    };
+  /** The elective and time being worked in (c/electiveTime), or null. */
+  get opened() {
+    return this.board && this.openCell
+      ? electiveAt(this.run, this.board, this.openCell, this.t)
+      : null;
+  }
+  get canWork() {
+    return this.changeable && !this.busy;
+  }
+  get camperWord() {
+    return this.t.pIn("Camper");
+  }
+  /** Said in the pop-out while it is open, else at the window's foot. */
+  get floats() {
+    return !!this.error && !this.opened;
   }
   get canChange() {
     return this.isCommitted && !this.busy;
@@ -1151,98 +1160,89 @@ export default class ElectiveSeats extends LightningElement {
   }
 
   handleCell(event) {
-    const key = event.currentTarget.dataset.cell;
-    this.openCell = this.openCell === key ? null : key;
-    this.openAsked = null;
-    if (this.openCell) this.focusAfter = '[data-id="roster-heading"]';
+    this.openTime(event.currentTarget.dataset.cell);
   }
-  handleCloseRoster() {
+  openTime(key) {
+    this.openCell = key;
+    this.openAsked = null;
+    this.error = null;
+    this.focusAfter = TIME;
+  }
+  handleCloseTime() {
     const key = this.openCell;
     this.openCell = null;
+    this.error = null;
     this.focusAfter = `button[data-cell="${cssEscape(key)}"]`;
   }
 
   async handleLock(event) {
-    const camperId = event.currentTarget.dataset.camper;
-    const roster = this.roster;
-    const person = roster && roster.people.find((p) => p.camperId === camperId);
-    if (!person) return;
+    const { camperId, locked } = event.detail;
+    const { day, blockId } = this.opened;
+    const camper = this.run.camperById.get(camperId);
     await this.change(
-      {
-        camperId,
-        day: roster.day,
-        blockId: roster.blockId,
-        locked: !person.locked
-      },
-      `${person.locked ? "Unlocked" : "Locked"} ${person.name}.`,
-      ROSTER_HEADING,
-      `.lock-button[data-camper="${cssEscape(camperId)}"]`
+      { camperId, day, blockId, locked },
+      `${locked ? "Locked" : "Unlocked"} ${camper.name}.`
     );
   }
 
   async handleMove(event) {
-    const camperId = event.currentTarget.dataset.camper;
-    const offeringId = event.detail.value;
-    const roster = this.roster;
-    const person = roster && roster.people.find((p) => p.camperId === camperId);
-    const target = person && person.targets.find((x) => x.value === offeringId);
-    if (!target) return;
+    const { camperId, offeringId } = event.detail;
+    const { day, blockId } = this.opened;
+    const camper = this.run.camperById.get(camperId);
+    const offering = this.run.offeringById.get(offeringId);
     await this.change(
-      { camperId, day: roster.day, blockId: roster.blockId, offeringId },
-      `Moved ${person.name} to ${target.label}, locked.`,
-      ROSTER_HEADING,
-      `.move[data-camper="${cssEscape(camperId)}"]`
+      { camperId, day, blockId, offeringId },
+      `Moved ${camper.name} to ${offering.name}, locked.`
     );
   }
 
-  // A name dragged onto another offering at the same time: the grid's grammar.
-  handleDragStart(event) {
-    const camperId = event.currentTarget.dataset.camper;
-    event.dataTransfer.setData("text/plain", camperId);
-    event.dataTransfer.effectAllowed = "move";
-    this.dragging = { camperId, cell: this.openCell };
-  }
-  handleDragOver(event) {
-    const cell = event.currentTarget.dataset.cell;
-    if (this.canDropOn(cell)) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-    }
-  }
-  async handleDrop(event) {
-    const cellKey = event.currentTarget.dataset.cell;
-    const dragging = this.dragging;
-    const allowed = this.canDropOn(cellKey);
-    this.dragging = null;
-    if (!dragging || !allowed) return;
-    event.preventDefault();
+  /** Everyone with no seat at a time that is theirs, once for each such time. */
+  get notPlaced() {
     const board = this.board;
-    const cell = board.offeringRows
-      .flatMap((r) => r.cells)
-      .find((c) => c.key === cellKey);
-    const person = this.roster.people.find(
-      (p) => p.camperId === dragging.camperId
-    );
-    await this.change(
-      {
-        camperId: dragging.camperId,
-        day: cell.column.time.day,
-        blockId: cell.column.time.blockId,
-        offeringId: cell.offering.id
-      },
-      `Moved ${person ? person.name : ""} to ${cell.offering.name}, locked.`
-    );
+    if (!board || !this.isAssigned) return [];
+    return board.problems.unplaced.map(({ camper, column }) => {
+      const cell = board.offeringRows
+        .flatMap(({ cells }) => cells)
+        .filter((one) => one.offered && one.column.key === column.key)
+        .sort(
+          (a, b) =>
+            this.rankOf(camper, column, a) - this.rankOf(camper, column, b)
+        )[0];
+      const asked = askedFor(this.run, board.seatAt, camper.id, this.t);
+      return {
+        key: `${camper.id}|${column.key}`,
+        camperId: camper.id,
+        cell: cell ? cell.key : null,
+        name: camper.name,
+        bunk: camper.group
+          ? bunkName(this.run, camper.group.name, camper.groupId)
+          : `No ${this.t.sIn("Group")}`,
+        time: column.label,
+        choices: asked.unreadable
+          ? "Choices couldn't be read"
+          : asked.lists
+              .flatMap(({ rows }) => rows.map(({ name }) => name))
+              .join(", ") || "No choices"
+      };
+    });
   }
-  canDropOn(cellKey) {
-    const dragging = this.dragging;
-    if (!dragging || !this.canChange || cellKey === dragging.cell) return false;
-    const [fromTime] = splitCell(dragging.cell);
-    const [toTime] = splitCell(cellKey);
-    const board = this.board;
-    const target =
-      board &&
-      board.offeringRows.flatMap((r) => r.cells).find((c) => c.key === cellKey);
-    return fromTime === toTime && !!target && target.offered;
+  /** Where an elective is among a camper's choices then; one not chosen comes last. */
+  rankOf(camper, column, { offering }) {
+    const ranked = rankAt(
+      this.board.choices,
+      camper.id,
+      column.key,
+      offering.activityId
+    );
+    return ranked ? ranked.rank || 1 : Infinity;
+  }
+  get hasNotPlaced() {
+    return this.notPlaced.length > 0;
+  }
+  /** At their time, on what they asked for first. */
+  handleNotPlaced(event) {
+    const { cell } = event.currentTarget.dataset;
+    if (cell) this.openTime(cell);
   }
 
   /**
@@ -1251,7 +1251,7 @@ export default class ElectiveSeats extends LightningElement {
    * back to the control that asked (from), or the roster heading when that is gone, never to the
    * page (the controls were off while it was sent; WCAG 2.4.3).
    */
-  async change(fields, said, focusAfter = ROSTER_HEADING, from = null) {
+  async change(fields, said, focusAfter = TIME, from = null) {
     if (!this.canChange) return;
     // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
     const ticket = this.loadTicket;
@@ -1285,7 +1285,7 @@ export default class ElectiveSeats extends LightningElement {
       if (this.isHere(ticket, runId)) {
         this.focusAfter = done
           ? focusAfter
-          : [from, ROSTER_HEADING, PRIMARY].filter(Boolean);
+          : [from, TIME, PRIMARY].filter(Boolean);
       }
       this.busy = false;
     }
@@ -1301,8 +1301,7 @@ export default class ElectiveSeats extends LightningElement {
     if (!row || !row.target) return;
     if (row.target.view === "offering") {
       this.viewMode = "offering";
-      this.openCell = row.target.cell;
-      this.focusAfter = '[data-id="roster-heading"]';
+      this.openTime(row.target.cell);
     } else {
       this.viewMode = "camper";
       this.focusAfter = row.target.camperId
@@ -1434,9 +1433,8 @@ export default class ElectiveSeats extends LightningElement {
   get downloadRows() {
     return [
       ["rosters", "Rosters", ICONS.rosters, ""],
-      ["print", "Print rosters", ICONS.print, ""],
-      ["schedules", "Camper schedules", ICONS.person, ""],
-      ["report", "Full report", ICONS.sheet, ""],
+      ["schedules", `${this.t.s("Camper")} Schedules`, ICONS.person, ""],
+      ["report", "Full Report", ICONS.sheet, ""],
       ["campers", this.t.p("Camper"), ICONS.edit, "to edit and import again"]
     ].map(([value, label, icon, aside]) => ({
       value,
@@ -1446,17 +1444,6 @@ export default class ElectiveSeats extends LightningElement {
       dataId: `download-${value}`,
       name: aside ? `${label}, ${aside}` : label
     }));
-  }
-
-  async handleDownloadMenu(event) {
-    const value = event.detail.value;
-    if (value === "clear") {
-      await this.openClear(DOWNLOAD_MENU);
-    } else if (value === "print") {
-      await this.printRosters();
-    } else if (value) {
-      await this.download(value);
-    }
   }
 
   /** The final run as the downloads read it: read once per run and revision. */
@@ -1815,11 +1802,10 @@ export default class ElectiveSeats extends LightningElement {
   }
 }
 
-function cellClass(cell, open) {
+function cellClass(cell) {
   const classes = ["seat-cell"];
   if (!cell.offered) classes.push("seat-cell_off");
   if (cell.dropped) classes.push("seat-cell_dropped");
-  if (open) classes.push("scheduler-raised", "seat-cell_open");
   return classes.join(" ");
 }
 
@@ -1831,11 +1817,6 @@ function cellName(row, cell, lookWords) {
   const of = cell.seats == null ? "" : ` of ${cell.seats}`;
   const look = lookWords ? `, ${lookWords.toLowerCase()}` : "";
   return `${row.name}, ${cell.column.words}: ${cell.count}${of}${look}`;
-}
-
-function splitCell(key) {
-  const at = String(key || "").lastIndexOf("|");
-  return [key.slice(0, at), key.slice(at + 1)];
 }
 
 function firstName(name) {

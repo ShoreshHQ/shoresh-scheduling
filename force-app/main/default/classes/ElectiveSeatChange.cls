@@ -1,7 +1,8 @@
 /**
  * One seat by hand (electives slice E7; repo ADR 0018 choice 32; desktop setElectiveAssignment.js
  * and DraftRunView.jsx). A move ("Move to…", or a name dropped on another offering) is a hand move
- * and locked, as the desktop makes it ("A move made by hand is a manual, locked placement"). A
+ * and locked, as the desktop makes it ("A move made by hand is a manual, locked placement"). A seat
+ * locked already isn't moved until it is unlocked (ELECT-5.2; Greg, 2026-12-25). A
  * move into an offering already full then goes through and the offering shows over its seats
  * (Greg, 2026-11-07: a hand edit is never refused for a setup reason; the desktop refuses it). The
  * padlock locks or unlocks a seat as it is, a lock that no longer fits included. Checked as Assign's seats are
@@ -91,9 +92,24 @@ public with sharing class ElectiveSeatChange {
     return camper + ' is already in ' + offering + ' then; nothing changed.';
   }
 
+  /** "Ivy Snowberry · Monday · Period 2 is locked.": a locked seat isn't moved (ELECT-5.2, LOCK-4.13). */
+  private static String isLocked(Id camperId, ElectivePeriod at) {
+    return nameOf(camperId) +
+      ' · ' +
+      DayWords.say(at.day) +
+      ' · ' +
+      at.blockName +
+      ' is locked.';
+  }
+
+  private static String nameOf(Id camperId) {
+    return [SELECT Name FROM Camper__c WHERE Id = :camperId WITH USER_MODE]
+    .Name;
+  }
+
   private static String alreadyIn(Id camperId, Id offeringId) {
     return alreadyIn(
-      [SELECT Name FROM Camper__c WHERE Id = :camperId WITH USER_MODE].Name,
+      nameOf(camperId),
       [
         SELECT Activity__r.Name
         FROM Offering__c
@@ -137,6 +153,9 @@ public with sharing class ElectiveSeatChange {
     wanted.blockId = request.blockId;
     wanted.offeringId = request.offeringId;
     ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, wanted);
+    if (seat != null && seat.Locked__c == true) {
+      throw new SchedulingException(isLocked(request.camperId, at));
+    }
     Assignment__c result = seat == null
       ? ElectiveSeatChecks.newSeat(state, wanted, at)
       : seat;

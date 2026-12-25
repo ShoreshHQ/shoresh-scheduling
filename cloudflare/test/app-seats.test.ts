@@ -694,6 +694,7 @@ describe("one seat by hand", () => {
       groupName: null
     });
     assert.equal(made.revision, 2);
+    await change({ camperId: camper, locked: false });
     const moved = await change({ camperId: camper, offeringId: ROPES });
     assert.deepEqual(moved.seats, [{ ...seat, offeringId: ROPES }]);
     const unlocked = await change({ camperId: camper, locked: false });
@@ -708,6 +709,21 @@ describe("one seat by hand", () => {
     );
     open();
     assert.deepEqual((await openRun()).seats, locked.seats);
+  });
+
+  it("isn't moved while it is locked, and nothing changes (ELECT-5.2)", async () => {
+    const camper = oneIn(...UPPER);
+    const before = await change({ camperId: camper, offeringId: ARCHERY });
+    await assert.rejects(
+      () => change({ camperId: camper, offeringId: ROPES }),
+      (error: { body?: { message?: string } }) => {
+        assert.match(error.body?.message ?? "", / · .+ · .+ is locked\.$/);
+        return true;
+      }
+    );
+    const after = await openRun();
+    assert.deepEqual(after.seats, before.seats);
+    assert.equal(after.revision, before.revision);
   });
 
   it("is locked when its lock is sent with the offering they are already in", async () => {

@@ -732,3 +732,19 @@ table {
   height: 12px;
   flex: none;
 }
+
+/* The bar on one line: the week, the set, the views; Build and the green button at its end. */
+.views,
+.ends {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+}
+
+.ends {
+  margin-left: auto;
+}
+
+.not-placed {
+  gap: var(--scheduler-s4);
+}

@@ -1511,7 +1511,7 @@ const CAPABILITIES = [
     ...act(
       "move_elective_seat",
       "move_elective_seat",
-      "Move a camper's elective seat. To another elective at the same time, as dragging their name (or Move to) on the Elective seats screen does: the seat is then moved by hand and locked, so assigning again keeps it. Send the seen from read_elective_seats_now, and read again before the next move.",
+      "Move a camper's elective seat. To another elective at the same time, as dragging their name (or Move to) on the Elective seats screen does: the seat is then moved by hand and locked, so assigning again keeps it. A locked seat isn't moved (\"… is locked.\"): tell the person, and unlock it with lock_elective_seat only when they ask for that. Send the seen from read_elective_seats_now, and read again before the next move.",
       {
         ...ELECTIVE_RUN,
         camper: {
