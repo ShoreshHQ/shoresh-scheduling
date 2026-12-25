@@ -100,7 +100,7 @@ export interface OpenedState {
   /** The week's checks; null until it is built. */
   readonly checks: Checks | null;
   /** What stays true of the week as it is, and has no place in its grid or its checks. */
-  readonly notices: readonly string[];
+  readonly notice: string | null;
   /** Under way: how far, 0 to 1 (null until known), and what it is doing now (null: nothing to say). */
   readonly busy: {
     readonly doing: "building" | "saving";
@@ -227,19 +227,16 @@ export function openWeek(
     const named = namedNow(now);
     const isBuilt = now.schedule.option !== null;
     let checks: Checks | null = null;
-    const notices: string[] = [];
+    let notice: string | null = null;
     if (isBuilt) {
       const why = await ask(namedApart(named));
       const { problem, reasons } = setupChanged(named, words, atCamp);
       checks = checksOf(named, why, reasons, words, dayName, atCamp);
-      if (why === null) {
-        notices.push(
-          `This ${words.oneIn("Week")}'s checks couldn't be worked out. ${await whyNoChecks(now)}`.trim()
-        );
-      }
-      if (problem !== null) {
-        notices.push(problem);
-      }
+      // Said once: what is wrong with the week's own setup comes before having nothing to place.
+      notice =
+        why === null
+          ? `This ${words.oneIn("Week")}'s checks couldn't be worked out. ${problem ?? (await whyNoChecks(now))}`.trim()
+          : problem;
     }
     return {
       is: "open",
@@ -249,7 +246,7 @@ export function openWeek(
       days: shownDays(named, words, dayName, atCamp),
       isBuilt,
       checks,
-      notices,
+      notice,
       busy: null,
       ...rest
     };

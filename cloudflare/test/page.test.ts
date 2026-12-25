@@ -560,6 +560,39 @@ describe("when something is in the way", () => {
     await generate(page);
   });
 
+  it("the background worker breaks while it builds: says so, and it can be tried again", async () => {
+    const { open } = await put(benchCamp("large"));
+    const page = await open();
+    await page.first(`{
+      const Real = Worker;
+      window.workers = [];
+      window.Worker = class extends Real {
+        constructor(...all) {
+          super(...all);
+          workers.push(this);
+        }
+        terminate() {
+          this.isEnded = true;
+          super.terminate();
+        }
+      };
+    }`);
+    await page.reload();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await page.click(GENERATE);
+    await page.until("document.querySelector('.progress')?.ariaValueNow > 0");
+    // What a browser tells the page of a worker that fails outside its own answers.
+    await page.run(`workers.at(-1).dispatchEvent(new ErrorEvent("error"))`);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.equal(
+      await page.text("[role=alert]"),
+      "Week 1 wasn't generated. Try again."
+    );
+    assert.equal(await page.run("workers.every((one) => one.isEnded)"), true);
+    await generate(page);
+    assert.equal(await page.run("workers.length"), 2);
+  });
+
   it("the sign-in ends after Cancel: Generate says so, and Reload loads the page again", async () => {
     const page = await cancelled();
     await page.headers({});

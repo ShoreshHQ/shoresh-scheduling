@@ -108,10 +108,21 @@ export function startProgram(
 ): Program {
   const child = spawn(command, args, options);
   const { pid } = child;
+  /** It and all it started. Asked before it ends: after, nothing says which were its own. */
+  const itsOwn = (): readonly number[] => {
+    if (pid === undefined) {
+      return [];
+    }
+    try {
+      return [pid, ...startedBy(pid).map((one) => one.pid)];
+    } catch (error) {
+      // It is still to be ended, whatever can't be known of the rest.
+      console.error(error);
+      return [pid];
+    }
+  };
   const end = (): readonly number[] => {
-    // Asked first: once it has ended, nothing says which were its own.
-    const all =
-      pid === undefined ? [] : [pid, ...startedBy(pid).map((one) => one.pid)];
+    const all = itsOwn();
     child.kill(endedBy);
     return all;
   };
@@ -131,11 +142,12 @@ export function startProgram(
     child,
     ended,
     stop: async (ask) => {
+      const before = ask === undefined ? [] : itsOwn();
       if (ask !== undefined) {
         void ask().catch(() => undefined);
         await waited();
       }
-      const all = end();
+      const all = [...new Set([...before, ...end()])];
       await waited();
       child.kill("SIGKILL");
       await ended;

@@ -127,7 +127,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
-  const notices = make("div", { class: "standing" });
+  const notice = make("div", { class: "standing" });
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
@@ -143,7 +143,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     ),
     make("div", { class: "scheduler-hairline" }),
     messages,
-    notices,
+    notice,
     work
   );
 
@@ -190,11 +190,9 @@ function openedView(): (state: OpenedState) => HTMLElement {
       return isBuilt && one !== undefined ? drawDay(one) : null;
     }
   );
-  const standing = redrawn((shown: OpenedState["notices"]) => {
-    const all = document.createDocumentFragment();
-    all.append(...shown.map((one) => make("p", { class: "notice" }, one)));
-    return all;
-  });
+  const standing = redrawn((shown: OpenedState["notice"]) =>
+    shown === null ? null : make("p", { class: "notice" }, shown)
+  );
   const start = make(
     "div",
     { class: "start" },
@@ -278,7 +276,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     pills(days, state.days, day);
     checks(counter, state.checks);
     drawMessages();
-    standing(notices, state.notices);
+    standing(notice, state.notice);
     grid(work, state.days, day, isBuilt);
     if (!isBuilt && state.can.includes("generate")) {
       work.replaceChildren(start);
