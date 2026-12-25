@@ -43,7 +43,7 @@ async function besideTeens(
     .allInnerTexts();
   if (pictured !== undefined) {
     await within
-      .locator('[data-id="counter"] .look-row')
+      .locator('[data-id="counter"] .look-row', { hasText: "Teen Swim" })
       .last()
       .scrollIntoViewIfNeeded();
     await picture(page, pictured);

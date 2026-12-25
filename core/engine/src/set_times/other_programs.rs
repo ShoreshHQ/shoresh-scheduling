@@ -552,6 +552,33 @@ mod tests {
         );
     }
 
+    /// Both groups at one thing are one entry with its name once; a recurring activity off this week
+    /// is nowhere, and neither is one with no place, which nobody else could be in the way of.
+    #[test]
+    fn a_published_name_is_said_once_and_one_off_or_nowhere_not_at_all() {
+        let mut nowhere = set_time("Lineup", "Rest hour", "Gym", &json!({}));
+        nowhere["location"] = Value::Null;
+        let canoe = set_time(
+            "Canoe",
+            "Afternoon",
+            "Field A",
+            &json!({ "days": ["Monday"] }),
+        );
+        let setup = with(&[
+            ("fixedActivities", json!([nowhere])),
+            ("recurringActivities", json!([canoe])),
+            (
+                "weekExceptions",
+                json!([{ "week": "w1", "recurringActivity": "Canoe" }]),
+            ),
+        ]);
+        let held = [("A", "Swim"), ("R", "Canoe"), ("F", "Lineup")];
+        assert_eq!(
+            lines(&setup, &monday(&held, ["1,2,3", "1,,"])),
+            ["06-29 10:30-11:15 Pool Swim x2 [Swim]"]
+        );
+    }
+
     #[test]
     fn a_program_never_counts_itself() {
         let setup = with(&[(
