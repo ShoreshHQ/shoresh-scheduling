@@ -307,6 +307,18 @@ describe("a camp's tables brought up to date", () => {
           do: "change",
           kind: "fixedActivities",
           row: { ...lunch, timeBlock: block.id, length: 1 }
+        },
+        // The others have no time still: they can't clash with it, whoever they are for.
+        {
+          do: "add",
+          kind: "whoRows",
+          row: {
+            id: "club-for",
+            recurringActivity: "kept-club",
+            electiveSet: null,
+            division: null,
+            group: camp.groups[0]?.id ?? ""
+          }
         }
       ]
     });

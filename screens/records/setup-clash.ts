@@ -135,18 +135,22 @@ function sideOf(
   return item ? "item" : null;
 }
 
-/** The setup as the core reads it, without the rows that can't clash. */
+/**
+ * The setup as the core reads it, without the rows that can't clash. A fixed or recurring activity
+ * kept before the records held times has none until someone chooses it (migrations.ts, step 7): it
+ * never happens, so it is left out with its rows, and stops no other from being saved.
+ */
 function requestOf(next: SeasonSetup): string {
-  const {
-    programs,
-    weeks,
-    divisions,
-    groups,
-    timeBlocks,
-    locations,
-    fixedActivities,
-    recurringActivities
-  } = next;
+  const { programs, weeks, divisions, groups, timeBlocks, locations } = next;
+  const timed = <T extends { readonly timeBlock: string | null }>(
+    rows: readonly T[]
+  ): T[] => rows.filter(({ timeBlock }) => timeBlock !== null);
+  const fixedActivities = timed(next.fixedActivities);
+  const recurringActivities = timed(next.recurringActivities);
+  const isAsked = (
+    rows: readonly { readonly id: string }[],
+    id: string | null
+  ): boolean => id === null || byId(rows, id) !== undefined;
   return JSON.stringify({
     call: "setTimeClash",
     setup: {
@@ -161,10 +165,15 @@ function requestOf(next: SeasonSetup): string {
       recurringActivities,
       electiveSets: [],
       coverages: next.whoRows.filter(
-        ({ recurringActivity }) => recurringActivity !== null
+        ({ recurringActivity }) =>
+          recurringActivity !== null &&
+          isAsked(recurringActivities, recurringActivity)
       ),
       weekExceptions: next.weekExceptions.filter(
-        ({ activity }) => activity === null
+        ({ activity, fixedActivity, recurringActivity }) =>
+          activity === null &&
+          isAsked(fixedActivities, fixedActivity) &&
+          isAsked(recurringActivities, recurringActivity)
       ),
       specialDates: []
     }
