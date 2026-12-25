@@ -257,16 +257,18 @@ mod tests {
     use serde_json::{Value, json};
 
     /// LOCK-4.12: an activity at most 0 times a week that the director placed isn't over its
-    /// limit, while one a build placed is: Bunk 1 has Archery twice, once locked, so it is 1 over.
+    /// limit, while one a build placed is: Bunk 1 has Archery three times, once locked, so 2 are
+    /// over, both Bunk 1's. The locked one is dotted too, for being on Monday twice, which isn't
+    /// over.
     #[test]
     fn lock_4_12_only_what_a_build_placed_is_over_a_limit_of_0() {
         let blocks = json!([{ "id": "b1", "name": "Period 1", "startTime": "09:00", "endTime": "10:00" },
                             { "id": "b2", "name": "Period 2", "startTime": "10:00", "endTime": "11:00" }]);
-        let day = |date: &str| {
+        let day = |date: &str, row: &str| {
             json!({ "dateValue": date, "blocks": blocks, "groups": [{ "id": "g1", "name": "Bunk 1" }],
-                    "items": [{ "kind": "A", "id": "archery", "name": "Archery" }], "rows": ["1,"] })
+                    "items": [{ "kind": "A", "id": "archery", "name": "Archery" }], "rows": [row] })
         };
-        let days = json!([day("2026-07-06"), day("2026-07-07")]);
+        let days = json!([day("2026-07-06", "1,1"), day("2026-07-07", "1,")]);
         let request = json!({
             "call": "writeWhy",
             "camp": { "groups": [{ "id": "g1", "name": "Bunk 1" }], "timeBlocks": blocks, "days": days,
@@ -278,8 +280,8 @@ mod tests {
         let answer: Value =
             serde_json::from_str(&crate::door::answer(&request.to_string())).unwrap();
         let row =
-            json!({ "id": "archery", "name": "Archery", "placed": 1, "goal": 0, "groups": 1 });
+            json!({ "id": "archery", "name": "Archery", "placed": 2, "goal": 0, "groups": 1 });
         let over = &answer["answer"]["measure"]["over"];
-        assert_eq!(over, &json!({ "count": 1, "rows": [row] }), "{answer}");
+        assert_eq!(over, &json!({ "count": 2, "rows": [row] }), "{answer}");
     }
 }
