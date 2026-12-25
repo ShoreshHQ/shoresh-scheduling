@@ -169,7 +169,7 @@ async function saveManual(here: Here, sent: Sent): Promise<Row> {
               notes: null,
               setup: "",
               revision: String(now.revision),
-              setupName: setupNameIn(week)
+              setupName: setupNameIn(week, week.specialEvents)
             },
             edit.answer
           );
