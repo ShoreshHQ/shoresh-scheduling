@@ -248,4 +248,31 @@ describe("a build is cancelled while a save waits for the core", () => {
     isBusy = false;
     assert.ok("answer" in (await save()));
   });
+
+  it("warmed, its file is fetched before any question, once, and a question then uses it", async () => {
+    const { forBuilds, warm } = coreInBackground(
+      "engine.wasm",
+      "core-worker.js"
+    );
+    warm();
+    warm();
+    await until(() => fetches === 1);
+    assert.equal(workers.length, 0, "nothing is asked, so no worker starts");
+    await forBuilds.ask("a week");
+    assert.equal(fetches, 1, "the question found it there");
+  });
+
+  it("warmed where nothing answers, it says nothing and is fetched again at the first question", async () => {
+    isReached = false;
+    const { forBuilds, warm } = coreInBackground(
+      "engine.wasm",
+      "core-worker.js"
+    );
+    warm();
+    await until(() => fetches === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    isReached = true;
+    await forBuilds.ask("a week");
+    assert.equal(fetches, 2);
+  });
 });

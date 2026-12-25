@@ -52,6 +52,9 @@ camp.seasons().then(
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
+    // The camp is on screen: now the core's file, which a person's first build or save would wait for.
+    // After the page's own work, so it never slows what is already being drawn.
+    setTimeout(core.warm, 0);
     if (camp.isLost) {
       // Said as the screens say their own news; it stays until it is closed.
       document.dispatchEvent(

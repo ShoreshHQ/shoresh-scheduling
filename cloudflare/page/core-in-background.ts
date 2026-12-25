@@ -83,6 +83,11 @@ export interface CoreInBackground {
    * stopped it is asked once more, of the fresh one.
    */
   readonly forSaves: (request: string) => Promise<string>;
+  /**
+   * Begins fetching the core's file now, asking nothing, so that a person's first build finds it
+   * there. Where it doesn't come, nothing is said and it is fetched again at the first question.
+   */
+  readonly warm: () => void;
 }
 
 /** `wasm` and `script` are addresses. Neither is fetched before the first question. */
@@ -195,6 +200,15 @@ export function coreInBackground(
   };
 
   return {
+    warm: () => {
+      compiled ??= compile(wasm);
+      const warming = compiled;
+      warming.catch(() => {
+        if (compiled === warming) {
+          compiled = undefined;
+        }
+      });
+    },
     forBuilds: { ask, stop },
     forSaves: async (request) => {
       try {
