@@ -42,7 +42,7 @@ const settled = (read: Promise<unknown>): Promise<unknown> =>
 const inOwnWords = (message: string): Error =>
   Object.assign(new Error(message), { ownWords: true, importRefused: true });
 const TOO_MUCH = inOwnWords(
-  "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again."
+  "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again."
 );
 
 describe("an Excel file read in the background", () => {

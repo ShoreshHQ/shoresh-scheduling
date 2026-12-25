@@ -42,7 +42,7 @@ const csv = (rows: Cells): string =>
     )
     .join("\r\n");
 const TOO_MUCH =
-  "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
+  "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
 /** A workbook whose one sheet is this, however odd. */
 const withSheet = (sheet: string): Buffer =>
   zipOf(
@@ -485,6 +485,25 @@ describe("a list imported in Chrome", () => {
       assert.equal(await said.innerText(), TOO_MUCH);
       await picture(page, "refused-takes-too-long");
       await give(page, "xlsx", [["Activity"], ["Chess"]]);
+      assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
+    }));
+
+  it("says when the browser is too old to open one, and still reads a .csv", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.route("**/file-worker.js", async (route) => {
+        const came = await route.fetch();
+        await route.fulfill({
+          response: came,
+          body: `delete self.DecompressionStream;${await came.text()}`
+        });
+      });
+      const { said } = await refused(page, workbookWith([]));
+      assert.equal(
+        said,
+        "This browser is too old to open Excel files. Nothing was imported. Update it, or save the file as .csv, and try again."
+      );
+      await picture(page, "refused-old-browser");
+      await give(page, "csv", [["Activity"], ["Chess"]]);
       assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
     }));
 

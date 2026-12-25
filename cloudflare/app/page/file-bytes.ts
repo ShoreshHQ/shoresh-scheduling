@@ -51,7 +51,7 @@ const tooMuch = (): Error =>
   );
 export const takesTooMuch = (): Error =>
   refusal(
-    "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again."
+    "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again."
   );
 const notExcel = (): Error =>
   refusal("Shoresh reads Excel files. Save it as Excel (.xlsx) and try again.");
@@ -88,12 +88,25 @@ function sizesOf(
   return { packed, unpacked };
 }
 
+const tooOld = (): Error =>
+  refusal(
+    "This browser is too old to open Excel files. Nothing was imported. Update it, or save the file as .csv, and try again."
+  );
+/** Chrome and Edge have it since 103, Firefox since 113, Safari since 16.4. */
+function unpacker(): DecompressionStream {
+  try {
+    return new DecompressionStream("deflate-raw");
+  } catch {
+    throw tooOld();
+  }
+}
+
 /** What was packed, which must be exactly as long as the zip says: no more than that is unpacked. */
 async function unpackedFrom(packed: Bytes, length: number): Promise<Bytes> {
   const holds = new Uint8Array(length);
   const reader = new Blob([packed])
     .stream()
-    .pipeThrough(new DecompressionStream("deflate-raw"))
+    .pipeThrough(unpacker())
     .getReader();
   let at = 0;
   try {

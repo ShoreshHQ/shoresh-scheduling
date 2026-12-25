@@ -429,7 +429,7 @@ describe("a workbook is refused", () => {
   it("when it has more to make something of than a tab has memory for", async () => {
     const takesTooMuch = {
       message:
-        "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.",
+        "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again.",
       ownWords: true,
       importRefused: true
     };
@@ -447,6 +447,28 @@ describe("a workbook is refused", () => {
         ]);
       await given(filled(5_000_000 - besides));
       await refused(filled(5_000_001), takesTooMuch);
+    }
+  });
+
+  it("when the browser has nothing to unpack it with, or nothing for this packing", async () => {
+    const { DecompressionStream: unpacker } = globalThis;
+    try {
+      for (const without of [
+        undefined,
+        function (): never {
+          throw new TypeError("Unsupported compression format: 'deflate-raw'");
+        }
+      ]) {
+        Object.assign(globalThis, { DecompressionStream: without });
+        await refused(written("xlsx"), {
+          message:
+            "This browser is too old to open Excel files. Nothing was imported. Update it, or save the file as .csv, and try again.",
+          ownWords: true,
+          importRefused: true
+        });
+      }
+    } finally {
+      globalThis.DecompressionStream = unpacker;
     }
   });
 
