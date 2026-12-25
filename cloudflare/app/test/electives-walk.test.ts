@@ -143,4 +143,65 @@ describe("electives, walked", () => {
       await sure.click();
       await keeps(page, []);
     }));
+
+  it("marks a linked choice's periods as guessed, and Looks right takes the mark off", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electives");
+      const list = page.locator('[data-screen="electives"]:visible');
+      const details = page.locator(`c-elective-details ${id("details")}`);
+      const open = async (): Promise<void> => {
+        await list
+          .locator('[data-row-key="row-of1"][data-id="details"]')
+          .click();
+        await details.waitFor();
+      };
+      await open();
+      await details.locator(id("add-linked-choice")).click();
+      await details.locator(id("period")).first().click();
+      await keeps(page, [{ name: "Archery" }]);
+      // What an import would have guessed about that choice's periods.
+      const recordId = ((await kept(page)) as { id: string }[])[0]?.id ?? "";
+      await page.evaluate((record: string) => {
+        const key = Object.keys(sessionStorage).find((one) =>
+          one.startsWith("app-kept")
+        );
+        const held = JSON.parse(sessionStorage.getItem(key ?? "") ?? "{}") as {
+          rows: object[];
+        };
+        const id = "learned-00000001";
+        held.rows.push({
+          kind: "learned",
+          id,
+          row: {
+            id,
+            question: `guessed|old|x|x|x|periods|${record}`,
+            answer: "x",
+            shape: null,
+            fromSuggestion: false,
+            fromLearned: false,
+            guess: `${record}|periods`,
+            savedAt: "2026-07-03T12:01:00.000Z",
+            answeredOn: "2026-07-03",
+            byYou: true,
+            byName: null,
+            inBin: false
+          }
+        });
+        sessionStorage.setItem(key ?? "", JSON.stringify(held));
+      }, recordId);
+      await page.reload();
+      await open();
+      const mark = details.locator('[data-id="periods-guess"]');
+      await mark.waitFor();
+      await picture(page, "7-periods-guessed");
+      await mark.locator('[data-id="guess-mark"]').click();
+      await mark.locator('[data-id="looks-right"]').click();
+      await mark.waitFor({ state: "detached" });
+      await page.reload();
+      await open();
+      await details.locator(id("period")).first().waitFor();
+      assert.equal(await mark.count(), 0, "the mark stays off");
+    }));
 });

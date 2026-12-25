@@ -487,6 +487,68 @@ describe("the app, walked", () => {
       ));
   }
 
+  it("starts a week over that has a special day on it, leaving that day as it is", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        await built(page, "small");
+        const week = weekOn(page, "generated-schedule");
+        const before = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        await week.choose("build-menu", '[data-action="StartOver"]');
+        await page.waitForTimeout(1500);
+        assert.equal(
+          await page.locator(".scheduler-refusal:visible").count(),
+          0,
+          "Start over was refused"
+        );
+        const left = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        assert.ok(left.length < before.length, "the activities went");
+        await picture(page, "19-started-over-special-day");
+      },
+      {
+        at: "try/small/",
+        start: (page) =>
+          page.route("**/small.json", async (route) => {
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                specialDays: [
+                  {
+                    id: "zoo",
+                    name: "Zoo",
+                    notes: null,
+                    plan: null,
+                    sortOrder: 1
+                  }
+                ],
+                specialDates: [
+                  {
+                    id: "zoo-date",
+                    week: "w1",
+                    day: "Tuesday",
+                    specialDay: "zoo",
+                    specialEvent: null
+                  }
+                ]
+              }
+            }));
+            await route.fulfill({ json: { camp: { ...camp, seasons }, rows } });
+          })
+      }
+    ));
+
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
