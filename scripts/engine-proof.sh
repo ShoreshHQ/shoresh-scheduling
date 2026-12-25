@@ -380,6 +380,12 @@ clean_text() { # LIMIT: one short line, without the characters a table cell can'
   tr -d '|`\r' | tr '\n\t' '  ' | cut -c1-"${1:-140}"
 }
 
+# Beside the patches: the mistakes known to change nothing, each with its reason.
+CHANGES_NOTHING="changes-nothing.txt"
+why_nothing() { # FILE NAME: the reason given for a patch, or nothing
+  [ -f "$1" ] && awk -v n="$2:" 'index($0, n) == 1 {print substr($0, length(n) + 1); exit}' "$1" || true
+}
+
 # A patch file's name: plain letters, digits, dot, dash and underscore, starting with a letter or digit.
 SAFE_NAME='^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(patch|diff)$'
 SAFE_DIR='^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$'
@@ -408,6 +414,18 @@ cmd_mutants() {
     patches+=("$patch_dir/$name")
   done < <(find "$CODE/$patch_dir" -mindepth 1 -maxdepth 1 \( -name '*.patch' -o -name '*.diff' \) -print0 | LC_ALL=C sort -z)
   [ "${#patches[@]}" -gt 0 ] || fail "no .patch or .diff file in $patch_dir: zero mistakes tried"
+
+  # The mistakes that change no answer, so no test can catch them: "NAME: why", a line each.
+  local known="$CODE/$patch_dir/$CHANGES_NOTHING" line
+  [ ! -L "$known" ] || fail "$CHANGES_NOTHING is not a regular file"
+  if [ -f "$known" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      [ -n "$line" ] || continue
+      name=${line%%:*}
+      [[ $name =~ $SAFE_NAME ]] && [ -f "$CODE/$patch_dir/$name" ] || fail "$CHANGES_NOTHING names '$name', which is no patch in $patch_dir"
+      [[ $line =~ ^[^:]+:[[:space:]]*[^[:space:]] ]] || fail "$CHANGES_NOTHING gives no reason for $name"
+    done <"$known"
+  fi
 
   mkdir -p "$OUT/logs" "$WORK"
   # Every test runs its own default sweep. Asked for more than the ordinary camps' own default, all
@@ -507,6 +525,11 @@ cmd_mutants() {
           else
             result="SURVIVED"
             detail="all $passed tests and the rulebook passed"
+            line=$(why_nothing "$known" "$name")
+            if [ -n "$line" ]; then
+              result="CHANGES NOTHING"
+              detail="$detail, as said: $(clean_text 300 <<<"$line")"
+            fi
           fi
         fi
       else
@@ -525,19 +548,27 @@ cmd_mutants() {
   cd "$WORK"
   rm -rf "$WORK/clean"
 
-  local caught survived other total
+  local caught survived nothing other total wrong=""
   total=$(wc -l <"$rows" | tr -d ' ')
   caught=$(awk -F'\t' '$2 == "CAUGHT"' "$rows" | wc -l | tr -d ' ')
   survived=$(awk -F'\t' '$2 == "SURVIVED"' "$rows" | wc -l | tr -d ' ')
-  other=$((total - caught - survived))
+  nothing=$(awk -F'\t' '$2 == "CHANGES NOTHING"' "$rows" | wc -l | tr -d ' ')
+  other=$((total - caught - survived - nothing))
   say ""
-  say "**$caught caught, $survived survived, $other other (did not apply, did not compile or no verdict) of $total patches.** Only CAUGHT counts as caught."
+  say "**$caught caught, $survived survived, $nothing known to change nothing, $other other (did not apply, did not compile or no verdict) of $total patches.** Only CAUGHT counts as caught."
   say ""
   if [ "$other" -gt 0 ]; then
     if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::engine-proof: $other patch(es) could not be tried; see the table in the job summary"; fi
     if [ "$allow" = 0 ]; then
       fail "$other patch(es) did not apply, did not compile or got no verdict (set ALLOW_UNTRIED=1 to allow this)"
     fi
+  fi
+  while IFS=$'\t' read -r name result _; do
+    if [ "$result" = CAUGHT ] && [ -n "$(why_nothing "$known" "$name")" ]; then wrong="$wrong $name"; fi
+  done <"$rows"
+  [ -z "$wrong" ] || fail "caught, so $CHANGES_NOTHING is wrong about:$wrong"
+  if [ "$survived" -gt 0 ]; then
+    fail "no test noticed: $(awk -F'\t' '$2 == "SURVIVED" {print $1}' "$rows" | paste -sd ' ' -). Add a test that does, or say in $patch_dir/$CHANGES_NOTHING why it changes nothing"
   fi
 }
 
@@ -628,12 +659,13 @@ cmd_report() {
   # The deliberate mistakes.
   local mfile="$dir/mutants.tsv"
   if [ -f "$mfile" ]; then
-    local mt mc ms mo
+    local mt mc ms mn mo
     mt=$(wc -l <"$mfile" | tr -d ' ')
     mc=$(awk -F'\t' '$2 == "CAUGHT"' "$mfile" | wc -l | tr -d ' ')
     ms=$(awk -F'\t' '$2 == "SURVIVED"' "$mfile" | wc -l | tr -d ' ')
-    mo=$((mt - mc - ms))
-    say "**Deliberate mistakes: $mc caught, $ms survived, $mo other (did not apply, did not compile or no verdict), of $mt patches.** A green proof does not mean every mistake was caught."
+    mn=$(awk -F'\t' '$2 == "CHANGES NOTHING"' "$mfile" | wc -l | tr -d ' ')
+    mo=$((mt - mc - ms - mn))
+    say "**Deliberate mistakes: $mc caught, $ms survived, $mn known to change nothing, $mo other (did not apply, did not compile or no verdict), of $mt patches.**"
     if [ -f "$dir/mutants-info.txt" ]; then
       say ""
       sed -n 's/^reach=/- /p; s/^tangled=/- /p' "$dir/mutants-info.txt" | while IFS= read -r line; do say "$line"; done

@@ -284,4 +284,38 @@ mod tests {
         let over = &answer["answer"]["measure"]["over"];
         assert_eq!(over, &json!({ "count": 2, "rows": [row] }), "{answer}");
     }
+
+    /// What needs a look, in order: who leads two activities at once (CORE-6.20), then who walks
+    /// between areas (ADR 0031 C3). Dana leads Swim and Art in one period, and Bunk 1 goes from
+    /// Lake to Field and back.
+    #[test]
+    fn core_6_20_leading_is_listed_before_walks() {
+        let block = |id: &str, from: &str, to: &str| json!({ "id": id, "name": id, "startTime": from, "endTime": to });
+        let blocks = json!([
+            block("b1", "09:00", "10:00"),
+            block("b2", "10:00", "11:00"),
+            block("b3", "11:00", "12:00")
+        ]);
+        let groups = json!([{ "id": "g1", "name": "Bunk 1" }, { "id": "g2", "name": "Bunk 2" }]);
+        let days = json!([{ "dateValue": "2026-07-06", "blocks": blocks, "groups": groups,
+                            "items": [{ "kind": "A", "id": "swim", "name": "Swim" },
+                                      { "kind": "A", "id": "art", "name": "Art" }],
+                            "rows": ["1,2,1", "2,,"] }]);
+        let dana = json!([{ "staffMember": { "id": "dana", "name": "Dana" } }]);
+        let request = json!({
+            "call": "writeWhy",
+            "camp": { "groups": groups, "timeBlocks": blocks, "days": days,
+                      "locations": [{ "id": "pool", "name": "Pool", "area": "Lake" },
+                                    { "id": "shed", "name": "Shed", "area": "Field" }],
+                      "activities": [{ "id": "swim", "name": "Swim", "location": "pool", "leaders": dana },
+                                     { "id": "art", "name": "Art", "location": "shed", "leaders": dana }] },
+            "week": { "days": days },
+            "given": { "locked": [] },
+        });
+        let answer: Value =
+            serde_json::from_str(&crate::door::answer(&request.to_string())).unwrap();
+        let look = answer["answer"]["measure"]["look"].as_array().unwrap();
+        let kinds: Vec<&Value> = look.iter().map(|l| &l["kind"]).collect();
+        assert_eq!(kinds, ["leading", "walks"], "{answer}");
+    }
 }
