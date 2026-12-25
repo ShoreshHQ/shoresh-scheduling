@@ -203,7 +203,9 @@ describe("c-schedules: special days and events", () => {
     expect(grid.grid.columns.map((c) => c.label)).toEqual(["Blue", "Gold"]);
     expect(grid.editable).toBe(false);
     expect(grid.label).toBe("Carnival");
-    expect(q(element, '[data-id="day-pills"]')).toBeNull();
+    expect(q(element, '[data-id="day-pills"]').className).toContain(
+      "bar-choice_held"
+    );
     const back = q(element, '[data-id="event-back"]');
     expect(back.textContent.trim()).toBe("← Monday");
     expect(element.shadowRoot.activeElement).toBe(back);

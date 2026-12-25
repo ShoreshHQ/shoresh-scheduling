@@ -13,8 +13,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   (2026-11-29, #615 in #617).
 - Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,
   #555 in #556).
-- Areas of camp: a location can have an area, and the Why list says when a bunk changes area
-  two or more times in a day (2026-11-27, #552 in #553).
+- Areas of camp: a location can have an area, and Shoresh notes which bunks change area
+  two or more times in a day (2026-11-27, #552 in #553; a note apart from the Why list since 2026-12-25).
 - Who leads an activity: a Staff members list, Who leads it on each activity, prints and Excel by
   staff member, and the Why list names a person leading two activities at once (2026-11-26 and
   27, #548 in #549, #550 in #551).
@@ -28,6 +28,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Every schedule's bar is one line that fits its window: Week, Days, Daily, Bunk and Activity, then
+  Build, Edit and Publish as menus. Edit holds undo (a Rebuild's and a Start Over's too), copy,
+  locks and clear; Publish also holds Print, Excel and Versions; Build holds the Why list, and
+  Movement: each bunk's changes of area, its days on a click (2026-12-25).
 - An activity that's off this week keeps its location when Generate builds the week around its
   locked cell, and when Fill the open cells fills around it, locked or not, so nothing else is put
   there (2026-12-11).
@@ -96,7 +100,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   own schedule does too, on both build screens (2026-12-11, #715).
 - Your AI no longer says Update to match setup replaces what you chose by hand unless you did; it
   still asks you first (2026-12-11, #715).
-- Publish's list of changes, Apply to other weeks and "is locked" messages all use setup's names
+- Publish's list of changes, Apply to other weeks and "Locked: …" messages all use setup's names
   now, and two bunks of one name are said with their division (2026-12-11, #715).
 - Update to match setup's list, and your AI's read of a week, name two bunks of one name with
   their division (2026-12-11, #715).

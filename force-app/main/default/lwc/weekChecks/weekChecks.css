@@ -2,7 +2,7 @@
 
 /* The counter's dropdown (docs/design/manual-build.html #open): in the Edit menu's look. */
 :host {
-  display: inline-flex;
+  display: block;
 }
 
 /* A line and its Accept, side by side. */
@@ -39,9 +39,7 @@
 }
 
 .list {
-  width: var(--scheduler-pop-width, calc(var(--scheduler-u) * 64));
-  max-height: 70vh;
-  overflow-y: auto;
+  width: var(--scheduler-pop-width, calc(var(--scheduler-u) * 72));
 }
 
 /* A line and its numbers ("Spread across the week · 54 of 54 on different days"): the numbers

@@ -1,0 +1,110 @@
+/** A message in the bar: cut to its place, whole on hover and focus, its button never cut. */
+import { createElement } from "lwc";
+import BarNoteFixture from "c/barNoteFixture";
+import { flush } from "test-support/flush";
+
+const SAID = "Locked: Bunk 3 · Monday · Period 2";
+
+/** One with these words, in a place too narrow for them or not (jest draws no layout). */
+async function render({ cut, heard }) {
+  jest
+    .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+    .mockReturnValue(cut ? 200 : 100);
+  jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+  const page = createElement("c-bar-note-fixture", { is: BarNoteFixture });
+  page.words = SAID;
+  document.body.appendChild(page);
+  if (heard) {
+    page.shadowRoot.addEventListener("barnote", heard);
+  }
+  await flush();
+  return page.shadowRoot.querySelector("c-bar-note");
+}
+const part = (element, id) =>
+  element.shadowRoot.querySelector(`[data-id="${id}"]`);
+
+describe("c-bar-note", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    jest.restoreAllMocks();
+  });
+
+  it("words that fit are no stop for the keyboard and show nothing more", async () => {
+    const element = await render({ cut: false });
+    expect(part(element, "words").tabIndex).toBe(-1);
+    part(element, "words").dispatchEvent(new CustomEvent("mouseenter"));
+    await flush();
+    expect(part(element, "whole")).toBeNull();
+  });
+
+  it.each(["mouseenter", "focus"])(
+    "cut words show whole on %s, without the button's",
+    async (how) => {
+      const element = await render({ cut: true });
+      expect(part(element, "words").tabIndex).toBe(0);
+      part(element, "words").dispatchEvent(new CustomEvent(how));
+      await flush();
+      expect(part(element, "whole").textContent).toBe(SAID);
+      expect(element.textContent).toContain("Undo");
+    }
+  );
+
+  it("Escape puts the whole words away, and nothing else on the page hears it", async () => {
+    const element = await render({ cut: true });
+    part(element, "words").dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    const heard = jest.fn();
+    document.body.addEventListener("keydown", heard);
+    const escape = () =>
+      part(element, "words").dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          composed: true
+        })
+      );
+    escape();
+    await flush();
+    expect(part(element, "whole")).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+    escape();
+    expect(heard).toHaveBeenCalledTimes(1);
+    document.body.removeEventListener("keydown", heard);
+  });
+
+  it("goes when the pointer leaves", async () => {
+    const element = await render({ cut: true });
+    part(element, "words").dispatchEvent(new CustomEvent("mouseenter"));
+    await flush();
+    element.dispatchEvent(new CustomEvent("mouseleave"));
+    await flush();
+    expect(part(element, "whole")).toBeNull();
+  });
+
+  // One message at a time (c/barFit): the one behind is still read out, and nothing to press.
+  it("behind another it is no stop for the keyboard, and its button goes until it is back", async () => {
+    const notes = [];
+    const heard = (event) => notes.push(event.detail);
+    const element = await render({ cut: true, heard });
+    const [note] = notes;
+    note.show(false);
+    await flush();
+    const button = element.shadowRoot.querySelector(".action");
+    expect(button.hidden).toBe(true);
+    expect(part(element, "words").tabIndex).toBe(-1);
+    expect(element.textContent).toContain(SAID);
+    note.show(true);
+    await flush();
+    expect(button.hidden).toBe(false);
+    note.left = jest.fn();
+    document.body.replaceChildren();
+    expect(note.left).toHaveBeenCalledTimes(1);
+  });
+
+  it("is accessible, cut and shown whole", async () => {
+    const element = await render({ cut: true });
+    part(element, "words").dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    await expect(element).toBeAccessible();
+  });
+});

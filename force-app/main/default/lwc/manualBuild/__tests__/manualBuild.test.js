@@ -127,17 +127,11 @@ describe("c-manual-build", () => {
     jest.clearAllMocks();
   });
 
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
+  // Greg 2026-12-25: Roots is in the side menu.
+  it("has no way back to Roots on its bar", async () => {
     getDraft.mockResolvedValue(null);
     const element = await render(READY);
-    const back = element.shadowRoot.querySelector("c-roots-back");
-    // Slotted first into the editor's rail, before the week.
-    expect(back.getAttribute("slot")).toBe("pickers");
-    expect(back.nextElementSibling.dataset.id).toBe("week");
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(q(element, "c-roots-back")).toBeNull();
   });
 
   it("a week not started offers Start a blank week, which opens it", async () => {
@@ -1062,6 +1056,23 @@ describe("c-manual-build", () => {
       "Soccer",
       "Swim"
     ]);
+  });
+
+  it("adding an activity again takes away what stopped it last time", async () => {
+    getDraft.mockResolvedValue(draft());
+    addActivity.mockRejectedValueOnce({ body: { message: "No access." } });
+    addActivity.mockReturnValue(new Promise(() => {}));
+    const element = await render();
+    const add = async () => {
+      await press(cell(element, "0-1"), "Enter");
+      await press(await type(element, "Archery"), "Enter");
+    };
+    await add();
+    expect(q(element, '[data-id="build-error"]').textContent).toContain(
+      '"Archery" not added.'
+    );
+    await add();
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 
   it("an error goes away once a save works", async () => {

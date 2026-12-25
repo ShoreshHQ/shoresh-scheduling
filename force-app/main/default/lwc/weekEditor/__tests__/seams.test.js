@@ -206,7 +206,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await press(cell(element, "0-1"), "Delete");
       expect(saveRuns).not.toHaveBeenCalled();
       expect(cellText(element, "0-1")).toBe("Swim");
-      expect(q(element, '[data-id="notice"]').textContent).toMatch(/locked/);
+      expect(q(element, '[data-id="notice"]').textContent).toMatch(/^Locked: /);
     });
 
     it("Delete on a cell locked empty says it is locked", async () => {
@@ -214,14 +214,14 @@ describe("c-week-editor seams for Generated Schedule", () => {
       const { element } = await lockedSwim(saveRuns);
       await press(cell(element, "0-2"), "Delete");
       expect(saveRuns).not.toHaveBeenCalled();
-      expect(q(element, '[data-id="notice"]').textContent).toMatch(/locked/);
+      expect(q(element, '[data-id="notice"]').textContent).toMatch(/^Locked: /);
     });
 
     it("cannot be picked up with Space", async () => {
       const saveRuns = jest.fn();
       const { element } = await lockedSwim(saveRuns);
       await press(cell(element, "0-1"), " ");
-      expect(q(element, '[data-id="notice"]').textContent).toMatch(/locked/);
+      expect(q(element, '[data-id="notice"]').textContent).toMatch(/^Locked: /);
       // Nothing is held: Space on an Open cell puts nothing down.
       await press(cell(element, "1-1"), " ");
       expect(saveRuns).not.toHaveBeenCalled();
@@ -256,7 +256,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       });
       expect(saveRuns).not.toHaveBeenCalled();
       expect(cellText(element, "0-1")).toBe("Swim");
-      expect(q(element, '[data-id="notice"]').textContent).toMatch(/locked/);
+      expect(q(element, '[data-id="notice"]').textContent).toMatch(/^Locked: /);
     });
 
     it("an unlocked placement can't be dropped onto a locked cell either", async () => {
@@ -824,13 +824,6 @@ describe("c-week-editor seams for Generated Schedule", () => {
   });
 
   describe("tools", () => {
-    it("shows the host's tools by default and leaves them out with tools=false", async () => {
-      const shown = await render(jest.fn());
-      expect(q(shown.element, 'slot[name="tools"]')).not.toBeNull();
-      const hidden = await render(jest.fn(), { tools: false });
-      expect(q(hidden.element, 'slot[name="tools"]')).toBeNull();
-    });
-
     it("tools=false keeps adding an activity by typing its name, as on the desktop", async () => {
       const options = async (settings) => {
         const { element } = await render(jest.fn(), settings);
@@ -1024,7 +1017,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
     });
 
     const P2_LOCKED = [",1,", ""];
-    const LOCKED_NOTICE = "Bunk 1 · Monday · Period 2 is locked.";
+    const LOCKED_NOTICE = "Locked: Bunk 1 · Monday · Period 2";
     const noticeOf = (element) => q(element, '[data-id="notice"]').textContent;
 
     it("a cell someone locked meanwhile is not covered by the edit, even when theirs is also changed: it is refused and said", async () => {
@@ -1153,7 +1146,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await typeInto(element, "0-1", "boating");
       expect(saveRuns).toHaveBeenCalledTimes(1);
       expect(bySent(saveRuns, 0).blockIds).toEqual(["t2", "t3"]);
-      expect(noticeOf(element)).toBe("Bunk 1 · Monday · Lunch is locked.");
+      expect(noticeOf(element)).toBe("Locked: Bunk 1 · Monday · Lunch");
     });
 
     it("a lock on a day the answer no longer has is not a lock refusal: the vanished day is what is said", async () => {
@@ -1164,7 +1157,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       const { element } = await render(saveRuns, { locks: [] });
       await placeSwim(element);
       expect(saveRuns).toHaveBeenCalledTimes(1);
-      expect(noticeOf(element)).not.toContain("is locked");
+      expect(noticeOf(element)).not.toContain("Locked:");
       expect(q(element, '[data-id="undo"]').disabled).toBe(true);
     });
 
@@ -1236,7 +1229,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await clickUseYours(element);
       expect(saveRuns).toHaveBeenCalledTimes(1);
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Lunch is locked."
+        "Locked: Bunk 1 · Monday · Lunch"
       );
       expect(q(element, '[data-id="undo"]').disabled).toBe(true);
     });
@@ -1253,7 +1246,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await fromGrid(element, "cellresize", { key: "0-1", delta: 1 });
       expect(saveRuns).not.toHaveBeenCalled();
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Lunch is locked."
+        "Locked: Bunk 1 · Monday · Lunch"
       );
     });
 
@@ -1268,7 +1261,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await fromGrid(element, "celldrop", { key: "0-2", data: "Swim", at: 0 });
       expect(saveRuns).not.toHaveBeenCalled();
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Lunch is locked."
+        "Locked: Bunk 1 · Monday · Lunch"
       );
     });
 
@@ -1282,7 +1275,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await fromGrid(element, "cellresize", { key: "0-1", delta: 1 });
       expect(saveRuns).not.toHaveBeenCalled();
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Period 2 is locked."
+        "Locked: Bunk 1 · Monday · Period 2"
       );
     });
 
@@ -1296,7 +1289,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await fromGrid(element, "handleclick", { key: "0-1" });
       expect(saveRuns).not.toHaveBeenCalled();
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Period 2 is locked."
+        "Locked: Bunk 1 · Monday · Period 2"
       );
     });
   });
@@ -1449,7 +1442,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(saveRuns).not.toHaveBeenCalled();
       expect(cellText(element, "0-1")).toBe("Swim");
       expect(q(element, '[data-id="notice"]').textContent).toBe(
-        "Bunk 1 · Monday · Period 2 is locked."
+        "Locked: Bunk 1 · Monday · Period 2"
       );
     });
   });
@@ -1491,7 +1484,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       // Lunch was unlocked on the screen when the edit was made: that is what is sent.
       expect(bySent(saveRuns, 1).blockIds).toEqual(["t3"]);
       expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
-      expect(noticeOf(element)).toBe("Bunk 1 · Monday · Lunch is locked.");
+      expect(noticeOf(element)).toBe("Locked: Bunk 1 · Monday · Lunch");
       expect(q(element, '[data-id="conflict"]')).toBeNull();
       expect(cellText(element, "0-2")).toBe("");
     });
@@ -1519,7 +1512,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(saveRuns).toHaveBeenCalledTimes(2);
       expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
       expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
-      expect(noticeOf(element)).toBe("Bunk 1 · Monday · Period 2 is locked.");
+      expect(noticeOf(element)).toBe("Locked: Bunk 1 · Monday · Period 2");
       expect(q(element, '[data-id="undo"]').disabled).toBe(true);
       expect(q(element, '[data-id="redo"]').disabled).toBe(true);
     });
@@ -1548,7 +1541,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await flush();
       expect(saveRuns).toHaveBeenCalledTimes(3);
       expect(bySent(saveRuns, 2).locksBefore).toEqual([""]);
-      expect(noticeOf(element)).toBe("Bunk 1 · Monday · Period 2 is locked.");
+      expect(noticeOf(element)).toBe("Locked: Bunk 1 · Monday · Period 2");
       expect(q(element, '[data-id="redo"]').disabled).toBe(true);
     });
 
@@ -1881,7 +1874,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
         });
         await typeInto(element, "0-2", "soccer");
         expect(saveRuns).toHaveBeenCalledTimes(1);
-        expect(noticeOf(element)).toBe("Bunk 1 · Monday · Lunch is locked.");
+        expect(noticeOf(element)).toBe("Locked: Bunk 1 · Monday · Lunch");
       });
     });
 

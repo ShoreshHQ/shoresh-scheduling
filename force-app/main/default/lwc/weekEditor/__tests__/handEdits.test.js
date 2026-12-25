@@ -76,7 +76,7 @@ describe("hand edits without the screen", () => {
   it("a locked cell refuses the edit, naming the cell", () => {
     const step = placeStep(ctxOf([at(0, 1)]), at(0, 1), "", 1);
     expect(step.runs).toBeUndefined();
-    expect(step.refused).toMatch(/ · Monday · .* is locked\.$/);
+    expect(step.refused).toMatch(/^Locked: .* · Monday · /);
     expect(step.locked).toEqual(at(0, 1));
   });
 
@@ -165,7 +165,7 @@ describe("delete on a cell", () => {
 
   it("a locked cell is refused in the screen's words", () => {
     const step = deleteStep(ctxWith([at(1, 1)]), at(1, 1));
-    expect(step.refused).toBe("Bunk 2 · Monday · Period 2 is locked.");
+    expect(step.refused).toBe("Locked: Bunk 2 · Monday · Period 2");
     expect(step.locked).toEqual(at(1, 1));
   });
 

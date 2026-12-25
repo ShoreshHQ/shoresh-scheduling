@@ -728,7 +728,7 @@ taken out; the Apex tests run only in CI.
       changed, so nobody's Lock is removed or covered unseen;
     - **one lock gate** (2026-11-30, LOCK-4.13, `LockGate`): a run that would make a cell locked
       before the edit hold anything else, or make a locked placement longer or shorter, is
-      refused ("… is locked."), even when the screen saw the lock (a run that makes the
+      refused ("Locked: …"), even when the screen saw the lock (a run that makes the
       placement just before it longer or shorter names that block's lock too, `previousLock`: seen
       locked, refused; locked since, a conflict); builds go by the same gate
       (`GeneratedChecks`). Only an Undo or Redo (`locksAfter`) passes. The person unlocks first,
@@ -779,7 +779,7 @@ taken out; the Apex tests run only in CI.
 35. **Builds keep locks; the server enforces them.** Rebuild, Try another and Fill the open
     cells keep every locked cell (the engine gets them as `locks`). On save the server keeps the
     stored locks whatever the screen sends, and refuses a build that changes a locked cell:
-    _Group A · Monday · Period 2 is locked._ (group, day, time block in the camp's words).
+    _Locked: Group A · Monday · Period 2_ (group, day, time block in the camp's words).
     **Start over** clears every lock, after keeping its "Before Start over" version, which keeps
     them.
 36. **The data module** (`c/shoreshGeneratedWeek`): `loadWeek` gives the engine the stored locks
@@ -910,7 +910,7 @@ saveSlots`, §33), so every cell it changes is locked (decision 2). A run keeps 
 40. **A locked cell asks for its Unlock, it doesn't unlock** (§37: nothing unlocks without the
     director choosing Unlock). Enter or a click on a locked cell (the editor's `unlockrequest`)
     makes the Lock menu offer that cell (_Unlock Bunk 3 · Monday · Period 2_), keeps focus on
-    the cell, and says _Bunk 3 · Monday · Period 2 is locked._ (the editor's own refusal, ADR
+    the cell, and says _Locked: Bunk 3 · Monday · Period 2_ (the editor's own refusal, ADR
     0008; the Lock menu offering the cell shows where its Unlock is, so no sentence says so). A
     Lock or Unlock saved clears that line. The Lock menu's cell is the one keyboard focus last
     reached in the editor (`cellfocus`). A hand edit that meets a lock someone made meanwhile ends in "<cell> is
@@ -1279,6 +1279,8 @@ grid after Update all leaves nothing; `saveWeek` gives _Try again._ for platform
 
 ## Choices (the rail, 2026-10-21)
 
+_Rainy Day… moved to Build and the counter's list too, 2026-12-25: ADR 0008 part 13._
+
 Design build step 2a, as Manual Build (ADR 0008 part 7: the frame, the rail's three parts and
 grammar, the week's arrows, Edit, the counter, Published, Versions, setup changed only at the
 menu's foot). What is Generated's own:
@@ -1459,7 +1461,7 @@ reload…"; `GeneratedEngineNotesTest`; a hand edit's notes (5): `GeneratedHandE
    reminded of in the Why list's setup rows. A cell a fixed or recurring activity is cleared or
    moved away from by hand is locked **empty** (`GeneratedEdits.lock`, and the editor's
    `foldRun`, cases shared in `GeneratedEditLocksTest`), so Rebuild and Fill the open cells keep it
-   Open; a build filling it is refused (_… is locked._). Checked by `GeneratedRefusalsTest`
+   Open; a build filling it is refused (_Locked: …_). Checked by `GeneratedRefusalsTest`
    `aFixedActivityClearedByHandStaysOpenThroughABuild`.
 2. **Whole-week saves still hold the engine to every rule** (§18, `GeneratedChecks`,
    `GeneratedClosures`), on the cells that changed. A locked cell is never a changed cell
@@ -1542,8 +1544,9 @@ Greg's UX pass answer (wiki design guide §3): Rebuild generates a new schedule 
 rebuilds the saved one. The schedule on screen is kept as a version first (as it always was), so
 nothing is lost, and the _Rebuild this schedule?_ question goes. Rebuild now acts at once, as
 Start over does since §55, and offers the same Undo on the line above the grid (_Rebuilt Week 1 ·
-Undo_), which restores the version it kept first, locks and option with it. Restore in Versions
-also brings it back. How the new schedule is built: the amendment below.
+Undo_), which restores the version it kept first, locks and option with it. Edit's Undo and the
+keyboard's do the same while it is the last thing done (2026-12-25), so a newer message may take
+the line's place. Restore in Versions also brings it back. How the new schedule is built: the amendment below.
 
 This supersedes: the G3 choice "the confirm (Rebuild only since 2026-10-20, §55)", the rows
 "Confirm shown for Rebuild only" and "Rebuild is quiet, red on hover" (no red button is left on

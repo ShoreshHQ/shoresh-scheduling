@@ -132,9 +132,9 @@ export function slotName(ctx, slot, block = slot.block) {
   ].join(" · ");
 }
 
-/** "Bunk 3 · Monday · Period 2 is locked." */
+/** "Locked: Bunk 3 · Monday · Period 2" */
 export function lockedWords(ctx, slot) {
-  return `${slotName(ctx, slot)} is locked.`;
+  return `Locked: ${slotName(ctx, slot)}`;
 }
 
 /** The first locked cell runs ({ day, group, first, after }) would change, or null. */

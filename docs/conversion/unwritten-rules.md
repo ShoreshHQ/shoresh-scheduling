@@ -41,7 +41,7 @@ missing here.
   whose group left setup and blank settings filled in since (E:142-144).
 - The measure (priorities met, spread, under/over, Accept keys) belongs to CORE-6.4 and decisions
   38/41, not GEN (E:145).
-- Walks are said at 2 or more changes of area a day (E:146).
+- Movement is noted from 2 changes of area a day (E:146), now CORE-6.21.
 - "No activities run this week", "This week has no days to build", "That option can't be built"
   have no rule ID (E:147).
 

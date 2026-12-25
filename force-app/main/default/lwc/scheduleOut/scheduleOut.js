@@ -19,7 +19,7 @@ import { fileTitle, pagesFor, printChoices, sheetsFor } from "c/scheduleExport";
  * setup: the season. terms: the camp's words (c/terms buildTerms). weekName, versionName: said on each page and in
  * the file's name. disabled: nothing to take out (no week, or the screen busy). primary: Print is
  * the screen's main button (the Schedules page).
- * Fires: failed { message } when a file wasn't made.
+ * Fires: starting when a file is asked for; failed { message } when it wasn't made.
  */
 export default class ScheduleOut extends LightningElement {
   @api view;
@@ -29,6 +29,8 @@ export default class ScheduleOut extends LightningElement {
   @api versionName;
   @api disabled = false;
   @api primary = false;
+  // The menus are elsewhere (the Publish menu, c-publish-menu): this only does what they choose.
+  @api menuless = false;
 
   exporting = false;
   // The printout's pages while it is being printed, else null.
@@ -64,7 +66,12 @@ export default class ScheduleOut extends LightningElement {
   }
   shownMemo = {};
 
+  get showsMenus() {
+    return !this.menuless;
+  }
+
   /** What the menus offer for the week shown, worked out once per week and setup. */
+  @api
   get choices() {
     const memo = this.choicesMemo;
     if (
@@ -86,15 +93,28 @@ export default class ScheduleOut extends LightningElement {
     return !!this.printout;
   }
 
+  handleExport(event) {
+    this.exportFile(event.detail);
+  }
+  handlePrint(event) {
+    this.printPages(event.detail);
+  }
+
+  /** A choice made in a menu elsewhere: way "excel" or "print", choice { kind, key }. */
+  @api
+  take(way, choice) {
+    return way === "print" ? this.printPages(choice) : this.exportFile(choice);
+  }
+
   /** The Excel file for the choice (PUB-6.10, c/scheduleExport sheetsFor). */
-  async handleExport(event) {
+  async exportFile(choice) {
     if (this.disabled || this.exporting) {
       return;
     }
-    const choice = event.detail;
     const { catalogue, setup, t } = this;
     const view = this.shownView;
     this.exporting = true;
+    this.dispatchEvent(new CustomEvent("starting"));
     try {
       await downloadWorkbook(
         this,
@@ -115,7 +135,7 @@ export default class ScheduleOut extends LightningElement {
   }
 
   /** The printout for the choice (PUB-6.6 to PUB-6.9), then the browser's print. */
-  async handlePrint(event) {
+  async printPages(choice) {
     if (this.disabled || this.printout) {
       return;
     }
@@ -129,7 +149,7 @@ export default class ScheduleOut extends LightningElement {
     }
     const pages = pagesFor(
       this.shownView,
-      event.detail,
+      choice,
       this.catalogue,
       this.setup,
       this.t

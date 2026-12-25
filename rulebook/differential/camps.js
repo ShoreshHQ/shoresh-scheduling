@@ -7,6 +7,7 @@
  *   3: importedCamp (randomCamp with elective sets on the grid, some Salesforce-shaped so the
  *      platform marks them placed, and an imported week to compare with and build from, of each
  *      shape in IMPORTS)
+ * About half of them have places in areas of camp (AREAS).
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
@@ -194,10 +195,27 @@ function reshaped(days, shape, seed) {
   }
 }
 
+/** The areas a place may be in: two that read alike, capitals and spacing aside, another, none. */
+const AREAS = ["Lakefront", " lakefront ", "Upper fields", ""];
+
+/** The camp with its places in areas, for about half the seeds; else as it is. */
+function withAreas(spec, seed) {
+  const r = mulberry32(seed * 6151 + 5);
+  if (r() < 0.5) {
+    return spec;
+  }
+  const locations = spec.locations.map((place) => ({
+    ...place,
+    area: AREAS[Math.floor(r() * AREAS.length)]
+  }));
+  const lifted = spec.lifted && { ...spec.lifted, locations };
+  return { ...spec, locations, lifted };
+}
+
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
 export function seededCamp(seed) {
   const kind = KINDS[seed % KINDS.length];
-  const spec =
+  const plain =
     kind === "random"
       ? withHistory(randomCamp(seed), seed)
       : kind === "shared"
@@ -205,6 +223,7 @@ export function seededCamp(seed) {
         : kind === "medium"
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
+  const spec = withAreas(plain, seed);
   const input = camp(spec);
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));

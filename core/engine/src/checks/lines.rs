@@ -1,6 +1,6 @@
 //! The week's lines that aren't dots: each group's cell with a rule its block shares with other
-//! cells, who leads two activities at once (CORE-6.20), and walks between areas of camp (ADR 0031
-//! C3).
+//! cells, who leads two activities at once (CORE-6.20), and movement between areas of camp
+//! (CORE-6.21).
 
 use serde_json::Value;
 
@@ -10,6 +10,7 @@ use crate::week_rules::Rule;
 use super::context::{Ctx, Mark, Placed, grouped, rules_of, said_once};
 use super::day_words::day_word;
 use super::model::Act;
+use super::still::week_groups;
 
 /// A group's cell with a rule its block shares with other cells. Here and below, a date and ids are
 /// as the week and setup have them, to be written back.
@@ -40,16 +41,23 @@ pub struct LeadLine {
     pub text: String,
 }
 
-/// A group changing area of camp twice or more in a day.
-pub struct WalkLine {
-    /// The day's date.
-    pub date: Value,
+/// A group's movement between areas of camp in the week: the days it changes area twice or more.
+pub struct WalkRow {
     /// The group's id.
     pub group: Value,
-    /// How many times it changes area.
-    pub changes: usize,
-    /// What the line says.
+    /// Its name.
+    pub name: String,
+    /// Those days' dates and changes, in order.
+    pub days: Vec<(Value, usize)>,
+    /// What the row says.
     pub text: String,
+}
+
+impl WalkRow {
+    /// How many times it changes area on those days together.
+    pub fn total(&self) -> usize {
+        self.days.iter().map(|(_, changes)| changes).sum()
+    }
 }
 
 /// One line per group's cell, from the marks in a block: by day, block, then the day's group
@@ -137,54 +145,74 @@ pub fn leading(cx: &Ctx<'_>) -> Vec<LeadLine> {
     lines
 }
 
-/// How many changes of area in a day are said (ADR 0031 C3).
-const WALKS_SAID: usize = 2;
+/// How many changes of area in a day are noted (ADR 0031 C3).
+const WALKS_NOTED: usize = 2;
 
-/// ADR 0031 C3: a group changing area of camp twice or more in a day.
-pub fn walks(cx: &Ctx<'_>) -> Vec<WalkLine> {
-    let mut lines = Vec::new();
+/// CORE-6.21: movement between areas of camp, one row per group with a day it changes area twice or
+/// more, the most first, then the groups' own order.
+pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
     if !cx.m.places.any_area() {
-        return lines;
+        return Vec::new();
     }
-    let area_of = |x: &Placed<'_>| {
-        x.place
-            .as_deref()
-            .and_then(|l| cx.m.places.get(l))
-            .and_then(|p| p.area.clone())
-    };
-    let mut by_day = grouped(cx.placed, |x| Some(x.p.d));
-    by_day.sort_by_key(|(d, _)| *d);
-    for (d, list) in by_day {
-        let Some(day) = cx.days.get(d) else { continue };
-        for g in &day.groups {
-            let mut mine: Vec<&Placed<'_>> = list
-                .iter()
-                .copied()
-                .filter(|x| x.p.group_id == g.id)
-                .collect();
-            mine.sort_by_key(|x| x.p.first);
-            let mut last: Option<String> = None;
-            let mut changes = 0;
-            for area in mine.into_iter().filter_map(&area_of) {
-                if last.as_ref().is_some_and(|l| *l != area) {
-                    changes += 1;
-                }
-                last = Some(area);
-            }
-            if changes >= WALKS_SAID {
-                lines.push(WalkLine {
-                    date: day.date_value.clone(),
-                    group: day.group_value(&g.id),
-                    changes,
-                    text: format!(
-                        "{} changes {} {changes} times on {}",
-                        g.name,
-                        area_word(cx.t),
-                        day_word(day.weekday, cx.m.numbered_from)
-                    ),
-                });
-            }
+    let placed = grouped(cx.placed, |x| Some(x.p.group_id.as_str()));
+    let mut rows = Vec::new();
+    for (id, name, group) in week_groups(cx.days) {
+        let Some((_, mine)) = placed.iter().find(|(g, _)| *g == id) else {
+            continue;
+        };
+        let mut by_day = grouped(mine.iter().copied(), |x| Some(x.p.d));
+        by_day.sort_by_key(|(d, _)| *d);
+        let days: Vec<_> = by_day
+            .into_iter()
+            .filter_map(|(d, list)| Some((cx.days.get(d)?, area_changes(cx, list))))
+            .filter(|(_, changes)| *changes >= WALKS_NOTED)
+            .collect();
+        if days.is_empty() {
+            continue;
         }
+        let each: Vec<String> = days
+            .iter()
+            .map(|(day, n)| format!("{}: {n}", day_word(day.weekday, cx.m.numbered_from)))
+            .collect();
+        let total: usize = days.iter().map(|(_, n)| n).sum();
+        rows.push(WalkRow {
+            group,
+            name: name.to_owned(),
+            text: format!(
+                "{name}: {total} changes of {}. {}.",
+                area_word(cx.t),
+                each.join(", ")
+            ),
+            days: days
+                .into_iter()
+                .map(|(day, n)| (day.date_value.clone(), n))
+                .collect(),
+        });
     }
-    lines
+    rows.sort_by_key(|row| std::cmp::Reverse(row.total()));
+    rows
+}
+
+/// How many times one group's day changes area of camp: between one activity's place and the next
+/// one's, a place with no area being the rest of camp. Anything else placed starts the count again,
+/// since no schedule can save the change to it; an activity with no place is passed over.
+fn area_changes(cx: &Ctx<'_>, mut placed: Vec<&Placed<'_>>) -> usize {
+    placed.sort_by_key(|x| x.p.first);
+    let mut last: Option<Option<&str>> = None;
+    let mut changes = 0;
+    for x in placed {
+        if !x.is_activity() {
+            last = None;
+            continue;
+        }
+        let Some(place) = x.place.as_deref().and_then(|l| cx.m.places.get(l)) else {
+            continue;
+        };
+        let area = Some(place.area.as_deref());
+        if last.is_some() && area != last {
+            changes += 1;
+        }
+        last = area;
+    }
+    changes
 }
