@@ -58,7 +58,7 @@ name taken), then the required fields, then the validation rules. A function tha
 these gives them in that order and says which is first in its own header; where a kind has them in
 separate functions (a location's type season, then its groups that fit; an offering's activity, then its
 fields) the header says so too. A save that writes several kinds is checked by the clash rule of
-fixed and recurring activities once at its end (register 160).
+fixed and recurring activities once at its end (register 190).
 
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 
