@@ -3,7 +3,7 @@
 A small program (a Cloudflare "Worker") that builds a camp's week with the same Rust core every
 other place uses, and keeps the camp's records in its own database (a "Durable Object"). Send it a
 made-up camp; it sends back the week, byte for byte what the shared rulebook expects. Or open the
-made-up camp's week as a page: press **Generate a schedule**, watch it being built, and find it still
+made-up camp's week as a page: press **Generate a Schedule**, watch it being built, and find it still
 there after a reload.
 
 **On Cloudflare a camp's week will be worked out in the person's browser**, as it is in Salesforce

@@ -30,9 +30,19 @@ export function startedBy(program: number): Running[] {
 
 /** Those of these programs that haven't ended. One that has, but nobody asked about yet, has. */
 export function stillRunning(pids: readonly number[]): number[] {
-  const { stdout } = spawnSync("ps", ["-axo", "pid=,stat="], {
+  const { status, stdout } = spawnSync("ps", ["-axo", "pid=,stat="], {
     encoding: "utf8"
   });
+  if (status !== 0) {
+    // The system can't list them; it can still say whether each is there.
+    return pids.filter((pid) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    });
+  }
   return stdout
     .trim()
     .split("\n")

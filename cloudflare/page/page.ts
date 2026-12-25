@@ -15,9 +15,9 @@ import { make } from "./dom.ts";
 import { drawDay } from "./grid-view.ts";
 
 const NAMES: Readonly<Record<Action, string>> = {
-  generate: "Generate a schedule",
+  generate: "Generate a Schedule",
   cancel: "Cancel",
-  saveAgain: "Save again",
+  saveAgain: "Save Again",
   reload: "Reload"
 };
 const BUSY = { building: "Generating…", saving: "Saving…" };
@@ -127,7 +127,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
-  const notices = make("div", { class: "standing" });
+  const notice = make("div", { class: "standing" });
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
@@ -143,7 +143,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     ),
     make("div", { class: "scheduler-hairline" }),
     messages,
-    notices,
+    notice,
     work
   );
 
@@ -190,15 +190,13 @@ function openedView(): (state: OpenedState) => HTMLElement {
       return isBuilt && one !== undefined ? drawDay(one) : null;
     }
   );
-  const standing = redrawn((shown: OpenedState["notices"]) => {
-    const all = document.createDocumentFragment();
-    all.append(...shown.map((one) => make("p", { class: "notice" }, one)));
-    return all;
-  });
+  const standing = redrawn((shown: OpenedState["notice"]) =>
+    shown === null ? null : make("p", { class: "notice" }, shown)
+  );
   const start = make(
     "div",
     { class: "start" },
-    make("h3", { class: "start-title" }, "Let Shoresh propose one"),
+    make("h3", { class: "start-title" }, "Let Shoresh Propose a Schedule"),
     button("generate", "scheduler-item_primary")
   );
 
@@ -278,7 +276,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     pills(days, state.days, day);
     checks(counter, state.checks);
     drawMessages();
-    standing(notices, state.notices);
+    standing(notice, state.notice);
     grid(work, state.days, day, isBuilt);
     if (!isBuilt && state.can.includes("generate")) {
       work.replaceChildren(start);

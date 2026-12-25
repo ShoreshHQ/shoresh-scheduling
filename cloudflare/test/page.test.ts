@@ -163,7 +163,7 @@ describe("opening a week and generating it", () => {
     await page.until(`document.querySelector("${GENERATE}") !== null`);
     assert.match(
       await page.text(),
-      /Summer 2026[^]*Week 1[^]*Let Shoresh propose one/
+      /Summer 2026[^]*Week 1[^]*Let Shoresh Propose a Schedule[^]*Generate a Schedule/
     );
     await generate(page);
     assert.match(
@@ -560,6 +560,39 @@ describe("when something is in the way", () => {
     await generate(page);
   });
 
+  it("the background worker breaks while it builds: says so, and it can be tried again", async () => {
+    const { open } = await put(benchCamp("large"));
+    const page = await open();
+    await page.first(`{
+      const Real = Worker;
+      window.workers = [];
+      window.Worker = class extends Real {
+        constructor(...all) {
+          super(...all);
+          workers.push(this);
+        }
+        terminate() {
+          this.isEnded = true;
+          super.terminate();
+        }
+      };
+    }`);
+    await page.reload();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await page.click(GENERATE);
+    await page.until("document.querySelector('.progress')?.ariaValueNow > 0");
+    // What a browser tells the page of a worker that fails outside its own answers.
+    await page.run(`workers.at(-1).dispatchEvent(new ErrorEvent("error"))`);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.equal(
+      await page.text("[role=alert]"),
+      "Week 1 wasn't generated. Try again."
+    );
+    assert.equal(await page.run("workers.every((one) => one.isEnded)"), true);
+    await generate(page);
+    assert.equal(await page.run("workers.length"), 2);
+  });
+
   it("the sign-in ends after Cancel: Generate says so, and Reload loads the page again", async () => {
     const page = await cancelled();
     await page.headers({});
@@ -599,7 +632,7 @@ describe("when something is in the way", () => {
   });
 
   for (const trouble of ["never gets there", "reply lost"] as const) {
-    it(`no answer to the save, which ${trouble}: can't tell, and Save again settles it`, async () => {
+    it(`no answer to the save, which ${trouble}: can't tell, and Save Again settles it`, async () => {
       const camp = benchCamp("small");
       const { local, open } = await put(camp);
       const want = await builtFrom(local, camp);
@@ -744,7 +777,7 @@ describe("everyone can use it", () => {
         "document.activeElement.getAttribute('aria-label') ?? document.activeElement.innerText"
       );
     await page.press("Tab");
-    assert.equal(await focused(), "Generate a schedule");
+    assert.equal(await focused(), "Generate a Schedule");
     await page.press("Enter");
     await page.until("document.querySelector('.notice') !== null");
     assert.match(String(await focused()), /^\d+ of \d+ placed/);
@@ -869,6 +902,53 @@ describe("everyone can use it", () => {
       cells.some(([, , columns]) => Number(columns) > 1),
       "one is wide"
     );
+  });
+
+  it("headings, buttons and titles capitalize each word but the small ones", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    const names = async (): Promise<string[]> =>
+      (await page.run(`[...document.querySelectorAll("h3, [data-action]")]
+        .filter((one) => one.checkVisibility())
+        .map((one) => one.ariaLabel ?? one.textContent)`)) as string[];
+    const seen = new Set(await names());
+    await page.trouble("/records/save", "reply lost");
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null");
+    (await names()).forEach((name) => seen.add(name));
+    assert.deepEqual(
+      [...seen],
+      [
+        "Let Shoresh Propose a Schedule",
+        "Generate a Schedule",
+        "Save Again",
+        "Reload"
+      ]
+    );
+    await page.headers({});
+    await page.goto(place.server().url);
+    assert.equal(await page.run("document.title"), "Not Opened · Shoresh");
+  });
+
+  it("how many are placed is said once, by the button; the list has a name of its own", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    await page.click(".week-checks button");
+    const named = (await page.run(`[...document.querySelectorAll(
+      ".week-checks, .week-checks [role], .week-checks [aria-label], .week-checks button"
+    )].filter((one) => one.role !== null || one.ariaLabel !== null || one.tagName === "BUTTON")
+      .map((one) => [one.role ?? one.tagName, one.ariaLabel])`)) as [
+      string,
+      string | null
+    ][];
+    assert.equal(named.length, 2, JSON.stringify(named));
+    const [button, list] = named;
+    assert.equal(button?.[0], "BUTTON");
+    assert.match(button[1] ?? "", /^\d+ of \d+ placed/);
+    assert.deepEqual(list, ["region", "Checks"]);
   });
 
   it("the checks leave nothing listening once they are closed", async () => {
