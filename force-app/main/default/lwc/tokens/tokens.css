@@ -424,6 +424,11 @@
   grid-area: 1 / 1;
 }
 
+/* On a phone a schedule's bar leaves the arrows out of its words (c/scheduleBar). */
+.scheduler-item:not(.scheduler-item_primary) > .scheduler-chevron {
+  display: var(--scheduler-bar-arrow, block);
+}
+
 .scheduler-steady-room {
   height: 0;
   overflow: hidden;

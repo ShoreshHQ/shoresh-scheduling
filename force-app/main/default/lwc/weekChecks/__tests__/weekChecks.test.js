@@ -132,21 +132,18 @@ describe("c-week-checks: the counter", () => {
       over: COUNT(0, []),
       ...some
     };
-    for (const [byHand, marked] of [
-      [false, true],
-      [true, byHandToo]
-    ]) {
+    const toldOf = async (byHand) => {
       const element = createElement("c-week-checks", { is: WeekChecks });
       const told = [];
       element.addEventListener("lookchange", (e) => told.push(e.detail));
       Object.assign(element, { measure, resetKey: 1, byHand });
       document.body.appendChild(element);
-      // eslint-disable-next-line no-await-in-loop
       await flush();
-      expect(told).toHaveLength(1);
-      expect(told[0].marked).toBe(marked);
-      expect(told[0].words).not.toBe("");
-    }
+      return told;
+    };
+    const words = expect.stringMatching(/./);
+    expect(await toldOf(false)).toEqual([{ words, marked: true }]);
+    expect(await toldOf(true)).toEqual([{ words, marked: byHandToo }]);
   });
 
   // A problem must never be only somewhere nobody would look (Greg 2026-12-25).
