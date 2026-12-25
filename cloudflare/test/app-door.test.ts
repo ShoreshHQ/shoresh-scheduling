@@ -409,6 +409,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         sortOrder: null
       },
       goneHolders: { id: "v1" },
+      copiedFrom: { id: "v1", season: "season" },
       setupMore: { id: "v1", locationType: null, notes: "Slippery" }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
