@@ -102,10 +102,12 @@ export const FITS = `(() => {
     for (const el of level) {
       const c = at(el);
       if (c !== null && Math.abs(c - row) > 6) problems.push("a bar is not on one line: " + named(el) + " is " + Math.round(c - row) + " px off the row");
-      const lone = el.querySelector("svg");
-      if (lone && !seen(el) && shown(lone) && Math.abs(middle(lone) - middle(el)) > 3) {
-        problems.push("an arrow is " + Math.round(middle(lone) - middle(el)) + " px off the middle of its box: " + named(el));
-      }
+    }
+  }
+  for (const el of items) {
+    const lone = el.querySelector("svg");
+    if (lone && !seen(el) && shown(lone) && Math.abs(middle(lone) - middle(el)) > 3) {
+      problems.push("an arrow is " + Math.round(middle(lone) - middle(el)) + " px off the middle of its box: " + named(el));
     }
   }
   for (const note of all('[data-id="error"], [data-id="import-note"]').filter(shown)) {
