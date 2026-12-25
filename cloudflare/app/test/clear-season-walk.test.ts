@@ -184,6 +184,13 @@ describe("Clear on a season of eight weeks, walked", () => {
         );
 
         // A phone: the weeks go sideways to the last one, and the labels stay where they are.
+        const inView = async (): Promise<void> => {
+          for (const count of await stays.locator(".clear-count").all()) {
+            const box = await count.boundingBox();
+            assert.ok(box !== null && box.x > 130 && box.x + box.width < 370);
+          }
+        };
+        await inView();
         const label = table.locator(".clear-label").first();
         const last = table.locator(".clear-week").last();
         await page.locator(id("clear-scroll")).evaluate((one) => {
@@ -191,6 +198,7 @@ describe("Clear on a season of eight weeks, walked", () => {
         });
         await page.waitForTimeout(300);
         await picture(page, "16-season-clear-390-last-week");
+        await inView();
         const [held, end] = [
           await label.boundingBox(),
           await last.boundingBox()

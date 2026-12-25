@@ -46,7 +46,7 @@ describe("the picture", () => {
       stay: null
     });
     expect(view.columns[0].runs).toMatchObject({
-      state: "Final · Oct 14"
+      state: "Final · Oct\u00a014"
     });
     // A run still being worked on is drawn so, and named.
     expect(view.columns[1].runs).toMatchObject({

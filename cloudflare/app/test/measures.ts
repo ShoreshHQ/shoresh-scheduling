@@ -61,7 +61,7 @@ export const measures = (
         "labels' inset": getComputedStyle(label).paddingLeft,
         "labels to cells": px(box(cell).left - box(label).right),
         "weeks' height": px(box(week).height),
-        "weeks to cells": px(box(cell).top - box(week).bottom),
+        "weeks to the first row": px(box(label).top - box(week).bottom),
         "row to row": px(
           (under ? box(under).top : Number.NaN) - box(cell).bottom
         ),

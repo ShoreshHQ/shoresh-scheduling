@@ -496,6 +496,19 @@ table {
   font-weight: 500;
 }
 
+/* A count across the season stays in the middle of the weeks in view as they scroll sideways. */
+.clear-cell_across {
+  align-items: flex-start;
+}
+
+.clear-cell_across .clear-count {
+  position: sticky;
+  left: calc(
+    50% + (var(--scheduler-head-w) + var(--scheduler-space-cell-gap)) / 2
+  );
+  transform: translateX(-50%);
+}
+
 /* What goes: struck through, as what was removed is on the schedule grid. */
 .clear-cell_going .clear-count {
   color: var(--scheduler-text-2);

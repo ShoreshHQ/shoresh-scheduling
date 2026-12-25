@@ -18,6 +18,9 @@ export function campersGoing(picture, weekId) {
   return week ? week.campersOnlyHere : 0;
 }
 
+/** "Oct 14", never on two lines in a narrow week. */
+const wholeDate = (date) => shortDate(date).replace(" ", "\u00a0");
+
 /** Whether any week has something in a row: a run's Draft or Final, or a count of what goes or stays. */
 export function saysAnything(row, columns) {
   return columns.some(
@@ -97,7 +100,7 @@ export function clearBoard(picture, weekId, t) {
       },
       runs: {
         state: final
-          ? `Final${week.lastFinalized ? ` · ${shortDate(week.lastFinalized)}` : ""}`
+          ? `Final${week.lastFinalized ? ` · ${wholeDate(week.lastFinalized)}` : ""}`
           : "Draft",
         // Named, never "runs" (Greg's pick, 2026-11-12): the week's seats, draft or final.
         words: `${week.name}, ${t.pIn("Seats")}: ${final ? "Final" : "Draft"}, ${goneWord}`
