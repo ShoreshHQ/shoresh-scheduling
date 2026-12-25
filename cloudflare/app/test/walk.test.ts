@@ -447,7 +447,7 @@ describe("the app, walked", () => {
           await opened(page);
           await menu(page, "generatedSchedule").click();
           await page.locator(GENERATE).click();
-          const cells = await built(page, key);
+          await built(page, key);
           // Two cells that really trade (a different activity each, of one group), and they did: this
           // screen has no "Saved" to wait for, so the cells themselves are what is looked at.
           const week = weekOn(page, "generated-schedule");
@@ -468,10 +468,17 @@ describe("the app, walked", () => {
             0,
             "Start over was refused"
           );
-          const after = await cellsOf(page);
-          assert.ok(
-            after.filter((text) => text !== "").length <
-              cells.filter((text) => text !== "").length,
+          // The two that were traded are not where they were put, and nothing is locked.
+          await padlock.first().waitFor({ state: "detached" });
+          const after = await week.all();
+          assert.notEqual(
+            after[one],
+            `${now[other] ?? ""}*`,
+            "the activities went"
+          );
+          assert.notEqual(
+            after[other],
+            `${now[one] ?? ""}*`,
             "the activities went"
           );
           assert.equal(await padlock.count(), 0, "no cell stays locked");

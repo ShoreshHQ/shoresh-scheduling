@@ -179,10 +179,10 @@ describe("a week changed by hand, walked", () => {
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);
           const before = await week.all();
-          const [one = ""] = Object.keys(before).filter(
-            (key) => before[key] === "Open"
-          );
-          assert.ok(one);
+          // An Open cell, or where this week has none, one an activity is in: it is put over.
+          const one =
+            Object.keys(before).find((key) => before[key] === "Open") ??
+            twoOf(before).one;
           await week.drag(week.tile("Carnival"), week.at(one));
           await week.shows(before, {
             [one]: screen === "manual-build" ? "Carnival" : "Carnival*"
