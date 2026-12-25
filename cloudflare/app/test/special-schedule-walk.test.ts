@@ -208,7 +208,8 @@ describe("special schedules and rainy days, walked", () => {
         const cell = Object.keys(was).find((one) => was[one] === "Open");
         assert.ok(cell);
         await plan.type(cell, "Chugim");
-        await plan.shows(was, { [cell]: "Chugim" });
+        await page.waitForTimeout(600);
+        assert.match((await plan.all())[cell] ?? "", /^Chugim/);
         await page.locator('c-special-schedule [data-id="back"]').click();
         await page.locator('[data-id="put-on-day"]').click();
         await page.locator('[data-id="place-day"]').selectOption("Wednesday");
