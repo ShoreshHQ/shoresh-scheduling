@@ -480,22 +480,31 @@ describe("today's screens' door, over the camp in this tab", () => {
       ]);
     });
 
-    it("is never replaced by a build that keeps it as a version first, or by a beaten save", async () => {
+    it("is never replaced by a beaten save, whatever the build", async () => {
       const camp = open(tab());
       const { revision } = await inputs();
       await save(camp, revision);
       const built = await inputs();
-      for (const action of ["Rebuild", "TryAnother", "StartOver"]) {
-        await assert.rejects(
-          save(camp, built.revision, { action, option: 2, engineNotes: null }),
-          refused(/can't keep versions yet/)
+      // Another tab of thought: made from the week as it was before.
+      for (const action of [
+        "Generate",
+        "FillOpen",
+        "Rebuild",
+        "TryAnother",
+        "StartOver"
+      ]) {
+        assert.match(
+          await conflict(
+            save(camp, revision, {
+              action,
+              option: 2,
+              scheduleId: "generated-draft"
+            })
+          ),
+          /^Someone else changed this schedule/
         );
       }
-      // Another tab of thought: made from the week as it was before.
-      assert.match(
-        await conflict(save(camp, revision, { option: 2 })),
-        /^Someone else changed this schedule/
-      );
+      assert.equal((await hereIn(camp).schedules()).length, 1);
       assert.deepEqual(await inputs(), built);
     });
 

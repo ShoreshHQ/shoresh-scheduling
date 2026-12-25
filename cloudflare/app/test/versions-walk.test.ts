@@ -1,0 +1,339 @@
+/**
+ * Versions and publishing in a real Chrome, in both made-up camps: a week built, saved as a version,
+ * replaced, compared, published, unpublished, restored, renamed, deleted, viewed, printed and downloaded.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import type { Page } from "playwright-core";
+import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+
+const DESK = { width: 1440, height: 900 };
+const CELL = "c-schedule-grid [data-cell]";
+
+interface Sheets {
+  readonly read: (data: Uint8Array) => {
+    readonly SheetNames: string[];
+    readonly Sheets: Readonly<Record<string, object>>;
+  };
+  readonly utils: { readonly sheet_to_csv: (sheet: object) => string };
+}
+/** The app's own Excel library, here to read what it wrote. */
+const XLSX = createRequire(import.meta.url)(
+  path.resolve(
+    import.meta.dirname,
+    "../../../force-app/main/default/staticresources/SheetJS.js"
+  )
+) as Sheets;
+
+const on = (page: Page, screen: string) => {
+  const within = page.locator(`[data-id="${screen}"]:visible`);
+  const button = (name: string | RegExp, exact = true) =>
+    within.getByRole("button", { name, exact });
+  const panel = within.locator('[data-id="versions-panel"]');
+  return {
+    within,
+    button,
+    panel,
+    cells: async (): Promise<string[]> =>
+      (await within.locator(CELL).allInnerTexts()).map((text) => text.trim()),
+    /** The Versions list, opened if it isn't. */
+    versions: async (): Promise<string[]> => {
+      if (!(await panel.isVisible())) {
+        await within.locator('[data-id="versions-button"]').click();
+      }
+      await panel.waitFor();
+      return panel.locator(".version-name").allInnerTexts();
+    },
+    /** One line of it. */
+    line: (name: string | RegExp) =>
+      panel.locator(".version").filter({
+        has: page.locator(".version-name", { hasText: name })
+      })
+  };
+};
+
+const go = (page: Page, screen: string): Promise<void> =>
+  page.locator(`c-menu [data-screen="${screen}"]`).click();
+
+/** Waits until what the page keeps of the built week is another one. */
+async function changesTheWeek(
+  page: Page,
+  doing: () => Promise<void>
+): Promise<void> {
+  const week = (): Promise<string | null> =>
+    page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((one) =>
+        one.startsWith("app-week")
+      );
+      return key === undefined ? null : sessionStorage.getItem(key);
+    });
+  const before = await week();
+  await doing();
+  for (let n = 0; (await week()) === before; n++) {
+    assert.ok(n < 100, "the week never changed");
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(900);
+}
+
+/** Prints as a person would: the paper as Chrome would make it, then the page as it was. */
+async function printed(page: Page, choose: () => Promise<void>) {
+  const count = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { prints: number }).prints);
+  const before = await count();
+  await choose();
+  for (let n = 0; (await count()) === before; n++) {
+    assert.ok(n < 100, "nothing was sent to print");
+    await page.waitForTimeout(50);
+  }
+  await page.emulateMedia({ media: "print" });
+  const words = await page.locator(".herecomesthe-print").innerText();
+  // Only the printout is on the paper.
+  assert.equal(await page.locator("c-menu").isVisible(), false);
+  const landscape = (await page.pdf({ preferCSSPageSize: true })).toString(
+    "latin1"
+  );
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.locator(".herecomesthe-print").waitFor({ state: "detached" });
+  return {
+    words,
+    pages: (landscape.match(/\/Type \/Page\b/g) ?? []).length,
+    boxes: [...landscape.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)]
+  };
+}
+
+async function downloaded(page: Page, choose: () => Promise<void>) {
+  const coming = page.waitForEvent("download");
+  await choose();
+  const file = await coming;
+  const book = XLSX.read(readFileSync(await file.path()));
+  return {
+    name: file.suggestedFilename(),
+    sheets: book.SheetNames,
+    words: Object.values(book.Sheets)
+      .map((sheet) => XLSX.utils.sheet_to_csv(sheet))
+      .join("\n")
+  };
+}
+
+describe("versions and publishing, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  for (const [key, week] of [
+    ["small", "Week 1"],
+    ["medium", "Week 1"]
+  ] as const) {
+    it(`in the ${key} camp, by mouse`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          const shot = (name: string) => picture(page, `${key}-${name}`);
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          await go(page, "generatedSchedule");
+          const screen = on(page, "generated-schedule");
+          await changesTheWeek(page, () =>
+            page.locator('[data-id="generate"] button').click()
+          );
+          const first = await screen.cells();
+          assert.ok(first.filter((text) => text !== "").length > 10);
+
+          // Saved, and there after a reload.
+          assert.deepEqual(await screen.versions(), []);
+          await screen.panel.locator('[data-id="save-name"]').fill("First try");
+          await screen.panel.locator('[data-id="save-button"] button').click();
+          await screen.line("First try").waitFor();
+          await page.reload();
+          await page.locator(CELL).first().waitFor();
+          assert.deepEqual(await screen.versions(), ["First try"]);
+          await shot("1-versions");
+          await page.keyboard.press("Escape");
+
+          // Its first publish has nothing to compare; it asks only of what is open or marked.
+          const publish = screen.within.locator('[data-id="publish"]');
+          const ask = page.locator('[data-id="publish-ask"]:visible');
+          const menu = screen.within.locator('[data-id="published-menu"]');
+          await publish.click();
+          await ask.or(menu).first().waitFor();
+          await shot("2-first-publish");
+          if (await ask.isVisible()) {
+            await ask.locator('[data-id="yes"]').click();
+          }
+          await menu.waitFor();
+          await menu.locator('[data-id="button"]').click();
+          assert.match(
+            await menu.locator('[data-id="published"]').innerText(),
+            /^Published [A-Z][a-z]{2} \d/
+          );
+          await shot("3-published");
+          await page.keyboard.press("Escape");
+
+          // Another week in its place, the first kept.
+          const build = screen.within.locator('[data-id="build-menu"]');
+          await changesTheWeek(page, async () => {
+            await build.locator('[data-id="button"]').click();
+            await build.locator('[data-action="TryAnother"]').click();
+          });
+          const second = await screen.cells();
+          assert.notDeepEqual(second, first);
+          assert.deepEqual(await screen.versions(), [
+            "Before Try another",
+            "First try"
+          ]);
+          await page.keyboard.press("Escape");
+
+          // What publishing it would change: Cancel changes nothing.
+          await publish.click();
+          await ask.waitFor();
+          assert.match(await ask.innerText(), /Publish .* again\?/);
+          assert.match(await ask.innerText(), /: .+ → .+/);
+          await shot("4-publish-preview");
+          await ask.locator('[data-id="no"]').click();
+          assert.deepEqual(await screen.versions(), [
+            "Before Try another",
+            "First try"
+          ]);
+          await page.keyboard.press("Escape");
+          await publish.click();
+          await ask.locator('[data-id="yes"]').click();
+          await page.waitForTimeout(900);
+          const [history = "", ...rest] = await screen.versions();
+          assert.match(history, /^Published [A-Z][a-z]{2} \d/);
+          assert.deepEqual(rest, ["Before Try another", "First try"]);
+          // One that was published can't be deleted.
+          assert.equal(
+            await screen
+              .line(/^Published/)
+              .locator('[data-action="delete"]')
+              .count(),
+            0
+          );
+
+          // The first one back, whole.
+          await changesTheWeek(page, () =>
+            screen.line("First try").locator('[data-action="open"]').click()
+          );
+          assert.deepEqual(await screen.cells(), first);
+          assert.equal((await screen.versions())[0], "Before Restore");
+
+          // Renamed, and another deleted (asked twice).
+          const renaming = screen.line("First try");
+          await renaming.locator('[data-action="rename"]').click();
+          await screen.panel
+            .locator('[data-id="rename-input"]')
+            .fill("The good one");
+          await screen.panel.locator('[data-id="rename-save"] button').click();
+          await screen.line("The good one").waitFor();
+          const gone = screen.line("Before Try another");
+          await gone.locator('[data-action="delete"]').click();
+          await gone.locator('[data-action="delete"]').click();
+          await gone.waitFor({ state: "detached" });
+          await page.keyboard.press("Escape");
+
+          // Out of Generated Schedule: Excel and Print.
+          const out =
+            (of: ReturnType<typeof on>, label: string) => async () => {
+              const pop = of.within.locator(
+                `[data-id="${label === "Print" ? "print" : "export"}"]:visible`
+              );
+              await pop.locator('[data-id="button"]').first().click();
+              await pop.locator('[data-id="week"]').click();
+            };
+          const some = first.find((text) => /^[A-Z][a-z]+$/.test(text)) ?? "";
+          const file = await downloaded(page, out(screen, "Excel"));
+          assert.match(file.name, /\.xlsx$/);
+          assert.ok(file.words.includes(some), some);
+          const paper = await printed(page, out(screen, "Print"));
+          assert.ok(paper.words.includes(some), some);
+          assert.ok(paper.pages >= 5, String(paper.pages));
+
+          // Saved versions: what is published first, then each version, to view.
+          await go(page, "schedules");
+          const all = on(page, "schedules");
+          await all.within.locator(CELL).first().waitFor();
+          await page.waitForTimeout(900);
+          await shot("5-saved-versions");
+          const names = await all.versions();
+          assert.equal(names.length, 4);
+          assert.ok(names.includes("The good one"), names.join());
+          await shot("6-saved-versions-list");
+          await all
+            .line("The good one")
+            .locator('[data-action="open"]')
+            .click();
+          await page.waitForTimeout(900);
+          const viewed = await all.cells();
+          assert.ok(viewed.filter((text) => text !== "").length > 10);
+          await shot("7-view");
+          const view = await downloaded(page, out(all, "Excel"));
+          assert.match(view.name, /The good one.*\.xlsx$/);
+          assert.ok(view.sheets.length > 0);
+          assert.ok(view.words.includes(some), some);
+          const sheet = await printed(page, out(all, "Print"));
+          assert.match(sheet.words, new RegExp(`${week} · The good one`));
+          for (const [, wide, high] of sheet.boxes) {
+            assert.ok(Number(wide) > Number(high), "not on its side");
+          }
+
+          // Taken back: nothing is published, and it is kept as history.
+          await go(page, "generatedSchedule");
+          await menu.locator('[data-id="button"]').click();
+          await menu.locator('[data-id="unpublish"]').click();
+          const sure = page.locator('[data-id="unpublish-ask"]:visible');
+          await shot("8-unpublish");
+          await sure.locator('[data-id="yes"]').click();
+          await menu.waitFor({ state: "detached" });
+          assert.equal(
+            (await screen.versions()).filter((name) =>
+              name.startsWith("Published ")
+            ).length,
+            2
+          );
+          await shot("9-unpublished");
+        },
+        {
+          at: `try/${key}/`,
+          start: (page) =>
+            page.addInitScript(() => {
+              Object.assign(window, { prints: 0 });
+              window.print = () => {
+                (window as unknown as { prints: number }).prints += 1;
+              };
+            })
+        }
+      ));
+  }
+
+  it("saves and restores by keyboard alone", () =>
+    chrome.walked(DESK, async (page) => {
+      const until = async (what: RegExp): Promise<void> => {
+        for (let n = 0; !what.test(await focused(page)); n++) {
+          assert.ok(n < 120, `Tab never reached ${String(what)}`);
+          await page.keyboard.press("Tab");
+        }
+      };
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await go(page, "generatedSchedule");
+      const screen = on(page, "generated-schedule");
+      await changesTheWeek(page, () =>
+        page.locator('[data-id="generate"] button').click()
+      );
+      await until(/^BUTTON .*Versions/);
+      await page.keyboard.press("Enter");
+      await until(/^INPUT Save/);
+      await page.keyboard.type("By key");
+      await page.keyboard.press("Enter");
+      await screen.line("By key").waitFor();
+      await page.waitForTimeout(500);
+      await until(/^BUTTON Restore By key/);
+      await changesTheWeek(page, () => page.keyboard.press("Enter"));
+      assert.deepEqual(await screen.versions(), ["Before Restore", "By key"]);
+    }));
+});

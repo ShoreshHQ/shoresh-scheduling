@@ -55,8 +55,13 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   schedule's id.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule("generated-draft")` give it with the others.
-- **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
-  published is that family's part (`weekInputs.published`), and a build answers with it.
+- **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
+  `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
+  in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. A week that gets its
+  own special days has them carried into a published copy by that family; until then Publish refuses such a week.
+- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
+- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
+  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then.
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is

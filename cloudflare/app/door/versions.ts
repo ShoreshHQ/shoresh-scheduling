@@ -1,15 +1,135 @@
 /** Versions, publishing and My Schedules. */
+import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
+import {
+  draftToEdit,
+  keptSchedules,
+  NOT_FOUND,
+  type Screen
+} from "./drafts.ts";
+import { refusalFromServer } from "./errors.ts";
+import { DRAFT, type Here, type Row, type Week } from "./here.ts";
+import { CHANGED_SINCE, openManualDraft } from "./manual-draft.ts";
+import { openSchedule, versionRow } from "./open-schedule.ts";
+import { preview, publish, publishedState, unpublish } from "./publish.ts";
+import { deleteVersion, restoreInto, startFrom } from "./restore.ts";
+import {
+  checkedName,
+  listed,
+  listedIn,
+  newSchedule,
+  scheduleRowOf
+} from "./version-rows.ts";
 
-export const versions = (): Family => ({
-  answers: {
-    // Nothing here can make a version yet, so there are none: true, not made up.
-    "SchedulesController.getVersions": () => Promise.resolve([]),
-    "SchedulesController.getSavedSchedules": () => Promise.resolve([])
-  },
-  parts: {
-    seasonSetup: () => ({ failedSends: [] }),
-    weekInputs: () => ({ published: null }),
-    roots: () => ({ latestVersion: null })
+/** Roots' newest version or published schedule (RootsTable). */
+function latestOf({ camp }: Here, { program }: Week): Row | null {
+  const newest = listed(camp).find((one) => one.program === program.id);
+  return newest === undefined
+    ? null
+    : {
+        name: newest.name,
+        weekId: newest.week,
+        savedAt: newest.savedAt,
+        published: newest.status === "Published"
+      };
+}
+
+/** What Generated Schedule and Manual Build ask alike, each of its own draft. */
+function onDraft(here: Here, screen: Screen) {
+  const draftOf = ({ scheduleId }: Sent) =>
+    draftToEdit(here, scheduleId, screen);
+  return {
+    saveVersion: async (sent: Sent) => {
+      const draft = await draftOf(sent);
+      const { id, rows } = newSchedule(here.camp, draft, {
+        name: checkedName(sent["name"], draft.week),
+        reason: "SavedByHand"
+      });
+      here.camp.keep(rows);
+      return id;
+    },
+    restore: async (sent: Sent) =>
+      restoreInto(here, await draftOf(sent), {
+        versionId: sent["versionId"],
+        seen: sent["seenRevisions"]
+      }),
+    deleteVersion: async (sent: Sent) => {
+      deleteVersion(here, await draftOf(sent), sent["versionId"]);
+      return null;
+    },
+    previewPublish: async (sent: Sent) => preview(here, await draftOf(sent)),
+    publish: async (sent: Sent) =>
+      publish(here, await draftOf(sent), {
+        revisions: sent["seenRevisions"],
+        publishedId: sent["seenPublishedId"]
+      }),
+    unpublish: async (sent: Sent) =>
+      unpublish(here, await draftOf(sent), sent["seenPublishedId"])
+  };
+}
+
+async function rename(here: Here, { scheduleId, name }: Sent): Promise<null> {
+  const { camp, opened } = here;
+  const found = keptSchedules(here).find(({ id }) => id === scheduleId);
+  if (found === undefined) {
+    throw refusalFromServer(
+      scheduleId === DRAFT
+        ? "This copy can't rename Generated Schedule."
+        : NOT_FOUND
+    );
   }
-});
+  const named = checkedName(name, await opened(found.program, found.week));
+  camp.keep([scheduleRowOf({ ...found, name: named })]);
+  return null;
+}
+
+export const versions = (here: Here): Family => {
+  const { camp, opened } = here;
+  const generated = onDraft(here, "Generated");
+  const manual = onDraft(here, "Manual");
+  return {
+    answers: {
+      "SchedulesController.getVersions": (sent) =>
+        Promise.resolve(listedIn(camp, sent, ["Version"]).map(versionRow)),
+      "SchedulesController.getSavedSchedules": (sent) =>
+        Promise.resolve(
+          listedIn(camp, sent, ["Version", "Published"]).map(versionRow)
+        ),
+      "SchedulesController.openSchedule": ({ scheduleId }) =>
+        openSchedule(here, scheduleId),
+      "SchedulesController.renameSchedule": (sent) => rename(here, sent),
+
+      "GeneratedScheduleController.saveVersion": generated.saveVersion,
+      "GeneratedScheduleController.restoreVersion": generated.restore,
+      "GeneratedScheduleController.restoreVersionAsNew": async ({
+        programId,
+        weekId,
+        versionId
+      }) => startFrom(here, await opened(programId, weekId), versionId),
+      "GeneratedScheduleController.deleteVersion": generated.deleteVersion,
+      "GeneratedScheduleController.previewPublish": generated.previewPublish,
+      "GeneratedScheduleController.publish": generated.publish,
+      "GeneratedScheduleController.unpublish": generated.unpublish,
+
+      "ManualBuildController.saveVersion": manual.saveVersion,
+      "ManualBuildController.restoreVersion": async (sent) => {
+        const isRestored = await manual.restore(sent);
+        const draft = keptSchedules(here).find(
+          ({ id }) => id === sent["scheduleId"]
+        );
+        return isRestored && draft !== undefined
+          ? openManualDraft(here, draft)
+          : CHANGED_SINCE;
+      },
+      "ManualBuildController.deleteVersion": manual.deleteVersion,
+      "ManualBuildController.previewPublish": manual.previewPublish,
+      "ManualBuildController.publish": manual.publish,
+      "ManualBuildController.unpublish": manual.unpublish
+    },
+    parts: {
+      seasonSetup: () => ({ failedSends: [] }),
+      weekInputs: (week) => ({ published: publishedState(here, week) }),
+      roots: (week) => ({ latestVersion: latestOf(here, week) })
+    }
+  };
+};

@@ -82,7 +82,7 @@ export const seasonRow = ({ season }: Camp): Row => ({
   [named(PARENT, ["Season", "Camp"])]: { Id: CAMP }
 });
 
-const activityRows = (camp: Camp): Row[] =>
+export const activityRows = (camp: Camp): Row[] =>
   camp.activities.map((a) =>
     row(
       "Activity",
@@ -146,7 +146,7 @@ const eligibilityRows = (camp: Camp): Row[] =>
     })
   );
 
-const locationRows = (camp: Camp): Row[] =>
+export const locationRows = (camp: Camp): Row[] =>
   camp.locations.map((l) =>
     row("Location", l.id, l.name, {
       GroupsThatFit: l.groupsThatFit,
@@ -155,7 +155,7 @@ const locationRows = (camp: Camp): Row[] =>
     })
   );
 
-const groupRow = (g: Camp["groups"][number]): Row =>
+export const groupRow = (g: Camp["groups"][number]): Row =>
   row("Group", g.id, g.name, {
     Division: g.division,
     Availability: g.availability,
@@ -216,7 +216,7 @@ function timesOf<T extends { readonly id: string }>(
   return found;
 }
 
-const fixedRows = (camp: Camp): Row[] =>
+export const fixedRows = (camp: Camp): Row[] =>
   camp.fixedActivities.map((one) => {
     const times = timesOf(camp.fixedTimes, one);
     return row("FixedActivity", one.id, one.name, {
@@ -231,7 +231,7 @@ const fixedRows = (camp: Camp): Row[] =>
     });
   });
 
-const recurringRows = (camp: Camp): Row[] =>
+export const recurringRows = (camp: Camp): Row[] =>
   camp.recurringActivities.map((one) => {
     const times = timesOf(camp.recurringTimes, one);
     return row(
@@ -339,15 +339,25 @@ export const setupRows = (camp: Camp): Row => ({
   activities: activityRows(camp)
 });
 
-const dayView = (day: Day): Row => ({
-  dateValue: day.date,
-  blocks: day.blocks.map((block) => ({ ...block, gone: false })),
-  groups: day.groups.map((group) => ({ ...group, gone: false })),
-  items: day.items.map((item) => ({ ...item, gone: false })),
-  rows: day.rows,
-  locks: day.locks,
-  rain: []
-});
+/** `isGone`: whether the record is deleted. What was never one, an activity with no id, can't be. */
+export const dayView = (
+  day: Day,
+  isGone: (id: string) => boolean = () => false
+): Row => {
+  const marked = <T extends { readonly id: string | null }>(one: T) => ({
+    ...one,
+    gone: one.id !== null && isGone(one.id)
+  });
+  return {
+    dateValue: day.date,
+    blocks: day.blocks.map(marked),
+    groups: day.groups.map(marked),
+    items: day.items.map(marked),
+    rows: day.rows,
+    locks: day.locks,
+    rain: []
+  };
+};
 
 /** The week's own part of GeneratedInputs.Inputs: what the engine and the screen read. */
 export function weekInputs(camp: Week, draft: string | null): Row {
@@ -360,7 +370,7 @@ export function weekInputs(camp: Week, draft: string | null): Row {
     // Opaque to the screen, which sends it back with the save.
     revision: camp.seen,
     option,
-    days: days.map(dayView),
+    days: days.map((day) => dayView(day)),
     notPlaced: [],
     // Groups away this week are left out, so the engine leaves their rows as they are.
     groups: camp.groups.filter(({ id }) => !away.has(id)).map(groupRow),

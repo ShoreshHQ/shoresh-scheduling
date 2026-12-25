@@ -9,7 +9,8 @@
 import { recordsInThisBrowser } from "../../../screens/records/in-browser.ts";
 import {
   campWeek,
-  type CampRecords
+  type CampRecords,
+  type Change
 } from "../../../screens/records/records.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
@@ -32,7 +33,16 @@ export interface ChangedRow extends KeptRow {
 export interface CampInTab {
   /** The camp as it is now, changes and all; its week is not the built one (`records` has that). */
   readonly setup: () => Promise<Camp>;
-  readonly records: CampRecords;
+  readonly records: Pick<CampRecords, "read"> & {
+    /**
+     * Saves the built week, and keeps these rows with it: both or neither, whatever the tab has room
+     * for, so a version of the week it replaces is never lost, nor kept without it.
+     */
+    readonly save: (
+      change: Change,
+      beside?: readonly KeptRow[]
+    ) => ReturnType<CampRecords["save"]>;
+  };
   /**
    * Keeps these rows, all or none, added, changed or deleted. When the tab can't keep them, or a row
    * of setup or a schedule isn't one the camp can hold, it refuses as Apex would and nothing has
@@ -172,58 +182,126 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
     // Every row was read as its own kind's before it was kept.
     return inOrder(camp as unknown as Camp);
   };
+  const refuseWrong = (changed: readonly KeptRow[]): void => {
+    for (const one of changed) {
+      const wrong = whatIsWrong(one);
+      if (wrong !== null) {
+        console.error(`Not kept: ${keyOf(one)}: ${wrong}`);
+        throw refusalFromServer(
+          "That didn't work, and nothing was changed.",
+          `${keyOf(one)}: ${wrong}`
+        );
+      }
+    }
+  };
+  const keep = (changed: readonly KeptRow[]): void => {
+    refuseWrong(changed);
+    const next = new Map(rows);
+    for (const one of changed) {
+      next.set(keyOf(one), one);
+    }
+    try {
+      tab.setItem(rowsAt, JSON.stringify([...next.values()]));
+    } catch {
+      throw notKept();
+    }
+    rows = next;
+  };
+
+  /** The rows a save of the week keeps with it, until it has. */
+  let waiting: readonly KeptRow[] = [];
+  const keepWaiting = (): void => {
+    if (waiting.length > 0) {
+      keep(waiting);
+      waiting = [];
+    }
+  };
   let wasFull = false;
   /** They go on without a tab that keeps nothing, so whether it kept is noted here. */
   const weekAsKept = (): CampRecords =>
     recordsInThisBrowser(setup, {
       read: () => tab.getItem(weekKept),
       write: (text) => {
+        const before = rows;
         try {
+          keepWaiting();
           tab.setItem(weekKept, text);
         } catch (error) {
           wasFull = true;
+          if (rows !== before) {
+            // They were there a moment ago, so there is room for them.
+            rows = before;
+            tab.setItem(rowsAt, JSON.stringify([...before.values()]));
+          }
           throw error;
         }
       }
     });
   let week = weekAsKept();
+  /**
+   * A fixed or recurring activity by the name the week has it with: renamed since in setup, it is
+   * still the one that was there, and the records would take it for another.
+   */
+  const asNamedThere = async (change: Change): Promise<Change> => {
+    const read = await week.read({ ...change, what: "week" });
+    if ("failure" in read) {
+      return change;
+    }
+    const names = new Map(
+      read.answer.schedule.days.flatMap(({ items }) =>
+        items
+          .filter(({ kind }) => kind !== "A")
+          .map(({ id, name }) => [id, name] as const)
+      )
+    );
+    return {
+      ...change,
+      days: change.days.map((day) => ({
+        ...day,
+        items: day.items.map((item) =>
+          item.id === null || item.kind === "A"
+            ? item
+            : { ...item, name: names.get(item.id) ?? item.name }
+        )
+      }))
+    };
+  };
+  const saveWeek = async (
+    change: Change,
+    beside: readonly KeptRow[]
+  ): ReturnType<CampRecords["save"]> => {
+    refuseWrong(beside);
+    waiting = beside;
+    try {
+      const answer = await week.save(await asNamedThere(change));
+      if (wasFull) {
+        // As the tab still has it: a week it didn't keep is never shown as saved.
+        wasFull = false;
+        week = weekAsKept();
+        throw notKept();
+      }
+      if (!("failure" in answer)) {
+        // The same week again writes nothing.
+        keepWaiting();
+      }
+      return answer;
+    } finally {
+      waiting = [];
+    }
+  };
+  /** One save at a time: each has rows of its own waiting. */
+  let last: Promise<unknown> = Promise.resolve();
   return {
     setup,
     records: {
       read: (what) => week.read(what),
-      async save(change) {
-        const answer = await week.save(change);
-        if (wasFull) {
-          // As the tab still has it: a week it didn't keep is never shown as saved.
-          wasFull = false;
-          week = weekAsKept();
-          throw notKept();
-        }
-        return answer;
+      save(change, beside = []) {
+        const saved = last.then(() => saveWeek(change, beside));
+        last = saved.catch(() => undefined);
+        return saved;
       }
     },
-    keep(changed) {
-      for (const one of changed) {
-        const wrong = whatIsWrong(one);
-        if (wrong !== null) {
-          console.error(`Not kept: ${keyOf(one)}: ${wrong}`);
-          throw refusalFromServer(
-            "That didn't work, and nothing was changed.",
-            `${keyOf(one)}: ${wrong}`
-          );
-        }
-      }
-      const next = new Map(rows);
-      for (const one of changed) {
-        next.set(keyOf(one), one);
-      }
-      try {
-        tab.setItem(rowsAt, JSON.stringify([...next.values()]));
-      } catch {
-        throw notKept();
-      }
-      rows = next;
-    },
+    keep,
     kept: (kind, shape) =>
       [...rows.values()]
         .filter((one) => one.kind === kind && one.row !== null)

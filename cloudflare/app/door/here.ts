@@ -1,5 +1,5 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
-import type { OpenedWeek } from "../../../screens/records/records.ts";
+import type { Day, OpenedWeek } from "../../../screens/records/records.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { schedule, SCHEDULES, type Schedule } from "./schedules.ts";
@@ -56,13 +56,22 @@ function namedNow(week: Week): Week {
       ...one,
       name: (one.id === null ? undefined : names.get(one.id)) ?? one.name
     }));
+  // One at other times than setup's keeps its saved name too, until the week is updated to match.
+  const isMoved = (block: Day["blocks"][number]): boolean =>
+    week.timeBlocks.some(
+      ({ id, startTime, endTime }) =>
+        id === block.id &&
+        (startTime !== block.startTime || endTime !== block.endTime)
+    );
   return {
     ...week,
     schedule: {
       ...week.schedule,
       days: week.schedule.days.map((one) => ({
         ...one,
-        blocks: named(one.blocks),
+        blocks: one.blocks.flatMap((block) =>
+          isMoved(block) ? [block] : named([block])
+        ),
         groups: named(one.groups),
         items: named(one.items)
       }))

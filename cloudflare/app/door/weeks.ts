@@ -7,15 +7,18 @@ import {
   scheduleRow,
   weekInputs
 } from "./translate.ts";
+import { draftToEdit } from "./drafts.ts";
 import { DRAFT, draftOf } from "./here.ts";
+import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
+import { restoreInto } from "./restore.ts";
 import {
   changedSince,
   changedSinceStart,
   setupNow,
-  startedBefore,
   startedFrom,
   type SetupThen
 } from "./since.ts";
+import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { inSentence } from "./words.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
@@ -24,8 +27,9 @@ import type { Here, Row, Week } from "./here.ts";
 // ScheduleDaySaves.CHANGED_SINCE.
 const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
-/** What a build may do here: the others keep the week as a version first, which nothing here can. */
-const BUILDS = new Set(["Generate", "FillOpen"]);
+// GeneratedFrames.unreadable.
+const UNREADABLE =
+  "That change could not be read. Reload the page and try again.";
 /** All a build sends: with its days, the time blocks and groups they were started with. */
 const REQUEST = [
   "programId",
@@ -73,23 +77,6 @@ async function rootsPart(week: Week, schedules: Here["schedules"]) {
   };
 }
 
-/** Undoes what went before a save that then wasn't kept, whichever way it wasn't. */
-async function keptOr<T extends object>(
-  undo: () => void,
-  save: Promise<T>
-): Promise<T> {
-  try {
-    const answer = await save;
-    if ("failure" in answer) {
-      undo();
-    }
-    return answer;
-  } catch (error) {
-    undo();
-    throw error;
-  }
-}
-
 export function weeks(here: Here): Family {
   const { camp, setup, opened, schedules, ofSchedule, whole } = here;
   /** Setup as it was at each opening of a week, by what the opening said back (`seen`). */
@@ -101,6 +88,26 @@ export function weeks(here: Here): Family {
     const names =
       then === undefined ? [] : await changedSince(camp, then, { names: true });
     return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence(await setup(), "Week")}. Open it again, then generate.`;
+  };
+
+  /** What replaces the whole week keeps it first, as a version (GeneratedSaves.VERSION_FIRST). */
+  const keptFirst = async (asked: Sent) => {
+    const action = asked["action"];
+    if (action === "Generate" || action === "FillOpen") {
+      return null;
+    }
+    if (
+      action !== "Rebuild" &&
+      action !== "TryAnother" &&
+      action !== "StartOver"
+    ) {
+      throw refusalFromServer(UNREADABLE);
+    }
+    const draft = await draftToEdit(here, asked["scheduleId"], "Generated");
+    return newSchedule(camp, draft, {
+      name: KEPT_FIRST[action],
+      reason: "AutoSaved"
+    });
   };
 
   return {
@@ -125,21 +132,11 @@ export function weeks(here: Here): Family {
         refuseTheRest(sent, ["request"]);
         const asked = sent["request"] as Sent;
         refuseTheRest(asked, REQUEST);
-        if (!BUILDS.has(String(asked["action"]))) {
-          throw refusalFromServer(
-            "This copy can't keep versions yet, so it doesn't replace a built week."
-          );
-        }
         const { season } = await setup();
         const notes = notesFrom(asked["engineNotes"]);
-        // First, and put back unless the week is kept too: a full tab then has neither.
-        const before = startedBefore(camp, DRAFT);
-        camp.keep([await startedFrom(camp, DRAFT)]);
-        const answer = await keptOr(
-          () => {
-            camp.keep([before]);
-          },
-          camp.records.save({
+        const kept = await keptFirst(asked);
+        const answer = await camp.records.save(
+          {
             what: "builtWeek",
             season: season.id,
             program: String(asked["programId"]),
@@ -148,7 +145,8 @@ export function weeks(here: Here): Family {
             option: Number(asked["option"]),
             days: daysFrom(asked["days"]),
             notes
-          })
+          },
+          [...(kept?.rows ?? []), await startedFrom(camp, DRAFT)]
         );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
@@ -170,7 +168,7 @@ export function weeks(here: Here): Family {
           conflict: false,
           scheduleId: DRAFT,
           revision: answer.answer.seen,
-          versionId: null,
+          versionId: kept?.id ?? null,
           locks: schedule.days.flatMap((day) =>
             day.locks.flatMap((row, g) =>
               row.split(",").flatMap((lock, b) =>
@@ -190,8 +188,24 @@ export function weeks(here: Here): Family {
           engineNotes: notes === null ? null : JSON.stringify(notes)
         };
       },
-      // Nothing here can make a Manual Build draft, another week or an accepted line yet: true, not made up.
-      "ManualBuildController.getDraft": () => Promise.resolve(null),
+      "GeneratedUndoController.undoBuild": async ({
+        scheduleId,
+        versionId,
+        seenRevisions
+      }) =>
+        restoreInto(
+          here,
+          await draftToEdit(here, scheduleId, "Generated"),
+          { versionId, seen: seenRevisions },
+          KEPT_FIRST.undo
+        ),
+      "ManualBuildController.getDraft": ({ programId, weekId }) => {
+        const draft = manualDraftOf(here, programId, weekId);
+        return draft === undefined
+          ? Promise.resolve(null)
+          : openManualDraft(here, draft);
+      },
+      // Nothing here can make another week or an accepted line yet: true, not made up.
       "WeekApplyController.getWeekSources": () => Promise.resolve([]),
       "ManualBuildController.getWeekSources": () => Promise.resolve([]),
       "WeekAccepts.accepted": () => Promise.resolve("[]"),
