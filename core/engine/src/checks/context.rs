@@ -211,6 +211,24 @@ pub struct Mark<'c> {
     pub whole: Option<String>,
 }
 
+/// The rules some marks break, each once, in the order met.
+pub fn rules_of(marks: &[&Mark<'_>]) -> Vec<Rule> {
+    let mut rules = Vec::new();
+    for m in marks {
+        push_new(&mut rules, m.rule);
+    }
+    rules
+}
+
+/// Reasons as one line, each once.
+pub fn said_once<'a>(reasons: impl IntoIterator<Item = &'a String>) -> String {
+    let mut said: Vec<&str> = Vec::new();
+    for reason in reasons {
+        push_new(&mut said, reason);
+    }
+    said.join(" · ")
+}
+
 /// The week as the rules see it.
 pub struct Ctx<'c> {
     /// The days.

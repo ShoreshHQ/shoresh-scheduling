@@ -7,19 +7,19 @@ use serde_json::Value;
 use crate::terms::area_word;
 use crate::week_rules::Rule;
 
-use super::context::{Ctx, Mark, Placed, grouped, push_new};
-use super::day::ShownDay;
+use super::context::{Ctx, Mark, Placed, grouped, rules_of, said_once};
 use super::day_words::day_word;
 use super::model::Act;
 
-/// A group's cell with a rule its block shares with other cells.
-pub struct CellLine<'c> {
-    /// Its day.
-    pub day: &'c ShownDay,
+/// A group's cell with a rule its block shares with other cells. Here and below, a date and ids are
+/// as the week and setup have them, to be written back.
+pub struct CellLine {
+    /// Its day's date.
+    pub date: Value,
     /// Its group's id.
-    pub group_id: &'c str,
-    /// Its time block.
-    pub b: usize,
+    pub group: Value,
+    /// Its time block's id.
+    pub block: Value,
     /// The rules, in the order met.
     pub rules: Vec<Rule>,
     /// What the line says.
@@ -27,25 +27,25 @@ pub struct CellLine<'c> {
 }
 
 /// A staff member leading two activities or more in one block.
-pub struct LeadLine<'c> {
-    /// The day.
-    pub day: &'c ShownDay,
-    /// The time block.
-    pub b: usize,
-    /// The staff member's id, as read.
-    pub staff: &'c Value,
-    /// The activities' ids, as read.
-    pub activities: Vec<&'c Value>,
+pub struct LeadLine {
+    /// The day's date.
+    pub date: Value,
+    /// The time block's id.
+    pub block: Value,
+    /// The staff member's id.
+    pub staff: Value,
+    /// The activities' ids.
+    pub activities: Vec<Value>,
     /// What the line says.
     pub text: String,
 }
 
 /// A group changing area of camp twice or more in a day.
-pub struct WalkLine<'c> {
-    /// The day.
-    pub day: &'c ShownDay,
+pub struct WalkLine {
+    /// The day's date.
+    pub date: Value,
     /// The group's id.
-    pub group_id: &'c str,
+    pub group: Value,
     /// How many times it changes area.
     pub changes: usize,
     /// What the line says.
@@ -54,68 +54,40 @@ pub struct WalkLine<'c> {
 
 /// One line per group's cell, from the marks in a block: by day, block, then the day's group
 /// order.
-pub fn cell_lines<'c>(cx: &Ctx<'c>, marks: &[Mark<'c>]) -> Vec<CellLine<'c>> {
-    struct Cell<'c> {
-        p: &'c Placed<'c>,
-        b: usize,
-        rules: Vec<Rule>,
-        reasons: Vec<String>,
-    }
+pub fn cell_lines<'c>(cx: &Ctx<'c>, marks: &[Mark<'c>]) -> Vec<CellLine> {
     let in_cells = marks.iter().filter_map(|m| m.b.map(|b| (m, b)));
-    let mut cells: Vec<Cell<'c>> = grouped(in_cells, |(m, b)| {
-        Some(format!("{}|{b}|{}", m.p.p.d, m.p.p.group_id))
-    })
-    .into_iter()
-    .filter_map(|(_, list)| {
-        let &(first, b) = list.first()?;
-        let mut cell = Cell {
-            p: first.p,
-            b,
-            rules: Vec::new(),
-            reasons: Vec::new(),
-        };
-        for (m, _) in list {
-            push_new(&mut cell.rules, m.rule);
-            push_new(&mut cell.reasons, m.reason.clone());
-        }
-        Some(cell)
-    })
-    .collect();
-    cells.sort_by(|a, b| {
-        let (pa, pb) = (&a.p.p, &b.p.p);
-        pa.d.cmp(&pb.d).then(a.b.cmp(&b.b)).then_with(|| {
-            a.p.day
-                .row_of(&pa.group_id)
-                .cmp(&b.p.day.row_of(&pb.group_id))
-        })
+    let mut cells = grouped(in_cells, |(m, b)| {
+        Some((m.p.p.d, *b, m.p.p.group_id.as_str()))
     });
+    cells.sort_by_key(|((d, b, group), _)| (*d, *b, cx.days.get(*d).and_then(|x| x.row_of(group))));
     cells
         .into_iter()
-        .map(|c| {
-            let (p, day) = (&c.p.p, c.p.day);
+        .filter_map(|((_, b, group), marks)| {
+            let marks: Vec<&Mark<'_>> = marks.into_iter().map(|(m, _)| m).collect();
+            let &Placed { ref p, day, .. } = marks.first()?.p;
             let who = if p.is_activity() {
                 p.group_name.clone()
             } else {
                 day.item_name(p.kind.as_str(), &p.id)
             };
-            CellLine {
-                day,
-                group_id: &p.group_id,
-                b: c.b,
+            Some(CellLine {
+                date: day.date_value.clone(),
+                group: day.group_value(group),
+                block: day.block_value(b),
+                rules: rules_of(&marks),
                 text: format!(
                     "{who} · {} · {}: {}",
                     day_word(day.weekday, cx.m.numbered_from),
-                    day.block_name(c.b),
-                    c.reasons.join(" · ")
+                    day.block_name(b),
+                    said_once(marks.iter().map(|m| &m.reason))
                 ),
-                rules: c.rules,
-            }
+            })
         })
         .collect()
 }
 
 /// CORE-6.20: a staff member leading two different activities in one block of a day.
-pub fn leading<'c>(cx: &Ctx<'c>) -> Vec<LeadLine<'c>> {
+pub fn leading(cx: &Ctx<'_>) -> Vec<LeadLine> {
     let mut slots: Vec<_> = cx.slots.iter().collect();
     slots.sort_by_key(|s| s.at);
     let mut lines = Vec::new();
@@ -150,10 +122,10 @@ pub fn leading<'c>(cx: &Ctx<'c>) -> Vec<LeadLine<'c>> {
                 None => String::new(),
             };
             lines.push(LeadLine {
-                day,
-                b: s.at.1,
-                staff: id,
-                activities: led.iter().map(|a| &a.raw.id).collect(),
+                date: day.date_value.clone(),
+                block: day.block_value(s.at.1),
+                staff: id.clone(),
+                activities: led.iter().map(|a| a.raw.id.clone()).collect(),
                 text: format!(
                     "{name} leads {said} · {} · {}",
                     day_word(day.weekday, cx.m.numbered_from),
@@ -169,7 +141,7 @@ pub fn leading<'c>(cx: &Ctx<'c>) -> Vec<LeadLine<'c>> {
 const WALKS_SAID: usize = 2;
 
 /// ADR 0031 C3: a group changing area of camp twice or more in a day.
-pub fn walks<'c>(cx: &Ctx<'c>) -> Vec<WalkLine<'c>> {
+pub fn walks(cx: &Ctx<'_>) -> Vec<WalkLine> {
     let mut lines = Vec::new();
     if !cx.m.places.any_area() {
         return lines;
@@ -201,8 +173,8 @@ pub fn walks<'c>(cx: &Ctx<'c>) -> Vec<WalkLine<'c>> {
             }
             if changes >= WALKS_SAID {
                 lines.push(WalkLine {
-                    day,
-                    group_id: &g.id,
+                    date: day.date_value.clone(),
+                    group: day.group_value(&g.id),
                     changes,
                     text: format!(
                         "{} changes {} {changes} times on {}",

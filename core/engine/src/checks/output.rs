@@ -1,120 +1,162 @@
-//! The checks' answer written as the step 9 cases and the screens read it (`checks.js`
-//! checkWeek's result, beyond the dots): the one place the typed results become JSON.
+//! A checked week written as JSON, as a week's answer and the step 9 cases hold it (`checks.js`
+//! checkWeek's result): the one place the typed results get their names. Each line is
+//! taken apart field by field, so a field added and not written here is an error, not a gap in the
+//! answer.
+
+use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use crate::js::num;
+use crate::js::{num, text};
+use crate::setup::Activity;
 use crate::week_rules::Rule;
 
+use super::Checked;
+use super::day::ShownDay;
 use super::lines::{CellLine, LeadLine, WalkLine};
-use super::model::CheckModel;
-use super::still::{Short, Still};
+use super::still::{Cells, Short, Still};
 
-/// The lines, targets and counts of a checked week.
-pub struct Rest<'c> {
-    /// Each group's cell with a rule its block shares.
-    pub overlapping: Vec<CellLine<'c>>,
-    /// Who leads two activities at once.
-    pub leading: Vec<LeadLine<'c>>,
-    /// Walks between areas.
-    pub walks: Vec<WalkLine<'c>>,
-    /// What is still to place.
-    pub still: Still<'c>,
-    /// Cells filled, and cells to fill.
-    pub cells: (usize, usize),
+/// What an answer has where nobody leads two activities at once, and nobody walks between areas.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WhenNone {
+    /// An empty list.
+    Empty,
+    /// Nothing at all (CORE-6.20, ADR 0031 C3).
+    LeftOut,
 }
 
-/// Rules by their codes.
-pub fn codes(rules: &[Rule]) -> Vec<&'static str> {
+fn codes(rules: &[Rule]) -> Vec<&'static str> {
     rules.iter().map(|r| r.code()).collect()
 }
 
-fn short(s: &Short<'_>) -> Value {
-    let mut out = json!({
-        "activityId": s.act.raw.id,
-        "groupId": s.group,
-        "missing": num(s.missing),
-    });
-    if let (Some(by_day), Some(o)) = (s.by_day, out.as_object_mut()) {
-        o.insert("byDay".into(), Value::from(by_day));
+fn cell_line(l: &CellLine) -> Value {
+    let CellLine {
+        date,
+        group,
+        block,
+        rules,
+        text,
+    } = l;
+    json!({ "dateValue": date, "groupId": group, "blockId": block, "rules": codes(rules), "text": text })
+}
+
+fn lead_line(l: &LeadLine) -> Value {
+    let LeadLine {
+        date,
+        block,
+        staff,
+        activities,
+        text,
+    } = l;
+    json!({ "dateValue": date, "blockId": block, "staffId": staff, "activityIds": activities, "text": text })
+}
+
+fn walk_line(l: &WalkLine) -> Value {
+    let WalkLine {
+        date,
+        group,
+        changes,
+        text,
+    } = l;
+    json!({ "dateValue": date, "groupId": group, "changes": changes, "text": text })
+}
+
+/// Lines still needed: what each says, and the same by record.
+fn short_lines(lines: &[Short]) -> (Vec<&str>, Vec<Value>) {
+    lines
+        .iter()
+        .map(|s| {
+            let Short {
+                activity,
+                group,
+                missing,
+                by_day,
+                text,
+            } = s;
+            let mut by =
+                json!({ "activityId": activity, "groupId": group, "missing": num(*missing) });
+            if let (Some(by_day), Some(by)) = (by_day, by.as_object_mut()) {
+                by.insert("byDay".into(), Value::from(*by_day));
+            }
+            (text.as_str(), by)
+        })
+        .collect()
+}
+
+/// The week's dots, one entry per cell of each dotted placement (`engine.js` flagCells).
+fn flags(days: &[ShownDay], checked: &Checked) -> Value {
+    let mut flags = Vec::new();
+    for p in &checked.placements {
+        let (Some(dot), Some(day)) = (checked.dot(p), days.get(p.d)) else {
+            continue;
+        };
+        for b in p.blocks() {
+            flags.push(json!({
+                "date": day.date_value,
+                "groupId": day.group_value(&p.group_id),
+                "blockId": day.blocks.get(b).map(|x| &x.id_value),
+                "activityId": p.id,
+                "bends": codes(&dot.rules),
+                "reason": dot.reason,
+            }));
+        }
     }
+    Value::Array(flags)
+}
+
+/// A checked week (its days beside it) as both answers hold it. The step 9 cases also hold the
+/// reasons about whole placements, which `why.rs` adds.
+pub fn write(checked: &Checked, days: &[ShownDay], when_none: WhenNone) -> Map<String, Value> {
+    let Checked {
+        placements: _,
+        dots: _,
+        whole: _,
+        overlapping,
+        leading,
+        walks,
+        still: Still { needed, spread },
+        cells: Cells { filled, total },
+    } = checked;
+    let (needed, needed_by) = short_lines(needed);
+    let (spread, spread_by) = short_lines(spread);
+    let mut out = Map::new();
+    let mut put = |name: &str, value| out.insert(name.into(), value);
+    put("flags", flags(days, checked));
+    put("overlapping", overlapping.iter().map(cell_line).collect());
+    if !leading.is_empty() || when_none == WhenNone::Empty {
+        put("leading", leading.iter().map(lead_line).collect());
+    }
+    if !walks.is_empty() || when_none == WhenNone::Empty {
+        put("walks", walks.iter().map(walk_line).collect());
+    }
+    put("stillNeeded", needed.into());
+    put("stillNeededBy", needed_by.into());
+    put("spread", spread.into());
+    put("spreadBy", spread_by.into());
+    put("cells", json!({ "filled": filled, "total": total }));
     out
 }
 
-/// The rest of the answer, as JSON (overlapping, leading, walks, still needed, spread, cells,
-/// hasCoverageTargets, hasSpreadTargets, activityIds, lowered).
-pub fn write(rest: Rest<'_>, m: &CheckModel<'_>) -> Map<String, Value> {
-    let overlapping = rest
-        .overlapping
-        .iter()
-        .map(|l| {
-            json!({
-                "dateValue": l.day.date_value,
-                "groupId": l.day.group_value(l.group_id),
-                "blockId": l.day.block_value(l.b),
-                "rules": codes(&l.rules),
-                "text": l.text,
-            })
-        })
-        .collect();
-    let leading = rest
-        .leading
-        .iter()
-        .map(|l| {
-            json!({
-                "dateValue": l.day.date_value,
-                "blockId": l.day.block_value(l.b),
-                "staffId": l.staff,
-                "activityIds": l.activities,
-                "text": l.text,
-            })
-        })
-        .collect();
-    let walks = rest
-        .walks
-        .iter()
-        .map(|l| {
-            json!({
-                "dateValue": l.day.date_value,
-                "groupId": l.day.group_value(l.group_id),
-                "changes": l.changes,
-                "text": l.text,
-            })
-        })
-        .collect();
-    let still = rest.still;
+/// The weekly minimums a short week lowered (WEEK-4.2), by activity id.
+pub fn lowered(acts: &[Activity]) -> BTreeMap<String, f64> {
+    let lowered = acts.iter().filter(|a| a.full_min != a.min);
+    lowered.map(|a| (text(Some(&a.id)), a.min)).collect()
+}
+
+/// What the activities checked ask of a week, as the step 9 cases hold it.
+pub fn targets(acts: &[Activity]) -> Map<String, Value> {
+    let lowered = lowered(acts).into_iter().map(|(id, min)| (id, num(min)));
     let mut out = Map::new();
-    out.insert("overlapping".into(), Value::Array(overlapping));
-    out.insert("leading".into(), Value::Array(leading));
-    out.insert("walks".into(), Value::Array(walks));
-    out.insert("stillNeeded".into(), json!(still.needed));
-    out.insert("spread".into(), json!(still.spread));
-    out.insert(
-        "stillNeededBy".into(),
-        still.needed_by.iter().map(short).collect(),
+    let mut put = |name: &str, value| out.insert(name.into(), value);
+    put(
+        "hasCoverageTargets",
+        acts.iter().any(|a| a.min > 0.0).into(),
     );
-    out.insert(
-        "spreadBy".into(),
-        still.spread_by.iter().map(short).collect(),
+    put(
+        "hasSpreadTargets",
+        acts.iter().any(|a| a.early.is_some()).into(),
     );
-    out.insert(
-        "cells".into(),
-        json!({ "filled": rest.cells.0, "total": rest.cells.1 }),
-    );
-    let acts = || m.activities.iter().map(|a| a.raw);
-    out.insert(
-        "hasCoverageTargets".into(),
-        Value::from(acts().any(|a| a.min > 0.0)),
-    );
-    out.insert(
-        "hasSpreadTargets".into(),
-        Value::from(acts().any(|a| a.early.is_some())),
-    );
-    out.insert("activityIds".into(), acts().map(|a| a.id.clone()).collect());
-    let mut lowered = Map::new();
-    for a in m.activities.iter().filter(|a| a.raw.full_min != a.raw.min) {
-        lowered.insert(a.id.clone(), num(a.raw.min));
-    }
-    out.insert("lowered".into(), Value::Object(lowered));
+    put("activityIds", acts.iter().map(|a| a.id.clone()).collect());
+    put("lowered", Value::Object(lowered.collect()));
     out
 }

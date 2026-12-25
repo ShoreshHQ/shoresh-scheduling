@@ -4,11 +4,11 @@
 //! it ([`crate::notes`]). [`state`] answers as the rulebook's step 9 cases hold it
 //! (`rulebook/js/steps.js` whyState).
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::checks::{CheckModel, Checked, ShownDay, check_week, codes};
+use crate::checks::{CheckModel, ShownDay, WhenNone, check_week, targets, write};
 use crate::js::{JsMap, text, truthy};
-use crate::measure::{Listed, measure_week};
+use crate::measure::measure_week;
 use crate::notes::{notes_of, why_of};
 use crate::read::{Model, read_setup};
 use crate::setup::{list, read_parts_of_day};
@@ -91,33 +91,6 @@ pub fn open_reason(
     words::open_reason(why, &n, t)
 }
 
-/// The week's dots, one entry per cell of each dotted placement (`engine.js` flagCells).
-pub fn flag_cells(days: &[ShownDay], checked: &Checked) -> Vec<Value> {
-    let mut flags = Vec::new();
-    for p in &checked.placements {
-        let Some((_, bends)) = checked.bends.iter().find(|(k, _)| *k == p.key) else {
-            continue;
-        };
-        let reason = checked
-            .flags
-            .iter()
-            .find(|(k, _)| *k == p.key)
-            .map(|(_, r)| r.clone());
-        let Some(day) = days.get(p.d) else { continue };
-        for b in p.first..p.first + p.length {
-            flags.push(json!({
-                "date": day.date_value,
-                "groupId": day.group_value(&p.group_id),
-                "blockId": day.blocks.get(b).map(|x| x.id_value.clone()),
-                "activityId": p.id,
-                "bends": codes(bends),
-                "reason": reason,
-            }));
-        }
-    }
-    flags
-}
-
 /// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
 /// build at step 1.
 pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
@@ -135,7 +108,6 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
     let check = check_model(camp, &model, &parts, done.locked.clone());
     let checked = check_week(&days, &check, &t);
 
-    let flags = flag_cells(&days, &checked);
     let week = done.week;
     let open_cells = list(week.get("openCells"));
     let open_reasons: Vec<String> = open_cells
@@ -173,37 +145,16 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
                 &t,
             ))
         });
-    let not_for = crate::checks::not_for(&model);
-    let listed: Vec<Listed<'_>> = model
-        .acts
-        .iter()
-        .map(|a| Listed {
-            act: a,
-            not_for: not_for
-                .get(&text(Some(&a.id)))
-                .map_or(&[][..], Vec::as_slice),
-        })
-        .collect();
-    let measure = measure_week(&checked, &listed, &days);
-    let why = why_of(&notes, camp, &t);
+    let measure = measure_week(&checked, &model.acts, &check, &days);
 
-    let mut out: Map<String, Value> = checked.rest.clone();
-    out.insert("flags".into(), Value::Array(flags));
-    out.insert(
-        "wholeFlags".into(),
-        Value::Array(
-            checked
-                .whole_flags
-                .iter()
-                .map(|(k, v)| json!([k, v]))
-                .collect(),
-        ),
-    );
+    let mut out = write(&checked, &days, WhenNone::Empty);
+    out.extend(targets(&model.acts));
+    out.insert("wholeFlags".into(), json!(checked.whole));
     out.insert("openReasons".into(), json!(open_reasons));
     out.insert("setupNotes".into(), json!(setup_notes));
     out.insert("floorReason".into(), floor_reason);
-    out.insert("measure".into(), measure);
-    out.insert("notes".into(), notes);
-    out.insert("why".into(), why);
+    out.insert("measure".into(), measure.json());
+    out.insert("notes".into(), notes.clone());
+    out.insert("why".into(), why_of(&notes, camp, &t));
     Value::Object(out)
 }

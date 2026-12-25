@@ -6,6 +6,7 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::checks::{WhenNone, write};
 use crate::js::{compare_values, num, text};
 use crate::progress::{Listener, Points};
 use crate::read::{Model, Stop, read_setup, split_replaced};
@@ -13,7 +14,7 @@ use crate::terms::{Terms, article};
 use crate::week_floor::floor;
 use crate::week_run::{RUN_WORK, Run};
 use crate::week_state::Day;
-use crate::why::{flag_cells, open_reason};
+use crate::why::open_reason;
 use crate::words::{blank_setup_note, floor_note};
 
 /// GEN-1.3, GEN-1.4, GEN-1.11: why a setup can't be built, in camp words (`engine.js` stopWords).
@@ -77,10 +78,6 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
         let [built, imported] = [Some(found.built), found.imported].map(|n| n.map(Value::from));
         floor_note(reason.code(), &name, built.as_ref(), imported.as_ref(), t)
     });
-
-    let checked = &chosen.checked;
-    let rest = &checked.rest;
-    let get = |k: &str| rest.get(k).cloned().unwrap_or(Value::Null);
 
     // The days with the replaced ones put back as they were, in date order (withReplaced).
     let (_, replaced) = split_replaced(camp);
@@ -159,7 +156,9 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
         .map(|(field, id, _)| json!({ "field": field, "id": id }))
         .collect();
 
-    let mut out = Map::new();
+    // Who leads two at once, and walks between areas: only when there are some (CORE-6.20, ADR
+    // 0031 C3).
+    let mut out = write(&chosen.checked, &chosen.shown, WhenNone::LeftOut);
     out.insert("floor".into(), found.json(reason));
     out.insert(
         "minimums".into(),
@@ -171,27 +170,8 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
     );
     out.insert("ok".into(), Value::Bool(true));
     out.insert("days".into(), Value::Array(all));
-    out.insert(
-        "flags".into(),
-        Value::Array(flag_cells(&chosen.shown, checked)),
-    );
-    for k in ["stillNeeded", "spread", "stillNeededBy", "spreadBy"] {
-        out.insert(k.into(), get(k));
-    }
     out.insert("setupNotes".into(), Value::Array(setup_notes));
     out.insert("setupBlank".into(), Value::Array(setup_blank));
-    out.insert("overlapping".into(), get("overlapping"));
-    // Who leads it, and walks between areas: only when there are some (CORE-6.20, ADR 0031 C3).
-    for k in ["leading", "walks"] {
-        if rest
-            .get(k)
-            .and_then(Value::as_array)
-            .is_some_and(|l| !l.is_empty())
-        {
-            out.insert(k.into(), get(k));
-        }
-    }
-    out.insert("cells".into(), get("cells"));
     out.insert("ruleChecks".into(), Value::from(run.rule_checks));
     out.insert("openCells".into(), Value::Array(open_cells));
     out.insert("moved".into(), Value::Array(moved));

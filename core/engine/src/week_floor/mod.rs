@@ -101,7 +101,7 @@ pub(crate) fn floor(run: &mut Run, model: &Model) -> (Found, Built) {
     let mut found = Found {
         name: name.cloned().unwrap_or_default(),
         imported: None,
-        built: first.checked.filled,
+        built: first.checked.cells.filled,
         used: Used::None,
         reason: None,
     };
@@ -130,7 +130,7 @@ fn weigh(
     let checks = run.check_model(model, &first.state);
     let there = imported::filled(&checks, &first.shown, &shown);
     found.imported = Some(there);
-    if there <= first.checked.filled {
+    if there <= first.checked.cells.filled {
         return first;
     }
     let seeded = build_from(run, model, imported);
@@ -140,7 +140,7 @@ fn weigh(
         (Used::First, first)
     };
     found.used = used;
-    found.built = kept.checked.filled;
+    found.built = kept.checked.cells.filled;
     found.reason = (found.built < there).then_some(Reason::Emptier);
     kept
 }
@@ -164,7 +164,7 @@ fn build_from(run: &mut Run, model: &Model, imported: &[&Value]) -> Built {
 /// The groups short of a weekly minimum, each once.
 fn groups_short(c: &Checked) -> usize {
     let mut groups: Vec<&Value> = Vec::new();
-    for s in &c.needed {
+    for s in &c.still.needed {
         if !groups.contains(&&s.group) {
             groups.push(&s.group);
         }
@@ -176,14 +176,15 @@ fn groups_short(c: &Checked) -> usize {
 /// more cells filled; as many, fewer groups short of a weekly minimum, then fewer sessions short,
 /// then fewer weekly-max bends; still a tie, the first is kept.
 fn fuller(a: &Checked, b: &Checked) -> bool {
-    let sessions = |c: &Checked| c.needed.iter().map(|s| s.missing).sum::<f64>();
+    let sessions = |c: &Checked| c.still.needed.iter().map(|s| s.missing).sum::<f64>();
     let over_max = |c: &Checked| {
-        let rules = c.bends.iter().flat_map(|(_, rules)| rules);
+        let rules = c.dots.iter().flat_map(|dot| &dot.rules);
         rules.filter(|r| **r == Rule::WeeklyMax).count()
     };
     let order = b
+        .cells
         .filled
-        .cmp(&a.filled)
+        .cmp(&a.cells.filled)
         .then_with(|| groups_short(a).cmp(&groups_short(b)))
         .then_with(|| sessions(a).total_cmp(&sessions(b)))
         .then_with(|| over_max(a).cmp(&over_max(b)));
@@ -192,10 +193,8 @@ fn fuller(a: &Checked, b: &Checked) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Map;
-
     use super::*;
-    use crate::checks::Needed;
+    use crate::checks::{Cells, Dot, Short, Still};
     use crate::read::read_setup;
     use crate::week_invariants::floors::floor_camp;
     use crate::week_run::RUN_WORK;
@@ -207,20 +206,30 @@ mod tests {
     pub(super) const CAMP: &str = r#"{"programId": "p", "weekId": "w", "mode": "full", "groups": [{"id": "g1", "name": "G1", "division": "jr"}, {"id": "g2", "name": "G2", "division": "sr"}, {"id": "g3", "name": "G3", "division": "jr", "availability": "MorningOnly"}], "timeBlocks": [{"id": "b0", "partOfDay": "Morning"}, {"id": "b1", "partOfDay": "Morning"}, {"id": "b2", "partOfDay": "Morning"}, {"id": "b3", "partOfDay": "Afternoon"}], "activities": [{"id": "swim", "name": "Swim", "location": "lake", "groupsAtOnce": 1, "timesPerWeekMin": 2, "timesPerWeekMax": 1, "sortOrder": 1}, {"id": "arts", "name": "Arts", "location": "hall", "groupsAtOnce": 3, "sameDivisionOnly": true, "sortOrder": 2}, {"id": "hike", "name": "Hike", "location": "trail", "length": 2, "groupsAtOnce": 2, "sortOrder": 3, "timesPerWeekMin": 1}, {"id": "zero", "name": "Zero", "timesPerWeekMax": 0, "sortOrder": 4}, {"id": "offy", "name": "Offy", "sortOrder": 5, "offTimes": [{"id": "o1", "activity": "offy", "timeBlock": "b0", "day": "Monday"}]}], "locations": [{"id": "lake", "groupsThatFit": 1}, {"id": "hall", "groupsThatFit": 1}, {"id": "trail", "groupsThatFit": 2}], "locks": [{"date": "2026-07-06", "groupId": "g1", "blockId": "b3"}], "days": [{"dateValue": "2026-07-06", "blocks": [{"id": "b0", "startTime": "09:00", "endTime": "10:00"}, {"id": "b1", "startTime": "10:00", "endTime": "11:00"}, {"id": "b2", "startTime": "10:30", "endTime": "11:30"}, {"id": "b3", "startTime": "13:00", "endTime": "14:00"}], "groups": [{"id": "g1", "name": "G1"}, {"id": "g2", "name": "G2"}, {"id": "g3", "name": "G3"}], "items": [{"kind": "A", "id": "swim", "name": "Swim"}, {"kind": "A", "id": "arts", "name": "Arts"}, {"kind": "A", "id": "hike", "name": "Hike"}, {"kind": "A", "id": "zero", "name": "Zero"}, {"kind": "A", "id": "offy", "name": "Offy"}, {"kind": "F", "id": "fx", "name": "Flag"}], "rows": ["", "", ""]}], "eligibilities": [{"id": "e1", "activity": "hike", "group": "g1"}], "imported": [{"dateValue": "2026-07-06", "blocks": [{"id": "b0", "startTime": "09:00", "endTime": "10:00"}, {"id": "b1", "startTime": "10:00", "endTime": "11:00"}, {"id": "b2", "startTime": "10:30", "endTime": "11:30"}, {"id": "b3", "startTime": "13:00", "endTime": "14:00"}], "groups": [{"id": "g3", "name": "G3"}, {"id": "g2", "name": "G2"}, {"id": "g1", "name": "G1"}], "items": [{"kind": "A", "id": "swim", "name": "Swim"}, {"kind": "A", "id": "hike", "name": "Hike"}, {"kind": "A", "id": "gone", "name": "Gone"}, {"kind": "A", "id": "zero", "name": "Zero"}, {"kind": "A", "id": "arts", "name": "Arts"}], "rows": ["1,2,3,1", "2,4,5,", "1,5,,"]}]}"#;
 
     fn checked(filled: usize, short: &[(&str, f64)], max_bends: usize) -> Checked {
-        let needed = short.iter().map(|&(group, missing)| Needed {
+        let needed = short.iter().map(|&(group, missing)| Short {
             group: Value::from(group),
             missing,
+            ..Short::default()
         });
         Checked {
-            placements: Vec::new(),
-            bends: (0..max_bends)
-                .map(|i| (i.to_string(), vec![Rule::WeeklyMax]))
-                .collect(),
-            flags: Vec::new(),
-            whole_flags: Vec::new(),
-            filled,
-            needed: needed.collect(),
-            rest: Map::new(),
+            dots: (0..max_bends).map(|_| dot(Rule::WeeklyMax)).collect(),
+            still: Still {
+                needed: needed.collect(),
+                spread: Vec::new(),
+            },
+            cells: Cells {
+                filled,
+                total: filled,
+            },
+            ..Checked::default()
+        }
+    }
+
+    fn dot(rule: Rule) -> Dot {
+        Dot {
+            key: String::new(),
+            rules: vec![rule],
+            reason: String::new(),
         }
     }
 
@@ -242,7 +251,7 @@ mod tests {
         }
         let first = checked(5, &[("g1", 1.0)], 2);
         let mut other_rule = checked(5, &[("g2", 1.0)], 2);
-        other_rule.bends.push(("x".into(), vec![Rule::OnceADay]));
+        other_rule.dots.push(dot(Rule::OnceADay));
         assert!(!fuller(&first, &other_rule) && !fuller(&other_rule, &first));
     }
     /// What decided between the first build and the one from the imported week, where that week
@@ -253,15 +262,15 @@ mod tests {
         let (found, kept) = floor(&mut Run::new(camp, RUN_WORK), &model);
         let there = found.imported.filter(|_| found.used != Used::None)?;
         // What the floor promises, whatever the builds are.
-        assert_eq!(found.built, kept.checked.filled);
+        assert_eq!(found.built, kept.checked.cells.filled);
         assert_eq!(found.reason.is_some(), found.built < there);
         let mut run = Run::new(camp, RUN_WORK);
         let first = run.build_best(&model, 0.0, 0.5, None);
         let seeded = build_from(&mut run, &model, &imported);
         let [a, b] = [&seeded, &first].map(|b| &b.checked);
-        assert!(found.built == a.filled.max(b.filled));
-        let sessions = |c: &Checked| c.needed.iter().map(|s| s.missing).sum::<f64>();
-        let by = match a.filled.cmp(&b.filled) {
+        assert!(found.built == a.cells.filled.max(b.cells.filled));
+        let sessions = |c: &Checked| c.still.needed.iter().map(|s| s.missing).sum::<f64>();
+        let by = match a.cells.filled.cmp(&b.cells.filled) {
             Ordering::Greater => "more cells",
             Ordering::Less => "fewer cells",
             Ordering::Equal if groups_short(a) != groups_short(b) => "groups short",
