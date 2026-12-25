@@ -20,6 +20,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
   work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
   safety check can refuse it inside a script), and never remove one you didn't make.
+- When you take the lock, write who you are, what for and when into `/tmp/shoresh-heavy.owner`,
+  beside it (not inside it, or `rmdir` fails), and remove that file when you let go. Hold the lock
+  for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
+  looked abandoned for 16 minutes while three helpers waited).
 - Stop every program you started.
 - The Salesforce test org only on a turn the coordinator gives you, and only as
   `.claude/rules/apex.md` says.
@@ -44,6 +48,9 @@ These take seconds and have each cost a full round when left to GitHub:
 - `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
 - the lint and types of the part you changed (`cloudflare/` has its own)
 - current `main` is merged in
+- on a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
+  take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
+  `docs/ci-setup.md` and `web.test.ts` dropped the branch below's additions without a clash)
 
 ## Finishing
 
