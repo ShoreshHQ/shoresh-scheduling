@@ -1,0 +1,1054 @@
+/**
+ * Lists brought in on the setup screens, their Undo and the answers they leave (app/door/imports.ts),
+ * asked as today's screens ask it, over the medium made-up camp. The rules are the Apex tests' of the
+ * same calls (ImportListSavesTest, ImportUndoTest, ImportUndoBuiltWeeksTest); the sentences are the
+ * ones Salesforce says, stated here by hand.
+ */
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import { campWithTimes } from "../app/camps.ts";
+import type { CampInTab } from "../app/door/camp.ts";
+import {
+  answerWith,
+  ask,
+  campInThisTab,
+  doorOver,
+  fileOf,
+  tab
+} from "./app-doors.ts";
+
+const CAMP = campWithTimes("medium");
+const MEDIUM = fileOf(CAMP);
+let camp: CampInTab;
+let storage: Storage;
+
+type Fields = Readonly<Record<string, unknown>>;
+interface Sent {
+  readonly kind: string;
+  readonly key?: string;
+  readonly id?: string;
+  readonly fields?: Fields;
+  readonly refs?: Fields;
+  readonly who?: readonly string[];
+  readonly seen?: { readonly fields?: Fields; readonly refs?: Fields };
+  readonly remove?: boolean;
+}
+interface Saved {
+  readonly added: Readonly<Record<string, number>>;
+  readonly changed: Readonly<Record<string, number>>;
+  readonly removed: Readonly<Record<string, number>>;
+  readonly importId: string;
+  readonly weeksFollowed: string | null;
+}
+interface Undone {
+  readonly removed: number;
+  readonly restored: number;
+  readonly keptEdited: readonly string[];
+  readonly keptInUse: readonly string[];
+  readonly gone: readonly string[];
+}
+interface Read {
+  readonly seen: string;
+  readonly lastImport: Fields | null;
+}
+const review = async (): Promise<Read> =>
+  (await ask("ImportController.getSetupToReview", {
+    seasonId: "season",
+    campId: "camp"
+  })) as Read;
+const sendPlan = async (plan: object): Promise<Saved> =>
+  (await ask("ImportController.saveList", {
+    plan: JSON.stringify({ seasonId: "season", ...plan })
+  })) as Saved;
+const save = async (
+  records: readonly Sent[],
+  more: object = {}
+): Promise<Saved> =>
+  sendPlan({
+    seen: (await review()).seen,
+    files: "list.csv",
+    records,
+    ...more
+  });
+const undo = async (importId: string): Promise<Undone> =>
+  (await ask("ImportController.undoImport", { importId })) as Undone;
+const says = (sentence: string | RegExp) => (error: unknown) => {
+  const { body } = error as { body?: { message: string } };
+  assert.ok(body, String(error));
+  if (typeof sentence === "string") {
+    assert.equal(body.message, sentence);
+  } else {
+    assert.match(body.message, sentence);
+  }
+  return true;
+};
+/** All setup as a screen reads it, without the last import. */
+const setup = async (): Promise<unknown> => {
+  const all = (await ask("SeasonSetupController.getSeasonSetupInCamp", {
+    seasonId: "season",
+    campId: "camp"
+  })) as Read;
+  return { ...all, lastImport: null };
+};
+const named = <T extends { readonly name: string }>(
+  rows: readonly T[],
+  name: string
+): T => {
+  const row = rows.find((one) => one.name === name);
+  assert.ok(row, name);
+  return row;
+};
+/** What a person does by hand on a setup screen, between an import and its Undo. */
+const byHand = async (
+  object: string,
+  id: string,
+  was: Fields,
+  now: Fields
+): Promise<void> => {
+  const { changed } = (await ask("SetupTablesController.saveRow", {
+    record: { sobjectType: `${object}__c`, Id: id, ...now },
+    seen: was
+  })) as { changed: readonly string[] };
+  assert.deepEqual(changed, []);
+};
+const NONE: Undone = {
+  removed: 0,
+  restored: 0,
+  keptEdited: [],
+  keptInUse: [],
+  gone: []
+};
+const undid = (result: Undone, expected: Partial<Undone>): void => {
+  const { removed, restored, keptEdited, keptInUse, gone } = result;
+  assert.deepEqual(
+    { removed, restored, keptEdited, keptInUse, gone },
+    { ...NONE, ...expected }
+  );
+};
+const place = (name: string, more: Partial<Sent> = {}): Sent => ({
+  kind: "Location",
+  key: `Location:${name}`,
+  fields: { Name: name, GroupsThatFit__c: 2 },
+  ...more
+});
+const activity = (name: string, more: Partial<Sent> = {}): Sent => ({
+  kind: "Activity",
+  key: `Activity:${name}`,
+  fields: { Name: name, Length__c: 1 },
+  ...more
+});
+const UNREADABLE = "The import could not be read. Start it again.";
+const NOT_HERE =
+  "The import refers to something that is not in this season. Start it again.";
+const CHANGED =
+  "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.";
+
+const opened = (): void => {
+  camp = campInThisTab(MEDIUM, storage);
+  answerWith(doorOver(camp));
+};
+beforeEach(() => {
+  storage = tab();
+  opened();
+});
+
+describe("a list saved", () => {
+  it("adds a place with its new type, and is the season's last import", async () => {
+    const saved = await save([
+      {
+        kind: "LocationType",
+        key: "LocationType:Field",
+        fields: { Name: "Field" }
+      },
+      place("Ball Field", {
+        fields: { Name: "Ball Field", GroupsThatFit__c: 3, Area__c: "  " },
+        refs: { LocationType__c: "LocationType:Field" }
+      })
+    ]);
+    assert.deepEqual(saved.added, { LocationType: 1, Location: 1 });
+    assert.deepEqual(saved.changed, {});
+    const { locations } = await camp.setup();
+    const { groupsThatFit, area } = named(locations, "Ball Field");
+    assert.deepEqual([groupsThatFit, area], [3, null]);
+    const [type] = camp.kept("locationTypes");
+    assert.equal(type?.name, "Field");
+    assert.equal(
+      camp.kept("setupMore").find(({ locationType }) => locationType !== null)
+        ?.locationType,
+      type.id
+    );
+    opened();
+    const { lastImport } = await review();
+    assert.equal(lastImport?.["Id"], saved.importId);
+    assert.equal(lastImport["Files__c"], "list.csv");
+  });
+
+  it("adds activities with who can do them, and a rain plan further down the same list", async () => {
+    const saved = await save([
+      activity("Kayaking", {
+        refs: { RainPlan__c: "Activity:Chess", Location__c: "loc1" },
+        who: ["div1", "g05", "g05"]
+      }),
+      activity("Chess")
+    ]);
+    assert.deepEqual(saved.added, { Activity: 2 });
+    const { activities, eligibilities } = await camp.setup();
+    const canoeing = named(activities, "Kayaking");
+    assert.equal(canoeing.rainPlan, named(activities, "Chess").id);
+    assert.equal(canoeing.location, "loc1");
+    assert.deepEqual(
+      eligibilities
+        .filter((one) => one.activity === canoeing.id)
+        .map(({ division, group }) => division ?? group)
+        .sort(),
+      ["div1", "g05"]
+    );
+    undid(await undo(saved.importId), { removed: 2 });
+  });
+
+  it("puts back all it did, whatever it did", async () => {
+    const before = await setup();
+    const [off] = CAMP.offTimes;
+    const mark = CAMP.weekExceptions.find((one) => one.activity !== null);
+    assert.ok(off && mark);
+    const swim = CAMP.activities.find(({ id }) => id === "a0");
+    const block = CAMP.timeBlocks[0];
+    assert.ok(swim && block);
+    const saved = await save([
+      {
+        kind: "Location",
+        id: "loc1",
+        fields: { Notes__c: "Ask first" },
+        seen: { fields: { Notes__c: null } }
+      },
+      { kind: "StaffMember", key: "s", fields: { Name: "Coach New" } },
+      {
+        kind: "Division",
+        key: "Division:p2:Teens",
+        fields: { Name: "Teens" },
+        refs: { Program__c: "p2" }
+      },
+      {
+        kind: "Division",
+        key: "NoDivision:p2:CIT",
+        fields: { Name: "CIT", NoDivision__c: true },
+        refs: { Program__c: "p2" }
+      },
+      {
+        kind: "Group",
+        key: "Group:CIT",
+        fields: { Name: "CIT" },
+        refs: { Division__c: "NoDivision:p2:CIT" }
+      },
+      {
+        kind: "Group",
+        id: "g00",
+        refs: { Division__c: "Division:p2:Teens" },
+        seen: { refs: { Division__c: "div1" } }
+      },
+      {
+        kind: "TimeBlock",
+        key: "t",
+        fields: { Name: "", StartTime__c: "16:00", EndTime__c: "16:45" },
+        refs: { Program__c: "p2" }
+      },
+      {
+        kind: "TimeBlock",
+        id: "b0",
+        fields: { EndTime__c: "08:50" },
+        seen: { fields: { EndTime__c: (8 * 60 + 45) * 60_000 } }
+      },
+      {
+        kind: "Activity",
+        id: "a0",
+        fields: { Outdoor__c: false },
+        refs: { RainPlan__c: null },
+        who: ["div2"],
+        seen: { fields: { Outdoor__c: true }, refs: { RainPlan__c: "a3" } }
+      },
+      {
+        kind: "FixedActivity",
+        key: "f",
+        fields: { Name: "Snack" },
+        refs: { Program__c: "p2", TimeBlock__c: "b0", Location__c: null }
+      },
+      {
+        kind: "FixedActivity",
+        id: "fix1",
+        refs: { TimeBlock__c: "t" },
+        seen: { refs: { TimeBlock__c: "b4" } }
+      },
+      {
+        kind: "RecurringActivity",
+        id: "rec1",
+        fields: { Monday__c: true },
+        who: ["g05"],
+        seen: { fields: { Monday__c: false } }
+      },
+      { kind: "ElectiveSet", key: "e", fields: { Name: "Hobbies" } },
+      {
+        kind: "Offering",
+        key: "o",
+        fields: { Seats__c: 5 },
+        refs: { ElectiveSet__c: "e", Activity__c: "a2" }
+      },
+      {
+        kind: "WeekException",
+        key: "w",
+        refs: { Week__c: "w2", Location__c: "loc1" }
+      },
+      { kind: "WeekException", id: mark.id, remove: true },
+      {
+        kind: "ActivityOffTime",
+        key: "x",
+        fields: { Day__c: "Tuesday" },
+        refs: { Activity__c: "a2", TimeBlock__c: "b1" }
+      },
+      { kind: "ActivityOffTime", id: off.id, remove: true }
+    ]);
+    assert.deepEqual(saved.added, {
+      StaffMember: 1,
+      Division: 2,
+      Group: 1,
+      TimeBlock: 1,
+      FixedActivity: 1,
+      ElectiveSet: 1,
+      Offering: 1,
+      WeekException: 1
+    });
+    assert.deepEqual(saved.changed, {
+      Location: 1,
+      Group: 1,
+      TimeBlock: 1,
+      Activity: 3,
+      FixedActivity: 1,
+      RecurringActivity: 1
+    });
+    assert.deepEqual(saved.removed, { ActivityOffTime: 1 });
+    const { timeBlocks, fixedActivities } = await camp.setup();
+    const late = named(timeBlocks, "4:00 PM – 4:45 PM");
+    assert.equal(late.partOfDay, "Afternoon");
+    assert.equal(named(fixedActivities, "Lunch").lastTimeBlock, late.id);
+    opened();
+    undid(await undo(saved.importId), { removed: 9, restored: 10 });
+    // Who rows are made again, so they are compared by who they name.
+    const plain = (all: unknown): unknown =>
+      JSON.parse(
+        JSON.stringify(all).replaceAll(
+          /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/g,
+          "new"
+        )
+      );
+    const noIds = (all: unknown): string =>
+      JSON.stringify(plain(all), (key, value: unknown) =>
+        (key.startsWith("Eligibilities") ||
+          key.startsWith("Coverages") ||
+          key.startsWith("ActivityEligib")) &&
+        Array.isArray(value)
+          ? (value as Fields[])
+              .map((one) => JSON.stringify({ ...one, Id: null }))
+              .sort()
+          : value
+      );
+    assert.equal(noIds(await setup()), noIds(before));
+    assert.equal((await review()).lastImport, null);
+  });
+
+  it("puts a group back into no division in a holder of its own", async () => {
+    const { importId: first } = await save([
+      {
+        kind: "Division",
+        key: "h",
+        fields: { Name: "CIT", NoDivision__c: true },
+        refs: { Program__c: "p2" }
+      },
+      {
+        kind: "Group",
+        key: "c",
+        fields: { Name: "CIT" },
+        refs: { Division__c: "h" }
+      }
+    ]);
+    const cit = named((await camp.setup()).groups, "CIT");
+    const { importId } = await save([
+      {
+        kind: "Group",
+        id: cit.id,
+        refs: { Division__c: "div1" },
+        seen: { refs: { Division__c: cit.division } }
+      }
+    ]);
+    assert.ok(
+      !(await camp.setup()).divisions.some(({ noDivision }) => noDivision)
+    );
+    undid(await undo(importId), { restored: 1 });
+    const { groups, divisions } = await camp.setup();
+    const holder = divisions.find(
+      ({ id }) => id === named(groups, "CIT").division
+    );
+    assert.deepEqual(
+      [holder?.noDivision, holder?.name, holder?.program],
+      [true, "CIT", "p2"]
+    );
+    await assert.rejects(
+      undo(first),
+      says("Only the last import can be undone.")
+    );
+  });
+
+  it("moves the weeks with a program's new days, and Undo puts both back", async () => {
+    const { weeks: before } = await camp.setup();
+    const { weeksFollowed, changed, importId } = await save([
+      {
+        kind: "Program",
+        id: "p2",
+        fields: { Monday__c: false },
+        seen: { fields: { Monday__c: true } }
+      }
+    ]);
+    assert.equal(weeksFollowed, "Week 1 now runs Tuesday to Friday.");
+    assert.deepEqual(changed, { Program: 1, Week: 1 });
+    assert.equal((await camp.setup()).weeks[0]?.startDate, "2026-07-07");
+    undid(await undo(importId), { restored: 2 });
+    assert.deepEqual((await camp.setup()).weeks, before);
+  });
+});
+
+describe("a list is refused whole, and nothing of it is kept", () => {
+  const refused = async (
+    work: Promise<unknown>,
+    sentence: string | RegExp
+  ): Promise<void> => {
+    await assert.rejects(work, says(sentence));
+    const { lastImport } = await review();
+    assert.equal(lastImport, null);
+    assert.ok(!JSON.stringify(await setup()).includes("Brand New"));
+    assert.deepEqual(camp.kept("learned"), []);
+  };
+  const good = place("Brand New");
+  const answers = { remember: [{ key: "similar|a", answer: "b" }] };
+  const swim = (more: Partial<Sent>): Sent => ({
+    kind: "Activity",
+    id: "a0",
+    ...more
+  });
+
+  it("when the plan is nothing a screen sends", async () => {
+    for (const plan of ["", "[]", "{", "null", 5]) {
+      await refused(ask("ImportController.saveList", { plan }), UNREADABLE);
+    }
+    const { seen } = await review();
+    for (const records of [
+      [5],
+      [{ kind: "Season", id: "season", fields: { Name: "X" } }],
+      [{ kind: "Week", key: "w", fields: { Name: "X" } }],
+      [{ kind: "constructor" }],
+      [{ kind: "Location", key: "x", fields: { Name: 5 } }],
+      [
+        {
+          kind: "Location",
+          key: "x",
+          fields: { Name: "X", GroupsThatFit__c: "2" }
+        }
+      ],
+      [{ kind: "Location", key: "x", fields: { Name: "X", SortOrder__c: 2 } }],
+      [
+        {
+          kind: "Location",
+          key: "x",
+          fields: { Name: "X", LocationType__c: "y" }
+        }
+      ],
+      [
+        {
+          kind: "Location",
+          key: "x",
+          fields: { Name: "X" },
+          refs: { Name: "y" }
+        }
+      ],
+      [
+        {
+          kind: "TimeBlock",
+          key: "x",
+          fields: { StartTime__c: "nine" },
+          refs: { Program__c: "p2" }
+        }
+      ],
+      [{ kind: "ActivityOffTime", id: "nowhere", remove: true }],
+      [{ kind: "WeekException", id: "loc1", remove: true }],
+      [{ kind: "WeekException", id: "we1", refs: { Week__c: "w2" } }]
+    ]) {
+      await refused(
+        sendPlan({ seen, ...answers, records: [good, ...records] }),
+        UNREADABLE
+      );
+    }
+    await refused(
+      sendPlan({
+        seen,
+        records: [good],
+        remember: [{ key: " ", answer: "b" }]
+      }),
+      UNREADABLE
+    );
+    await refused(
+      sendPlan({ seen, records: [good], remember: [{ key: "a" }] }),
+      UNREADABLE
+    );
+  });
+
+  it("when it would rename what is there, or change what it may only add", async () => {
+    const seen = {
+      fields: { Name: "Swim" },
+      refs: { Division__c: "x", Program__c: "p2", Activity__c: "a1" }
+    };
+    for (const one of [
+      swim({ fields: { Name: "Swimming" }, seen }),
+      { kind: "Division", id: "div1", fields: { Name: "Lower" }, seen },
+      {
+        kind: "ElectiveSet",
+        id: "a0K5g00000Chug1",
+        fields: { Name: "X" },
+        seen
+      },
+      { kind: "TimeBlock", id: "b0", refs: { Program__c: "p2" }, seen },
+      { kind: "Offering", id: "of1", refs: { Activity__c: "a2" }, seen }
+    ]) {
+      await refused(save([good, one], answers), UNREADABLE);
+    }
+    const twice = {
+      kind: "Location",
+      id: "loc1",
+      fields: { Area__c: "A" },
+      seen: { fields: { Area__c: "Main Building" } }
+    };
+    await refused(save([good, twice, twice], answers), UNREADABLE);
+  });
+
+  it("when it names what isn't in the season, or is another kind of thing", async () => {
+    for (const one of [
+      activity("X", { refs: { Location__c: "Location:Nowhere" } }),
+      activity("X", { refs: { Location__c: "a1" } }),
+      activity("X", {
+        refs: {
+          Location__c: "Location:Brand New",
+          RainPlan__c: "Location:Brand New"
+        }
+      }),
+      activity("X", { who: ["loc1"] }),
+      swim({ id: "nobody", fields: { Outdoor__c: true } }),
+      swim({ id: "loc1", fields: { Outdoor__c: true } })
+    ]) {
+      await refused(save([good, one], answers), NOT_HERE);
+    }
+    await refused(
+      sendPlan({
+        seasonId: "other",
+        seen: (await review()).seen,
+        records: [good]
+      }),
+      "That season was not found, or you do not have access to it."
+    );
+  });
+
+  it("by the camp's own rules, in their words", async () => {
+    for (const [one, sentence] of [
+      [place("  "), "Something required is blank. Fill it in and save again."],
+      [place("x".repeat(81)), /Something typed is too long/],
+      [
+        place("Tent", { fields: { Name: "Tent", GroupsThatFit__c: 0 } }),
+        '"Tent": Must be 1 or more.'
+      ],
+      [
+        { kind: "LocationType", key: "l", fields: { Name: "" } },
+        "Something required is blank. Fill it in and save again."
+      ],
+      [
+        {
+          kind: "TimeBlock",
+          key: "t",
+          fields: { Name: "Late", StartTime__c: "23:00", EndTime__c: "24:00" },
+          refs: { Program__c: "p2" }
+        },
+        '"Late": The end time must be after the start time.'
+      ]
+    ] as const) {
+      await refused(save([good, one], answers), sentence);
+    }
+  });
+
+  it("when someone else changed the setup since it was reviewed", async () => {
+    const { seen } = await review();
+    await byHand(
+      "Location",
+      "loc1",
+      { Area__c: "Main Building" },
+      { Area__c: "Hill" }
+    );
+    await refused(sendPlan({ seen, records: [good] }), CHANGED);
+    await refused(sendPlan({ records: [good] }), CHANGED);
+    // The stamp is new, but what the review showed of this row isn't what it holds.
+    const area = (wanted: string, was: unknown): Sent => ({
+      kind: "Location",
+      id: "loc1",
+      fields: { Area__c: wanted },
+      seen: { fields: { Area__c: was } }
+    });
+    await refused(save([good, area("Lake", "Main Building")]), CHANGED);
+    await refused(
+      save([good, { ...area("Lake", ""), seen: { fields: {} } }]),
+      "These screens can't save that."
+    );
+    // Someone else having made the very same change is no reason to refuse.
+    assert.deepEqual((await save([area("Hill", "Main Building")])).changed, {
+      Location: 1
+    });
+  });
+
+  it("when something changes while it waits its turn", async () => {
+    const { seen } = await review();
+    const mine = sendPlan({ seen, records: [good] });
+    const theirs = byHand(
+      "Location",
+      "loc1",
+      { Area__c: "Main Building" },
+      { Area__c: "Hill" }
+    );
+    const [one] = await Promise.allSettled([mine, theirs]);
+    const { locations } = await camp.setup();
+    assert.equal(named(locations, "Gym").area, "Hill");
+    assert.equal(
+      locations.some(({ name }) => name === "Brand New"),
+      one.status === "fulfilled"
+    );
+  });
+
+  it("when it holds what this copy can't keep yet, naming each", async () => {
+    await refused(
+      save([
+        good,
+        { kind: "SpecialDay", key: "d", fields: { Name: "Color War" } },
+        { kind: "SpecialEvent", key: "e", fields: { Name: "Carnival <b>" } }
+      ]),
+      "Nothing was saved: this copy can't keep special days or special events yet. Leave out “Color War”, “Carnival <b>”, and save again."
+    );
+  });
+
+  it("when it is too long to be undone later", async () => {
+    const many = Array.from({ length: 9000 }, (_, i) =>
+      place(`Brand New ${String(i)}`)
+    );
+    await refused(
+      save(many),
+      "This list is too long to be undone later, so nothing was saved. Split it into two files and import each one."
+    );
+  });
+
+  it("when the tab has no room for all of it", async () => {
+    let isFull = false;
+    storage = tab(() => isFull);
+    opened();
+    const { seen } = await review();
+    isFull = true;
+    await refused(
+      sendPlan({ seen, records: [good], ...answers }),
+      "This browser didn't keep it. A private window may keep nothing."
+    );
+    isFull = false;
+    const { importId } = await save([good]);
+    isFull = true;
+    await assert.rejects(
+      undo(importId),
+      says(
+        "Nothing was undone. This browser didn't keep it. A private window may keep nothing."
+      )
+    );
+    assert.equal((await review()).lastImport?.["Id"], importId);
+    assert.ok(JSON.stringify(await setup()).includes("Brand New"));
+  });
+});
+
+describe("the answers an import was given", () => {
+  const known = async (): Promise<Fields[]> =>
+    (await ask("ImportController.getAnswers", { campId: "camp" })) as Fields[];
+  const happened = (): unknown[] =>
+    camp
+      .kept("learnedEvents")
+      .map(({ what, question, answer }) => [what, question, answer]);
+
+  it("are remembered, changed and forgotten with it, each saying so once", async () => {
+    await save([place("One")], {
+      remember: [
+        { key: "q1", answer: "old" },
+        { key: "q1", answer: "a", shape: "camp", suggested: true },
+        { key: "q2", answer: "x".repeat(300) }
+      ],
+      autoApplied: [
+        { key: "p", answer: "same" },
+        { key: "", answer: "no" }
+      ]
+    });
+    const [q1] = (await known()).filter(({ key }) => key === "q1");
+    assert.deepEqual(
+      [
+        q1?.["answer"],
+        q1?.["shape"],
+        q1?.["fromSuggestion"],
+        q1?.["byYou"],
+        q1?.["fromLearned"]
+      ],
+      ["a", "camp", true, true, false]
+    );
+    assert.equal(
+      String((await known()).find(({ key }) => key === "q2")?.["answer"])
+        .length,
+      255
+    );
+    const first = happened();
+    assert.deepEqual(first.map((one) => (one as string[])[0]).sort(), [
+      "answered",
+      "answered",
+      "auto"
+    ]);
+    // The same again changes nothing.
+    await save([place("Two")], { remember: [{ key: "q1", answer: "a" }] });
+    assert.deepEqual(happened(), first);
+    assert.equal(
+      (await known()).find(({ key }) => key === "q1")?.["savedAt"],
+      q1?.["savedAt"]
+    );
+    await save([place("Three")], {
+      remember: [{ key: "q1", answer: "b" }],
+      forget: ["q2", "q2", "never asked"]
+    });
+    assert.deepEqual(
+      (await known()).map(({ key, answer }) => [key, answer]),
+      [["q1", "b"]]
+    );
+    assert.deepEqual(
+      happened()
+        .slice(first.length)
+        .map((one) => (one as string[]).slice(0, 2))
+        .sort(),
+      [
+        ["answered", "q1"],
+        ["forgotten", "q2"]
+      ]
+    );
+  });
+
+  it("stay when it is undone, and are only this camp's", async () => {
+    const { importId } = await save([place("One")], {
+      remember: [{ key: "q1", answer: "a" }]
+    });
+    await undo(importId);
+    assert.equal((await known()).length, 1);
+    assert.deepEqual(
+      await ask("ImportController.getAnswers", { campId: "other" }),
+      []
+    );
+  });
+});
+
+describe("Undo", () => {
+  const block = (more: Partial<Sent> = {}): Sent => ({
+    kind: "TimeBlock",
+    key: "t",
+    fields: { Name: "Late", StartTime__c: "16:00", EndTime__c: "16:45" },
+    refs: { Program__c: "p2" },
+    ...more
+  });
+
+  it("is only of the last import, once", async () => {
+    const { importId: one } = await save([place("One")]);
+    const { importId: two } = await save([place("Two")]);
+    await assert.rejects(
+      undo(one),
+      says("Only the last import can be undone.")
+    );
+    undid(await undo(two), { removed: 1 });
+    const again = says("That import was already undone, or it was not found.");
+    await assert.rejects(undo(two), again);
+    await assert.rejects(undo("nothing"), again);
+    // None earlier can be undone after it.
+    await assert.rejects(
+      undo(one),
+      says("Only the last import can be undone.")
+    );
+  });
+
+  it("keeps what was edited since, even only its capitals, and all it needs", async () => {
+    const { importId } = await save([
+      { kind: "LocationType", key: "lt", fields: { Name: "Field" } },
+      place("Pitch", { key: "p", refs: { LocationType__c: "lt" } }),
+      activity("Cricket", { refs: { Location__c: "p" } }),
+      place("Spare")
+    ]);
+    const { id } = named((await camp.setup()).activities, "Cricket");
+    await byHand("Activity", id, { Name: "Cricket" }, { Name: "CRICKET" });
+    undid(await undo(importId), {
+      removed: 1,
+      keptEdited: ["CRICKET"],
+      keptInUse: ["Pitch", "Field"]
+    });
+    const { activities, locations } = await camp.setup();
+    assert.equal(
+      named(activities, "CRICKET").location,
+      named(locations, "Pitch").id
+    );
+  });
+
+  it("keeps what something made by hand still uses", async () => {
+    const { importId } = await save([
+      place("Pitch"),
+      activity("Cricket"),
+      activity("Chess", { refs: { RainPlan__c: "Activity:Cricket" } }),
+      {
+        kind: "Division",
+        key: "d",
+        fields: { Name: "Teens" },
+        refs: { Program__c: "p2" }
+      },
+      {
+        kind: "Group",
+        key: "g",
+        fields: { Name: "Teen 1" },
+        refs: { Division__c: "d" }
+      },
+      {
+        kind: "Group",
+        key: "g2",
+        fields: { Name: "Teen 2" },
+        refs: { Division__c: "d" }
+      }
+    ]);
+    const { locations, activities, groups } = await camp.setup();
+    await byHand(
+      "Activity",
+      "a5",
+      { Location__c: null },
+      { Location__c: named(locations, "Pitch").id }
+    );
+    await byHand(
+      "Activity",
+      "a10",
+      { RainPlan__c: null },
+      { RainPlan__c: named(activities, "Chess").id }
+    );
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "add",
+          kind: "eligibilities",
+          row: {
+            id: "hand",
+            activity: "a6",
+            division: null,
+            group: named(groups, "Teen 1").id
+          }
+        }
+      ]
+    }));
+    // Teen 2 goes. Basketball's rain plan holds Chess, and Chess in turn Cricket.
+    undid(await undo(importId), {
+      removed: 1,
+      keptInUse: ["Chess", "Pitch", "Cricket", "Teen 1", "Teens"]
+    });
+  });
+
+  it("keeps an item's weeks and times with it, unsaid, when it stays", async () => {
+    const { importId } = await save([
+      activity("Cricket", { key: "c", who: ["div1"] }),
+      {
+        kind: "WeekException",
+        key: "w",
+        refs: { Week__c: "w2", Activity__c: "c" }
+      },
+      {
+        kind: "ActivityOffTime",
+        key: "o",
+        fields: { Day__c: "Monday" },
+        refs: { Activity__c: "c", TimeBlock__c: "b1" }
+      }
+    ]);
+    const { id } = named((await camp.setup()).activities, "Cricket");
+    await byHand("Activity", id, { Length__c: 1 }, { Length__c: 2 });
+    undid(await undo(importId), { keptEdited: ["Cricket"] });
+    const now = await camp.setup();
+    for (const rows of [now.weekExceptions, now.offTimes, now.eligibilities]) {
+      assert.ok(rows.some((one) => one.activity === id));
+    }
+  });
+
+  it("leaves and names a changed value or who list edited since, and one deleted since", async () => {
+    const notes = (id: string): Sent => ({
+      kind: "Location",
+      id,
+      fields: { Notes__c: "New" },
+      seen: { fields: { Notes__c: null } }
+    });
+    const { importId } = await save([
+      {
+        kind: "Location",
+        key: "x",
+        fields: { Name: "X", GroupsThatFit__c: 1 }
+      },
+      notes("loc1"),
+      {
+        kind: "StaffMember",
+        id: "s1",
+        fields: { Notes__c: "New" },
+        seen: { fields: { Notes__c: null } }
+      },
+      { kind: "RecurringActivity", id: "rec1", who: ["g05"] }
+    ]);
+    await byHand("Location", "loc1", { Notes__c: "New" }, { Notes__c: "Mine" });
+    await ask("SeasonSetupController.deleteRecord", { recordId: "s1" });
+    await camp.changeSetup(({ whoRows }) => ({
+      rows: whoRows
+        .filter(({ recurringActivity }) => recurringActivity === "rec1")
+        .map(
+          (row) =>
+            ({
+              do: "change",
+              kind: "whoRows",
+              row: { ...row, group: "g06" }
+            }) as const
+        )
+    }));
+    undid(await undo(importId), {
+      removed: 1,
+      keptEdited: ["Gym", "Cabin Clean-Up"],
+      gone: ["Coach Ash"]
+    });
+  });
+
+  it("undoes nothing when what it must put back needs something that is gone", async () => {
+    const { importId } = await save([
+      place("Pitch"),
+      {
+        kind: "Activity",
+        id: "a0",
+        refs: { RainPlan__c: null, Location__c: "Location:Pitch" },
+        seen: { refs: { RainPlan__c: "a3", Location__c: "loc3" } }
+      },
+      ...CAMP.activities
+        .filter(({ id, location }) => location === "loc3" && id !== "a0")
+        .map(({ id }) => ({
+          kind: "Activity",
+          id,
+          refs: { Location__c: "Location:Pitch" },
+          seen: { refs: { Location__c: "loc3" } }
+        })),
+      {
+        kind: "RecurringActivity",
+        id: "rec1",
+        refs: { Location__c: null },
+        seen: { refs: { Location__c: "loc3" } }
+      }
+    ]);
+    await ask("SeasonSetupController.deleteRecord", { recordId: "loc3" });
+    await assert.rejects(
+      undo(importId),
+      says(
+        "Nothing was undone. Swim: couldn't put back what it was before. That was removed. Reload the page."
+      )
+    );
+    assert.ok(
+      (await camp.setup()).locations.some(({ name }) => name === "Pitch")
+    );
+  });
+
+  it("names a week an item can't be off again, and skips one it is off already", async () => {
+    const marks = CAMP.weekExceptions
+      .filter(({ activity: one, group }) => (one ?? group) !== null)
+      .slice(0, 2);
+    assert.equal(marks.length, 2);
+    const { importId } = await save(
+      marks.map(({ id }) => ({ kind: "WeekException", id, remove: true }))
+    );
+    const [again] = marks;
+    assert.ok(again);
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "add",
+          kind: "weekExceptions",
+          row: { ...again, id: "back", week: "w2" }
+        }
+      ]
+    }));
+    undid(await undo(importId), { restored: 1 });
+    assert.equal(
+      (await camp.setup()).weekExceptions.length,
+      CAMP.weekExceptions.length
+    );
+  });
+
+  it("keeps what a schedule made since uses, and where that is", async () => {
+    const { importId } = await save([
+      place("Pitch", { key: "p" }),
+      place("Spare"),
+      block(),
+      block({
+        key: "t2",
+        fields: { Name: "Later", StartTime__c: "17:00", EndTime__c: "17:45" }
+      }),
+      activity("Cricket", {
+        refs: { Location__c: "p", RainPlan__c: "Activity:Chess" }
+      }),
+      activity("Chess"),
+      activity("Unused")
+    ]);
+    const { activities, timeBlocks } = await camp.setup();
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "v1",
+        row: {
+          id: "v1",
+          program: "p2",
+          week: "w2",
+          status: "Version",
+          origin: "Generated",
+          name: "Mine",
+          revision: 1,
+          option: null,
+          notes: null,
+          days: [
+            {
+              date: "2026-07-06",
+              blocks: [
+                {
+                  id: named(timeBlocks, "Late").id,
+                  name: "Late",
+                  startTime: "16:00",
+                  endTime: "16:45"
+                }
+              ],
+              groups: [{ id: "g00", name: "Acorns" }],
+              items: [
+                {
+                  kind: "A",
+                  id: named(activities, "Cricket").id,
+                  name: "Cricket"
+                }
+              ],
+              rows: ["1"],
+              locks: []
+            }
+          ]
+        }
+      }
+    ]);
+    const result = await undo(importId);
+    assert.deepEqual([...result.keptInUse].sort(), [
+      "Chess",
+      "Cricket",
+      "Late",
+      "Pitch"
+    ]);
+    assert.equal(result.removed, 3);
+  });
+});

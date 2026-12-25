@@ -54,10 +54,11 @@ export interface CampInTab {
   /**
    * One change to setup. `plan` is given setup as it is when its turn comes, and nothing else is saved
    * until the change is; it throws what the person is to be told instead of saving. The camp's own
-   * rules are asked after it, and what they refuse is thrown in their words.
+   * rules are asked after it, and what they refuse is thrown in their words. `built`: every week that
+   * is built or changed by hand, as it is then.
    */
   readonly changeSetup: (
-    plan: (now: SeasonSetup) => SetupEdit
+    plan: (now: SeasonSetup, built: readonly KeptWeek[]) => SetupEdit
   ) => Promise<SetupSaved["weeksFollowed"]>;
   /** The camp's weeks, opened and saved one at a time. */
   readonly records: {
@@ -297,7 +298,7 @@ export function campInThisTab(
     changeSetup: (plan) =>
       inTurn(async () => {
         const camp = await campNow();
-        const { rows, beside: more = [] } = plan(setupOf(camp));
+        const { rows, beside: more = [] } = plan(setupOf(camp), touched(camp));
         if (rows.length === 0) {
           if (more.length > 0) {
             kept.keep(kept.camp, more);

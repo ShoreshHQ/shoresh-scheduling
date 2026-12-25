@@ -79,6 +79,13 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Camp words** (`door/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
   the core (`campWordsSave`) saying what each word becomes and refusing in Salesforce's sentences. Every screen
   and every sentence reads them at once, and they stay across a reload.
+- **Imports** (`door/import*.ts`): a list a setup screen read is saved whole or not at all, with what Undo needs
+  and the answers given, in one `changeSetup`. A save and its Undo each work on a `Draft` of setup
+  (`setup-draft.ts`) and hand over what differs. **A new kind of row** is an entry in `import-kinds.ts` (its fields
+  and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
+  has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Undo works out a set
+  time's last time block again rather than putting back the old one, and can't put back what a rule of setup
+  refuses today.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
