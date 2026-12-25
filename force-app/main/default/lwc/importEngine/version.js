@@ -339,10 +339,10 @@ function gridOf(parts, context, own) {
   const placed = parts.flatMap(({ t, placements }, part) =>
     placements.map((p) => ({ p, t, part }))
   );
+  const columnOf = ({ p, part }) => column.get(`${part}|${p.blockIndex}`) ?? 0;
   if (isJoined || groups.length < sent.length) {
     placed.sort(
-      (a, b) =>
-        sentAt(a.p, a.t) - sentAt(b.p, b.t) || a.p.blockIndex - b.p.blockIndex
+      (a, b) => sentAt(a.p, a.t) - sentAt(b.p, b.t) || columnOf(a) - columnOf(b)
     );
   }
   for (const { p, t, part } of placed) {
@@ -420,7 +420,8 @@ function versionFor(t, week, label, context) {
     const onDay = here.filter((p) => p.day === day);
     const date = dateIn(week, day);
     const own = date && ownDayOf(t, label, day);
-    const taken = own && takenBy(context, week, day);
+    const there = date && specialDayOn(context, week, day);
+    const taken = own && there && there.name;
     // INGEST-4.16: the week file's own day stays underneath, hidden by the special day (as the
     // desktop keeps a special day's regular cells), said in one line.
     const keepUnder = (under, name) => {
@@ -430,9 +431,12 @@ function versionFor(t, week, label, context) {
       }
     };
     const owner = date && !own && context.ownerOf(label, day);
-    const there = owner && briefOn(context, week, day);
     const joins = !there && owner;
-    if (there && isTheFilesDay(there, owner, label, day, context)) {
+    if (
+      owner &&
+      there &&
+      isTheFilesDay(there.brief, owner, label, day, context)
+    ) {
       // INGEST-4.22: the camp's special day is this one, brought in before with these groups in it.
       onDay.forEach((p) =>
         context.unmatched.push({ ...p, why: "specialDayTaken" })
@@ -579,16 +583,16 @@ function everyWeekDays(specialDays, allWeeks, context) {
     for (const w of allWeeks) {
       const id = w.filled ? null : w.Id;
       const key = w.filled ? w.Id : null;
-      const taken = takenBy(context, w, one.day);
+      const there = specialDayOn(context, w, one.day);
       if ((one.weekId || one.weekKey) === w.Id || !dateIn(w, one.day)) {
         continue;
       }
-      if (taken) {
+      if (there) {
         context.notes.push({
           type: "specialDayTaken",
           week: w.Name,
           day: one.day,
-          name: taken
+          name: there.name
         });
       } else {
         one.also.push({
@@ -634,16 +638,23 @@ function cellsOf(d, g) {
     .join(",");
 }
 
-/** The camp's special days and events, as the setup read them. */
-function specialOf(context) {
-  return (context.existing && context.existing.special) || {};
-}
-
-/** The brief of the special day the camp already has on a season week's day, or undefined. */
-function briefOn(context, week, day) {
-  return (specialOf(context).briefs || []).find((b) =>
-    (b.days || []).some((d) => d.weekId === week.Id && d.day === day)
-  );
+/**
+ * The special day the camp already has on a season week's day, or null: { name, brief }. A special
+ * event on it is no special day: the day is still regular (INGEST-4.6).
+ */
+function specialDayOn(context, week, day) {
+  const { briefs = [], specialDays = [] } =
+    (context.existing && context.existing.special) || {};
+  for (const brief of briefs) {
+    const item = specialDays.find((x) => x.Id === brief.itemId);
+    if (
+      item &&
+      (brief.days || []).some((d) => d.weekId === week.Id && d.day === day)
+    ) {
+      return { name: item.Name, brief };
+    }
+  }
+  return null;
 }
 
 /**
@@ -670,15 +681,6 @@ function isTheFilesDay(brief, owner, label, day, context) {
     (brief.periods || []).map((x) => `${x.startTime}-${x.endTime}`)
   );
   return there.size === times.size && [...times].every((x) => there.has(x));
-}
-
-/** The name of the special day the camp already has on a season week's day, or null. */
-function takenBy(context, week, day) {
-  const special = specialOf(context);
-  const brief = briefOn(context, week, day);
-  const item =
-    brief && (special.specialDays || []).find((x) => x.Id === brief.itemId);
-  return item ? item.Name : null;
 }
 
 /**

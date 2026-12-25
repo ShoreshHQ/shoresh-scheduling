@@ -941,6 +941,30 @@ describe("INGEST-4.11: a special day in a camp of two programs covers both", () 
     }
   });
 
+  it("INGEST-4.11: a special event already on that day changes nothing: the special day still has both programs", () => {
+    const there = cameIn("Carnival");
+    const existing = {
+      ...there,
+      special: {
+        ...there.special,
+        specialDays: [],
+        specialEvents: [{ Id: "sd1", Name: "Carnival" }]
+      }
+    };
+    const p = propose(files, existing);
+    const plan = planFor(p, existing, "a00000000000001AAA");
+    expect(plan.specialDays).toHaveLength(1);
+    expect(plan.specialDays[0].grid.g.map(([, name]) => name)).toEqual([
+      ...GROUPS,
+      ...seniors
+    ]);
+    expect(
+      plan.versions
+        .find((v) => v.programKey === p.timetables[1].key && v.weekId === "w2")
+        .days.map((d) => d.date)
+    ).not.toContain("2027-07-09");
+  });
+
   it("INGEST-4.22: with two programs' own Fridays, a third is in the one chosen, the second time too", () => {
     const cubs = ["Cub 1", "Cub 2"];
     const short = ["Block A 8:05-8:55", "Block B 9:20-10:20"];
@@ -1526,6 +1550,42 @@ describe("INGEST-4.14: a single-day file", () => {
     expect(importNotes(again, terms).map((n) => n.text)).toContain(
       "Color War is a special day; the week file's Wednesday stays underneath."
     );
+  });
+
+  it("INGEST-4.11, 4.16, 4.22: a single-day file in a camp of two programs, the second time too", () => {
+    const seniors = ["Senior 1", "Senior 2"];
+    const other = [
+      "Period 1 9:15-10:00",
+      "Period 2 10:05-10:50",
+      "Lunch 12:15-1:00",
+      "Period 3 1:05-1:50",
+      "Period 4 1:55-2:40"
+    ];
+    const files = [
+      file("Juniors.csv", [sheetOf("J", weekRows(0))]),
+      file("Seniors.csv", [
+        sheetOf(
+          "S",
+          weekRows(0, () => other, seniors)
+        )
+      ]),
+      file("color-war-wednesday.csv", [
+        sheetOf("Sheet1", [
+          ["Time", ...GROUPS],
+          ["9:30-11:00", ...GROUPS.map(() => "Capture the flag")],
+          ["12:00-12:45", ...GROUPS.map(() => "Lunch")]
+        ])
+      ])
+    ];
+    const answers = { "week|the file's week": "Week 1" };
+    const first = propose(files, existing, answers);
+    expect(first.timetables).toHaveLength(2);
+    expect(first.specialDays[0].grid.g.map(([, name]) => name)).toEqual([
+      ...GROUPS,
+      ...seniors
+    ]);
+    const camp = withDay(first, existing.weeks, "Color War");
+    expect(propose(files, camp, answers).versions).toEqual(first.versions);
   });
 
   it("INGEST-4.16: two single-day files beside one week's file both join its program", () => {

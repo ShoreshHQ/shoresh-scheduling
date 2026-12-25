@@ -165,6 +165,22 @@ describe("back to back, beside a day with its own times", () => {
     ]);
   });
 
+  it("draws last year's week at the times the camp's blocks are changed to", () => {
+    const camp = campOf(["8:00-8:40", ...REGULAR.slice(1)]);
+    const regular = REGULAR.map((time, i) => `Period ${i + 1} ${time}`);
+    const file = week(() => null, { regular, friday: regular });
+    const { asks } = propose(file, [camp]);
+    const [ask] = asks.filter((x) => /block/i.test(x.type));
+    const p = propose(file, [camp], { [ask.id]: "change" });
+    const [version] = planFor(p, setup([camp]), "s").versions;
+    expect(version.days[0].grid.b[0]).toEqual([
+      "b1",
+      "Period 1",
+      "08:00",
+      "08:45"
+    ]);
+  });
+
   it("INGEST-3.17: still sees a camp block inside a long set time", () => {
     // The camp has a Flag between the two periods Rest runs over, and the file doesn't show it.
     const camp = campOf([
