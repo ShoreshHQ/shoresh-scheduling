@@ -210,7 +210,15 @@ fn dates_of(setup: &Value, week: &Value) -> Vec<(String, &'static str)> {
     let Some(week) = weeks.iter().find(|w| w["id"] == *week) else {
         return Vec::new();
     };
-    let day = |field: &str| -> usize { week[field].as_str().unwrap()[8..].parse().unwrap() };
+    let day = |field: &str| -> usize {
+        week[field]
+            .as_str()
+            .unwrap()
+            .get(8..)
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
     (day("startDate")..=day("endDate"))
         .map(|d| (format!("2026-07-{d:02}"), WEEK[(d + 1) % 7]))
         .collect()
