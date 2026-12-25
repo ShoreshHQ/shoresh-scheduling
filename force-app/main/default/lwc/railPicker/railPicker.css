@@ -6,7 +6,12 @@
 :host {
   display: inline-flex;
   flex: none;
-  --scheduler-pop-label-max: min(20em, calc(100vw - 10rem));
+  --scheduler-item-arrow: var(--scheduler-bar-picker-arrow, block);
+  /* A schedule's bar on a phone sets less (c/scheduleBar). */
+  --scheduler-pop-label-max: var(
+    --scheduler-bar-label-max,
+    min(20em, calc(100vw - 10rem))
+  );
   --scheduler-pop-max: min(32em, calc(100vw - 4rem));
 }
 
@@ -16,7 +21,7 @@
   padding-bottom: var(--scheduler-s1);
 }
 
-.picker {
+.picker:not(.scheduler-steady) {
   display: flex;
   align-items: center;
   gap: var(--scheduler-space-in-group);

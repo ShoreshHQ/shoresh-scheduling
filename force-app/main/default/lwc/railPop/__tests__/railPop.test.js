@@ -75,7 +75,7 @@ describe("c-rail-pop", () => {
     expect(rule).toMatch(/max-width: var\(--scheduler-pop-label-max, none\);/);
     expect(rule).toMatch(/text-overflow: ellipsis;/);
     expect(css("railPicker")).toMatch(
-      /--scheduler-pop-label-max: min\(20em, calc\(100vw - 10rem\)\);/
+      /--scheduler-pop-label-max: var\(\s*--scheduler-bar-label-max,\s*min\(20em, calc\(100vw - 10rem\)\)\s*\);/
     );
     // Open, the menu shows each name whole, wrapping inside the screen.
     expect(css("railPop").match(/\.pop\s*{[^}]*}/)[0]).toMatch(
