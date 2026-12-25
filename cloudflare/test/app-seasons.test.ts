@@ -366,14 +366,16 @@ describe("with a newer season beside it, which the screens open on, a season", (
         const id = await build();
         const none = await setupChanges(id);
         await camp.changeSetup(
-          () => ({ rows: [{ do: "delete", kind: "activities", id: "a7" }] }),
+          () => ({
+            rows: [{ do: "delete", kind: "recurringActivities", id: "rec1" }]
+          }),
           { of: SEASON.id }
         );
         return [none, await setupChanges(id)];
       },
       (said) =>
         said.startsWith("[[],[") &&
-        said.includes("Woodshop: Deleted from setup")
+        said.includes("Cabin Clean-Up: Deleted from setup")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
