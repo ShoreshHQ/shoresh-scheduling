@@ -1,5 +1,6 @@
 /** Changes to setup as its store takes them, made from what a screen sends (setup-saves.ts and the rest). */
 import {
+  MOST_NOTES,
   rowKinds,
   type Kind,
   type RowChange,
@@ -20,7 +21,6 @@ import {
   fullSetup,
   knownToCamp,
   goneHolderRow,
-  MOST_NOTES,
   moreRow,
   typeRow,
   type FullSetup,
@@ -137,6 +137,14 @@ const NEW: Readonly<Record<string, Row>> = {
     noSeatLimit: false,
     minimumToRun: null,
     proposed: false
+  },
+  SpecialDay: { name: "", notes: null, plan: null, sortOrder: null },
+  SpecialEvent: {
+    name: "",
+    location: null,
+    notes: null,
+    plan: null,
+    sortOrder: null
   }
 };
 export function blankRow(term: Term): Whole {
@@ -168,7 +176,8 @@ export class Edit implements SetupEdit {
         Object.entries(row).filter(([field]) => fields.includes(field))
       )
     } as unknown as RowChange);
-    if ("notes" in row) {
+    // The store has no place for these notes; a special day's and an event's it keeps itself.
+    if ("notes" in row && !fields.includes("notes")) {
       const { id, notes } = row as unknown as More;
       if (notes !== null && notes.length > MOST_NOTES) {
         throw refusalFromServer(named(String(row["name"]), TOO_LONG));
@@ -233,18 +242,22 @@ export interface Now {
 export async function changing<T>(
   camp: CampInTab,
   about: About,
-  plan: (now: Now) => T
+  plan: (now: Now) => T | Promise<T>
 ): Promise<{
   readonly answer: T;
   readonly weeksFollowed: Awaited<ReturnType<CampInTab["changeSetup"]>>;
 }> {
   let made: { readonly answer: T } | undefined;
   const weeksFollowed = await camp.changeSetup(
-    (setup: SeasonSetup) => {
+    async (setup: SeasonSetup) => {
       const edit = new Edit();
       const now = fullSetup(setup, camp);
       made = {
-        answer: plan({ now, words: setupWordsOf(setup.campWords), edit })
+        answer: await plan({
+          now,
+          words: setupWordsOf(setup.campWords),
+          edit
+        })
       };
       return edit;
     },

@@ -194,7 +194,10 @@ function madeWhole(askCore: AskCore = inNode): CampUnderTest {
           weekExceptions: from.weekExceptions.map((row) => ({
             ...row,
             week: from.week.id
-          }))
+          })),
+          specialDays: [],
+          specialEvents: [],
+          specialDates: []
         }
       }
     ],

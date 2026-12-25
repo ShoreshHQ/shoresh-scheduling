@@ -28,6 +28,7 @@ import type {
 } from "../../screens/records/setup.ts";
 import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { clashCases } from "../../screens/records/test/clash-cases.ts";
+import { specialCases } from "../../screens/records/test/special-cases.ts";
 import {
   add,
   aSeason,
@@ -50,6 +51,7 @@ import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
 
+const EVERY_CASE = { ...setupCases, ...clashCases, ...specialCases };
 const { words } = setupWordsIn(
   [],
   answerTo(setupWordsRequest([])) as SetupWordsAnswer,
@@ -532,7 +534,7 @@ describe("setup kept in the browser", () => {
   it(`${AT_ONCE}, the core answering in its own time`, () =>
     savedAtOnce(inBrowser(inItsOwnTime)));
 
-  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
+  for (const [name, run] of Object.entries(EVERY_CASE)) {
     it(name, () => run(inBrowser()));
   }
 
@@ -668,7 +670,7 @@ describe("setup kept in the camp's own tables", () => {
   });
   after(() => place.stop());
 
-  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
+  for (const [name, run] of Object.entries(EVERY_CASE)) {
     it(name, () => run(setupUnderTest(place, words)));
   }
 
@@ -682,7 +684,7 @@ describe("setup kept in the camp's own tables", () => {
     ...["location", "activity", "eligibility", "offTime", "staffMember"],
     ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
     ...["offering", "whoRow", "weekException", "campWord", "schedule"],
-    "scheduleDay"
+    ...["scheduleDay", "specialDay", "specialEvent", "specialDate"]
   ];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>

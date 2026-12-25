@@ -31,8 +31,14 @@ export const setupNow = async (
     ])
   );
 
-/** Whether a row says something of another week alone, so nothing of this one. */
-function isOfAnotherWeek(kind: string, row: object, week: string): boolean {
+/** What no week is built from: words, and special days and events themselves. */
+const NOT_THE_WEEKS = new Set(["campWords", "specialDays", "specialEvents"]);
+
+/** Whether a row says nothing of this week: it is of another, or it follows the week's own cells. */
+function isNotOf(week: string, kind: string, row: object): boolean {
+  if ("specialEvent" in row && row.specialEvent !== null) {
+    return true;
+  }
   if (kind === "weeks") {
     return !("id" in row) || row.id !== week;
   }
@@ -65,13 +71,14 @@ export async function changedSince(
   const nameOf = (row: object): string =>
     "name" in row
       ? String(row.name)
-      : (Object.values(row)
-          .map((value) => known.get(String(value)))
+      : (Object.entries(row)
+          .filter(([field]) => field !== "week")
+          .map(([, value]) => known.get(String(value)))
           .find((name) => name !== undefined) ?? "Setup");
   const changed = (await camp.changes(week)).filter((one) => {
     if (
-      one.kind === "campWords" ||
-      isOfAnotherWeek(one.kind, one.row ?? one.was ?? {}, week)
+      NOT_THE_WEEKS.has(one.kind) ||
+      isNotOf(week, one.kind, one.row ?? one.was ?? {})
     ) {
       return false;
     }

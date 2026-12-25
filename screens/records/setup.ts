@@ -43,6 +43,7 @@ import {
   type Shape
 } from "./shape.ts";
 import type { WeeksFollowed } from "../setup/weeks-follow.ts";
+import { plan } from "./plan.ts";
 
 export interface CampSetup {
   read(what: SetupToRead): Promise<Answer<OpenedSetup>>;
@@ -55,6 +56,19 @@ export interface CampSetup {
 
 const ofProgram = { program: id };
 const length = orNull(whole(1, 99));
+
+/** The longest note Salesforce takes (`Notes__c` of each kind that has one; a test reads them). */
+export const MOST_NOTES = 32_768;
+
+/** What a special day and a special event both have (ADR 0014). */
+const specialItem = {
+  id,
+  name,
+  notes: orNull(text(MOST_NOTES)),
+  /** None until its schedule is first saved. */
+  plan: orNull(plan),
+  sortOrder: order
+};
 
 /** What a fixed and a recurring activity both have beside what a week needs of them. */
 const setTime = {
@@ -112,7 +126,17 @@ export const rowKinds = {
     division: orNull(id),
     group: orNull(id)
   }),
-  weekExceptions: recordAnd(setupKinds.weekExceptions, { week: id })
+  weekExceptions: recordAnd(setupKinds.weekExceptions, { week: id }),
+  specialDays: record(specialItem),
+  specialEvents: record({ ...specialItem, location: orNull(id) }),
+  /** One special day or one special event on a day of a week, by weekday: the week's dates may move. */
+  specialDates: record({
+    id,
+    week: id,
+    day: weekday,
+    specialDay: orNull(id),
+    specialEvent: orNull(id)
+  })
 };
 export type Kind = keyof typeof rowKinds;
 export type RowOf<K extends Kind> = Of<(typeof rowKinds)[K]>;
@@ -155,6 +179,7 @@ export type Uses = Of<typeof uses>;
  * say so in the camp's own words, and none of it is ever kept (setup-plan.ts).
  */
 const named = { name: typed };
+const withNotes = { notes: orNull(typed) };
 const count = (most: number): Shape<number | null> =>
   orNull(whole(-most, most));
 const sentKinds = {
@@ -206,7 +231,9 @@ const sentKinds = {
   offerings: recordAnd(rowKinds.offerings, {
     seats: count(99999),
     minimumToRun: count(99999)
-  })
+  }),
+  specialDays: recordAnd(rowKinds.specialDays, { ...named, ...withNotes }),
+  specialEvents: recordAnd(rowKinds.specialEvents, { ...named, ...withNotes })
 };
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 

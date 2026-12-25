@@ -143,9 +143,56 @@ const CHUGIM: SentRow<"electiveSets"> = {
 /** An elective set with no time is never placed by a new week. */
 const NO_TIME = { timeBlock: null, lastTimeBlock: null, days: [] };
 
+/** A special day's own schedule: Swim over both its time blocks, for one of its two groups. */
+export const PLAN: NonNullable<SentRow<"specialDays">["plan"]> = {
+  revision: 1,
+  blocks: [
+    { id: "b1", name: "First", startTime: "09:00", endTime: "09:45" },
+    { id: "b2", name: "Lunch", startTime: "12:00", endTime: "12:30" }
+  ],
+  groups: [
+    { id: "bunk-1", name: "Bunk 1" },
+    { id: "bunk-2", name: "Bunk 2" }
+  ],
+  items: [{ kind: "A", id: "swim", name: "Swim" }],
+  rows: ["1,^", ","]
+};
+
+export const COLOR_WAR: SentRow<"specialDays"> = {
+  id: "color-war",
+  name: "Color War",
+  notes: "Two teams",
+  plan: PLAN,
+  sortOrder: 1
+};
+export const CARNIVAL: SentRow<"specialEvents"> = {
+  id: "carnival",
+  name: "Carnival",
+  notes: null,
+  plan: null,
+  sortOrder: null,
+  location: "hall"
+};
+
 /** At least one row of every kind, pointing at each other every way they can. */
 export const EVERY_KIND: readonly RowChange[] = [
   // Last to first, on purpose: the order rows are sent in makes no difference.
+  add("specialDates", {
+    id: "war-on-tuesday",
+    week: "week-4",
+    day: "Tuesday",
+    specialDay: "color-war",
+    specialEvent: null
+  }),
+  add("specialDates", {
+    id: "carnival-on-tuesday",
+    week: "week-4",
+    day: "Tuesday",
+    specialDay: null,
+    specialEvent: "carnival"
+  }),
+  add("specialEvents", CARNIVAL),
+  add("specialDays", COLOR_WAR),
   add("weekExceptions", {
     ...NO_MARK,
     id: "off-group",
@@ -885,7 +932,7 @@ export const setupCases: Readonly<
         )
       ];
       // Every kind Salesforce gives a name of its own but the camp's words.
-      assert.equal(rows.length, 12);
+      assert.equal(rows.length, 14);
       const longest = "x".repeat(80);
       const change = (kind: Kind, row: object): RowChange =>
         ({ do: "change", kind, row }) as unknown as RowChange;
@@ -2647,8 +2694,16 @@ export const setupCases: Readonly<
     assert.ok("failure" in elective && elective.failure.kind === "refused");
     assert.equal(
       elective.failure.problem["words"],
-      "Elective sets would have to be placed in Main's week, which a new week can't do yet."
+      "Elective sets and special days would have to be placed in Main's week, which a new week can't do yet."
     );
+    // An event is a cell a person fills: only a special day would replace what a new week holds.
+    await saved(
+      camp,
+      await open(camp.setup),
+      gone("electiveSets", "chugim"),
+      gone("specialDates", "war-on-tuesday")
+    );
+    assert.deepEqual(answerOf(await start(camp, "week-4")), { started: true });
   },
 
   "what isn't a change is refused, saying which part": async (camp) => {

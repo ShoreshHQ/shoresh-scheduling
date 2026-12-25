@@ -115,7 +115,7 @@ function setupOf(rows: Rows): SeasonSetup | null {
 /**
  * The row as it is kept: a time block is named, and its part of day chosen, as Shoresh does; a
  * location with a blank area has none; an elective set with no time has no last one either
- * (`ElectiveSetSeasonBlocks`).
+ * (`ElectiveSetSeasonBlocks`); a special day or event with blank notes has none.
  */
 function filledIn(change: SentChange, rows: Rows): object {
   if (change.kind === "locations") {
@@ -125,6 +125,10 @@ function filledIn(change: SentChange, rows: Rows): object {
   if (change.kind === "electiveSets") {
     const { row } = change;
     return row.timeBlock === null ? { ...row, lastTimeBlock: null } : row;
+  }
+  if (change.kind === "specialDays" || change.kind === "specialEvents") {
+    const { row } = change;
+    return row.notes?.trim() === "" ? { ...row, notes: null } : row;
   }
   return change.kind === "timeBlocks"
     ? namedBlock(change.row, rows)

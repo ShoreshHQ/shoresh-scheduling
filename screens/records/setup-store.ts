@@ -356,8 +356,9 @@ export class SetupStore {
               days
             })
           ),
-          // None are kept yet.
-          specialDays: []
+          specialDays: setup.specialDates.filter(
+            ({ specialDay }) => specialDay !== null
+          )
         },
         program,
         week,

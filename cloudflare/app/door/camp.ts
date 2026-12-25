@@ -28,7 +28,7 @@ import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
-import { startedWeek, type Started } from "./start-week.ts";
+import { askedOf, startedWeek, type Started } from "./start-week.ts";
 
 export type { KeptRow };
 
@@ -72,6 +72,10 @@ export type KeptWeek = KeptCamp["schedules"][number];
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
+  /** One question to the core, by its call; what it refuses is thrown. */
+  readonly askCore: (
+    request: Readonly<Record<string, unknown>>
+  ) => Promise<unknown>;
   /** Every season's whole setup as it is now, the last to start first, as a screen lists them. */
   readonly seasons: () => Promise<readonly SeasonSetup[]>;
   readonly campWords: () => Promise<KeptCamp["campWords"]>;
@@ -87,13 +91,14 @@ export interface CampInTab {
   /** Archives a season, or brings it back. */
   readonly archive: (season: unknown, isArchived: boolean) => Promise<void>;
   /**
-   * One change to a season's setup. `plan` is given it as it is when its turn comes, and nothing else
-   * is saved until the change is; it throws what the person is to be told instead of saving. The camp's
-   * own rules are asked after it, and what they refuse is thrown in their words. An archived season
-   * takes none. A schedule goes with its season, program or week, and so does all kept under its id.
+   * One change to a season's setup. `plan` is given it as it is when its turn comes, may ask the core
+   * about it, and nothing else is saved until the change is; it throws what the person is to be told
+   * instead of saving. The camp's own rules are asked after it, and what they refuse is thrown in
+   * their words. An archived season takes none. A schedule goes with its season, program or week, and
+   * so does all kept under its id.
    */
   readonly changeSetup: (
-    plan: (now: SeasonSetup) => SetupEdit,
+    plan: (now: SeasonSetup) => SetupEdit | Promise<SetupEdit>,
     about?: About
   ) => Promise<SetupSaved["weeksFollowed"]>;
   /** Makes a season in its turn, from the seasons there are then; refused as any change is. */
@@ -467,6 +472,7 @@ export function campInThisTab(
 
   return {
     isLost: kept.isLost,
+    askCore: (request) => askedOf(askCore, request),
     seasons: async () => seasonsOf(await campNow()),
     campWords: async () => (await campNow()).campWords,
     nameInFile: async () => {
@@ -496,7 +502,7 @@ export function campInThisTab(
         refuseArchived(now, about);
         const { id } = now.season;
         const seen = camp.seasons.find(({ setup }) => setup.season.id === id);
-        return saveSetup(id, seen?.revision ?? null, plan(now));
+        return saveSetup(id, seen?.revision ?? null, await plan(now));
       }),
     addSeason: (plan) =>
       inTurn(async () => {
