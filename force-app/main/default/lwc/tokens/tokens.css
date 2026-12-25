@@ -347,9 +347,10 @@
 }
 
 /* One that may have a needs-a-look dot before its word keeps the dot's room, there or not: the
-   word is 16 in, the dot 5 from the edge and 5 from the word (closer on a phone: c/scheduleBar). */
+   word is at least 16 in, however small the window, the dot 5 from it (closer on a phone:
+   c/scheduleBar). */
 .scheduler-item_marks {
-  padding-left: var(--scheduler-bar-mark-x, var(--scheduler-s4));
+  padding-left: var(--scheduler-bar-mark-x, max(var(--scheduler-s4), 16px));
 }
 
 .scheduler-item_primary:hover:not(:disabled) {

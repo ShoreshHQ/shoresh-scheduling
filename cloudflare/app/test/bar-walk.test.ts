@@ -111,22 +111,24 @@ describe("the bar above a schedule, walked", () => {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `marks-${String(width)}`);
-          const gaps = await marks.evaluateAll((all) =>
-            all.map((mark) => {
-              const button = mark.parentElement;
-              const [dot, edge, word] = [
-                mark,
-                button,
-                button?.querySelector(".label")
-              ].map((each) => each?.getBoundingClientRect() ?? new DOMRect());
-              const middle = (box?: DOMRect): number =>
-                box ? box.top + box.height / 2 : NaN;
-              return {
-                edge: (dot?.left ?? 0) - (edge?.left ?? 0),
-                word: (word?.left ?? 0) - (dot?.right ?? 0),
-                level: Math.abs(middle(dot) - middle(word))
-              };
-            })
+          // One at a time: read all at once, only one screen part's marks are found.
+          const gaps = await Promise.all(
+            (await marks.all()).map((mark) =>
+              mark.evaluate((dot) => {
+                const button = dot.parentElement;
+                const word = button?.querySelector(".label");
+                const [at, edge, text] = [dot, button, word].map(
+                  (each) => each?.getBoundingClientRect() ?? new DOMRect()
+                );
+                const middle = (box = new DOMRect()): number =>
+                  box.top + box.height / 2;
+                return {
+                  edge: (at?.left ?? 0) - (edge?.left ?? 0),
+                  word: (text?.left ?? 0) - (at?.right ?? 0),
+                  level: Math.abs(middle(at) - middle(text))
+                };
+              })
+            )
           );
           assert.equal(gaps.length, 2, String(width));
           for (const { edge, word, level } of gaps) {
@@ -140,7 +142,7 @@ describe("the bar above a schedule, walked", () => {
             `${String(width)}: ${JSON.stringify(row)}`
           );
           const fits = await within
-            .locator(".bar")
+            .locator('[data-id="rail"]')
             .evaluate((each) => each.scrollWidth <= each.clientWidth);
           assert.ok(fits, `${String(width)}: nothing runs past the bar`);
         }
