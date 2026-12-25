@@ -186,10 +186,10 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **353 of the rulebook's 435 week cases are stored and opened the same.**
-- **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
-- **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
-  build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+- **360 of the rulebook's 442 week cases are stored and opened the same.**
+- **356 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **318 of those are built to the rulebook's own week.** The other 38 are compared only with a fresh full
+  build by the same core: 36 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
 - Only one case has an elective set in it, so electives are the least proven part.
 
