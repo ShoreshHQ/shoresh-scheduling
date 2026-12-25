@@ -7,7 +7,13 @@ import type { Shape } from "../../../screens/records/shape.ts";
 import { accepted } from "./accepted-lines.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
-import { goneHolder, locationType, more } from "./setup-rows.ts";
+import {
+  archivedSeason,
+  campNamed,
+  goneHolder,
+  locationType,
+  more
+} from "./setup-rows.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
@@ -16,6 +22,8 @@ export const KINDS = {
   scheduleFacts: facts,
   /** What a person said is fine in a schedule, under its id. */
   acceptedLines: accepted,
+  campNamed,
+  archivedSeasons: archivedSeason,
   locationTypes: locationType,
   goneHolders: goneHolder,
   /** What else is known of a location, an activity or a person. */

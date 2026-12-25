@@ -18,6 +18,7 @@ import {
   MUSIC,
   ONE,
   openWeeks,
+  nextSeason,
   SWIM,
   TWO,
   type Screen,
@@ -274,6 +275,17 @@ for (const screen of ["Generated", "Manual"] as const) {
       const done = await updateAll(screen);
       assert.equal(done.kept, false, "a set time isn't a choice of theirs");
       assert.deepEqual(await row(4, "g00"), ["", "", "", "R:rec1", LUNCH, ""]);
+    });
+
+    it("are its own season's, when the screens open on another", async () => {
+      await put(0, "g00", 1, SWIM);
+      await weeks.setup({ do: "delete", kind: "activities", id: "a0" });
+      const before = await previewOf(screen);
+      assert.equal(before.changes.length, 1);
+      await nextSeason(weeks);
+      assert.deepEqual(await previewOf(screen), before);
+      await updateAll(screen);
+      assert.equal((await row(0, "g00"))[1], "");
     });
 
     it("keep one version for each opening of the list, however many updates", async () => {

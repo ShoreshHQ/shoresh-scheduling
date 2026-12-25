@@ -63,7 +63,7 @@ async function start(
 ): Promise<Row> {
   const { camp } = here;
   const week = await here.opened(programId, weekId);
-  const setup = await here.setup();
+  const setup = await here.setup(week.week.id);
   const blank = await camp.asSetUp(week.program.id, week.week.id);
   const [from = [], into = []] = namedTogether(week, source ?? [], blank.days);
   const { runs, leftOut } = copyInto(

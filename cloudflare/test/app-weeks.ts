@@ -138,6 +138,17 @@ export async function changedMeanwhile<T>(
   }
 }
 
+/** A season after this one, a copy of it, which the screens then open on. */
+export const nextSeason = async ({ camp }: Weeks): Promise<void> => {
+  const [now] = await camp.seasons();
+  await ask("SeasonSetupController.copySeason", {
+    seasonId: now?.season.id,
+    newName: "Next summer",
+    newStartDate: "2027-07-05"
+  });
+  assert.notEqual((await camp.setup()).season.id, now?.season.id);
+};
+
 const FROM_THE_FILE = [
   [0, "g00", 1],
   [1, "g02", 3],

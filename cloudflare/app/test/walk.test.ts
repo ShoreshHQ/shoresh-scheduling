@@ -480,6 +480,283 @@ describe("the app, walked", () => {
       assert.deepEqual(await named(), before);
     }));
 
+  /** What each row of that screen's tables is called, in order; the last is the blank one. */
+  const namesIn = async (page: Page, screen: string): Promise<string[]> => {
+    const rows = page.locator(`[data-screen="${screen}"] tr[data-row]`);
+    await rows.first().waitFor();
+    return Promise.all(
+      (await rows.all()).map((row) => row.locator("input").first().inputValue())
+    );
+  };
+  const rowOf = async (
+    page: Page,
+    screen: string,
+    name: string
+  ): Promise<Locator> => {
+    const at = (await namesIn(page, screen)).lastIndexOf(name);
+    assert.notEqual(at, -1, name);
+    return page.locator(`[data-screen="${screen}"] tr[data-row]`).nth(at);
+  };
+  /** The week generated here: that day of it, and still so after a reload. */
+  const generatedDay = async (page: Page, day: string): Promise<string[]> => {
+    await menu(page, "generatedSchedule").click();
+    await page.locator(GENERATE).click();
+    await built(page);
+    const cellsThen = async (): Promise<string[]> => {
+      await page
+        .locator("c-generated-schedule")
+        .getByText(day, { exact: true })
+        .first()
+        .click();
+      await page.waitForTimeout(800);
+      return cellsOf(page);
+    };
+    const cells = await cellsThen();
+    await page.reload();
+    await page.locator(BUILT_CELL).first().waitFor();
+    assert.deepEqual(await cellsThen(), cells);
+    return cells;
+  };
+  const howMany = (cells: readonly string[], name: string): number =>
+    cells.filter((text) => text === name).length;
+
+  it("adds a recurring activity, with its time block and day, and builds a week with it", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "recurringActivities").click();
+      const blank = await rowOf(page, "recurringActivities", "");
+      await blank.locator("input").first().fill("Story Circle");
+      await blank.getByRole("combobox", { name: /Time block/i }).click();
+      await page.getByRole("option", { name: "Period 2" }).click();
+      await blank.getByRole("checkbox", { name: /Tue|Day 2/ }).check({
+        force: true
+      });
+      await blank.locator("input").first().press("Enter");
+      await page
+        .getByRole("button", { name: "Delete Story Circle" })
+        .waitFor({ state: "attached" });
+      await page.reload();
+      const row = await rowOf(page, "recurringActivities", "Story Circle");
+      assert.match(await row.innerText(), /Period 2/);
+      await picture(page, "33-recurring-added");
+      const cells = await generatedDay(page, "Day 2");
+      // Upper Camp's, added in its section, but for the Jays, who come in the afternoon.
+      assert.equal(howMany(cells, "Story Circle"), 2);
+      await picture(page, "34-recurring-built");
+    }));
+
+  it("merges two locations that a fixed and a recurring activity use, and builds a week after", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "locations").click();
+      const hall = await rowOf(page, "locations", "Dining Hall");
+      await hall.locator("input").first().fill("Lake Dock");
+      await hall.locator("input").first().press("Enter");
+      await saved(page).waitFor();
+      await page
+        .getByRole("button", { name: /Same location\?/ })
+        .first()
+        .click();
+      const question = page.locator('[data-id="same-location"]');
+      await question.getByRole("radio").first().check({ force: true });
+      await question.locator('[data-id="fits"] input').fill("12");
+      await picture(page, "35-same-location");
+      await question.locator('[data-id="merge"]').click();
+      await question.waitFor({ state: "detached" });
+      await page.reload();
+      assert.equal(
+        (await namesIn(page, "locations")).filter(
+          (name) => name === "Lake Dock"
+        ).length,
+        1
+      );
+      const cells = await generatedDay(page, "Day 5");
+      assert.ok(howMany(cells, "Lunch") > 0);
+      assert.ok(howMany(cells, "Cabin Clean-Up") > 0);
+      // Both now happen at the one that was kept, so it can't be deleted yet.
+      await menu(page, "locations").click();
+      const kept = await rowOf(page, "locations", "Lake Dock");
+      await kept.hover();
+      await page.getByRole("button", { name: "Delete Lake Dock" }).click();
+      await page
+        .getByText(/"Cabin Clean-Up", "Lunch"|"Lunch", "Cabin Clean-Up"/)
+        .first()
+        .waitFor();
+      await picture(page, "36-merged-built");
+    }));
+
+  /** Set in the date field with this label, as its picker sets it. */
+  const pickDay = (page: Page, field: string, day: string): Promise<void> =>
+    page.locator(`[data-field="${field}"] input`).fill(day);
+  const season = (page: Page) =>
+    page.locator('[data-id="season-picker"]').first();
+
+  it("starts a camp from blank: its name, a season, its weeks, and all there after a reload", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.getByRole("link", { name: "Start From Blank" }).click();
+        const name = page.locator('[data-id="camp-name"] input');
+        await name.waitFor();
+        await picture(page, "23-blank-camp");
+        await name.fill("Maple Grove");
+        await page.getByRole("button", { name: "Create camp" }).click();
+        await page.locator('[data-field="name"] input').waitFor();
+        await picture(page, "24-blank-season");
+        await page.locator('[data-field="name"] input').fill("Summer 2031");
+        await pickDay(page, "start", "2031-06-23");
+        await pickDay(page, "end", "2031-07-04");
+        await page.getByRole("button", { name: /^Create/ }).click();
+        await opened(page);
+        await picture(page, "25-blank-roots");
+        await menu(page, "staff").click();
+        const person = page
+          .locator('[data-screen="staff"] lightning-input input')
+          .last();
+        await person.fill("Robin Example");
+        await person.press("Enter");
+        await page
+          .getByRole("button", { name: "Delete Robin Example" })
+          .waitFor({ state: "attached" });
+        await page.reload();
+        await page
+          .getByRole("button", { name: "Delete Robin Example" })
+          .waitFor({ state: "attached" });
+        assert.match(await season(page).innerText(), /Summer 2031/);
+        assert.equal(
+          await page.locator('span[data-id="camp-name"]').innerText(),
+          "Maple Grove"
+        );
+      },
+      { at: "try/" }
+    ));
+
+  it("copies a season, goes between the two, and deletes the copy", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="copy-season"]').click();
+      const start = page.locator('[data-id="start"] input');
+      await start.waitFor();
+      await page.locator("c-copy-season input").first().fill("Next Summer");
+      await start.fill("2027-07-05");
+      await page.locator('[data-id="new-weeks"]').waitFor();
+      await picture(page, "26-copy-season");
+      await page.locator('[data-id="copy"]').click();
+      await season(page).getByText("Next Summer").first().waitFor();
+      await menu(page, "groups").click();
+      const first = page.locator(FIRST_GROUP).first();
+      await first.fill("Acorn Owls");
+      await first.press("Enter");
+      await saved(page).waitFor();
+      await season(page).locator("button, input").first().click();
+      await page.getByRole("option", { name: "Medium Camp" }).click();
+      // The other season's own first group, not the one renamed.
+      await page.waitForTimeout(800);
+      assert.notEqual(await first.inputValue(), "Acorn Owls");
+      await season(page).locator("button, input").first().click();
+      await page.getByRole("option", { name: "Next Summer" }).click();
+      await page.locator('[data-id="edit-season"]').click();
+      await page
+        .getByRole("button", { name: "Delete season", exact: true })
+        .click();
+      const sure = page
+        .locator("dialog, [role=dialog], [role=alertdialog]")
+        .getByRole("button", { name: "Delete season" });
+      await page
+        .getByRole("heading", { name: "Delete Next Summer?" })
+        .waitFor();
+      await sure.waitFor();
+      await picture(page, "27-delete-season");
+      await sure.click();
+      await season(page).getByText("Medium Camp").first().waitFor();
+    }));
+
+  for (const [where, size] of [
+    ["desk", DESK],
+    ["phone", PHONE]
+  ] as const) {
+    it(`says it is a preview, and has a way back to the choice: ${where}`, () =>
+      chrome.walked(size, async (page) => {
+        await opened(page);
+        // Roots' cards come up from under the page.
+        await page.waitForTimeout(2000);
+        const said = page.getByText("This is a preview", { exact: true });
+        assert.equal(await said.count(), 1);
+        await said.scrollIntoViewIfNeeded();
+        const [app, note] = [
+          await page.locator("c-app").boundingBox(),
+          await said.boundingBox()
+        ];
+        assert.ok(app && note && note.y >= app.y + app.height - 1);
+        // Nothing is under it but the page's own edge.
+        const under = await said.evaluate(
+          (el) =>
+            document.documentElement.scrollHeight -
+            scrollY -
+            el.getBoundingClientRect().bottom
+        );
+        assert.ok(under < 40, String(under));
+        await picture(page, `28-preview-${where}`);
+        const back = page.getByRole("link", { name: "All Camps" });
+        await back.scrollIntoViewIfNeeded();
+        await picture(page, `29-way-back-${where}`);
+        await back.click();
+        await page.getByRole("heading", { name: "Choose a Camp" }).waitFor();
+        await picture(page, `30-choice-${where}`);
+      }));
+  }
+
+  it("shows an empty box by an edge of 3 to 1 or more", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      /** The edge against what is behind it, as they are drawn. */
+      const contrast = (box: Locator): Promise<number> =>
+        box.evaluate((el) => {
+          const parts = (colour: string): number[] =>
+            (colour.match(/[\d.]+/g) ?? []).map(Number);
+          const light = (colour: string): number =>
+            parts(colour)
+              .slice(0, 3)
+              .map((one) => one / 255)
+              .map((one) =>
+                one <= 0.03928 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4
+              )
+              .reduce(
+                (sum, one, i) => sum + one * ([0.2126, 0.7152, 0.0722][i] ?? 0),
+                0
+              );
+          let at: Element | null = el;
+          let behind = "rgba(0, 0, 0, 0)";
+          while (at !== null && parts(behind)[3] === 0) {
+            behind = getComputedStyle(at).backgroundColor;
+            const root = at.getRootNode();
+            at =
+              at.parentElement ??
+              (root instanceof ShadowRoot ? root.host : null);
+          }
+          const { boxShadow, borderTopColor, borderTopWidth } =
+            getComputedStyle(el);
+          const edge =
+            borderTopWidth === "0px"
+              ? (/rgba?\([^)]*\)/.exec(boxShadow)?.[0] ?? behind)
+              : borderTopColor;
+          return (light(behind) + 0.05) / (light(edge) + 0.05);
+        });
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="new-season"]').click();
+      const name = page.locator('[data-field="name"] input');
+      await name.waitFor();
+      assert.ok((await contrast(name)) >= 3);
+      await picture(page, "31-empty-boxes");
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await menu(page, "programs").click();
+      const day = page.locator(".chip-box:not(:checked) + .chip-face").first();
+      await day.waitFor();
+      assert.ok((await contrast(day)) >= 3, String(await contrast(day)));
+      await picture(page, "32-empty-days");
+    }));
+
   it("says once that what this tab kept couldn't be read, and opens the camp as it started", () =>
     chrome.walked(
       DESK,
@@ -969,8 +1246,19 @@ describe("the app, walked", () => {
             Object.fromEntries((await fetch(`../${name}`)).headers),
           file
         );
-        assert.match(headers["content-encoding"] ?? "", /^(br|gzip)$/, file);
-        assert.match(headers["cache-control"] ?? "", /no-transform/, file);
+        assert.equal(headers["content-encoding"], "gzip", file);
+        assert.doesNotMatch(headers["cache-control"] ?? "", /no-transform/);
+        assert.ok(headers["content-security-policy"], file);
+      }
+      // Nothing may be put into a page on its way.
+      for (const where of ["../", "./", "../small/", "../blank/"]) {
+        const headers = await page.evaluate(
+          async (one) => Object.fromEntries((await fetch(one)).headers),
+          where
+        );
+        assert.match(headers["cache-control"] ?? "", /no-transform/, where);
+        assert.equal(headers["content-encoding"], undefined, where);
+        assert.ok(headers["content-security-policy"], where);
       }
       const sample = await page.evaluate(async () => {
         const reply = await fetch("../sample-camp/sample-camp.xlsx");

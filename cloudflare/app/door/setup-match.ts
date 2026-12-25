@@ -60,7 +60,7 @@ async function setUpNow(
 }
 
 async function compared(here: Here, { week, days }: Draft): Promise<Compared> {
-  const setup = await here.setup();
+  const setup = await here.setup(week.week.id);
   const target = await setUpNow(here, week);
   if (target.problem !== null) {
     return { days: [], closed: [], away: [], problem: target.problem };

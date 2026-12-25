@@ -4,25 +4,37 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { BUILT, buildApp } from "./build.ts";
 
-/** Which of a file's kept forms a browser gets: the smallest it says it can open. */
-export function kept(accepts: string, has: (end: string) => boolean): string {
-  const opens = accepts
-    .toLowerCase()
-    .split(",")
-    .map((one) => one.trim())
-    .filter((one) => !/;\s*q=0(?:\.0*)?$/.test(one))
-    .map((one) => one.split(";")[0]?.trim());
-  return (
-    (
-      [
-        ["br", ".br"],
-        ["gzip", ".gz"]
-      ] as const
-    ).find(([name, end]) => opens.includes(name) && has(end))?.[1] ?? ""
-  );
+type Headed = Readonly<Record<string, string>>;
+
+/** The headers `_headers` gives an address, each rule for it in turn; `/*` is everything under it. */
+function headersIn(text: string): (address: string) => Headed {
+  const rules = text.split(/\n(?=\/)/).map((rule) => {
+    const [where = "", ...lines] = rule.split("\n");
+    const headers = lines.flatMap((line) => {
+      const at = line.indexOf(": ");
+      return at < 0
+        ? []
+        : [[line.slice(0, at).trim(), line.slice(at + 2)] as const];
+    });
+    return { where: where.trim(), headers };
+  });
+  return (address) =>
+    Object.fromEntries(
+      rules
+        .filter(({ where }) =>
+          where.endsWith("*")
+            ? address.startsWith(where.slice(0, -1))
+            : address === where
+        )
+        .flatMap(({ headers }) => headers)
+    );
 }
+
+/** What Cloudflare squeezes on its way to a browser that opens it, unless told to change nothing. */
+const SQUEEZED = /^(?:text\/|application\/(?:json|wasm))/;
 
 const KINDS: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -40,15 +52,9 @@ export async function serveApp(
   port = 0,
   folder = BUILT
 ): Promise<{ readonly url: string; readonly stop: () => Promise<void> }> {
-  const headers = Object.fromEntries(
+  const headersOf = headersIn(
     readFileSync(path.join(folder, "_headers"), "utf8")
-      .split("\n")
-      .slice(1)
-      .flatMap((line) => {
-        const at = line.indexOf(": ");
-        return at < 0 ? [] : [[line.slice(0, at).trim(), line.slice(at + 2)]];
-      })
-  ) as Record<string, string>;
+  );
   const server = createServer((request, reply) => {
     const { pathname, search } = new URL(request.url ?? "/", "http://here");
     // An address is a folder's, with its last slash added: a page's own links need it.
@@ -73,22 +79,23 @@ export async function serveApp(
       reply.writeHead(404).end();
       return;
     }
-    const end = kept(
-      request.headers["accept-encoding"]?.toString() ?? "",
-      (one) => existsSync(file + one)
-    );
-    readFile(file + end).then(
+    const headers = headersOf(pathname);
+    const isSqueezed =
+      SQUEEZED.test(kind) &&
+      headers["cache-control"]?.includes("no-transform") !== true &&
+      /\bgzip\b/.test(request.headers["accept-encoding"]?.toString() ?? "");
+    readFile(file).then(
       (content) => {
         reply
           .writeHead(200, {
             ...headers,
             "content-type": kind,
-            vary: "accept-encoding",
-            ...(end !== "" && {
-              "content-encoding": end === ".br" ? "br" : "gzip"
+            ...(isSqueezed && {
+              "content-encoding": "gzip",
+              vary: "accept-encoding"
             })
           })
-          .end(content);
+          .end(isSqueezed ? gzipSync(content, { level: 1 }) : content);
       },
       () => reply.writeHead(404).end()
     );

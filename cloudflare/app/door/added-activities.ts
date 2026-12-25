@@ -53,7 +53,8 @@ export async function addActivity(
 ): Promise<Row> {
   const wanted = checkedName(name);
   const draft = await draftToEdit(here, scheduleId, screen);
-  const { answer } = await changing(here.camp, ({ now, edit }) => {
+  const about = { of: draft.week.season.id };
+  const { answer } = await changing(here.camp, about, ({ now, edit }) => {
     const there = now.activities.find(
       (one) => loose(one.name) === loose(wanted)
     );
@@ -92,7 +93,7 @@ export async function removeAdded(
   { scheduleId, activityId }: Sent,
   added: Added
 ): Promise<boolean> {
-  await draftToEdit(here, scheduleId, screen);
+  const draft = await draftToEdit(here, scheduleId, screen);
   const id = String(activityId);
   const made = added.get(id);
   // Any week, version or published schedule that names it keeps it.
@@ -102,7 +103,8 @@ export async function removeAdded(
   if (made === undefined || isPlaced) {
     return false;
   }
-  const { answer } = await changing(here.camp, ({ now, edit }) => {
+  const about = { of: draft.week.season.id };
+  const { answer } = await changing(here.camp, about, ({ now, edit }) => {
     const row = found(now, id)?.row;
     const isAsMade =
       row !== undefined &&

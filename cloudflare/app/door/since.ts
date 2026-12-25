@@ -15,9 +15,16 @@ const said = (row: object | null): string =>
   );
 const keyOf = ({ kind, id }: ChangedRow): string => `${kind} ${id}`;
 
-export const setupNow = async (camp: CampInTab): Promise<SetupThen> =>
+/** The setup of this week's season. */
+export const setupNow = async (
+  camp: CampInTab,
+  week: string
+): Promise<SetupThen> =>
   new Map(
-    (await camp.changes()).map((one) => [keyOf(one), JSON.stringify(one.row)])
+    (await camp.changes(week)).map((one) => [
+      keyOf(one),
+      JSON.stringify(one.row)
+    ])
   );
 
 /** Whether a row says something of another week alone, so nothing of this one. */
@@ -38,7 +45,7 @@ export async function changedSince(
   week: string
 ): Promise<string[]> {
   const known = new Map(
-    Object.values(await camp.setup())
+    Object.values(await camp.setup(week))
       .filter(Array.isArray)
       .flat()
       .filter(
@@ -56,7 +63,7 @@ export async function changedSince(
       : (Object.values(row)
           .map((value) => known.get(String(value)))
           .find((name) => name !== undefined) ?? "Setup");
-  const changed = (await camp.changes()).filter((one) => {
+  const changed = (await camp.changes(week)).filter((one) => {
     if (
       one.kind === "campWords" ||
       isOfAnotherWeek(one.kind, one.row ?? one.was ?? {}, week)

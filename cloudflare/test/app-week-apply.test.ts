@@ -13,6 +13,7 @@ import {
   CRAFTS,
   LUNCH,
   MUSIC,
+  nextSeason,
   ONE,
   openWeeks,
   PROGRAM,
@@ -241,6 +242,16 @@ for (const screen of ["Generated", "Manual"] as const) {
         back.leftOut.includes("Day 1: stays as it is"),
         back.leftOut.join("; ")
       );
+    });
+
+    it("goes by its own season's setup, when the screens open on another", async () => {
+      await put(ONE, [1, "g00", 1], [CRAFTS]);
+      const before = await previewOf(source);
+      await nextSeason(weeks);
+      const { seen, ...after } = await previewOf(source);
+      assert.deepEqual({ seen, ...after }, before);
+      assert.equal((await apply(source, seen)).applied, true);
+      assert.equal((await row(TWO, 1, "g00"))[1], CRAFTS + locked);
     });
 
     it("is refused when either week was saved since it was looked at", async () => {

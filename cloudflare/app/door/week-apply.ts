@@ -82,7 +82,7 @@ async function read(here: Here, sent: Sent): Promise<Applying> {
 
 async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
   const { sourceWeek, week, isManual } = applying;
-  const setup = await here.setup();
+  const setup = await here.setup(week.week.id);
   // Every group the program has, away or not, is named beside those the days have.
   const [target = [], from = []] = namedTogether(
     week,
@@ -120,7 +120,7 @@ async function save(
   { runs }: ApplyPlan
 ): Promise<boolean> {
   const { camp } = here;
-  const items = itemsNow(await here.setup());
+  const items = itemsNow(await here.setup(week.week.id));
   const made = (days: readonly Day[]): Day[] => [
     ...withRuns(days, runs, items)
   ];
