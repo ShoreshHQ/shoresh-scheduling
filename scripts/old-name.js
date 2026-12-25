@@ -153,18 +153,26 @@ function check(files, readText, allowlist) {
 
 /** Every tracked file's path; its text, or null for one that isn't text. */
 function trackedFiles(root = ROOT) {
-  return execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8"
-  })
-    .split("\0")
-    .filter(Boolean)
-    .filter((f) => fs.existsSync(path.join(root, f)));
+  return (
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: root,
+      encoding: "utf8"
+    })
+      .split("\0")
+      .filter(Boolean)
+      // lstat, not existsSync: a link that points nowhere is still a file git keeps.
+      .filter((f) =>
+        fs.lstatSync(path.join(root, f), { throwIfNoEntry: false })
+      )
+  );
 }
 
 function textOf(root = ROOT) {
   return (file) => {
-    const buffer = fs.readFileSync(path.join(root, file));
+    const full = path.join(root, file);
+    // A link's own text is where it points, as git keeps it; what it points to is its own file.
+    if (fs.lstatSync(full).isSymbolicLink()) return fs.readlinkSync(full);
+    const buffer = fs.readFileSync(full);
     return buffer.includes(0) ? null : buffer.toString("utf8");
   };
 }
@@ -198,4 +206,11 @@ function main() {
 
 if (require.main === module) process.exitCode = main();
 
-module.exports = { check, visibleWord, globToRegExp, readAllowlist };
+module.exports = {
+  check,
+  trackedFiles,
+  textOf,
+  visibleWord,
+  globToRegExp,
+  readAllowlist
+};

@@ -11,8 +11,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
 ## Goal and the check that decides "done"
 
-- A change is done when CI passes on its latest commit, an independent review and the
-  `salesforce-reviewer` agent have read it, and it behaves the way a camp director expects.
+- A change is done when CI passes on its latest commit, an independent review has read it (and
+  the `salesforce-reviewer` agent, when Salesforce can see the change), and it behaves the way a
+  camp director expects.
   The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
 - A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
   (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was
@@ -44,36 +45,20 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   (Greg, 2026-10-16).
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
   needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
-  helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
-  goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+  helpers whose heavy work runs on GitHub, or who only read, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
   the code is operating is working as expected and improving it"). Run `skills/architecture-check`
   when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
   starts it unasked; it runs beside other work and stops it only for a real mistake.
-- **Every brief names the skills for its work, and the helper loads them before starting** (Greg,
-  2026-12-24: installed since 2026-12-13, but the conversion's helpers weren't loading them). At most
-  three each; the report says which were loaded and what each changed, and the coordinator checks.
-
-  | Work | Skills |
-  |---|---|
-  | Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
-  | A new module, or its doorway | `codebase-design`, `clean-architecture` |
-  | New behaviour | `tdd` |
-  | Records, saving, syncing | `ddia-systems`, `release-it` |
-  | Sign-in, permissions, anything online | `security-review`, `release-it` |
-  | A bug, or something slow | `diagnosing-bugs` |
-  | Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
-  | Salesforce | the matching skill in `.claude/skills/` |
-
-  When two disagree, the simpler result wins; none of them widens a change beyond its task.
-- Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
-  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours). While work
-  runs, Greg gets one plain line at least every 45 minutes: what finished, what is running, and what
-  it is waiting for (2026-12-24: Greg had to ask three times in a week).
-- Helpers of one session share its scratchpad, so each makes a folder of its own first (`mktemp -d`
-  inside it) and keeps every file there. Mistakes are planted only in a clean copy, never in
-  working files (2026-12-24: helpers mixed up or lost work three times). Every brief says so.
+- **Every helper starts from `skills/helper-brief`**: how to brief it, which skills it loads (at most
+  three; Greg, 2026-12-24) and its rules. A helper whose brief doesn't name them reads
+  `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
+  says what each skill changed.
+- A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
+  sat unseen for 4 hours). While work runs, Greg gets one plain line at least every 45 minutes:
+  what finished, what is running, and what it is waiting for (2026-12-24: Greg had to ask three
+  times in a week).
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
   failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
@@ -93,9 +78,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - When filtering Jest output, keep the `Test Suites:` line: a suite that fails to load shows no
   failing test. A test counts as cover only if it goes through the tool itself, and a failure is
   "load" only if the same test passes in CI. A long background job gets its own time limit and
-  stops the processes it started. A test that starts a program (a browser, a server) has a
-  time limit, and stops the program before deleting its files, whether the test passes or fails
-  (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30 minutes).
+  stops the processes it started.
 
 ## Product principles (carry into every Shoresh product)
 
