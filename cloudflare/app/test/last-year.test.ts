@@ -233,57 +233,76 @@ describe("last year's schedules in Chrome", () => {
       assert.equal(undone.versions, 2);
     }));
 
-  it("bring in a short Friday as a special day, double periods as linked choices, and a trip to set up", () =>
-    chrome.walked(DESK, async (page) => {
-      // One more period, five minutes before Period 1: the two are a double period.
-      const times = ["7:10-7:55", ...TIMES];
-      const short = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];
-      const cell = (g: number, t: number, d: number): string => {
-        if (d === 1 && t < 2) {
-          return "Hiking, Fishing, Kayaking";
-        }
-        return d === 2 && t === 4 ? "Zoo Trip" : cellAt(g, t, d);
-      };
-      const sheet = (day: string, d: number): Cells => [
-        ["Time", "Acorns", "Badgers"],
-        ...(day === "Friday" ? short : times).map((time, t) => [
-          time,
-          cell(0, t, d),
-          cell(1, t, d)
-        ])
-      ];
-      await openLastYear(page);
-      await give(
-        page,
-        workbook(Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)])))
-      );
-      await picture(page, "special-1-review");
-      await screen(page)
-        .getByRole("button", { name: /^Just this once/ })
-        .click();
-      await picture(page, "special-2-answered");
-      const nothing = { specialDays: [], dates: [], linked: [] };
-      assert.deepEqual(await keptOf(page), nothing);
-      await save(page, "Add");
-      await picture(page, "special-3-saved");
-      assert.deepEqual(await keptOf(page), {
-        specialDays: ["Week 1 Friday"],
-        dates: ["Friday"],
+  // Two files: with a day of other times in one, the review offers no linked choices (importEngine).
+  for (const { what, shot, friday, brings } of [
+    {
+      what: "a short Friday as a special day",
+      shot: "short-friday",
+      friday: ["8:00-8:30", "8:40-9:10", "9:20-9:50"],
+      brings: { specialDays: ["Week 1 Friday"], dates: ["Friday"], linked: [] }
+    },
+    {
+      what: "double periods as linked choices",
+      shot: "double-periods",
+      friday: null,
+      brings: {
+        specialDays: [],
+        dates: [],
         linked: ["Fishing", "Hiking", "Kayaking"]
-      });
-      await part(page, "continue").click();
-      const offered = page.locator("c-roots").getByText("Zoo Trip").first();
-      await offered.waitFor();
-      await picture(page, "special-4-trip-on-roots");
-      await page.locator('c-roots [data-id="undo-import"]').click();
-      await page
-        .locator("c-ask")
-        .getByRole("button", { name: /^Undo/ })
-        .click();
-      await offered.waitFor({ state: "detached" });
-      await picture(page, "special-5-undone");
-      assert.deepEqual(await keptOf(page), nothing);
-    }));
+      }
+    }
+  ]) {
+    it(`bring in ${what}, and a trip to set up`, () =>
+      chrome.walked(DESK, async (page) => {
+        // One more period, five minutes before Period 1: the two are a double period.
+        const times = ["7:10-7:55", ...TIMES];
+        const cell = (g: number, t: number, d: number): string => {
+          if (d === 1 && t < 2) {
+            return "Hiking, Fishing, Kayaking";
+          }
+          return d === 2 && t === 4 ? "Zoo Trip" : cellAt(g, t, d);
+        };
+        const sheet = (day: string, d: number): Cells => [
+          ["Time", "Acorns", "Badgers"],
+          ...((day === "Friday" ? friday : null) ?? times).map((time, t) => [
+            time,
+            cell(0, t, d),
+            cell(1, t, d)
+          ])
+        ];
+        await openLastYear(page);
+        await give(
+          page,
+          workbook(
+            Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)]))
+          )
+        );
+        await picture(page, `${shot}-1-review`);
+        if (friday !== null) {
+          await screen(page)
+            .getByRole("button", { name: /^Just this once/ })
+            .click();
+          await picture(page, `${shot}-2-answered`);
+        }
+        const nothing = { specialDays: [], dates: [], linked: [] };
+        assert.deepEqual(await keptOf(page), nothing);
+        await save(page, "Add");
+        await picture(page, `${shot}-3-saved`);
+        assert.deepEqual(await keptOf(page), brings);
+        await part(page, "continue").click();
+        const offered = page.locator("c-roots").getByText("Zoo Trip").first();
+        await offered.waitFor();
+        await picture(page, `${shot}-4-trip-on-roots`);
+        await page.locator('c-roots [data-id="undo-import"]').click();
+        await page
+          .locator("c-ask")
+          .getByRole("button", { name: /^Undo/ })
+          .click();
+        await offered.waitFor({ state: "detached" });
+        await picture(page, `${shot}-5-undone`);
+        assert.deepEqual(await keptOf(page), nothing);
+      }));
+  }
 
   for (const { twice, file, same, says, many, each, example, asKept } of [
     {
@@ -390,7 +409,10 @@ describe("last year's schedules in Chrome", () => {
       await page.locator('[data-id="generate"] button').click();
       const built = page.locator('div[data-id="generated-schedule"]:visible');
       await built.locator("c-schedule-grid [data-cell]").first().waitFor();
-      await built.locator('[data-id="counter"]').click();
+      await built
+        .locator('c-rail-pop[data-id="counter"] button')
+        .first()
+        .click();
       const said = page.getByText(
         /^The imported Session \("Imported from last year\.xlsx"\) no longer matches this Session's days, time blocks or Bunks, so it wasn't compared\.$/
       );
