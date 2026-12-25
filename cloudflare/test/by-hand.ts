@@ -32,12 +32,15 @@ import { weekOf } from "./place.ts";
 export const MONDAY = "2026-07-06";
 export const TUESDAY = "2026-07-07";
 
+/** As long as Salesforce makes an id: today's screens tell an elective set by that. */
+export const CHUGIM = "chugim000000001";
+
 const ITEMS: Readonly<Record<string, Item>> = {
   Swim: { kind: "A", id: "swim", name: "Swim" },
   Art: { kind: "A", id: "art", name: "Art" },
   Hike: { kind: "A", id: "hike", name: "Hike" },
   Archery: { kind: "A", id: "archery", name: "Archery" },
-  Chugim: { kind: "E", id: "chugim", name: "Chugim" },
+  Chugim: { kind: "E", id: CHUGIM, name: "Chugim" },
   Lunch: { kind: "F", id: "lunch", name: "Lunch" },
   Flag: { kind: "R", id: "flag", name: "Flag" },
   "Color War": { kind: "S", id: null, name: "Color War" }
@@ -143,10 +146,10 @@ export function handCamp(monday: readonly string[] = FULL_MONDAY): CampWeek {
     recurringActivities: [
       { id: "flag", name: "Flag", location: null, sortOrder: null }
     ],
-    electiveSets: [{ id: "chugim", name: "Chugim" }],
+    electiveSets: [{ id: CHUGIM, name: "Chugim" }],
     offerings: ["swim", "art"].map((id) => ({
       id: `o-${id}`,
-      electiveSet: "chugim",
+      electiveSet: CHUGIM,
       activity: id,
       proposed: false,
       noSeatLimit: true,
@@ -169,7 +172,7 @@ export function handCamp(monday: readonly string[] = FULL_MONDAY): CampWeek {
   };
 }
 
-const NO_ANSWER: { readonly failure: Failure } = {
+export const NO_ANSWER: { readonly failure: Failure } = {
   failure: { kind: "noAnswer" }
 };
 

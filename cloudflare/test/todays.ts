@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
-const LWC = path.join(REPO, "force-app/main/default/lwc");
+export const LWC = path.join(REPO, "force-app/main/default/lwc");
 
 interface Terms {
   readonly s: (term: string) => string;
@@ -202,8 +202,13 @@ export const wire = () => api;
 `;
 
 export async function todays(): Promise<Todays> {
+  return (await todaysCode(ENTRY)) as Todays;
+}
+
+/** Whatever `contents` takes from today's screens, which it imports as they do ("c/terms"). */
+export async function todaysCode(contents: string): Promise<unknown> {
   const { outputFiles } = await build({
-    stdin: { contents: ENTRY, resolveDir: LWC },
+    stdin: { contents, resolveDir: LWC },
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -252,7 +257,7 @@ export async function todays(): Promise<Todays> {
   try {
     const file = path.join(folder, "todays.mjs");
     writeFileSync(file, outputFiles[0]?.contents ?? "");
-    return (await import(pathToFileURL(file).href)) as Todays;
+    return await import(pathToFileURL(file).href);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

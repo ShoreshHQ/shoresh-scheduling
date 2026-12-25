@@ -244,10 +244,7 @@ export class SaveQueue {
   }
 
   /** Makes a person's change, or says why it can't be. */
-  make(step: Step): void {
-    if (step === null) {
-      return;
-    }
+  make(step: Exclude<Step, null>): void {
     if ("refused" in step) {
       this.#say("problem", step.refused);
       return;
@@ -506,18 +503,18 @@ export class SaveQueue {
     }
     this.#showWaiting();
     if (entry.kind === "lock") {
-      this.#announce(entry.choice.done);
+      this.sayDone(entry.choice.done);
       return;
     }
     const news = await entry.news;
-    this.#announce(
+    this.sayDone(
       [entry.label, news].filter((one) => one !== null).join(". "),
       entry.note
     );
   }
 
   /** Something done is said, but never over a problem the person hasn't acted on. */
-  #announce(words: string, note: string | null = null): void {
+  sayDone(words: string, note: string | null = null): void {
     const { tone, words: before } = this.#said ?? { tone: "done", words: "" };
     if (tone === "problem") {
       if (note !== null && !before.includes(note)) {
@@ -610,7 +607,7 @@ export class SaveQueue {
       return;
     }
     if (plan.changes.length === 0) {
-      this.#announce("Already done.", entry.note);
+      this.sayDone("Already done.", entry.note);
       return;
     }
     if (plan.clashes.length === 0) {

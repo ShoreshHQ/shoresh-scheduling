@@ -652,9 +652,18 @@ export function openWeek(
       case "place":
       case "move":
       case "takeOut":
-      case "resize":
-        queue.make(stepOf(new ByHand(queue.week), action));
+      case "resize": {
+        const step = stepOf(new ByHand(queue.week), action);
+        if (step !== null) {
+          queue.make(step);
+        } else if (
+          action.do === "move" ||
+          (action.do === "place" && action.item?.kind === "E")
+        ) {
+          queue.sayDone("Put back.");
+        }
         break;
+      }
     }
     await queue.settled();
     // Its checks are on the screen too, or can't be worked out.

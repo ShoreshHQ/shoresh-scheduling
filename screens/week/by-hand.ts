@@ -253,12 +253,12 @@ export class ByHand {
   /** The cell emptied: an elective set or event drawn as one across groups goes from all of them. */
   clear(at: Spot): Step {
     const { first, slot } = this.placementAt(at);
-    if (slot === OPEN) {
-      return null;
-    }
     const start = { ...at, b: first };
     if (this.isLocked(start)) {
       return { refused: this.lockedWords(start) };
+    }
+    if (slot === OPEN) {
+      return null;
     }
     const cells = this.#drawnWith(start);
     const rows = new ChangedRows(this.#days);

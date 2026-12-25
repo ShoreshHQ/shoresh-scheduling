@@ -6,22 +6,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { refused } from "../../screens/records/failure.ts";
 import type { Day, HandEdit } from "../../screens/records/records.ts";
+import type { HandAction } from "../../screens/week/open-week.ts";
 import {
-  openWeek,
-  type HandAction,
-  type OpenedState,
-  type OpenWeek
-} from "../../screens/week/open-week.ts";
-import {
+  CHUGIM,
   dayOf,
-  HandRecords,
-  handCamp,
   MONDAY,
   rowsOf,
-  TUESDAY
+  TUESDAY,
+  type HandRecords
 } from "./by-hand.ts";
-import { replyTo } from "./engine.ts";
-import { weekOf } from "./place.ts";
+import { opened, until, type Screen } from "./hand-screen.ts";
 
 const cell = (
   g: number,
@@ -39,7 +33,7 @@ const NAMES: Readonly<Record<string, { kind: "A" | "E"; id: string }>> = {
   Art: { kind: "A", id: "art" },
   Hike: { kind: "A", id: "hike" },
   Archery: { kind: "A", id: "archery" },
-  Chugim: { kind: "E", id: "chugim" }
+  Chugim: { kind: "E", id: CHUGIM }
 };
 const place = (at: At, name: string | null): HandAction => ({
   do: "place",
@@ -49,98 +43,6 @@ const place = (at: At, name: string | null): HandAction => ({
 const move = (from: At, to: At): HandAction => ({ do: "move", from, to });
 const undo: HandAction = { do: "undo" };
 const redo: HandAction = { do: "redo" };
-
-/** An open week, as someone at its screen has it. */
-class Screen {
-  readonly records: HandRecords;
-  readonly #week: OpenWeek;
-
-  constructor(records: HandRecords) {
-    this.records = records;
-    this.#week = openWeek(
-      records,
-      {
-        ask: (request) => Promise.resolve(replyTo(request)),
-        stop: () => undefined
-      },
-      weekOf(records.week)
-    );
-  }
-
-  get isOpen(): boolean {
-    return this.#week.state.is !== "opening";
-  }
-
-  get now(): OpenedState {
-    const { state } = this.#week;
-    assert.ok(state.is === "open", JSON.stringify(state).slice(0, 300));
-    return state;
-  }
-
-  get said(): string | null {
-    return this.now.said?.words ?? null;
-  }
-
-  do(action: HandAction): Promise<void> {
-    return this.#week.changeByHand(action);
-  }
-
-  reload(): Promise<void> {
-    return this.#week.do("reload");
-  }
-
-  offers(at: At, typed?: string): ReturnType<OpenWeek["offers"]> {
-    return this.#week.offers(at, typed);
-  }
-
-  lock(at: At, label: string): Promise<void> {
-    const locks = this.offers(at)?.locks ?? [];
-    const choice = locks.find((one) => one.label === label);
-    assert.ok(
-      choice,
-      `${label} is offered: ${locks.map((one) => one.label).join("; ")}`
-    );
-    return this.do({ do: "lock", choice });
-  }
-
-  /** A bunk's day as the screen draws it: "Swim*, , Lunch, Hike, ^", a `*` where it is locked. */
-  shows(g: number, d = 0): string {
-    const day = this.now.days[d];
-    assert.ok(day);
-    const cells = day.rows.map(() => "?");
-    for (const one of day.cells) {
-      if (one.column <= g && g < one.column + one.columns) {
-        const text = ["open", "lockedEmpty"].includes(one.kind) ? "" : one.text;
-        for (let i = 0; i < one.rows; i += 1) {
-          cells[one.row + i] =
-            `${i === 0 ? text : "^"}${one.locked ? "*" : ""}`;
-        }
-      }
-    }
-    return cells.join(", ");
-  }
-
-  /** Once all is saved: the bunk's day is this, on the screen and in the records alike. */
-  is(g: number, expected: string, d = 0): void {
-    assert.equal(this.shows(g, d), expected, "on the screen");
-    const kept = rowsOf(this.records.week.schedule.days[d])[g];
-    assert.equal(kept?.replaceAll("Chugim", "Chugim (2)"), expected, "saved");
-    assert.equal(this.now.byHand?.unsaved, 0);
-  }
-}
-
-async function until(isSo: () => boolean): Promise<void> {
-  for (let i = 0; i < 2000 && !isSo(); i += 1) {
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-  assert.ok(isSo(), "it never came");
-}
-
-async function opened(monday?: readonly string[]): Promise<Screen> {
-  const screen = new Screen(new HandRecords(handCamp(monday)));
-  await until(() => screen.isOpen);
-  return screen;
-}
 
 /** The edits sent, each as "Swim>Art" by cell, to follow a queue. */
 function sentCells(records: HandRecords): string[] {
@@ -152,6 +54,36 @@ function sentCells(records: HandRecords): string[] {
       .map((run) => `${run.before.join(",")}>${run.after.join(",")}`)
       .join(" & ")
   );
+}
+
+const cut = (row: string): string => row.slice(0, row.lastIndexOf(","));
+
+/** A day with its last time block gone. */
+function withoutLast(day: Day): Day {
+  return {
+    ...day,
+    blocks: day.blocks.slice(0, -1),
+    rows: day.rows.map(cut),
+    locks: day.locks.map(cut)
+  };
+}
+
+/** A day with a new time block just before its last, Open for everyone. */
+function withOneBeforeLast(day: Day): Day {
+  const [last] = day.blocks.slice(-1);
+  assert.ok(last);
+  const added = (row: string): string =>
+    `${cut(row)},${row.slice(cut(row).length)}`;
+  return {
+    ...day,
+    blocks: [
+      ...day.blocks.slice(0, -1),
+      { ...last, id: "new", name: "New" },
+      last
+    ],
+    rows: day.rows.map(added),
+    locks: day.locks.map(added)
+  };
 }
 
 describe("one change by hand", () => {
@@ -169,11 +101,12 @@ describe("one change by hand", () => {
     await done;
     screen.is(0, "Swim, Art*, Lunch, Hike, ^");
     assert.match(screen.said ?? "", /^Placed Art · Bunk 1 · Monday · Period 2/);
-    assert.equal(
-      screen.now.byHand?.undo,
-      "Placed Art · Bunk 1 · Monday · Period 2"
-    );
-    assert.equal(screen.now.byHand.redo, null);
+    assert.deepEqual(screen.now.byHand, {
+      undo: "Placed Art · Bunk 1 · Monday · Period 2",
+      redo: null,
+      unsaved: 0,
+      question: null
+    });
   });
 
   it("a longer activity takes its length, or as much as fits, and is locked whole (LOCK-4.1, LOCK-4.3)", async () => {
@@ -263,6 +196,18 @@ describe("one change by hand", () => {
     assert.equal(screen.now.byHand?.undo, null);
   });
 
+  it("put back where it was, or swapped with the same: nothing changes, and that is said", async () => {
+    const screen = await opened([
+      "Swim, Swim, , , ",
+      ...Array<string>(3).fill(", , , , ")
+    ]);
+    await screen.do(move(cell(0, 0), cell(0, 1)));
+    assert.equal(screen.said, "Put back.");
+    screen.is(0, "Swim, Swim, , , ");
+    assert.deepEqual(screen.records.sent, []);
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
   it("made longer, then shorter: locked just where it is (LOCK-4.1)", async () => {
     const screen = await opened();
     await screen.do({ do: "resize", at: cell(0, 0), to: cell(0, 1) });
@@ -331,11 +276,11 @@ describe("one change by hand", () => {
 
   it("the checks and what is still Open follow each change", async () => {
     const screen = await opened();
-    const before = screen.now.checks?.filled?.placed ?? 0;
+    const before = screen.placed;
     await screen.do(place(cell(0, 1), "Art"));
-    assert.equal(screen.now.checks?.filled?.placed, before + 1);
+    assert.equal(screen.placed, before + 1);
     await screen.do(undo);
-    assert.equal(screen.now.checks?.filled?.placed, before);
+    assert.equal(screen.placed, before);
   });
 });
 
@@ -429,23 +374,26 @@ describe("locked cells", () => {
     const screen = await opened(LOCKED);
     const labels = (at: At): string[] =>
       (screen.offers(at)?.locks ?? []).map(({ label }) => label);
-    assert.deepEqual(
-      labels(cell(0, 0)),
-      [
-        "Unlock Bunk 1 · Monday · Period 1",
-        "Lock Monday",
-        "Unlock Monday",
-        "Lock Bunk 1",
-        "Unlock Bunk 1",
-        "Unlock Bunk 1 · Monday"
-      ].filter(
-        (one) => one !== "Lock Bunk 1" || labels(cell(0, 0)).includes(one)
-      )
-    );
-    assert.equal(
-      labels(cell(0, 2)).some((one) => one.endsWith("Period 3")),
-      false
-    );
+    // Bunk 1 has nothing left to lock; an Open cell isn't something a day's Lock reaches.
+    assert.deepEqual(labels(cell(0, 0)), [
+      "Unlock Bunk 1 · Monday · Period 1",
+      "Lock Monday",
+      "Unlock Monday",
+      "Lock Bunk 1",
+      "Unlock Bunk 1",
+      "Unlock Bunk 1 · Monday"
+    ]);
+    assert.deepEqual(labels(cell(1, 1)).slice(0, 1), [
+      "Unlock Bunk 2 · Monday · Period 2"
+    ]);
+    // Lunch itself can't be locked; the choices about its day are still there.
+    assert.deepEqual(labels(cell(0, 2)), labels(cell(0, 0)).slice(1));
+  });
+
+  it("clearing one kept empty says it is locked (LOCK-1.2)", async () => {
+    const screen = await opened(LOCKED);
+    await screen.do(place(cell(1, 1), null));
+    assert.equal(screen.said, "Bunk 2 · Monday · Period 2 is locked.");
   });
 
   it("a set time doesn't move onto a locked cell", async () => {
@@ -499,6 +447,42 @@ describe("Undo and Redo", () => {
     await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
     await screen.do(undo);
     screen.is(0, "Swim*, , Lunch, Hike, ^");
+  });
+
+  it("keeps the last 50 changes", async () => {
+    const screen = await opened();
+    for (let i = 0; i < 26; i += 1) {
+      await screen.do(place(cell(0, 1), "Art"));
+      await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
+      await screen.do(place(cell(0, 1), null));
+    }
+    let taken = 0;
+    while (screen.now.byHand?.undo) {
+      await screen.do(undo);
+      taken += 1;
+    }
+    assert.equal(taken, 50);
+  });
+
+  it("one whose cell has left the week is said, and gone from Undo", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(0, 4, TUESDAY), "Art"));
+    await screen.do(place(cell(0, 1), "Art"));
+    screen.records.byAnother((days) =>
+      days.map((day, d) => (d === 1 ? withoutLast(day) : day))
+    );
+    // Seen once something is saved: the answer says the week isn't the one that was read.
+    await screen.do(undo);
+    await screen.do(undo);
+    assert.equal(
+      screen.said,
+      "Can't undo Placed Art · Bunk 1 · Tuesday · Period 5: the week has changed."
+    );
+    assert.equal(screen.now.byHand?.undo, null);
+    assert.equal(
+      screen.now.byHand.redo,
+      "Placed Art · Bunk 1 · Monday · Period 2"
+    );
   });
 
   it("puts back a set time, and a thing noted by its name alone, no day lists any more (LOCK-5.2)", async () => {
@@ -780,6 +764,64 @@ describe("someone else changed the week since", () => {
     screen.records.byAnother(theirs(1, "Art, Swim, Lunch, , "));
     await screen.do({ do: "resize", at: cell(1, 0), to: cell(1, 1) });
     assert.notEqual(screen.said, "Lunch stays where it is set up.");
+  });
+
+  it("its time block has left the week: it isn't made, and why is said by name", async () => {
+    const screen = await opened();
+    screen.records.byAnother((days) =>
+      days.map((day, d) => (d === 1 ? withoutLast(day) : day))
+    );
+    await screen.do(place(cell(0, 4, TUESDAY), "Art"));
+    assert.equal(
+      screen.said,
+      "Bunk 1 · Tuesday · Period 5 isn't in the week any more."
+    );
+    assert.equal(screen.now.days[1]?.rows.length, 4);
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
+  it("a time block was put between its two: it isn't made, and they are asked to try again", async () => {
+    const screen = await opened();
+    screen.records.byAnother((days) =>
+      days.map((day, d) => (d === 1 ? withOneBeforeLast(day) : day))
+    );
+    await screen.do(place(cell(1, 3, TUESDAY), "Hike"));
+    assert.equal(screen.said, "Bunk 2 · Tuesday has changed. Try again.");
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
+  it("they keep changing it: given up after the third time, and said", async () => {
+    const screen = await opened([
+      "Hike, ^, , , ",
+      ...Array<string>(3).fill(", , , , ")
+    ]);
+    const { records } = screen;
+    const save = records.save.bind(records);
+    let isLong = true;
+    // Each time it arrives, their Hike has just been made longer or shorter past its cells.
+    records.save = (change) => {
+      isLong = !isLong;
+      records.byAnother(theirs(0, isLong ? "Hike, ^, , , " : "Hike, , , , "));
+      return save(change);
+    };
+    await screen.do(place(cell(0, 0), "Art"));
+    assert.equal(
+      screen.said,
+      "Your change wasn't saved: Placed Art · Bunk 1 · Monday · Period 1. The week kept changing while it was saved. Try again."
+    );
+    assert.equal(records.sent.length, 3);
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
+  it("a lock with no answer: can't tell, and the week is read again (CORE-6.26)", async () => {
+    const screen = await opened();
+    screen.records.next.push("reply lost");
+    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    screen.is(0, "Swim*, , Lunch, Hike, ^");
+    assert.equal(
+      screen.said,
+      "Shoresh can't tell whether Bunk 1 · Monday · Period 1 was locked. The week is read again: check it before making the change again."
+    );
   });
 
   it("a lock from the older week isn't made: it says so and shows the week as it is", async () => {

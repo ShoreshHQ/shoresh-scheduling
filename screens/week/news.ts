@@ -48,11 +48,17 @@ export function newsOf(
   if (brought !== undefined) {
     return and(brought, more.length);
   }
-  // A line gone with its placement, or because its Open cell was filled, is no news.
-  const stillSaid = new Set(linesOf(after, "look").map(cellOf));
+  // A line gone with its placement, or because its Open cell was filled, is no news. A cell can have
+  // two: one about the cell ("…: Over its limit"), one about what is in it ("… · Swim: Twice…").
+  const aboutOf = (line: string): string | undefined => {
+    const cell = cellOf(line);
+    const isOfCell = cell !== undefined && line.startsWith(`${cell.name}: `);
+    return cell && `${cell.name}${isOfCell ? "" : " · "}`;
+  };
+  const stillSaid = new Set(linesOf(after, "look").map(aboutOf));
   const [gone, ...others] = linesOf(before, "look").flatMap((line) => {
     const cell = cellOf(line);
-    return cell?.isPlaced === true && !stillSaid.has(cell)
+    return cell?.isPlaced === true && !stillSaid.has(aboutOf(line))
       ? [line.slice(0, line.indexOf(": ", cell.name.length))]
       : [];
   });

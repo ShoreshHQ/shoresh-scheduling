@@ -9,8 +9,6 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import {
-  campDays,
-  campForCore,
   generateRequest,
   groupsHere,
   whyOfBuilt,
@@ -46,14 +44,9 @@ import {
 } from "../../screens/week/setup-changed.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
 import { answerTo } from "./engine.ts";
+import { dressToday, openedToday } from "./opened-today.ts";
 import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
-import {
-  todays,
-  type CounterWeek,
-  type Todays,
-  type TodaysCell,
-  type TodaysDay
-} from "./todays.ts";
+import { todays, type Todays, type TodaysCell } from "./todays.ts";
 
 const work = workCounts();
 const camps: [name: string, camp: CampWeek][] = [
@@ -253,36 +246,6 @@ function build(camp: CampWeek): CampWeek | null {
   return week;
 }
 
-/** The week as Salesforce sends one to today's screens: what setup no longer has is marked. */
-function daysForToday(week: CampWeek): TodaysDay[] {
-  const has = (records: readonly { readonly id: string }[], id: string) =>
-    records.some((one) => one.id === id);
-  const setUp: Partial<Record<string, readonly { readonly id: string }[]>> = {
-    A: week.activities,
-    F: week.fixedActivities,
-    R: week.recurringActivities,
-    E: week.electiveSets
-  };
-  return week.schedule.days.map((day) => ({
-    dateValue: day.date,
-    blocks: day.blocks.map((block) => ({
-      ...block,
-      gone: !has(week.timeBlocks, block.id)
-    })),
-    groups: day.groups.map((group) => ({
-      ...group,
-      gone: !has(week.groups, group.id)
-    })),
-    items: day.items.map((item) => ({
-      ...item,
-      gone:
-        item.id !== null &&
-        !has(setUp[item.kind] ?? [item as { id: string }], item.id)
-    })),
-    rows: day.rows
-  }));
-}
-
 /** What kind of cell today's grid has drawn. */
 function kindOf(cell: TodaysCell): ShownCell["kind"] {
   const looks = cell.className.split(" ");
@@ -334,93 +297,8 @@ before(async () => {
   today = await todays();
 });
 
-/** Says days, and names things, as today's screens do for this camp. */
-function dressToday(week: CampWeek): ReturnType<Todays["buildTerms"]> {
-  const { first } = campDays(week.program.days, week.season.startDate);
-  today.setDayNaming({ numbered: week.season.numberedDays, firstDay: first });
-  return today.buildTerms(
-    week.campWords.map((word) => ({ ...word, isCustom: true }))
-  );
-}
-
-/** The week as today's Generated Schedule opens it: what its server and setup would say. */
-function openedToday(week: CampWeek): CounterWeek & {
-  readonly terms: ReturnType<Todays["buildTerms"]>;
-  readonly setup: object;
-  readonly locks: ReadonlySet<string>;
-  readonly days: readonly TodaysDay[];
-} {
-  const terms = dressToday(week);
-  const { season, program } = week;
-  const { programs, electiveOfferings, ...input } = today.engineInput({
-    ...campForCore(week, 1),
-    programs: [
-      {
-        divisions: week.divisions.map((division) => ({
-          division,
-          groups: week.groups
-            .filter((group) => group.division === division.id)
-            .map(({ id }) => ({ id }))
-        }))
-      }
-    ]
-  }) as { programs: object[]; electiveOfferings: object[]; locks: object[] };
-  const setup = {
-    season: {
-      StartDate__c: season.startDate,
-      ShrinkShortWeek__c: season.shrinkShortWeek
-    },
-    programs: programs.map((entry) => ({
-      ...entry,
-      program: Object.fromEntries(
-        program.days.map((day) => [`${day}__c`, true])
-      )
-    })),
-    electives: {
-      sets: week.electiveSets.map(({ id, name }) => ({ Id: id, Name: name })),
-      offerings: electiveOfferings
-    }
-  };
-  const loaded = {
-    scheduleId: "the week",
-    engineNotes: week.schedule.notes,
-    input: { ...input, days: daysForToday(week) }
-  };
-  const divisionOf = new Map(
-    week.groups.flatMap(({ id, division }) => {
-      const its = week.divisions.find((one) => one.id === division);
-      return its === undefined || its.noDivision ? [] : [[id, its.name]];
-    })
-  );
-  const apart = today.withDivisionsOf(
-    { days: loaded.input.days },
-    divisionOf
-  ).days;
-  // The editor checks the days by the names it shows (weekEditor.js checkDays).
-  const { checked } = today.counterWeek(
-    { ...loaded, input: { ...loaded.input, days: apart } },
-    { terms, setup }
-  );
-  return {
-    ...today.counterWeek(loaded, { terms, setup }),
-    checked,
-    terms,
-    setup,
-    locks: new Set(
-      week.schedule.days.flatMap((day) =>
-        day.locks.flatMap((row, g) =>
-          row
-            .split(",")
-            .flatMap((lock, b) => (lock === "1" ? [cellKey(day, g, b)] : []))
-        )
-      )
-    ),
-    days: apart
-  };
-}
-
 function compareGrids({ week, words }: Built): void {
-  const theirs = openedToday(week);
+  const theirs = openedToday(today, week);
   const shown = shownDays(week, words, dayNamesOf(week), atCamp);
   assert.equal(shown.length, theirs.days.length);
   shown.forEach((day, d) => {
@@ -478,7 +356,7 @@ function compareGrids({ week, words }: Built): void {
 
 function compareChecks(built: Built): void {
   const { week, words, setup } = built;
-  const { checked, days, ...opening } = openedToday(week);
+  const { checked, days, ...opening } = openedToday(today, week);
   const here = groupsHere(week);
   const notHere = week.schedule.days
     .flatMap((day) => day.groups.map(({ id }) => id))
@@ -715,7 +593,7 @@ describe("what a build is doing", () => {
   it("is said as today's, for everything the core says and names setup lost", () => {
     const source = dressed(benchCamp("medium"));
     for (const camp of [benchCamp("medium"), source]) {
-      const terms = dressToday(camp);
+      const terms = dressToday(today, camp);
       const words = campWordsIn(
         answerTo(campWordsRequest(camp)) as CampWordsAnswer
       );
