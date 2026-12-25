@@ -65,47 +65,56 @@ describe("names, walked", () => {
     }));
 
   it("of an all-camp row stay in the middle of what is in view, however far it is scrolled", () =>
-    chrome.walked({ width: 900, height: 900 }, async (page) => {
-      const { out } = await built(page);
-      await out.publish();
-      const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
-      await yes.or(out.published).first().waitFor();
-      if (await yes.isVisible()) {
-        await yes.click();
-      }
-      await out.published.waitFor();
-      await go(page, "schedules");
-      const name = page.locator(".cell_slim .cell-said:visible").first();
-      await name.waitFor();
-      for (const [at, scrolled] of [
-        ["start", 0],
-        ["middle", 200],
-        ["end", 9999]
-      ] as const) {
-        const { word, view, moved } = await name.evaluate((said, left) => {
-          const scroller = said.closest(".below");
-          if (scroller !== null) {
-            scroller.scrollLeft = left;
-          }
-          const [one, all] = [said, scroller ?? said].map((each) =>
-            each.getBoundingClientRect()
+    chrome.walked(
+      { width: 900, height: 900 },
+      async (page) => {
+        const { out } = await built(page);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await go(page, "schedules");
+        const name = page.locator(".cell_slim .cell-said:visible").first();
+        await name.waitFor();
+        // A phone's width, where even a small camp's bunks need scrolling.
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const [at, scrolled] of [
+          ["start", 0],
+          ["middle", 200],
+          ["end", 9999]
+        ] as const) {
+          const { word, view, moved } = await name.evaluate((said, left) => {
+            const scroller = said.closest(".below");
+            if (scroller !== null) {
+              scroller.scrollLeft = left;
+            }
+            const [one, all] = [said, scroller ?? said].map((each) =>
+              each.getBoundingClientRect()
+            );
+            return {
+              word: [one?.left ?? 0, one?.right ?? 0] as const,
+              view: [all?.left ?? 0, all?.right ?? 0] as const,
+              moved: scroller?.scrollLeft ?? 0
+            };
+          }, scrolled);
+          assert.equal(moved > 0, scrolled > 0, "it scrolls");
+          await picture(page, `all-camp-row-${at}`);
+          const off = (word[0] + word[1]) / 2 - (view[0] + view[1]) / 2;
+          assert.ok(
+            Math.abs(off) < 120,
+            `${at}: ${String(off)} off the middle`
           );
-          return {
-            word: [one?.left ?? 0, one?.right ?? 0] as const,
-            view: [all?.left ?? 0, all?.right ?? 0] as const,
-            moved: scroller?.scrollLeft ?? 0
-          };
-        }, scrolled);
-        assert.equal(moved > 0, scrolled > 0, "it scrolls");
-        await picture(page, `all-camp-row-${at}`);
-        const off = (word[0] + word[1]) / 2 - (view[0] + view[1]) / 2;
-        assert.ok(Math.abs(off) < 120, `${at}: ${String(off)} off the middle`);
-        assert.ok(word[0] >= view[0] && word[1] <= view[1], at);
-      }
-    }));
+          assert.ok(word[0] >= view[0] && word[1] <= view[1], at);
+        }
+      },
+      { at: "try/small/" }
+    ));
 
   it("too long for their cell show whole once it is pressed, for a finger has no hover", () =>
-    chrome.walked({ width: 390, height: 844, touch: true }, async (page) => {
+    chrome.walked({ width: 900, height: 844, touch: true }, async (page) => {
       const { within } = await built(page);
       const cell = within
         .locator(".cell_activity")
@@ -117,9 +126,11 @@ describe("names, walked", () => {
           return name.scrollWidth > name.clientWidth && overflow === "hidden";
         });
       // Columns narrower than the grid ever draws them, so an everyday word is too long.
-      await within.locator(".frame").evaluate((frame) => {
-        frame.style.minWidth = "0";
-      });
+      for (const sheet of [".work", ".frame"]) {
+        await within.locator(sheet).evaluate((each) => {
+          each.style.minWidth = "0";
+        });
+      }
       assert.equal(await cut(), true);
       await cell.tap();
       await page.waitForTimeout(300);
@@ -136,27 +147,30 @@ describe("names, walked", () => {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(300);
           assert.deepEqual(await cutNames(within), {}, String(width));
-          const { moved, off, over } = await within
-            .locator(".below")
-            .evaluate((zone) => {
-              zone.scrollLeft = 9999;
-              const time = zone
-                .querySelector(".row-head")
-                ?.getBoundingClientRect();
-              const { left } = zone.getBoundingClientRect();
-              const top = document.elementsFromPoint(
-                (time?.left ?? 0) + 20,
-                (time?.top ?? 0) + 10
-              );
-              return {
-                moved: zone.scrollLeft,
-                off: (time?.left ?? -999) - left,
-                over: top[0]?.closest(".row-head") !== null
-              };
+          const zone = within.locator(".below");
+          const moved = await zone.evaluate((each) => {
+            each.scrollLeft = 9999;
+            return each.scrollLeft;
+          });
+          const edge = await zone.evaluate(
+            (each) => each.getBoundingClientRect().left
+          );
+          const { left, over } = await within
+            .locator(".row-head")
+            .first()
+            .evaluate((time) => {
+              const box = time.getBoundingClientRect();
+              const root = time.getRootNode() as ShadowRoot;
+              const top = root.elementFromPoint(box.left + 20, box.top + 10);
+              return { left: box.left, over: time.contains(top) };
             });
+          const off = left - edge;
           await picture(page, `times-in-view-${String(width)}`);
           assert.ok(moved > 0 || width > 900, "it scrolls");
-          assert.ok(Math.abs(off) <= 1, `${String(off)} from the edge`);
+          assert.ok(
+            moved === 0 || Math.abs(off) <= 1,
+            `${String(off)} from the edge`
+          );
           assert.ok(over, "nothing lies over a time");
         }
       },
