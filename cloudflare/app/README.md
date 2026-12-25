@@ -88,13 +88,17 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   then sends a week with the days, so the store moves none. Undo sends a set time as `putBack`, so where it
   ended comes back with it. **Limit:** when a rain plan it must put back was made outdoors since, Undo is
   refused whole, saying why; in Salesforce it puts it back.
-- **Files** (`page/file-bytes.ts`): SheetJS unpacks a whole workbook before today's limits on sheets, rows and
-  cells can look, so a small file made to unpack to gigabytes would hang the page. It never gets the file: each
-  part is unpacked here (`page/inflate.ts`), up to 100 MB and 5,000 parts in all, and SheetJS gets a plain zip
-  of what came out. A file that isn't Excel's or a .csv is refused, saying to save it as Excel. `build.ts` puts
-  this into `c/importEngine`. **Not measured: an old .xls.** One can name the same bytes many times over, and
-  SheetJS copies them each time (4 MB made 244 MB), so one made for it can still use up the tab's memory; it
-  takes following the file's own sector lists as SheetJS does to know, and the harm is to the tab it is opened in.
+- **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
+  one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
+  told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 6 on a
+  slowed computer. SheetJS never gets the file itself. Each part of an .xlsx is unpacked by the browser, no further
+  than the zip says of it, its checksum compared, and SheetJS gets a plain zip of what came out
+  (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share
+  bytes, or two sheets that are one part, are a broken file. A tab dies with a worker that runs out of memory, so
+  what SheetJS may be given is limited before: 100 MB, 5,000 parts and 5,000,000 tags, against 32 MB and 2,100,000
+  tags in the largest honest file. What it read may be 2,000,000 cells, 200,000 merged ones and 100,000,000 letters
+  over all sheets, for the page to take over. A file that isn't Excel's or a .csv is refused, saying to save it as
+  Excel. `build.ts` puts this into `c/importEngine`.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

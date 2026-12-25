@@ -36,6 +36,19 @@ const csv = (rows: Cells): string =>
       row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")
     )
     .join("\r\n");
+const TOO_MUCH =
+  "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
+/** A workbook whose one sheet is this, however odd. */
+const withSheet = (sheet: string): Buffer =>
+  workbookWith(
+    Object.entries({
+      "xl/workbook.xml":
+        '<workbook><sheets><sheet name="List" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels":
+        '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      "xl/worksheets/sheet1.xml": sheet
+    }).map(([name, holds]) => ({ name, holds: Buffer.from(holds) }))
+  );
 /** Cells as a spreadsheet puts them on the clipboard. */
 const copied = (rows: Cells): string =>
   rows.map((row) => row.join("\t")).join("\n");
@@ -322,7 +335,7 @@ describe("a list imported in Chrome", () => {
     return { said: await said.innerText(), took: Date.now() - from };
   }
 
-  it("refuses at once a file made to get past the measuring", () =>
+  it("refuses at once a file that isn't what it says", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -355,7 +368,7 @@ describe("a list imported in Chrome", () => {
           "a part isn't where it is listed",
           "its list stops too soon",
           "it says two numbers of parts",
-          "a packed part is broken"
+          "a part can't be unpacked"
         ].flatMap((why) => [
           new RegExp(`^Shoresh \\S+: .*Not a whole workbook: ${why}`),
           /^Shoresh \S+: not kept in this camp's Salesforce\.$/
@@ -415,6 +428,57 @@ describe("a list imported in Chrome", () => {
       );
       assert.ok(took < 5000, `${String(took)} ms`);
       await picture(page, "refused-unpacks-large");
+      await give(page, "xlsx", [["Activity"], ["Chess"]]);
+      assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
+    }));
+
+  /** Any file, given to the open import. */
+  const giveFile = (page: Page, buffer: Buffer): Promise<void> =>
+    panel(page)
+      .locator('[data-id="file"]')
+      .setInputFiles({ name: "list.xlsx", mimeType: XLSX_TYPE, buffer });
+
+  it("reads a large workbook, whose size once opened isn't the file's", () =>
+    chrome.walked(DESK, async (page) => {
+      const row = (first: string, rest: string): string[] => [
+        first,
+        ...Array.from({ length: 39 }, () => rest)
+      ];
+      const file = workbook([
+        [
+          "Activity",
+          ...Array.from({ length: 39 }, (_, i) => `Note ${String(i)}`)
+        ],
+        row("Chess", ""),
+        ...Array.from({ length: 15_000 }, () => row("", "As last year"))
+      ]);
+      assert.ok(file.length < 10 * MB);
+      await openImport(page, "activities");
+      await giveFile(page, file);
+      await saveButton(page).waitFor();
+      assert.equal(await saveButton(page).innerText(), "Add 1 activity");
+    }));
+
+  it("gives up a file that would take for ever, the page working all along, and reads the next", () =>
+    chrome.walked(DESK, async (page) => {
+      const link = '<hyperlink ref="A1:XFD1048576" display="x"/>';
+      await page.clock.install();
+      await openImport(page, "activities");
+      await giveFile(
+        page,
+        withSheet(
+          `<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><hyperlinks>${link.repeat(20)}</hyperlinks></worksheet>`
+        )
+      );
+      await page.clock.fastForward(1000);
+      // The menu answers while it is read.
+      await page.locator('c-menu [data-screen="staff"]').hover();
+      const said = page.locator('[data-id="error"]:visible').first();
+      assert.equal(await said.count(), 0);
+      await page.clock.fastForward(30_000);
+      await said.waitFor();
+      assert.equal(await said.innerText(), TOO_MUCH);
+      await picture(page, "refused-takes-too-long");
       await give(page, "xlsx", [["Activity"], ["Chess"]]);
       assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
     }));

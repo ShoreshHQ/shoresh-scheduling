@@ -10,9 +10,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import vm from "node:vm";
-import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 import { bytesOf, MOST_PARTS, MOST_UNPACKED } from "../app/page/file-bytes.ts";
-import { inflated } from "../app/page/inflate.ts";
 import { workbookWith, zipOf, type Part } from "./zips.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
@@ -57,17 +56,16 @@ const written = (
   compression = true
 ) => write(book, { type: "buffer", bookType, compression }) as Buffer;
 /** The parts of a real workbook, to lay out as another writer would. */
-const PARTS: readonly Part[] = ((): Part[] => {
-  const { FullPaths, FileIndex } = CFB.read(written("xlsx"), {
-    type: "buffer"
-  });
+const partsIn = (bytes: Buffer): Part[] => {
+  const { FullPaths, FileIndex } = CFB.read(bytes, { type: "buffer" });
   return FullPaths.flatMap((name, i) => {
     const holds = Buffer.from(FileIndex[i]?.content ?? []);
     return name.endsWith("/") || name.includes("Sh33tJ5")
       ? []
       : [{ name: name.replace("Root Entry/", ""), holds }];
   });
-})();
+};
+const PARTS = partsIn(written("xlsx"));
 const everyPart = (more: Partial<Part>): Part[] =>
   PARTS.map((part) => ({ ...part, ...more }));
 
@@ -114,18 +112,12 @@ const notExcel = {
 };
 
 describe("SheetJS is given a workbook as it would have read it", () => {
-  it("an old .xls and text, just as they are", async () => {
+  it("text, just as it is", async () => {
     for (const bytes of [
-      written("biff8"),
       Buffer.from("Activity,Location\nChess,Barn"),
       Buffer.from("PK is how this text begins"),
       Buffer.from("PK\t\x01 and this"),
-      Buffer.alloc(0),
-      // Locked with a password, which SheetJS says.
-      Buffer.concat([
-        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
-        Buffer.from("EncryptionInfo", "utf16le")
-      ])
+      Buffer.alloc(0)
     ]) {
       assert.deepEqual(await given(bytes), Uint8Array.from(bytes));
     }
@@ -212,6 +204,23 @@ describe("SheetJS is given a workbook as it would have read it", () => {
     );
   });
 
+  it("one with something in it named as another kind of file's own part", async () => {
+    const another = utils.book_new();
+    utils.book_append_sheet(another, utils.aoa_to_sheet([["Another"]]));
+    const holds = write(another, { type: "buffer" }) as Buffer;
+    for (const name of [
+      "Index.zip",
+      "Index/Document.iwa",
+      "META-INF\\manifest.xml",
+      "/META-INF/manifest.xml",
+      "ObjectData.xml",
+      "xl/embeddings/objectdata.xml"
+    ]) {
+      const read = await given(zipOf([...PARTS, { name, holds }]));
+      assert.equal(sheetsIn(read), sheetsIn(zipOf(PARTS)), name);
+    }
+  });
+
   it("with as many parts as are taken", async () => {
     const parts = Array.from({ length: MOST_PARTS - 1 }, (_, i) =>
       part({ name: `xl/media/${String(i)}.png` })
@@ -237,9 +246,14 @@ describe("a workbook is refused", () => {
     );
 
   it("when it unpacks to too much, packed or not, in one part or all together", async () => {
-    const kinds = "<Types>spreadsheetml</Types>".length;
-    const most = part({ holds: Buffer.alloc(MOST_UNPACKED - kinds) });
-    await given(workbookWith([most]));
+    // Names count too.
+    const others = `[Content_Types].xml<Types>spreadsheetml</Types>${SHEET}`;
+    const most = MOST_UNPACKED - others.length;
+    await given(workbookWith([part({ holds: Buffer.alloc(most) })]));
+    await refused(
+      workbookWith([part({ holds: Buffer.alloc(most + 1) })]),
+      tooLarge
+    );
     // Said only in the field for large files, over 4 GB.
     const real = Buffer.alloc(10);
     await refused(
@@ -260,11 +274,6 @@ describe("a workbook is refused", () => {
         tooLarge
       );
     }
-    // The same part, listed again and again.
-    await refused(
-      workbookWith([part({ holds: Buffer.alloc(10 * MB), times: 11 })]),
-      tooLarge
-    );
   });
 
   it("when it says less than it unpacks to", async () => {
@@ -296,8 +305,6 @@ describe("a workbook is refused", () => {
       { saysPacked: packed.length + 5 },
       { says: MB - 1 },
       { says: MB + 1 },
-      { packed: Buffer.concat([packed, Buffer.alloc(1)]) },
-      { packed: Buffer.concat([packed, Buffer.alloc(5)]) },
       { packed: packed.subarray(0, -1) },
       { packed: packed.subarray(0, -3) },
       { packed: Buffer.alloc(0) },
@@ -306,12 +313,102 @@ describe("a workbook is refused", () => {
       { method: 0, saysPacked: 10, says: 11 },
       { method: 12 },
       { flags: 1 },
-      { flags: 0x40 }
+      { flags: 0x40 },
+      { saysChecksum: 1 },
+      {
+        says: MB + 1,
+        saysChecksum: crc32(Buffer.alloc(MB + 1))
+      },
+      { method: 0, saysChecksum: 1 }
     ]) {
       await broken(
         workbookWith([part({ holds, ...more })]),
         JSON.stringify(more).slice(0, 80)
       );
+    }
+  });
+
+  it("or read right, when a part has more after what was packed: a browser may refuse that itself", async () => {
+    const holds = Buffer.from("<worksheet/>");
+    const packed = Buffer.concat([deflateRawSync(holds), Buffer.alloc(5)]);
+    const bytes = workbookWith([part({ holds, packed })]);
+    const read = await given(bytes).catch(() => null);
+    assert.ok(read === null || Buffer.from(read).includes(holds));
+  });
+
+  it("when two parts share their bytes, are listed twice, or have one name", async () => {
+    await broken(workbookWith([part({ times: 2 })]));
+    // One part inside another, each whole.
+    const inner = zipOf([part({ name: "xl/b.xml" })]);
+    const outer = workbookWith([
+      part({ method: 0, holds: inner }),
+      part({ name: "xl/b.xml" })
+    ]);
+    const list = outer.lastIndexOf(Buffer.from([0x50, 0x4b, 1, 2]));
+    outer.writeUInt32LE(outer.indexOf(inner), list + 42);
+    await refused(outer, /two parts share their bytes/);
+    // Or in the room another's header leaves.
+    const roomy = workbookWith([
+      part({ extra: inner }),
+      part({ name: "xl/b.xml" })
+    ]);
+    const its = roomy.lastIndexOf(Buffer.from([0x50, 0x4b, 1, 2]));
+    roomy.writeUInt32LE(roomy.indexOf(inner), its + 42);
+    await refused(roomy, /two parts share their bytes/);
+    await refused(
+      workbookWith([
+        part({}),
+        part({ name: `/${SHEET.toUpperCase().replaceAll("/", "\\")}` })
+      ]),
+      /two parts have one name/
+    );
+  });
+
+  it("when two sheets are one part, which would make a small file enormous", async () => {
+    const two = utils.book_new();
+    for (const name of ["One", "Two"]) {
+      utils.book_append_sheet(two, utils.aoa_to_sheet([[name]]), name);
+    }
+    const parts = partsIn(write(two, { type: "buffer" }) as Buffer);
+    await opens(zipOf(parts));
+    const changed = (name: string, from: RegExp, to: string): Buffer =>
+      zipOf(
+        parts.map((one) => {
+          const said = String(one.holds);
+          assert.ok(one.name !== name || from.test(said));
+          return one.name === name
+            ? { ...one, holds: Buffer.from(said.replace(from, to)) }
+            : one;
+        })
+      );
+    const links = "xl/_rels/workbook.xml.rels";
+    // Two links to one thing that isn't a sheet are as they should be.
+    await opens(
+      changed(
+        links,
+        /<\/Relationships>/,
+        '<Relationship Id="a" Type="x/theme" Target="t.xml"/><Relationship Id="b" Type="x/theme" Target="t.xml"/></Relationships>'
+      )
+    );
+    for (const bytes of [
+      changed("xl/workbook.xml", /rId2"/, 'rId1"'),
+      changed(
+        "xl/workbook.xml",
+        /<sheets>.*<\/sheets>/s,
+        `<x:sheets><x:sheet r:id="rId1"/><x:sheet r:id = 'rId1'/></x:sheets>`
+      ),
+      changed(
+        links,
+        /Target="worksheets\/sheet2.xml"/,
+        "Target = 'worksheets/sheet1.xml'"
+      ),
+      ...[
+        "worksheets/sheet1.xml",
+        "/xl/worksheets/Sheet1.xml",
+        "./theme/../worksheets/sheet1.xml"
+      ].map((to) => changed(links, /worksheets\/sheet2.xml/, to))
+    ]) {
+      await refused(bytes, /two sheets are one part/);
     }
   });
 
@@ -330,22 +427,38 @@ describe("a workbook is refused", () => {
     );
   });
 
-  it("when it is another kind of file, saying what to do", async () => {
-    const inside = written("xlsx");
-    for (const name of [
-      "Index.zip",
-      "a/INDEX.ZIP",
-      "Index\0.zip",
-      "Index/Document.iwa",
-      "META-INF\\manifest.xml",
-      "/META-INF/manifest.xml",
-      "objectdata.xml"
-    ]) {
-      await refused(workbookWith([part({ name, holds: inside })]), notExcel);
+  it("when it has more to make something of than a tab has memory for", async () => {
+    const takesTooMuch = {
+      message:
+        "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.",
+      ownWords: true,
+      importRefused: true
+    };
+    // What a small workbook has besides is not many.
+    const besides = 200;
+    for (const name of ["xl/styles9.xml", "xl/styles9.bin"]) {
+      const filled = (count: number): Buffer =>
+        workbookWith([
+          part({
+            name,
+            holds: name.endsWith(".bin")
+              ? Buffer.alloc(count * 10)
+              : Buffer.from("<x></x>".repeat(count))
+          })
+        ]);
+      await given(filled(5_000_000 - besides));
+      await refused(filled(5_000_001), takesTooMuch);
     }
+  });
+
+  it("when it is another kind of file, saying what to do", async () => {
     for (const bytes of [
       written("ods"),
-      zipOf([part({ name: "Index.zip", holds: inside })]),
+      zipOf([part({ name: "Index.zip", holds: written("xlsx") })]),
+      zipOf([
+        part({ name: "Index.zip", holds: written("xlsx") }),
+        part({ holds: Buffer.from("spreadsheetml") })
+      ]),
       zipOf([part({})]),
       zipOf([
         {
@@ -356,11 +469,7 @@ describe("a workbook is refused", () => {
       Buffer.from("%PDF-1.7 and so on"),
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-      Buffer.from("GIF89a"),
-      Buffer.concat([
-        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
-        Buffer.from("WordDocument", "utf16le")
-      ])
+      Buffer.from("GIF89a")
     ]) {
       await refused(bytes, notExcel);
     }
@@ -370,110 +479,6 @@ describe("a workbook is refused", () => {
     const whole = written("xlsx");
     for (const cut of [1, 21, 22, 60, whole.length - 5]) {
       await broken(whole.subarray(0, -cut), String(cut));
-    }
-  });
-});
-
-describe("a packed part", () => {
-  /** Made the same way each run: words that come again, and bytes that don't. */
-  const made = (length: number, seed: number): Buffer => {
-    let state = seed;
-    const next = (below: number): number => {
-      state = (state * 1103515245 + 12345) % 2147483648;
-      return Math.floor((state / 2147483648) * below);
-    };
-    const bytes: number[] = [];
-    while (bytes.length < length) {
-      if (next(3) === 0 && bytes.length > 0) {
-        const from = next(bytes.length);
-        bytes.push(...bytes.slice(from, from + 3 + next(300)));
-      } else {
-        bytes.push(next(seed % 2 === 0 ? 256 : 20));
-      }
-    }
-    return Buffer.from(bytes.slice(0, length));
-  };
-
-  it("unpacks to what was packed, however it was", () => {
-    for (let seed = 1; seed <= 60; seed += 1) {
-      const holds = made([0, 1, 7, 300, 5000, 70_000][seed % 6] ?? 0, seed);
-      for (const how of [
-        { level: 0 },
-        { level: 1 },
-        { level: 9 },
-        { strategy: constants.Z_FIXED },
-        { strategy: constants.Z_HUFFMAN_ONLY },
-        { strategy: constants.Z_RLE },
-        { level: 9, memLevel: 1 }
-      ]) {
-        const packed = deflateRawSync(holds, how);
-        assert.ok(
-          Buffer.from(inflated(packed, holds.length)).equals(holds),
-          `${String(seed)} ${JSON.stringify(how)}`
-        );
-      }
-    }
-  });
-
-  it("is refused, and always ends, whatever is changed in it", () => {
-    const holds = made(3000, 5);
-    const packed = deflateRawSync(holds);
-    for (let at = 0; at < packed.length; at += 1) {
-      const changed = Buffer.from(packed);
-      changed[at] = (changed[at] ?? 0) ^ (1 << (at % 8));
-      let theirs: Buffer | null = null;
-      try {
-        theirs = inflateRawSync(changed);
-      } catch {
-        // Node refuses it.
-      }
-      if (theirs?.length !== holds.length) {
-        assert.throws(() => inflated(changed, holds.length), /broken/);
-      }
-      assert.throws(
-        () => inflated(packed.subarray(0, at), holds.length),
-        /broken/
-      );
-    }
-  });
-
-  it("is refused when it repeats what came before its start", () => {
-    const holds = made(3000, 5);
-    const packed = deflateRawSync(holds, { dictionary: holds });
-    assert.throws(() => inflated(packed, holds.length), /broken/);
-  });
-
-  it("is refused when it uses a code or a kind of block there isn't", () => {
-    const holds = made(3000, 5);
-    const packed = deflateRawSync(holds);
-    assert.equal((packed[0] ?? 0) & 7, 5, "one block, with codes of its own");
-    packed[0] = (packed[0] ?? 0) | 2;
-    assert.throws(() => inflated(packed, holds.length), /broken/);
-    // One code for one byte, 256 for the end, and a code between them that means nothing.
-    const none = Uint8Array.from([
-      0x05, 0xc0, 0x81, 0x08, 0, 0, 0, 0, 0x20, 0xff
-    ]);
-    assert.throws(() => inflated(none, 4), /broken/);
-  });
-
-  it("is refused at once when it would go on for gigabytes", () => {
-    const more = deflateRawSync(Buffer.alloc(50 * MB), {
-      finishFlush: constants.Z_SYNC_FLUSH
-    });
-    const packed = Buffer.concat(Array.from({ length: 60 }, () => more));
-    const from = performance.now();
-    assert.throws(() => inflated(packed, 10), /broken/);
-    assert.ok(performance.now() - from < 200);
-  });
-
-  it("is refused when a repeat has nothing before it, or a kept block isn't as long as it says", () => {
-    for (const bytes of [
-      // Fixed codes: a repeat with nothing before it.
-      [0x03, 0x02, 0x00],
-      // A kept block whose length isn't the same both times.
-      [0x01, 0x01, 0x00, 0x00, 0x00, 0x41]
-    ]) {
-      assert.throws(() => inflated(Uint8Array.from(bytes), 1), /broken/);
     }
   });
 });

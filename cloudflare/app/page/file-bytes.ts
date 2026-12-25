@@ -1,14 +1,14 @@
 /**
  * The bytes of a file a person gives an import screen, as SheetJS is to see them. An .xlsx is a zip, and
- * SheetJS unpacks all of it, on the page's own thread, before today's limits on sheets, rows and cells
- * can look: a file of 10 MB may unpack to 10 GB, and the page would hang. A check beside it could always
- * read the zip a little otherwise than SheetJS does. So SheetJS never gets the zip: each part listed in
- * it is unpacked here, no further than the limit, and SheetJS gets a plain zip made of what came out.
- * What no part holds isn't handed on; a part that isn't what the zip says of it is a broken file.
- *
- * The app's build puts this where today's `readImportFile` reads a workbook (build.ts).
+ * SheetJS unpacks all of it before today's limits on sheets, rows and cells can look: a file of 10 MB may
+ * unpack to 10 GB. A check beside it could always read the zip a little otherwise than SheetJS does. So
+ * SheetJS never gets the zip: each part listed in it is unpacked here, no further than the limit, and
+ * SheetJS gets a plain zip made of what came out. What no part holds isn't handed on; a part that isn't
+ * what the zip says of it is a broken file. This runs in the worker that reads files (file-worker.ts).
  */
-import { inflated } from "./inflate.ts";
+
+import { broken, FileNumbers, type Bytes } from "./file-numbers.ts";
+import { isOldOffice, workbookInOld } from "./old-excel.ts";
 
 /** A sheet at today's limit of 1,000,000 cells is about 50 MB of it. */
 export const MOST_UNPACKED = 100 * 1024 * 1024;
@@ -18,6 +18,16 @@ export const MOST_UNPACKED = 100 * 1024 * 1024;
  * under 3,000.
  */
 export const MOST_PARTS = 5000;
+
+/**
+ * SheetJS makes something of every tag, and a tab whose worker runs out of memory is gone. This many of
+ * the costliest take about 1 GB; the largest honest file, a million cells, has 2,100,000.
+ */
+const MOST_TAGS = 5_000_000;
+/** Excel's own binary kind has records for tags, a cell's no shorter than this. */
+const RECORD_LENGTH = 10;
+const TAG = "<".charCodeAt(0);
+const ENDING = "/".charCodeAt(0);
 
 const PART = 0x04034b50;
 const LISTED = 0x02014b50;
@@ -33,55 +43,31 @@ const LISTED_LENGTH = 46;
 const END_LENGTH = 22;
 
 /** As the import screens' own refusals are made (c/importEngine `refusal`). */
-const refusal = (why: string): Error =>
+export const refusal = (why: string): Error =>
   Object.assign(new Error(why), { ownWords: true, importRefused: true });
 const tooMuch = (): Error =>
   refusal(
     `That file is too large to import (over ${String(MOST_UNPACKED / (1024 * 1024))} MB once it is opened). Nothing was imported.`
   );
+export const takesTooMuch = (): Error =>
+  refusal(
+    "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again."
+  );
 const notExcel = (): Error =>
   refusal("Shoresh reads Excel files. Save it as Excel (.xlsx) and try again.");
-/** The screens say of any other error that the file could not be read. */
-const broken = (why: string): Error =>
-  new Error(`Not a whole workbook: ${why}`);
-
 interface Part {
-  readonly name: Uint8Array;
-  readonly holds: Uint8Array;
+  readonly name: Bytes;
+  readonly holds: Bytes;
 }
-
-/** The file's numbers; one past its end is a broken file. */
-class Zip {
-  readonly #bytes: Uint8Array;
-  readonly #view: DataView;
-
-  constructor(bytes: Uint8Array) {
-    this.#bytes = bytes;
-    this.#view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  }
-  #within(at: number, length: number): number {
-    if (at + length > this.#bytes.length) {
-      throw broken("it ends too soon");
-    }
-    return at;
-  }
-  short(at: number): number {
-    return this.#view.getUint16(this.#within(at, 2), true);
-  }
-  long(at: number): number {
-    return this.#view.getUint32(this.#within(at, 4), true);
-  }
-  longer(at: number): number {
-    return this.long(at) + this.long(at + 4) * 2 ** 32;
-  }
-  slice(at: number, length: number): Uint8Array {
-    return this.#bytes.subarray(this.#within(at, length), at + length);
-  }
+/** Where a part is in the file, from its header to its last byte. */
+interface Place {
+  readonly from: number;
+  readonly to: number;
 }
 
 /** A listed part's sizes, which a writer may keep in a field for large files whatever they are. */
 function sizesOf(
-  zip: Zip,
+  zip: FileNumbers,
   listed: number
 ): { readonly packed: number; readonly unpacked: number } {
   let packed = zip.long(listed + 20);
@@ -102,8 +88,56 @@ function sizesOf(
   return { packed, unpacked };
 }
 
+/** What was packed, which must be exactly as long as the zip says: no more than that is unpacked. */
+async function unpackedFrom(packed: Bytes, length: number): Promise<Bytes> {
+  const holds = new Uint8Array(length);
+  const reader = new Blob([packed])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate-raw"))
+    .getReader();
+  let at = 0;
+  try {
+    for (
+      let next = await reader.read();
+      !next.done;
+      next = await reader.read()
+    ) {
+      holds.set(next.value, at);
+      at += next.value.length;
+    }
+  } catch {
+    // Not what packing makes, or longer than it says.
+    reader.cancel().catch(() => undefined);
+    throw broken("a part can't be unpacked");
+  }
+  if (at !== length) {
+    throw broken("a part isn't as long as it says");
+  }
+  return holds;
+}
+
+const CHECKSUMS = Uint32Array.from({ length: 256 }, (_, byte) => {
+  let sum = byte;
+  for (let bit = 0; bit < 8; bit += 1) {
+    sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0);
+  }
+  return sum;
+});
+/** A zip's checksum of a part, unpacked. */
+function checksumOf(bytes: Bytes): number {
+  let sum = 0xffffffff;
+  for (const byte of bytes) {
+    sum = (sum >>> 8) ^ (CHECKSUMS[(sum ^ byte) & 0xff] ?? 0);
+  }
+  return (sum ^ 0xffffffff) >>> 0;
+}
+
 /** One of the parts listed, unpacked, when there is room for it. */
-function partListed(zip: Zip, listed: number, most: number): Part {
+async function partListed(
+  zip: FileNumbers,
+  listed: number,
+  most: number
+): Promise<Part & Place> {
   if (zip.long(listed) !== LISTED) {
     throw broken("its list stops too soon");
   }
@@ -115,26 +149,30 @@ function partListed(zip: Zip, listed: number, most: number): Part {
     throw broken("it is locked");
   }
   const { packed, unpacked } = sizesOf(zip, listed);
-  if (unpacked > most) {
+  const nameLength = zip.short(at + 26);
+  if (nameLength + unpacked > most) {
     throw tooMuch();
   }
-  const nameLength = zip.short(at + 26);
-  const own = zip.slice(
-    at + PART_LENGTH + nameLength + zip.short(at + 28),
-    packed
-  );
+  const from = at + PART_LENGTH + nameLength + zip.short(at + 28);
+  const own = zip.slice(from, packed);
   const method = zip.short(at + 8);
   if (method !== DEFLATED && (method !== STORED || packed !== unpacked)) {
     throw broken("a part isn't kept as it says");
   }
+  const holds = method === DEFLATED ? await unpackedFrom(own, unpacked) : own;
+  if (checksumOf(holds) !== zip.long(listed + 16)) {
+    throw broken("a part isn't what was packed");
+  }
   return {
     name: zip.slice(at + PART_LENGTH, nameLength),
-    holds: method === DEFLATED ? inflated(own, unpacked) : own
+    holds,
+    from: at,
+    to: from + packed
   };
 }
 
 /** Everything the zip lists, found as SheetJS finds it. */
-function partsOf(zip: Zip, length: number): Part[] {
+async function partsOf(zip: FileNumbers, length: number): Promise<Part[]> {
   let end = length - END_LENGTH;
   while (end >= 0 && zip.long(end) !== END) {
     end -= 1;
@@ -151,12 +189,15 @@ function partsOf(zip: Zip, length: number): Part[] {
       `That file has too many parts (over ${MOST_PARTS.toLocaleString("en-US")}) to import safely. Nothing was imported.`
     );
   }
-  const parts: Part[] = [];
+  const parts: (Part & Place)[] = [];
   let left = MOST_UNPACKED;
   let listed = zip.long(end + 16);
   for (let i = 0; i < count; i += 1) {
-    const part = partListed(zip, listed, left);
-    left -= part.holds.length;
+    const part = await partListed(zip, listed, left);
+    if (parts.some(({ from, to }) => part.from < to && from < part.to)) {
+      throw broken("two parts share their bytes");
+    }
+    left -= part.name.length + part.holds.length;
     parts.push(part);
     listed +=
       LISTED_LENGTH +
@@ -170,24 +211,90 @@ function partsOf(zip: Zip, length: number): Part[] {
 const text = (bytes: Uint8Array): string =>
   new TextDecoder("latin1").decode(bytes);
 
-/** SheetJS opens other files too, some with a file in them it would open again. */
-const ANOTHER_KIND =
-  /(^|[/\\])(index\.zip|meta-inf[/\\]manifest\.xml|objectdata\.xml)$|\.iwa$|[\0-\x1f]/i;
+/** As SheetJS looks a part up: whatever its capitals and slashes, and with one before it or none. */
+const nameOf = ({ name }: Part): string =>
+  text(name).replaceAll("\\", "/").replace(/^\//, "").toLowerCase();
 
 /** A workbook lists the kinds of its parts, a workbook's among them. */
-function isExcel(parts: readonly Part[]): boolean {
-  return (
-    !parts.some(({ name }) => ANOTHER_KIND.test(text(name))) &&
-    parts.some(
-      ({ name, holds }) =>
-        /^\/?\[content_types\]\.xml$/i.test(text(name)) &&
-        /spreadsheetml|ms-excel/i.test(text(holds))
-    )
+const isExcel = (parts: readonly Part[]): boolean =>
+  parts.some(
+    (part) =>
+      nameOf(part) === "[content_types].xml" &&
+      /spreadsheetml|ms-excel/i.test(text(part.holds))
   );
+
+/** SheetJS takes a zip with one of these in it for another kind of file; nothing is read of one here. */
+const ANOTHER_KINDS = [
+  "meta-inf/manifest.xml",
+  "objectdata.xml",
+  "index/document.iwa"
+];
+
+const saidIn = (xml: string, inside: RegExp, name: RegExp): string[] =>
+  (xml.match(inside) ?? []).flatMap((one) => name.exec(one)?.[2] ?? []);
+const isTwice = (all: readonly string[]): boolean =>
+  new Set(all).size < all.length;
+
+/** Whether two sheets are one part of the file: a small file could so have 256 enormous sheets. */
+function sharesASheet(parts: readonly Part[]): boolean {
+  return parts.some((part) => {
+    const name = nameOf(part);
+    if (/^xl\/_rels\/[^/]*\.rels$/.test(name)) {
+      const sheets = saidIn(
+        text(part.holds),
+        /<[^<>]*sheet["'][^<>]*>/gi,
+        /\sTarget\s*=\s*(["'])(.*?)\1/i
+      );
+      return isTwice(
+        sheets.map((to) =>
+          new URL(to, "https://file/xl/").pathname.toLowerCase()
+        )
+      );
+    }
+    return (
+      /^xl\/[^/]*\.xml$/.test(name) &&
+      isTwice(
+        saidIn(
+          text(part.holds),
+          /<(?:\w+:)?sheet\s[^<>]*>/gi,
+          /:id\s*=\s*(["'])(.*?)\1/i
+        )
+      )
+    );
+  });
+}
+
+/** The tags that begin something in a part. */
+function tagsIn({ name, holds }: Part): number {
+  if (text(name).toLowerCase().endsWith(".bin")) {
+    return holds.length / RECORD_LENGTH;
+  }
+  let tags = 0;
+  for (let at = holds.indexOf(TAG); at >= 0; at = holds.indexOf(TAG, at + 1)) {
+    tags += holds[at + 1] === ENDING ? 0 : 1;
+  }
+  return tags;
+}
+
+/** The parts of a workbook that SheetJS is to have. */
+function workbookOf(parts: readonly Part[]): readonly Part[] {
+  if (!isExcel(parts)) {
+    throw notExcel();
+  }
+  if (isTwice(parts.map(nameOf))) {
+    throw broken("two parts have one name");
+  }
+  if (sharesASheet(parts)) {
+    throw broken("two sheets are one part");
+  }
+  if (parts.reduce((sum, part) => sum + tagsIn(part), 0) > MOST_TAGS) {
+    throw takesTooMuch();
+  }
+  return parts.filter((part) => !ANOTHER_KINDS.includes(nameOf(part)));
 }
 
 /** A plain zip of these parts, none of them packed. */
-function zipped(parts: readonly Part[]): Uint8Array {
+function zipped(parts: readonly Part[]): Bytes {
   const listLength = parts.reduce(
     (sum, { name }) => sum + LISTED_LENGTH + name.length,
     0
@@ -237,24 +344,22 @@ const isZip = ([p, k, one, other]: Uint8Array): boolean =>
   other < 9;
 /** A PDF or a picture, by how one begins. */
 const NOT_A_TABLE = /^(%PDF|\x89PNG|\xff\xd8\xff|GIF8)/;
-/** An old Office file; an Excel one has a "Workbook" or "Book" in it, or is locked with a password. */
-const OLD_OFFICE = "\xd0\xcf\x11\xe0";
-const OLD_EXCEL = /b\0o\0o\0k\0|E\0n\0c\0r\0y\0p\0t\0/i;
 
-export async function bytesOf(file: Blob): Promise<Uint8Array> {
+export async function bytesOf(file: Blob): Promise<Bytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isZip(bytes)) {
-    const parts = partsOf(new Zip(bytes), bytes.length);
-    if (!isExcel(parts)) {
+    return zipped(
+      workbookOf(await partsOf(new FileNumbers(bytes), bytes.length))
+    );
+  }
+  if (isOldOffice(bytes)) {
+    const workbook = workbookInOld(bytes);
+    if (!workbook) {
       throw notExcel();
     }
-    return zipped(parts);
+    return workbook;
   }
-  const start = String.fromCharCode(...bytes.subarray(0, 8));
-  if (
-    NOT_A_TABLE.test(start) ||
-    (start.startsWith(OLD_OFFICE) && !OLD_EXCEL.test(text(bytes)))
-  ) {
+  if (NOT_A_TABLE.test(String.fromCharCode(...bytes.subarray(0, 8)))) {
     throw notExcel();
   }
   return bytes;
