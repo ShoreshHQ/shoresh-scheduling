@@ -47,7 +47,7 @@ function together(one: Row, other: Row): Row {
   const out: Record<string, unknown> = { ...one };
   for (const [name, value] of Object.entries(other)) {
     const before = out[name];
-    if (before === undefined) {
+    if (!Object.hasOwn(out, name)) {
       out[name] = value;
     } else if (isRow(before) && isRow(value)) {
       out[name] = together(before, value);
@@ -58,13 +58,18 @@ function together(one: Row, other: Row): Row {
   return out;
 }
 
-export function doorOver(camp: CampInTab): Door {
+export function doorOver(
+  camp: CampInTab,
+  made: readonly ((here: Here) => Family)[] = Object.values(FAMILIES)
+): Door {
   const here = hereIn(camp, async (which, week) => {
     const parts = await Promise.all(
       families.map(async ({ parts }) => (await parts?.[which]?.(week)) ?? {})
     );
     return parts.reduce(together, {});
   });
-  const families = Object.values(FAMILIES).map((family) => family(here));
-  return Object.assign({}, ...families.map(({ answers }) => answers)) as Door;
+  const families = made.map((family) => family(here));
+  return families
+    .map(({ answers }) => answers as Row)
+    .reduce(together, {}) as Door;
 }

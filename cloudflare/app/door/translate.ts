@@ -7,7 +7,8 @@ import { CHILDREN, FIELD, PARENT } from "c/schema";
 import type { Change, Day, Notes } from "../../../screens/records/records.ts";
 import { notes as notesShape } from "../../../screens/records/records.ts";
 import { orNull, readAs } from "../../../screens/records/shape.ts";
-import type { Row, Schedule, Week } from "./here.ts";
+import type { Row, Week } from "./here.ts";
+import type { Schedule } from "./schedules.ts";
 import type { Camp } from "./set-times.ts";
 
 type Name = readonly [kind: string, name: string];

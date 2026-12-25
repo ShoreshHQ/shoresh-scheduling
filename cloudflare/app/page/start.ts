@@ -18,7 +18,11 @@ const { camp: key = "" } = document.documentElement.dataset;
 // A reload stays on its screen; another camp opened in the same tab starts on Roots.
 if (sessionStorage.getItem("app-camp") !== key) {
   rememberPlace(null);
-  sessionStorage.setItem("app-camp", key);
+  try {
+    sessionStorage.setItem("app-camp", key);
+  } catch {
+    // A tab that keeps nothing starts each reload on Roots.
+  }
 }
 const camp = campInThisTab(`../camps/${key}.json`, sessionStorage);
 answerWith(doorOver(camp));

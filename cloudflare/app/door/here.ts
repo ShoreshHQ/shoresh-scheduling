@@ -1,21 +1,8 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
-import {
-  day,
-  notes,
-  type OpenedWeek
-} from "../../../screens/records/records.ts";
-import {
-  id,
-  list,
-  oneOf,
-  orNull,
-  record,
-  text,
-  whole,
-  type Of
-} from "../../../screens/records/shape.ts";
+import type { OpenedWeek } from "../../../screens/records/records.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
+import { schedule, SCHEDULES, type Schedule } from "./schedules.ts";
 import type { Camp } from "./set-times.ts";
 
 export type Row = Readonly<Record<string, unknown>>;
@@ -26,23 +13,6 @@ export type Week = Camp & OpenedWeek;
  * (`Family`), and door.ts puts them together: none knows another's.
  */
 export type Whole = "seasonSetup" | "weekInputs" | "roots";
-
-/** A schedule of a week. A family keeps one it makes as a row of the kind `SCHEDULES`. */
-export const schedule = record({
-  id,
-  program: id,
-  week: id,
-  status: oneOf("Draft", "Version", "Published"),
-  origin: oneOf("Generated", "Manual", "Imported"),
-  name: orNull(text(255)),
-  /** Goes up by one at every save of it: what its screen says back as the week's `seen`. */
-  revision: whole(1, 1_000_000_000),
-  option: orNull(whole(1, 9999)),
-  notes: orNull(notes),
-  days: list(day, 31)
-});
-export type Schedule = Of<typeof schedule>;
-export const SCHEDULES = "schedules";
 
 /** The one week the trial's records build, once it is built. */
 export const DRAFT = "generated-draft";

@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { record, text } from "../../screens/records/shape.ts";
 import { appCamp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import type { Family } from "../app/door/door.ts";
 import {
   answerWith,
   ask,
@@ -52,6 +54,22 @@ const refused = (says: RegExp) => (error: unknown) => {
   assert.equal(body.exceptionType, "System.AuraHandledException");
   return true;
 };
+
+/** A version as its family keeps it: every fact a schedule has, and no other. */
+const VERSION = {
+  id: "v1",
+  program: "p2",
+  week: "w2",
+  status: "Version",
+  origin: "Generated",
+  name: "First try",
+  revision: 1,
+  option: 1,
+  notes: null,
+  days: []
+} as const;
+/** What else a family knows of one, as a row of its own. */
+const facts = record({ id: text(18) });
 
 describe("today's screens' door, over the camp in this tab", () => {
   it("keeps a renamed group across a reload", async () => {
@@ -144,7 +162,8 @@ describe("today's screens' door, over the camp in this tab", () => {
     );
   });
 
-  it("keeps any row of setup, all or none, and tells a row the camp can't hold", async () => {
+  it("keeps any row of setup, all or none, and refuses a row the camp can't hold", async (t) => {
+    t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
     const { activities, groups, offTimes } = await camp.setup();
@@ -152,12 +171,15 @@ describe("today's screens' door, over the camp in this tab", () => {
     const [group] = groups;
     const [off] = offTimes;
     assert.ok(first && group && off);
-    assert.throws(() => {
-      camp.keep([
-        { kind: "groups", id: group.id, row: null },
-        { kind: "activities", id: first.id, row: { ...first, length: "two" } }
-      ]);
-    }, /can hold: activities/);
+    assert.throws(
+      () => {
+        camp.keep([
+          { kind: "groups", id: group.id, row: null },
+          { kind: "activities", id: first.id, row: { ...first, length: "two" } }
+        ]);
+      },
+      refused(/nothing was changed/)
+    );
     assert.deepEqual((await camp.setup()).groups, groups);
 
     camp.keep([
@@ -172,6 +194,125 @@ describe("today's screens' door, over the camp in this tab", () => {
     assert.deepEqual(
       now.groups.slice(0, 2).map(({ name }) => name),
       [group.name, "Owls"]
+    );
+  });
+
+  it("refuses a schedule with anything wrong or more in it as it is kept, so the camp still opens", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const storage = tab();
+    const camp = open(storage);
+    for (const wrong of [
+      { savedAt: "2026-07-01" },
+      { published: null },
+      { week: undefined },
+      { program: null },
+      { id: "another" }
+    ]) {
+      assert.throws(
+        () => {
+          camp.keep([
+            { kind: "versionFacts", id: "v1", row: { id: "v1" } },
+            { kind: "schedules", id: "v1", row: { ...VERSION, ...wrong } }
+          ]);
+        },
+        refused(/nothing was changed/),
+        JSON.stringify(wrong)
+      );
+    }
+    assert.deepEqual(await hereIn(open(storage)).schedules(), []);
+    assert.deepEqual(camp.kept("versionFacts", facts), []);
+    // What else is known of it is a row of the family's own, kept with it.
+    camp.keep([
+      { kind: "schedules", id: "v1", row: VERSION },
+      { kind: "versionFacts", id: "v1", row: { id: "v1" } }
+    ]);
+    const again = open(storage);
+    assert.deepEqual(await hereIn(again).schedules(), [VERSION]);
+    assert.deepEqual(again.kept("versionFacts", facts), [{ id: "v1" }]);
+  });
+
+  it("doesn't read a family's row once it is deleted, before a reload or after", () => {
+    const storage = tab();
+    const camp = open(storage);
+    camp.keep([
+      { kind: "versionFacts", id: "v1", row: { id: "v1" } },
+      { kind: "versionFacts", id: "v2", row: { id: "v2" } }
+    ]);
+    camp.keep([{ kind: "versionFacts", id: "v1", row: null }]);
+    for (const one of [camp, open(storage)]) {
+      assert.deepEqual(one.kept("versionFacts", facts), [{ id: "v2" }]);
+    }
+  });
+
+  it("uses nothing it kept once any of it is damaged, and still opens", async (t) => {
+    const { mock } = t.mock.method(console, "error", () => undefined);
+    const group = { kind: "groups", id: "g00", row: null };
+    for (const damaged of [
+      "[{",
+      "{}",
+      "[null]",
+      JSON.stringify([
+        group,
+        { kind: "schedules", id: "v1", row: { id: "v1" } }
+      ]),
+      JSON.stringify([
+        group,
+        { kind: "groups", id: "g01", row: { id: "g01" } }
+      ]),
+      JSON.stringify([group, { kind: "versionFacts", id: "v1" }]),
+      JSON.stringify([group, { kind: "versionFacts", row: { id: "v1" } }])
+    ]) {
+      const before = mock.callCount();
+      const camp = open(tab(undefined, { "app-rows": damaged }));
+      assert.equal((await camp.setup()).groups[0]?.id, "g00", damaged);
+      assert.deepEqual(await hereIn(camp).schedules(), []);
+      assert.equal(mock.callCount(), before + 1, damaged);
+    }
+  });
+
+  it("says a full tab didn't keep it, and shows what it did keep", async () => {
+    let full = false;
+    const storage = tab(() => full);
+    const camp = open(storage);
+    await rename("Acorn Owls", "Acorns");
+    full = true;
+    await assert.rejects(
+      rename("Oak Owls", "Acorn Owls"),
+      refused(/^This browser didn't keep it\./)
+    );
+    assert.throws(
+      () => {
+        camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
+      },
+      refused(/^This browser didn't keep it\./)
+    );
+    assert.deepEqual(await hereIn(camp).schedules(), []);
+    assert.match(await setupText(), /"Acorn Owls"/);
+  });
+
+  it("stops when two families give the same fact or answer the same call", async () => {
+    const camp = campInThisTab(MEDIUM, tab());
+    const giving = (published: unknown) => (): Family => ({
+      answers: {},
+      parts: { weekInputs: () => ({ generated: { published } }) }
+    });
+    const inputs = (...made: (() => Family)[]): Promise<unknown> => {
+      answerWith(doorOver(camp, [FAMILIES.weeks, ...made]));
+      return ask("GeneratedScheduleController.getInputs", {
+        programId: "p2",
+        weekId: "w2"
+      });
+    };
+    await inputs(giving(null));
+    for (const first of [null, undefined, "v1"]) {
+      await assert.rejects(
+        inputs(giving(first), giving("v2")),
+        /Two families both give published/
+      );
+    }
+    assert.throws(
+      () => doorOver(camp, [FAMILIES.versions, FAMILIES.versions]),
+      /Two families both give SchedulesController\.getVersions/
     );
   });
 
@@ -410,6 +551,84 @@ describe("today's screens' door, over the camp in this tab", () => {
         { kind: "offTimes", id: "ot5", row: null }
       ]);
       assert.equal(await changes(), null);
+    });
+
+    it("is kept whole or not at all by a full tab, which says so and shows the week it has", async () => {
+      for (const which of ["app-week", "app-rows"]) {
+        let full = false;
+        const storage = tab((key) => full && key.startsWith(which));
+        const camp = open(storage);
+        const { revision } = await inputs();
+        full = true;
+        await assert.rejects(
+          save(camp, revision),
+          refused(/^This browser didn't keep it\./)
+        );
+        assert.equal((await inputs()).option, null, which);
+        assert.deepEqual(await hereIn(camp).schedules(), []);
+        full = false;
+        await save(camp, revision);
+        const built = await inputs();
+        assert.equal(built.option, 1);
+
+        // A week over one it has: setup's changes are still told from the build that was kept.
+        const { activities } = await camp.setup();
+        const [swim] = activities;
+        assert.ok(swim);
+        camp.keep([
+          { kind: "activities", id: swim.id, row: { ...swim, length: 2 } }
+        ]);
+        const { revision: now } = await inputs();
+        full = true;
+        await assert.rejects(
+          save(camp, now, { option: 2 }),
+          refused(/keep it/)
+        );
+        full = false;
+        for (const one of [camp, open(storage)]) {
+          answerWith(doorOver(one));
+          assert.equal((await inputs()).option, 1);
+          const { problem } = (await ask(
+            "SetupMatchController.getSetupChanges",
+            { scheduleId: "generated-draft" }
+          )) as { problem: string | null };
+          assert.match(problem ?? "", /made: Swim\.$/, which);
+        }
+      }
+    });
+
+    it("answers a build with what the versions family says is published", async () => {
+      const camp = campInThisTab(MEDIUM, tab());
+      const published = { id: "v1", changedSince: true };
+      answerWith(
+        doorOver(camp, [
+          FAMILIES.weeks,
+          () => ({
+            answers: {},
+            parts: {
+              weekInputs: ({ schedule }) => ({
+                published: schedule.option === null ? null : published
+              })
+            }
+          })
+        ])
+      );
+      const saved = await save(camp, (await inputs()).revision);
+      assert.deepEqual((saved as { published: unknown }).published, published);
+    });
+
+    it("is never opened for a schedule of another program or week", async () => {
+      const camp = open(tab());
+      for (const other of [{ week: "w3" }, { program: "p9" }]) {
+        camp.keep([
+          { kind: "schedules", id: "v1", row: { ...VERSION, ...other } }
+        ]);
+        await assert.rejects(
+          hereIn(camp).ofSchedule("v1"),
+          refused(/nothing was changed/),
+          JSON.stringify(other)
+        );
+      }
     });
 
     it("is found by its schedule's id, whichever family made it", async () => {

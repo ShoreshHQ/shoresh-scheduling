@@ -12,7 +12,9 @@ import {
   type CampRecords
 } from "../../../screens/records/records.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
+import { refusalFromServer, type FromServer } from "./errors.ts";
 import { inOrder } from "./order.ts";
+import { schedule, SCHEDULES } from "./schedules.ts";
 import { campKinds, setTimes, type Camp } from "./set-times.ts";
 
 export interface KeptRow {
@@ -32,8 +34,9 @@ export interface CampInTab {
   readonly setup: () => Promise<Camp>;
   readonly records: CampRecords;
   /**
-   * Keeps these rows, all or none, added, changed or deleted. It throws, and nothing has changed,
-   * when the tab can't keep them or a row of setup isn't one the camp can hold.
+   * Keeps these rows, all or none, added, changed or deleted. When the tab can't keep them, or a row
+   * of setup or a schedule isn't one the camp can hold, it refuses as Apex would and nothing has
+   * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
@@ -50,26 +53,49 @@ const ROWS = "app-rows";
 const isSetup = (kind: string): kind is keyof typeof campKinds =>
   Object.hasOwn(campKinds, kind);
 
-/** A row of setup is one the camp can hold; a family's own is for that family to read. */
-const canBeKept = ({ kind, id, row }: KeptRow): boolean => {
-  if (row === null || !isSetup(kind)) {
-    return true;
-  }
-  const read = readAs<{ readonly id: string }>(campKinds[kind], row);
-  return "answer" in read && read.answer.id === id;
+/** Every kind more than one family reads. Any other is for its own family to read. */
+const SHARED: Readonly<Record<string, Shape<{ readonly id: string }>>> = {
+  ...campKinds,
+  [SCHEDULES]: schedule
 };
 
+/** What is wrong with a row of a shared kind, or null: checked as it is kept, never first as it is read. */
+function whatIsWrong({ kind, id, row }: KeptRow): string | null {
+  const shape = Object.hasOwn(SHARED, kind) ? SHARED[kind] : undefined;
+  if (row === null || shape === undefined) {
+    return null;
+  }
+  const read = readAs(shape, row);
+  if ("failure" in read) {
+    return JSON.stringify(read.failure);
+  }
+  return read.answer.id === id ? null : `its id is ${read.answer.id}`;
+}
+
+/** The tab is full, or keeps nothing: known, so never "can't tell whether". */
+const notKept = (): FromServer =>
+  refusalFromServer(
+    "This browser didn't keep it. A private window may keep nothing."
+  );
+
 const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
+
+const isKeptRow = (one: Readonly<Record<keyof KeptRow, unknown>>): boolean =>
+  typeof one.kind === "string" &&
+  typeof one.id === "string" &&
+  typeof one.row === "object";
 
 function rowsKept(tab: Storage, where: string): Map<string, KeptRow> {
   try {
     const rows = JSON.parse(tab.getItem(where) ?? "[]") as KeptRow[];
-    if (rows.every(canBeKept)) {
+    if (rows.every((one) => isKeptRow(one) && whatIsWrong(one) === null)) {
       return new Map(rows.map((one) => [keyOf(one), one]));
     }
   } catch {
-    // Nothing kept, or nothing of ours: the camp is as its file has it.
+    // Not ours to read.
   }
+  // One wrong row would stop every screen: none is taken, and the camp is as its file has it.
+  console.error("What this tab kept can't be read, so it isn't used.");
   return new Map();
 }
 
@@ -146,25 +172,56 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
     // Every row was read as its own kind's before it was kept.
     return inOrder(camp as unknown as Camp);
   };
-  return {
-    setup,
-    records: recordsInThisBrowser(setup, {
+  let wasFull = false;
+  /** They go on without a tab that keeps nothing, so whether it kept is noted here. */
+  const weekAsKept = (): CampRecords =>
+    recordsInThisBrowser(setup, {
       read: () => tab.getItem(weekKept),
       write: (text) => {
-        tab.setItem(weekKept, text);
+        try {
+          tab.setItem(weekKept, text);
+        } catch (error) {
+          wasFull = true;
+          throw error;
+        }
       }
-    }),
+    });
+  let week = weekAsKept();
+  return {
+    setup,
+    records: {
+      read: (what) => week.read(what),
+      async save(change) {
+        const answer = await week.save(change);
+        if (wasFull) {
+          // As the tab still has it: a week it didn't keep is never shown as saved.
+          wasFull = false;
+          week = weekAsKept();
+          throw notKept();
+        }
+        return answer;
+      }
+    },
     keep(changed) {
-      const wrong = changed.find((one) => !canBeKept(one));
-      if (wrong !== undefined) {
-        throw new Error(`Not a row the camp can hold: ${keyOf(wrong)}`);
+      for (const one of changed) {
+        const wrong = whatIsWrong(one);
+        if (wrong !== null) {
+          console.error(`Not kept: ${keyOf(one)}: ${wrong}`);
+          throw refusalFromServer(
+            "That didn't work, and nothing was changed.",
+            `${keyOf(one)}: ${wrong}`
+          );
+        }
       }
       const next = new Map(rows);
       for (const one of changed) {
         next.set(keyOf(one), one);
       }
-      // Kept first: a tab that can't keep it refuses, and nothing has changed.
-      tab.setItem(rowsAt, JSON.stringify([...next.values()]));
+      try {
+        tab.setItem(rowsAt, JSON.stringify([...next.values()]));
+      } catch {
+        throw notKept();
+      }
       rows = next;
     },
     kept: (kind, shape) =>

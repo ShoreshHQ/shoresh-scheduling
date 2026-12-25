@@ -65,12 +65,25 @@ const started = record({
   setup: list(list(anyText, 2), 100_000)
 });
 
-/** Remembers setup as a schedule was started or built from it. */
-export async function startedNow(camp: CampInTab, id: string): Promise<void> {
-  camp.keep([
-    { kind: STARTED, id, row: { id, setup: [...(await setupNow(camp))] } }
-  ]);
-}
+/**
+ * Setup as a schedule is started or built from it: a row to keep in the same `keep` as the schedule,
+ * so neither is ever kept without the other.
+ */
+export const startedFrom = async (
+  camp: CampInTab,
+  id: string
+): Promise<KeptRow> => ({
+  kind: STARTED,
+  id,
+  row: { id, setup: [...(await setupNow(camp))] }
+});
+
+/** That row as it is kept now. */
+export const startedBefore = (camp: CampInTab, id: string): KeptRow => ({
+  kind: STARTED,
+  id,
+  row: camp.kept(STARTED, started).find((one) => one.id === id) ?? null
+});
 
 /** What changed since that schedule was started or built, names aside. */
 export async function changedSinceStart(

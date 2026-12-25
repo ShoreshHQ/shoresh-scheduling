@@ -59,13 +59,7 @@ export const setup = ({ camp, setup, opened, whole }: Here): Family => ({
           theirs: { Id: id, Name: group.name }
         };
       }
-      try {
-        camp.keep([{ kind: "groups", id, row: { ...group, name } }]);
-      } catch {
-        throw refusalFromServer(
-          "This browser didn't keep it. A private window may keep nothing."
-        );
-      }
+      camp.keep([{ kind: "groups", id, row: { ...group, name } }]);
       return { id, changed: [] };
     }
   }

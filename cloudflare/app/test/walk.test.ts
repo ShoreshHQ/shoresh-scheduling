@@ -99,16 +99,19 @@ async function finger(page: Page) {
   const session = await page.context().newCDPSession(page);
   const send = async (
     type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
-    at?: { x: number; y: number }
+    ...at: { x: number; y: number }[]
   ): Promise<void> => {
     await session.send("Input.dispatchTouchEvent", {
       type,
-      touchPoints: at === undefined ? [] : [at]
+      touchPoints: at.map((one, id) => ({ ...one, id }))
     });
   };
   return {
     down: (at: { x: number; y: number }) => send("touchStart", at),
     move: (at: { x: number; y: number }) => send("touchMove", at),
+    /** The first finger still there, and another put down. */
+    second: (first: { x: number; y: number }, at: { x: number; y: number }) =>
+      send("touchStart", first, at),
     up: () => send("touchEnd"),
     cancel: () => send("touchCancel"),
     /** The long press's own menu, as a browser would open it now. */
@@ -415,6 +418,15 @@ describe("the app, walked", () => {
       await touch.pressLong({ x: 5, y: 5 });
       assert.deepEqual(await heard(), ["contextmenu"]);
 
+      // A second finger ends the drag, over a cell that would take it: nothing is dropped.
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.move(to);
+      await touch.second(to, { x: to.x, y: to.y + 60 });
+      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      await touch.up();
+      assert.deepEqual(await heard(), []);
+
       // The handle that stretches a cell has the finger to itself.
       const handle = await page.evaluate(() => {
         const all = (root: ParentNode): Element[] =>
@@ -449,6 +461,70 @@ describe("the app, walked", () => {
       await touch.up();
       assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
     }));
+
+  it("shows a hand edit that is refused as refused, and the week as it was", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        const cells = await built(page);
+        const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
+        const from = await middle(movable.nth(0));
+        const to = await middle(movable.nth(1));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 9, from.y + 9, { steps: 3 });
+        await page.mouse.move(to.x, to.y, { steps: 12 });
+        await page.mouse.up();
+        const refusal = page.locator(".scheduler-refusal:visible").first();
+        await refusal.waitFor();
+        await picture(page, "18-refused-hand-edit");
+        const says = await refusal.innerText();
+        assert.match(says, /That isn't here yet\./);
+        assert.doesNotMatch(says, /can't tell/);
+        assert.deepEqual(await cellsOf(page), cells);
+        await page.reload();
+        await page.locator(BUILT_CELL).first().waitFor();
+        await page.waitForTimeout(1200);
+        assert.deepEqual(await cellsOf(page), cells);
+      },
+      { allowed: notYet(SAVE_SLOTS) }
+    ));
+
+  it("says a full tab didn't keep a built week, and shows none", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        const refusal = page.locator(".scheduler-refusal:visible").first();
+        await refusal.waitFor();
+        await picture(page, "19-full-tab");
+        const says = await refusal.innerText();
+        assert.match(says, /This browser didn't keep it\./);
+        assert.doesNotMatch(says, /can't tell/);
+        assert.deepEqual(
+          (await cellsOf(page)).filter((text) => text !== ""),
+          []
+        );
+        assert.equal(await saved(page).count(), 0);
+      },
+      {
+        start: (page) =>
+          page.addInitScript(() => {
+            Storage.prototype.setItem = function (key: string, text: string) {
+              if (key.startsWith("app-week")) {
+                throw new DOMException("Full", "QuotaExceededError");
+              }
+              // As the browser's own does it.
+              this[key] = text;
+            };
+          })
+      }
+    ));
 
   it("says in setup when each set time meets, as the week has it", () =>
     chrome.walked(DESK, async (page) => {

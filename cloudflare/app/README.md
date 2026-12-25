@@ -48,7 +48,17 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 - **Keep what a save changes** with `camp.keep`: rows whole, all or none. A kind of setup (`groups`,
   `fixedTimes`) is then in every read of the camp, in Salesforce's order; any other kind is yours, read back
   with `camp.kept` and your own shape. A schedule is a row of the kind `schedules`, found by
-  `ofSchedule(id)`. Call `startedNow` when one is started, so what changed in setup since can be said.
+  `ofSchedule(id)`. Keep `startedFrom` with one that is started, so what changed in setup since can be said.
+  Keep all a call changes in one `camp.keep`: what the tab can't keep is refused whole, in plain words.
+- **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
+  knows of one (when a version was saved, who published it) is a row of that family's own kind under the
+  schedule's id.
+- **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
+  saves it to; `schedules()` and `ofSchedule("generated-draft")` give it with the others.
+- **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
+  published is that family's part (`weekInputs.published`), and a build answers with it.
+- **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
+  which refuses to build a week with one until then.
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
   refused, never dropped.
 - **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,

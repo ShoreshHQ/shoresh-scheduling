@@ -12,7 +12,8 @@ import {
   changedSince,
   changedSinceStart,
   setupNow,
-  startedNow,
+  startedBefore,
+  startedFrom,
   type SetupThen
 } from "./since.ts";
 import { inSentence } from "./words.ts";
@@ -72,6 +73,23 @@ async function rootsPart(week: Week, schedules: Here["schedules"]) {
   };
 }
 
+/** Undoes what went before a save that then wasn't kept, whichever way it wasn't. */
+async function keptOr<T extends object>(
+  undo: () => void,
+  save: Promise<T>
+): Promise<T> {
+  try {
+    const answer = await save;
+    if ("failure" in answer) {
+      undo();
+    }
+    return answer;
+  } catch (error) {
+    undo();
+    throw error;
+  }
+}
+
 export function weeks(here: Here): Family {
   const { camp, setup, opened, schedules, ofSchedule, whole } = here;
   /** Setup as it was at each opening of a week, by what the opening said back (`seen`). */
@@ -114,16 +132,24 @@ export function weeks(here: Here): Family {
         }
         const { season } = await setup();
         const notes = notesFrom(asked["engineNotes"]);
-        const answer = await camp.records.save({
-          what: "builtWeek",
-          season: season.id,
-          program: String(asked["programId"]),
-          week: String(asked["weekId"]),
-          seen: String(asked["revision"]),
-          option: Number(asked["option"]),
-          days: daysFrom(asked["days"]),
-          notes
-        });
+        // First, and put back unless the week is kept too: a full tab then has neither.
+        const before = startedBefore(camp, DRAFT);
+        camp.keep([await startedFrom(camp, DRAFT)]);
+        const answer = await keptOr(
+          () => {
+            camp.keep([before]);
+          },
+          camp.records.save({
+            what: "builtWeek",
+            season: season.id,
+            program: String(asked["programId"]),
+            week: String(asked["weekId"]),
+            seen: String(asked["revision"]),
+            option: Number(asked["option"]),
+            days: daysFrom(asked["days"]),
+            notes
+          })
+        );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
             return {
@@ -137,8 +163,9 @@ export function weeks(here: Here): Family {
           }
           throw thrown(answer.failure);
         }
-        await startedNow(camp, DRAFT);
-        const { schedule } = await opened();
+        const week = await opened();
+        const { schedule } = week;
+        const { published } = await whole("weekInputs", week);
         return {
           conflict: false,
           scheduleId: DRAFT,
@@ -159,7 +186,7 @@ export function weeks(here: Here): Family {
               )
             )
           ),
-          published: null,
+          published,
           engineNotes: notes === null ? null : JSON.stringify(notes)
         };
       },

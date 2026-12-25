@@ -56,12 +56,24 @@ export const ask = (name: string, sent?: object): Promise<unknown> =>
 export const fileOf = (camp: Camp): string =>
   `data:application/json,${encodeURIComponent(JSON.stringify(camp))}`;
 
-/** One tab's keeping; opening again is a reload. */
-export function tab(): Storage {
+/**
+ * One tab's keeping; opening again is a reload. What `isFull` says of a key, it can't keep; `already`
+ * is what it held before, by the start of its key.
+ */
+export function tab(
+  isFull: (key: string) => boolean = () => false,
+  already: Readonly<Record<string, string>> = {}
+): Storage {
   const kept = new Map<string, string>();
   return {
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, text: string) => void kept.set(key, text)
+    getItem: (key: string) =>
+      kept.get(key) ?? already[key.split(" ")[0] ?? ""] ?? null,
+    setItem: (key: string, text: string) => {
+      if (isFull(key)) {
+        throw new DOMException("Full", "QuotaExceededError");
+      }
+      kept.set(key, text);
+    }
   } as unknown as Storage;
 }
 
