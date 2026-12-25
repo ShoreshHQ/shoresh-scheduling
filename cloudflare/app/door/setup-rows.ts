@@ -23,6 +23,21 @@ export const campNamed = record({ id, name });
 /** A season that takes no change until it is brought back (camp.ts), under its own id. */
 export const archivedSeason = record({ id });
 
+const COPIED_FROM = "copiedFrom";
+/** Which season one was copied from, under its own id. */
+export const copiedFrom = record({ id, season: id });
+/** What that season is called now; none once it is deleted (a lookup in Salesforce). */
+export async function copiedFromOf(
+  camp: CampInTab,
+  season: string
+): Promise<{ readonly id: string; readonly name: string } | null> {
+  const from = camp.kept(COPIED_FROM).find((one) => one.id === season);
+  return (
+    (await camp.seasons()).find((one) => one.season.id === from?.season)
+      ?.season ?? null
+  );
+}
+
 const GONE_HOLDERS = "goneHolders";
 export const goneHolder = record({ id });
 
@@ -97,6 +112,11 @@ export const typeRow = (id: string, row: LocationType | null): KeptRow => ({
   kind: LOCATION_TYPES,
   id,
   row
+});
+export const copiedFromRow = (id: string, season: string | null): KeptRow => ({
+  kind: COPIED_FROM,
+  id,
+  row: season === null ? null : { id, season }
 });
 export const goneHolderRow = (id: string): KeptRow => ({
   kind: GONE_HOLDERS,
