@@ -1198,7 +1198,7 @@ describe("a closed elective (ELECT-4.13)", () => {
     await closeThe({ activity: top.activity });
     const later = await openRun();
     assert.equal(JSON.stringify([later.seats, later.times]), before);
-    assert.equal(later["scheduleChanged"], false);
+    assert.equal(later["scheduleChanged"], true, "it says it is out of date");
   });
 
   /** Seat (camper, day, block) -> offering, as the run holds them. */
@@ -1283,6 +1283,46 @@ describe("a closed elective (ELECT-4.13)", () => {
         )
         .sort()
     );
+  });
+
+  it("is refused in Finalize, in these words, while a draft seat is in something closed", async () => {
+    const top = await busiest();
+    await closeThe({ activity: top.activity });
+    const view = await openRun();
+    const name = CAMP.activities.find(({ id }) => id === top.activity)?.name;
+    await assert.rejects(
+      () => finalize(RUN, view.revision),
+      (error: unknown) => {
+        const { body } = error as { body?: { message: string } };
+        assert.match(
+          body?.message ?? "",
+          new RegExp(
+            `'s seat in ${String(name)} \\(.*\\) no longer fits: ${String(name)} is closed that week\\. Move it, or assign again, then finalize\\.$`
+          )
+        );
+        return true;
+      }
+    );
+  });
+
+  it("is carried into a new version as a locked seat in something closed, which Assign then seats again", async () => {
+    const top = await busiest();
+    const seat = camp
+      .kept("seats")
+      .find(({ run, offering }) => run === RUN && offering === top.id);
+    assert.ok(seat);
+    camp.keep([{ kind: "seats", id: seat.id, row: { ...seat, locked: true } }]);
+    await finalize();
+    await closeThe({ activity: top.activity });
+    const copy = await newVersion();
+    assert.deepEqual(
+      copy.seats.map(({ camperId }) => camperId),
+      [seat.camper],
+      "the lock is carried, nothing is lost silently"
+    );
+    assert.deepEqual(copy["closedOfferingIds"], [top.id]);
+    const again = await assign(String(copy.run["id"]));
+    assert.equal(seatedIn(again, top.id), 0);
   });
 
   it("changes nothing for a camper not seated there, and a final run says nothing is closed", async () => {

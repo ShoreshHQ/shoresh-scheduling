@@ -105,6 +105,32 @@ private class ElectiveClosedElectivesTest {
     }
   }
 
+  // ELECT-4.13: Finalize is refused while a draft seat is in something closed, in these words.
+  @IsTest
+  static void finalizeIsRefusedWhileADraftSeatIsInSomethingClosed() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
+      view = ElectiveSeatsController.openRun(camp.runId);
+      String refusal;
+      try {
+        ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Assert.isNotNull(refusal);
+      Assert.isTrue(
+        refusal.contains('no longer fits: Drama is closed that week.'),
+        refusal
+      );
+      Assert.isTrue(
+        refusal.endsWith('Move it, or assign again, then finalize.'),
+        refusal
+      );
+    }
+  }
+
   @IsTest
   static void aFinalRunKeepsItsRostersWhateverIsClosedAfterwards() {
     System.runAs(TestData.scheduler()) {
@@ -118,6 +144,7 @@ private class ElectiveClosedElectivesTest {
       ElectiveSeats.RunView later = ElectiveSeatsController.openRun(camp.runId);
 
       Assert.areEqual('Final', later.run.status);
+      Assert.isTrue(later.scheduleChanged, 'it says it is out of date');
       Assert.areEqual(seated, later.seats.size());
       Assert.isTrue(
         later.times[0].offeringIds.contains(camp.ids.get('o:Drama')),

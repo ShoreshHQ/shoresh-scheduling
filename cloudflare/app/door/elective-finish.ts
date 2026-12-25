@@ -46,7 +46,9 @@ function notFitting(now: RunNow, words: Words, seat: Seat): string | null {
         ]
       : [
           timeWords(setup, at),
-          `${activity} isn't offered to their ${words.sIn("Group")} then.`
+          now.closedOfferings.has(seat.offering)
+            ? `${activity} is closed that week.`
+            : `${activity} isn't offered to their ${words.sIn("Group")} then.`
         ];
   return `'s ${words.sIn("Seats")} in ${activity} (${when}) no longer fits: ${why}`;
 }

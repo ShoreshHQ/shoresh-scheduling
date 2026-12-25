@@ -24,6 +24,8 @@ public with sharing class ElectiveRunState {
   private ElectiveOpenness openness;
   // The set's confirmed offerings closed in the run's week (ELECT-4.13); none on a final run.
   public Set<Id> closedOfferings = new Set<Id>();
+  // A final run whose set has something closed now: shown as out of date.
+  public Boolean closedSinceFinal = false;
   // As it was before the week's closures: a final run's rosters are as it was finalized (ELECT-4.13).
   private ElectiveOpenness openAsFinalized;
   // The set's linked choices (slice E8), with their periods and divisions.
@@ -256,15 +258,19 @@ public with sharing class ElectiveRunState {
       offerings
     );
     openness = new ElectiveOpenness(eligibility, closedActivities);
-    if (!isFinal()) {
-      for (Offering__c offering : offerings) {
-        if (
-          offering.Proposed__c != true &&
-          closedActivities.contains(offering.Activity__c)
-        ) {
-          closedOfferings.add(offering.Id);
-        }
+    Set<Id> closedNow = new Set<Id>();
+    for (Offering__c offering : offerings) {
+      if (
+        offering.Proposed__c != true &&
+        closedActivities.contains(offering.Activity__c)
+      ) {
+        closedNow.add(offering.Id);
       }
+    }
+    // A final run keeps its rosters as finalized, and only says it is out of date (ELECT-4.13).
+    closedSinceFinal = isFinal() && !closedNow.isEmpty();
+    if (!isFinal()) {
+      closedOfferings = closedNow;
     }
   }
 
