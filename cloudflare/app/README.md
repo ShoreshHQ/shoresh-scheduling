@@ -145,6 +145,8 @@ program fills yet, and would double-book them.
 - **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
   repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
   second with no save.
+- **What repeats inside it isn't packed:** packing takes 16.0 million characters to 3.8, but opens them in 23 ms, not
+  13, and holds the page 115 ms at each fold (2026-12-25, on a Mac). It would save only disk.
 - **What is left behind when a tab closes, or the browser crashes:** those sealed records, which nobody can read, with a
   random id and when they were last used beside them. They are deleted the next time this app is open in that
   browser a day or more after they were last used (it looks as it opens, and every hour while it is open). If the app

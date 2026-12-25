@@ -430,6 +430,24 @@ describe("the app, walked", () => {
       await page.locator(BUILT_CELL).first().waitFor();
       await page.waitForTimeout(1200);
       assert.deepEqual(await cellsOf(page), cells);
+      // The tab still works, full or not, and keeps the next edit there is room for.
+      await room(page, false);
+      await dragTo(page, movable.nth(0), movable.nth(1));
+      await refusal.waitFor();
+      await room(page, true);
+      await dragTo(page, movable.nth(0), movable.nth(1));
+      let moved = cells;
+      for (let n = 0; String(moved) === String(cells); n += 1) {
+        assert.ok(n < 100, "the edit there is room for was never made");
+        await page.waitForTimeout(100);
+        moved = await cellsOf(page);
+      }
+      await page.waitForTimeout(1200);
+      moved = await cellsOf(page);
+      await page.reload();
+      await page.locator(BUILT_CELL).first().waitFor();
+      await page.waitForTimeout(1200);
+      assert.deepEqual(await cellsOf(page), moved);
     }));
 
   it("starts a week over that has a cell put by hand, which locks it, and says nothing is wrong", () =>

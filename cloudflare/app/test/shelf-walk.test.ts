@@ -339,6 +339,64 @@ describe("where a camp is kept", () => {
       assert.deepEqual(Object.keys((await open(page)).names), ["a", "b", "c"]);
     }));
 
+  it("writes nothing of a save there is room for only the start of", () =>
+    alone(async (page) => {
+      await open(page);
+      await save(page, ["a", "Kept"]);
+      const before = await places(page);
+      await room(page, false, 1);
+      await assert.rejects(save(page, ["b", "Half"]), /Full/);
+      assert.deepEqual(await places(page), before);
+      await page.reload();
+      assert.deepEqual((await open(page)).names, { a: "Kept" });
+    }));
+
+  it("says the browser's own refusal is for want of room, keeps what it had, and goes on after", () =>
+    alone(async (page) => {
+      await open(page);
+      await save(page, ["a", "Kept"]);
+      const browser = await page.context().newCDPSession(page);
+      const origin = new URL(page.url()).origin;
+      // As on a phone with little left.
+      await browser.send("Storage.overrideQuotaForOrigin", {
+        origin,
+        quotaSize: 4_000_000
+      });
+      // Chrome takes some seconds to go by it.
+      const why = await page.evaluate(async () => {
+        for (let n = 0; n < 60; n += 1) {
+          try {
+            await (globalThis as unknown as Here).save([
+              ["big", String(n % 10).repeat(6_000_000)]
+            ]);
+          } catch (error) {
+            return error instanceof DOMException ? error.name : String(error);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        return "never refused";
+      });
+      assert.equal(why, "QuotaExceededError");
+      await browser.send("Storage.overrideQuotaForOrigin", { origin });
+      await page.evaluate(async () => {
+        const { all, save: again } = globalThis as unknown as Here;
+        all.delete("big");
+        for (let n = 0; ; n += 1) {
+          try {
+            await again([["b", "After"]]);
+            return;
+          } catch (error) {
+            if (n === 60) {
+              throw error;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
+        }
+      });
+      await page.reload();
+      assert.deepEqual((await open(page)).names, { a: "Kept", b: "After" });
+    }));
+
   it("folds a long log into one record while nobody saves, and loses nothing", () =>
     alone(async (page) => {
       await open(page);

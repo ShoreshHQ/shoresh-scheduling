@@ -97,15 +97,25 @@ export async function keepFirst(
 
 /**
  * Gives this page room for nothing more, or all it had. Chrome takes seconds to act on a smaller quota
- * it is told of, so its store is made to refuse as a full one does.
+ * it is told of, so its store is made to refuse as a full one does: at once, or once `after` more records are put in it.
  */
-export const room = (page: Page, isThere: boolean): Promise<void> =>
-  page.evaluate((isRoom) => {
-    const store: { put: unknown; really?: unknown } = IDBObjectStore.prototype;
-    store.really ??= store.put;
-    store.put = isRoom
-      ? store.really
-      : () => {
-          throw new DOMException("Full", "QuotaExceededError");
-        };
-  }, isThere);
+export const room = (page: Page, isThere: boolean, after = 0): Promise<void> =>
+  page.evaluate(
+    ([isRoom, more]) => {
+      const store: { put: unknown; really?: unknown } =
+        IDBObjectStore.prototype;
+      store.really ??= store.put;
+      const really = store.really as IDBObjectStore["put"];
+      let left = more;
+      store.put = isRoom
+        ? really
+        : function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+            left -= 1;
+            if (left < 0) {
+              throw new DOMException("Full", "QuotaExceededError");
+            }
+            return really.call(this, value, key);
+          };
+    },
+    [isThere, after] as const
+  );
