@@ -1292,15 +1292,27 @@ describe("Assign seats", () => {
     expect(within(element, '[data-group="none"] .name').map(text)).toEqual([
       "Bea Stonebridge"
     ]);
-    expect(popOut(element).shadowRoot.activeElement).toBe(
-      nameOf(element, "c4")
-    );
+    // By its camper, not the element: a wrong one is then said, not printed whole.
+    expect(popOut(element).shadowRoot.activeElement.dataset.camper).toBe("c4");
     // Closed, the cursor is on the board's cell, not on the menu's row for it.
     within(element, '[data-id="close"]')[0].click();
     await flush();
     expect(element.shadowRoot.activeElement).toBe(
       $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
     );
+  });
+
+  it("Not Placed goes by name, whatever the order they came in", async () => {
+    const view = assignedView({ seats: [] });
+    const turned = { ...view, campers: [...view.campers].reverse() };
+    const names = async (shown) => {
+      const element = await render({ view: shown });
+      return $$(element, '[data-id="not-placed"] .not-placed').map(text);
+    };
+    const one = await names(view);
+    expect(one.length).toBeGreaterThan(2);
+    expect(one).toEqual([...one].sort());
+    expect(await names(turned)).toEqual(one);
   });
 
   it("nobody left out and nothing to look at: Build has no mark", async () => {

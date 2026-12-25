@@ -375,11 +375,11 @@ describe("an elective along the bottom", () => {
 
   it("takes the cursor to its heading, also after someone was moved", async () => {
     const view = await open();
-    await pick(view, "c1");
+    await pick(view, "c5");
     view.tile("o3").click();
     await flush();
     view.screen.focus();
-    expect(view.focused()).toBe(view.name("c1"));
+    expect(view.focused()).toBe(view.name("c5"));
     view.tile("o2").click();
     await answer(view, DRAMA, [ARCHERY, ART, CHESS]);
     view.screen.focus();
