@@ -327,7 +327,10 @@ describe("a list imported in Chrome", () => {
         await all.click();
       }
       await picture(page, "worksheet-2-answered");
-      console.log(await save(page));
+      assert.equal(
+        await save(page),
+        "Added 1 activity\nAdded 1 location\nChanged 1 camp word\nChanged 1 Session"
+      );
       await picture(page, "worksheet-3-saved");
       await page.reload();
       const last = page.locator('[data-id="undo-import"]');
@@ -348,7 +351,9 @@ describe("a list imported in Chrome", () => {
       await page.waitForTimeout(500);
       await picture(page, "worksheet-5-undone");
       assert.doesNotMatch(
-        (JSON.parse(await keptText(page)) as { camp: string }).camp,
+        JSON.stringify(
+          (JSON.parse(await keptText(page)) as { camp: object }).camp
+        ),
         /Kickball|Ball Field|Opening|Cabins/
       );
     }));

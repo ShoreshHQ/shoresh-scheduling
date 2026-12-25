@@ -39,6 +39,8 @@ const cellAt = (g: number, t: number, d: number): string =>
 const screen = (page: Page) => page.locator("c-import-screen");
 const part = (page: Page, id: string) =>
   screen(page).locator(`[data-id="${id}"]`);
+const lines = async (page: Page, id: string): Promise<string[]> =>
+  (await part(page, id).innerText()).split("\n");
 
 async function openLastYear(page: Page): Promise<void> {
   await page.locator('c-roots [data-screen="import"]').click();
@@ -50,10 +52,31 @@ async function give(page: Page, buffer: Buffer): Promise<void> {
     .setInputFiles({ name: "last year.xlsx", mimeType: XLSX_TYPE, buffer });
   await part(page, "save").waitFor();
 }
-const keptText = (page: Page): Promise<string> =>
-  page.evaluate(
-    () => sessionStorage.getItem("app-kept ../camps/medium.json") ?? ""
-  );
+async function save(page: Page, says: string): Promise<void> {
+  assert.equal(await part(page, "save").innerText(), says);
+  await part(page, "save").click();
+  await part(page, "continue").waitFor();
+}
+const setupNow = (page: Page) =>
+  page.evaluate(() => {
+    const { camp, rows } = JSON.parse(
+      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
+    ) as {
+      camp: {
+        seasons: {
+          setup: Record<"groups" | "activities", { name: string }[]>;
+        }[];
+      };
+      rows: { kind: string }[];
+    };
+    const names = (kind: "groups" | "activities"): string[] =>
+      camp.seasons[0]?.setup[kind].map(({ name }) => name) ?? [];
+    return {
+      groups: names("groups"),
+      activities: names("activities"),
+      versions: rows.filter(({ kind }) => kind === "schedules").length
+    };
+  });
 
 describe("last year's schedules in Chrome", () => {
   let chrome: Chrome;
@@ -62,16 +85,70 @@ describe("last year's schedules in Chrome", () => {
   });
   after(() => chrome.stop());
 
-  it("come in, and Undo takes them away", () =>
+  it("come in with a question left for later, are answered, brought in again, and undone", () =>
     chrome.walked(DESK, async (page) => {
+      const log = async (what: string) =>
+        console.log(what, await screen(page).innerText());
       await openLastYear(page);
       await give(page, week(cellAt));
       await picture(page, "last-year-1-review");
-      console.log("REVIEW", await screen(page).innerText());
+      await save(page, "Add, 1 question for later");
+      await picture(page, "last-year-2-saved");
+      const first = await setupNow(page);
+      assert.ok(!first.groups.includes("Marmots"));
+      assert.ok(first.activities.includes("Pottery"));
+      assert.equal(first.versions, 1);
+
+      await part(page, "continue").click();
+      await page.reload();
+      const left = page.getByText("1 import question left").first();
+      await left.waitFor();
+      await picture(page, "last-year-3-question-on-roots");
+      await left.click();
+      await part(page, "save").waitFor();
+      await picture(page, "last-year-4-asked-again");
+      await log("AGAIN");
+      const card = screen(page).locator('[data-card="division|Marmots"]');
+      await card.getByRole("combobox").click();
+      console.log("OPTIONS", await page.getByRole("option").allInnerTexts());
+      await card
+        .getByRole("option", { name: /Lower Camp/ })
+        .first()
+        .click();
+      await picture(page, "last-year-5-answered");
+      console.log("SAVE", await part(page, "save").innerText());
+      await part(page, "save").click();
+      await part(page, "continue").waitFor();
+      await picture(page, "last-year-6-saved");
+      await log("ANSWERED");
+      console.log(await setupNow(page));
+      await part(page, "continue").click();
+
+      await openLastYear(page);
+      await give(
+        page,
+        week((g, t, d) => cellAt(g, t, d).replace("Gaga Ball", "Dance"))
+      );
+      await picture(page, "last-year-7-second-review");
+      await log("SECOND");
+      const remove = part(page, "missing").getByRole("button", {
+        name: /Remove/
+      });
+      console.log("REMOVES", await remove.count());
+      if ((await remove.count()) > 0) await remove.first().click();
       await part(page, "save").click();
       await page.waitForTimeout(1500);
-      await picture(page, "last-year-2-saved");
-      console.log("SAVED", await screen(page).innerText());
-      assert.match(await keptText(page), /Marmots/);
+      await picture(page, "last-year-8-second-saved");
+      await log("SECOND SAVED");
+      console.log(await setupNow(page));
+      await part(page, "undo").click();
+      await page
+        .locator("c-ask")
+        .getByRole("button", { name: /^Undo/ })
+        .click();
+      await page.waitForTimeout(1500);
+      await picture(page, "last-year-9-undone");
+      await log("UNDONE");
+      console.log(await setupNow(page));
     }));
 });
