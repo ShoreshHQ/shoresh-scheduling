@@ -79,10 +79,17 @@ function contents(cell: ShownCell): (Node | null)[] {
 
 function drawCell(cell: ShownCell, slim: boolean): HTMLElement {
   const { column, columns, kind, locked, row, rows, title } = cell;
+  const [lock = null, ...rest] = contents(cell);
   return make(
     "div",
     {
-      class: ["cell", LOOKS[kind], locked && "cell_locked", slim && "cell_slim"]
+      class: [
+        "cell",
+        LOOKS[kind],
+        locked && "cell_locked",
+        slim && "cell_slim",
+        columns > 1 && "cell_wide"
+      ]
         .filter(Boolean)
         .join(" "),
       attributes: {
@@ -98,7 +105,14 @@ function drawCell(cell: ShownCell, slim: boolean): HTMLElement {
         "grid-column": `${String(column + 2)} / span ${String(columns)}`
       }
     },
-    make("div", { class: "cell-inner" }, ...contents(cell))
+    // A cell of several columns keeps its words in one piece, which can stay in view (page.css).
+    make(
+      "div",
+      { class: "cell-inner" },
+      ...(columns > 1
+        ? [lock, make("span", { class: "cell-words" }, ...rest)]
+        : [lock, ...rest])
+    )
   );
 }
 

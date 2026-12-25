@@ -1,0 +1,1392 @@
+{
+  "about": "Rules that live only in Salesforce (Apex and validation rules), as recorded cases: each says what it was drawn from. Nothing here ran Apex or the Salesforce org; a case is only as sure as what its cite says. Run by node --test against screens/setup. 'words' names a table in words.json.",
+  "seasons": [
+    {
+      "name": "another season of the camp has the name, typed with other capitals and spaces",
+      "typed": {
+        "name": "spring 2027 ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": ["Spring 2027"],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "There is already a season called \"spring 2027\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SeasonNamesTest.cls twoNewSeasonsWithOneNameInOneSaveAreRefusedInOneQuery; WEEK-1.8"
+    },
+    {
+      "name": "the same, with spaces both ends",
+      "typed": {
+        "name": " summer 2026 ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": ["Summer 2026"],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "There is already a season called \"summer 2026\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SeasonNamesTest.cls aSeasonNameTakenInTheCampIsRefused; WEEK-1.8"
+    },
+    {
+      "name": "another camp's name is no one's: no other names",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": [],
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/SeasonNamesTest.cls aSeasonNameTakenInTheCampIsRefused"
+    },
+    {
+      "name": "a name taken is said in the camp's word",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": ["summer 2026"],
+      "words": "camp",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "There is already a Session called \"Summer 2026\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SeasonNames.cls refuse (singularInSentence); WEEK-1.8; no Apex test says it in a camp's own word"
+    },
+    {
+      "name": "a name of 100 letters is quoted to 80",
+      "typed": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": [
+        "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+      ],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "There is already a season called \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SeasonNames.cls refuse (trimmed.left(80))"
+    },
+    {
+      "name": "the last day before the first",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "endDate",
+          "says": "\"Summer 2026\": Last day is before First day."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ProgramAndWeekRulesTest.cls aSeasonOrAWeekCannotEndBeforeItStarts; WEEK-1.3; ScreenErrors.cls withName (UserModeWrites.save names the row)"
+    },
+    {
+      "name": "a season one day long",
+      "typed": {
+        "name": "One day",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-29"
+      },
+      "others": [],
+      "words": "standard",
+      "refusals": [],
+      "cite": "WEEK-1.3 (ends on or after the day it starts)"
+    },
+    {
+      "name": "a leap day season",
+      "typed": {
+        "name": "Leap",
+        "startDate": "2028-02-29",
+        "endDate": "2028-02-29"
+      },
+      "others": [],
+      "words": "standard",
+      "refusals": [],
+      "cite": "WEEK-1.3"
+    },
+    {
+      "name": "nothing typed: the box says what is needed, and nothing more",
+      "typed": {
+        "name": "",
+        "startDate": "",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "Season name: needed."
+        },
+        {
+          "field": "startDate",
+          "says": "First day: needed."
+        },
+        {
+          "field": "endDate",
+          "says": "Last day: needed."
+        }
+      ],
+      "cite": "force-app/main/default/lwc/campSetup/campSetup.js labels seasonNameMissing, firstDayMissing, lastDayMissing"
+    },
+    {
+      "name": "the box's words use the camp's word for a season",
+      "typed": {
+        "name": " ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": [],
+      "words": "camp",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "Session name: needed."
+        }
+      ],
+      "cite": "campSetup.js labels seasonNameMissing"
+    },
+    {
+      "name": "dates that are not dates, with the server's two never reached",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-02-30",
+        "endDate": "soon"
+      },
+      "others": ["Summer 2026"],
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "startDate",
+          "says": "First day: not a date."
+        },
+        {
+          "field": "endDate",
+          "says": "Last day: not a date."
+        }
+      ],
+      "cite": "campSetup.js labels firstDayBad, lastDayBad"
+    }
+  ],
+  "weeks": [
+    {
+      "name": "a week ending before it starts",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": End date is before Start date.",
+      "cite": "force-app/main/default/classes/ProgramAndWeekRulesTest.cls aSeasonOrAWeekCannotEndBeforeItStarts; SeasonSetupControllerTest.cls (\"B\": End date is before Start date.); WEEK-1.3"
+    },
+    {
+      "name": "a week one day long",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-29"
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ProgramAndWeekRulesTest.cls aSeasonOrAWeekCannotEndBeforeItStarts"
+    },
+    {
+      "name": "a week starting on another week's day, in the camp's words",
+      "typed": {
+        "name": "Extra",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "sessions",
+      "says": "\"Extra\": \"Week 1\" already starts on 6/29/2026. Each Session in a season needs its own start date.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandlerTest.cls twoWeeksStartingTheSameDayAreRefusedInTheCampsWords (contains \"Week 1\" already starts on; Each Session in a season); the date as Apex Date.format() gives it in English"
+    },
+    {
+      "name": "weeks starting on different days",
+      "typed": {
+        "name": "Week 2",
+        "startDate": "2026-07-06",
+        "endDate": "2026-07-10"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a refused row that names the other in its own name is not named twice",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": "\"Week 1\" already starts on 6/29/2026. Each week in a season needs its own start date.",
+      "cite": "force-app/main/default/classes/ScreenErrors.cls withName"
+    },
+    {
+      "name": "a week with no start day",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING and withName; Week__c StartDate__c is required"
+    },
+    {
+      "name": "a week with no end day: required, not 'before the start'",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "2026-06-29",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING; Week__c EndDate__c is required"
+    },
+    {
+      "name": "both days blank",
+      "typed": {
+        "name": "Week 1",
+        "startDate": "",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING"
+    },
+    {
+      "name": "a week with both problems: the same start day is said first (the before-save trigger runs before the validation rule)",
+      "typed": {
+        "name": "Extra",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": "\"Extra\": \"Week 1\" already starts on 6/29/2026. Each week in a season needs its own start date.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls beforeSave (addError), then objects/Week__c/validationRules/EndOnOrAfterStart"
+    },
+    {
+      "name": "no end day with the same start day: the trigger still speaks first, as it runs before the required check",
+      "typed": {
+        "name": "Extra",
+        "startDate": "2026-06-29",
+        "endDate": ""
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": "\"Extra\": \"Week 1\" already starts on 6/29/2026. Each week in a season needs its own start date.",
+      "cite": "WeekTriggerHandler.cls beforeSave runs before system validation of required fields (Salesforce order of execution)"
+    },
+    {
+      "name": "a refused rename is named by the name the week has",
+      "typed": {
+        "name": "Renamed",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": End date is before Start date.",
+      "cite": "UserModeWrites.cls nameOf (API-1.105)",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a week of forty days is a week: nothing limits its length",
+      "typed": {
+        "name": "Long",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "no validation rule or trigger on Week__c checks its length (WeekTriggerHandler.cls, Week__c validationRules/EndOnOrAfterStart only)"
+    },
+    {
+      "name": "a week with no name waits: nothing is said",
+      "typed": {
+        "name": " ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "waits": true,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete (a required column left blank keeps Add waiting)"
+    },
+    {
+      "name": "a saved week whose name is cleared: required, as a blank date is",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week whose name is only spaces: required",
+      "typed": {
+        "name": "   ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week with no name and the same start day: the trigger first",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [
+        {
+          "name": "Week 2",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": "\"Week 1\": \"Week 2\" already starts on 6/29/2026. Each week in a season needs its own start date.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING (before-save triggers run before the required check)",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week with no name that also ends before it starts: required, not 'before the start'",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING (validation rules run only when nothing required is blank)",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a new week with only spaces for a name waits, whatever else is blank",
+      "typed": {
+        "name": "   ",
+        "startDate": "",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete",
+      "waits": true
+    },
+    {
+      "name": "a new week with no name waits, though it starts on another week's day",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete",
+      "waits": true
+    }
+  ],
+  "fill": [
+    {
+      "name": "a season that already has weeks",
+      "season": {
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "weeks": 1,
+      "days": [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]],
+      "words": "standard",
+      "refused": "This season already has weeks. Add more one at a time.",
+      "cite": "force-app/main/default/classes/SeasonWeeks.cls toFill; AgentSetupRestTest.cls ('No weeks added. This season already has weeks. Add more one at a time.')"
+    },
+    {
+      "name": "dates with none of the days",
+      "season": {
+        "startDate": "2026-07-04",
+        "endDate": "2026-07-05"
+      },
+      "weeks": 0,
+      "days": [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]],
+      "words": "standard",
+      "refused": "The dates of this season have none of the days it runs, so there are no weeks to fill in. Check its first and last days.",
+      "cite": "force-app/main/default/classes/SeasonWeeks.cls toFill; WeekCalendarTest.cls aWeekendOnlyRangeHasNoWeeks"
+    },
+    {
+      "name": "no program yet: Monday to Friday",
+      "season": {
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-10"
+      },
+      "weeks": 0,
+      "days": [],
+      "words": "standard",
+      "weeks_made": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29",
+          "endDate": "2026-07-03",
+          "sortOrder": 1
+        },
+        {
+          "name": "Week 2",
+          "startDate": "2026-07-06",
+          "endDate": "2026-07-10",
+          "sortOrder": 2
+        }
+      ],
+      "cite": "WEEK-2.1; SeasonWeeks.programDays"
+    },
+    {
+      "name": "a camp that says Session for a season and its own week word",
+      "season": {
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "weeks": 1,
+      "days": [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]],
+      "words": "camp",
+      "refused": "This Session already has weeks. Add more one at a time.",
+      "cite": "force-app/main/default/classes/SeasonWeeks.cls toFill (singularInSentence of a custom word is as typed)"
+    }
+  ],
+  "programs": [
+    {
+      "name": "a program that runs no day",
+      "days": [],
+      "says": "\"Evenings\": Choose at least one day it runs.",
+      "waits": true,
+      "cite": "force-app/main/default/classes/ProgramAndWeekRulesTest.cls aProgramThatRunsOnNoDayIsRefused; PROG-1.2; the screen waits instead (columnKinds.js waitsForAdd)",
+      "programName": "Evenings"
+    },
+    {
+      "name": "a weekend-only program",
+      "days": ["Saturday", "Sunday"],
+      "says": null,
+      "waits": false,
+      "cite": "force-app/main/default/classes/ProgramAndWeekRulesTest.cls aProgramMayRunOnlyOnTheWeekend; WEEK-1.1"
+    },
+    {
+      "name": "one day",
+      "days": ["Wednesday"],
+      "says": null,
+      "waits": false,
+      "cite": "PROG-1.2"
+    },
+    {
+      "name": "a refused rename is named by the name the program has",
+      "days": [],
+      "programName": "Renamed",
+      "savedName": "Evenings",
+      "says": "\"Evenings\": Choose at least one day it runs.",
+      "waits": true,
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a program with no name is not named",
+      "days": [],
+      "programName": "",
+      "says": "Choose at least one day it runs.",
+      "waits": true,
+      "cite": "ScreenErrors.cls withName"
+    }
+  ],
+  "timeBlocks": [
+    {
+      "name": "a blank name is the range",
+      "typed": {
+        "name": "",
+        "startTime": "09:00",
+        "endTime": "09:45",
+        "partOfDay": "Morning"
+      },
+      "saved": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45",
+        "partOfDay": "Morning"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls aBlankNameIsSavedAsTheTimeRange"
+    },
+    {
+      "name": "a name left out, in the afternoon",
+      "typed": {
+        "name": "",
+        "startTime": "13:05",
+        "endTime": "14:00",
+        "partOfDay": "Afternoon"
+      },
+      "saved": {
+        "name": "1:05 PM – 2:00 PM",
+        "startTime": "13:05",
+        "endTime": "14:00",
+        "partOfDay": "Afternoon"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls aBlankNameIsSavedAsTheTimeRange"
+    },
+    {
+      "name": "a name of only spaces is blank",
+      "typed": {
+        "name": "   ",
+        "startTime": "09:00",
+        "endTime": "09:45",
+        "partOfDay": "Morning"
+      },
+      "saved": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45",
+        "partOfDay": "Morning"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandler.cls beforeSave (String.isBlank)"
+    },
+    {
+      "name": "no part of day, a minute before noon",
+      "typed": {
+        "name": "Period 1",
+        "startTime": "11:59",
+        "endTime": "12:30",
+        "partOfDay": ""
+      },
+      "saved": {
+        "name": "Period 1",
+        "startTime": "11:59",
+        "endTime": "12:30",
+        "partOfDay": "Morning"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls noPartOfDayFollowsTheStartTimeFromNoon; PROG-1.4; CORE-1.6"
+    },
+    {
+      "name": "no part of day, at noon",
+      "typed": {
+        "name": "Period 2",
+        "startTime": "12:00",
+        "endTime": "12:45",
+        "partOfDay": ""
+      },
+      "saved": {
+        "name": "Period 2",
+        "startTime": "12:00",
+        "endTime": "12:45",
+        "partOfDay": "Afternoon"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls noPartOfDayFollowsTheStartTimeFromNoon; PROG-1.4; CORE-1.6"
+    },
+    {
+      "name": "a part of day chosen is kept, even against the start",
+      "typed": {
+        "name": "Late lunch",
+        "startTime": "11:30",
+        "endTime": "12:15",
+        "partOfDay": "Afternoon"
+      },
+      "saved": {
+        "name": "Late lunch",
+        "startTime": "11:30",
+        "endTime": "12:15",
+        "partOfDay": "Afternoon"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls aPartOfDayTheDirectorChoseIsKept"
+    },
+    {
+      "name": "midnight and the minute after",
+      "typed": {
+        "name": "",
+        "startTime": "00:05",
+        "endTime": "00:55",
+        "partOfDay": ""
+      },
+      "saved": {
+        "name": "12:05 AM – 12:55 AM",
+        "startTime": "00:05",
+        "endTime": "00:55",
+        "partOfDay": "Morning"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls clockTimesReadAsADirectorWritesThem (12:05 AM)"
+    },
+    {
+      "name": "noon is 12:00 PM",
+      "typed": {
+        "name": "",
+        "startTime": "12:00",
+        "endTime": "12:45",
+        "partOfDay": ""
+      },
+      "saved": {
+        "name": "12:00 PM – 12:45 PM",
+        "startTime": "12:00",
+        "endTime": "12:45",
+        "partOfDay": "Afternoon"
+      },
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls clockTimesReadAsADirectorWritesThem (12:00 PM)"
+    }
+  ],
+  "timeBlockRefusals": [
+    {
+      "name": "the end the same as the start",
+      "typed": {
+        "name": "A",
+        "startTime": "09:00",
+        "endTime": "09:00",
+        "partOfDay": ""
+      },
+      "says": "\"A\": The end time must be after the start time.",
+      "cite": "force-app/main/default/objects/TimeBlock__c/validationRules/EndAfterStart.validationRule-meta.xml; ScreenErrors.cls withName"
+    },
+    {
+      "name": "the end before the start",
+      "typed": {
+        "name": "A",
+        "startTime": "10:00",
+        "endTime": "09:00",
+        "partOfDay": ""
+      },
+      "says": "\"A\": The end time must be after the start time.",
+      "cite": "force-app/main/default/objects/TimeBlock__c/validationRules/EndAfterStart.validationRule-meta.xml; ScreenErrors.cls withName"
+    },
+    {
+      "name": "a minute long",
+      "typed": {
+        "name": "A",
+        "startTime": "09:00",
+        "endTime": "09:01",
+        "partOfDay": ""
+      },
+      "says": null,
+      "cite": "EndAfterStart; ScreenErrors.cls withName"
+    },
+    {
+      "name": "no end",
+      "typed": {
+        "name": "A",
+        "startTime": "09:00",
+        "endTime": "",
+        "partOfDay": ""
+      },
+      "says": "\"A\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING; setup kinds: required start_time, end_time; ScreenErrors.cls withName"
+    },
+    {
+      "name": "no start",
+      "typed": {
+        "name": "A",
+        "startTime": "",
+        "endTime": "09:45",
+        "partOfDay": ""
+      },
+      "says": "\"A\": Something required is blank. Fill it in and save again.",
+      "cite": "ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING and withName; setup kinds: required start_time"
+    },
+    {
+      "name": "a refused rename is named by the name the block has",
+      "typed": {
+        "name": "Renamed",
+        "startTime": "10:00",
+        "endTime": "09:00",
+        "partOfDay": ""
+      },
+      "savedName": "Swim time",
+      "says": "\"Swim time\": The end time must be after the start time.",
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a block with no name is not named",
+      "typed": {
+        "name": "",
+        "startTime": "10:00",
+        "endTime": "09:00",
+        "partOfDay": ""
+      },
+      "says": "The end time must be after the start time.",
+      "cite": "ScreenErrors.cls withName"
+    }
+  ],
+  "timeBlockNames": [
+    {
+      "title": "a name that is the old range follows the new times",
+      "was": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "now": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:50"
+      },
+      "becomes": "9:00 AM – 9:50 AM",
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls aRangeNameFollowsNewTimesButAChosenNameStays"
+    },
+    {
+      "title": "a name a director chose stays",
+      "was": {
+        "name": "Swim time",
+        "startTime": "10:00",
+        "endTime": "10:45"
+      },
+      "now": {
+        "name": "Swim time",
+        "startTime": "10:00",
+        "endTime": "10:50"
+      },
+      "becomes": "Swim time",
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandlerTest.cls aRangeNameFollowsNewTimesButAChosenNameStays"
+    },
+    {
+      "title": "a range name changed by hand in the same save stays as typed",
+      "was": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "now": {
+        "name": "Art",
+        "startTime": "09:00",
+        "endTime": "09:50"
+      },
+      "becomes": "Art",
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandler.cls followsTimes (block.Name == old.Name)"
+    },
+    {
+      "title": "times unchanged: the name is",
+      "was": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "now": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "becomes": "9:00 AM – 9:45 AM",
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandler.cls followsTimes"
+    },
+    {
+      "title": "a name that is the old range follows a changed start alone",
+      "was": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "now": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "08:30",
+        "endTime": "09:45"
+      },
+      "becomes": "8:30 AM – 9:45 AM",
+      "cite": "force-app/main/default/classes/TimeBlockTriggerHandler.cls followsTimes (StartTime__c != old.StartTime__c)"
+    },
+    {
+      "title": "a name that is the old range follows a changed end alone",
+      "was": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "09:45"
+      },
+      "now": {
+        "name": "9:00 AM – 9:45 AM",
+        "startTime": "09:00",
+        "endTime": "10:00"
+      },
+      "becomes": "9:00 AM – 10:00 AM",
+      "cite": "TimeBlockTriggerHandler.cls followsTimes (EndTime__c != old.EndTime__c)"
+    }
+  ],
+  "activities": [
+    {
+      "name": "as a new row starts",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [],
+      "cite": "staticresources/NewRowExamples.json"
+    },
+    {
+      "name": "groups at once 0",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 0,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "groupsAtOnce",
+          "says": "\"Art\": Must be 1 or more, or tick No limit."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls aRefusedRowIsNamedInTheMessage"
+    },
+    {
+      "name": "groups at once blank",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": null,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "groupsAtOnce",
+          "says": "\"Art\": Must be 1 or more, or tick No limit."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/GroupsAtOnceAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "no group limit, none at once",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": null,
+        "noGroupLimit": true,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/GroupsAtOnceAtLeastOne"
+    },
+    {
+      "name": "length 0",
+      "activity": {
+        "name": "Art",
+        "length": 0,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Art\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "length blank",
+      "activity": {
+        "name": "Art",
+        "length": null,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Art\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/LengthAtLeastOne"
+    },
+    {
+      "name": "minimum below 0",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": -1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "timesPerWeekMin",
+          "says": "\"Art\": Must be 0 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MinNotNegative.validationRule-meta.xml"
+    },
+    {
+      "name": "minimum 0, done as often as there is room",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 0,
+        "timesPerWeekMax": 0,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MinNotNegative"
+    },
+    {
+      "name": "minimum blank",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": null,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": true,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "timesPerWeekMin",
+          "says": "\"Art\": Must be 0 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MinNotNegative"
+    },
+    {
+      "name": "maximum under the minimum",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 3,
+        "timesPerWeekMax": 2,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "timesPerWeekMax",
+          "says": "\"Art\": Must be at least the minimum, or tick No weekly maximum."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MaxAtLeastMin.validationRule-meta.xml"
+    },
+    {
+      "name": "maximum blank",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": null,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "timesPerWeekMax",
+          "says": "\"Art\": Must be at least the minimum, or tick No weekly maximum."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MaxAtLeastMin"
+    },
+    {
+      "name": "no weekly maximum, whatever it holds",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 3,
+        "timesPerWeekMax": null,
+        "noWeeklyMax": true,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MaxAtLeastMin"
+    },
+    {
+      "name": "early week count with no day",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": 2,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "earlyWeekCount",
+          "says": "\"Art\": Give both how many times and by which day, or leave both empty."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekComplete.validationRule-meta.xml"
+    },
+    {
+      "name": "early week day with no count",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": "Wednesday"
+      },
+      "refusals": [
+        {
+          "field": "earlyWeekCount",
+          "says": "\"Art\": Give both how many times and by which day, or leave both empty."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekComplete"
+    },
+    {
+      "name": "early week count 0 with a day",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": 0,
+        "earlyWeekByDay": "Wednesday"
+      },
+      "refusals": [
+        {
+          "field": "earlyWeekCount",
+          "says": "\"Art\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekCountAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "early week both",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": 2,
+        "earlyWeekByDay": "Wednesday"
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekComplete"
+    },
+    {
+      "name": "a row with no name is not named",
+      "activity": {
+        "name": "",
+        "length": 0,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ScreenErrors.cls withName"
+    },
+    {
+      "name": "minimum blank, a maximum given and no 'no maximum': only the minimum is said",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": null,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "timesPerWeekMin",
+          "says": "\"Art\": Must be 0 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/Activity__c/validationRules/MinNotNegative and MaxAtLeastMin (a blank minimum is not above the maximum)"
+    },
+    {
+      "name": "early week count 0 with no day breaks both early rules",
+      "activity": {
+        "name": "Art",
+        "length": 1,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": 0,
+        "earlyWeekByDay": null
+      },
+      "refusals": [
+        {
+          "field": "earlyWeekCount",
+          "says": "\"Art\": Give both how many times and by which day, or leave both empty."
+        },
+        {
+          "field": "earlyWeekCount",
+          "says": "\"Art\": Must be 1 or more."
+        }
+      ],
+      "cite": "Activity__c validationRules EarlyWeekComplete and EarlyWeekCountAtLeastOne, both true at once"
+    },
+    {
+      "name": "a refused rename is named by the name the activity has",
+      "activity": {
+        "name": "Renamed",
+        "length": 0,
+        "timesPerWeekMin": 1,
+        "timesPerWeekMax": 1,
+        "noWeeklyMax": false,
+        "groupsAtOnce": 1,
+        "noGroupLimit": false,
+        "earlyWeekCount": null,
+        "earlyWeekByDay": null
+      },
+      "savedName": "Art",
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Art\": Must be 1 or more."
+        }
+      ],
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ],
+  "seasonSaves": [
+    {
+      "name": "the name taken comes first, and alone, with the last day before the first",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": ["summer 2026"],
+      "words": "standard",
+      "refusal": {
+        "field": "name",
+        "says": "There is already a season called \"Summer 2026\"."
+      },
+      "cite": "force-app/main/default/classes/ScreenSaves.cls refuseWhatCannotBeSaved (SeasonNames.refuseTaken runs before the write); ScreenErrors.of(message) names nothing"
+    },
+    {
+      "name": "the name taken comes first, and alone, with a day blank",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "",
+        "endDate": "2026-08-07"
+      },
+      "others": ["Summer 2026"],
+      "words": "standard",
+      "refusal": {
+        "field": "name",
+        "says": "There is already a season called \"Summer 2026\"."
+      },
+      "cite": "ScreenSaves.cls refuseWhatCannotBeSaved"
+    },
+    {
+      "name": "a first day left blank",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "",
+        "endDate": "2026-08-07"
+      },
+      "others": [],
+      "words": "standard",
+      "refusal": {
+        "field": "startDate",
+        "says": "\"Summer 2026\": Something required is blank. Fill it in and save again."
+      },
+      "cite": "force-app/main/default/classes/ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING and withName; Season__c StartDate__c is required"
+    },
+    {
+      "name": "a last day left blank",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "refusal": {
+        "field": "endDate",
+        "says": "\"Summer 2026\": Something required is blank. Fill it in and save again."
+      },
+      "cite": "ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING and withName; Season__c EndDate__c is required"
+    },
+    {
+      "name": "a blank last day is required, not 'before' the first",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": ""
+      },
+      "others": ["Fall 2026"],
+      "words": "standard",
+      "refusal": {
+        "field": "endDate",
+        "says": "\"Summer 2026\": Something required is blank. Fill it in and save again."
+      },
+      "cite": "ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING"
+    },
+    {
+      "name": "a name left blank: nothing to name it by",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": [],
+      "words": "standard",
+      "refusal": {
+        "field": "name",
+        "says": "Something required is blank. Fill it in and save again."
+      },
+      "cite": "our own rule, not shown by any Apex test or rule: the box stops a blank name before anything is sent, so the server's answer for one is the plain required-field sentence, unnamed because there is no name"
+    },
+    {
+      "name": "a refused rename is named by the name the season has",
+      "typed": {
+        "name": "Summer 2027",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "savedName": "Summer 2026",
+      "refusal": {
+        "field": "endDate",
+        "says": "\"Summer 2026\": Last day is before First day."
+      },
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (a refused rename is named by the name it has, API-1.105)"
+    },
+    {
+      "name": "a season that is fine",
+      "typed": {
+        "name": "Summer 2026",
+        "startDate": "2026-06-29",
+        "endDate": "2026-08-07"
+      },
+      "others": ["Fall 2026"],
+      "words": "standard",
+      "refusal": null,
+      "cite": "SeasonNames.cls; Season__c.EndOnOrAfterStart"
+    }
+  ]
+}

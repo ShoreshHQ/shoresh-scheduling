@@ -39,10 +39,21 @@ export class Page {
   readonly #send: (method: string, params?: Fields) => Promise<Fields>;
   /** What the browser complained about: errors, and anything the page's policy stopped. */
   readonly complaints: string[] = [];
+  /** Every address this page and what it started asked for, in order. */
+  readonly requests: string[] = [];
   #troubles: { address: string; trouble: Trouble }[] = [];
+  #late: { address: string; ms: number }[] = [];
+  #redirected: string[] = [];
 
-  constructor(send: (method: string, params?: Fields) => Promise<Fields>) {
+  /** The browser this page is in, whose storage its other tabs share. */
+  readonly context: string;
+
+  constructor(
+    send: (method: string, params?: Fields) => Promise<Fields>,
+    context = ""
+  ) {
     this.#send = send;
+    this.context = context;
   }
 
   /** What the browser tells about this page. */
@@ -57,6 +68,8 @@ export class Page {
       }
     } else if (method === "Runtime.exceptionThrown") {
       this.complaints.push(JSON.stringify(params["exceptionDetails"]));
+    } else if (method === "Network.requestWillBeSent") {
+      this.requests.push((params["request"] as { url: string }).url);
     } else if (method === "Fetch.requestPaused") {
       void this.#passOn(params);
     }
@@ -65,6 +78,19 @@ export class Page {
   async #passOn(params: Fields): Promise<void> {
     const { url } = params["request"] as { url: string };
     const { requestId } = params;
+    const late = this.#late.find(({ address }) => url.endsWith(address));
+    if (late !== undefined && params["responseStatusCode"] === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, late.ms));
+    }
+    if (this.#redirected.some((address) => url.endsWith(address))) {
+      // As a camp's sign-in sends a file elsewhere once it has ended.
+      await this.#send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 302,
+        responseHeaders: [{ name: "Location", value: "/sign-in" }]
+      }).catch(() => undefined);
+      return;
+    }
     const isReply = params["responseStatusCode"] !== undefined;
     const met = this.#troubles.find(({ address }) => url.endsWith(address));
     const stops =
@@ -95,6 +121,26 @@ export class Page {
       patterns: ["Request", "Response"].map((requestStage) => ({
         urlPattern: `*${address}`,
         requestStage
+      }))
+    });
+  }
+
+  /** Every request to an address ending so is answered by sending it to a sign-in page. */
+  async redirect(address: string): Promise<void> {
+    this.#redirected.push(address);
+    await this.#send("Fetch.enable", {
+      patterns: [{ urlPattern: `*${address}`, requestStage: "Request" }]
+    });
+  }
+
+  /** Every request to an address ending so is answered this many milliseconds late, from here on. */
+  async late(address: string, ms: number): Promise<void> {
+    this.#late.push({ address, ms });
+    // Enabling again replaces the patterns, so every address held late is named each time.
+    await this.#send("Fetch.enable", {
+      patterns: this.#late.map(({ address: one }) => ({
+        urlPattern: `*${one}`,
+        requestStage: "Request"
       }))
     });
   }
@@ -180,17 +226,21 @@ export class Page {
 
   /**
    * Clicks the middle of it with the mouse, as a person does, and fails if the press lands on
-   * something else: it moved, or something covers it.
+   * something else (it moved, or something covers it), gets no click at all, or loads another page
+   * when it is not a link or a form (`loads`: a button that reloads the page says so).
    */
-  async click(selector: string): Promise<void> {
+  async click(selector: string, loads = false): Promise<void> {
     const at = await this.point(selector);
-    await this.run(`(() => {
+    // The very element aimed at, not any that the selector would match.
+    const mayLoad = (await this.run(`(() => {
+      const aimed = document.querySelector(${JSON.stringify(selector)});
       window.pressed = null;
       addEventListener("click", ({ target }) => {
-        window.pressed = target.closest(${JSON.stringify(selector)}) !== null
+        window.pressed = target === aimed || aimed?.contains(target)
           ? "it" : target.outerHTML.slice(0, 200);
       }, { capture: true, once: true });
-    })()`);
+      return aimed?.closest("a[href], form, [data-action=reload]") !== null;
+    })()`)) as boolean;
     for (const type of ["mousePressed", "mouseReleased"]) {
       await this.#send("Input.dispatchMouseEvent", {
         type,
@@ -200,12 +250,48 @@ export class Page {
       });
     }
     // Gone with the page, when the press loads another.
-    const pressed = await this.run("window.pressed").catch(() => undefined);
-    if (pressed !== "it" && pressed !== undefined) {
+    const gone = Symbol("gone");
+    const pressed = await this.run("window.pressed").catch(() => gone);
+    // A new page has no record of the press.
+    if (pressed === gone || pressed === undefined) {
+      if (!mayLoad && !loads) {
+        throw new Error(`the press on ${selector} loaded another page`);
+      }
+    } else if (pressed === null) {
+      throw new Error(`the press on ${selector} got no click`);
+    } else if (pressed !== "it") {
       throw new Error(
         `the press on ${selector} landed on ${JSON.stringify(pressed)}`
       );
     }
+  }
+
+  /**
+   * A pointer that is not the mouse (a finger, a pen) moves over the page, as on a computer that
+   * has a mouse and a touch screen. Sent from the page: switching Chrome to touch would make it
+   * say it has no mouse at all, which is another case.
+   */
+  async otherPointerAcross(
+    type: "touch" | "pen",
+    from: [number, number],
+    to: [number, number]
+  ): Promise<void> {
+    await this.run(`(() => {
+      for (const [x, y] of [${JSON.stringify(from)}, ${JSON.stringify(to)}]) {
+        dispatchEvent(new PointerEvent("pointermove", {
+          pointerType: ${JSON.stringify(type)}, clientX: x, clientY: y, bubbles: true
+        }));
+      }
+    })()`);
+  }
+
+  /** The mouse moves to a place on the page. */
+  async mouseTo(x: number, y: number): Promise<void> {
+    await this.#send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x,
+      y
+    });
   }
 
   async point(selector: string): Promise<{ x: number; y: number }> {
@@ -265,14 +351,30 @@ export class Page {
 }
 
 export interface Browser {
-  /** A new page, sharing nothing with the others. */
-  readonly page: () => Promise<Page>;
+  /**
+   * A new page, sharing nothing with the others, or, given one, another tab of that page's own
+   * browser: the same storage and cookies, as a person's second tab has.
+   */
+  readonly page: (sameBrowserAs?: Page) => Promise<Page>;
   /** The processes running the pages and their workers. */
   readonly renderers: () => Promise<number[]>;
   readonly stop: () => Promise<void>;
 }
 
-export async function startBrowser(): Promise<Browser> {
+/**
+ * What the browser says its pointer is, whatever this computer has: a mouse (hover, fine), or a
+ * touch screen (no hover, coarse). Headless Chrome on Linux has no mouse of its own to report.
+ */
+const POINTERS = {
+  mouse:
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+  touch:
+    "--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"
+} as const;
+
+export async function startBrowser(
+  pointer: keyof typeof POINTERS = "mouse"
+): Promise<Browser> {
   const chrome = CHROMES.find((one) => one !== undefined && existsSync(one));
   if (chrome === undefined) {
     throw new Error("Chrome isn't on this computer (CHROME_PATH says where)");
@@ -286,6 +388,7 @@ export async function startBrowser(): Promise<Browser> {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--no-default-browser-check",
+      POINTERS[pointer],
       // It asks nobody anything but the Worker on this computer.
       "--disable-background-networking",
       "--disable-component-update",
@@ -358,8 +461,10 @@ export async function startBrowser(): Promise<Browser> {
     });
 
   return {
-    page: async () => {
-      const { browserContextId } = await send("Target.createBrowserContext");
+    page: async (sameBrowserAs) => {
+      const browserContextId =
+        sameBrowserAs?.context ??
+        String((await send("Target.createBrowserContext"))["browserContextId"]);
       const { targetId } = await send("Target.createTarget", {
         url: "about:blank",
         browserContextId
@@ -369,7 +474,10 @@ export async function startBrowser(): Promise<Browser> {
         flatten: true
       });
       const session = String(sessionId);
-      const page = new Page((method, params) => send(method, params, session));
+      const page = new Page(
+        (method, params) => send(method, params, session),
+        browserContextId
+      );
       pages.set(session, page);
       await page.start();
       return page;
