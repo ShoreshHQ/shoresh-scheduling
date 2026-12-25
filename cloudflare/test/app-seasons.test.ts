@@ -379,11 +379,17 @@ describe("with a newer season beside it, which the screens open on, a season", (
     ],
     "says what changed in setup since a week was opened": [
       async () => {
-        const seen = await opened();
+        // Changed before it was opened, Swim is no news.
         await outOfRain();
+        const seen = await opened();
+        await change(
+          "Activity",
+          { Id: "a3", Outdoor__c: true },
+          { Outdoor__c: false }
+        );
         return save(seen);
       },
-      (said) => said.includes("Swim changed since you opened this Session")
+      (said) => said.includes('"Dance changed since you opened this Session')
     ],
     "saves a week": [
       async () => {
