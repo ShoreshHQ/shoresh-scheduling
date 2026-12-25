@@ -61,7 +61,7 @@ const until = async (isSo: () => boolean): Promise<void> => {
   const last = Date.now() + 5_000;
   while (!isSo()) {
     assert.ok(Date.now() < last, "it never came");
-    await new Promise((resolve) => setTimeout(resolve, 1));
+    await new Promise((resolve) => setImmediate(resolve));
   }
 };
 
@@ -210,6 +210,59 @@ describe("a build is cancelled while a save waits for the core", () => {
       workers.map(({ asked }) => asked.length),
       [1]
     );
+  });
+
+  it("one that never answers is given up on after a minute, and not asked again", async (t) => {
+    const { read, save } = await saving();
+    const before = await read();
+    isBusy = true;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let answered = 0;
+    const ask = (): ReturnType<typeof save> => {
+      const reply = save();
+      void reply.then(() => {
+        answered += 1;
+      });
+      return reply;
+    };
+    const first = ask();
+    await until(() => workers[0]?.asked.length === 1);
+    t.mock.timers.tick(59_999);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([answered, workers.length], [0, 1]);
+    assert.equal(workers[0]?.isStopped, false);
+    t.mock.timers.tick(1);
+    assert.deepEqual(await first, { failure: { kind: "noAnswer" } });
+    assert.equal(workers[0].isStopped, true);
+    assert.equal(workers.length, 1);
+    assert.deepEqual(await read(), before);
+    // The next is asked of a fresh one, which is left running however long after.
+    isBusy = false;
+    assert.ok("answer" in (await ask()));
+    t.mock.timers.tick(120_000);
+    assert.deepEqual(
+      workers.map(({ isStopped }) => isStopped),
+      [true, false]
+    );
+  });
+
+  it("one asked just before another is given up on has its own minute in all", async (t) => {
+    const { forSaves } = coreInBackground("engine.wasm", "core-worker.js");
+    isBusy = true;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const late = /didn't answer in time/;
+    const first = assert.rejects(forSaves("one"), late);
+    await until(() => workers[0]?.asked.length === 1);
+    t.mock.timers.tick(20_000);
+    const second = assert.rejects(forSaves("two"), late);
+    await until(() => workers[0]?.asked.length === 2);
+    t.mock.timers.tick(40_000);
+    await first;
+    // The second is asked once more, of a fresh one, for what is left of its minute.
+    await until(() => workers[1]?.asked.length === 1);
+    t.mock.timers.tick(20_000);
+    await second;
+    assert.equal(workers.length, 2);
   });
 
   it("a build stopped while the core's file is still coming goes no further", async () => {
