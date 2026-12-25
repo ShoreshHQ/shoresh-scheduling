@@ -77,6 +77,9 @@ async function visit(
     await client.send("Emulation.setCPUThrottlingRate", {
       rate: line.slowdown
     });
+    const said: string[] = [];
+    page.on("console", (one) => said.push(`${one.type()}: ${one.text()}`));
+    page.on("pageerror", (one) => said.push(`error: ${one.message}`));
     const sizes: [string, Promise<number>][] = [];
     context.on("requestfinished", (request) => {
       sizes.push([
@@ -92,7 +95,13 @@ async function visit(
     });
     const seen =
       what === "choice" ? "a.choice" : what === "blank" ? NAME : ROOTS;
-    await page.locator(seen).first().waitFor({ timeout: 120_000 });
+    await page
+      .locator(seen)
+      .first()
+      .waitFor({ timeout: 120_000 })
+      .catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${said.slice(0, 10).join("\n")}`);
+      });
     const usable = Date.now() - started;
     let built: number | null = null;
     if (what === "small" || what === "medium") {

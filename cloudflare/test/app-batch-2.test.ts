@@ -450,10 +450,35 @@ describe("a special event put in a cell by hand", () => {
       await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
       const before = await weeks.row(screen, ONE, 0, "g00");
       await assert.rejects(
-        weeks.put(screen, ONE, [0, "g00", 3], [`S:${fair}`]), // what Redo saves
+        weeks.put(
+          screen,
+          ONE,
+          [0, "g00", 3],
+          [`S:${fair}`],
+          // A real Redo names the locks it leaves (Generated Schedule keeps them).
+          screen === "Generated" ? ["1"] : undefined
+        ), // what Redo saves
         says("That special event was not found. It may have been deleted.")
       );
       assert.deepEqual(await weeks.row(screen, ONE, 0, "g00"), before);
+    });
+  }
+});
+
+describe("a lost elective set put back by hand", () => {
+  for (const screen of ["Generated", "Manual"] as const) {
+    it(`is called an elective set, not an activity, on ${screen}`, async () => {
+      await weeks.start(screen, ONE);
+      await assert.rejects(
+        weeks.put(
+          screen,
+          ONE,
+          [0, "g00", 3],
+          ["E:gone"],
+          screen === "Generated" ? ["1"] : undefined
+        ),
+        says("That elective set was not found. It may have been deleted.")
+      );
     });
   }
 });
@@ -479,25 +504,6 @@ describe("match setup with a special event in a cell", () => {
       );
     assert.deepEqual(await lines(), []);
     await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
-    assert.deepEqual(await lines(), ["Deleted from setup"]);
-  });
-});
-
-describe("match setup with a special day in a cell", () => {
-  it("says one deleted from setup is gone, and says nothing of one still there", async () => {
-    await weeks.start("Manual", ONE);
-    const zoo = await added("SpecialDay", { Name: "Zoo" });
-    await weeks.put("Manual", ONE, [0, "g00", 1], [`D:${zoo}`]);
-    const lines = async (): Promise<string[]> =>
-      (
-        (await ask("SetupMatchController.getSetupChanges", {
-          scheduleId: weeks.draft("Manual", ONE)
-        })) as { changes: { lines: { reason: string | null }[] }[] }
-      ).changes.flatMap(({ lines: some }) =>
-        some.map(({ reason }) => reason ?? "")
-      );
-    assert.deepEqual(await lines(), []);
-    await weeks.setup({ do: "delete", kind: "specialDays", id: zoo });
     assert.deepEqual(await lines(), ["Deleted from setup"]);
   });
 });

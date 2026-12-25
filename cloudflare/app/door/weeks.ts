@@ -20,7 +20,7 @@ import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
 import { restoreInto, seenBy } from "./restore.ts";
 import { changedSince, setupNow, type SetupThen } from "./since.ts";
-import { automaticName, KEPT_FIRST, newSchedule } from "./version-rows.ts";
+import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { startBlankWeek, startFromWeek } from "./manual-start.ts";
 import { acceptedLines, acceptLine, noneAccepted } from "./week-accepts.ts";
 import { applyToWeek, previewApply } from "./week-apply.ts";
@@ -126,19 +126,6 @@ export function weeks(here: Here): Family {
       name: KEPT_FIRST[action],
       reason: "AutoSaved"
     });
-  };
-
-  const keptBefore = async (
-    { scheduleId, name }: Sent,
-    screen: "Generated" | "Manual"
-  ): Promise<string> => {
-    const draft = await draftToEdit(here, scheduleId, screen);
-    const { id, rows } = newSchedule(draft, {
-      name: automaticName(name, draft.week),
-      reason: "AutoSaved"
-    });
-    camp.keep(rows);
-    return id;
   };
 
   /** Once a week is built, only someone else's change to the week itself stops a save (WeekTickets). */
@@ -270,11 +257,6 @@ export function weeks(here: Here): Family {
           engineNotes: notes === null ? null : JSON.stringify(notes)
         };
       },
-      // The week as it is, kept first by name before Clear or a rainy day changes it.
-      "RainyDayController.keepGeneratedWeek": (sent: Sent) =>
-        keptBefore(sent, "Generated"),
-      "RainyDayController.keepManualWeek": (sent: Sent) =>
-        keptBefore(sent, "Manual"),
       "GeneratedUndoController.undoBuild": async ({
         scheduleId,
         versionId,
