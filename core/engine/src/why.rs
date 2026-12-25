@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::checks::{CheckModel, ShownDay, WhenNone, check_week, targets, write};
 use crate::js::{JsMap, text, truthy};
 use crate::measure::measure_week;
-use crate::notes::{notes_of, why_of};
+use crate::notes::{Notes, OpenNote, why_of};
 use crate::read::{Model, read_setup};
 use crate::setup::{list, read_parts_of_day};
 use crate::terms::Terms;
@@ -109,16 +109,17 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
     let checked = check_week(&days, &check, &t);
 
     let week = done.week;
-    let open_cells = list(week.get("openCells"));
-    let open_reasons: Vec<String> = open_cells
+    let open: Vec<OpenNote> = list(week.get("openCells"))
         .iter()
-        .map(|c| {
-            let short = c.get("shortGroupId").filter(|v| truthy(Some(v)));
-            let named = short.or(c.get("groupId")).cloned().unwrap_or_default();
-            let activity = short.and(c.get("shortActivityId"));
-            let why = OpenWhy::read(&text(c.get("why")));
+        .map(OpenNote::read)
+        .collect();
+    let open_reasons: Vec<String> = open
+        .iter()
+        .map(|cell| {
+            let (named, activity) = cell.named();
+            let why = cell.why();
             why.map_or_else(String::new, |why| {
-                open_reason(&model, &t, why, &named, activity)
+                open_reason(&model, &t, why, named, activity)
             })
         })
         .collect();
@@ -127,24 +128,8 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
         .iter()
         .map(|(field, _, name)| blank_setup_note(field, &text(Some(name)), &t))
         .collect();
-    let notes = notes_of(open_cells, list(week.get("setupBlank")), done.floor);
-    let floor_reason = notes
-        .get("floor")
-        .filter(|f| f.is_object())
-        .map_or(Value::Null, |f| {
-            let name = if truthy(f.get("name")) {
-                text(f.get("name"))
-            } else {
-                String::new()
-            };
-            Value::from(floor_note(
-                &text(f.get("kind")),
-                &name,
-                f.get("built"),
-                f.get("imported"),
-                &t,
-            ))
-        });
+    let notes = Notes::of(open, list(week.get("setupBlank")), done.floor);
+    let floor_reason = notes.floor.as_ref().map(|floor| floor_note(floor, &t));
     let measure = measure_week(&checked, &model.acts, &check, &days);
 
     let mut out = write(&checked, &days, WhenNone::Empty);
@@ -152,9 +137,9 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
     out.insert("wholeFlags".into(), json!(checked.whole));
     out.insert("openReasons".into(), json!(open_reasons));
     out.insert("setupNotes".into(), json!(setup_notes));
-    out.insert("floorReason".into(), floor_reason);
+    out.insert("floorReason".into(), json!(floor_reason));
     out.insert("measure".into(), measure.json());
-    out.insert("notes".into(), notes.clone());
+    out.insert("notes".into(), notes.json());
     out.insert("why".into(), why_of(&notes, camp, &t));
     Value::Object(out)
 }

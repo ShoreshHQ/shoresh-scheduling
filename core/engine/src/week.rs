@@ -15,7 +15,7 @@ use crate::week_floor::floor;
 use crate::week_run::{RUN_WORK, Run};
 use crate::week_state::Day;
 use crate::why::open_reason;
-use crate::words::{blank_setup_note, floor_note};
+use crate::words::{FloorNote, blank_setup_note, floor_note};
 
 /// GEN-1.3, GEN-1.4, GEN-1.11: why a setup can't be built, in camp words (`engine.js` stopWords).
 fn stop_words(says: Stop, t: &Terms) -> String {
@@ -70,13 +70,13 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
 
     // GEN-8.23: what the floor found, its reason said in camp words.
     let reason = found.reason.map(|reason| {
-        let name = if found.name.is_null() {
-            String::new()
-        } else {
-            text(Some(&found.name))
+        let note = FloorNote {
+            kind: reason.code().into(),
+            name: found.name.clone(),
+            built: Some(found.built.into()),
+            imported: found.imported.map(Value::from),
         };
-        let [built, imported] = [Some(found.built), found.imported].map(|n| n.map(Value::from));
-        floor_note(reason.code(), &name, built.as_ref(), imported.as_ref(), t)
+        floor_note(&note, t)
     });
 
     // The days with the replaced ones put back as they were, in date order (withReplaced).

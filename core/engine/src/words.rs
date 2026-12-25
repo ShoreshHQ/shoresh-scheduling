@@ -3,10 +3,10 @@
 //! checks and the build keep problems as codes and ids; only this module makes their sentences
 //! (`docs/conversion/core-shape.md`, section 3).
 
-use crate::js::text;
+use crate::js::{text, truthy};
 use crate::terms::{Terms, article, listed};
 use crate::week_rules::{OpenWhy, Rule};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// What a sentence names: each only where its rule uses it. A name that is empty counts as
 /// not there, as in JavaScript.
@@ -112,29 +112,62 @@ pub fn blank_setup_note(field: &str, name: &str, t: &Terms) -> String {
     format!("{name}: {label} is blank, so it counts as 1")
 }
 
-/// GEN-8.23: what the floor found. kind "frame": the imported week no longer matches this one;
-/// otherwise this week is still emptier than the imported week (built and imported filled).
-/// built and imported are written as JavaScript writes them in text (a missing one "undefined").
-pub fn floor_note(
-    kind: &str,
-    name: &str,
-    built: Option<&Value>,
-    imported: Option<&Value>,
-    t: &Terms,
-) -> String {
+/// GEN-8.23: what the floor has to say.
+pub struct FloorNote {
+    /// "frame": the imported week no longer matches this one; otherwise this week is still emptier
+    /// than it.
+    pub kind: Value,
+    /// The imported week's name, null when it has none.
+    pub name: Value,
+    /// This week's cells filled.
+    pub built: Option<Value>,
+    /// The imported week's.
+    pub imported: Option<Value>,
+}
+
+impl FloorNote {
+    /// The floor's note, from what a build answers of its floor with the reason as its code; none
+    /// when it has nothing to say.
+    pub fn read(floor: &Value) -> Option<Self> {
+        let of = |name: &str| floor.get(name).filter(|v| truthy(Some(v))).cloned();
+        Some(Self {
+            kind: of("reason")?,
+            name: of("importedName").unwrap_or_default(),
+            built: floor.get("built").cloned(),
+            imported: floor.get("imported").cloned(),
+        })
+    }
+
+    /// The note as a week's notes keep it. A count not given is left out, as JSON.stringify leaves
+    /// out undefined.
+    pub fn json(&self) -> Value {
+        let mut out = json!({ "kind": self.kind, "name": self.name });
+        for (name, count) in [("built", &self.built), ("imported", &self.imported)] {
+            if let (Some(out), Some(count)) = (out.as_object_mut(), count) {
+                out.insert(name.into(), count.clone());
+            }
+        }
+        out
+    }
+}
+
+/// GEN-8.23: what the floor found, in camp words. A count is written as JavaScript writes it in
+/// text (a missing one "undefined").
+pub fn floor_note(floor: &FloorNote, t: &Terms) -> String {
     let week = t.s_in("Week");
-    let called = if name.is_empty() {
+    let called = if floor.name.is_null() {
         String::new()
     } else {
-        format!(" (\"{name}\")")
+        format!(" (\"{}\")", text(Some(&floor.name)))
     };
-    if kind == "frame" {
+    if text(Some(&floor.kind)) == "frame" {
         return format!(
             "The imported {week}{called} no longer matches this {week}'s days, {} or {}, so it wasn't compared.",
             t.p_in("TimeBlock"),
             t.p_in("Group")
         );
     }
+    let built = floor.built.as_ref();
     format!(
         "This {week} has {} {} filled; the imported {week}{called} has {}.",
         text(built),
@@ -143,7 +176,7 @@ pub fn floor_note(
         } else {
             "cells"
         },
-        text(imported)
+        text(floor.imported.as_ref())
     )
 }
 
@@ -178,7 +211,15 @@ mod tests {
             "Filling it would leave a group short of a weekly minimum"
         );
         assert_eq!(
-            floor_note("emptier", "Week 1", Some(&1.into()), Some(&3.into()), &t),
+            floor_note(
+                &FloorNote {
+                    kind: "emptier".into(),
+                    name: "Week 1".into(),
+                    built: Some(1.into()),
+                    imported: Some(3.into()),
+                },
+                &t
+            ),
             "This week has 1 cell filled; the imported week (\"Week 1\") has 3."
         );
     }
