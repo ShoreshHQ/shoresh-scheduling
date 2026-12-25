@@ -693,7 +693,7 @@ describe("By offering", () => {
     ).toBe(true);
   });
 
-  it("the padlock locks a seat as it is, and the cursor stays on that camper", async () => {
+  it("the padlock locks a seat as it is, and the cursor stays on it", async () => {
     const element = await render({ view: assignedView() });
     await openCell(element);
     changeSeat.mockResolvedValue(assignedView({ revision: 3 }));
@@ -707,10 +707,16 @@ describe("By offering", () => {
       blockId: "b1",
       locked: true
     });
-    expect(text($(element, '[data-id="status"]'))).toBe(
+    // Said in the pop-out, and not behind it as well; nor again once it is closed.
+    expect(within(element, '[data-id="status"]').map(text)).toEqual([
       "Locked Maya Fernwood."
-    );
-    expect(popOut(element).shadowRoot.activeElement.dataset.camper).toBe("c1");
+    ]);
+    expect(text($(element, '[data-id="status"]'))).toBe("");
+    const { dataset } = popOut(element).shadowRoot.activeElement;
+    expect([dataset.id, dataset.camper]).toEqual(["lock", "c1"]);
+    popOut(element).dispatchEvent(new CustomEvent("close"));
+    await flush();
+    expect(text($(element, '[data-id="status"]'))).toBe("");
   });
 
   it("a camper picked, then another elective: moved there by hand, locked", async () => {
@@ -726,9 +732,9 @@ describe("By offering", () => {
       blockId: "b1",
       offeringId: "o2"
     });
-    expect(text($(element, '[data-id="status"]'))).toBe(
+    expect(within(element, '[data-id="status"]').map(text)).toEqual([
       "Moved Maya Fernwood to Drama, locked."
-    );
+    ]);
   });
 
   it("a refused change is said in the pop-out, once, and nothing else changes", async () => {

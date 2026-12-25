@@ -442,7 +442,8 @@ private class AgentElectiveSeatsTest {
       Test.stopTest();
       String words = 'Locked: Synthetic Camper 1 · Monday · Period 1';
       Assert.areEqual(words, screen);
-      Assert.areEqual(409, refused[0], String.valueOf(refused[1]));
+      // Refused, as a locked schedule cell is; not a conflict: nobody changed it since.
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
       Assert.isTrue(
         String.valueOf(refused[1]).contains(words),
         String.valueOf(refused[1])

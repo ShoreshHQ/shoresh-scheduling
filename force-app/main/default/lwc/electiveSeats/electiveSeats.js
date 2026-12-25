@@ -1241,6 +1241,7 @@ export default class ElectiveSeats extends LightningElement {
     this.openFor = camperId;
     this.openAsked = null;
     this.error = null;
+    this.status = "";
     this.focusAfter = TIME;
   }
   /** Another elective at the same time, in the open one's place. */
@@ -1268,6 +1269,8 @@ export default class ElectiveSeats extends LightningElement {
     this.openCell = null;
     this.openAsked = null;
     this.error = null;
+    // Heard already, in there.
+    this.status = "";
     this.focusAfter = `button[data-cell="${cssEscape(key)}"]`;
   }
 
@@ -1582,8 +1585,9 @@ export default class ElectiveSeats extends LightningElement {
     }
   }
 
+  /** Said here, but for a time that is open, which says it itself (c/electiveTime). */
   get statusText() {
-    return this.status;
+    return this.openCell ? "" : this.status;
   }
 
   // ---------- Download (a final run's main button) ----------

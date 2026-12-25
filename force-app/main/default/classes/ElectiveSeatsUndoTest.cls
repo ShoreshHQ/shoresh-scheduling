@@ -45,6 +45,16 @@ private class ElectiveSeatsUndoTest {
     return null;
   }
 
+  /**
+   * Ends the requests under test, with room left: a test holds at most two saves, so a query added
+   * to one save can't fail a test here on the limit.
+   */
+  private static void stopWithRoom() {
+    Integer queries = Limits.getQueries();
+    Test.stopTest();
+    Assert.isTrue(queries <= 60, 'Queries: ' + queries);
+  }
+
   // ELECT-5.16
   @IsTest
   static void aMoveTakenBackIsTheOldSeatAndItsLock() {
@@ -55,19 +65,33 @@ private class ElectiveSeatsUndoTest {
       Assignment__c before = camp.mondaySeat(0);
 
       Test.startTest();
-      view = camp.move(view.revision, 0, 'Archery');
-      Assignment__c moved = camp.mondaySeat(0);
-      Decimal movedAt = view.revision;
-      view = putBack(camp, view.revision, before);
+      Decimal movedAt = camp.move(view.revision, 0, 'Archery').revision;
+      view = putBack(camp, movedAt, before);
+      stopWithRoom();
       Assignment__c undone = camp.mondaySeat(0);
       Assert.areEqual(movedAt + 1, view.revision, 'One save');
       Assert.areEqual(before.Id, undone.Id);
       Assert.areEqual(camp.ids.get('o:Drama'), undone.Offering__c);
       Assert.areEqual(both.Id, undone.LinkedChoice__c, 'Its set again');
       Assert.isFalse(undone.Locked__c || undone.ByHand__c);
+    }
+  }
 
-      view = putBack(camp, view.revision, moved);
-      Test.stopTest();
+  // ELECT-5.16
+  @IsTest
+  static void aMoveMadeAgainIsTheNewSeatAndItsLock() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      LinkedChoice__c both = camp.dramaBothDays('All', null);
+      ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
+      Assignment__c before = camp.mondaySeat(0);
+      view = camp.move(view.revision, 0, 'Archery');
+      Assignment__c moved = camp.mondaySeat(0);
+
+      Test.startTest();
+      view = putBack(camp, view.revision, before);
+      putBack(camp, view.revision, moved);
+      stopWithRoom();
       Assignment__c redone = camp.mondaySeat(0);
       Assert.areEqual(camp.ids.get('o:Archery'), redone.Offering__c);
       Assert.isNull(redone.LinkedChoice__c);
@@ -81,21 +105,33 @@ private class ElectiveSeatsUndoTest {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
-
-      Test.startTest();
       view = camp.move(view.revision, 0, 'Archery');
       Assignment__c moved = camp.mondaySeat(0);
+
+      Test.startTest();
       view = camp.unlockSeat(view.revision, 0);
       Assert.isFalse(camp.mondaySeat(0).ByHand__c);
-      view = putBack(camp, view.revision, moved);
+      putBack(camp, view.revision, moved);
+      stopWithRoom();
       Assignment__c seat = camp.mondaySeat(0);
       Assert.isTrue(seat.Locked__c && seat.ByHand__c, 'By hand as before');
+    }
+  }
 
-      // By hand only while it is locked.
+  // ELECT-5.16: by hand only while it is locked.
+  @IsTest
+  static void aSeatPutBackUnlockedIsNotByHand() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = camp.move(view.revision, 0, 'Archery');
+      Assignment__c moved = camp.mondaySeat(0);
       moved.Locked__c = false;
+
+      Test.startTest();
       putBack(camp, view.revision, moved);
-      Test.stopTest();
-      seat = camp.mondaySeat(0);
+      stopWithRoom();
+      Assignment__c seat = camp.mondaySeat(0);
       Assert.isFalse(seat.Locked__c || seat.ByHand__c);
     }
   }
@@ -108,15 +144,28 @@ private class ElectiveSeatsUndoTest {
 
       Test.startTest();
       ElectiveSeats.RunView view = camp.move(1, 0, 'Archery');
+      view = putBack(camp, view.revision, null);
+      stopWithRoom();
+      Assert.areEqual(0, view.seats.size());
+    }
+  }
+
+  // ELECT-5.16
+  @IsTest
+  static void aSeatTakenAwayIsPutBackAndIsNotTakenAwayTwice() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      ElectiveSeats.RunView view = camp.move(1, 0, 'Archery');
       Assignment__c placed = camp.mondaySeat(0);
       view = putBack(camp, view.revision, null);
-      Assert.areEqual(0, view.seats.size());
+
+      Test.startTest();
       Assert.areEqual(
         'That seat is no longer there. Reload the page.',
         refusalOf(camp, view.revision, null)
       );
       putBack(camp, view.revision, placed);
-      Test.stopTest();
+      stopWithRoom();
       Assignment__c again = camp.mondaySeat(0);
       Assert.areEqual(camp.ids.get('o:Archery'), again.Offering__c);
       Assert.isTrue(again.Locked__c && again.ByHand__c);
@@ -125,10 +174,9 @@ private class ElectiveSeatsUndoTest {
 
   // ELECT-5.16
   @IsTest
-  static void aSeatIsNotPutBackOverALaterChangeOrIntoALinkedChoiceThatIsNotItsOwn() {
+  static void aSeatIsNotPutBackOverALaterChange() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      LinkedChoice__c both = camp.dramaBothDays('All', null);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       Assignment__c before = camp.mondaySeat(0);
 
@@ -138,19 +186,38 @@ private class ElectiveSeatsUndoTest {
         'These seats have changed since you opened them. Reload the page to see them.',
         refusalOf(camp, view.revision - 1, before)
       );
-      Assignment__c wrong = camp.mondaySeat(1);
-      wrong.Offering__c = camp.ids.get('o:Drama');
-      wrong.LinkedChoice__c = both.Id;
-      // For nobody now.
-      both.AppliesTo__c = 'OnlyThese';
-      Database.update(both, AccessLevel.USER_MODE);
-      String refusal = refusalOf(camp, view.revision, wrong);
-      Test.stopTest();
-
-      Assert.isTrue(refusal.contains('doesn\'t match it'), refusal);
-      Assignment__c seat = camp.mondaySeat(0);
-      Assert.areEqual(camp.ids.get('o:Archery'), seat.Offering__c);
-      Assert.isTrue(seat.Locked__c, 'Nothing changed');
+      stopWithRoom();
+      assertStillInArchery(camp);
     }
+  }
+
+  // ELECT-5.16
+  @IsTest
+  static void aSeatIsNotPutBackIntoALinkedChoiceThatIsNotItsOwn() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      LinkedChoice__c both = camp.dramaBothDays('All', null);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      Assignment__c wrong = camp.mondaySeat(0);
+      wrong.LinkedChoice__c = both.Id;
+      view = camp.move(view.revision, 0, 'Archery');
+      // For nobody now.
+      Database.update(
+        new LinkedChoice__c(Id = both.Id, AppliesTo__c = 'OnlyThese'),
+        AccessLevel.USER_MODE
+      );
+
+      Test.startTest();
+      String refusal = refusalOf(camp, view.revision, wrong);
+      stopWithRoom();
+      Assert.isTrue(refusal.contains('doesn\'t match it'), refusal);
+      assertStillInArchery(camp);
+    }
+  }
+
+  private static void assertStillInArchery(ElectiveSeatsCamp camp) {
+    Assignment__c seat = camp.mondaySeat(0);
+    Assert.areEqual(camp.ids.get('o:Archery'), seat.Offering__c);
+    Assert.isTrue(seat.Locked__c, 'Nothing changed');
   }
 }

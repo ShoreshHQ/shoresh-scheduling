@@ -14,7 +14,8 @@ const ELSEWHERE = "elsewhere";
  *
  * at: electiveSeats/time.js electiveAt. asked: the panel of the camper asked about, or null, and
  * askedId whose it is. startAt: the camper the cursor starts on. canChange: seats can be changed
- * now. isDraft: they can be changed at all. error: why the last change was refused. noun: the
+ * now. isDraft: they can be changed at all. error: why the last change was refused. said: what the
+ * last change did, read out here because some screen readers leave out what is behind. noun: the
  * camp's word for campers.
  * Fires move { camperId, offeringId }, lock { camperId, locked }, ask { camperId } (null: closed),
  * open { offeringId }, close.
@@ -27,6 +28,7 @@ export default class ElectiveTime extends LightningElement {
   @api canChange = false;
   @api isDraft = false;
   @api error;
+  @api said;
   @api noun = "campers";
 
   typed = "";
@@ -36,22 +38,28 @@ export default class ElectiveTime extends LightningElement {
   over = null;
   // The camper last worked on: where the cursor goes back to once a change is saved.
   last = null;
+  // What of theirs was worked on: the name, or the padlock.
+  lastOn = "name";
   // The electives along the bottom, by place, once one was opened from there.
   places = null;
   cursor = null;
 
-  /** The cursor on the camper's panel, the camper last worked on, or the heading. */
+  /** The cursor on the camper's panel, what was last worked on, or the heading. */
   @api
   focus() {
     const camperId = this.last || this.startAt;
     const at =
       this.template.querySelector('[data-id="asked"]') ||
+      (this.last && this.partOf(this.lastOn, this.last)) ||
       (camperId && this.nameOf(camperId)) ||
       this.template.querySelector('[data-id="heading"]');
     at.focus();
   }
   nameOf(camperId) {
-    return [...this.template.querySelectorAll('[data-id="name"]')].find(
+    return this.partOf("name", camperId);
+  }
+  partOf(part, camperId) {
+    return [...this.template.querySelectorAll(`[data-id="${part}"]`)].find(
       ({ dataset }) => dataset.camper === camperId
     );
   }
@@ -127,6 +135,9 @@ export default class ElectiveTime extends LightningElement {
       expanded: String(isAsked),
       canMove,
       canDrag: String(canMove),
+      // Their panel's Move: only with somewhere to go.
+      canGo:
+        canMove && (this.at.tiles.length > 0 || one.at !== this.at.offeringId),
       canLock: this.isDraft && one.isPlaced,
       open: !one.locked,
       lockName: `${one.locked ? "Unlock" : "Lock"} ${one.name}${
@@ -169,7 +180,7 @@ export default class ElectiveTime extends LightningElement {
     });
   }
   get hasTiles() {
-    return this.at.tiles.length > 0;
+    return this.offered.length > 0;
   }
   get cannotChange() {
     return !this.canChange;
@@ -253,6 +264,7 @@ export default class ElectiveTime extends LightningElement {
     event.preventDefault();
     const camperId = this.held;
     this.last = camperId;
+    this.lastOn = "name";
     this.putDown();
     this.dispatchEvent(
       new CustomEvent("move", {
@@ -276,6 +288,7 @@ export default class ElectiveTime extends LightningElement {
   handleLock(event) {
     const camperId = event.currentTarget.dataset.camper;
     this.last = camperId;
+    this.lastOn = "lock";
     this.putDown();
     this.dispatchEvent(
       new CustomEvent("lock", {
@@ -290,7 +303,16 @@ export default class ElectiveTime extends LightningElement {
   handleClose() {
     this.dispatchEvent(new CustomEvent("close"));
   }
-  /** Escape puts down who is held, the cursor back on them, then closes. Tab stays on this screen while it is open. */
+  /** Escape in a search typed in: the search is emptied, and the cursor stays there. */
+  emptiesSearch(event) {
+    if (event.target.dataset?.id !== "search" || !this.typed) return false;
+    this.typed = "";
+    return true;
+  }
+  /**
+   * Escape empties the search, or puts down who is held, the cursor back on them; then it closes.
+   * Tab stays on this screen while it is open.
+   */
   handleKey(event) {
     // The search keeps its own Undo: from outside, the key would not look typed.
     if (
@@ -303,6 +325,7 @@ export default class ElectiveTime extends LightningElement {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
+      if (this.emptiesSearch(event)) return;
       const { held } = this;
       if (held) {
         this.putDown();

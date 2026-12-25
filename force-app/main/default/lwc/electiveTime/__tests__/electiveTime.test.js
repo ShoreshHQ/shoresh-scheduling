@@ -265,6 +265,23 @@ describe("moving a camper", () => {
     expect(view.tiles()).toEqual(["o2", "o3", "o4"]);
   });
 
+  it("into the only elective then: its row comes for them, and goes once they are put", async () => {
+    const view = await open({ at: at({ tiles: [] }) });
+    expect(view.all('[data-id="tiles"]')).toEqual([]);
+    await pick(view, "c5");
+    expect(view.isOn(view.tile("o1"))).toBe(true);
+    view.tile("o1").click();
+    await flush();
+    expect(view.sent.slice(-1)).toEqual([
+      ["move", { camperId: "c5", offeringId: "o1" }]
+    ]);
+    expect(view.all('[data-id="tiles"]')).toEqual([]);
+    // Someone already in it has nowhere to go.
+    view.name("c1").click();
+    await flush();
+    expect(view.all("c-asked-for")[0].canMove).toBe(false);
+  });
+
   it("dragged onto an elective, over its seats or not, or onto Placed Here", async () => {
     const view = await open();
     await drag(view.row("c5"), "dragstart");
@@ -402,6 +419,32 @@ describe("an elective along the bottom", () => {
 });
 
 describe("the keyboard", () => {
+  it("Escape empties a search first, the cursor still in it, and then closes", async () => {
+    const view = await open();
+    const [box] = view.all('[data-id="search"]');
+    box.focus();
+    await search(view, "maple");
+    await press(box, "Escape");
+    expect(box.value).toBe("");
+    expect(view.lists()[1][1]).toHaveLength(2);
+    expect(view.isOn(box)).toBe(true);
+    expect(view.sent).toEqual([]);
+    await press(box, "Escape");
+    expect(view.sent.map(([type]) => type)).toEqual(["close"]);
+  });
+
+  it("goes back to the padlock after a lock, and to the name after a move", async () => {
+    const view = await open();
+    view.lock("c1").click();
+    view.screen.focus();
+    expect(view.isOn(view.lock("c1"))).toBe(true);
+    await pick(view, "c1");
+    view.tile("o2").click();
+    await flush();
+    view.screen.focus();
+    expect(view.isOn(view.name("c1"))).toBe(true);
+  });
+
   it("Escape puts down who was picked, the cursor back on them, and then closes", async () => {
     const view = await open();
     await pick(view, "c1");

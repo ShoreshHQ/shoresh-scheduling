@@ -6,13 +6,24 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844, touch: true };
 
 const go = (page: Page, screen: string): Promise<void> =>
   page.locator(`c-menu [data-screen="${screen}"]`).click();
+/** The same on a phone, whose menu is one row until it is opened. */
+async function goAnywhere(page: Page, screen: string): Promise<void> {
+  await page.locator("c-roots").waitFor({ state: "attached" });
+  await page.waitForTimeout(900);
+  const row = page.getByRole("button", { name: /^Menu/ });
+  if (await row.isVisible()) {
+    await row.tap();
+  }
+  await go(page, screen);
+}
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 /** A menu on the bar opened, then the row at the end of `rows`, through the one it is under. */
@@ -249,6 +260,54 @@ describe("electives, walked", () => {
       await picture(page, "10-roots-seats");
     }));
 
+  // Lower Camp has only Nature Walk then, and two campers without a seat.
+  for (const [how, size] of [
+    ["by key", DESK],
+    ["by tap, on a phone", PHONE]
+  ] as const) {
+    it(`places a camper in the only elective there is, ${how}`, () =>
+      chrome.walked(size, async (page) => {
+        const press = (at: Locator): Promise<void> =>
+          size === DESK ? at.press("Enter") : at.tap();
+        await goAnywhere(page, "generatedSchedule");
+        await page.locator('[data-id="generate"] button').click();
+        await page.locator('[data-id="publish-menu"]:visible').waitFor();
+        await page.waitForTimeout(900);
+        await goAnywhere(page, "electiveSeats");
+        await page.locator(id("primary")).click();
+        const says = page.locator(id("status"));
+        await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+        await press(
+          page.locator('tr[data-offering="of3"] button[data-cell]').first()
+        );
+        const left = page
+          .locator('[data-group="none"] [data-id="name"]:visible')
+          .first();
+        await left.waitFor();
+        assert.equal(await page.locator(id("tiles")).count(), 0);
+        const camper = String(await left.getAttribute("data-camper"));
+        await press(left);
+        await press(page.locator(id("move")));
+        const only = page.locator(id("tile"));
+        await only.waitFor();
+        assert.equal(await only.count(), 1);
+        await picture(page, `9-only-one-${size === DESK ? "desk" : "phone"}`);
+        if (size === DESK) {
+          assert.match(await focused(page), /^BUTTON Move .* to Nature Walk/);
+          await page.keyboard.press("Enter");
+        } else {
+          await only.tap();
+        }
+        await says.getByText(/^Moved .* to Nature Walk, locked\.$/).waitFor();
+        await page
+          .locator(
+            `[data-group="here"] [data-id="lock"][data-camper="${camper}"][aria-pressed="true"]`
+          )
+          .waitFor();
+        assert.equal(await page.locator(id("tiles")).count(), 0);
+      }));
+  }
+
   it("keeps the seats' bar on one line at every width, with two elective sets", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -288,6 +347,17 @@ describe("electives, walked", () => {
           });
           const said = `${what}, ${String(width)}: ${String(past)} past, ${String(lines)} lines`;
           assert.ok(past <= 0.5 && lines === 1, said);
+          // The schedule's name gives way only once the bar has begun to fold.
+          const schedule = page.locator(`${id("schedule")} c-rail-pop .label`);
+          if (
+            what === "two-schedules" &&
+            (await bar.getAttribute("data-fold")) === "0"
+          ) {
+            const isWhole = await schedule.evaluate(
+              (word) => word.scrollWidth <= word.clientWidth
+            );
+            assert.ok(isWhole, `${said}, the schedule is cut`);
+          }
           // Which week it is, and which view, are never cut to "Wee…"; a long set's name may be.
           for (const picker of ["week", "view-picker"]) {
             const cut = await page

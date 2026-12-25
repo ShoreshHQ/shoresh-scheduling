@@ -308,6 +308,14 @@ ul {
   right: 6px;
 }
 
+/* High contrast draws no fill or shadow: what is typed in and pressed has an edge there. */
+@media (forced-colors: active) {
+  .search,
+  .tile {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* A phone: the groups one after another, the electives still at the foot. */
 @media (max-width: 48em) {
   .groups {
@@ -333,17 +341,23 @@ ul {
     margin-left: auto;
   }
 
-  /* One line each: the name, then its seats. */
+  /* The name, on two lines when it is long, then its seats. */
   .tile {
     flex-direction: row;
     align-items: center;
     gap: var(--scheduler-s2);
-    height: var(--scheduler-control-h);
-    padding: 0 var(--scheduler-s2);
+    height: 100%;
+    min-height: var(--scheduler-control-h);
+    padding: var(--scheduler-s1) var(--scheduler-s2);
   }
 
   .tile-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .tile-words {

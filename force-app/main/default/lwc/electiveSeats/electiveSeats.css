@@ -536,6 +536,11 @@ table {
   --scheduler-pop-label-max: var(--scheduler-bar-label-max, 8em);
 }
 
+/* Whole while the bar has room for it; the first thing to give way when it has not. */
+.bar[data-fold="0"] .schedule-picker {
+  --scheduler-pop-label-max: none;
+}
+
 /* On the narrowest phones it gives up a little more, so two sets and two schedules fit at 320. */
 .bar[data-fold="3"] .schedule-picker {
   --scheduler-pop-label-max: min(3.125rem, 14vw);

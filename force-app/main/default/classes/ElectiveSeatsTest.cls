@@ -704,14 +704,16 @@ private class ElectiveSeatsTest {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
-
-      Test.startTest();
       view = camp.lockSeat(view.revision, 0);
       Assert.areEqual(
         both.Id,
         camp.mondaySeat(0).LinkedChoice__c,
         'A lock keeps it'
       );
+
+      Test.startTest();
+      // A locked seat isn't moved until it is unlocked (ELECT-5.2).
+      view = camp.unlockSeat(view.revision, 0);
       view = camp.move(view.revision, 0, 'Archery');
       Test.stopTest();
 
