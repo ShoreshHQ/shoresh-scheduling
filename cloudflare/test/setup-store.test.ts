@@ -143,6 +143,16 @@ async function startedWeek(camp: {
   const reopened = await camp.records.read(week);
   assert.ok("answer" in reopened);
   assert.equal(reopened.answer.schedule.option, 1);
+  // Another week of the same program is its own: started, it is empty, and the built one stays.
+  const next = { ...week, week: "week-2" } as const;
+  assert.ok(
+    "answer" in (await camp.setup.startWeek({ ...next, what: "startWeek" }))
+  );
+  const other = await camp.records.read(next);
+  assert.ok("answer" in other, JSON.stringify(other));
+  assert.equal(other.answer.schedule.option, null);
+  assert.equal(other.answer.week.id, "week-2");
+  assert.deepEqual(await camp.records.read(week), reopened);
   // What was built is in a schedule: a delete asks about it.
   const placed = built.days.flatMap(({ items }) => items)[0]?.id ?? "";
   assert.deepEqual(

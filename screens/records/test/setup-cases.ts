@@ -1256,6 +1256,22 @@ export const setupCases: Readonly<
           )
         ],
         [
+          "moved, with who it is for sent wrong: said of that row",
+          [
+            moved,
+            put("whoRows", {
+              ...forCit,
+              id: "for-bunk-2",
+              division: "juniors"
+            })
+          ],
+          notAllowed(
+            "whoRows",
+            "for-bunk-2",
+            "This division belongs to a different program than the elective set."
+          )
+        ],
+        [
           "for another program's division",
           [add("whoRows", forCit)],
           notAllowed(
