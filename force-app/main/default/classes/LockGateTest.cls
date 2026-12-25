@@ -40,7 +40,7 @@ private class LockGateTest {
         ScheduleGrid.CARRIES_ON
       );
       Assert.areEqual(
-        'Group A · Monday · Period 2 is locked.',
+        'Locked: Group A · Monday · Period 2',
         GeneratedTestData.refusal(longer)
       );
       Test.stopTest();
@@ -93,7 +93,7 @@ private class LockGateTest {
         ''
       );
       Assert.areEqual(
-        'Bunk Nine (Juniors) · Monday · Period 2 is locked.',
+        'Locked: Bunk Nine (Juniors) · Monday · Period 2',
         GeneratedTestData.refusal(other)
       );
       Test.stopTest();
@@ -208,7 +208,7 @@ private class LockGateTest {
         WeekTickets.stamp(ScheduleDays.read(draftId))
       );
       Test.stopTest();
-      Assert.areEqual('Group A · Monday · Period 2 is locked.', refused);
+      Assert.areEqual('Locked: Group A · Monday · Period 2', refused);
       Assert.areEqual(
         '',
         GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))[
@@ -317,10 +317,7 @@ private class LockGateTest {
           );
         Assert.fail('Apply never changes a locked cell');
       } catch (SchedulingException e) {
-        Assert.areEqual(
-          'Group A · Monday · Period 2 is locked.',
-          e.getMessage()
-        );
+        Assert.areEqual('Locked: Group A · Monday · Period 2', e.getMessage());
       }
       Test.stopTest();
       Assert.areEqual(

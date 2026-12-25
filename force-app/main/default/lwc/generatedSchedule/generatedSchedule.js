@@ -1314,7 +1314,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.focusedSlot = event.detail.slot;
     const cell = this.focusedCell;
     if (cell && this.weekEditor) {
-      this.weekEditor.say(`${cell.where} is locked.`);
+      this.weekEditor.say(`Locked: ${cell.where}`);
     }
   }
 
@@ -1347,7 +1347,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           notPlaced: []
         };
         this.showInEditor("again");
-        // A line such as "<cell> is locked." is no longer true once the Lock or Unlock is saved.
+        // A line such as "Locked: <cell>" is no longer true once the Lock or Unlock is saved.
         if (this.weekEditor) {
           this.weekEditor.clearNotice();
         }

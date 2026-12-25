@@ -1765,7 +1765,7 @@ describe("Shoresh for AI tools and the command line", () => {
       ends_at: "Period 3"
     });
     expect(lockedLonger.done.text).toContain(
-      "Bunk 2 · Monday · Period 2 is locked."
+      "Locked: Bunk 2 · Monday · Period 2"
     );
     expect(lockedLonger.seen).toHaveLength(1);
     const sameEnd = await send("change_cell_length", {
@@ -1873,7 +1873,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
     const changed = await send("take_out_cell", {
@@ -2031,7 +2031,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     // Only the week was read: nothing was sent to be saved.
     expect(seen).toHaveLength(1);
@@ -2177,7 +2177,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
     const unknown = await send({
@@ -2332,7 +2332,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
   });

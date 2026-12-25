@@ -407,7 +407,7 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(setLocksOnServer).not.toHaveBeenCalled();
     expect(q(element, '[data-id="slot-editor"]')).toBeNull();
     expect(menuLabels(element)).toContain("Unlock Bunk 1 · Monday · Period 1");
-    expect(notice(element)).toBe("Bunk 1 · Monday · Period 1 is locked.");
+    expect(notice(element)).toBe("Locked: Bunk 1 · Monday · Period 1");
     expect(grid(element).shadowRoot.activeElement).toBe(cell);
   });
 
@@ -423,7 +423,7 @@ describe("hand editing on the Generated Schedule screen", () => {
   it("an Unlock from the menu reaches the editor: the line saying it is locked goes, and the cell can be typed into again", async () => {
     const element = await render(savedWeek({ locks: [[",1,,", ",,,"]] }));
     await press(cellAt(element, "0-1"), "Enter");
-    expect(notice(element)).toBe("Bunk 1 · Monday · Period 1 is locked.");
+    expect(notice(element)).toBe("Locked: Bunk 1 · Monday · Period 1");
     const unlocked = savedWeek();
     setLocksOnServer.mockResolvedValue({
       conflict: false,

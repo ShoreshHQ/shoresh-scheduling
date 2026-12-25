@@ -110,7 +110,7 @@ export function notSaved(
   if (failure.kind === "refused") {
     const cell = cellIn(failure.problem, week, dayName);
     if (failure.problem.says === "cellLocked" && cell !== "") {
-      return `${name} isn't saved. ${cell} is locked.`;
+      return `${name} isn't saved. Locked: ${cell}`;
     }
     if (failure.problem.says === "requestTooBig") {
       return `${name} isn't saved. It holds more than Shoresh can save at once.`;
