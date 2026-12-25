@@ -70,7 +70,8 @@ async function open(props = {}) {
         [...group.querySelectorAll('[data-id="name"]')].map(text)
       ]),
     row: (id) => all(`.person[data-camper="${id}"]`)[0],
-    focused: () => screen.shadowRoot.activeElement
+    // Asked, not compared: a failure would print the whole page, and never end.
+    isOn: (element) => !!element && screen.shadowRoot.activeElement === element
   };
 }
 const press = async (on, key, more) => {
@@ -237,7 +238,7 @@ describe("moving a camper", () => {
   it("from the panel: the cursor goes to the electives, and a press moves them", async () => {
     const view = await open();
     await pick(view, "c1");
-    expect(view.focused()).toBe(view.tile("o2"));
+    expect(view.isOn(view.tile("o2"))).toBe(true);
     expect(view.tile("o2").getAttribute("aria-label")).toBe(
       "Move Ada Pinecone to Drama, 5 of 4"
     );
@@ -248,7 +249,7 @@ describe("moving a camper", () => {
     ]);
     expect(view.sent.some(([type]) => type === "open")).toBe(false);
     view.screen.focus();
-    expect(view.focused()).toBe(view.name("c1"));
+    expect(view.isOn(view.name("c1"))).toBe(true);
   });
 
   it("from the panel to this elective: it is offered last along the bottom, only meanwhile", async () => {
@@ -367,7 +368,7 @@ describe("an elective along the bottom", () => {
     expect(view.tiles()).toEqual(["o2", "o1", "o4"]);
     expect(text(view.all('[data-id="heading"]')[0])).toBe("Art · Mon 12:30");
     view.screen.focus();
-    expect(view.focused()).toBe(view.all('[data-id="heading"]')[0]);
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
     view.tile("o4").click();
     await answer(view, CHESS, [ARCHERY, DRAMA, ART]);
     expect(view.tiles()).toEqual(["o2", "o1", "o3"]);
@@ -379,11 +380,11 @@ describe("an elective along the bottom", () => {
     view.tile("o3").click();
     await flush();
     view.screen.focus();
-    expect(view.focused()).toBe(view.name("c5"));
+    expect(view.isOn(view.name("c5"))).toBe(true);
     view.tile("o2").click();
     await answer(view, DRAMA, [ARCHERY, ART, CHESS]);
     view.screen.focus();
-    expect(view.focused()).toBe(view.all('[data-id="heading"]')[0]);
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
   });
 
   it("keeps a search", async () => {
@@ -406,7 +407,7 @@ describe("the keyboard", () => {
     await pick(view, "c1");
     const [screen] = view.all('[data-id="screen"]');
     await press(screen, "Escape");
-    expect(view.focused()).toBe(view.name("c1"));
+    expect(view.isOn(view.name("c1"))).toBe(true);
     expect(view.sent.some(([type]) => type === "close")).toBe(false);
     await press(screen, "Escape");
     expect(view.sent.slice(-1)[0][0]).toBe("close");
@@ -418,17 +419,17 @@ describe("the keyboard", () => {
     const end = view.tile("o4");
     end.focus();
     expect((await press(end, "Tab")).defaultPrevented).toBe(true);
-    expect(view.focused()).toBe(box);
+    expect(view.isOn(box)).toBe(true);
     await press(box, "Tab", { shiftKey: true });
-    expect(view.focused()).toBe(end);
+    expect(view.isOn(end)).toBe(true);
   });
 
   it("starts on the camper it was opened for, else on the heading", async () => {
     const forEve = await open({ startAt: "c5" });
     forEve.screen.focus();
-    expect(forEve.focused()).toBe(forEve.name("c5"));
+    expect(forEve.isOn(forEve.name("c5"))).toBe(true);
     const view = await open();
     view.screen.focus();
-    expect(view.focused()).toBe(view.all('[data-id="heading"]')[0]);
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
   });
 });

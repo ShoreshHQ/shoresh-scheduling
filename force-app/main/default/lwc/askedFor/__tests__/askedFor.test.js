@@ -127,7 +127,7 @@ describe("c-asked-for (ELECT-6.7)", () => {
     panel.addEventListener("move", moved);
     panel.focus();
     const [move] = all('[data-id="move"]');
-    expect(panel.shadowRoot.activeElement).toBe(move);
+    expect(panel.shadowRoot.activeElement === move).toBe(true);
     move.click();
     expect(moved).toHaveBeenCalledTimes(1);
   });
