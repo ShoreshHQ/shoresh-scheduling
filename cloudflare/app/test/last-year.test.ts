@@ -233,13 +233,17 @@ describe("last year's schedules in Chrome", () => {
       assert.equal(undone.versions, 2);
     }));
 
-  // Two files: with a day of other times in one, the review offers no linked choices (importEngine).
+  // The double periods are linked whether or not another day has times of its own (INGEST-4.21).
   for (const { what, shot, friday, brings } of [
     {
       what: "a short Friday as a special day",
       shot: "short-friday",
       friday: ["8:00-8:30", "8:40-9:10", "9:20-9:50"],
-      brings: { specialDays: ["Week 1 Friday"], dates: ["Friday"], linked: [] }
+      brings: {
+        specialDays: ["Week 1 Friday"],
+        dates: ["Friday"],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
     },
     {
       what: "double periods as linked choices",
