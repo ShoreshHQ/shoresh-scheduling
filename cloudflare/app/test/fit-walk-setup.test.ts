@@ -44,6 +44,18 @@ fitWalk("setup", ({ w, at, walk, chrome, size }) => {
         await page.getByRole("button", { name: /^Create/ }).click();
         await opened(page);
         found.length = 0;
+        await to(page, "weeks");
+        const weeks = page.locator('[data-screen="weeks"]:visible');
+        const field = (name: string) =>
+          weeks.locator(`[data-field^="${name}"] input`).last();
+        await field("Name").waitFor();
+        await field("StartDate").fill("2031-06-23");
+        await field("EndDate").fill("2031-06-27");
+        await field("Name").fill("Week 1");
+        await field("Name").press("Enter");
+        await page
+          .getByRole("button", { name: "Delete Week 1" })
+          .waitFor({ state: "attached" });
         await to(page, "programs");
         const program = page
           .locator('[data-screen="programs"]:visible tr[data-row] input')
