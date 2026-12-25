@@ -93,6 +93,11 @@ impl Date {
         format!("{year:04}-{month:02}-{day:02}")
     }
 
+    /// Its place among all dates.
+    pub(super) fn number(self) -> i64 {
+        self.0
+    }
+
     pub(super) fn weekday(self) -> Weekday {
         // 1970-01-01 was a Thursday. `rem_euclid(7)` picks one of the seven.
         match (self.0 + 3).rem_euclid(7) {
@@ -123,6 +128,10 @@ impl Clock {
         let (hours, minutes): (u16, u16) = (hours.parse().ok()?, minutes.parse().ok()?);
         let time = Self(hours.checked_mul(60)?.checked_add(minutes)?);
         (hours < 24 && minutes < 60 && time.text() == text).then_some(time)
+    }
+
+    pub(super) fn minutes(self) -> i64 {
+        i64::from(self.0)
     }
 
     pub(super) fn text(self) -> String {

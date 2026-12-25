@@ -115,21 +115,17 @@ fn lay_down(
     grid
 }
 
-/// SPECIAL-1.1: the week's dates a special day takes the place of, whether or not the program runs
-/// then. One on a weekday the week no longer has replaces nothing (`SpecialDates.dateOf`).
+/// SPECIAL-1.1: the week's dates a special day takes the place of, in date order, whether or not
+/// the program runs then. It takes the first date of its weekday, so one of the week's first seven
+/// (`SpecialDates.dateOf`); one on a weekday the week no longer has replaces nothing.
 fn replaced(season: &Season, week: &Week) -> Vec<Value> {
-    let mut found: Vec<(Date, &str)> = season
-        .special_dates
-        .iter()
-        .filter(|s| s.week == week.id)
-        .filter_map(|s| {
-            let date = week.start.to(week.end).find(|d| d.weekday() == s.day)?;
-            Some((date, s.special_day.as_str()))
-        })
-        .collect();
-    found.sort_by_key(|(date, _)| *date);
+    let mut found = Vec::new();
+    for date in week.start.to(week.end).take(7) {
+        for special in &season.special_dates {
+            if special.week == week.id && special.day == date.weekday() {
+                found.push(json!({ "date": date.text(), "specialDay": special.special_day }));
+            }
+        }
+    }
     found
-        .into_iter()
-        .map(|(date, id)| json!({ "date": date.text(), "specialDay": id }))
-        .collect()
 }

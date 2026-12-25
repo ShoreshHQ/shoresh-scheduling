@@ -68,63 +68,91 @@ fn days(record: &Value) -> Read<Days> {
     Ok(Days::of(&ticked))
 }
 
-/// Setup's order for rows of one list: the order a camp gave them, then a name, then the id.
+/// A sort order's number, one left blank after every other.
+type Rank = (bool, i64);
+
+const LAST: Rank = (true, 0);
+
+/// Where a row goes among its list's, each part settling what the ones before leave tied.
 struct Place {
-    order: Option<i64>,
+    /// What the list is ordered by before setup's own order: a program's, a time, a date.
+    first: Rank,
+    order: Rank,
+    /// Whatever its capitals; empty where the list's order says nothing of names.
     name: String,
     id: String,
 }
 
 impl Place {
+    /// Setup's own order: the order a camp gave the rows, then name, then id (GEN-1.1).
     fn read(record: &Value) -> Read<Self> {
         let order = match record.get("sortOrder") {
-            None | Some(Value::Null) => None,
-            Some(n) => Some(n.as_i64().ok_or_else(|| missing("sortOrder"))?),
+            None | Some(Value::Null) => LAST,
+            Some(n) => (false, n.as_i64().ok_or_else(|| missing("sortOrder"))?),
         };
         Ok(Self {
+            first: (false, 0),
             order,
-            name: text(record.get("name"), "name")?,
+            name: text(record.get("name"), "name")?.to_lowercase(),
             id: id(record, "id")?,
         })
     }
 
-    /// By order, a row with none last.
-    fn by_order(&self, other: &Self) -> Ordering {
-        (self.order.is_none(), self.order).cmp(&(other.order.is_none(), other.order))
+    fn after(self, first: Rank) -> Self {
+        Self { first, ..self }
     }
 
-    /// By name whatever its capitals, then id by code unit (GEN-1.1).
-    fn by_name(&self, other: &Self) -> Ordering {
-        compare_text(&self.name.to_lowercase(), &other.name.to_lowercase())
-            .then_with(|| compare_text(&self.id, &other.id))
+    /// In the order of time, where a row with no order goes first (`ORDER BY StartTime__c,
+    /// SortOrder__c, Id` has no `NULLS LAST`) and a name says nothing.
+    fn at_time(self, time: i64) -> Self {
+        let order = if self.order == LAST {
+            (false, i64::MIN)
+        } else {
+            self.order
+        };
+        Self {
+            first: (false, time),
+            order,
+            name: String::new(),
+            ..self
+        }
     }
 
     fn compare(&self, other: &Self) -> Ordering {
-        self.by_order(other).then_with(|| self.by_name(other))
-    }
-
-    /// Time blocks and weeks, already in the order of time: a row with no order goes first here
-    /// (`ORDER BY StartTime__c, SortOrder__c, Id` has no `NULLS LAST`), and a name says nothing.
-    fn compare_in_time(&self, other: &Self) -> Ordering {
-        self.order
-            .cmp(&other.order)
+        (self.first, self.order)
+            .cmp(&(other.first, other.order))
+            .then_with(|| compare_text(&self.name, &other.name))
             .then_with(|| compare_text(&self.id, &other.id))
     }
 }
 
-/// Reads each record of the setup's list `field`, sorted by `order`.
+/// Reads each record of the setup's list `field`, in the order of their places.
 fn sorted<T>(
     setup: &Value,
     field: &'static str,
-    read: impl FnMut(&Value) -> Read<T>,
-    order: impl Fn(&T, &T) -> Ordering,
+    mut read: impl FnMut(&Value) -> Read<(Place, T)>,
 ) -> Read<Vec<T>> {
-    let mut rows = list(setup, field)?
-        .iter()
-        .map(read)
-        .collect::<Read<Vec<T>>>()?;
-    rows.sort_by(order);
-    Ok(rows)
+    let (mut places, mut rows) = (Vec::new(), Vec::new());
+    for (at, record) in list(setup, field)?.iter().enumerate() {
+        let (place, row) = read(record)?;
+        places.push((place, at));
+        rows.push(Some(row));
+    }
+    // The places are sorted, not the rows: one sort in the WebAssembly, not one a record's kind.
+    sort_places(&mut places);
+    Ok(places
+        .into_iter()
+        .filter_map(|(_, at)| rows.get_mut(at)?.take())
+        .collect())
+}
+
+fn sort_places(places: &mut [(Place, usize)]) {
+    places.sort_by(|a, b| a.0.compare(&b.0));
+}
+
+/// A place in a list as a rank.
+fn rank(at: usize) -> Rank {
+    (false, i64::try_from(at).unwrap_or(i64::MAX))
 }
 
 /// Where the record a link names is in its list.
@@ -138,7 +166,7 @@ pub(super) fn read_season(request: &Value) -> Read<Season> {
         .get("setup")
         .filter(|s| s.is_object())
         .ok_or_else(|| missing("setup"))?;
-    let (mut programs, program_places) = read_programs(setup)?;
+    let (mut programs, program_order) = read_programs(setup)?;
     let program_at: HashMap<String, usize> = programs
         .iter()
         .enumerate()
@@ -147,7 +175,7 @@ pub(super) fn read_season(request: &Value) -> Read<Season> {
     read_groups(setup, &program_at, &mut programs)?;
     let block_at = read_blocks(setup, &program_at, &mut programs)?;
     let links = Links {
-        program_places,
+        program_order,
         program_at,
         block_at,
         who: read_who(setup)?,
@@ -178,7 +206,7 @@ pub(super) fn read_season(request: &Value) -> Read<Season> {
 
 /// What a set time's record links to.
 struct Links {
-    program_places: Vec<Place>,
+    program_order: Vec<Rank>,
     program_at: HashMap<String, usize>,
     /// Each time block's program and its place in that program's day.
     block_at: HashMap<String, (usize, usize)>,
@@ -204,26 +232,20 @@ impl Links {
     }
 }
 
-/// The programs in the screens' order, with what orders them.
-fn read_programs(setup: &Value) -> Read<(Vec<Program>, Vec<Place>)> {
-    let rows = sorted(
-        setup,
-        "programs",
-        |p| Ok((Place::read(p)?, days(p)?)),
-        |a, b| a.0.compare(&b.0),
-    )?;
-    Ok(rows
-        .into_iter()
-        .map(|(place, days)| {
-            let program = Program {
-                id: place.id.clone(),
-                days,
-                blocks: Vec::new(),
-                groups: Vec::new(),
-            };
-            (program, place)
-        })
-        .unzip())
+/// The programs in the screens' order, with their own.
+fn read_programs(setup: &Value) -> Read<(Vec<Program>, Vec<Rank>)> {
+    let rows = sorted(setup, "programs", |p| {
+        let place = Place::read(p)?;
+        let program = Program {
+            id: place.id.clone(),
+            days: days(p)?,
+            blocks: Vec::new(),
+            groups: Vec::new(),
+        };
+        let order = place.order;
+        Ok((place, (program, order)))
+    })?;
+    Ok(rows.into_iter().unzip())
 }
 
 /// Each program's groups, division by division.
@@ -232,48 +254,41 @@ fn read_groups(
     program_at: &HashMap<String, usize>,
     programs: &mut [Program],
 ) -> Read<()> {
-    let divisions = sorted(
-        setup,
-        "divisions",
-        |d| {
-            let program = found(program_at, &id(d, "program")?, "program")?;
-            Ok((Place::read(d)?, program))
-        },
-        |a, b| a.0.compare(&b.0),
-    )?;
+    let divisions = sorted(setup, "divisions", |d| {
+        let program = found(program_at, &id(d, "program")?, "program")?;
+        let place = Place::read(d)?;
+        let id = place.id.clone();
+        Ok((place, (id, program)))
+    })?;
     let division_at: HashMap<String, usize> = divisions
         .iter()
         .enumerate()
-        .map(|(at, (place, _))| (place.id.clone(), at))
+        .map(|(at, (id, _))| (id.clone(), at))
         .collect();
-    let groups = sorted(
-        setup,
-        "groups",
-        |g| {
-            let division = id(g, "division")?;
-            let availability = match g.get("availability") {
-                None | Some(Value::Null) => Availability::AllDay,
-                Some(_) => read_as(g, "availability", |a| match a {
-                    "AllDay" => Some(Availability::AllDay),
-                    "MorningOnly" => Some(Availability::MorningOnly),
-                    "AfternoonOnly" => Some(Availability::AfternoonOnly),
-                    _ => None,
-                })?,
-            };
-            let at = found(&division_at, &division, "division")?;
-            Ok((at, Place::read(g)?, division, availability))
-        },
-        |a, b| a.0.cmp(&b.0).then_with(|| a.1.compare(&b.1)),
-    )?;
-    for (at, place, division, availability) in groups {
+    let groups = sorted(setup, "groups", |g| {
+        let division = id(g, "division")?;
+        let availability = match g.get("availability") {
+            None | Some(Value::Null) => Availability::AllDay,
+            Some(_) => read_as(g, "availability", |a| match a {
+                "AllDay" => Some(Availability::AllDay),
+                "MorningOnly" => Some(Availability::MorningOnly),
+                "AfternoonOnly" => Some(Availability::AfternoonOnly),
+                _ => None,
+            })?,
+        };
+        let at = found(&division_at, &division, "division")?;
+        let group = Group {
+            id: id(g, "id")?,
+            name: text(g.get("name"), "name")?,
+            division,
+            availability,
+        };
+        Ok((Place::read(g)?.after(rank(at)), (at, group)))
+    })?;
+    for (at, group) in groups {
         let program = divisions.get(at).and_then(|(_, p)| programs.get_mut(*p));
         if let Some(program) = program {
-            program.groups.push(Group {
-                id: place.id,
-                name: place.name,
-                division,
-                availability,
-            });
+            program.groups.push(group);
         }
     }
     Ok(())
@@ -285,35 +300,26 @@ fn read_blocks(
     program_at: &HashMap<String, usize>,
     programs: &mut [Program],
 ) -> Read<HashMap<String, (usize, usize)>> {
-    let rows = sorted(
-        setup,
-        "timeBlocks",
-        |b| {
-            let place = Place::read(b)?;
-            let block = Block {
-                id: place.id.clone(),
-                name: place.name.clone(),
-                start: read_as(b, "startTime", Clock::read)?,
-                end: read_as(b, "endTime", Clock::read)?,
-                part_of_day: read_as(b, "partOfDay", |part| match part {
-                    "Morning" => Some(PartOfDay::Morning),
-                    "Afternoon" => Some(PartOfDay::Afternoon),
-                    _ => None,
-                })?,
-            };
-            let program = found(program_at, &id(b, "program")?, "program")?;
-            Ok((place, block, program))
-        },
-        |a, b| {
-            a.1.start
-                .cmp(&b.1.start)
-                .then_with(|| a.0.compare_in_time(&b.0))
-        },
-    )?;
+    let rows = sorted(setup, "timeBlocks", |b| {
+        let block = Block {
+            id: id(b, "id")?,
+            name: text(b.get("name"), "name")?,
+            start: read_as(b, "startTime", Clock::read)?,
+            end: read_as(b, "endTime", Clock::read)?,
+            part_of_day: read_as(b, "partOfDay", |part| match part {
+                "Morning" => Some(PartOfDay::Morning),
+                "Afternoon" => Some(PartOfDay::Afternoon),
+                _ => None,
+            })?,
+        };
+        let program = found(program_at, &id(b, "program")?, "program")?;
+        let place = Place::read(b)?.at_time(block.start.minutes());
+        Ok((place, (program, block)))
+    })?;
     let mut places = HashMap::new();
-    for (place, block, at) in rows {
+    for (at, block) in rows {
         if let Some(program) = programs.get_mut(at) {
-            places.insert(place.id, (at, program.blocks.len()));
+            places.insert(block.id.clone(), (at, program.blocks.len()));
             program.blocks.push(block);
         }
     }
@@ -348,51 +354,42 @@ fn read_set_times(
     links: &Links,
     programs: &[Program],
 ) -> Read<Vec<SetTime>> {
-    let rows = sorted(
-        setup,
-        field,
-        |record| {
-            let place = Place::read(record)?;
-            let item = Item {
-                kind,
-                id: place.id.clone(),
-                name: place.name.clone(),
-            };
-            let program = found(&links.program_at, &id(record, "program")?, "program")?;
-            let start = links
-                .block(record, "timeBlock")?
-                .and_then(|(of, at)| (of == program).then_some(at));
-            let (days, early) = if kind == Kind::Fixed {
-                // Every day its program runs.
-                let every = programs
-                    .get(program)
-                    .map_or(Days::of(&[]), |p| p.days.clone());
-                (every, read_early(record)?)
-            } else {
-                (days(record)?, None)
-            };
-            let set_time = SetTime {
-                who: links.who(&item),
-                item,
-                program,
-                start,
-                length: at_least_one(record, "length")?,
-                days,
-                location: link(record, "location")?,
-                early,
-            };
-            Ok((place, set_time))
-        },
-        |a, b| {
-            let program = |s: &SetTime| links.program_places.get(s.program);
-            match (program(&a.1), program(&b.1)) {
-                (Some(x), Some(y)) => x.by_order(y),
-                _ => Ordering::Equal,
-            }
-            .then_with(|| a.0.compare(&b.0))
-        },
-    )?;
-    Ok(rows.into_iter().map(|(_, set_time)| set_time).collect())
+    sorted(setup, field, |record| {
+        let item = read_item(record, kind)?;
+        let program = found(&links.program_at, &id(record, "program")?, "program")?;
+        let start = links
+            .block(record, "timeBlock")?
+            .and_then(|(of, at)| (of == program).then_some(at));
+        let (days, early) = if kind == Kind::Fixed {
+            // Every day its program runs.
+            let every = programs
+                .get(program)
+                .map_or(Days::of(&[]), |p| p.days.clone());
+            (every, read_early(record)?)
+        } else {
+            (days(record)?, None)
+        };
+        let set_time = SetTime {
+            who: links.who(&item),
+            item,
+            program,
+            start,
+            length: at_least_one(record, "length")?,
+            days,
+            location: link(record, "location")?,
+            early,
+        };
+        let programs_order = links.program_order.get(program).copied().unwrap_or(LAST);
+        Ok((Place::read(record)?.after(programs_order), set_time))
+    })
+}
+
+fn read_item(record: &Value, kind: Kind) -> Read<Item> {
+    Ok(Item {
+        kind,
+        id: id(record, "id")?,
+        name: text(record.get("name"), "name")?,
+    })
 }
 
 /// CORE-3.7: a fixed activity's early day; none without both the day and a number of blocks.
@@ -413,45 +410,31 @@ fn read_early(record: &Value) -> Read<Option<(Weekday, usize)>> {
 
 /// The elective sets that have a time, by their block's place in the day, then name and id.
 fn read_elective_sets(setup: &Value, links: &Links) -> Read<Vec<ElectiveSet>> {
-    let rows = sorted(
-        setup,
-        "electiveSets",
-        |record| {
-            let place = Place::read(record)?;
-            let last = links.block(record, "lastTimeBlock")?;
-            let days = days(record)?;
-            let Some((program, first)) = links.block(record, "timeBlock")? else {
-                return Ok(None);
-            };
-            // ELECT-7.5: until a later block of the same program; otherwise its block alone.
-            let last = last
-                .filter(|(of, at)| *of == program && *at > first)
-                .map_or(first, |(_, at)| at);
-            let item = Item {
-                kind: Kind::Electives,
-                id: place.id.clone(),
-                name: place.name.clone(),
-            };
-            let set = ElectiveSet {
-                who: links.who(&item),
-                item,
-                program,
-                span: first..last + 1,
-                days,
-            };
-            Ok(Some((place, set)))
-        },
-        |a, b| match (a, b) {
-            (Some(a), Some(b)) => {
-                a.1.span
-                    .start
-                    .cmp(&b.1.span.start)
-                    .then_with(|| a.0.by_name(&b.0))
-            }
-            _ => a.is_some().cmp(&b.is_some()),
-        },
-    )?;
-    Ok(rows.into_iter().flatten().map(|(_, set)| set).collect())
+    let rows = sorted(setup, "electiveSets", |record| {
+        let place = Place {
+            order: LAST,
+            ..Place::read(record)?
+        };
+        let last = links.block(record, "lastTimeBlock")?;
+        let days = days(record)?;
+        let Some((program, first)) = links.block(record, "timeBlock")? else {
+            return Ok((place, None));
+        };
+        // ELECT-7.5: until a later block of the same program; otherwise its block alone.
+        let last = last
+            .filter(|(of, at)| *of == program && *at > first)
+            .map_or(first, |(_, at)| at);
+        let item = read_item(record, Kind::Electives)?;
+        let set = ElectiveSet {
+            who: links.who(&item),
+            item,
+            program,
+            span: first..last + 1,
+            days,
+        };
+        Ok((place.after(rank(first)), Some(set)))
+    })?;
+    Ok(rows.into_iter().flatten().collect())
 }
 
 /// The season's weeks in date order, each with what is off in it.
@@ -477,26 +460,16 @@ fn read_weeks(setup: &Value) -> Read<Vec<Week>> {
             return Err(missing("weekExceptions"));
         }
     }
-    let rows = sorted(
-        setup,
-        "weeks",
-        |w| {
-            let place = Place::read(w)?;
-            let week = Week {
-                off: off.remove(&place.id).unwrap_or_default(),
-                id: place.id.clone(),
-                start: read_as(w, "startDate", Date::read)?,
-                end: read_as(w, "endDate", Date::read)?,
-            };
-            Ok((place, week))
-        },
-        |a, b| {
-            a.1.start
-                .cmp(&b.1.start)
-                .then_with(|| a.0.compare_in_time(&b.0))
-        },
-    )?;
-    Ok(rows.into_iter().map(|(_, week)| week).collect())
+    sorted(setup, "weeks", |w| {
+        let id = id(w, "id")?;
+        let week = Week {
+            off: off.remove(&id).unwrap_or_default(),
+            id,
+            start: read_as(w, "startDate", Date::read)?,
+            end: read_as(w, "endDate", Date::read)?,
+        };
+        Ok((Place::read(w)?.at_time(week.start.number()), week))
+    })
 }
 
 fn read_special_dates(setup: &Value) -> Read<Vec<SpecialDate>> {
