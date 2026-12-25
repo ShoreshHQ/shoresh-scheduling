@@ -427,6 +427,11 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **A whole summer kept as one week fits in one save.** The records' address takes at most 512 KB a request
+  (`MOST_BYTES`, `cloudflare/src/records-door.ts`). Worked out from made-up weeks, the days alone, before the
+  engine's notes: 22 bunks for 5 days are 30 KB, and for 56 days 331 KB; 40 bunks with 10 time blocks for 56 days are
+  461 KB, and 60 bunks 583 KB, too much. Weeks of five or six days never come near it. Settle it by a higher
+  limit, or by days that say their time blocks, bunks and activities once.
 
 ## Planned
 

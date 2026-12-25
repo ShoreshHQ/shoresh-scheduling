@@ -19,6 +19,7 @@ import {
   type Size
 } from "./chrome.ts";
 import { dragTo, finger } from "./gestures.ts";
+import { EMPTY_PAGE, keepFirst, keptIn, room } from "./kept-in-tab.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 const BUILT_CELL = "c-schedule-grid [data-cell]";
@@ -59,14 +60,16 @@ const cellsOf = async (page: Page): Promise<string[]> =>
   (await page.locator(BUILT_CELL).allInnerTexts()).map((text) => text.trim());
 
 /** This camp's week is built and kept in this tab. */
-const keptWeek = (page: Page, camp: string): Promise<unknown> =>
-  page.waitForFunction(
-    (one) =>
-      (sessionStorage.getItem(`app-kept ../camps/${one}.json`) ?? "").includes(
-        '"schedules":[{'
-      ),
-    camp
-  );
+async function keptWeek(page: Page, camp: string): Promise<void> {
+  for (
+    let n = 0;
+    ((await keptIn(page, camp)).camp?.schedules.length ?? 0) === 0;
+    n++
+  ) {
+    assert.ok(n < 100, "no week was ever kept");
+    await page.waitForTimeout(100);
+  }
+}
 
 /** Generated, saved in this tab, and settled. */
 async function built(page: Page): Promise<string[]> {
@@ -245,12 +248,7 @@ describe("the app, walked", () => {
       await page.locator(GENERATE).click();
       await page.waitForTimeout(2500);
       assert.equal(await page.locator('[data-id="busy"]').count(), 0);
-      assert.equal(
-        await page.evaluate(() =>
-          sessionStorage.getItem("app-kept ../camps/medium.json")
-        ),
-        null
-      );
+      assert.equal((await keptIn(page)).camp, null);
       // And the next build is whole.
       await page.locator(GENERATE).click();
       await built(page);
@@ -418,11 +416,7 @@ describe("the app, walked", () => {
       await menu(page, "generatedSchedule").click();
       await page.locator(GENERATE).click();
       const cells = await built(page);
-      await page.evaluate(() => {
-        Storage.prototype.setItem = () => {
-          throw new DOMException("Full", "QuotaExceededError");
-        };
-      });
+      await room(page, false);
       const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
       await dragTo(page, movable.nth(0), movable.nth(1));
       const refusal = page.locator(".scheduler-refusal:visible").first();
@@ -811,7 +805,7 @@ describe("the app, walked", () => {
           page.addInitScript(() => {
             if (sessionStorage.getItem("damaged-once") === null) {
               sessionStorage.setItem("damaged-once", "yes");
-              sessionStorage.setItem("app-kept ../camps/medium.json", "[{");
+              sessionStorage.setItem("app-kept medium", "[{");
             }
           }),
         allowed: ["What this tab kept can't be read, so it isn't used."]
@@ -819,37 +813,23 @@ describe("the app, walked", () => {
     ));
 
   it("says a full tab didn't keep a built week, and shows none", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        await opened(page);
-        await menu(page, "generatedSchedule").click();
-        await page.locator(GENERATE).click();
-        const refusal = page.locator(".scheduler-refusal:visible").first();
-        await refusal.waitFor();
-        await picture(page, "19-full-tab");
-        const says = await refusal.innerText();
-        assert.match(says, /This browser didn't keep it\./);
-        assert.doesNotMatch(says, /can't tell/);
-        assert.deepEqual(
-          (await cellsOf(page)).filter((text) => text !== ""),
-          []
-        );
-        assert.equal(await saved(page).count(), 0);
-      },
-      {
-        start: (page) =>
-          page.addInitScript(() => {
-            Storage.prototype.setItem = function (key: string, text: string) {
-              if (key.startsWith("app-kept")) {
-                throw new DOMException("Full", "QuotaExceededError");
-              }
-              // As the browser's own does it.
-              this[key] = text;
-            };
-          })
-      }
-    ));
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await room(page, false);
+      await menu(page, "generatedSchedule").click();
+      await page.locator(GENERATE).click();
+      const refusal = page.locator(".scheduler-refusal:visible").first();
+      await refusal.waitFor();
+      await picture(page, "19-full-tab");
+      const says = await refusal.innerText();
+      assert.match(says, /This browser didn't keep it\./);
+      assert.doesNotMatch(says, /can't tell/);
+      assert.deepEqual(
+        (await cellsOf(page)).filter((text) => text !== ""),
+        []
+      );
+      assert.equal(await saved(page).count(), 0);
+    }));
 
   it("says in setup when each set time meets, as the week has it", () =>
     chrome.walked(DESK, async (page) => {
@@ -1287,16 +1267,7 @@ describe("the app, walked", () => {
         await picture(page, "44-learned-after-reload");
       },
       {
-        start: (page) =>
-          page.addInitScript((kept) => {
-            const key = "app-kept ../camps/medium.json";
-            if (sessionStorage.getItem(key) === null) {
-              sessionStorage.setItem(
-                key,
-                JSON.stringify({ camp: null, rows: kept })
-              );
-            }
-          }, rows)
+        start: (page, url) => keepFirst(page, url + EMPTY_PAGE, rows)
       }
     );
   });
@@ -1379,16 +1350,7 @@ describe("the app, walked", () => {
         assert.equal(await marks.count(), 1);
       },
       {
-        start: (page) =>
-          page.addInitScript((kept) => {
-            const key = "app-kept ../camps/medium.json";
-            if (sessionStorage.getItem(key) === null) {
-              sessionStorage.setItem(
-                key,
-                JSON.stringify({ camp: null, rows: kept })
-              );
-            }
-          }, rows)
+        start: (page, url) => keepFirst(page, url + EMPTY_PAGE, rows)
       }
     );
   });

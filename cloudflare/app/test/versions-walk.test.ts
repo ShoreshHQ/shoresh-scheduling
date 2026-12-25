@@ -9,6 +9,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { keptIn } from "./kept-in-tab.ts";
 
 const DESK = { width: 1440, height: 900 };
 const CELL = "c-schedule-grid [data-cell]";
@@ -63,16 +64,8 @@ async function changesTheWeek(
   page: Page,
   doing: () => Promise<void>
 ): Promise<void> {
-  const week = (): Promise<string | null> =>
-    page.evaluate(() => {
-      const key = Object.keys(sessionStorage).find((one) =>
-        one.startsWith("app-kept")
-      );
-      const { camp } = JSON.parse(
-        (key === undefined ? null : sessionStorage.getItem(key)) ?? "{}"
-      ) as { camp?: { schedules: object[] } | null };
-      return JSON.stringify(camp?.schedules ?? null);
-    });
+  const week = async (): Promise<string> =>
+    JSON.stringify((await keptIn(page)).camp?.schedules ?? null);
   const before = await week();
   await doing();
   for (let n = 0; (await week()) === before; n++) {
@@ -345,11 +338,11 @@ describe("versions and publishing, walked", () => {
         const was = await field.inputValue();
         await field.fill("Acorn Owls");
         await field.press("Enter");
-        await page.waitForFunction(() =>
-          Object.values(sessionStorage).some((text) =>
-            String(text).includes("Acorn Owls")
-          )
-        );
+        while (
+          !JSON.stringify((await keptIn(page)).camp).includes("Acorn Owls")
+        ) {
+          await page.waitForTimeout(100);
+        }
         await go(page, "generatedSchedule");
         await publish.click();
         await ask.waitFor();

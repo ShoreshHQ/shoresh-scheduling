@@ -313,7 +313,9 @@ describe("the camp's words", () => {
     open();
     await assert.rejects(
       save(word("Location", "Spot", "Spots", "Location / Locations")),
-      says("This browser didn't keep it. A private window may keep nothing.")
+      says(
+        "This browser didn't keep it. Make some room on this device, then try again."
+      )
     );
     assert.equal((await wordOf("Location")).isCustom, false);
   });

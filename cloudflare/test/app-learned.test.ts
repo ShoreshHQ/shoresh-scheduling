@@ -15,7 +15,8 @@ import {
   hereIn,
   learned,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  written
 } from "./app-doors.ts";
 import { FIELDS } from "../app/door/learned-guesses.ts";
 import { generated } from "./engine.ts";
@@ -237,6 +238,7 @@ describe("what is learned, read", () => {
 
   it("is kept across a reload of the tab", async () => {
     plant(learnedAt(1, "a1", "kind|Lunch", "fixed"));
+    await written(camp);
     open();
     assert.equal((await getLearned()).length, 1);
   });
@@ -755,6 +757,7 @@ describe("what an import guessed", () => {
       guessedAt(1, "g1", activity.id, "often", "any"),
       guessedAt(2, "g2", location.id, "fits", "7")
     );
+    await written(camp);
     full = true;
     assert.equal((await guessesOf()).length, 2);
     assert.equal((await getLearned()).length, 2);
@@ -765,6 +768,7 @@ describe("what an import guessed", () => {
     t.mock.method(console, "error", () => undefined);
     const { location } = await records();
     plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    await written(camp);
     full = true;
     await assert.rejects(
       camp.changeSetup(
@@ -1370,6 +1374,7 @@ describe("a failed setup save", () => {
       guessedAt(1, "g1", location.id, "fits", "any"),
       guessedAt(2, "g2", withWho.id, "who", "any")
     );
+    await written(camp);
     full = true;
     await assert.rejects(
       camp.changeSetup(
@@ -1410,6 +1415,7 @@ describe("a failed setup save", () => {
     t.mock.method(console, "error", () => undefined);
     const { setup, location } = await records();
     plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    await written(camp);
     full = true;
     await assert.rejects(
       camp.changeSetup(

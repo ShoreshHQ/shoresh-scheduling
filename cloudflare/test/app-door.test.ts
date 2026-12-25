@@ -20,7 +20,8 @@ import {
   FILES,
   hereIn,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  written
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
 import { generated, replyTo } from "./engine.ts";
@@ -478,12 +479,13 @@ describe("today's screens' door, over the camp in this tab", () => {
       { kind: "schedules", id: "v1", row: VERSION },
       { kind: "goneHolders", id: "v1", row: { id: "v1" } }
     ]);
+    await written(camp);
     const again = open(storage);
     assert.deepEqual(await hereIn(again).schedules(), [VERSION]);
     assert.deepEqual(again.kept("goneHolders"), [{ id: "v1" }]);
   });
 
-  it("holds every kind of row to its shape as it is kept, and keeps no kind without one", (t) => {
+  it("holds every kind of row to its shape as it is kept, and keeps no kind without one", async (t) => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
@@ -687,13 +689,14 @@ describe("today's screens' door, over the camp in this tab", () => {
     open(storage);
     for (const [kind, row] of Object.entries(good)) {
       keep(kind, row);
+      await written(camp);
       const again = open(storage);
       assert.equal(again.isLost, false, kind);
       assert.deepEqual(again.kept(kind as KeptKind), [row]);
     }
   });
 
-  it("doesn't read a family's row once it is deleted, before a reload or after", () => {
+  it("doesn't read a family's row once it is deleted, before a reload or after", async () => {
     const storage = tab();
     const camp = open(storage);
     camp.keep([
@@ -701,6 +704,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       { kind: "goneHolders", id: "v2", row: { id: "v2" } }
     ]);
     camp.keep([{ kind: "goneHolders", id: "v1", row: null }]);
+    await written(camp);
     for (const one of [camp, open(storage)]) {
       assert.deepEqual(one.kept("goneHolders"), [{ id: "v2" }]);
     }
@@ -763,15 +767,14 @@ describe("today's screens' door, over the camp in this tab", () => {
     await assert.rejects(
       rename("Oak Owls", "Acorn Owls"),
       refused(
-        /^This browser didn't keep it\. Delete old versions to make room\.$/
+        /^This browser didn't keep it\. Make some room on this device, then try again\.$/
       )
     );
-    assert.throws(
-      () => {
-        camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
-      },
+    camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
+    await assert.rejects(
+      written(camp),
       refused(
-        /^This browser didn't keep it\. Delete old versions to make room\.$/
+        /^This browser didn't keep it\. Make some room on this device, then try again\.$/
       )
     );
     assert.deepEqual(await hereIn(camp).schedules(), []);
@@ -1064,7 +1067,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         await assert.rejects(
           save(camp, revision),
           refused(
-            /^This browser didn't keep it\. A private window may keep nothing\.$/
+            /^This browser didn't keep it\. Make some room on this device, then try again\.$/
           )
         );
         assert.equal((await inputs()).option, null);
@@ -1076,7 +1079,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         await assert.rejects(
           save(camp, revision),
           refused(
-            /^This browser didn't keep it\. Another camp fills this tab\. Open this one in a new tab\.$/
+            /^This browser didn't keep it\. Make some room on this device, then try again\.$/
           )
         );
         full = false;

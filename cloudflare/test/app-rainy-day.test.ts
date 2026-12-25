@@ -212,7 +212,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       await assert.rejects(
         itRains(),
         refused(
-          "This browser didn't keep it. Delete old versions to make room."
+          "This browser didn't keep it. Make some room on this device, then try again."
         )
       );
       isFull = false;

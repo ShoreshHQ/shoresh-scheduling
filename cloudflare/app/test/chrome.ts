@@ -24,14 +24,14 @@ export interface Chrome {
   /**
    * Opens the page and does `walk`. Anything the browser complains of on the way, a refusal by the
    * page's policy too, fails it, but for exactly what `allowed` lists. `start` is done before the
-   * page is asked for, and then nobody waits for it to finish loading.
+   * page is asked for, and then nobody waits for it to finish loading; `url` is where all of it is.
    */
   readonly walked: (
     size: Size,
     walk: (page: Page) => Promise<void>,
     but?: {
       readonly allowed?: readonly string[];
-      readonly start?: (page: Page) => Promise<unknown>;
+      readonly start?: (page: Page, url: string) => Promise<unknown>;
       /** The address opened: the medium camp's, unless said. */
       readonly at?: string;
     }
@@ -74,7 +74,7 @@ export async function startChrome(folder?: string): Promise<Chrome> {
           }
         });
         page.on("pageerror", (error) => complaints.push(error.message));
-        await start?.(page);
+        await start?.(page, server.url);
         await page.goto(server.url + at, {
           waitUntil: start === undefined ? "load" : "commit"
         });

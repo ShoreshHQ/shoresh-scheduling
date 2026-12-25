@@ -8,6 +8,7 @@ import { hereIn } from "../door/here.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
+import { openShelf } from "../door/shelf.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
@@ -17,43 +18,47 @@ import { dragByTouch } from "./touch-drag.ts";
 // Which camp is on the page it opens from, so each has an address of its own (build.ts).
 const { camp: key = "" } = document.documentElement.dataset;
 // A reload stays on its screen; another camp opened in the same tab starts on Roots.
-if (sessionStorage.getItem("app-camp") !== key) {
-  rememberPlace(null);
-  try {
+try {
+  if (sessionStorage.getItem("app-camp") !== key) {
+    rememberPlace(null);
     sessionStorage.setItem("app-camp", key);
-  } catch {
-    // A tab that keeps nothing starts each reload on Roots.
   }
+} catch {
+  // A tab that keeps nothing starts each reload on Roots.
 }
-const LOST = {
-  title:
-    "Your changes in this tab couldn't be read, so this camp is back to how it started.",
-  message: "",
-  variant: "error"
+/** Said as the screens say their own news; it stays until it is closed. */
+const say = (title: string): void => {
+  document.dispatchEvent(
+    new CustomEvent("lightning__showtoast", {
+      detail: { title, message: "", variant: "error" }
+    })
+  );
 };
-const camp = campInThisTab(
-  `../camps/${key}.json`,
-  sessionStorage,
-  core.forSaves
-);
-answerWith(doorOver(camp));
-buildsFrom(hereIn(camp).opened);
+const opening = openShelf(`app-kept ${key}`).then(async (shelf) => {
+  const camp = campInThisTab(`../camps/${key}.json`, shelf, core.forSaves);
+  answerWith(doorOver(camp));
+  buildsFrom(hereIn(camp).opened);
+  // The camp first: without it no screen has anything to show, and none has a way to ask again.
+  await camp.seasons();
+  return { isLost: camp.isLost, isForgetful: shelf.isForgetful };
+});
 dragByTouch(document);
 showToasts(document);
 leaveOutWhatIsntSo(document);
 
-// The camp first: without it no screen has anything to show, and none has a way to ask again.
-camp.seasons().then(
-  () => {
+opening.then(
+  ({ isLost, isForgetful }) => {
     menuInARow(document);
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
-    if (camp.isLost) {
-      // Said as the screens say their own news; it stays until it is closed.
-      document.dispatchEvent(
-        new CustomEvent("lightning__showtoast", { detail: LOST })
+    if (isLost) {
+      say(
+        "Your changes in this tab couldn't be read, so this camp is back to how it started."
       );
+    }
+    if (isForgetful) {
+      say("This browser won't keep your changes after a reload.");
     }
   },
   () => {

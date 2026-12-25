@@ -21,6 +21,8 @@ What Salesforce would supply, and who does here:
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
   the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
+- **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
+  below.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
   (what deleting one takes with it). Undo last import, which undoes a copy on Roots, comes with the imports. An archived season takes no change, whoever asks: `camp.ts` refuses it.
 - **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
@@ -81,6 +83,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
+- **An answer waits until it is written.** The door does that for every call (`camp.whole`), so a family keeps with
+  `camp.keep` and returns. When the browser can't write it, that call, and any other that read or kept on top of it,
+  is refused, and the camp is again as it was last written.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
   schedule's id: all kept under it goes when its season, program or week is deleted.
@@ -128,6 +133,27 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 
 A season with more than one program opens in setup, but not its weeks: the store can't read the places another
 program fills yet, and would double-book them.
+
+## What the browser keeps
+
+- **What:** the camp once anything in it is changed, and the rows added, changed or deleted here. The rows the camp's
+  file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
+  over the old one isn't used, and the page says so once.
+- **How:** in the browser's IndexedDB, sealed (AES-GCM) with a key the browser makes for each camp in each tab. The
+  key is only in that tab's `sessionStorage`, so a reload has it and nobody has once the tab is gone. A copied tab
+  gets a key and a copy of its own.
+- **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
+  repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
+  second with no save.
+- **What is left behind when a tab closes, or the browser crashes:** those sealed records, which nobody can read, with a
+  random id and when they were last used beside them. They are deleted the next time this app is open in that
+  browser a day or more after they were last used (it looks as it opens, and every hour while it is open). If the app
+  is never opened there again, they stay, sealed, until the browser or the person clears the site's data. A tab
+  the browser itself brings back within the day has its work; later, the page says it couldn't be read.
+- **Someone who takes the whole browser profile** while the tab is open, or while the browser holds it to bring back, has the
+  key too: the browser saves `sessionStorage` on the disk for that.
+- **A browser that keeps nothing** (no IndexedDB, or it refuses): the camp works in memory, and the page says once that
+  a reload loses the changes. One that has no more room refuses the save in a sentence.
 
 ## Before this goes online for people to use
 
