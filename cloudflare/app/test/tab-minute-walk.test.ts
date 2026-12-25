@@ -76,6 +76,7 @@ describe(
         const closed = await real.camp();
         await rename(closed, "Acorn Owls");
         const other = await real.camp("small");
+        await closed.bringToFront();
         await closed.close();
         await real.tabs.waitForTimeout(PAST_A_MINUTE);
         assert.deepEqual(

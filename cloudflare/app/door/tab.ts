@@ -99,17 +99,13 @@ export function hold(
   holding.set(name, one);
   return one;
 }
-/** Waits for it no more: another page has it, and may let go of it only to have it again. */
-export function letGo(name: string): void {
-  // Nothing, once it is granted.
-  holding.get(name)?.stop.abort();
-  holding.delete(name);
-}
 /** Whether this page has it; when another page goes on having it, this one waits no more. */
 export async function held(name: string): Promise<boolean> {
-  const { granted } = hold(name);
+  const { granted, stop } = hold(name);
   const late = setTimeout(() => {
-    letGo(name);
+    // Nothing, once it is granted.
+    stop.abort();
+    holding.delete(name);
   }, LONGEST_HANDOVER);
   const isHeld = await granted;
   if (isHeld) {
