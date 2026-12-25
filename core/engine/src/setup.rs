@@ -212,6 +212,8 @@ pub struct Catalog {
     pub total: usize,
     /// GEN-1.2: those running this week.
     pub running: Vec<Activity>,
+    /// The activities and places closed this week (ELECT-4.13), for what an elective takes up.
+    pub closed_ids: Vec<Value>,
 }
 
 fn off_times(record: &Value) -> Vec<String> {
@@ -323,7 +325,13 @@ pub fn read_activities(
                 && !(truthy(Some(&a.location_id)) && closed_locations.contains(&a.location_id))
         })
         .collect();
-    Catalog { total, running }
+    let mut closed_ids = closed_activities;
+    closed_ids.extend(closed_locations);
+    Catalog {
+        total,
+        running,
+        closed_ids,
+    }
 }
 
 /// A group as the engine reads it.

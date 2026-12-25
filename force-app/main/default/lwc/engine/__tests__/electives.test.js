@@ -132,6 +132,66 @@ describe("c-engine: elective sets", () => {
     expect(week.checked.cells).toEqual({ filled: 1, total: 3 });
   });
 
+  // ELECT-4.13
+  it("builds as if a closed elective were not offered: its place is free for another bunk", () => {
+    const ropes = [
+      activity("archery", { location: "range", min: 0, max: 5 }),
+      activity("ropes", { location: "range", min: 1, max: 5 })
+    ];
+    const at = (result) => cellsOf(result.days)[0].g2[0];
+    // Open: Chugim (g1) holds the Range with Archery, so g2 can't have Ropes there then.
+    expect(at(generateWeek(input({ activities: ropes })))).not.toEqual(
+      expect.objectContaining({ id: "ropes" })
+    );
+    // Archery closed that week: its offering takes no room at the Range.
+    expect(
+      at(
+        generateWeek(
+          input({
+            activities: ropes,
+            weekExceptions: [
+              { Id: "we2", Week__c: "week1", Activity__c: "archery" }
+            ]
+          })
+        )
+      )
+    ).toEqual(expect.objectContaining({ id: "ropes" }));
+  });
+
+  // ELECT-4.13
+  it("takes no room at a place for an elective closed that week, by its activity or its place", () => {
+    const withRopes = (more = {}) =>
+      input({
+        activities: [
+          ...spec.activities,
+          activity("ropes", { location: "range", min: 0, max: 5 })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g2", block: "b1", act: "ropes" }
+        ],
+        ...more
+      });
+    const dotOf = (week) =>
+      week.checked.flags.get(`${week.days[0].dateValue}|g2|b1`);
+    // Archery is offered and open: Chugim (g1) has the Range then, so Ropes there is one too many.
+    expect(dotOf(checkGeneratedWeek(withRopes()))).toBe(
+      "More groups at Range than fit"
+    );
+    // Archery closed that week: its offering takes no room at the Range.
+    expect(
+      dotOf(
+        checkGeneratedWeek(
+          withRopes({
+            weekExceptions: [
+              { Id: "we1", Week__c: "week1", Activity__c: "archery" }
+            ]
+          })
+        )
+      )
+    ).toBeUndefined();
+  });
+
   // GEN-9.11
   it("dots a one-division activity beside another division's bunk in the set at one of its places", () => {
     // The Range fits two, so only the same-division rule can dot Archery here. Chugim (g1,

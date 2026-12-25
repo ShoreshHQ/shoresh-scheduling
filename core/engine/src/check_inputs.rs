@@ -146,6 +146,7 @@ pub fn read_elective_places(
     offerings: Option<&Value>,
     activities: Option<&Value>,
     programs: Option<&Value>,
+    closed: &[Value],
 ) -> JsMap<Vec<ElectivePlace>> {
     let place_of = every_activity(activities);
     let mut who_of: JsMap<Vec<Value>> = JsMap::new();
@@ -160,7 +161,12 @@ pub fn read_elective_places(
     for offering in list(offerings) {
         let activity_id = offering.get("activity").cloned().unwrap_or_default();
         let location_id = place_of.get(&activity_id).cloned().unwrap_or_default();
-        if !truthy(Some(&location_id)) || truthy(offering.get("proposed")) {
+        // A closed elective takes no room at its place (ELECT-4.13): its activity or its place.
+        if !truthy(Some(&location_id))
+            || truthy(offering.get("proposed"))
+            || closed.contains(&activity_id)
+            || closed.contains(&location_id)
+        {
             continue;
         }
         let set_id = offering.get("electiveSet").cloned().unwrap_or_default();
@@ -197,7 +203,8 @@ mod tests {
             { "division": { "id": "jr", "noDivision": false }, "groups": [{ "id": "g1" }] },
             { "division": { "id": "sr", "noDivision": false }, "groups": [{ "id": "g2" }] }
         ] }]);
-        let places = read_elective_places(Some(&offerings), Some(&activities), Some(&programs));
+        let places =
+            read_elective_places(Some(&offerings), Some(&activities), Some(&programs), &[]);
         let list = places.get(&json!("set")).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].session_of(&json!("g1")), json!("jr"));

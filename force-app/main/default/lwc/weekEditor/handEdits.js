@@ -118,7 +118,7 @@ export function editContextOf({
     replaced: replaced || replacedDays(draft),
     setUp: setUpOf(draft),
     // Each elective set's places, for the room a rainy day counts (rain.js rainModel).
-    electivePlaces: electivePlacesOf(setup)
+    electivePlaces: electivePlacesOf(setup, draft)
   };
 }
 
