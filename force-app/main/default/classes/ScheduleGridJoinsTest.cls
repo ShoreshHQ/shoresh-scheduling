@@ -393,6 +393,50 @@ private class ScheduleGridJoinsTest {
     }
   }
 
+  // The same through an AI's hand edit, whose save writes only the days it changes.
+  @IsTest
+  static void anAisCellTakenOutSaysWhatItsDayHadNoRoomFor() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      putPeriod2Twice(draftId);
+      Map<String, Object> takenOut = new Map<String, Object>{
+        'change' => 'Took out Swim',
+        'said' => '',
+        'revision' => GeneratedTestData.weekNow(),
+        'runs' => new List<Object>{
+          new Map<String, Object>{
+            'day' => '2026-06-29',
+            'groupId' => ids.get('Group A'),
+            'firstBlockId' => ids.get('Period 2'),
+            'blockIds' => new List<Object>{ ids.get('Period 2') },
+            'before' => new List<Object>{ GeneratedTestData.a('Swim') },
+            'after' => new List<Object>{ '' },
+            'locksBefore' => new List<Object>{ '' }
+          }
+        }
+      };
+      Test.startTest();
+      String answer = answerTo(new AgentCells(), takenOut);
+      Test.stopTest();
+      Assert.areEqual(
+        'Took out Swim. Not placed before this change, the cell was taken: ' +
+          SOCCER_LEFT_OUT +
+          '.',
+        answer
+      );
+      Assert.areEqual(
+        '',
+        GeneratedTestData.slots(
+          draftId,
+          GeneratedTestData.at(0, GeneratedTestData.GROUP_A)
+        )[
+          GeneratedTestData.PERIOD_2
+        ]
+      );
+    }
+  }
+
   // Publish and Save version keep a joined copy, and leave the draft as it is stored.
   @IsTest
   static void anAiPublishingOrSavingAVersionHearsWhatHadNoRoom() {
