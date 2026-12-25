@@ -356,7 +356,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   screen is laid out (overlap, cut words, a sideways page, a message that moves the grid). Only the
   five kinds of value above, and the colours, are read. Whether a screen looks right is judged
   from pictures at 1440 and 390 wide, beside Generated Schedule.
-  The real-screen walk `cloudflare/app/test/style-walk.test.ts` reads some of what the style check
+  The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
   cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
   words in the middle, no button on its own under 32 px (only the bar's items are compact),
   everything in a bar on one line and a lone arrow level with its box, a refusal or an import's

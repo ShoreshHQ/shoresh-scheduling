@@ -1,0 +1,270 @@
+/**
+ * The screens that carry the shared look (c/tokens), at a desk's width and a phone's: each state
+ * drawn, kept as a picture when PICTURES=<folder> says where, and checked that it all fits (FITS
+ * below). The pictures are how a person judges the look, beside Generated Schedule; the checks
+ * are what a person would have to see to know a button sits low or a message is cut.
+ */
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { after, before, describe } from "node:test";
+import type { Locator, Page } from "playwright-core";
+import { notYet } from "../../test/app-doors.ts";
+import { startChrome, type Chrome, type Size } from "./chrome.ts";
+import { weekOn } from "./week-screens.ts";
+
+export const DESK: Size = { width: 1440, height: 900 };
+export const PHONE: Size = { width: 390, height: 844, touch: true };
+export const LEARNED = notYet(
+  "LearnedController.getLearned",
+  "LearnedController.getLearnedHistory"
+);
+export const PICTURES = process.env["PICTURES"] ?? "";
+
+/**
+ * What does not fit on the screen as it is, read from the page itself, as a person sees it: a
+ * button beside its field level with it, its words in the middle; no button standing on its own
+ * under 32 px (the bar's items are the compact ones); everything in a bar on one line, a lone
+ * arrow level with its box; a message that says what was done or refused read whole, not cut; and
+ * no page wider than its window.
+ */
+export const FITS = `(() => {
+  const all = (selector, root = document) => [
+    ...root.querySelectorAll(selector),
+    ...[...root.querySelectorAll("*")].flatMap((el) =>
+      el.shadowRoot ? all(selector, el.shadowRoot) : []
+    )
+  ];
+  const shown = (el) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  const wordsOf = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const boxes = [...range.getClientRects()].filter((r) => r.width > 0);
+    if (boxes.length === 0 || !(el.textContent || "").trim()) return null;
+    const top = Math.min(...boxes.map((r) => r.top));
+    const bottom = Math.max(...boxes.map((r) => r.bottom));
+    return (top + bottom) / 2;
+  };
+  const seen = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].some((r) => r.width > 2 && r.height > 2);
+  };
+  const middle = (el) => {
+    const box = el.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  const named = (el) =>
+    el.getAttribute("data-id") || String(el.className).split(" ")[0] || el.tagName.toLowerCase();
+  const problems = [];
+  const items = all(".scheduler-item").filter(shown);
+  const inBar = (el) => !!el.closest(".bar");
+  const inPanel = (el) => !!el.closest(".panel-foot, .rename");
+  const alone = (el) => (!inBar(el) || inPanel(el)) && !el.closest("td, th");
+  for (const el of items.filter(alone)) {
+    const height = el.getBoundingClientRect().height;
+    if (height < 31.5) problems.push("a button on its own is " + Math.round(height) + " px high: " + named(el));
+  }
+  for (const el of items.filter((el) => el.tagName === "BUTTON" && alone(el))) {
+    const words = wordsOf(el);
+    if (words !== null && Math.abs(words - middle(el)) > 2) {
+      problems.push("a button's words are " + Math.round(words - middle(el)) + " px off its middle: " + named(el));
+    }
+  }
+  for (const foot of all(".panel-foot, .rename").filter(shown)) {
+    const field = foot.querySelector("input");
+    const button = foot.querySelector("button");
+    if (!field || !button) continue;
+    const f = field.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    if (Math.abs(f.top - b.top) > 1 || Math.abs(f.height - b.height) > 1) {
+      problems.push("a button is not level with its field: " + named(button) + " (" + Math.round(b.top - f.top) + " px down, " + Math.round(b.height - f.height) + " px taller)");
+    }
+  }
+  for (const bar of all(".bar").filter(shown)) {
+    const level = all(".scheduler-item, .plan-name", bar).filter(
+      (el) => shown(el) && !el.closest('[class*="pop"], [data-pop], .bar-messages')
+    );
+    const at = (el) => (el.classList.contains("plan-name") ? wordsOf(el) : middle(el));
+    const centres = level.map(at).filter((c) => c !== null).sort((x, y) => x - y);
+    const row = centres[Math.floor(centres.length / 2)];
+    for (const el of level) {
+      const c = at(el);
+      if (c !== null && Math.abs(c - row) > 6) problems.push("a bar is not on one line: " + named(el) + " is " + Math.round(c - row) + " px off the row");
+      const lone = el.querySelector("svg");
+      if (lone && !seen(el) && shown(lone) && Math.abs(middle(lone) - middle(el)) > 3) {
+        problems.push("an arrow is " + Math.round(middle(lone) - middle(el)) + " px off the middle of its box: " + named(el));
+      }
+    }
+  }
+  for (const note of all('[data-id="error"], [data-id="import-note"]').filter(shown)) {
+    const words = (note.shadowRoot || note).querySelector(".words");
+    if (window.innerWidth <= 480 && words && words.scrollWidth > words.clientWidth + 1) problems.push("a message is cut: " + named(note));
+  }
+  const doc = document.documentElement;
+  if (doc.scrollWidth > doc.clientWidth + 1) problems.push("the page is " + (doc.scrollWidth - doc.clientWidth) + " px wider than its window");
+  return problems;
+})()`;
+
+/** What the walk found that does not fit, kept to be said at its end. */
+export const found: string[] = [];
+
+/** One state: whether it all fits, and its picture when PICTURES says where. */
+export async function shot(
+  page: Page,
+  name: string,
+  of?: Locator
+): Promise<void> {
+  await page.waitForTimeout(500);
+  for (const problem of await page.evaluate<string[]>(FITS)) {
+    found.push(`${name}: ${problem}`);
+  }
+  if (PICTURES === "") {
+    return;
+  }
+  mkdirSync(PICTURES, { recursive: true });
+  const file = path.join(PICTURES, `${name}.png`);
+  if (of === undefined) {
+    await page.screenshot({ path: file });
+  } else {
+    await of.screenshot({ path: file });
+  }
+}
+
+export const menuRow = (page: Page) =>
+  page.getByRole("button", { name: /^Menu/ });
+/** To a screen by its menu, opened first where the page is narrow. */
+export async function to(page: Page, screen: string): Promise<void> {
+  if (await menuRow(page).isVisible()) {
+    await menuRow(page).click();
+  }
+  await page.locator(`c-menu [data-screen="${screen}"]`).click();
+  await page.waitForTimeout(500);
+}
+export async function toNamed(page: Page, name: string): Promise<void> {
+  if (await menuRow(page).isVisible()) {
+    await menuRow(page).click();
+  }
+  await page.locator("c-menu").getByText(name, { exact: true }).click();
+  await page.waitForTimeout(700);
+}
+export const opened = (page: Page): Promise<void> =>
+  page.locator('c-roots [data-card="weeks"]').waitFor();
+
+export async function generated(page: Page) {
+  await to(page, "generatedSchedule");
+  const week = weekOn(page, "generated-schedule");
+  return week;
+}
+export async function generate(page: Page) {
+  const week = weekOn(page, "generated-schedule");
+  await page.locator('[data-id="generate"]').click();
+  await week.cells.first().waitFor();
+  await page.waitForTimeout(1500);
+  return week;
+}
+
+export const FILE = [
+  "Time,Red,Gold",
+  "9:00 AM - 9:45 AM,Swim,Tug of war",
+  "10:00 AM - 10:45 AM,Relay races,Swim"
+].join("\n");
+
+export async function openNew(
+  page: Page,
+  table: string,
+  name: string
+): Promise<void> {
+  await to(page, "specialEvents");
+  const input = page
+    .locator(`[data-id="${table}"] tr[data-row]`)
+    .last()
+    .locator("input")
+    .first();
+  await input.fill(name);
+  await input.press("Enter");
+  await page
+    .getByRole("button", { name: `Delete ${name}` })
+    .waitFor({ state: "attached" });
+  await page
+    .getByRole("button", {
+      name: new RegExp(`${name}.*details|Details.*${name}`, "i")
+    })
+    .first()
+    .click();
+  await page.locator('[data-id="open-schedule"]').click();
+  await page.locator('[data-id="plan-name"]').getByText(name).waitFor();
+}
+
+export const LEARNED_ROWS = [
+  ["kind|Lunch 1", "recurring"],
+  ["kind|Lunch 2", "recurring"],
+  ["kind|Swim", "activity"],
+  ["deleted|Activity||Riflery", "deleted"]
+].map(([question, answer], at) => ({
+  kind: "learned",
+  id: `learned-0000000${String(at + 1)}`,
+  row: {
+    id: `learned-0000000${String(at + 1)}`,
+    question,
+    answer,
+    shape: null,
+    fromSuggestion: false,
+    fromLearned: false,
+    guess: null,
+    savedAt: `2026-07-03T12:0${String(at)}:00.000Z`,
+    answeredOn: "2026-07-03",
+    byYou: true,
+    byName: null,
+    inBin: false
+  }
+}));
+
+/** Each state of a group walked at a desk's width and at a phone's, and every one checked. */
+export function fitWalk(
+  group: string,
+  define: (here: {
+    readonly w: string;
+    readonly size: Size;
+    readonly at: (name: string) => string;
+    readonly chrome: () => Chrome;
+    readonly walk: (
+      walking: (page: Page) => Promise<void>,
+      but?: Parameters<Chrome["walked"]>[2]
+    ) => Promise<void>;
+  }) => void
+): void {
+  describe(`${group}: the touched screens, and whether they fit`, () => {
+    let chrome: Chrome;
+    before(async () => {
+      chrome = await startChrome();
+    });
+    after(() => chrome.stop());
+    for (const [w, size] of [
+      ["1440", DESK],
+      ["390", PHONE]
+    ] as const) {
+      define({
+        w,
+        size,
+        at: (name) => `${name}-${w}`,
+        chrome: () => chrome,
+        walk: (walking, but = {}) =>
+          chrome.walked(
+            size,
+            async (page) => {
+              await opened(page);
+              found.length = 0;
+              await walking(page);
+              assert.deepEqual(found, []);
+            },
+            but
+          )
+      });
+    }
+  });
+}

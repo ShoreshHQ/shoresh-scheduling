@@ -64,7 +64,14 @@
 }
 
 .foot-said {
-  /* Its own line above the buttons, whole, never squeezed beside them. */
-  flex: 1 0 100%;
+  flex: 1;
   text-align: left;
+}
+
+/* A phone: the words that say where the old weeks go take a line of their own above the buttons,
+   whole, not squeezed to a word or two beside them. */
+@media (max-width: 40em) {
+  .foot-said {
+    flex-basis: 100%;
+  }
 }
