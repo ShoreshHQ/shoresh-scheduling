@@ -52,6 +52,11 @@ export const MEDIUM = /\/try\/medium\/$/;
 export const FIRST = /\/try\/$/;
 export const SENTENCE = "The preview starts over after a day.";
 
+/** Sent to a page: its clock is this many hours on. */
+export const turn = (hours: number): void => {
+  const now = Date.now.bind(Date);
+  Date.now = () => now() + hours * 3_600_000;
+};
 export const up = (page: Page): Promise<void> =>
   page.locator('c-roots [data-card="weeks"]').waitFor();
 
@@ -258,9 +263,10 @@ export class RealTabs {
   url(camp: string): string {
     return `${this.#server.url}try/${camp}/`;
   }
-  /** A tab of its own with this camp open. */
-  async camp(name = "medium"): Promise<Page> {
+  /** A tab of its own with this camp open, chosen this many hours ago: only this page's clock is still there. */
+  async camp(name = "medium", ago = 0): Promise<Page> {
     const page = await this.context.newPage();
+    await page.addInitScript(turn, -ago);
     await page.goto(this.url(name));
     await up(page);
     return page;
@@ -313,8 +319,10 @@ export class RealTabs {
     return async () => {
       // Another first: the one in front closed may have left it in front, still asleep.
       await this.tabs.bringToFront();
+      // A copy made meanwhile isn't it.
+      const now = this.appPages();
       await doing("wake");
-      return this.pageAt(others);
+      return this.pageAt([...others, ...now]);
     };
   }
 

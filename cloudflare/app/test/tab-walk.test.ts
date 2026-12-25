@@ -17,6 +17,7 @@ import {
   RealTabs,
   rename,
   SENTENCE,
+  turn,
   up
 } from "./real-tabs.ts";
 
@@ -51,11 +52,6 @@ describe("how long a preview camp lives", () => {
       await isFresh(await real.camp());
     }));
 
-  /** The clock is this many hours on. */
-  const turn = (hours: number): void => {
-    const now = Date.now.bind(Date);
-    Date.now = () => now() + hours * 3_600_000;
-  };
   /** From now on this tab's is, through a reload too. */
   async function later(page: Page, hours: number): Promise<void> {
     await page.addInitScript(turn, hours);
@@ -116,10 +112,9 @@ describe("how long a preview camp lives", () => {
       await page.reload();
       await isFirst(page, true);
 
-      const asleep = await real.camp();
+      const asleep = await real.camp("medium", 24);
       await rename(asleep, "Acorn Owls");
       const wakes = await real.sleeps(asleep);
-      await real.context.addInitScript(turn, 24);
       await isFirst(await wakes(), true);
     }));
 
@@ -173,28 +168,26 @@ describe("how long a preview camp lives", () => {
   for (const how of ["closed", "crashed"] as const) {
     it(`goes on when the browser was ${how} and opens again hours later with all it had`, () =>
       RealTabs.walked(async (real) => {
-        const page = await real.camp();
+        const page = await real.camp("medium", 20);
         await rename(page, "Acorn Owls");
         // Chrome writes what a tab keeps to its disk every few seconds.
         await page.waitForTimeout(12_000);
         await real.restarts(how);
-        await real.context.addInitScript(turn, 20);
         const back = await real.pageAt();
         await back.bringToFront();
-        await back.reload();
         assert.equal(await firstBunk(back), "Acorn Owls");
       }));
   }
 
   it("goes on when it is back hours later from another site, and in a tab that slept as long", () =>
     RealTabs.walked(async (real) => {
-      const [page, asleep] = [await real.camp(), await real.camp()];
+      const [page, asleep] = [await real.camp(), await real.camp("medium", 20)];
       for (const one of [page, asleep]) {
         await rename(one, "Acorn Owls");
       }
       const wakes = await real.sleeps(asleep);
       await page.goto("data:text/html,elsewhere");
-      await real.context.addInitScript(turn, 20);
+      await page.addInitScript(turn, 20);
       await page.evaluate(() => {
         history.back();
       });
@@ -288,7 +281,7 @@ describe("how long a preview camp lives", () => {
       await real.context.addInitScript(turn, 12);
       const copy = await real.copyOf(page);
       assert.equal(await firstBunk(copy), "Acorn Owls");
-      await copy.evaluate(turn, 12);
+      await later(copy, 12);
       await comesBackToIt(copy);
       await isFirst(copy, true);
     }));
