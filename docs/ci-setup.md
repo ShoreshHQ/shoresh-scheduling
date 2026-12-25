@@ -356,6 +356,13 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   screen is laid out (overlap, cut words, a sideways page, a message that moves the grid). Only the
   five kinds of value above, and the colours, are read. Whether a screen looks right is judged
   from pictures at 1440 and 390 wide, beside Generated Schedule.
+  The real-screen walk `cloudflare/app/test/style-walk.test.ts` reads some of what the style check
+  cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
+  words in the middle, no button on its own under 32 px (only the bar's items are compact),
+  everything in a bar on one line and a lone arrow level with its box, a refusal or an import's
+  message read whole, and no page wider than its window. It keeps a picture of each state when
+  `PICTURES=<folder>` says where. This is where "everything has to fit" starts: add a state or a
+  rule there when a screen drifts in a way the style check cannot see.
 - **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
   rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
   "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the

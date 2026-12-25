@@ -289,7 +289,7 @@
   align-items: center;
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   position: var(--scheduler-bar-item, static);
-  height: var(--scheduler-control-h);
+  height: var(--scheduler-bar-item-h, max(var(--scheduler-control-h), 32px));
   margin: 0;
   /* A schedule's bar on a phone sets its items closer, over their arrows (c/scheduleBar). */
   padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x))
@@ -334,7 +334,7 @@
 
 /* An arrow: a square item. */
 .scheduler-item_icon {
-  width: var(--scheduler-control-h);
+  width: var(--scheduler-bar-item-h, max(var(--scheduler-control-h), 32px));
   padding: 0;
   justify-content: center;
 }

@@ -24,6 +24,16 @@
 
 .back {
   gap: var(--scheduler-s1);
+  /* Its arrow stands beside nothing: not under a word, as a menu's does on a phone (c/scheduleBar). */
+  --scheduler-bar-arrow: static;
+  --scheduler-bar-arrow-side: 0;
+}
+
+/* A refusal is read whole: on a phone it wraps in the bar's message place (c/barNote). */
+@media (max-width: 40em) {
+  .scheduler-refusal {
+    --scheduler-note-wrap: normal;
+  }
 }
 
 /* A phone: the way back is its arrow, still read out in words, and the name has the room. */
@@ -73,6 +83,14 @@
   min-width: 0;
   align-items: center;
   gap: var(--scheduler-space-in-group);
+}
+
+/* What a file added, and what had no room, sit under the grid, level with the time blocks' own
+   margin. */
+.import-lines {
+  margin: var(--scheduler-s3) var(--scheduler-space-page-margin) 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* What had no room sits under the grid now, level with the time blocks' own margin. */

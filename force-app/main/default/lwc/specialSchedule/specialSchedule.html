@@ -104,9 +104,9 @@
           </template>
         </div>
       </template>
-      <!-- What the file brought, in the message place of the bar (c/barNote): one line, cut with
-           "…" and whole on hover and focus, and read out whole. -->
-      <template lwc:if={hasImportLines}>
+      <!-- What the file did, short, in the message place of the bar (c/barNote): "Imported: 4 cells
+           placed", whole at any width. What it added is whole under the grid (below). -->
+      <template lwc:if={hasImportNote}>
         <c-bar-note class="notice" slot="status" data-id="import-note"
           >{importNote}</c-bar-note
         >
@@ -118,9 +118,16 @@
       </div>
     </c-week-editor>
 
-    <!-- What had no room sits under the grid, never above it: it never moves the grid (a message
-         never moves the screen). What a file brought is a message, in the bar's own place for one
-         (above), where it is in view however long the day is. -->
+    <!-- What had no room, and what a file added, sit under the grid, never above it: they never
+         move the grid (a message never moves the screen). That a file was imported is in the bar's
+         own place (above), where it is in view however long the day is. -->
+    <template lwc:if={hasImportLines}>
+      <ul class="notice import-lines" data-id="import-lines">
+        <template for:each={importLines} for:item="line">
+          <li key={line}>{line}</li>
+        </template>
+      </ul>
+    </template>
     <template lwc:if={notPlaced}>
       <div class="not-placed" role="status" data-id="not-placed">
         <c-dot

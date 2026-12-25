@@ -137,11 +137,27 @@
 }
 
 /* "Name current version…" and Save version (desktop VersionsDropdown). */
+/* The panel opens from the schedule's bar, which sets its items small and their words high on a
+   phone (c/scheduleBar); a button in the panel is a standalone one. */
+.panel-foot,
+.rename {
+  --scheduler-bar-item-h: initial;
+  --scheduler-bar-word-up: initial;
+  --scheduler-bar-item-x: initial;
+  --scheduler-bar-primary-x: initial;
+  --scheduler-bar-item-gap: initial;
+}
+
 .panel-foot {
   display: flex;
   gap: var(--scheduler-s2);
   align-items: center;
   padding: var(--scheduler-s2) var(--scheduler-s3);
+}
+
+.panel-foot .slds-input,
+.rename .slds-input {
+  height: max(var(--scheduler-control-h), 32px);
 }
 
 .panel-foot .scheduler-item_primary,

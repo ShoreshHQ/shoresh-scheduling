@@ -93,6 +93,9 @@ export default class SpecialSchedule extends LightningElement {
   loading = true;
   error = null;
   // What an import did, line by line.
+  /** The short part of what a file's import said, for the bar's message place. */
+  importHeadline = "";
+  /** The rest, whole, for under the grid. */
   importLines = [];
   // Saving a change to the frame (time blocks, stations, Clear) or importing.
   busy = false;
@@ -497,6 +500,7 @@ export default class SpecialSchedule extends LightningElement {
       return;
     }
     this.error = null;
+    this.importHeadline = "";
     this.importLines = [];
     if (!isReadable(file.name)) {
       this.error = `${file.name} wasn't imported: Shoresh reads Excel (.xlsx, .xls) and comma-separated (.csv) files.`;
@@ -589,7 +593,7 @@ export default class SpecialSchedule extends LightningElement {
     }
     // Read again, so activities the import added join the ones to type in.
     await this.load(false, true);
-    this.importLines = this.importSaid(
+    const said = this.importSaid(
       pending.fileName,
       outcome,
       pending.noTimes,
@@ -597,7 +601,9 @@ export default class SpecialSchedule extends LightningElement {
       pending.pageCount,
       pending.skipped
     );
-    this.announce(this.importLines.join(" "));
+    this.importHeadline = `Imported: ${outcome.placed} ${outcome.placed === 1 ? "cell" : "cells"} placed`;
+    this.importLines = said.slice(1);
+    this.announce(said.join(" "));
     this.markSaved();
     this.dispatchEvent(new CustomEvent("changed"));
   }
@@ -702,13 +708,17 @@ export default class SpecialSchedule extends LightningElement {
     return lines;
   }
 
+  get hasImportNote() {
+    return this.importHeadline !== "";
+  }
+
   get hasImportLines() {
     return this.importLines.length > 0;
   }
 
-  /** The lines a file's import said, as the one sentence the bar's message place holds. */
+  /** What a file's import said first, short enough to stand whole in the bar's message place. */
   get importNote() {
-    return this.importLines.join(" ");
+    return this.importHeadline;
   }
 
   // ---------- time blocks and stations ----------

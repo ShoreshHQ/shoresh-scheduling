@@ -57,12 +57,14 @@
 
 .foot {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--scheduler-s2);
   align-items: center;
   justify-content: flex-end;
 }
 
 .foot-said {
-  flex: 1;
+  /* Its own line above the buttons, whole, never squeezed beside them. */
+  flex: 1 0 100%;
   text-align: left;
 }

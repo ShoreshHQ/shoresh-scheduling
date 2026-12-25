@@ -158,6 +158,11 @@
   display: inline-flex;
 }
 
+/* The bar's items are the compact height; every other button is 32 at any width (c/tokens). */
+.bar {
+  --scheduler-bar-item-h: var(--scheduler-control-h);
+}
+
 /* A phone. Every menu keeps its arrow, under its word: there is no width for it beside (Greg
    2026-12-25). Nor is there width left for a message's place: it floats
    on a plate at the window's foot. */
