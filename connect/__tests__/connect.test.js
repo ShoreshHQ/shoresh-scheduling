@@ -6761,6 +6761,17 @@ describe("Shoresh for AI tools and the command line", () => {
     ).toHaveLength(5);
     expect(answer.seen).toBe("2026-06-29:1");
 
+    // What the screen lists as not placed (CORE-6.1), and nothing about it otherwise.
+    expect(answer).not.toHaveProperty("not_placed");
+    const line = "Art · Bunk 1 · Monday · Period 1";
+    const crowded = { ...read, inputs: { ...inputs, notPlaced: [line] } };
+    const said = await call("read_week_draft", asked, {
+      run: reading(crowded),
+      checks,
+      edits
+    });
+    expect(JSON.parse(said.text).not_placed).toEqual([line]);
+
     // One day or one group: fewer rows, the same counter; never no rows for a wrong name.
     const narrowed = async (extra) =>
       call(

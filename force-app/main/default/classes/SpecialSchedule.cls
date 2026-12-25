@@ -208,6 +208,7 @@ public with sharing class SpecialSchedule {
     view.revision = plan.revision;
     view.problem = plan.problem;
     view.schedule = new ScheduleViews.ScheduleView();
+    view.schedule.notPlaced = ScheduleGridJoins.said(plan.leftOut, null);
     view.schedule.schedule = new ScheduleViews.VersionRow();
     view.schedule.schedule.id = owner.itemId;
     view.schedule.schedule.name = owner.name;

@@ -22,8 +22,8 @@ let at;
 const mistake = (to) =>
   `--- a/core/code.txt\n+++ b/core/code.txt\n@@ -1 +1 @@\n-right\n+${to}\n`;
 
-/** The run's exit code and all it said, for these files in the patch folder. */
-function run(files) {
+/** The run's exit code and all it said, for these files in the patch folder and these settings. */
+function run(files, settings = {}) {
   const code = path.join(at, "code");
   const patches = path.join(code, "core", "mistakes");
   fs.mkdirSync(patches, { recursive: true });
@@ -49,7 +49,8 @@ function run(files) {
         PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
         HOME: at,
         PROOF_CODE: code,
-        PROOF_WORK: path.join(at, "work")
+        PROOF_WORK: path.join(at, "work"),
+        ...settings
       }
     }
   );
@@ -100,4 +101,37 @@ describe("engine-proof.sh mutants", () => {
     expect(status).not.toBe(0);
     expect(said).toContain(why);
   });
+
+  it("fails when no mistake could be tried, even where some may go untried", () => {
+    const stale = mistake("noticed").replace("-right", "-gone");
+    const { status, said } = run(
+      { "1-a.patch": stale, "2-b.patch": stale },
+      { ALLOW_UNTRIED: "1" }
+    );
+    expect(status).not.toBe(0);
+    expect(said).toContain("none of the 2 patches could be tried");
+  });
+
+  it("passes with one untried beside one caught, where that is allowed", () => {
+    const { status } = run(
+      {
+        "1-a.patch": mistake("noticed").replace("-right", "-gone"),
+        "2-b.patch": mistake("noticed")
+      },
+      { ALLOW_UNTRIED: "1" }
+    );
+    expect(status).toBe(0);
+  });
+
+  it.each(["2-b.PATCH", "3-c.patch.txt", "notes.md", ".4-d.patch"])(
+    "fails naming %s, which is no patch by its name",
+    (name) => {
+      const { status, said } = run({
+        "1-a.patch": mistake("noticed"),
+        [name]: mistake("missed")
+      });
+      expect(status).not.toBe(0);
+      expect(said).toContain(`'${name}'`);
+    }
+  );
 });

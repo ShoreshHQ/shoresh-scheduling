@@ -18,8 +18,12 @@ What Salesforce would supply, and who does here:
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
 - **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
-  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
-  the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
+  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
+  real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
+  `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
+  camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
+  times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
+  addresses with the tests' camps, which every walk opens unless it asks for `BUILT`. A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
   (what deleting one takes with it). Undo last import, which undoes a copy on Roots, comes with the imports. An archived season takes no change, whoever asks: `camp.ts` refuses it.
@@ -31,6 +35,10 @@ What Salesforce would supply, and who does here:
   answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
+- **A core that never answers:** a save, a seat or Roots' seats wait for it a minute in all (`forSaves`,
+  `../page/core-in-background.ts`), then it is stopped, and the next question gets a fresh one.
+- **Roots** shows its table at once and its elective seats when the core has counted them, or says on their card
+  that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
   either way with `test/gestures.ts`.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
@@ -68,11 +76,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
 - **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
-  rows there (`camps.ts`), beneath whatever the tab has kept since.
+  rows there (`camps/made-up.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
-  anything was kept meanwhile (`door/linked-choices.ts`).
+  anything was kept meanwhile (`door/linked-choices.ts`, `saveRun` in `door/seat-checks.ts`).
 - **Asking the core:** `camp.askCore(request)` gives its answer and throws what it refused, in its words;
   `camp.askCoreRaw(text)` gives the reply as it came, for a family that reads a refusal itself.
 - **Along with a save of setup:** `camp.alongSetup(name, fn)` is asked for every save of setup, whoever makes it, and
@@ -101,8 +109,16 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
-  `elective-core.ts`. A made-up camp's seats wait for its week to be built: until its schedule is there, a run
-  isn't shown and keeps nothing from being deleted.
+  `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
+  `lwc/electiveSeats/place.js`). Every save of a run goes
+  through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
+  wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
+  deleted.
+  Finalize keeps a version of the schedule (`elective-finish.ts`), which a final run is shown from and its
+  downloads are made of. It counts what other programs do at the same place then
+  (`other-programs.ts`). Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
+  removes only what the picture it was asked from showed (`elective-clear.ts`). Seats aren't read from a special
+  day's own schedule yet: a run whose set is on such a day is refused (`refuseReplaced` in `elective-run.ts`).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
   `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and

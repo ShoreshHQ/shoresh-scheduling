@@ -174,3 +174,13 @@
 .pill .flag {
   stroke: currentColor;
 }
+
+/* What had no room, as the build screens list it (c/scheduleScreen). */
+.not-placed {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--scheduler-caution);
+  border-radius: 8px;
+  background: var(--scheduler-caution-tint);
+  font-size: 13px;
+}

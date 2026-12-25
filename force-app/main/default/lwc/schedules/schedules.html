@@ -189,6 +189,20 @@
         </template>
 
         <template lwc:if={opened}>
+          <template lwc:if={notPlaced}>
+            <div class="not-placed" role="status" data-id="not-placed">
+              <c-dot
+                label="Not placed: the cell was taken"
+                focusable
+                data-id="not-placed-dot"
+              ></c-dot>
+              <ul>
+                <template for:each={notPlaced} for:item="line">
+                  <li key={line.key}>{line.text}</li>
+                </template>
+              </ul>
+            </div>
+          </template>
           <template lwc:if={hasNoDays}>
             <c-empty-state
               title={noDaysMessage}

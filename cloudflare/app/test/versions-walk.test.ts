@@ -3,31 +3,14 @@
  * replaced, compared, published, unpublished, restored, renamed, deleted, viewed, printed and downloaded.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 import { publishMenu } from "./week-screens.ts";
+import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
 const CELL = "c-schedule-grid [data-cell]";
-
-interface Sheets {
-  readonly read: (data: Uint8Array) => {
-    readonly SheetNames: string[];
-    readonly Sheets: Readonly<Record<string, object>>;
-  };
-  readonly utils: { readonly sheet_to_csv: (sheet: object) => string };
-}
-/** The app's own Excel library, here to read what it wrote. */
-const XLSX = createRequire(import.meta.url)(
-  path.resolve(
-    import.meta.dirname,
-    "../../../force-app/main/default/staticresources/SheetJS.js"
-  )
-) as Sheets;
 
 const on = (page: Page, screen: string) => {
   const within = page.locator(`[data-id="${screen}"]:visible`);
@@ -113,20 +96,6 @@ async function printed(page: Page, choose: () => Promise<void>) {
     words,
     pages: (landscape.match(/\/Type \/Page\b/g) ?? []).length,
     boxes: [...landscape.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)]
-  };
-}
-
-async function downloaded(page: Page, choose: () => Promise<void>) {
-  const coming = page.waitForEvent("download");
-  await choose();
-  const file = await coming;
-  const book = XLSX.read(readFileSync(await file.path()));
-  return {
-    name: file.suggestedFilename(),
-    sheets: book.SheetNames,
-    words: Object.values(book.Sheets)
-      .map((sheet) => XLSX.utils.sheet_to_csv(sheet))
-      .join("\n")
   };
 }
 

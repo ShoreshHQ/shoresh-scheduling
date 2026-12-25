@@ -10,12 +10,14 @@ import { cantSave, Edit, newId } from "./setup-edit.ts";
 import { CAMP, seasonRow } from "./translate.ts";
 import { setupWordsOf } from "./words.ts";
 
-/** What a person calls a camp they begin here: a camp's file has no name of its own. */
+/** What a camp is called: by a person who begins one here, or by its file. With neither, it is its first season's name. */
 const NAMED = "campNamed";
 
 /** The one camp here, or none until it is begun. */
 export async function campRows(camp: CampInTab): Promise<Row[]> {
-  const Name = camp.kept(NAMED)[0]?.name ?? (await camp.nameInFile());
+  // First, since what the file names is among what is kept only once the file has come.
+  const inFile = await camp.nameInFile();
+  const Name = camp.kept(NAMED)[0]?.name ?? inFile;
   return Name === null ? [] : [{ Id: CAMP, Name }];
 }
 
