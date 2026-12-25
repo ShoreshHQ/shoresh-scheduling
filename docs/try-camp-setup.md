@@ -1247,9 +1247,10 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
    edit and import again with Import Choices). File names carry the set and the week, for example
    _Chugim Week 1 rosters.xlsx_, never a child's name, and no file has a parent's comment.
 10. **End of season.** **Clear…**, last in the **Build** menu, takes over the screen:
-    _Clear Summer 2026_, **Whole season** or the week on screen, _Can't be undone_, **Cancel** and **Clear**. Below, the summer drawn week by week: campers, choices,
-    seats and runs; what goes is dashed and struck through, and the sets, offerings and linked
-    choices stay, solid with a padlock. Pick the week: only that week is struck. Click
+    _Clear Summer 2026_, **Whole season** or the week on screen, _Can't be undone_, **Cancel** and
+    **Clear**. Below, laid out as the schedule is, a column a week: campers, choices, seats, and
+    draft or final. What goes is struck through; the elective sets, electives and linked choices
+    stay, in plain cells. Pick the week: only that week is struck. Click
     **Clear**: _Cleared these seats and 6 campers._ The menu (Chugim and its three offerings) is still
     there for next summer. **Cancel** or Escape instead goes back with nothing done. A run
     that is not final yet is named and stops Clear until it is finalized.

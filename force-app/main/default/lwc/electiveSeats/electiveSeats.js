@@ -18,6 +18,7 @@ import {
   nothingFocused,
   takesTyping
 } from "c/undo";
+import { gridMinWidth } from "c/scheduleViews";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import {
   closeRefusal,
@@ -50,7 +51,7 @@ import {
   rosterPages,
   rosterSheets
 } from "./downloads";
-import { clearBoard, workingWords } from "./clear";
+import { clearBoard, clearCell, workingWords } from "./clear";
 
 const MEMO = new WeakMap();
 const COMMITTED = "Committed";
@@ -105,13 +106,7 @@ const ICONS = {
     "M5.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
   sheet: "M2.5 2.5h11v11h-11ZM2.5 6.5h11M6.5 6.5v7",
   edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z",
-  trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5",
-  choices: "M3 4h10M3 8h7M3 12h4",
-  seats: "M3 3h4v4H3ZM9 3h4v4H9ZM3 9h4v4H3ZM9 9h4v4H9Z",
-  runs: "M4 2.5h5.5L12 5v8.5H4ZM6 8h4M6 10.5h4",
-  sets: "M2.5 3h11v10h-11ZM2.5 6.5h11",
-  linked:
-    "M7 9a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5L8.5 4M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.5-.5"
+  trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"
 };
 
 /**
@@ -1827,55 +1822,28 @@ export default class ElectiveSeats extends LightningElement {
       ? clearBoard(this.clearData, this.clearWeekId, this.t)
       : null;
   }
+  get clearWeeks() {
+    return Math.max(this.clearView.columns.length, 1);
+  }
+  /** The schedule grid's own columns: the labels', then one a week, all of one width. */
+  get clearGridStyle() {
+    const weeks = this.clearWeeks;
+    return `grid-template-columns: var(--scheduler-head-w) repeat(${weeks}, minmax(0, 1fr)); min-width: ${gridMinWidth(weeks)};`;
+  }
   /** The four rows that go, a cell per week. */
   get clearRows() {
     const view = this.clearView;
     if (!view) return [];
-    const rows = [
-      ["campers", this.t.p("Camper"), ICONS.person, view.totals.campers],
-      ["choices", "Choices", ICONS.choices, view.totals.choices],
-      ["seats", this.t.p("Seats"), ICONS.seats, view.totals.seats],
-      ["runs", "Draft / Final", ICONS.runs, view.totals.runs]
-    ];
-    return rows.map(([key, label, icon, total]) => ({
+    return [
+      ["campers", this.t.p("Camper")],
+      ["choices", "Choices"],
+      ["seats", this.t.p("Seats")],
+      ["runs", "Draft / Final"]
+    ].map(([key, label]) => ({
       key,
       label,
-      icon,
-      total: total ? total.toLocaleString("en-US") : "",
-      cells: view.columns.map((column) => {
-        const part = column[key];
-        return {
-          key: `${key}|${column.key}`,
-          week: column.key,
-          has: column.has,
-          going: String(column.going),
-          className: column.going
-            ? "clear-cell clear-cell_going"
-            : "clear-cell",
-          count: Number(part.count || 0).toLocaleString("en-US"),
-          stay: part.stay == null ? null : part.stay.toLocaleString("en-US"),
-          words: part.words,
-          name: part.name,
-          final: part.final,
-          state: part.state,
-          look: key === "runs" && !part.final,
-          isCampers: key === "campers",
-          isChoices: key === "choices",
-          isSeats: key === "seats",
-          isRuns: key === "runs"
-        };
-      })
+      cells: view.columns.map((column) => clearCell(key, column))
     }));
-  }
-  get clearStays() {
-    const view = this.clearView;
-    if (!view) return [];
-    const icons = {
-      sets: ICONS.sets,
-      offerings: ICONS.rosters,
-      linked: ICONS.linked
-    };
-    return view.stays.map((stay) => ({ ...stay, icon: icons[stay.key] }));
   }
   get clearDisabled() {
     return (

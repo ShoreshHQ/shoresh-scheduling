@@ -254,10 +254,17 @@ describe("end-of-season Clear", () => {
     await flush();
   }
   const going = (element, row) =>
-    $$(element, `tr[data-row="${row}"] td`).map((td) => {
-      const cell = td.querySelector(".clear-cell");
-      return cell ? cell.dataset.going : "";
+    $$(element, `[data-row="${row}"] [role="cell"]`).map((cell) => {
+      return text(cell) ? cell.dataset.going : "";
     });
+  /** A row as it is seen: its label, then what each cell says. */
+  const seen = (element, row) =>
+    [...$(element, row).children].map((one) =>
+      [...one.children]
+        .filter((part) => part.className !== "slds-assistive-text")
+        .map(text)
+        .join(", ")
+    );
 
   it("takes over the screen with the summer drawn, the whole season going", async () => {
     const element = await openClear();
@@ -282,9 +289,21 @@ describe("end-of-season Clear", () => {
     ]);
     expect(text($(element, '[data-id="no-undo"]'))).toBe("Can't be undone");
     expect(going(element, "campers")).toEqual(["true", "true", ""]);
+    // Each count once: in its week, not beside the label too.
     expect(
-      $$(element, '[data-id="clear-total"] s').map((s) => text(s))
-    ).toEqual(["52", "270", "634", "3"]);
+      ["campers", "choices", "seats", "runs"].map((row) =>
+        seen(element, `[data-row="${row}"]`)
+      )
+    ).toEqual([
+      ["Campers", "44", "46", ""],
+      ["Choices", "132", "138", ""],
+      ["Seats", "312", "322", ""],
+      ["Draft / Final", "Final · Oct 14", "Draft", ""]
+    ]);
+    expect(seen(element, '[data-stay="offerings"]')).toEqual([
+      "Electives",
+      "5"
+    ]);
     expect($$(element, "[data-stay]").map((s) => s.dataset.stay)).toEqual([
       "sets",
       "offerings",
@@ -317,7 +336,12 @@ describe("end-of-season Clear", () => {
     $(element, 'button[data-scope="w1"]').click();
     await flush();
     expect(going(element, "seats")).toEqual(["true", "false", ""]);
-    expect(text($(element, 'tr[data-row="campers"] .clear-stay'))).toBe("40");
+    expect(seen(element, '[data-row="campers"]')).toEqual([
+      "Campers",
+      "4, 40 stay",
+      "46",
+      ""
+    ]);
     // Word walk W4: Clear can't be undone, so it is the one red, never the main green.
     expect($(element, '[data-id="clear-go"]').className).toBe(
       "scheduler-item scheduler-item_danger"

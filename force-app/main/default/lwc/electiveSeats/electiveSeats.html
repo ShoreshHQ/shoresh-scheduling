@@ -183,7 +183,7 @@
                       data-opens={row.opens}
                       onclick={handleNotPlaced}
                     >
-                      <span class="problem-text">{row.name}</span>
+                      <span>{row.name}</span>
                       <template lwc:if={row.apart}>
                         <span class="aside">{row.apart}</span>
                       </template>
@@ -225,7 +225,7 @@
                           data-key={row.key}
                           onclick={handleProblem}
                         >
-                          <span class="problem-text">{row.text}</span>
+                          <span>{row.text}</span>
                           <span class="aside scheduler-num">{row.aside}</span>
                         </button>
                       </template>
@@ -470,134 +470,87 @@
           </div>
         </template>
         <template lwc:if={clearView}>
-          <table class="clear-table" data-id="clear-table">
-            <caption class="slds-assistive-text">
-              {clearTitle}
-            </caption>
-            <thead>
-              <tr>
-                <td class="corner"></td>
+          <!-- Laid out as the schedule grid is (c/scheduleGrid): labels, then a column a week. -->
+          <div class="clear-scroll">
+            <div
+              class="clear-grid"
+              role="table"
+              aria-label={clearTitle}
+              style={clearGridStyle}
+              data-id="clear-table"
+            >
+              <div class="clear-row" role="row">
+                <div role="columnheader">
+                  <span class="slds-assistive-text">What</span>
+                </div>
                 <template for:each={clearView.columns} for:item="column">
-                  <th key={column.key} scope="col" class={column.headClass}>
-                    {column.name}
-                  </th>
+                  <div key={column.key} class="clear-week" role="columnheader">
+                    <span class="clear-word" title={column.name}
+                      >{column.name}</span
+                    >
+                  </div>
                 </template>
-              </tr>
-            </thead>
-            <tbody>
+              </div>
               <template for:each={clearRows} for:item="row">
-                <tr key={row.key} data-row={row.key}>
-                  <th scope="row" class="clear-head">
-                    <svg
-                      class="scheduler-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
+                <div
+                  key={row.key}
+                  class="clear-row"
+                  role="row"
+                  data-row={row.key}
+                >
+                  <div class="clear-label" role="rowheader">
+                    <span class="clear-word" title={row.label}
+                      >{row.label}</span
                     >
-                      <path d={row.icon}></path>
-                    </svg>
-                    <span class="clear-label">{row.label}</span>
-                    <template lwc:if={row.total}>
-                      <span class="clear-total" data-id="clear-total"
-                        ><s class="scheduler-num">{row.total}</s
-                        ><span class="slds-assistive-text">, go</span></span
-                      >
-                    </template>
-                  </th>
+                  </div>
                   <template for:each={row.cells} for:item="cell">
-                    <td
+                    <div
                       key={cell.key}
-                      class="clear-cell-holder"
-                      data-week={cell.week}
+                      class={cell.className}
+                      role="cell"
+                      data-going={cell.going}
                     >
-                      <template lwc:if={cell.has}>
-                        <div class={cell.className} data-going={cell.going}>
-                          <span class="slds-assistive-text">{cell.words}</span>
-                          <div class="clear-top" aria-hidden="true">
-                            <span class="clear-count scheduler-num"
-                              >{cell.count}</span
-                            >
-                            <template lwc:if={cell.stay}>
-                              <span class="clear-stay scheduler-num">
-                                <c-lock></c-lock>{cell.stay}
-                              </span>
-                            </template>
-                            <template lwc:if={cell.look}>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                              ></span>
-                            </template>
-                          </div>
-                          <div class="clear-vis" aria-hidden="true">
-                            <template lwc:if={cell.isCampers}>
-                              <span class="clear-name">{cell.name}</span>…
-                            </template>
-                            <template lwc:if={cell.isChoices}>
-                              <template
-                                for:each={clearView.choiceMarks}
-                                for:item="mark"
-                              >
-                                <span key={mark.key} class="clear-rank"
-                                  >{mark.mark}</span
-                                >
-                              </template>
-                            </template>
-                            <template lwc:if={cell.isSeats}>
-                              <template
-                                for:each={clearView.seatDots}
-                                for:item="dot"
-                              >
-                                <span key={dot.key} class="clear-dot"></span>
-                              </template>
-                            </template>
-                            <template lwc:if={cell.isRuns}>
-                              <template lwc:if={cell.final}>
-                                <svg
-                                  class="scheduler-glyph final-mark"
-                                  viewBox="0 0 16 16"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 8.5 6.5 12 13 4.5"></path>
-                                </svg>
-                              </template>
-                              <span>{cell.state}</span>
-                            </template>
-                          </div>
-                        </div>
+                      <template lwc:if={cell.words}>
+                        <span class="slds-assistive-text">{cell.words}</span>
+                        <span class="clear-count" aria-hidden="true"
+                          >{cell.count}</span
+                        >
+                        <template lwc:if={cell.stay}>
+                          <span aria-hidden="true" data-id="clear-stay"
+                            >{cell.stay} stay</span
+                          >
+                        </template>
                       </template>
-                    </td>
+                    </div>
                   </template>
-                </tr>
+                </div>
               </template>
-            </tbody>
-          </table>
-          <div class="scheduler-hairline clear-line" role="presentation"></div>
-          <ul class="stays" data-id="stays">
-            <template for:each={clearStays} for:item="stay">
-              <li key={stay.key} class="stay" data-stay={stay.key}>
-                <span class="clear-head">
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
+              <template for:each={clearView.stays} for:item="stay">
+                <div
+                  key={stay.key}
+                  class="clear-row"
+                  role="row"
+                  data-stay={stay.key}
+                >
+                  <div class="clear-label" role="rowheader">
+                    <span class="clear-word" title={stay.label}
+                      >{stay.label}</span
+                    >
+                  </div>
+                  <div
+                    class="clear-cell clear-cell_across"
+                    role="cell"
+                    aria-colspan={clearWeeks}
                   >
-                    <path d={stay.icon}></path>
-                  </svg>
-                  <span class="clear-label">{stay.label}</span>
-                </span>
-                <span class="stay-bar">
-                  <span class="slds-assistive-text">{stay.words}</span>
-                  <span class="stay-shown" aria-hidden="true">
-                    <c-lock></c-lock>
-                    <b class="scheduler-num">{stay.count}</b>
-                    <template for:each={stay.chips} for:item="chip">
-                      <span key={chip.key} class="chip">{chip.name}</span>
-                    </template>
-                    <template lwc:if={stay.more}>…</template>
-                  </span>
-                </span>
-              </li>
-            </template>
-          </ul>
+                    <span class="slds-assistive-text">{stay.words}</span>
+                    <span class="clear-count" aria-hidden="true"
+                      >{stay.count}</span
+                    >
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
         </template>
       </div>
     </template>
@@ -710,7 +663,7 @@
                               ></span>
                             </template>
                             <template lwc:if={cell.offered}>
-                              <span class="count">
+                              <span>
                                 <b class="scheduler-num">{cell.countText}</b>
                                 <template lwc:if={cell.dropped}>
                                   <span class="of"> {cell.droppedText}</span>
@@ -730,7 +683,7 @@
                               </span>
                             </template>
                             <template lwc:else>
-                              <span class="off-words">{cell.text}</span>
+                              <span>{cell.text}</span>
                             </template>
                           </button>
                         </td>
@@ -756,7 +709,7 @@
                 </thead>
                 <template for:each={camperSections} for:item="section">
                   <tbody key={section.key} data-section={section.key}>
-                    <tr class="section-row">
+                    <tr>
                       <th
                         scope="rowgroup"
                         colspan={columnSpan}

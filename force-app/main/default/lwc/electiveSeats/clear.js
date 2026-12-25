@@ -1,33 +1,30 @@
 /**
- * End-of-season Clear, as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
- * decision 59, design-research/electives-r1 clear-b and clear-b-week): the whole summer drawn,
- * weeks across, with rows for Campers, Choices, Seats and Draft / Final; what goes is dashed, faded and its
- * number struck through; Sets, Offerings and Linked stay as solid bars with a padlock. Picking one
- * week dashes only that week. No sentences: the picture says it.
+ * End-of-season Clear, drawn as the schedule grid is (electives slice E10; repo ADR 0018 choices 55
+ * to 58): a column a week, with rows for Campers, Choices, Seats and Draft / Final; what goes is
+ * struck through, as anything removed is on the grid. Sets, Electives and Linked choices stay: plain
+ * cells across every week. Picking one week strikes only that week.
  *
  * Exact (ElectiveClear): what is drawn going is what Clear removes. One week's campers that go are
- * only those no other week has (the rest stay, drawn solid beside them); the whole season's are
- * every camper, so each row's head carries the total that goes. Pure: from ElectiveClear.Picture.
+ * only those no other week has; the rest are said beside them. Pure: from ElectiveClear.Picture.
  */
 import { setsBesideElectives, shortDate } from "c/terms";
 
-// Decoration only: the seat dots and the 1-2-3 marks are drawn, not counted.
-const SEAT_DOTS = 12;
-const CHOICE_MARKS = ["1", "2", "3"];
-
-/** "Eli K.": a first name and an initial, for the picture. */
-export function shortName(name) {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length < 2) return parts[0] || "";
-  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+/** One week's cell in a row: its count (or Draft, Final), and what of it goes; empty for a week with nothing. */
+export function clearCell(row, { key, has, going, [row]: part }) {
+  const look = !has ? "empty" : going ? "going" : "";
+  return {
+    key: `${row}|${key}`,
+    going: String(going),
+    className: look ? `clear-cell clear-cell_${look}` : "clear-cell",
+    words: has ? part.words : null,
+    count: part.state || Number(part.count || 0).toLocaleString("en-US"),
+    stay: part.stay == null ? null : part.stay.toLocaleString("en-US")
+  };
 }
 
 /**
  * The picture for a scope: weekId (one week) or null (the whole season). Each week: its cells,
- * and whether it goes. Each row's head: how many go. What stays: the bars.
+ * and whether it goes. What stays: each with how many.
  */
 export function clearBoard(picture, weekId, t) {
   const weeks = (picture && picture.weeks) || [];
@@ -62,11 +59,9 @@ export function clearBoard(picture, weekId, t) {
       picked: !!weekId && week.weekId === weekId,
       has,
       going: going && has,
-      headClass: going ? "clear-week clear-week_going" : "clear-week",
       campers: {
         count: going ? campersGo : week.campers,
         stay: going && campersStay > 0 ? campersStay : null,
-        name: shortName(week.camperName),
         words: `${week.name}, ${t.pIn("Camper")}: ${going ? campersGo : week.campers}, ${goneWord}${
           going && campersStay > 0 ? `; ${campersStay} stay` : ""
         }`
@@ -80,8 +75,6 @@ export function clearBoard(picture, weekId, t) {
         words: `${week.name}, ${t.pIn("Seats")}: ${week.seats}, ${goneWord}`
       },
       runs: {
-        count: week.runs,
-        final,
         state: final
           ? `Final${week.lastFinalized ? ` · ${shortDate(week.lastFinalized)}` : ""}`
           : "Draft",
@@ -104,8 +97,6 @@ export function clearBoard(picture, weekId, t) {
     key,
     label,
     count: names.length,
-    chips: names.slice(0, 4).map((name, i) => ({ key: `${key}${i}`, name })),
-    more: names.length > 4,
     words: `${label}: ${names.length}, stay`
   }));
   return {
@@ -114,9 +105,7 @@ export function clearBoard(picture, weekId, t) {
     stays,
     working,
     workingEarlierWhy,
-    nothing: totals.runs === 0 && totals.campers === 0 && totals.choices === 0,
-    seatDots: Array.from({ length: SEAT_DOTS }, (_, i) => ({ key: `d${i}` })),
-    choiceMarks: CHOICE_MARKS.map((mark) => ({ key: mark, mark }))
+    nothing: totals.runs === 0 && totals.campers === 0 && totals.choices === 0
   };
 }
 

@@ -1,7 +1,7 @@
 // End-of-season Clear as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
 // decision 59): what goes is what Clear removes, the whole season or one week. Names made up.
 import { buildTerms } from "c/terms";
-import { clearBoard, shortName, workingWords } from "../clear";
+import { clearBoard, clearCell, workingWords } from "../clear";
 import { PICTURE } from "./data/clear";
 
 const t = buildTerms([
@@ -37,16 +37,13 @@ describe("the picture", () => {
     });
     expect(view.columns[0].campers).toMatchObject({
       count: 44,
-      stay: null,
-      name: "Eli K."
+      stay: null
     });
     expect(view.columns[0].runs).toMatchObject({
-      final: true,
       state: "Final · Oct 14"
     });
     // A run still being worked on is drawn so, and named.
     expect(view.columns[1].runs).toMatchObject({
-      final: false,
       state: "Draft"
     });
     expect(view.working).toEqual(["Chugim · Week 2"]);
@@ -64,7 +61,7 @@ describe("the picture", () => {
       workingEarlierWhy: week.weekId === "w1" ? [earlier] : []
     }));
     const one = clearBoard({ ...PICTURE, weeks }, "w1", t);
-    expect(one.columns[0].runs).toMatchObject({ final: false, state: "Draft" });
+    expect(one.columns[0].runs).toMatchObject({ state: "Draft" });
     expect(workingWords(one)).toBe(earlier);
     expect(workingWords(clearBoard({ ...PICTURE, weeks }, null, t))).toBe(
       `"Chugim · Week 2" is still being worked on. Finalize first, then clear. ${earlier}`
@@ -76,11 +73,6 @@ describe("the picture", () => {
   it("one week: only that week goes, and of its campers only those no other week has", () => {
     const view = clearBoard(PICTURE, "w1", t);
     expect(view.columns.map((c) => c.going)).toEqual([true, false, false]);
-    expect(view.columns.map((c) => c.headClass)).toEqual([
-      "clear-week clear-week_going",
-      "clear-week",
-      "clear-week"
-    ]);
     expect(view.columns[0].campers).toMatchObject({ count: 4, stay: 40 });
     expect(view.columns[0].campers.words).toBe(
       "Week 1, campers: 4, goes; 40 stay"
@@ -97,19 +89,12 @@ describe("the picture", () => {
     expect(view.working).toEqual([]);
   });
 
-  it("what stays: sets, electives (never 'offerings') and linked choices, a few named", () => {
+  it("what stays: sets, electives (never 'offerings') and linked choices, with how many", () => {
     const view = clearBoard(PICTURE, null, t);
-    expect(
-      view.stays.map((s) => [
-        s.label,
-        s.count,
-        s.chips.map((c) => c.name),
-        s.more
-      ])
-    ).toEqual([
-      ["Elective sets", 2, ["Bechirot", "Chugim"], false],
-      ["Electives", 5, ["Archery", "Drama", "Pottery", "Ropes"], true],
-      ["Linked choices", 1, ["Pottery double"], false]
+    expect(view.stays.map((s) => [s.label, s.count])).toEqual([
+      ["Elective sets", 2],
+      ["Electives", 5],
+      ["Linked choices", 1]
     ]);
   });
 
@@ -135,9 +120,19 @@ describe("the picture", () => {
     expect(clearBoard(PICTURE, "w3", t).nothing).toBe(true);
   });
 
-  it("a short name is a first name and an initial", () => {
-    expect(shortName("Maya Cohen Levi")).toBe("Maya L.");
-    expect(shortName("Maya")).toBe("Maya");
-    expect(shortName(null)).toBe("");
+  it("a cell: struck where it goes, plain where it stays, empty for a week with nothing", () => {
+    const { columns } = clearBoard(PICTURE, "w1", t);
+    const cells = columns.map((column) => clearCell("campers", column));
+    expect(cells.map((c) => [c.className, c.count, c.stay, c.words])).toEqual([
+      [
+        "clear-cell clear-cell_going",
+        "4",
+        "40",
+        "Week 1, campers: 4, goes; 40 stay"
+      ],
+      ["clear-cell", "46", null, "Week 2, campers: 46, stays"],
+      ["clear-cell clear-cell_empty", "0", null, null]
+    ]);
+    expect(clearCell("runs", columns[1]).count).toBe("Draft");
   });
 });

@@ -724,28 +724,29 @@ real-browser check `scripts/a11y-browser-check.mjs` (added, not run in this slic
     sets, offerings and linked choices stay. The whole season, or the week on screen. Deleted for
     good, out of the Recycle Bin too (plan §3, "Real deletion"). The desktop kept campers (a limit
     of its sync); decision 48.4 removes them.
-56. **It looks like clear-b** (decision 59): Clear takes over the screen. The rail: "Clear Summer
-    2027", **Whole season · 7 weeks** or the week on screen (the one raised), a crossed-out undo
-    arrow with "Can't be undone", Cancel and Clear. Below, the summer: weeks across, rows for
-    Campers, Choices, Seats and Runs, each week's count with the mock-up's marks (a camper's short
-    name, the 1-2-3 marks, the seat dots, Final · 14 Oct with its padlock). What goes is dashed,
-    its marks faded and its number struck through; under a line, Sets, Offerings and Linked are
-    solid bars with a padlock. Picking one week dashes only that week. No explaining sentences;
-    what each cell means is said to screen readers only ("Week 3, campers: 6, goes; 42 stay").
-    Escape or Cancel goes back with nothing done, the cursor on the menu Clear came from.
+56. **It is laid out as the schedule grid is** (Greg, 2026-12-25, on seeing clear-b's drawing
+    built: it had "drifted from the types, tokens, spacing"; replaces decision 59's look). Clear
+    takes over the screen. The shared bar: "Clear Summer 2027", **Whole season · 7 weeks** or the
+    week on screen, "Can't be undone", Cancel and Clear, the only red. Below, the schedule grid's
+    own measures (`c/scheduleGrid`: its label column, gaps, row height, cells and two weights of
+    one text size): a column a week, rows for Campers, Choices, Seats and Draft / Final, each count
+    said once, in its week. What goes is struck through, as what was removed is on the grid; what
+    stays (Elective sets, Electives, Linked choices) is a plain cell across every week. No marks,
+    padlocks or little pictures. Picking one week strikes only that week. What each cell means is
+    said to screen readers only ("Week 3, campers: 6, goes; 42 stay"). Escape or Cancel goes back
+    with nothing done, the cursor on the menu Clear came from. The walk measures it against
+    Generated Schedule at 1440 and 390.
 57. **Exact: only what the picture shows goes** (`ElectiveClear`; the season read by
     `ElectiveClearReading`). The picture is the season read once (nine queries, any size): each week's campers (and of them, those in no other week's
     run), choices (counted from the saved choices), seats and runs, and what stays. Where one
     week's Clear leaves some of its campers (they are in other weeks), its Campers cell shows the
-    struck number that goes and, solid with a padlock, the number that stays; each row's head
-    carries the struck total that goes (the whole season's campers include any in no run). The
+    struck number that goes and the number that stays ("40 stay"). The
     picture carries a stamp (a SHA-256 of every run's revision and status and the season's camper
     count). Clear holds the season's runs (`FOR UPDATE`), reads the picture again, and refuses if
     the stamp moved ("Something changed since this was drawn. Look again, then clear."), then
     draws the season again; nothing is removed. **It refuses while anything in it is in
     progress**: a run still Committed in what it would clear is named ('"Chugim · Week 2" is still
-    being worked on. Finalize first, then clear.'), and its Runs cell is drawn Committed with the
-    needs-a-look corner. A week with nothing has nothing to clear (Clear is off; the server says
+    being worked on. Finalize first, then clear.'), and its cell says Draft. A week with nothing has nothing to clear (Clear is off; the server says
     "Nothing to clear.", the desktop's words). Done, the screen says what went ("Cleared: 2 runs,
     48 campers.") and reads the season again.
 58. **Bounded, and checked as a scheduler.** A run's choices and seats go with it (master-detail),

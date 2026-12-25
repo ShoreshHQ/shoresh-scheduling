@@ -85,6 +85,83 @@ async function keeps(page: Page, wanted: object[]): Promise<void> {
   assert.deepEqual(await now(), wanted);
 }
 
+/** A grid's measures under its bar: Clear is laid out as Generated Schedule is, gap by gap. */
+const measures = (
+  page: Page,
+  bar: string,
+  parts: { week: string; label: string; cell: string; name: string }
+): Promise<Record<string, string>> =>
+  page.evaluate(
+    ([barAt, at]) => {
+      const all = (selector: string): Element[] => {
+        const found: Element[] = [];
+        const look = (root: ParentNode): void => {
+          found.push(...root.querySelectorAll(selector));
+          for (const one of root.querySelectorAll("*")) {
+            if (one.shadowRoot) {
+              look(one.shadowRoot);
+            }
+          }
+        };
+        look(document);
+        return found.filter((one) => one.getClientRects().length > 0);
+      };
+      const first = (selector: string): Element => {
+        const [one] = all(selector);
+        if (one === undefined) {
+          throw new Error(`Not there: ${selector}`);
+        }
+        return one;
+      };
+      const [week, label, cell, name, top] = [
+        at.week,
+        at.label,
+        at.cell,
+        at.name,
+        barAt
+      ].map((selector) => first(selector)) as [
+        Element,
+        Element,
+        Element,
+        Element,
+        Element
+      ];
+      const box = (one: Element): DOMRect => one.getBoundingClientRect();
+      const px = (n: number): string => String(Math.round(n));
+      const type = (one: Element): string => {
+        const { fontSize, fontWeight, color } = getComputedStyle(one);
+        return `${fontSize} ${fontWeight} ${color}`;
+      };
+      const under = all(at.cell).find(
+        (one) =>
+          box(one).left === box(cell).left && box(one).top > box(cell).top
+      );
+      const { borderRadius, backgroundColor, boxShadow, padding } =
+        getComputedStyle(cell);
+      return {
+        "edge to labels": px(box(label).left - box(top).left),
+        "bar to weeks": px(box(week).top - box(top).bottom),
+        "labels' width": px(box(label).width),
+        "labels' inset": getComputedStyle(label).paddingLeft,
+        "labels to cells": px(box(cell).left - box(label).right),
+        "weeks' height": px(box(week).height),
+        "weeks to cells": px(box(cell).top - box(week).bottom),
+        "row to row": px(
+          (under ? box(under).top : Number.NaN) - box(cell).bottom
+        ),
+        "row's height": px(box(cell).height),
+        "cells to the edge": px(
+          box(top).right - box(cell.parentElement ?? cell).right
+        ),
+        "week's words": type(week),
+        "label's words": type(label),
+        "cell's words": type(name),
+        cell: [borderRadius, backgroundColor, boxShadow, padding].join(" | ")
+      };
+    },
+    [bar, parts] as const
+  );
+
 describe("electives, walked", () => {
   let chrome: Chrome;
   before(async () => {
@@ -461,6 +538,20 @@ describe("electives, walked", () => {
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
       await buildTheWeek(page);
+      // Generated Schedule, to lay Clear beside.
+      const beside: Record<number, Record<string, string>> = {};
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(500);
+        beside[width] = await measures(page, ".bar", {
+          week: ".grid_header .head:not(.corner)",
+          label: ".row-head",
+          cell: ".cell_activity .cell-inner",
+          name: ".cell_activity .cell-name"
+        });
+        await picture(page, `14-beside-${String(width)}`);
+      }
+      await page.setViewportSize(DESK);
       await go(page, "electiveSeats");
       const says = page.locator(id("status"));
       const primary = page.locator(id("primary"));
@@ -544,6 +635,42 @@ describe("electives, walked", () => {
           );
         assert.deepEqual(cut, [], name);
         await picture(page, name);
+        const labels = await page
+          .locator(`${id("clear-table")} [role=rowheader] .clear-word`)
+          .evaluateAll((words) =>
+            words
+              .filter((word) => word.scrollWidth > word.clientWidth)
+              .map((word) => word.textContent)
+          );
+        assert.deepEqual(labels, [], name);
+        const wanted = beside[width];
+        if (wanted !== undefined) {
+          // One of what stays: a plain cell. Its rows are all of one height.
+          const now = await measures(page, ".bar", {
+            week: ".clear-week",
+            label: ".clear-label",
+            cell: ".clear-cell_across",
+            name: ".clear-cell_across .clear-count"
+          });
+          const going = await measures(page, ".bar", {
+            week: ".clear-week",
+            label: ".clear-label",
+            cell: ".clear-cell_going",
+            name: ".clear-cell_going .clear-count"
+          });
+          console.log(
+            JSON.stringify({ name, wanted, going, stays: now }, null, 1)
+          );
+          assert.deepEqual(
+            {
+              ...going,
+              cell: now["cell"],
+              "cell's words": now["cell's words"]
+            },
+            wanted,
+            name
+          );
+        }
       }
       // Picked from the narrow bar's menu, then the whole season again.
       const scope = page.locator(id("clear-scope"));
