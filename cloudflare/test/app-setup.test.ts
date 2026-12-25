@@ -891,11 +891,20 @@ describe("a delete", () => {
       seen,
       option: 1,
       notes: null,
-      days: schedule.days.map(({ date, items, rows }) => ({
-        date,
-        items,
-        rows
-      }))
+      // On Tuesday the Acorns have Swim for two time blocks in a row.
+      days: schedule.days.map(({ date, items, rows }, d) => {
+        if (d !== 1) {
+          return { date, items, rows };
+        }
+        const cells = (rows[0] ?? "").split(",");
+        assert.deepEqual(cells.slice(1, 3), ["", ""]);
+        cells.splice(1, 2, String(items.length + 1), "^");
+        return {
+          date,
+          items: [...items, { kind: "A", id: "a0", name: "Swim" }],
+          rows: [cells.join(","), ...rows.slice(1)]
+        };
+      })
     });
     assert.equal(
       (await asked("w2"))["message"],
@@ -908,7 +917,8 @@ describe("a delete", () => {
     );
     assert.deepEqual(
       await ask("SetupTablesController.groupPlacements", { groupId: "g00" }),
-      { placed: placedOf("g00"), complete: true }
+      // Monday's locked one, and both cells of Tuesday's.
+      { placed: [{ activity: "a0", cells: 3 }], complete: true }
     );
     const lunches = schedule.days
       .flatMap(({ items, rows }) =>
@@ -1091,22 +1101,4 @@ async function wordsNow() {
     pIn: say("plural"),
     sIn: say("singular")
   };
-}
-
-/** How many cells of the week as it starts hold each activity, for one group. */
-function placedOf(group: string): object[] {
-  const counts = new Map<string, number>();
-  for (const { groups, items, rows } of CAMP.schedule.days) {
-    let now: string | null = null;
-    for (const cell of (
-      rows[groups.findIndex(({ id }) => id === group)] ?? ""
-    ).split(",")) {
-      const item = items[Number(cell) - 1];
-      now = cell === "^" ? now : item?.kind === "A" ? item.id : null;
-      if (now !== null) {
-        counts.set(now, (counts.get(now) ?? 0) + 1);
-      }
-    }
-  }
-  return [...counts].map(([activity, cells]) => ({ activity, cells }));
 }

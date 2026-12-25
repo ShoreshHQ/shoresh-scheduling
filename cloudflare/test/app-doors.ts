@@ -77,7 +77,7 @@ export const fileOf = (camp: Camp): string =>
  * is what it held before, by the start of its key.
  */
 export function tab(
-  isFull: (key: string) => boolean = () => false,
+  isFull: (key: string, text: string) => boolean = () => false,
   already: Readonly<Record<string, string>> = {}
 ): Storage {
   const kept = new Map<string, string | null>();
@@ -87,7 +87,7 @@ export function tab(
         ? (kept.get(key) ?? null)
         : (already[key.split(" ")[0] ?? ""] ?? null),
     setItem: (key: string, text: string) => {
-      if (isFull(key)) {
+      if (isFull(key, text)) {
         throw new DOMException("Full", "QuotaExceededError");
       }
       kept.set(key, text);

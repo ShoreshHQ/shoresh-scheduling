@@ -148,7 +148,8 @@ describe("today's screens' door, over the camp in this tab", () => {
 
   it("changes setup and a family's rows together or not at all, one change at a time", async () => {
     let full = false;
-    const storage = tab(() => full);
+    // Full for the camp itself; a small row alone would still go in.
+    const storage = tab((_, text) => full && text.includes('"seasons"'));
     const camp = open(storage);
     const { groups } = await camp.setup();
     const [first] = groups;
@@ -199,7 +200,8 @@ describe("today's screens' door, over the camp in this tab", () => {
   it("saves a week and a family's rows together or not at all, one save at a time", async (t) => {
     t.mock.method(console, "error", () => undefined);
     let full = false;
-    const storage = tab(() => full);
+    // Full for the camp itself; a small row alone would still go in.
+    const storage = tab((_, text) => full && text.includes('"seasons"'));
     const camp = open(storage);
     const { seen, schedule } = await hereIn(camp).opened();
     const week = (at: string, option: number) =>
@@ -760,6 +762,15 @@ describe("today's screens' door, over the camp in this tab", () => {
           { do: "delete", kind: "offTimes", id: "ot5" }
         ]
       }));
+      assert.equal(await changes(), null);
+      // Changed, then built again: the build is of setup as it now is.
+      await camp.changeSetup(() => ({
+        rows: [
+          { do: "change", kind: "activities", row: { ...swim, length: 2 } }
+        ]
+      }));
+      assert.match((await changes()) ?? "", /made: Swim\.$/);
+      await save(camp, (await inputs()).revision);
       assert.equal(await changes(), null);
     });
 
