@@ -15,6 +15,29 @@
   white-space: nowrap;
 }
 
+/* A cut word in full, under it; its open menu says it anyway. */
+.whole {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: var(--scheduler-pop-left, 0);
+  z-index: 60;
+  width: max-content;
+  max-width: calc(var(--scheduler-u) * 72);
+  padding: var(--scheduler-s2) var(--scheduler-s3);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-pop-shadow);
+  color: var(--scheduler-text-1);
+  font-size: var(--scheduler-font-size);
+}
+
+[aria-expanded="false"]:focus-visible + .whole,
+[aria-expanded="false"]:hover:not([title]) + .whole,
+[aria-expanded="false"] + .whole:hover {
+  display: block;
+}
+
 /* The needs-a-look dot sits level with the word, in the room kept for it (scheduler-item_marks), so
    its coming or going moves nothing (Greg 2026-12-25). */
 [data-id="button"] {
