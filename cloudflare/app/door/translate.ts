@@ -142,10 +142,7 @@ const setTimeNames = (
   );
 
 /** `isGone`: whether the record is deleted. What was never one, an activity with no id, can't be. */
-export const dayView = (
-  day: Day,
-  isGone: (id: string) => boolean = () => false
-): Row => {
+export const dayView = (day: Day, isGone: (id: string) => boolean): Row => {
   const marked = <T extends { readonly id: string | null }>(one: T) => ({
     ...one,
     gone: one.id !== null && isGone(one.id)
@@ -161,6 +158,17 @@ export const dayView = (
   };
 };
 
+/** Whether a record a saved day names is deleted from this setup since. */
+export function goneFrom(setup: Week): (id: string) => boolean {
+  const there = new Set(
+    Object.values(setup)
+      .filter(Array.isArray)
+      .flat()
+      .map((row: { readonly id?: string }) => row.id)
+  );
+  return (id) => !there.has(id);
+}
+
 /** The week's own part of GeneratedInputs.Inputs: what the engine and the screen read. */
 export function weekInputs(
   camp: Week,
@@ -169,6 +177,7 @@ export function weekInputs(
 ): Row {
   const away = new Set(camp.weekExceptions.map(({ group }) => group));
   const { option, days, notes } = camp.schedule;
+  const isGone = goneFrom(camp);
   return {
     programId: camp.program.id,
     weekId: camp.week.id,
@@ -176,7 +185,7 @@ export function weekInputs(
     // Opaque to the screen, which sends it back with the save.
     revision: camp.seen,
     option,
-    days: days.map((day) => dayView(day)),
+    days: days.map((day) => dayView(day, isGone)),
     notPlaced,
     // Groups away this week are left out, so the engine leaves their rows as they are.
     groups: camp.groups

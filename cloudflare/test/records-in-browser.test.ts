@@ -529,6 +529,21 @@ describe("what it keeps in the tab", () => {
     );
   });
 
+  it("a version put back is there after a reload, with what setup no longer has", async () => {
+    const { camp, keeping } = made();
+    const built = camp.built(await open(camp), 1);
+    const saved = await camp.records.save({
+      ...built,
+      what: "restoredWeek",
+      days: built.days.map((day) => ({
+        ...day,
+        items: [...day.items, { kind: "A", id: "gone", name: "Archery" }]
+      }))
+    });
+    assert.ok("answer" in saved, JSON.stringify(saved));
+    assert.deepEqual(await open(made(keeping).camp), await open(camp));
+  });
+
   it("a week saved before is saved over again, with what the reload read", async () => {
     const { camp, keeping } = made();
     await camp.records.save(camp.built(await open(camp), 1));
