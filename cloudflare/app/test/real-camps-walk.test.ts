@@ -1,4 +1,4 @@
-/** The two camps a visitor opens, the size of real ones, walked: chosen, built, published. */
+/** The two camps a visitor opens, the size of real ones, walked: chosen, built, rained on, published. */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { BUILT } from "../build.ts";
@@ -18,7 +18,7 @@ describe("the camps of a real size, walked", () => {
     ["small", "Small Camp", 11],
     ["medium", "Medium Camp", 22]
   ] as const) {
-    it(`the ${name}: chosen, a week built, published, there after a reload`, () =>
+    it(`the ${name}: chosen, a week built, a rainy day, published, there after a reload`, () =>
       chrome.walked(
         DESK,
         async (page) => {
@@ -40,6 +40,22 @@ describe("the camps of a real size, walked", () => {
           const open = Object.values(built).filter((one) => one === "Open");
           assert.ok(open.length <= 3, `${String(open.length)} open`);
 
+          await week.choose("edit-menu", '[data-id="rainy-day"]');
+          await week.within
+            .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+            .first()
+            .click();
+          // Room indoors for all of it: none is said to be full.
+          await week.within
+            .locator('[data-id="tool-notice"]', {
+              hasText: /^Rainy Monday: \d+ switched to rain plans\W*Undo$/
+            })
+            .waitFor();
+          await page.waitForTimeout(800);
+          const wet = await week.all();
+          assert.notDeepEqual(wet, built);
+          await picture(page, `real-3-${key}-rainy-day`);
+
           const publish = week.within.locator('[data-id="publish"]');
           const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
           const published = week.within.locator(
@@ -54,7 +70,7 @@ describe("the camps of a real size, walked", () => {
           await page.reload();
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);
-          assert.deepEqual(await week.all(), built);
+          assert.deepEqual(await week.all(), wet);
           await published.waitFor();
         },
         { at: "try/" }
