@@ -2,7 +2,8 @@
  * Starts the Worker on this computer: wrangler's local mode, which runs it in workerd, the
  * program Cloudflare itself runs Workers in. Needs no account and no sign-in.
  */
-import { createServer } from "node:net";
+import { once } from "node:events";
+import { createServer, type Server } from "node:net";
 import path from "node:path";
 import { buildPage } from "../build/page.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
@@ -96,28 +97,63 @@ const PEOPLE = [
   { email: "Twice@camp.example", role: "admin" }
 ];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => {
-        if (address === null || typeof address === "string") {
-          reject(new Error("no free port"));
-        } else {
-          resolve(address.port);
-        }
-      });
-    });
-  });
+/** How often it is started before giving up, when other programs keep taking its ports. */
+export const TRIES = 5;
+
+/** How long the last of what it said is waited for once it has ended, in ms. */
+const LAST_WORDS = 2000;
+
+/** Holds a port that was free. */
+async function holdPort(): Promise<{ port: number; server: Server }> {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("no free port");
+  }
+  return { port: address.port, server };
+}
+
+/** Two ports free just now, both held until both are picked, so they are never the same. */
+async function freePorts(): Promise<[number, number]> {
+  const first = await holdPort();
+  const second = await holdPort();
+  for (const { server } of [first, second]) {
+    await new Promise((done) => server.close(done));
+  }
+  return [first.port, second.port];
 }
 
 export async function startLocal(options: Options): Promise<LocalServer> {
   await buildPage();
-  const port = options.port ?? (await freePort());
-  const inspectorPort = await freePort();
+  // Before any port is picked, so that it can't be given one of them.
   const access = await startAccess();
+  // Wrangler listens on a port only after it is let go here, so another program may take it first.
+  for (let tries = 1; ; tries++) {
+    try {
+      const [first, second] = await freePorts();
+      const port = options.port ?? first;
+      const inspectorPort = second === port ? first : second;
+      return await startOn(port, inspectorPort, access, options);
+    } catch (error) {
+      if (
+        options.port !== undefined ||
+        tries === TRIES ||
+        !String(error).includes("Address already in use")
+      ) {
+        access.stop();
+        throw error;
+      }
+    }
+  }
+}
+
+async function startOn(
+  port: number,
+  inspectorPort: number,
+  access: LocalAccess,
+  options: Options
+): Promise<LocalServer> {
   const settings: Record<string, string | undefined> = {
     RUNS_ON: options.saysWhereItRuns === false ? undefined : "this computer",
     BASE_PATH: options.basePath,
@@ -168,10 +204,11 @@ export async function startLocal(options: Options): Promise<LocalServer> {
   const limit = setTimeout(() => void stop(), options.minutes * 60_000);
 
   let said = "";
+  let running = true;
   await new Promise<void>((resolve, reject) => {
     const hear = (text: string): void => {
       said += text;
-      if (said.includes("Ready on")) {
+      if (running && said.includes("Ready on")) {
         resolve();
       }
     };
@@ -179,11 +216,21 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     child.stderr?.setEncoding("utf8").on("data", hear);
     child.once("error", reject);
     child.once("exit", () => {
+      running = false;
       clearTimeout(limit);
-      access.stop();
-      reject(new Error(`The Worker did not start:\n${said}`));
+      // What it said last may still be on its way; one it started could keep that from ending.
+      const failed = (): void => {
+        reject(new Error(`The Worker did not start:\n${said}`));
+      };
+      child.once("close", failed);
+      setTimeout(failed, LAST_WORDS).unref();
     });
+  }).catch(async (error: unknown) => {
+    clearTimeout(limit);
+    await program.stop();
+    throw error;
   });
+  child.once("exit", access.stop);
   if (child.pid === undefined) {
     throw new Error("The Worker did not start");
   }
