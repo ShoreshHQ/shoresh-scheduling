@@ -1955,6 +1955,36 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     }
   );
 
+  it.each([
+    ["a list", () => ["Activity", "Canoeing"].join("\n")],
+    ["one that can't be read", () => Promise.reject(new Error("gone"))]
+  ])(
+    "closed while a file was read, and opened again: that file, %s, says and shows nothing",
+    async (_, holds) => {
+      const element = await opened();
+      const slow = file("slow.csv", "");
+      let finish;
+      slow.text = () => new Promise((done) => (finish = done));
+      const input = $(element, 'input[data-id="file"]');
+      Object.defineProperty(input, "files", { value: [slow] });
+      input.dispatchEvent(new CustomEvent("change"));
+      await flush();
+      expect($(element, '[data-id="choose"]').disabled).toBe(true);
+      $(element, '[data-id="close"]').click();
+      await flush();
+      $(element, '[data-id="open"]').click();
+      await flush();
+      finish(holds());
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect($(element, '[data-id="save"]')).toBeNull();
+      expect($(element, '[data-id="choose"]').disabled).toBe(false);
+      await paste(element, ["Activity", "Hiking"].join("\n"));
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    }
+  );
+
   it("INGEST-1.6: pasted cells keep a file's limits: over 20,000 rows is refused", async () => {
     const element = await opened();
     await paste(
