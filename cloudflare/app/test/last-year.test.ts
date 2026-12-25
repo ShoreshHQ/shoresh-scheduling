@@ -409,7 +409,10 @@ describe("last year's schedules in Chrome", () => {
       await page.locator('[data-id="generate"] button').click();
       const built = page.locator('div[data-id="generated-schedule"]:visible');
       await built.locator("c-schedule-grid [data-cell]").first().waitFor();
-      await built.locator('[data-id="counter"]').click();
+      await built
+        .locator('c-rail-pop[data-id="counter"] button')
+        .first()
+        .click();
       const said = page.getByText(
         /^The imported Session \("Imported from last year\.xlsx"\) no longer matches this Session's days, time blocks or Bunks, so it wasn't compared\.$/
       );
