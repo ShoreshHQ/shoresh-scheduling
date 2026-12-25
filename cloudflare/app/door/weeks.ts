@@ -10,6 +10,7 @@ import {
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
+import { namedByPublish } from "./published-names.ts";
 import { restoreInto } from "./restore.ts";
 import {
   changedSince,
@@ -18,7 +19,7 @@ import {
   startedFrom,
   type SetupThen
 } from "./since.ts";
-import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
+import { KEPT_FIRST, listed, newSchedule } from "./version-rows.ts";
 import { inSentence } from "./words.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
@@ -98,31 +99,30 @@ export function weeks(here: Here): Family {
   ): Promise<Row[]> => {
     const { weeks } = await setup();
     const isManual = origin === "Manual";
-    return (await schedules())
-      .filter(
-        (one) =>
-          one.program === programId &&
-          (one.week !== weekId || (isManual && one.status !== "Draft")) &&
-          (one.status !== "Draft" || one.origin === origin)
-      )
-      .flatMap((one) => {
-        const week = weeks.find(({ id }) => id === one.week);
-        return week === undefined
-          ? []
-          : [
-              {
-                id: one.id,
-                weekName: week.name,
-                name:
-                  one.name ??
-                  (isManual ? "Manual Build" : "Generated Schedule"),
-                isVersion: one.status === "Version",
-                isPublished: one.status === "Published",
-                savedAt: null,
-                namedByPublish: false
-              }
-            ];
-      });
+    const drafts = (await schedules()).filter(
+      (one) =>
+        one.status === "Draft" && one.origin === origin && one.week !== weekId
+    );
+    const saved = listed(camp).filter((one) => isManual || one.week !== weekId);
+    // By week, then as Schedule__c.Status__c lists them, newest first.
+    const inOrder = [
+      ...drafts.map((one) => ({ ...one, savedAt: null, publishedAt: null })),
+      ...saved.filter(({ status }) => status === "Published"),
+      ...saved.filter(({ status }) => status === "Version")
+    ].filter((one) => one.program === programId);
+    return weeks.flatMap((week) =>
+      inOrder
+        .filter((one) => one.week === week.id)
+        .map((one) => ({
+          id: one.id,
+          weekName: week.name,
+          name: one.name ?? (isManual ? "Manual Build" : "Generated Schedule"),
+          isVersion: one.status === "Version",
+          isPublished: one.status === "Published",
+          savedAt: one.savedAt,
+          namedByPublish: namedByPublish(one)
+        }))
+    );
   };
 
   /** GeneratedSetupChanges.sentence. */
