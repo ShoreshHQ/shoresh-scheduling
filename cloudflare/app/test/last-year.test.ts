@@ -207,7 +207,7 @@ describe("last year's schedules in Chrome", () => {
       const missing = part(page, "missing");
       assert.match(await missing.innerText(), /Gaga Ball/);
       await missing
-        .getByRole("button", { name: "Remove", exact: true })
+        .getByRole("button", { name: "Remove Gaga Ball", exact: true })
         .click();
       await picture(page, "last-year-7-second-review");
       await save(page, "Use this setup, 1 question for later");
@@ -379,6 +379,55 @@ describe("last year's schedules in Chrome", () => {
         await shot("4-restored");
       }));
   }
+
+  it("are what the next build is held to, and it says it couldn't be (GEN-8.20)", () =>
+    chrome.walked(DESK, async (page) => {
+      await openLastYear(page);
+      await give(page, week(cellAt, { groups: GROUPS.slice(0, 2) }));
+      await save(page, "Add");
+      await part(page, "continue").click();
+      await page.locator('c-menu [data-screen="generatedSchedule"]').click();
+      await page.locator('[data-id="generate"] button').click();
+      const built = page.locator('div[data-id="generated-schedule"]:visible');
+      await built.locator("c-schedule-grid [data-cell]").first().waitFor();
+      await built.locator('[data-id="counter"]').click();
+      const said = page.getByText(
+        /^The imported Session \("Imported from last year\.xlsx"\) no longer matches this Session's days, time blocks or Bunks, so it wasn't compared\.$/
+      );
+      await said.first().waitFor();
+      await picture(page, "imported-week-not-compared");
+    }));
+
+  it("ask with answers that fit in a window 320 pixels wide, none over another (WCAG 1.4.10)", () =>
+    chrome.walked({ width: 320, height: 800 }, async (page) => {
+      await page.setViewportSize(DESK);
+      await openLastYear(page);
+      await give(
+        page,
+        week(cellAt, {
+          times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"]
+        })
+      );
+      await page.setViewportSize({ width: 320, height: 800 });
+      await picture(page, "narrow-answers");
+      const answers = await screen(page)
+        .locator(".options button.choice")
+        .evaluateAll((all) =>
+          all.map((one) => {
+            const { height } = one.getBoundingClientRect();
+            return {
+              says: one.textContent.trim(),
+              isWrapped: height > 30,
+              isOver: one.scrollHeight > one.clientHeight
+            };
+          })
+        );
+      assert.ok(answers.some(({ isWrapped }) => isWrapped));
+      assert.deepEqual(
+        answers.filter(({ isOver }) => isOver),
+        []
+      );
+    }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>
     chrome.walked(DESK, async (page) => {

@@ -3,7 +3,7 @@ import { FIELD } from "c/schema";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Family } from "./door.ts";
 import { named } from "./fields.ts";
-import type { Here } from "./here.ts";
+import type { Here, Week } from "./here.ts";
 import { answersFor } from "./import-answers.ts";
 import { openFiles, openText } from "./import-files.ts";
 import { saveList, stampLastYear, stampNow, weeksIn } from "./import-lists.ts";
@@ -13,10 +13,11 @@ import { saveSetup } from "./import-setup.ts";
 import { standingOf, untouchedIn } from "./import-standing.ts";
 import { plansIn } from "./import-uses.ts";
 import { undoImport } from "./import-undo.ts";
-import { schedulesIn } from "./import-versions.ts";
+import { isImported, schedulesIn } from "./import-versions.ts";
+import { SCHEDULES } from "./schedules.ts";
 import { Draft } from "./setup-draft.ts";
 import { fullSetup } from "./setup-rows.ts";
-import { CAMP } from "./translate.ts";
+import { CAMP, dayView, goneFrom } from "./translate.ts";
 
 export const imports = (
   { camp, whole }: Here,
@@ -39,6 +40,22 @@ export const imports = (
             [named(FIELD, "Import", "Open")]: openText(last.open)
           })
         };
+  };
+  /** The week as it was imported, which a build is held to (GEN-8.19): the one brought in last. */
+  const importedWeek = (week: Week): object | null => {
+    const last = camp
+      .kept(SCHEDULES)
+      .filter(
+        (one) =>
+          isImported(one) &&
+          one.program === week.program.id &&
+          one.week === week.week.id
+      )
+      .at(-1);
+    const isGone = goneFrom(week);
+    return last === undefined
+      ? null
+      : { name: last.name, days: last.days.map((day) => dayView(day, isGone)) };
   };
   return {
     answers: {
@@ -84,7 +101,7 @@ export const imports = (
         lastImport: lastImport(setup),
         lastFromOutside: []
       }),
-      weekInputs: () => ({ engine: { imported: null } }),
+      weekInputs: (week) => ({ engine: { imported: importedWeek(week) } }),
       roots: (setup) => ({ noted: notedIn(camp, setup) })
     }
   };

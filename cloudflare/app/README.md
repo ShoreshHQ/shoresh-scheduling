@@ -149,11 +149,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   saved versions with the origin `Imported` (`import-versions.ts`). What an import leaves of each item is kept
   with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
-  **Not yet:** a build isn't compared with the imported week, and nothing says so (`weekInputs` in `imports.ts`
-  answers none); on Salesforce a build emptier than last year's says it is.
+  A build is held to the week imported last for its program and week (GEN-8.19; `weekInputs` in `imports.ts`), and
+  says when it is emptier, or can't be compared.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
-  **Not yet, so last year's import isn't offered to visitors:** a build isn't compared with the imported week, so
-  one emptier than last year's doesn't say so (`weekInputs` in `door/imports.ts` hands over none).
 - **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
   one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
   told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
