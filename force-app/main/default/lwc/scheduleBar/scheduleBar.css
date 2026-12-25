@@ -170,6 +170,10 @@
   /* A third of what the menus' words leave of the window, so a long name can't push Publish off. */
   --scheduler-bar-label-max: calc((100vw - 13.5rem) / 3);
   --scheduler-bar-primary-x: var(--scheduler-s1);
+  --scheduler-bar-mark-x: 12px;
+  --scheduler-bar-mark-gap: 3px;
+  padding-right: var(--scheduler-s1);
+  padding-left: var(--scheduler-s1);
 }
 
 .bar[data-fold="3"] .bar-part {

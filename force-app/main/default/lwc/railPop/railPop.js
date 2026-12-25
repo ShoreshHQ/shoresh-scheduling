@@ -12,10 +12,10 @@ export { MOVES, focusAt, moveWithin, rowOf, rowsOf } from "./rows";
  * counter's lists.
  *
  * label: the word ("Edit"). count: a number set as a value before it ("29" of "of 35 placed").
- * mark: the needs-a-look corner before it. alternativeText: the button's name when the word alone
- * isn't enough (it must start with the words shown). menu: a menu (role menu, its rows
- * menuitems, it closes when one is chosen); without it a plain dropdown whose rows are marked
- * data-pop-row. align: "right" opens it to the left from the item's right edge. disabled.
+ * mark: the needs-a-look dot before it (false keeps its room; left out, there is none).
+ * alternativeText: the button's name when the word alone isn't enough (it must start with the
+ * words shown). menu: a menu (role menu, its rows menuitems, it closes when one is chosen);
+ * without it a plain dropdown whose rows are marked data-pop-row. align: "right" opens it to the left from the item's right edge. disabled.
  * raised and noChevron: for a picker whose word is the current choice (c-rail-picker).
  * primary: the screen's one main button when it opens a menu (Elective seats' Download).
  *
@@ -30,7 +30,7 @@ export { MOVES, focusAt, moveWithin, rowOf, rowsOf } from "./rows";
 export default class RailPop extends LightningElement {
   @api label;
   @api count;
-  @api mark = false;
+  @api mark;
   @api alternativeText;
   /** Words on the button's hover only: never on the host, where they would show over the menu. */
   @api hoverText;
@@ -106,6 +106,11 @@ export default class RailPop extends LightningElement {
     return this.menu ? this.label : null;
   }
   get buttonClass() {
+    return this.mark === undefined
+      ? this.itemClass
+      : `${this.itemClass} scheduler-item_marks`;
+  }
+  get itemClass() {
     if (this.primary) {
       return "scheduler-item scheduler-item_primary";
     }

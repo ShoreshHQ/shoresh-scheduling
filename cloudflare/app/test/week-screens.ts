@@ -9,7 +9,7 @@ export const go = (page: Page, screen: string): Promise<void> =>
 /** The green menu at the end of a week's bar: Publish, and what takes the week out. */
 export function publishMenu(within: Locator) {
   const menu = within.locator('[data-id="publish-menu"]');
-  const word = menu.locator(".scheduler-item_primary");
+  const word = menu.locator("button.scheduler-item_primary");
   const row = (id: string): Locator => menu.locator(`[data-id="${id}"]`);
   const open = async (): Promise<void> => {
     if ((await word.getAttribute("aria-expanded")) !== "true") {
