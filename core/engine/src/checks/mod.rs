@@ -2,7 +2,7 @@
 //! rules module for a finished week, worked out from the grid alone. Each rule a placement bends
 //! is kept as its code with the reason in the camp's words ([`crate::words`]); still needed and
 //! the early-week goals; the cells that clash with other cells; who leads two activities at
-//! once; walks between areas; cells filled of the cells to fill.
+//! once; movement between areas; cells filled of the cells to fill.
 //!
 //! | File | What it does |
 //! |---|---|
@@ -40,7 +40,7 @@ use context::{Ctx, Mark, rules_of, said_once};
 
 pub use context::{grouped, push_new};
 pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
-pub use lines::{CellLine, LeadLine, WalkLine};
+pub use lines::{CellLine, LeadLine, WalkRow};
 pub use model::CheckModel;
 pub use output::{WhenNone, targets, write};
 pub use placements::{Counted, Kind, Placement, counted_cells};
@@ -70,8 +70,8 @@ pub struct Checked {
     pub overlapping: Vec<CellLine>,
     /// Who leads two activities at once.
     pub leading: Vec<LeadLine>,
-    /// Walks between areas.
-    pub walks: Vec<WalkLine>,
+    /// Movement between areas of camp, which is noted and never needs a look (CORE-6.21).
+    pub walks: Vec<WalkRow>,
     /// What is still to place.
     pub still: Still,
     /// Cells filled, of the cells to fill.

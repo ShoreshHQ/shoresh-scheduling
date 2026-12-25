@@ -1252,7 +1252,7 @@ const CAPABILITIES = [
     family: "checks",
     does: "counter",
     description:
-      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
+      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
     about:
       "The counter for this week on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now. These are all of Shoresh's checks of the week: anything not listed, Shoresh didn't find.",
     inputSchema: {

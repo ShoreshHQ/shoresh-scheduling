@@ -267,11 +267,18 @@ These never bend for Shoresh.
   of a day MUST be shown in the Why list, once per day and time block ("Dana leads Archery and
   Swim · Monday · Period 2"), and never fixed: the generator never reads Who leads it. The
   same activity with several groups at once is no conflict (ADR 0031 piece B).
-- **CORE-6.21** A group that changes area of camp two or more times in a day MUST be shown in the
-  Why list, once per group and day ("Bunk 4 changes area 3 times on Monday"), and never fixed. A
-  change is counted between one placement with an area and the next that day with one; a
-  placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
-  piece C).
+- **CORE-6.21** A group's movement between areas of camp MUST be noted apart from what needs a
+  look: never a line in the Why list, never with an Accept, and never counted among the things to
+  look at (Greg, 2026-12-25). Each group with a day of two or more changes of area has one row for
+  the week, "Wolves: 14 changes of area. Monday 3, Tuesday 2, Wednesday 4, Thursday 3, Friday 2.",
+  the most first, then the groups' own order; a day with fewer is neither shown nor in the total.
+  A change is counted between one activity's place and the next one's that day. Once a camp gives
+  one location an area, a location with none is "the rest of camp" (Greg, 2026-12-25). A fixed or
+  recurring activity, or anything else placed that isn't an activity, starts the count again, since
+  no schedule can save the walk to it (the coordinator's call, 2026-12-25; Greg was told). An Open
+  cell, or an activity with no location, is passed over. A camp with no areas MUST get none (ADR
+  0031 piece C). "Looks right" kept for such a line before MUST still be read, and does nothing.
+  Tests: areas.test.js "CORE-6.21"; weekChecks.test.js "CORE-6.21".
 - **CORE-6.22** Shoresh MUST work at a large camp's size inside one Salesforce request, with room
   to spare: a week of 40 groups x 10 time blocks x 5 days, and 600 campers taking 20 elective times
   a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to

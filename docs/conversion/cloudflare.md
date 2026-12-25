@@ -427,6 +427,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
+  an old week there can hold one time block or group twice.
 
 ## Planned
 

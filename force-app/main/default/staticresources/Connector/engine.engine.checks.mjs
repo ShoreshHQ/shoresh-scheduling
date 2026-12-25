@@ -771,59 +771,77 @@ function leading(ctx, words) {
   return lines;
 }
 
-// A day a group changes area of camp this many times or more is said (ADR 0031 C3): one change, a
+// A day a group changes area of camp this many times or more is noted (ADR 0031 C3): one change, a
 // morning at the lakefront and an afternoon on the fields, is a camp's usual plan.
-const WALKS_SAID = 2;
+const WALKS_NOTED = 2;
+
+// The area of a place with none, once the camp names one: the rest of camp. No name is it, since
+// an area's spaces are trimmed (setup.js areaKey).
+const REST_OF_CAMP = " ";
 
 /**
- * Walks between areas of camp (ADR 0031 C3): one line per group and day with WALKS_SAID or more
- * changes of area, by day, then the day's group order. A change is counted between one
- * placement with an area and the next placement that day with an area, so a placement with no
- * area (no location, or a location with none) is passed over. Shown, never fixed; a camp with no
- * areas gets none.
+ * Movement between areas of camp (CORE-6.21): one row per group with a day of WALKS_NOTED or more
+ * changes of area, those days inside, the most first, then the groups' own order. A change is
+ * counted between one activity's place and the next one's that day. Anything else placed (a fixed
+ * or recurring activity, an event, an elective set) starts the count again, since no schedule can
+ * save the walk to it; an Open cell, or an activity with no place, is passed over. Noted, never
+ * something to look at; a camp with no areas gets none.
  */
 function walks(ctx, words) {
-  const lines = [];
-  const areaOf = (p) => {
-    const at = placeOf(ctx, p);
-    return at ? ctx.locations.get(at).area || null : null;
-  };
   if (![...ctx.locations.values()].some((place) => place.area)) {
-    return lines;
+    return [];
   }
-  const byDay = groupBy(ctx.placements, (p) => p.d);
-  [...byDay.keys()]
-    .sort((a, b) => a - b)
-    .forEach((d) => {
-      const day = ctx.days[d];
-      day.groups.forEach((grp) => {
-        let last = null;
-        let changes = 0;
-        byDay
-          .get(d)
-          .filter((p) => p.groupId === grp.id)
-          .sort((x, y) => x.first - y.first)
-          .forEach((p) => {
-            const area = areaOf(p);
-            if (!area) {
-              return;
-            }
-            if (last && area !== last) {
-              changes += 1;
-            }
-            last = area;
-          });
-        if (changes >= WALKS_SAID) {
-          lines.push({
-            dateValue: day.dateValue,
-            groupId: grp.id,
-            changes,
-            text: `${grp.name} changes ${areaWord(ctx.t)} ${changes} times on ${words.dayName(day.dateValue)}`
-          });
-        }
-      });
+  const byGroup = groupBy(ctx.placements, (p) => p.groupId);
+  const rows = [];
+  weekGroups(ctx.days).forEach((name, groupId) => {
+    const byDay = groupBy(byGroup.get(groupId) || [], (p) => p.d);
+    const days = [...byDay.keys()]
+      .sort((a, b) => a - b)
+      .map((d) => ({
+        dateValue: ctx.days[d].dateValue,
+        changes: areaChanges(ctx, byDay.get(d))
+      }))
+      .filter(({ changes }) => changes >= WALKS_NOTED);
+    if (!days.length) {
+      return;
+    }
+    const total = days.reduce((sum, { changes }) => sum + changes, 0);
+    const each = days
+      .map((day) => `${words.dayName(day.dateValue)} ${day.changes}`)
+      .join(", ");
+    rows.push({
+      groupId,
+      name,
+      total,
+      text: `${name}: ${total} changes of ${areaWord(ctx.t)}. ${each}.`,
+      days
     });
-  return lines;
+  });
+  return rows.sort((a, b) => b.total - a.total);
+}
+
+/** How many times one group's day changes area of camp. */
+function areaChanges(ctx, placements) {
+  let last = null;
+  let changes = 0;
+  [...placements]
+    .sort((x, y) => x.first - y.first)
+    .forEach((p) => {
+      if (!isActivity(p)) {
+        last = null;
+        return;
+      }
+      const at = placeOf(ctx, p);
+      if (!at) {
+        return;
+      }
+      const area = ctx.locations.get(at).area || REST_OF_CAMP;
+      if (last && area !== last) {
+        changes += 1;
+      }
+      last = area;
+    });
+  return changes;
 }
 
 function filledCount(ctx) {

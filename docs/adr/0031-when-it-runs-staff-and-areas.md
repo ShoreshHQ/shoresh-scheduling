@@ -221,6 +221,21 @@ approved by Greg on 2026-11-26.
   `area` like its other fields, through the table's own row save (API-1.49).
 - **Copy season** copies each location's area with it.
 
+### Changed 2026-12-25: movement is a note, not a problem
+
+Greg asked for the walking lines to leave the Why list and be kept as a list of their own. The two
+"Why list" points above are what was built first; this is what holds now (CORE-6.21).
+
+- **Its own result.** The engine gives movement beside what needs a look, never in it: no mark, no
+  Accept, no effect on any count. Accepts kept for the old lines are read and do nothing.
+- **One row per group for the week**, with its days of two or more changes and their total: "Wolves:
+  14 changes of area. Monday 3, Tuesday 2, …". The most first, then the groups' own order.
+- **A location with no area is the rest of camp**, once the camp gives any location one (Greg,
+  2026-12-25). It was passed over before, so a camp that named only its waterfront saw nothing.
+- **A fixed or recurring activity starts the count again**, and its own place isn't counted: no
+  schedule can save that walk. This was the coordinator's call, not Greg's; Greg was told on
+  2026-12-25 and hadn't objected when it was written here. Events, electives and trips do the same.
+
 **Choices that are hard to undo after release:** the field `Location__c.Area__c` as free text
 (not a list of areas); areas compared with capitals and spacing aside; the AI's field name
 `area`.
