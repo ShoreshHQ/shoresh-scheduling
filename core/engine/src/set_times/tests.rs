@@ -182,7 +182,8 @@ fn core_6_1_a_run_is_placed_whole_or_not_at_all() {
     );
 }
 
-/// The refusals, in `BlankWeek`'s order: a setup with every problem from one on names that one.
+/// The refusals, in the order Start a blank week gives them (`ManualDrafts.startWith`: activities
+/// before `BlankWeek` looks at the time blocks): a setup with every problem from one on names that one.
 #[test]
 fn the_first_refusal_is_the_one_today_gives() {
     // Each fix takes away the first problem left.
@@ -200,8 +201,8 @@ fn the_first_refusal_is_the_one_today_gives() {
     for (list, rows) in [
         ("programs", &tuesday_only),
         ("weeks", &good["weeks"]),
-        ("timeBlocks", &good["timeBlocks"]),
         ("activities", &good["activities"]),
+        ("timeBlocks", &good["timeBlocks"]),
         ("divisions", &good["divisions"]),
         ("groups", &good["groups"]),
     ] {
@@ -211,8 +212,8 @@ fn the_first_refusal_is_the_one_today_gives() {
     let says = [
         "programNotFound",
         "weekNotInSeason",
-        "noTimeBlocks",
         "noActivities",
+        "noTimeBlocks",
         "noGroupsAtCamp",
         "noGroupsAtCamp",
         "noDaysInWeek",
@@ -305,12 +306,94 @@ fn what_it_cannot_read_is_refused_by_field() {
             "divisions",
             json!([{ "id": "d1", "name": "D", "program": "none" }]),
         ),
+        // CORE-6.1: who a time is for, what is off and where it is, each one the setup holds: a row
+        // naming anything else would drop a set time, or put it back, without a word.
+        (
+            "requestMissing",
+            "division",
+            "coverages",
+            json!([{ "recurringActivity": "rest", "division": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "group",
+            "coverages",
+            json!([{ "recurringActivity": "rest", "group": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "recurringActivity",
+            "coverages",
+            json!([{ "recurringActivity": "none", "group": "g1" }]),
+        ),
+        (
+            "requestMissing",
+            "electiveSet",
+            "coverages",
+            json!([{ "electiveSet": "none", "group": "g1" }]),
+        ),
+        (
+            "requestMissing",
+            "location",
+            "recurringActivities",
+            json!([more(item("rest", "p1"), &[("location", json!("none"))])]),
+        ),
+        (
+            "requestMissing",
+            "week",
+            "weekExceptions",
+            json!([{ "week": "none", "group": "g1" }]),
+        ),
+        (
+            "requestMissing",
+            "group",
+            "weekExceptions",
+            json!([{ "week": "w1", "group": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "location",
+            "weekExceptions",
+            json!([{ "week": "w1", "location": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "activity",
+            "weekExceptions",
+            json!([{ "week": "w1", "activity": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "fixedActivity",
+            "weekExceptions",
+            json!([{ "week": "w1", "fixedActivity": "rest" }]),
+        ),
+        (
+            "requestMissing",
+            "recurringActivity",
+            "weekExceptions",
+            json!([{ "week": "w1", "recurringActivity": "none" }]),
+        ),
+        (
+            "requestMissing",
+            "week",
+            "specialDates",
+            json!([{ "week": "none", "day": "Monday", "specialDay": "trip" }]),
+        ),
+        // An id is never blank.
+        ("requestMissing", "id", "activities", json!([{ "id": "" }])),
+        (
+            "requestMissing",
+            "timeBlock",
+            "fixedActivities",
+            json!([more(item("f", "p1"), &[("timeBlock", json!(""))])]),
+        ),
         // Each row one owner and one of a division or a group.
         (
             "requestMissing",
             "coverages",
             "coverages",
-            json!([{ "electiveSet": "s", "division": "d1", "group": "g1" }]),
+            json!([{ "recurringActivity": "rest", "division": "d1", "group": "g1" }]),
         ),
         (
             "requestMissing",
@@ -322,7 +405,7 @@ fn what_it_cannot_read_is_refused_by_field() {
             "requestMissing",
             "weekExceptions",
             "weekExceptions",
-            json!([{ "week": "w1", "group": "g1", "location": "pool" }]),
+            json!([{ "week": "w1", "group": "g1", "activity": "a1" }]),
         ),
         (
             "requestMissing",
@@ -352,7 +435,8 @@ fn what_it_cannot_read_is_refused_by_field() {
     ];
     for (says, field, list, rows) in cases {
         for call in ["startWeek", "startSpecialDay", "setTimeClash"] {
-            let setup = with(&[(list, rows.clone())]);
+            let rest = json!([item("rest", "p1")]);
+            let setup = with(&[("recurringActivities", rest), (list, rows.clone())]);
             assert_eq!(
                 ask(call, &setup),
                 refused(says, Some(field)),
@@ -497,4 +581,278 @@ fn core_3_7_the_early_block_fills_its_place_only_that_day() {
     };
     assert_eq!(clash_on("Monday"), "sameGroup");
     assert_eq!(clash_on("Tuesday"), Value::Null);
+}
+
+/// The setup with a second program, Teens, after Main: one division, no groups, and the blocks.
+fn with_teens(blocks: &[Value], changes: &[(&str, Value)]) -> Value {
+    let mut setup = with(changes);
+    let mut add = |list: &str, row: Value| setup[list].as_array_mut().unwrap().push(row);
+    add(
+        "programs",
+        json!({ "id": "teens", "name": "Teens", "days": ["Monday"], "sortOrder": 2 }),
+    );
+    add(
+        "divisions",
+        json!({ "id": "d9", "name": "Teens", "program": "teens" }),
+    );
+    for block in blocks {
+        add("timeBlocks", block.clone());
+    }
+    setup
+}
+
+fn block(id: &str, program: &str, (start, end): (&str, &str), part: &str) -> Value {
+    json!({ "id": id, "name": id, "program": program, "startTime": start, "endTime": end, "partOfDay": part })
+}
+
+/// GEN-2.6: a group gets one unbroken part: it never picks a long activity up again after a time
+/// block it isn't at camp for.
+#[test]
+fn gen_2_6_the_part_a_group_is_there_for_stops_at_a_gap() {
+    let setup = with(&[
+        (
+            "groups",
+            json!([{ "id": "g1", "name": "Cedar", "division": "d1", "availability": "MorningOnly" }]),
+        ),
+        (
+            "timeBlocks",
+            json!([
+                block("p1", "main", ("09:00", "10:00"), "Morning"),
+                block("p2", "main", ("10:00", "11:00"), "Afternoon"),
+                block("p3", "main", ("11:00", "12:00"), "Morning")
+            ]),
+        ),
+        (
+            "fixedActivities",
+            json!([more(item("hike", "p1"), &[("length", json!(3))])]),
+        ),
+    ]);
+    assert_eq!(monday(&setup).1, json!(["1,,"]));
+}
+
+/// Two time blocks that start together: one with no order goes first (`ElectiveSetTimes.blocksOf`,
+/// `ORDER BY StartTime__c, SortOrder__c, Id`), though in every other list it goes last.
+#[test]
+fn a_time_block_with_no_order_goes_before_one_that_has_one() {
+    let time = ("09:00", "10:00");
+    let ordered = more(
+        block("a", "main", time, "Morning"),
+        &[("sortOrder", json!(0))],
+    );
+    let setup = with(&[(
+        "timeBlocks",
+        json!([ordered, block("z", "main", time, "Morning")]),
+    )]);
+    let blocks = &ask("startWeek", &setup)["answer"]["days"][0]["blocks"];
+    assert_eq!(
+        (&blocks[0]["id"], &blocks[1]["id"]),
+        (&json!("z"), &json!("a"))
+    );
+}
+
+/// Set times go program by program, in the programs' order, whatever their own.
+#[test]
+fn set_times_go_by_their_programs_order_first() {
+    let too_long = |id: &str, program: &str, block: &str, order: i64| {
+        more(
+            item(id, block),
+            &[
+                ("program", json!(program)),
+                ("length", json!(9)),
+                ("sortOrder", json!(order)),
+            ],
+        )
+    };
+    let setup = with_teens(
+        &[block("t1", "teens", ("09:00", "10:00"), "Morning")],
+        &[(
+            "fixedActivities",
+            json!([
+                too_long("a", "teens", "t1", 0),
+                too_long("z", "main", "p1", 9)
+            ]),
+        )],
+    );
+    assert_eq!(ask("setTimeClash", &setup)["answer"]["item"]["id"], "z");
+}
+
+/// ELECT-7.5: a last block of another program is no last block of this set's day.
+#[test]
+fn elect_7_5_a_last_block_of_another_program_is_ignored() {
+    // Later in its own program's day than the set's block is in this one.
+    let teens = ["t1", "t2", "t3"].map(|id| block(id, "teens", ("09:00", "10:00"), "Morning"));
+    let setup = with_teens(
+        &teens,
+        &[(
+            "electiveSets",
+            json!([{ "id": "set", "name": "Set", "timeBlock": "p1", "lastTimeBlock": "t3", "days": ["Monday"] }]),
+        )],
+    );
+    assert_eq!(monday(&setup).1, json!(["1,,", "1,,"]));
+}
+
+/// SPECIAL-2.1: what was left out is said by name, so two activities of one name are said once.
+#[test]
+fn special_2_1_a_name_is_listed_once() {
+    let on_tuesday = |id: &str, name: &str| {
+        more(
+            item(id, "p1"),
+            &[("name", json!(name)), ("days", json!(["Tuesday"]))],
+        )
+    };
+    let setup = with(&[(
+        "recurringActivities",
+        json!([
+            on_tuesday("a", "Swim"),
+            on_tuesday("b", "Swim"),
+            on_tuesday("c", "Arts")
+        ]),
+    )]);
+    assert_eq!(
+        ask("startSpecialDay", &setup)["answer"]["notEveryDay"],
+        json!([{ "kind": "R", "id": "c" }, { "kind": "R", "id": "a" }])
+    );
+}
+
+/// Two time blocks with one name and the same times are one place in a new special day: the first
+/// (`SpecialDayStart`).
+#[test]
+fn special_2_1_two_blocks_alike_are_the_first_of_them() {
+    let twin = |id: &str| {
+        more(
+            block(id, "main", ("09:00", "10:00"), "Morning"),
+            &[("name", json!("Period 1"))],
+        )
+    };
+    let setup = with(&[
+        ("timeBlocks", json!([twin("a"), twin("b")])),
+        ("fixedActivities", json!([item("lineup", "b")])),
+    ]);
+    assert_eq!(
+        ask("startSpecialDay", &setup)["answer"]["day"]["rows"],
+        json!(["1,", "1,"])
+    );
+}
+
+/// A set time whose block is another program's is never placed, and is a clash (register 177).
+#[test]
+fn a_block_of_another_program_is_never_placed() {
+    let setup = with_teens(
+        &[block("t1", "teens", ("09:00", "10:00"), "Morning")],
+        &[("fixedActivities", json!([item("lineup", "t1")]))],
+    );
+    assert_eq!(monday(&setup), (vec![], json!([",,", ",,"])));
+    assert_eq!(
+        ask("startSpecialDay", &setup)["answer"]["day"]["items"],
+        json!([])
+    );
+    assert_eq!(ask("setTimeClash", &setup)["answer"]["says"], "pastEnd");
+}
+
+/// A week's groups go division by division, in the divisions' order, then in their own
+/// (`ProgramReads.groupsOf`).
+#[test]
+fn groups_go_by_their_divisions_order_first() {
+    let setup = with(&[
+        (
+            "divisions",
+            json!([
+                { "id": "d1", "name": "A", "program": "main", "sortOrder": 2 },
+                { "id": "d2", "name": "B", "program": "main", "sortOrder": 1 }
+            ]),
+        ),
+        (
+            "groups",
+            json!([
+                { "id": "g1", "name": "A", "division": "d1", "sortOrder": 0 },
+                { "id": "g2", "name": "B", "division": "d2", "sortOrder": 9 },
+                { "id": "g3", "name": "C", "division": "d2", "sortOrder": 8 }
+            ]),
+        ),
+    ]);
+    let groups = ask("startWeek", &setup)["answer"]["days"][0]["groups"].clone();
+    let ids: Vec<_> = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| g["id"].clone())
+        .collect();
+    assert_eq!(ids, ["g3", "g2", "g1"]);
+}
+
+/// ELECT-7.1: elective sets go in time block by time block, and by name only within one.
+#[test]
+fn elect_7_1_elective_sets_go_by_block_before_name() {
+    let set = |id: &str, name: &str, first: &str, last: &str| json!({ "id": id, "name": name, "timeBlock": first, "lastTimeBlock": last, "days": ["Monday"] });
+    let setup = with(&[(
+        "electiveSets",
+        json!([
+            set("later", "A", "p2", "p2"),
+            set("earlier", "Z", "p1", "p2")
+        ]),
+    )]);
+    assert_eq!(
+        monday(&setup),
+        (vec!["earlier".to_owned()], json!(["1,^,", "1,^,"]))
+    );
+}
+
+/// CLOSE-4.3: a fixed activity off for a week says nothing of a recurring one, even one whose id
+/// reads the same: ids are opaque.
+#[test]
+fn close_4_3_fixed_and_recurring_closures_are_kept_apart() {
+    let both = |off: &str| {
+        let setup = with(&[
+            ("fixedActivities", json!([item("same", "p1")])),
+            ("recurringActivities", json!([item("same", "p2")])),
+            ("weekExceptions", json!([{ "week": "w1", off: "same" }])),
+        ]);
+        monday(&setup).1
+    };
+    assert_eq!(both("fixedActivity"), json!([",1,", ",1,"]));
+    assert_eq!(both("recurringActivity"), json!(["1,,", "1,,"]));
+}
+
+/// CLOSE-4.4, INGEST-3.16: a place closed one week can still be too full in a later one.
+#[test]
+fn close_4_4_a_place_clash_is_found_in_a_later_week() {
+    let setup = with(&[
+        (
+            "weeks",
+            json!([
+                { "id": "w1", "name": "Week 1", "startDate": "2026-07-06", "endDate": "2026-07-10" },
+                { "id": "w2", "name": "Week 2", "startDate": "2026-07-13", "endDate": "2026-07-17" }
+            ]),
+        ),
+        ("locations", json!([{ "id": "pool", "name": "Pool" }])),
+        (
+            "recurringActivities",
+            json!([more(item("swim", "p1"), &[("location", json!("pool"))])]),
+        ),
+        (
+            "weekExceptions",
+            json!([{ "week": "w1", "location": "pool" }]),
+        ),
+    ]);
+    let clash = &ask("setTimeClash", &setup)["answer"];
+    assert_eq!(
+        (&clash["says"], &clash["week"]),
+        (&json!("overLocation"), &json!("w2"))
+    );
+}
+
+/// INGEST-3.16: an activity with no time block is said to run past the end before any day it is
+/// ticked for that its program doesn't run.
+#[test]
+fn ingest_3_16_past_the_end_comes_before_a_closed_day() {
+    let tuesday = more(item("swim", "p1"), &[("days", json!(["Tuesday"]))]);
+    let says = |item: Value| {
+        let setup = with(&[("recurringActivities", json!([item]))]);
+        ask("setTimeClash", &setup)["answer"]["says"].clone()
+    };
+    assert_eq!(says(tuesday.clone()), "closedDay");
+    assert_eq!(
+        says(more(tuesday, &[("timeBlock", Value::Null)])),
+        "pastEnd"
+    );
 }

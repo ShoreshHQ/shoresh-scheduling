@@ -1,7 +1,7 @@
 //! The edge: a season's setup, read once from the request into typed records and put in setup's
 //! own order (the order the Apex reads ask Salesforce for). The records' shapes are
 //! `docs/conversion/core-shape.md`, section 4. A record that can't be read, or that names a
-//! program, division or time block the setup doesn't hold, refuses the request naming the field.
+//! record the setup doesn't hold, refuses the request naming the field.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -25,10 +25,11 @@ pub(super) fn id(record: &Value, field: &'static str) -> Read<String> {
     link(record, field)?.ok_or_else(|| missing(field))
 }
 
-/// A link to another record, or none.
+/// A link to another record, or none. A blank text is no id.
 fn link(record: &Value, field: &'static str) -> Read<Option<String>> {
     match record.get(field) {
         None | Some(Value::Null) => Ok(None),
+        Some(Value::String(id)) if id.is_empty() => Err(missing(field)),
         Some(Value::String(id)) => Ok(Some(id.clone())),
         Some(_) => Err(Failure::Refused {
             problem: Problem {
@@ -160,6 +161,49 @@ fn found(places: &HashMap<String, usize>, id: &str, field: &'static str) -> Read
     places.get(id).copied().ok_or_else(|| missing(field))
 }
 
+/// Which records the setup holds, each by the field that links to one and its id, so a row that
+/// names any other is refused: left alone, it would drop a set time without a word (CORE-6.1).
+struct Held(HashSet<(&'static str, String)>);
+
+impl Held {
+    fn read(setup: &Value) -> Read<Self> {
+        let mut held = HashSet::new();
+        for (field, records) in [
+            ("week", "weeks"),
+            ("division", "divisions"),
+            ("group", "groups"),
+            ("location", "locations"),
+            ("activity", "activities"),
+            ("fixedActivity", "fixedActivities"),
+            ("recurringActivity", "recurringActivities"),
+            ("electiveSet", "electiveSets"),
+        ] {
+            for record in list(setup, records)? {
+                held.insert((field, id(record, "id")?));
+            }
+        }
+        Ok(Self(held))
+    }
+
+    /// [`link`], to a record that is there.
+    fn link(&self, record: &Value, field: &'static str) -> Read<Option<String>> {
+        let Some(id) = link(record, field)? else {
+            return Ok(None);
+        };
+        let key = (field, id);
+        if self.0.contains(&key) {
+            Ok(Some(key.1))
+        } else {
+            Err(missing(field))
+        }
+    }
+
+    /// The week a row is about.
+    fn week(&self, row: &Value) -> Read<String> {
+        self.link(row, "week")?.ok_or_else(|| missing("week"))
+    }
+}
+
 /// The request's `setup`, every list there even when empty.
 pub(super) fn read_season(request: &Value) -> Read<Season> {
     let setup = request
@@ -174,11 +218,14 @@ pub(super) fn read_season(request: &Value) -> Read<Season> {
         .collect();
     read_groups(setup, &program_at, &mut programs)?;
     let block_at = read_blocks(setup, &program_at, &mut programs)?;
+    let held = Held::read(setup)?;
+    let who = read_who(setup, &held)?;
     let links = Links {
         program_order,
         program_at,
         block_at,
-        who: read_who(setup)?,
+        held,
+        who,
     };
     let mut set_times = read_set_times(setup, "fixedActivities", Kind::Fixed, &links, &programs)?;
     set_times.extend(read_set_times(
@@ -195,11 +242,11 @@ pub(super) fn read_season(request: &Value) -> Read<Season> {
         .collect::<Read<_>>()?;
     Ok(Season {
         programs,
-        weeks: read_weeks(setup)?,
+        weeks: read_weeks(setup, &links.held)?,
         set_times,
         elective_sets,
         locations,
-        special_dates: read_special_dates(setup)?,
+        special_dates: read_special_dates(setup, &links.held)?,
         has_activities: !list(setup, "activities")?.is_empty(),
     })
 }
@@ -210,6 +257,7 @@ struct Links {
     program_at: HashMap<String, usize>,
     /// Each time block's program and its place in that program's day.
     block_at: HashMap<String, (usize, usize)>,
+    held: Held,
     who: HashMap<(Kind, String), Vec<Target>>,
 }
 
@@ -328,15 +376,18 @@ fn read_blocks(
 
 /// Who each recurring activity and elective set is for: each row one of them, and one division or
 /// group.
-fn read_who(setup: &Value) -> Read<HashMap<(Kind, String), Vec<Target>>> {
+fn read_who(setup: &Value, held: &Held) -> Read<HashMap<(Kind, String), Vec<Target>>> {
     let mut who: HashMap<_, Vec<Target>> = HashMap::new();
     for row in list(setup, "coverages")? {
-        let whose = match (link(row, "recurringActivity")?, link(row, "electiveSet")?) {
+        let whose = match (
+            held.link(row, "recurringActivity")?,
+            held.link(row, "electiveSet")?,
+        ) {
             (Some(id), None) => (Kind::Recurring, id),
             (None, Some(id)) => (Kind::Electives, id),
             _ => return Err(missing("coverages")),
         };
-        let target = match (link(row, "division")?, link(row, "group")?) {
+        let target = match (held.link(row, "division")?, held.link(row, "group")?) {
             (Some(id), None) => Target::Division(id),
             (None, Some(id)) => Target::Group(id),
             _ => return Err(missing("coverages")),
@@ -376,7 +427,7 @@ fn read_set_times(
             start,
             length: at_least_one(record, "length")?,
             days,
-            location: link(record, "location")?,
+            location: links.held.link(record, "location")?,
             early,
         };
         let programs_order = links.program_order.get(program).copied().unwrap_or(LAST);
@@ -438,10 +489,10 @@ fn read_elective_sets(setup: &Value, links: &Links) -> Read<Vec<ElectiveSet>> {
 }
 
 /// The season's weeks in date order, each with what is off in it.
-fn read_weeks(setup: &Value) -> Read<Vec<Week>> {
+fn read_weeks(setup: &Value, held: &Held) -> Read<Vec<Week>> {
     let mut off: HashMap<String, Off> = HashMap::new();
     for row in list(setup, "weekExceptions")? {
-        let off = off.entry(id(row, "week")?).or_default();
+        let off = off.entry(held.week(row)?).or_default();
         let mut named = 0;
         for (field, off) in [
             ("group", Some(&mut off.groups)),
@@ -451,7 +502,7 @@ fn read_weeks(setup: &Value) -> Read<Vec<Week>> {
             // An activity's closure is the week engine's: no set time is one.
             ("activity", None),
         ] {
-            if let Some(id) = link(row, field)? {
+            if let Some(id) = held.link(row, field)? {
                 named += 1;
                 off.map(|ids: &mut HashSet<String>| ids.insert(id));
             }
@@ -472,12 +523,12 @@ fn read_weeks(setup: &Value) -> Read<Vec<Week>> {
     })
 }
 
-fn read_special_dates(setup: &Value) -> Read<Vec<SpecialDate>> {
+fn read_special_dates(setup: &Value, held: &Held) -> Read<Vec<SpecialDate>> {
     list(setup, "specialDates")?
         .iter()
         .map(|row| {
             Ok(SpecialDate {
-                week: id(row, "week")?,
+                week: held.week(row)?,
                 day: read_as(row, "day", Weekday::named)?,
                 special_day: id(row, "specialDay")?,
             })

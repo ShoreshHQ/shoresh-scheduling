@@ -258,7 +258,7 @@ fn refused(says: &str) -> Value {
     json!({ "failure": { "kind": "refused", "problem": { "says": says } } })
 }
 
-/// `BlankWeek.build`. `dates`: each date of the week with its weekday, worked out by the test.
+/// `ManualDrafts.startWith` (Start a blank week) as far as `BlankWeek`'s week. `dates`: each date of the week with its weekday, worked out by the test.
 pub(super) fn start_week(request: &Value, dates: &[(String, &str)]) -> Value {
     let setup = &request["setup"];
     let program = by_id(setup, "programs", &request["program"]);
@@ -269,12 +269,13 @@ pub(super) fn start_week(request: &Value, dates: &[(String, &str)]) -> Value {
     if week.is_null() {
         return refused("weekNotInSeason");
     }
+    // ManualDrafts.startWith: BlankWeek.checkActivities, and only then the week with its blocks.
+    if rows(setup, "activities").is_empty() {
+        return refused("noActivities");
+    }
     let blocks = blocks_of(setup, &program["id"]);
     if blocks.is_empty() {
         return refused("noTimeBlocks");
-    }
-    if rows(setup, "activities").is_empty() {
-        return refused("noActivities");
     }
     let mut groups = groups_of(setup, &program["id"]);
     groups.retain(|g| !is_off(setup, "group", &g["id"], &week["id"]));

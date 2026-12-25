@@ -161,19 +161,26 @@ null or left out, with what that means. What a list holds beyond these fields is
 | `groups` | `id`, `name`, `division`, `availability?` (`AllDay` when blank, `MorningOnly`, `AfternoonOnly`), `sortOrder?` |
 | `timeBlocks` | `id`, `name`, `program`, `startTime`, `endTime`, `partOfDay` (`Morning`, `Afternoon`), `sortOrder?` |
 | `locations` | `id`, `groupsThatFit?` (blank is 1, CORE-3.6) |
-| `activities` | Anything: only whether there is one is read |
+| `activities` | `id`: whether there is one is read, and which a closure names |
 | `fixedActivities` | `id`, `name`, `program`, `timeBlock?`, `length?` (time blocks, blank is 1), `location?`, `sortOrder?`, and its early day (CORE-3.7): `earlyDay?` and `earlyBlocks?`, how many blocks earlier. It meets every day its program runs, for every group |
 | `recurringActivities` | `id`, `name`, `program`, `timeBlock?`, `length?`, `days`, `location?`, `sortOrder?` |
 | `electiveSets` | `id`, `name`, `timeBlock?` (blank: it has no time, and is placed by hand), `lastTimeBlock?` (ELECT-7.5), `days` |
-| `coverages` | Who a time is for: one of `recurringActivity` or `electiveSet`, and one of `division` or `group`. No row for it is every group (CORE-3.5, ELECT-7.4) |
+| `coverages` | Who a time is for: one of `recurringActivity` or `electiveSet`, and one of `division` or `group`. No row for it is every group (CORE-3.5, ELECT-7.4). Records also keep who a linked choice is for: the caller leaves those rows out, or the request is refused (`coverages`) |
 | `weekExceptions` | Off for a week: `week`, and one of `group`, `location`, `activity`, `fixedActivity` or `recurringActivity` (CLOSE-4.1 to 4.4) |
 | `specialDates` | What a special day replaces: `week`, `day`, `specialDay`. It takes the place of the week's first date on that weekday (SPECIAL-1.1). A special event is not one, and is not sent |
 
 - `days` is a list of weekday names (`"Monday"`), `day` and `earlyDay` one of them; a date is
   `"2026-07-06"`, a time `"09:45"`, and every number a whole one.
-- A `program`, `division`, `timeBlock` or `lastTimeBlock` must be one the setup holds, or the
-  request is refused naming the field (section 2). A set time whose block is another program's is
-  read, never placed, and is a clash (`pastEnd`), as on Salesforce.
+- Every link must name a record the setup holds, or the request is refused naming the field
+  (section 2): a stale row, or a setup sent in part, would otherwise take an activity off the week
+  without a word (CORE-6.1). The one link not looked up is a special date's `specialDay`, which is
+  only answered back. An id is never an empty text.
+- `startWeek` lays down every date from a week's `startDate` to its `endDate`, however far apart. The
+  cap on a week's length belongs where a week's dates are saved.
+- `startWeek` refuses a season with no activities, as Start a blank week does; the other ways a week
+  is laid down don't ask today (register 178).
+- A set time whose block is another program's is read, never placed, and is a clash (`pastEnd`), as
+  on Salesforce.
 - Placement is worked out from these each time and never kept with them. What a week keeps is the
   week itself, as `startWeek` answers it: the day a special day replaces is laid down under it, so
   it is there when the special day is taken off (GEN-2.8).

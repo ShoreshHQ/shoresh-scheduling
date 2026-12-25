@@ -579,6 +579,13 @@ function weekCases() {
     camp({ programs: [row("main", "Main", { days: ["Saturday"] })] }),
     "noDaysInWeek"
   );
+  refused(
+    "week-025",
+    "A new camp with neither activities nor time blocks hears about activities first",
+    "Read from ManualDrafts.startWith (checkActivities, then the week)",
+    camp({ activities: [], timeBlocks: [] }),
+    "noActivities"
+  );
   return cases;
 }
 

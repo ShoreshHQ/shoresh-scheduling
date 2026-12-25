@@ -99,7 +99,7 @@ fn season(d: &mut Draw) -> Value {
         } else {
             Value::Null
         };
-        let location = id(d.below(3));
+        let location = id(d.below(2));
         json!({
             "id": id(n), "name": d.pick(&NAMES), "program": program, "timeBlock": start,
             "length": length, "location": d.maybe(2, location), "days": days(d),
@@ -126,11 +126,20 @@ fn season(d: &mut Draw) -> Value {
             })
         })
         .collect();
+    // One of the records there are of a kind, or nothing: a link names only what the setup holds.
+    let one_of = |d: &mut Draw, kinds: &[(&'static str, u64)]| {
+        let (kind, count) = *d.pick(kinds);
+        (count > 0).then(|| (kind, id(d.below(count))))
+    };
+    let owners = [
+        ("recurringActivity", recurring.len() as u64),
+        ("electiveSet", sets.len() as u64),
+    ];
+    let targets = [("division", divisions), ("group", groups)];
     let coverages: Vec<Value> = (0..d.below(5))
-        .map(|_| {
-            let owner = *d.pick(&["recurringActivity", "electiveSet"]);
-            let target = *d.pick(&["division", "group"]);
-            json!({ owner: id(d.below(4)), target: id(d.below(5)) })
+        .filter_map(|_| {
+            let ((owner, whose), (target, who)) = (one_of(d, &owners)?, one_of(d, &targets)?);
+            Some(json!({ owner: whose, target: who }))
         })
         .collect();
     let weeks: Vec<Value> = (0..3 - 3 * u64::from(d.one_in(8)))
@@ -143,16 +152,25 @@ fn season(d: &mut Draw) -> Value {
             })
         })
         .collect();
+    let activities = 2 * u64::from(!d.one_in(20));
+    let kinds = [
+        ("group", groups),
+        ("location", 2),
+        ("fixedActivity", fixed.len() as u64),
+        ("recurringActivity", recurring.len() as u64),
+        ("activity", activities),
+    ];
+    let a_week = [("week", weeks.len() as u64)];
     let off: Vec<Value> = (0..d.below(6))
-        .map(|_| {
-            let kinds = [
-                "group",
-                "location",
-                "fixedActivity",
-                "recurringActivity",
-                "activity",
-            ];
-            json!({ "week": id(d.below(3)), *d.pick(&kinds): id(d.below(4)) })
+        .filter_map(|_| {
+            let ((_, week), (kind, what)) = (one_of(d, &a_week)?, one_of(d, &kinds)?);
+            Some(json!({ "week": week, kind: what }))
+        })
+        .collect();
+    let special_dates: Vec<Value> = (0..d.below(3))
+        .filter_map(|n| {
+            let (_, week) = one_of(d, &a_week)?;
+            Some(json!({ "week": week, "day": d.pick(&WEEK), "specialDay": id(n) }))
         })
         .collect();
     json!({
@@ -174,15 +192,13 @@ fn season(d: &mut Draw) -> Value {
         "locations": (0..2).map(|n| json!({
             "id": id(n), "name": "Pool", "groupsThatFit": d.pick(&[Value::Null, json!(1), json!(2), json!(3)])
         })).collect::<Vec<_>>(),
-        "activities": if d.one_in(20) { json!([]) } else { json!([{ "id": "a" }]) },
+        "activities": (0..activities).map(|n| json!({ "id": id(n) })).collect::<Vec<_>>(),
         "fixedActivities": fixed,
         "recurringActivities": recurring,
         "electiveSets": sets,
         "coverages": coverages,
         "weekExceptions": off,
-        "specialDates": (0..d.below(3)).map(|n| json!({
-            "week": id(d.below(3)), "day": d.pick(&WEEK), "specialDay": id(n)
-        })).collect::<Vec<_>>(),
+        "specialDates": special_dates,
     })
 }
 

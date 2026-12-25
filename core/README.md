@@ -52,7 +52,7 @@ the old engine.
 | `learned/`       | Rules area from Apex: 83 of 83 pass (door calls `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOf`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`)                                        |
 | `patterns/`      | Rules area from JavaScript: 288 of 288 pass (door calls `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn`)                 |
 | `learnedScreen/` | Rules area from JavaScript: 325 of 325 pass (door calls `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`)                                                 |
-| `setTimes/` | Rules area from Apex: 43 of 43 pass (door calls `startWeek`, `startSpecialDay`, `setTimeClash`); 28 of them not yet run against today's Apex (register 175) |
+| `setTimes/` | Rules area from Apex: 44 of 44 pass (door calls `startWeek`, `startSpecialDay`, `setTimeClash`); 29 of them not yet run against today's Apex (register 175) |
 
 Every protocol step is ported: 4,071 step cases (3,636 in `steps/`, 435 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each

@@ -16,8 +16,10 @@ use super::season::{Group, Program, Season, Week};
 /// - `notPlaced`: `{ kind, id, group, date }`, a set time whose slot was already taken.
 /// - `replaced`: `{ date, specialDay }`, the dates a special day takes the place of, in date order.
 ///
-/// Refused, in this order: `programNotFound`, `weekNotInSeason`, `noTimeBlocks`, `noActivities`,
-/// `noGroupsAtCamp`, `noDaysInWeek`.
+/// Refused, in this order: `programNotFound`, `weekNotInSeason`, `noActivities`, `noTimeBlocks`,
+/// `noGroupsAtCamp`, `noDaysInWeek`. Start a blank week asks for activities before anything of the
+/// week's (`ManualDrafts.startWith`); `BlankWeek.build(programId, weekId)`, which asks for time
+/// blocks first, is called only by tests.
 pub fn start_week(request: &Value) -> Result<Value, Failure> {
     let program = id(request, "program")?;
     let week = id(request, "week")?;
@@ -36,11 +38,11 @@ pub fn start_week(request: &Value) -> Result<Value, Failure> {
         .iter()
         .find(|w| w.id == week)
         .ok_or_else(|| refused("weekNotInSeason"))?;
-    if program.blocks.is_empty() {
-        return Err(refused("noTimeBlocks"));
-    }
     if !season.has_activities {
         return Err(refused("noActivities"));
+    }
+    if program.blocks.is_empty() {
+        return Err(refused("noTimeBlocks"));
     }
     let groups: Vec<&Group> = program
         .groups
