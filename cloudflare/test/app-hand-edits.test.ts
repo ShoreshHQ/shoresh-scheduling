@@ -321,6 +321,19 @@ describe("a hand edit on Generated Schedule", () => {
     );
   });
 
+  it("that carries a placement on past a lock is a conflict when it wasn't seen, and refused by name when it was (LOCK-4.4, LOCK-4.13)", async () => {
+    await edit([{ first: 2, before: [""], after: [SWIM] }]);
+    const now = await inputs();
+    const longer = { first: 3, before: [""], after: [`^${SWIM}`] };
+    const unseen = await edit([{ ...longer, previousLock: "" }]);
+    assert.deepEqual(unseen.conflicts, [0]);
+    await assert.rejects(
+      edit([{ ...longer, previousLock: "1" }]),
+      refused("Acorns · Day 1 · Period 3 is locked.")
+    );
+    assert.deepEqual(await inputs(), now);
+  });
+
   it("changes nothing where the cell isn't as it was seen, and says so", async () => {
     await edit([{ before: [""], after: [ARCHERY] }]);
     const before = await inputs();
@@ -450,6 +463,11 @@ describe("a hand edit on Generated Schedule", () => {
       edit([], {
         edits: [{ ...twice, rain: [{ day: MONDAY, cells: ["x"] }] }]
       }),
+      refused("Nothing was saved: this copy can't keep all of that yet.")
+    );
+    const [one] = twice.runs;
+    await assert.rejects(
+      edit([], { edits: [{ runs: [{ ...one, rainPlan: true }] }] }),
       refused("Nothing was saved: this copy can't keep all of that yet.")
     );
     assert.deepEqual(await inputs(), now);
