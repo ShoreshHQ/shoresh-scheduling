@@ -810,6 +810,27 @@ describe("where a camp is kept", () => {
       assert.deepEqual([names["a"]?.[0], names["b"]], ["5", "After"]);
     }));
 
+  it("opens nothing for a tab that says a later day than its records were sealed with", () =>
+    alone(
+      async (page) => {
+        await open(page);
+        await save(page, ["a", "Pool"]);
+        await page.evaluate((where) => {
+          const said = JSON.parse(sessionStorage.getItem(where) ?? "") as {
+            started: number;
+          };
+          sessionStorage.setItem(
+            where,
+            JSON.stringify({ ...said, started: said.started + 1 })
+          );
+        }, WHERE);
+        await page.reload();
+        const found = await open(page);
+        assert.deepEqual([found.names, found.isLost], [{}, true]);
+      },
+      [LOST]
+    ));
+
   it("deletes a camp a day after it was chosen, however late it was saved, open or closed, and no other", () =>
     alone(async (page) => {
       const ids: string[] = [];
