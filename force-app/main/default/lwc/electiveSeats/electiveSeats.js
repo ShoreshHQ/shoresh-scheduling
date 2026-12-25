@@ -51,7 +51,13 @@ import {
   rosterPages,
   rosterSheets
 } from "./downloads";
-import { campersGoing, clearBoard, clearCell, workingWords } from "./clear";
+import {
+  campersGoing,
+  clearBoard,
+  clearCell,
+  saysAnything,
+  workingWords
+} from "./clear";
 
 const MEMO = new WeakMap();
 const COMMITTED = "Committed";
@@ -1841,10 +1847,24 @@ export default class ElectiveSeats extends LightningElement {
   get clearWeeks() {
     return Math.max(this.clearView.columns.length, 1);
   }
-  /** The schedule grid's own columns: the labels', then one a week, all of one width. */
+  /**
+   * The schedule grid's own columns and rows: the labels', then one a week, all of one width; the
+   * weeks' names, what goes, the line and what stays.
+   */
   get clearGridStyle() {
     const weeks = this.clearWeeks;
-    return `grid-template-columns: minmax(var(--scheduler-head-w), max-content) repeat(${weeks}, minmax(0, 1fr)); min-width: ${gridMinWidth(weeks)};`;
+    const row = "minmax(var(--scheduler-tile-h), auto)";
+    const heights = [
+      "var(--scheduler-control-h)",
+      ...this.clearRows.map(() => row),
+      ...(this.clearHasLine ? ["auto"] : []),
+      ...this.clearView.stays.map(() => row)
+    ];
+    return `grid-template-columns: minmax(var(--scheduler-head-w), max-content) repeat(${weeks}, minmax(0, 1fr)); grid-template-rows: ${heights.join(" ")}; min-width: calc(${gridMinWidth(weeks)} + 2 * var(--scheduler-space-pad) + 6px);`;
+  }
+  /** The line between what goes and what stays, as between the schedule grid and its tray. */
+  get clearHasLine() {
+    return this.clearRows.length > 0 && this.clearView.stays.length > 0;
   }
   /** The four rows that go, a cell per week. */
   get clearRows() {
@@ -1855,11 +1875,13 @@ export default class ElectiveSeats extends LightningElement {
       ["choices", "Choices"],
       ["seats", this.t.p("Seats")],
       ["runs", "Draft / Final"]
-    ].map(([key, label]) => ({
-      key,
-      label,
-      cells: view.columns.map((column) => clearCell(key, column))
-    }));
+    ]
+      .filter(([key]) => saysAnything(key, view.columns))
+      .map(([key, label]) => ({
+        key,
+        label,
+        cells: view.columns.map((column) => clearCell(key, column))
+      }));
   }
   get clearDisabled() {
     return (

@@ -2,7 +2,8 @@
  * End-of-season Clear, drawn as the schedule grid is (electives slice E10; repo ADR 0018 choices 55
  * to 58): a column a week, with rows for Campers, Choices, Seats and Draft / Final; what goes is
  * struck through, as anything removed is on the grid. Sets, Electives and Linked choices stay: plain
- * cells across every week. Picking one week strikes only that week.
+ * cells across every week, under a line. Picking one week strikes only that week. A row that is 0
+ * in every week is left out.
  *
  * Exact (ElectiveClear): what is drawn going is what Clear removes. One week's campers that go are
  * only those no other week has; the rest are said beside them. Pure: from ElectiveClear.Picture.
@@ -15,6 +16,14 @@ export function campersGoing(picture, weekId) {
   if (!weekId) return picture.campers || 0;
   const week = picture.weeks.find((one) => one.weekId === weekId);
   return week ? week.campersOnlyHere : 0;
+}
+
+/** Whether any week has something in a row: a run's Draft or Final, or a count of what goes or stays. */
+export function saysAnything(row, columns) {
+  return columns.some(
+    ({ has, [row]: part }) =>
+      has && Boolean(part.state || part.count || part.stay)
+  );
 }
 
 /** One week's cell in a row: its count (or Draft, Final), and what of it goes; empty for a week with nothing. */
@@ -103,12 +112,14 @@ export function clearBoard(picture, weekId, t) {
     ],
     ["offerings", t.p("Elective"), (picture && picture.offerings) || []],
     ["linked", t.p("LinkedChoice"), (picture && picture.linked) || []]
-  ].map(([key, label, names]) => ({
-    key,
-    label,
-    count: names.length,
-    words: `${label}: ${names.length}, stay`
-  }));
+  ]
+    .filter(([, , names]) => names.length > 0)
+    .map(([key, label, names]) => ({
+      key,
+      label,
+      count: names.length,
+      words: `${label}: ${names.length}, stay`
+    }));
   return {
     columns,
     totals,

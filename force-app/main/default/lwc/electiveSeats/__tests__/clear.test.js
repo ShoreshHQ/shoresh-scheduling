@@ -1,7 +1,13 @@
 // End-of-season Clear as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
 // decision 59): what goes is what Clear removes, the whole season or one week. Names made up.
 import { buildTerms } from "c/terms";
-import { campersGoing, clearBoard, clearCell, workingWords } from "../clear";
+import {
+  campersGoing,
+  clearBoard,
+  clearCell,
+  saysAnything,
+  workingWords
+} from "../clear";
 import { PICTURE } from "./data/clear";
 
 const t = buildTerms([
@@ -114,6 +120,22 @@ describe("the picture", () => {
       "Chugim"
     ]);
     expect(view.stays[0].words).toBe("Chug sets: 2, stay");
+  });
+
+  it("a row that is 0 is left out: of what stays, and of what goes when every week has none", () => {
+    const view = clearBoard({ ...PICTURE, linked: [] }, null, t);
+    expect(view.stays.map((s) => s.key)).toEqual(["sets", "offerings"]);
+    expect(saysAnything("choices", view.columns)).toBe(true);
+    const none = PICTURE.weeks.map((week) => ({ ...week, choices: 0 }));
+    const { columns } = clearBoard({ ...PICTURE, weeks: none }, null, t);
+    expect(saysAnything("choices", columns)).toBe(false);
+    expect(saysAnything("runs", columns)).toBe(true);
+    // One week picked, none of its campers its own: those that stay are still said.
+    const shared = PICTURE.weeks
+      .slice(0, 1)
+      .map((week) => ({ ...week, campersOnlyHere: 0 }));
+    const one = clearBoard({ ...PICTURE, weeks: shared }, "w1", t);
+    expect(saysAnything("campers", one.columns)).toBe(true);
   });
 
   it("a week with nothing has nothing to clear", () => {

@@ -474,7 +474,13 @@
         </template>
         <template lwc:if={clearView}>
           <!-- Laid out as the schedule grid is (c/scheduleGrid): labels, then a column a week. -->
-          <div class="clear-scroll">
+          <div
+            class="clear-scroll"
+            role="region"
+            tabindex="0"
+            aria-label={clearTitle}
+            data-id="clear-scroll"
+          >
             <div
               class="clear-grid"
               role="table"
@@ -483,7 +489,7 @@
               data-id="clear-table"
             >
               <div class="clear-row" role="row">
-                <div role="columnheader">
+                <div class="clear-corner" role="columnheader">
                   <span class="slds-assistive-text">What</span>
                 </div>
                 <template for:each={clearView.columns} for:item="column">
@@ -527,6 +533,12 @@
                     </div>
                   </template>
                 </div>
+              </template>
+              <template lwc:if={clearHasLine}>
+                <div
+                  class="scheduler-hairline clear-line"
+                  role="presentation"
+                ></div>
               </template>
               <template for:each={clearView.stays} for:item="stay">
                 <div

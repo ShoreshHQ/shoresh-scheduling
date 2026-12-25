@@ -383,9 +383,9 @@ table {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--scheduler-s1) var(--scheduler-s4);
-  margin-bottom: var(--scheduler-s3);
   /* Starts where the labels under it do. */
-  padding: 0 calc(var(--scheduler-space-control-x) + 3px);
+  padding: var(--scheduler-space-pad)
+    calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x) + 3px) 0;
   font-weight: 500;
 }
 
@@ -396,22 +396,30 @@ table {
 
 .clear-body {
   flex: 1 1 auto;
-  padding: var(--scheduler-space-pad);
+  min-width: 0;
   overflow: auto;
+}
+
+.clear-body > .message {
+  margin: var(--scheduler-space-pad) var(--scheduler-space-pad) 0;
 }
 
 .clear-scroll {
   overflow-x: auto;
 }
 
-/* The schedule grid's measures (c/scheduleGrid): its gap, its rows, the room for its cells' edges. */
+.clear-scroll:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -2px;
+}
+
+/* The schedule grid's measures (c/scheduleGrid): its gap, its rows, its zone's inset and the room
+   for its cells' edges. */
 .clear-grid {
   display: grid;
   gap: var(--scheduler-space-cell-gap);
-  grid-template-rows: var(--scheduler-control-h);
-  grid-auto-rows: minmax(var(--scheduler-tile-h), auto);
   box-sizing: border-box;
-  padding: 3px;
+  padding: calc(var(--scheduler-space-pad) + 3px);
   line-height: 1.25;
 }
 
@@ -434,6 +442,28 @@ table {
 
 .clear-label {
   padding-left: var(--scheduler-space-control-x);
+}
+
+/* The labels stay in view as the weeks scroll sideways, over the cells passing under them. */
+.clear-corner,
+.clear-label {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  background: var(--scheduler-surface-shelf);
+  box-shadow: 0 0 0 calc(var(--scheduler-space-cell-gap) / 2)
+    var(--scheduler-surface-shelf);
+}
+
+/* Edge to edge, as far from the cells on either side as the line over the schedule's tray. */
+.clear-line {
+  z-index: 2;
+  grid-column: 1 / -1;
+  margin: calc(
+      var(--scheduler-space-pad) + 3px - var(--scheduler-space-cell-gap)
+    )
+    calc(-1 * (var(--scheduler-space-pad) + 3px))
+    calc(var(--scheduler-space-pad) - var(--scheduler-space-cell-gap));
 }
 
 .clear-word {

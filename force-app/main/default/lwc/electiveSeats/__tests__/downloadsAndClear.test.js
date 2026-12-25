@@ -305,6 +305,30 @@ describe("end-of-season Clear", () => {
       "Electives",
       "5"
     ]);
+    // The season's, not a week's: one cell across them all, under a line.
+    const across = $$(element, '[data-stay] [role="cell"]');
+    expect(across.map((cell) => cell.getAttribute("aria-colspan"))).toEqual([
+      "3",
+      "3",
+      "3"
+    ]);
+    const table = $(element, '[data-id="clear-table"]');
+    expect(
+      [...table.children].map(
+        ({ dataset, className }) =>
+          dataset.row || dataset.stay || className.split(" ").pop()
+      )
+    ).toEqual([
+      "clear-row",
+      "campers",
+      "choices",
+      "seats",
+      "runs",
+      "clear-line",
+      "sets",
+      "offerings",
+      "linked"
+    ]);
     expect($$(element, "[data-stay]").map((s) => s.dataset.stay)).toEqual([
       "sets",
       "offerings",
