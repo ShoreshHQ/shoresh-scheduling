@@ -9,7 +9,7 @@ import { refusalFromServer } from "./errors.ts";
 import type { Keys } from "./import-entry.ts";
 import { unreadable } from "./import-plan.ts";
 import { dayIn, Item } from "./import-setup-plan.ts";
-import { cellsIn, weekOf } from "./import-versions.ts";
+import { cellsIn, unrepeated, weekOf } from "./import-versions.ts";
 import type { Saving } from "./import-writer.ts";
 import type { Draft } from "./setup-draft.ts";
 import { blankRow, newId } from "./setup-edit.ts";
@@ -30,7 +30,7 @@ function planIn(one: Item, keys: Keys): Plan {
       "That file is too big to be one schedule. Check it is the right file."
     );
   }
-  return read.answer;
+  return unrepeated(read.answer);
 }
 
 /**

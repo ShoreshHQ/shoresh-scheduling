@@ -853,9 +853,9 @@ pub mod reads {
     }
 
     /// The door's `clearEarlier` (`ElectiveClearEarlier.earlierOf`, `statusesOf`, `namedOf`;
-    /// ELECT-2.12): `runs` the season's (name, week, program, whether it is `finalized` and whether
+    /// ELECT-2.12): `runs` the season's (name, week, program, whether it is `stillWorkedOn` and whether
     /// it is on an `earlier` published schedule), `schedules` each week and program's (whether it
-    /// `hasDraft` and `hasPublished`), `programs` the season's. The finalized runs on an earlier
+    /// `hasDraft` and `hasPublished`), `programs` the season's. The runs still worked on, on an earlier
     /// published schedule, by week and program in the order of their first run, each with its
     /// program's name (none in a season of one program), whether the week is built first (no draft)
     /// and unpublished first (one is published). Answers
@@ -884,7 +884,7 @@ pub mod reads {
         let mut places: Vec<String> = Vec::new();
         let mut earlier: Vec<Value> = Vec::new();
         for r in list(request, "runs")? {
-            if !(ticked(r.get("finalized"), "runs")? && ticked(r.get("earlier"), "runs")?) {
+            if !(ticked(r.get("stillWorkedOn"), "runs")? && ticked(r.get("earlier"), "runs")?) {
                 continue;
             }
             let week = opt_text(r.get("week"), "runs")?;

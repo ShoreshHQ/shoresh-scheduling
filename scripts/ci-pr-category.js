@@ -32,6 +32,9 @@ const NO_ORG_EFFECT = [
   /^cloudflare\//,
   // What screens know and do, in plain TypeScript (screens/README.md): nothing in the org reads it.
   /^screens\//,
+  // How we work, written down (skills/<name>/): steps and the scripts they run by hand. The org
+  // check runs none of them.
+  /^skills\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   // The org job (ci-org.yml) installs no npm package and runs only run-apex-tests.mjs, so none of
@@ -77,6 +80,7 @@ const MIRRORED_PATHS = MIRRORED_SCREENS.map(
 const APEX_READ_RESOURCES = [
   "CellExamples",
   "FixedOverExamples",
+  "JoinExamples",
   "NewRowExamples",
   "RuleExamples",
   "SameNameExamples",

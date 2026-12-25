@@ -358,6 +358,21 @@ describe("last year's day with its own time blocks", () => {
     assert.deepEqual(await setup(), before);
   });
 
+  it("INGEST-4.20: is refused, and nothing kept, with a time block or a group in it twice", async () => {
+    const before = await setup();
+    const [[block], [group]] = [GRID.b, GRID.g];
+    for (const twice of [
+      { b: [block, ["b1", "Early", "10:00", "10:45"]] },
+      { g: [group, ["G|Yaks", "Theirs"]] }
+    ]) {
+      await refused(
+        saveSetup(alone(day({ grid: { ...GRID, ...twice } }))),
+        "This schedule can't be saved as it is here. Reload the page."
+      );
+      assert.deepEqual(await setup(), before);
+    }
+  });
+
   it("INGEST-4.12: is one special day on that day of every week that has it", async () => {
     await put({
       do: "add",
@@ -530,20 +545,31 @@ describe("last year's day with its own time blocks", () => {
   it("is no bigger than one schedule, and its name no longer than a name", async () => {
     const TOO_BIG =
       "That file is too big to be one schedule. Check it is the right file.";
+    const many = Array.from({ length: 151 }, (_, i) => ({
+      key: `G|${String(i)}`,
+      id: null,
+      divisionKey: "div1",
+      name: `Bunk ${String(i)}`
+    }));
     const wide = (blocks: number, groups: number): object => ({
-      ...GRID,
       b: Array.from({ length: blocks }, (_, i) => [
         `b${String(i)}`,
         `Block ${String(i)}`,
         `${String(6 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`,
         `${String(6 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15 + 10)}`
       ]),
-      g: Array.from({ length: groups }, () => ["g00", "Theirs"]),
+      g: many.slice(0, groups).map(({ key, name }) => [key, name]),
+      i: [],
       r: Array.from({ length: groups }, () => ",".repeat(blocks - 1))
     });
-    await refused(saveSetup(alone(day({ grid: wide(41, 1) }))), TOO_BIG);
-    await refused(saveSetup(alone(day({ grid: wide(1, 151) }))), TOO_BIG);
-    await saveSetup(alone(day({ grid: wide(40, 150), name: "x".repeat(90) })));
+    const having = (blocks: number, groups: number, name = "Friday") =>
+      saveSetup({
+        groups: many,
+        specialDays: [day({ grid: wide(blocks, groups), name })]
+      });
+    await refused(having(41, 1), TOO_BIG);
+    await refused(having(1, 151), TOO_BIG);
+    await having(40, 150, "x".repeat(90));
     assert.equal((await now()).specialDays[0]?.name, "x".repeat(80));
   });
 
@@ -711,7 +737,7 @@ describe("what last year's weeks name and no one has set up", () => {
         date: "2026-07-06",
         grid: {
           b: [["b1", "Period 1", "09:00", "09:45"]],
-          g: items.map(() => ["g00", "Theirs"]),
+          g: items.map((_, i) => [`g0${String(i)}`, "Theirs"]),
           i: items,
           r: items.map((_, i) => String(i + 1))
         }

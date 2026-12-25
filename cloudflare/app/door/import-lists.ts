@@ -355,7 +355,7 @@ export async function saveList(
   const { answer } = await changing(
     camp,
     about,
-    async ({ now, built, words, edit }) => {
+    async ({ now, weeks, words, edit }) => {
       // As the review read it, and nothing changed while this waited its turn.
       if (!isAsSeen || reviewed(camp, now) !== read) {
         throw changedSince();
@@ -371,7 +371,7 @@ export async function saveList(
       writer.saveWords(campWords, now.campWords);
       const weeksFollowed = followDays(
         writer,
-        [...built, ...schedulesIn(camp, now)],
+        [...weeks, ...schedulesIn(camp, now)],
         words
       );
       const record = recorded(camp, writer, untouched, {

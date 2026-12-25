@@ -39,6 +39,14 @@ module.exports = defineConfig([
     extends: [lwcConfig]
   },
 
+  // No rule is turned off inside a component's file: Code Analyzer refuses it in CI
+  // (no-inline-disable), so lint does here. One older test does, and it lets that one pass.
+  {
+    files: ["**/lwc/**/*.js"],
+    ignores: ["**/editableTable/__tests__/editableTable.test.js"],
+    linterOptions: { noInlineConfig: true }
+  },
+
   // The living dot field draws its frames with requestAnimationFrame, the browser's own clock
   // for animation (ADR 0015 choice 13). One file, one rule; the same in code-analyzer.yml.
   {

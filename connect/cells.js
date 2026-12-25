@@ -835,6 +835,8 @@ function draftOf(m, body, input) {
   const rows = [];
   const specialDays = [];
   const unread = [];
+  // What the screen lists as "Not placed: the cell was taken", the whole week's.
+  const { notPlaced = [] } = body.draft || body.inputs || {};
   const sameNamed = new Set();
   days.forEach((day) => {
     const d = ctx.week.indexOf(day);
@@ -902,6 +904,7 @@ function draftOf(m, body, input) {
   return {
     ...(specialDays.length ? { special_days: specialDays } : {}),
     ...(unread.length ? { days_not_read: unread } : {}),
+    ...(notPlaced.length ? { not_placed: notPlaced } : {}),
     ...(sameNamed.size ? { groups_with_the_same_name: [...sameNamed] } : {}),
     columns: DRAFT_COLUMNS,
     rows

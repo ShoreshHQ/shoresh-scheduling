@@ -165,6 +165,28 @@ interface CoreWeek {
   }[];
 }
 
+const laidByCore = async (
+  setup: SeasonSetup,
+  { program, week }: WhichWeek,
+  askCore: AskCore
+): Promise<CoreWeek> =>
+  (await askedOf(askCore, {
+    call: "startWeek",
+    program,
+    week,
+    setup: setupForCore(setup)
+  })) as CoreWeek;
+
+/** The fixed and recurring activities where a blank week puts them; nothing for one that can't be started. */
+export const laidDown = async (
+  setup: SeasonSetup,
+  which: WhichWeek,
+  askCore: AskCore
+): Promise<CoreWeek["days"]> =>
+  whyNot(setup, which) === null
+    ? (await laidByCore(setup, which, askCore)).days
+    : [];
+
 export async function startedWeek(
   setup: SeasonSetup,
   which: WhichWeek,
@@ -176,12 +198,7 @@ export async function startedWeek(
     throw refusalFromServer(why);
   }
   const { program, week } = which;
-  const { days, notPlaced } = (await askedOf(askCore, {
-    call: "startWeek",
-    program,
-    week,
-    setup: setupForCore(setup)
-  })) as CoreWeek;
+  const { days, notPlaced } = await laidByCore(setup, which, askCore);
   const had = before.find(
     (one) =>
       one.season === which.season &&

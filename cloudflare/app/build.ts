@@ -36,16 +36,30 @@ import {
   headersFor,
   VARIANT
 } from "../build/trial.ts";
-import { appCamps } from "./camps.ts";
+import { appCamps, testCamps, type AppCamp } from "./camps.ts";
 import { asText, partsOf } from "./licences.ts";
 
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
-const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
-const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
+/** The one place where a screen's own file gives way to this page's, which asks the Rust core. */
+const GIVE_WAY = [
+  // The week's builder, in place of c/engine.
+  { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
+  // Its elective seats, in place of c/electiveEngine.
+  { screen: "electiveSeats", file: "place", here: "core/place.ts" },
+  // Roots, which shows its table before the core has counted its seats.
+  { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
+].map(({ screen, file, here }) => ({
+  asks: path.join(LWC, screen, `${screen}.js`),
+  as: `./${file}`,
+  todays: path.join(LWC, screen, `${file}.js`),
+  here: path.join(HERE, here)
+}));
 export const BUILT = path.join(HERE, "built");
+/** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
+export const BUILT_FOR_WALKS = path.join(HERE, "built-for-walks");
 /** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
 const APP = path.join(BUILT, DEFAULT_BASE);
 
@@ -245,9 +259,11 @@ const typescript: Plugin = {
     if (instead !== undefined) {
       return path.join(HERE, "words", instead);
     }
-    // The one place the week's builder is chosen: the Rust core, in place of c/engine.
-    if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
-      return path.join(HERE, "core/pieces.ts");
+    const given = GIVE_WAY.find(
+      ({ asks, as }) => as === id && asks === from?.split("?")[0]
+    );
+    if (given !== undefined) {
+      return given.here;
     }
     return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
       ? path.resolve(path.dirname(from), id)
@@ -325,8 +341,10 @@ export async function script(
   more: string[] = []
 ): Promise<Script> {
   const { code: ours, from } = await bundled(input, more);
-  if (from.some((id) => id.startsWith(TODAYS_BUILDER))) {
-    throw new Error("Generated Schedule still builds with today's engine.");
+  for (const { todays } of GIVE_WAY) {
+    if (from.some((id) => id.startsWith(todays))) {
+      throw new Error(`This page still has today's ${todays}.`);
+    }
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");
@@ -342,6 +360,32 @@ export async function script(
 }
 
 const text = (file: string): string => readFileSync(file, "utf8");
+
+/** Puts these camps in a built app: a page and a file each, the choice of them, and the pages' headers. */
+function putCamps(built: string, camps: readonly AppCamp[]): void {
+  const page = text(path.join(HERE, "page/index.html"));
+  const put = (name: string, content: string): void => {
+    const file = path.join(built, DEFAULT_BASE, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  };
+  for (const { key, name, file } of camps) {
+    put(
+      `${key}/index.html`,
+      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
+    );
+    put(`camps/${key}.json`, JSON.stringify(file));
+  }
+  // The choice of camp is the trial's own page, with its own files.
+  put("index.html", choicePage(camps));
+  writeFileSync(
+    path.join(built, "_headers"),
+    headersFor(
+      DEFAULT_BASE,
+      camps.map(({ key }) => key)
+    )
+  );
+}
 
 export async function buildApp(): Promise<void> {
   rmSync(BUILT, { recursive: true, force: true });
@@ -376,17 +420,6 @@ export async function buildApp(): Promise<void> {
   });
   put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
-  const page = text(path.join(HERE, "page/index.html"));
-  const camps = appCamps();
-  for (const { key, name, file } of camps) {
-    put(
-      `${key}/index.html`,
-      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
-    );
-    put(`camps/${key}.json`, JSON.stringify(file));
-  }
-  // The choice of camp is the trial's own page, with its own files.
-  put("index.html", choicePage(camps));
   put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
   put(
     "page.css",
@@ -412,13 +445,11 @@ export async function buildApp(): Promise<void> {
       recursive: true
     });
   }
-  writeFileSync(
-    path.join(BUILT, "_headers"),
-    headersFor(
-      DEFAULT_BASE,
-      camps.map(({ key }) => key)
-    )
-  );
+  // Everything but the camps is the same file in both.
+  rmSync(BUILT_FOR_WALKS, { recursive: true, force: true });
+  cpSync(BUILT, BUILT_FOR_WALKS, { recursive: true });
+  putCamps(BUILT, appCamps());
+  putCamps(BUILT_FOR_WALKS, testCamps());
   console.log(
     `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
   );

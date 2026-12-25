@@ -16,6 +16,8 @@ module.exports = {
     "<rootDir>/jest/sa11y-setup.js",
     // Room for every component's selectors in jsdom's selector cache (see the file).
     "<rootDir>/jest/selector-cache.js",
+    // A list with one key twice fails its test (see the file).
+    "<rootDir>/jest/repeated-keys.js",
     // An empty session storage for each test (see the file).
     "<rootDir>/jest/session-storage.js",
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the

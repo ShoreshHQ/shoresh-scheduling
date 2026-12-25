@@ -1,11 +1,13 @@
 /**
  * Electives in a real Chrome, in the medium made-up camp: a linked choice made, changed and deleted, and
- * the seats screen with the campers who chose.
+ * the seats screen with the campers who chose: seated, locked, moved, finalized, downloaded, changed again,
+ * cleared, and when the core never answers.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
 
@@ -142,5 +144,243 @@ describe("electives, walked", () => {
       await picture(page, "6-delete");
       await sure.click();
       await keeps(page, []);
+    }));
+
+  it("assigns the seats, locks and moves a camper, and has them after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electiveSeats");
+      const says = page.locator(id("status"));
+      await page.locator(id("primary")).click();
+      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      await picture(page, "7-assigned");
+      const cell = (offering: string): Locator =>
+        page.locator(`tr[data-offering="${offering}"] button[data-cell]`);
+      const people = page.locator(`${id("people")} .person`);
+      // Nature Walk's ten seats are all taken in Lower Camp, and two campers are left without.
+      await cell("of3").first().click();
+      await people.first().waitFor();
+      assert.equal(await people.count(), 10);
+      await page
+        .locator(`${id("counter")} button`)
+        .first()
+        .click();
+      const problems = page.locator(id("problems"));
+      await problems.waitFor();
+      assert.ok((await problems.locator(".problem-row").count()) >= 2);
+      await picture(page, "8-who-is-left");
+      await page.keyboard.press("Escape");
+
+      // The last division's Archery: one locked where they are, another moved to Nature Walk.
+      await cell("of1").last().click();
+      const first = people.first();
+      const lock = first.locator(".lock-button");
+      await lock.waitFor();
+      await lock.click();
+      await page
+        .locator(`${id("people")} .lock-button[aria-pressed="true"]`)
+        .waitFor();
+      const before = await people.count();
+      const mover = people.nth(before - 1);
+      const name = await mover.locator(".person-name").innerText();
+      await mover.locator("c-rail-pop.move button").first().click();
+      await mover.getByRole("menuitem", { name: "Nature Walk" }).click();
+      await says.getByText(`Moved ${name} to Nature Walk, locked.`).waitFor();
+      assert.equal(await people.count(), before - 1);
+      await cell("of3").last().click();
+      const moved = page.locator(`${id("people")} .person`, { hasText: name });
+      await moved.waitFor();
+      assert.equal(
+        await moved.locator(".lock-button").getAttribute("aria-pressed"),
+        "true"
+      );
+      await picture(page, "9-moved-and-locked");
+
+      await page.reload();
+      await cell("of3").last().click();
+      await moved.waitFor();
+      await go(page, "roots");
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await page.waitForTimeout(900);
+      await picture(page, "10-roots-seats");
+    }));
+
+  it("finalizes, downloads every list, starts a new version, and clears the season", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electiveSeats");
+      const says = page.locator(id("status"));
+      const primary = page.locator(id("primary"));
+      const state = page.locator(`${id("state")} button`).first();
+      await primary.click();
+      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      await primary.click();
+      await says.getByText(/^Finalized: Final/).waitFor();
+      await picture(page, "12-final");
+
+      const menu = page.locator(`${id("download")} button`).first();
+      const book = async (which: string) => {
+        await menu.click();
+        const file = await downloaded(page, () =>
+          page.locator(id(`download-${which}`)).click()
+        );
+        assert.match(file.name, /^Chugim.*\.xlsx$/);
+        return file;
+      };
+      const rosters = await book("rosters");
+      assert.ok(rosters.sheets.length >= 3);
+      for (const one of ["Archery", "Nature Walk", "Ropes Course"]) {
+        assert.ok(rosters.words.includes(one), one);
+      }
+      const { words: schedules } = await book("schedules");
+      // Their group's whole week, with their elective in its place.
+      for (const one of ["Pickle Moonbeam", "Lunch", "Archery"]) {
+        assert.ok(schedules.includes(one), one);
+      }
+      for (const list of ["report", "campers"]) {
+        assert.ok((await book(list)).words.includes("Pickle Moonbeam"), list);
+      }
+
+      await state.click();
+      await page.locator(id("new-version")).click();
+      await says.getByText(/^A new draft of these seats/).waitFor();
+      await state.click();
+      await page.locator(id("clear-open")).click();
+      const why = page.locator(id("clear-why"));
+      await why.waitFor();
+      assert.match(await why.innerText(), /still being worked on/);
+      await picture(page, "13-clear-waits");
+      await page.locator(id("clear-cancel")).click();
+      await primary.click();
+      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      await primary.click();
+      await says.getByText(/^Finalized: Final/).waitFor();
+
+      await menu.click();
+      await page.locator(id("clear-open")).click();
+      await page.locator(id("clear-table")).waitFor();
+      await picture(page, "14-clear");
+      await page.locator(id("clear-go")).click();
+      await says.getByText(/^Cleared these seats/).waitFor();
+      await picture(page, "15-cleared");
+      await page.reload();
+      await page.locator(id("no-run")).waitFor();
+    }));
+
+  /** A core that hears nothing while `deaf`, whatever it is asked, and a minute that is then three seconds. */
+  const mayBeDeaf = (page: Page): Promise<unknown> =>
+    page.addInitScript(() => {
+      const isDeaf = (): boolean =>
+        (globalThis as { deaf?: boolean }).deaf === true;
+      globalThis.Worker = class extends Worker {
+        override postMessage(message: unknown): void {
+          if (!isDeaf()) {
+            super.postMessage(message);
+          }
+        }
+      };
+      const wait = globalThis.setTimeout.bind(globalThis);
+      Object.assign(globalThis, {
+        setTimeout: (then: () => void, ms?: number) =>
+          wait(then, ms === 60_000 && isDeaf() ? 3_000 : ms)
+      });
+    });
+  const deaf = (page: Page, isSo: boolean): Promise<void> =>
+    page.evaluate((now) => {
+      Object.assign(globalThis, { deaf: now });
+    }, isSo);
+  /** The cells of the week on Generated Schedule's card, none while it is only an outline. */
+  const drawn = (page: Page): Locator =>
+    page.locator(
+      'c-roots [data-card="generatedSchedule"] c-roots-glimpse rect:not([class*="s400"])'
+    );
+  /** Roots' card, as its picture says it. */
+  const cardSays = (page: Page, card: string): Locator =>
+    page.locator(`c-roots [data-card="${card}"] c-roots-glimpse text`);
+
+  it("gives up on a core that never answers, says so, and does it all at the next press", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await buildTheWeek(page);
+        await go(page, "electiveSeats");
+        const assign = page.locator(id("primary"));
+        const said = page.locator(id("error"));
+        const says = page.locator(id("status"));
+        await assign.waitFor();
+        await deaf(page, true);
+        await assign.click();
+        assert.equal(await assign.isDisabled(), true);
+        await said.waitFor();
+        assert.match(await said.innerText(), /^Seats weren't assigned\./);
+        assert.equal(await assign.isDisabled(), false);
+        await picture(page, "11-the-core-never-answered");
+        await deaf(page, false);
+        await assign.click();
+        await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+
+        // A lock by hand, which is also the core's to check.
+        const cell = page
+          .locator('tr[data-offering="of1"] button[data-cell]')
+          .last();
+        await cell.click();
+        const lock = page.locator(`${id("people")} .lock-button`).first();
+        await lock.waitFor();
+        await deaf(page, true);
+        await lock.click();
+        await said.waitFor();
+        assert.doesNotMatch(await said.innerText(), /can't tell whether/);
+        await picture(page, "16-a-lock-not-kept");
+        assert.equal(await lock.getAttribute("aria-pressed"), "false");
+        // Roots: the schedules at once, and only the seats unread.
+        await go(page, "roots");
+        await cardSays(page, "electiveSeats")
+          .getByText("Couldn't be read")
+          .waitFor();
+        // Heard as well as drawn.
+        assert.equal(
+          await page
+            .locator('c-roots [data-card="electiveSeats"]')
+            .getAttribute("aria-label"),
+          "Elective seats. Couldn't be read."
+        );
+        assert.ok((await drawn(page).count()) > 5, "the schedule isn't drawn");
+        await page.waitForTimeout(900);
+        await picture(page, "17-roots-seats-unread");
+        await deaf(page, false);
+        await go(page, "electiveSeats");
+        await cell.click();
+        await lock.click();
+        await page
+          .locator(`${id("people")} .lock-button[aria-pressed="true"]`)
+          .waitFor();
+        await go(page, "roots");
+        await cardSays(page, "electiveSeats").getByText("Archery").waitFor();
+      },
+      {
+        // Its support code, said for whoever helps the camp.
+        allowed: [/: not shown to the director /, /: not kept in this camp/],
+        start: mayBeDeaf
+      }
+    ));
+
+  it("draws Roots' schedules while the core is still coming, and its seats once it is there", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      const held = Promise.withResolvers<undefined>();
+      await page.route("**/engine.wasm", async (route) => {
+        await held.promise;
+        await route.continue();
+      });
+      await page.reload();
+      await go(page, "roots");
+      await drawn(page).nth(5).waitFor();
+      assert.equal(await cardSays(page, "electiveSeats").count(), 0);
+      held.resolve(undefined);
+      await cardSays(page, "electiveSeats").getByText("Archery").waitFor();
     }));
 });

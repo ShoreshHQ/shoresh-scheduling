@@ -457,7 +457,7 @@ export async function undoImport(
     const { answer } = await changing(
       camp,
       { of: season, gone: NOT_THERE },
-      ({ now, built, words, edit }) => {
+      ({ now, weeks, words, edit }) => {
         const done = lastOf(camp, importId);
         const draft = new Draft(now);
         const undone = new Undone();
@@ -485,7 +485,7 @@ export async function undoImport(
         });
         takeOutVersions(versions, done.versions, undone);
         const usedNow = (): ReturnType<typeof usedBy> => {
-          const used = usedBy(camp, built, versions.all(), draft);
+          const used = usedBy(camp, weeks, versions.all(), draft);
           return isCopied(camp, season) ? used.set(season, null) : used;
         };
         const taking = new TakingAway(draft, done.made, undone);

@@ -39,6 +39,22 @@ function whoGoes(now: FullSetup, term: Term, id: string): Set<string> {
   return new Set(term === "Group" ? [id] : [...divisions, ...groups]);
 }
 
+/** Whether an elective set is for it, or for what goes with it. */
+export function isWhoASetIsFor(
+  now: FullSetup,
+  term: Term,
+  id: string
+): boolean {
+  if (term !== "Group" && term !== "Division" && term !== "Program") {
+    return false;
+  }
+  const goes = whoGoes(now, term, id);
+  return now.whoRows.some(
+    ({ electiveSet, division, group }) =>
+      electiveSet !== null && goes.has(division ?? group ?? "")
+  );
+}
+
 function inWhoCanDoIt(
   now: FullSetup,
   words: Words,

@@ -9,7 +9,7 @@ use crate::failure::Failure;
 
 use super::fields::{list, opt_str, or_null, ticked};
 
-/// A finalized run on an earlier published schedule.
+/// A run still worked on, on an earlier published schedule.
 struct Run<'a> {
     name: Option<&'a str>,
     week: Option<&'a str>,
@@ -49,9 +49,9 @@ fn read(request: &Value) -> Result<Ask<'_>, Failure> {
     }
     let mut runs = Vec::new();
     for r in list(request, "runs")? {
-        // Only a finalized run on an earlier schedule is read further, as before: a bad value
+        // Only a run still worked on, on an earlier schedule is read further, as before: a bad value
         // past the first that is not ticked refuses nothing.
-        if !(ticked(r.get("finalized"), "runs")? && ticked(r.get("earlier"), "runs")?) {
+        if !(ticked(r.get("stillWorkedOn"), "runs")? && ticked(r.get("earlier"), "runs")?) {
             continue;
         }
         runs.push(Run {
@@ -63,7 +63,7 @@ fn read(request: &Value) -> Result<Ask<'_>, Failure> {
     Ok(Ask { has, named, runs })
 }
 
-/// The finalized runs on an earlier published schedule, by week and program in the order of
+/// The runs still worked on, on an earlier published schedule, by week and program in the order of
 /// their first run, each with its program's name (none in a season of one program), whether the
 /// week is built first (no draft) and unpublished first (one is published). Answers
 /// `{ earlier: [{ week, program, runs, build, unpublish }] }`.

@@ -8,6 +8,7 @@ import { day as dayShape } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { readAs } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
+import { refusalFromServer } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import type { Keys } from "./import-entry.ts";
 import { rowIn, unreadable } from "./import-plan.ts";
@@ -76,6 +77,26 @@ export function cellsIn(
   };
 }
 
+const isTwice = (all: readonly { readonly id: string }[]): boolean =>
+  new Set(all.map(({ id }) => id)).size < all.length;
+
+/**
+ * The day, or refused with a time block or a group in it twice. The screen's import joins the file's
+ * that the camp keeps as one, and lists what lost its place once it is saved, so no day of its has one
+ * twice (INGEST-4.20, ScheduleGridJoins.check).
+ */
+export function unrepeated<Its extends Pick<Day, "blocks" | "groups">>(
+  its: Its
+): Its {
+  if (isTwice(its.blocks) || isTwice(its.groups)) {
+    throw refusalFromServer(
+      "This schedule can't be saved as it is here. Reload the page."
+    );
+  }
+  return its;
+}
+
+/** One day as the screen read it, each key in it now the id of its row. */
 function dayIn(sent: Row, keys: Keys): Day {
   const read = readAs(dayShape, {
     date: sent["date"],
@@ -85,7 +106,7 @@ function dayIn(sent: Row, keys: Keys): Day {
   if ("failure" in read) {
     throw unreadable();
   }
-  return read.answer;
+  return unrepeated(read.answer);
 }
 
 /** The same program, week, name and cells: the same week read again. */

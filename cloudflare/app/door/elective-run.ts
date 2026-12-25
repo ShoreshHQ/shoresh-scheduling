@@ -1,5 +1,8 @@
 /** Elective seats as their screen reads them: the season's runs, and one run whole (Apex ElectiveSeats, ElectiveRunState). */
+import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import { cellsOf } from "../../../screens/records/slots.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
 import type {
@@ -9,8 +12,11 @@ import type {
   Seat
 } from "./elective-rows.ts";
 import { refusalFromServer } from "./errors.ts";
-import type { Here, Row, Week } from "./here.ts";
+import { daysOf, type Built, type Here, type Row } from "./here.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
+import { carriedBy } from "./version-rows.ts";
+import { replacing, withSpecialDays, type Special } from "./week-specials.ts";
+import { setupWordsOf } from "./words.ts";
 
 export const FINAL = "Final";
 
@@ -61,6 +67,8 @@ type Group = SeasonSetup["groups"][number];
 export interface RunNow {
   readonly run: ElectiveRun;
   readonly setup: SeasonSetup;
+  /** Its schedule's. */
+  readonly program: string;
   /** The program's groups, in setup's order. */
   readonly groups: readonly Group[];
   /** The set's, by their activity's name. */
@@ -68,10 +76,71 @@ export interface RunNow {
   readonly linkedChoices: readonly LinkedChoice[];
   /** Where the set sits on the run's schedule now, and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
+  /** The special days on its schedule's days now, for Finalize to keep (ELECT-5.6). */
+  readonly specials: readonly Special[];
+  /** The days a special day replaces where this set is on that day or in the special day (ELECT-4.8). */
+  readonly replaced: readonly string[];
   readonly shown: ElectiveTimes;
+  /** The days `shown` is of. */
+  readonly days: readonly Day[];
   /** The campers' choices, by camper; none of one withdrawn. */
   readonly choices: readonly CamperChoices[];
   readonly seats: readonly Seat[];
+}
+
+/** Whether a cell of these days holds the set. */
+const isOn = (
+  days: readonly Pick<Day, "blocks" | "items" | "rows">[],
+  electiveSet: string
+): boolean =>
+  days.some(({ blocks, items, rows }) =>
+    rows
+      .flatMap((row) => cellsOf(row, blocks.length))
+      .some((cell) => {
+        const item = items[Number(cell) - 1];
+        return item?.kind === "E" && item.id === electiveSet;
+      })
+  );
+
+/** The special days on days its schedule has, as they are now. */
+function specialsOn(
+  { week }: ElectiveRun,
+  setup: SeasonSetup,
+  days: readonly Day[]
+): Special[] {
+  const its = setup.weeks.find(({ id }) => id === week);
+  return its === undefined
+    ? []
+    : replacing({ ...setup, week: its }).filter((special) =>
+        days.some(({ date }) => date === special.date)
+      );
+}
+
+/** The dates of those where the set is on that day, or in the special day. */
+const replacedFor = (
+  { electiveSet }: ElectiveRun,
+  specials: readonly Special[],
+  days: readonly Day[]
+): string[] =>
+  specials.flatMap(({ date, plan }) =>
+    date !== null &&
+    isOn(
+      [...days.filter((day) => day.date === date), ...(plan ? [plan] : [])],
+      electiveSet
+    )
+      ? [date]
+      : []
+  );
+
+/** Seats aren't read from a special day's own schedule here yet, and the day under it isn't happening. */
+export function refuseReplaced({ setup, replaced }: RunNow): void {
+  const [day] = replaced;
+  if (day !== undefined) {
+    const { pIn, sIn } = setupWordsOf(setup.campWords);
+    throw refusalFromServer(
+      `This copy can't show these ${pIn("Seats")} yet: ${sayDay(setup, day)} has a ${sIn("SpecialDay")}.`
+    );
+  }
 }
 
 export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
@@ -85,9 +154,9 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     );
   }
   const setup = await here.setup(run.season);
-  const week = await here.ofSchedule(run.schedule);
+  const itsSchedule = await daysOf(here, setup, run.schedule);
   const divisions = setup.divisions.filter(
-    ({ program }) => program === week.program.id
+    ({ program }) => program === itsSchedule.program
   );
   const groups = setup.groups.filter(({ division }) =>
     divisions.some(({ id }) => id === division)
@@ -95,32 +164,43 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const offerings = setup.offerings.filter(
     ({ electiveSet }) => electiveSet === run.electiveSet
   );
-  const timesOf = ({ schedule }: Week): Promise<ElectiveTimes> =>
+  const timesOf = ({ days }: Pick<Built, "days">): Promise<ElectiveTimes> =>
     electiveTimes(camp, setup, {
       electiveSet: run.electiveSet,
-      days: schedule.days,
+      days,
       groups,
       offerings
     });
-  const live = await timesOf(week);
-  const shown =
-    run.status === FINAL && run.finalSchedule !== null
-      ? await timesOf(await here.ofSchedule(run.finalSchedule))
-      : live;
+  const live = await timesOf(itsSchedule);
+  // As it was kept, names too: a final run never changes.
+  const final =
+    run.status === FINAL
+      ? schedules.find(({ id }) => id === run.finalSchedule)
+      : undefined;
+  const days =
+    final === undefined
+      ? itsSchedule.days
+      : withSpecialDays(final.days, carriedBy(camp, final.id));
+  const shown = final === undefined ? live : await timesOf({ days });
+  const specials = specialsOn(run, setup, itsSchedule.days);
   const away = new Set(
     camp
       .kept("campers")
       .filter(({ withdrawn }) => withdrawn)
       .map(({ id }) => id)
   );
-  return {
+  const now: RunNow = {
     run,
     setup,
+    program: itsSchedule.program,
     groups,
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
     live,
+    specials,
+    replaced: replacedFor(run, specials, itsSchedule.days),
     shown,
+    days,
     choices: byText(
       camp
         .kept("camperChoices")
@@ -132,11 +212,19 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
     )
   };
+  // A final run is shown as it was finalized.
+  if (run.status !== FINAL) {
+    refuseReplaced(now);
+  }
+  return now;
 }
 
 /** The same cells give the same text (ElectiveTimes.fingerprint). */
-export async function fingerprint({ cells }: ElectiveTimes): Promise<string> {
-  const bytes = new TextEncoder().encode(cells.join("\n"));
+export const fingerprint = ({ cells }: ElectiveTimes): Promise<string> =>
+  sha256(cells.join("\n"));
+
+export async function sha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -148,8 +236,10 @@ const written = (choices: CamperChoices["choices"]): string =>
   JSON.stringify(choices, (_key, value: unknown) => value ?? undefined);
 
 /** One run as the seats screen shows it (ElectiveSeats.RunView). */
-export async function runView(here: Here, runId: unknown): Promise<Row> {
-  const now = await runNow(here, runId);
+export const runView = async (here: Here, runId: unknown): Promise<Row> =>
+  viewOf(here, await runNow(here, runId));
+
+export async function viewOf(here: Here, now: RunNow): Promise<Row> {
   const { run, setup } = now;
   const isAssigned = run.timesFingerprint !== null;
   const nameOf = new Map(
@@ -167,7 +257,9 @@ export async function runView(here: Here, runId: unknown): Promise<Row> {
     sourceFile: run.sourceFile,
     assigned: isAssigned,
     scheduleChanged:
-      isAssigned && (await fingerprint(now.live)) !== run.timesFingerprint,
+      isAssigned &&
+      (now.replaced.length > 0 ||
+        (await fingerprint(now.live)) !== run.timesFingerprint),
     times: now.shown.times,
     offerings: now.offerings.map((one) => ({
       id: one.id,

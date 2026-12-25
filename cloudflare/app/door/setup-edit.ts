@@ -3,8 +3,7 @@ import {
   MOST_NOTES,
   rowKinds,
   type Kind,
-  type RowChange,
-  type SeasonSetup
+  type RowChange
 } from "../../../screens/records/setup.ts";
 import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
@@ -251,9 +250,9 @@ export class Edit implements SetupEdit {
 /** Setup as it is when a change's turn comes, and what to say of it. */
 export interface Now {
   readonly now: FullSetup;
-  /** Every week that is built or changed by hand. */
-  readonly built: readonly KeptWeek[];
   readonly words: Words;
+  /** Every week of the season that is built or changed by hand by then. */
+  readonly weeks: readonly KeptWeek[];
   readonly edit: Edit;
 }
 
@@ -271,14 +270,14 @@ export async function changing<T>(
 }> {
   let made: { readonly answer: T } | undefined;
   const weeksFollowed = await camp.changeSetup(
-    async (setup: SeasonSetup, built) => {
+    async (setup, weeks) => {
       const edit = new Edit();
       const now = fullSetup(setup, camp);
       made = {
         answer: await plan({
           now,
-          built,
           words: setupWordsOf(setup.campWords),
+          weeks,
           edit
         })
       };
