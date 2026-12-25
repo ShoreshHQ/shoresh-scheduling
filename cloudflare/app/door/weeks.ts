@@ -44,28 +44,43 @@ const REQUEST = [
   "engineNotes"
 ];
 
-/** Roots' own part (RootsTable): which weeks are built, and the start of the one shown. */
-async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
+/** Today, or so many days on, where this browser is. */
+function iso(ahead: number): string {
   const today = new Date();
-  const iso = (ahead: number): string => {
-    const at = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + ahead
-    );
-    return `${String(at.getFullYear())}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
-  };
-  const underWay = weeks.find(
+  const at = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() + ahead
+  );
+  return `${String(at.getFullYear())}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+}
+
+const underWayIn = (
+  weeks: SeasonSetup["weeks"]
+): SeasonSetup["weeks"][number] | undefined =>
+  weeks.find(
     ({ startDate, endDate }) => startDate <= iso(0) && iso(0) <= endDate
   );
+
+/** The week Roots shows: the one under way, else the first with a draft, else the first. */
+export const shownWeekOf = (
+  weeks: SeasonSetup["weeks"],
+  schedules: Awaited<ReturnType<Here["schedules"]>>
+): SeasonSetup["weeks"][number] | undefined =>
+  underWayIn(weeks) ??
+  weeks.find(({ id }) =>
+    schedules.some(({ status, week }) => status === "Draft" && week === id)
+  ) ??
+  weeks[0];
+
+/** Roots' own part (RootsTable): which weeks are built, and the start of the one shown. */
+async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
+  const underWay = underWayIn(weeks);
   const built = (await schedules()).filter(
     ({ status }) => status !== "Version"
   );
   const drafts = built.filter(({ status }) => status === "Draft");
-  const shown =
-    underWay ??
-    weeks.find(({ id }) => drafts.some((one) => one.week === id)) ??
-    weeks[0];
+  const shown = shownWeekOf(weeks, built);
   const firstDay = (origin: string): Row | null =>
     glimpse(
       drafts.find((one) => one.week === shown?.id && one.origin === origin)

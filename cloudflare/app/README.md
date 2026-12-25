@@ -71,7 +71,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCore`) looks at `camp.saves()` before and after, and starts again if
-  anything was kept meanwhile (`door/linked-choices.ts`).
+  anything was kept meanwhile (`door/linked-choices.ts`, `saveRun` in `door/seat-checks.ts`).
 - **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one that is
   started, so what changed in setup since can be said.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
@@ -91,8 +91,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
   into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
-  `elective-core.ts`. A made-up camp's seats wait for its week to be built: until its schedule is there, a run
-  isn't shown and keeps nothing from being deleted.
+  `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
+  `lwc/electiveSeats/place.js`), given up on after a minute as there is no Cancel. Every save of a run goes
+  through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
+  wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
+  deleted.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and

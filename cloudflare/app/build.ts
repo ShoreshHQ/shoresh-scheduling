@@ -45,6 +45,8 @@ const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
 const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
+const SEATS = path.join(LWC, "electiveSeats/electiveSeats.js");
+const TODAYS_SEATS = path.join(LWC, "electiveSeats/place.js");
 export const BUILT = path.join(HERE, "built");
 /** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
 const APP = path.join(BUILT, DEFAULT_BASE);
@@ -217,6 +219,10 @@ const typescript: Plugin = {
     if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
       return path.join(HERE, "core/pieces.ts");
     }
+    // And of its elective seats.
+    if (id === "./place" && from?.split("?")[0] === SEATS) {
+      return path.join(HERE, "core/place.ts");
+    }
     return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
       ? path.resolve(path.dirname(from), id)
       : null;
@@ -279,6 +285,9 @@ export async function script(
   const from = output[0].moduleIds;
   if (from.some((id) => id.startsWith(TODAYS_BUILDER))) {
     throw new Error("Generated Schedule still builds with today's engine.");
+  }
+  if (from.some((id) => id.startsWith(TODAYS_SEATS))) {
+    throw new Error("Elective seats are still placed by today's engine.");
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");

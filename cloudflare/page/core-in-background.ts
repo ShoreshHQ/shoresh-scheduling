@@ -34,7 +34,7 @@ interface Started {
  * The longest its file, and then its worker, may take to come: time for a slow phone line, but
  * never for ever.
  */
-const WAIT_MS = 60_000;
+export const WAIT_MS = 60_000;
 
 const noAnswer: Failure = { kind: "noAnswer" };
 

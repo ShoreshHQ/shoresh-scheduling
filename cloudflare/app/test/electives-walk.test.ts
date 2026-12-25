@@ -1,10 +1,10 @@
 /**
  * Electives in a real Chrome, in the medium made-up camp: a linked choice made, changed and deleted, and
- * the seats screen with the campers who chose.
+ * the seats screen with the campers who chose: seated, locked, moved, and when the core never answers.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -143,4 +143,112 @@ describe("electives, walked", () => {
       await sure.click();
       await keeps(page, []);
     }));
+
+  it("assigns the seats, locks and moves a camper, and has them after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electiveSeats");
+      const says = page.locator(id("status"));
+      await page.locator(id("primary")).click();
+      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      await picture(page, "7-assigned");
+      const cell = (offering: string): Locator =>
+        page.locator(`tr[data-offering="${offering}"] button[data-cell]`);
+      const people = page.locator(`${id("people")} .person`);
+      // Nature Walk's ten seats are all taken in Lower Camp, and two campers are left without.
+      await cell("of3").first().click();
+      await people.first().waitFor();
+      assert.equal(await people.count(), 10);
+      await page
+        .locator(`${id("counter")} button`)
+        .first()
+        .click();
+      const problems = page.locator(id("problems"));
+      await problems.waitFor();
+      assert.ok((await problems.locator(".problem-row").count()) >= 2);
+      await picture(page, "8-who-is-left");
+      await page.keyboard.press("Escape");
+
+      // The last division's Archery: one locked where they are, another moved to Nature Walk.
+      await cell("of1").last().click();
+      const first = people.first();
+      const lock = first.locator(".lock-button");
+      await lock.waitFor();
+      await lock.click();
+      await page
+        .locator(`${id("people")} .lock-button[aria-pressed="true"]`)
+        .waitFor();
+      const before = await people.count();
+      const mover = people.nth(before - 1);
+      const name = await mover.locator(".person-name").innerText();
+      await mover.locator("c-rail-pop.move button").first().click();
+      await mover.getByRole("menuitem", { name: "Nature Walk" }).click();
+      await says.getByText(`Moved ${name} to Nature Walk, locked.`).waitFor();
+      assert.equal(await people.count(), before - 1);
+      await cell("of3").last().click();
+      const moved = page.locator(`${id("people")} .person`, { hasText: name });
+      await moved.waitFor();
+      assert.equal(
+        await moved.locator(".lock-button").getAttribute("aria-pressed"),
+        "true"
+      );
+      await picture(page, "9-moved-and-locked");
+
+      await page.reload();
+      await cell("of3").last().click();
+      await moved.waitFor();
+      await go(page, "roots");
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await page.waitForTimeout(900);
+      await picture(page, "10-roots-seats");
+    }));
+
+  it("gives up on a core that never answers, and seats everyone at the next press", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await buildTheWeek(page);
+        await go(page, "electiveSeats");
+        const assign = page.locator(id("primary"));
+        await assign.waitFor();
+        await page.evaluate(() => {
+          Object.assign(globalThis, { deaf: true });
+        });
+        await assign.click();
+        assert.equal(await assign.isDisabled(), true);
+        const said = page.locator(id("error"));
+        await said.waitFor({ timeout: 75_000 });
+        assert.match(await said.innerText(), /^Seats weren't assigned\./);
+        assert.equal(await assign.isDisabled(), false);
+        await picture(page, "11-the-core-never-answered");
+        await page.evaluate(() => {
+          Object.assign(globalThis, { deaf: false });
+        });
+        await assign.click();
+        await page
+          .locator(id("status"))
+          .getByText(/^\d+ of 37 placed\.$/)
+          .waitFor();
+      },
+      {
+        // Its support code, said for whoever helps the camp.
+        allowed: [/: not shown to the director /, /: not kept in this camp/],
+        // A worker that is asked for seats and hears nothing, while `deaf`.
+        start: (page) =>
+          page.addInitScript(() => {
+            const isDeaf = (): boolean =>
+              (globalThis as { deaf?: boolean }).deaf === true;
+            globalThis.Worker = class extends Worker {
+              override postMessage(message: unknown): void {
+                const isSeats = JSON.stringify(message).includes("assignSeats");
+                if (!isSeats || !isDeaf()) {
+                  super.postMessage(message);
+                }
+              }
+            };
+          })
+      }
+    ));
 });

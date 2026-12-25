@@ -9,7 +9,7 @@ import type {
   Seat
 } from "./elective-rows.ts";
 import { refusalFromServer } from "./errors.ts";
-import type { Here, Row, Week } from "./here.ts";
+import { daysOf, type Built, type Here, type Row } from "./here.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
 
 export const FINAL = "Final";
@@ -85,9 +85,9 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     );
   }
   const setup = await here.setup(run.season);
-  const week = await here.ofSchedule(run.schedule);
+  const itsSchedule = await daysOf(here, setup, run.schedule);
   const divisions = setup.divisions.filter(
-    ({ program }) => program === week.program.id
+    ({ program }) => program === itsSchedule.program
   );
   const groups = setup.groups.filter(({ division }) =>
     divisions.some(({ id }) => id === division)
@@ -95,17 +95,17 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const offerings = setup.offerings.filter(
     ({ electiveSet }) => electiveSet === run.electiveSet
   );
-  const timesOf = ({ schedule }: Week): Promise<ElectiveTimes> =>
+  const timesOf = ({ days }: Pick<Built, "days">): Promise<ElectiveTimes> =>
     electiveTimes(camp, setup, {
       electiveSet: run.electiveSet,
-      days: schedule.days,
+      days,
       groups,
       offerings
     });
-  const live = await timesOf(week);
+  const live = await timesOf(itsSchedule);
   const shown =
     run.status === FINAL && run.finalSchedule !== null
-      ? await timesOf(await here.ofSchedule(run.finalSchedule))
+      ? await timesOf(await daysOf(here, setup, run.finalSchedule))
       : live;
   const away = new Set(
     camp

@@ -1,0 +1,794 @@
+/**
+ * Seats assigned, moved, locked and unlocked on the app's page (app/door/seat-*.ts), asked as today's
+ * screen asks, over the medium made-up camp. What is expected is what the Apex tests expect
+ * (ElectiveSeatsTest, RootsSeats'), and the seats sent are the Rust core's.
+ */
+import assert from "node:assert/strict";
+import { before, beforeEach, describe, it } from "node:test";
+import { campWithTimes, type Camp } from "../app/camps.ts";
+import type { CampInTab } from "../app/door/camp.ts";
+import {
+  answerWith,
+  ask,
+  campInThisTab,
+  doorOver,
+  fileOf,
+  hereIn,
+  tab
+} from "./app-doors.ts";
+import { answerTo, generated, replyTo } from "./engine.ts";
+import {
+  todaysSeats,
+  type AssignRequest,
+  type SeatIn,
+  type TodaysSeats
+} from "./todays-seats.ts";
+
+const CAMP = campWithTimes("medium");
+const SEASON = CAMP.season.id;
+const SET = "a0K5g00000Chug1";
+const RUN = `run-${SET}`;
+const WEDNESDAY = "2026-07-08";
+const THURSDAY = "2026-07-09";
+const ARCHERY = "of1";
+const DRAMA = "of2";
+const NATURE = "of3";
+const ROPES = "of4";
+
+type Row = Readonly<Record<string, unknown>>;
+interface SeatShown extends SeatIn {
+  readonly id: string;
+  readonly camperId: string;
+  readonly locked: boolean;
+  readonly byHand: boolean;
+}
+interface View extends Row {
+  readonly revision: number;
+  readonly seats: readonly SeatShown[];
+  readonly times: readonly (Row & { readonly key: string })[];
+}
+
+let today: TodaysSeats;
+let camp: CampInTab;
+let storage: Storage;
+const open = (
+  askCore?: (request: string) => Promise<string>,
+  file: Camp = CAMP
+): void => {
+  camp = campInThisTab(fileOf(file), storage, askCore);
+  answerWith(doorOver(camp));
+};
+const build = async (): Promise<void> => {
+  const week = await hereIn(camp).opened("p2", "w2");
+  const saved = await camp.records.save({
+    ...generated(week, 1),
+    season: SEASON
+  });
+  assert.ok("answer" in saved);
+};
+before(async () => {
+  today = await todaysSeats();
+});
+beforeEach(async () => {
+  storage = tab();
+  open();
+  await build();
+});
+
+const openRun = (): Promise<View> =>
+  ask("ElectiveSeatsController.openRun", { runId: RUN }) as Promise<View>;
+const send = (request: unknown): Promise<View> =>
+  ask("ElectiveSeatsController.assignSeats", {
+    request: typeof request === "string" ? request : JSON.stringify(request)
+  }) as Promise<View>;
+/** What the screen sends for a run: the seats the Rust core gives it. */
+const planned = (view: View): AssignRequest =>
+  today.requestOf(
+    view,
+    answerTo(
+      JSON.stringify({ call: "assignSeats", input: today.inputOf(view) })
+    ) as object
+  );
+const assign = async (): Promise<View> => send(planned(await openRun()));
+const change = async (more: object): Promise<View> => {
+  const { revision } = await openRun();
+  return ask("ElectiveSeatsController.changeSeat", {
+    request: JSON.stringify({
+      runId: RUN,
+      revision,
+      camperId: "camper01",
+      day: WEDNESDAY,
+      blockId: "b2",
+      ...more
+    })
+  }) as Promise<View>;
+};
+const seatOf = (view: View, camperId: string): SeatShown | undefined =>
+  view.seats.find((one) => one.camperId === camperId);
+/** The campers in one division's groups that week, in order. */
+const campersIn = (...groups: string[]): string[] =>
+  camp
+    .kept("camperChoices")
+    .filter(({ group }) => group !== null && groups.includes(group))
+    .map(({ camper }) => camper)
+    .sort();
+const oneIn = (...groups: string[]): string => {
+  const [first] = campersIn(...groups);
+  assert.ok(first);
+  return first;
+};
+const UPPER = ["g08", "g10"];
+const sentSeat = (camperId: string, more: Partial<SeatIn> = {}): SeatIn => ({
+  camperId,
+  day: WEDNESDAY,
+  blockId: "b2",
+  offeringId: NATURE,
+  linkedChoiceId: null,
+  ...more
+});
+const request = (seats: readonly SeatIn[], more: object = {}): object => ({
+  runId: RUN,
+  revision: 1,
+  seats,
+  dropped: [],
+  ...more
+});
+const says = (sentence: string) => (error: unknown) => {
+  const { body } = error as { body?: { message: string } };
+  assert.equal(body?.message, sentence);
+  return true;
+};
+/** Refused in these words, and nothing kept. */
+const refused = async (
+  asked: () => Promise<unknown>,
+  sentence: string
+): Promise<void> => {
+  const saves = camp.saves();
+  await assert.rejects(asked(), says(sentence));
+  assert.equal(camp.saves(), saves);
+};
+const run = () => {
+  const found = camp.kept("electiveRuns").find(({ id }) => id === RUN);
+  assert.ok(found);
+  return found;
+};
+const keepRun = (more: object): void => {
+  camp.keep([{ kind: "electiveRuns", id: RUN, row: { ...run(), ...more } }]);
+};
+const withWords = async (
+  ...campWords: Camp["campWords"][number][]
+): Promise<void> => {
+  storage = tab();
+  open(undefined, { ...CAMP, campWords: [...CAMP.campWords, ...campWords] });
+  await build();
+};
+const CHANGED =
+  "These seats have changed since you opened them. Reload the page to see them.";
+
+describe("Assign seats", () => {
+  it("seats everyone there is room for, as today's engine does, and keeps it", async () => {
+    const opened = await openRun();
+    const sent = planned(opened);
+    assert.deepEqual(sent, today.planSeats(opened));
+    const view = await send(sent);
+    assert.deepEqual(
+      [view.revision, view["assigned"], view["scheduleChanged"]],
+      [2, true, false]
+    );
+    const shown = view.seats.map(
+      ({ camperId, day, blockId, offeringId, linkedChoiceId }) => ({
+        camperId,
+        day,
+        blockId,
+        offeringId,
+        linkedChoiceId
+      })
+    );
+    const inOrder = (seats: readonly SeatIn[]): SeatIn[] =>
+      [...seats].sort((a, b) =>
+        String(a.camperId).localeCompare(String(b.camperId))
+      );
+    assert.deepEqual(inOrder(shown), inOrder(sent.seats));
+    assert.ok(view.seats.every((one) => !one.locked && !one.byHand));
+    // Lower Camp has twelve campers and Nature Walk's ten seats: two are left without.
+    const lower = campersIn("g00", "g01", "g02", "g03");
+    assert.equal(lower.length, 12);
+    assert.equal(lower.filter((one) => seatOf(view, one)).length, 10);
+    // Each in the group they are in that week.
+    const groups = new Map(
+      camp.kept("camperChoices").map(({ camper, group }) => [camper, group])
+    );
+    for (const { camper, group } of camp.kept("seats")) {
+      assert.equal(group, groups.get(camper));
+    }
+    open();
+    assert.deepEqual((await openRun()).seats, view.seats);
+  });
+
+  it("again writes only what differs, keeps every lock, and places an unlocked hand move again", async () => {
+    const first = await assign();
+    const [one, other] = campersIn(...UPPER);
+    assert.ok(one && other);
+    const elsewhere = (camper: string): string =>
+      seatOf(first, camper)?.offeringId === ARCHERY ? NATURE : ARCHERY;
+    await change({ camperId: one, offeringId: elsewhere(one) });
+    await change({ camperId: other, offeringId: elsewhere(other) });
+    const moved = await change({ camperId: other, locked: false });
+    assert.deepEqual(
+      [seatOf(moved, other)?.locked, seatOf(moved, other)?.byHand],
+      [false, false]
+    );
+    const again = await assign();
+    const locked = seatOf(again, one);
+    assert.deepEqual(
+      [locked?.offeringId, locked?.locked, locked?.byHand],
+      [elsewhere(one), true, true]
+    );
+    // The same seats as were there are the same rows.
+    const same = again.seats.filter(
+      ({ camperId, offeringId }) =>
+        seatOf(moved, camperId)?.offeringId === offeringId
+    );
+    assert.ok(same.length > 20);
+    for (const { id, camperId } of same) {
+      assert.equal(id, seatOf(moved, camperId)?.id);
+    }
+    // One changed is changed in place; one no longer sent is taken out.
+    const seats = planned(again).seats.filter(
+      ({ camperId }) => camperId !== other
+    );
+    const without = await send(request(seats, { revision: again.revision }));
+    assert.equal(seatOf(without, other), undefined);
+    assert.equal(without.seats.length, again.seats.length - 1);
+  });
+
+  it("changes a seat in place, and it is no longer by hand", async () => {
+    const camper = oneIn(...UPPER);
+    await send(request([sentSeat(camper)]));
+    const [kept] = camp.kept("seats");
+    assert.ok(kept);
+    const { id } = kept;
+    camp.keep([{ kind: "seats", id, row: { ...kept, byHand: true } }]);
+    const view = await send(
+      request([sentSeat(camper, { offeringId: ROPES })], {
+        revision: 2
+      })
+    );
+    assert.deepEqual(view.seats, [
+      {
+        ...seatOf(view, camper),
+        id,
+        offeringId: ROPES,
+        byHand: false
+      }
+    ]);
+  });
+
+  it("keeps what did not run, when it names a time and an activity of the run", async () => {
+    const { times } = await openRun();
+    const time = times[0]?.key;
+    const activity = CAMP.offerings.find(({ id }) => id === ARCHERY)?.activity;
+    const ran = { t: time, a: activity, h: 2, m: 4 };
+    const view = await send(
+      request([], {
+        dropped: [
+          ran,
+          { ...ran, t: "another" },
+          { ...ran, a: "another" },
+          { ...ran, h: -1 },
+          { ...ran, m: -1 },
+          { ...ran, h: null },
+          { ...ran, m: null },
+          { ...ran, t: null }
+        ]
+      })
+    );
+    assert.equal(view["dropped"], JSON.stringify([ran]));
+    const next = await send(request([], { revision: 2, dropped: null }));
+    assert.equal(next["dropped"], null);
+    // Assigned, though nobody has a seat.
+    assert.equal(next["assigned"], true);
+  });
+
+  it("that can't be read is refused", async () => {
+    const NOT_SENT = "The seats could not be sent. Try again.";
+    for (const sent of [
+      "{not json",
+      "null",
+      "7",
+      request([], { runId: null }),
+      { runId: RUN, revision: 1, seats: null },
+      request([sentSeat("camper01", { day: "Wednesday" })]),
+      request([{ camperId: "camper01" } as SeatIn]),
+      request([], { more: 1 })
+    ]) {
+      await refused(() => send(sent), NOT_SENT);
+    }
+    await refused(
+      () => send(request([], { runId: "another" })),
+      "These seats are no longer there. Reload the page."
+    );
+  });
+
+  it("that the schedule, the offerings or the campers don't allow is refused, in today's words", async () => {
+    const lower = oneIn("g00");
+    const upper = oneIn(...UPPER);
+    const NOT_IN = "That camper is not in these seats. Reload the page.";
+    const NO_TIME =
+      "A seat is at a time when that camper has no Chugim on the schedule. Reload the page.";
+    const NOT_OFFERED =
+      "A seat is in something not offered then. Reload the page.";
+    for (const [seats, sentence] of [
+      [[sentSeat("nobody")], NOT_IN],
+      [[sentSeat(lower, { camperId: null })], NOT_IN],
+      [[sentSeat(lower, { blockId: "b0" })], NO_TIME],
+      [[sentSeat(lower, { day: THURSDAY })], NO_TIME],
+      [[sentSeat(lower, { day: null })], NO_TIME],
+      // Not confirmed; not open to Lower Camp; not one at all.
+      [[sentSeat(upper, { offeringId: DRAMA })], NOT_OFFERED],
+      [[sentSeat(lower, { offeringId: ARCHERY })], NOT_OFFERED],
+      [[sentSeat(lower, { offeringId: null })], NOT_OFFERED],
+      [
+        [sentSeat(lower), sentSeat(lower)],
+        "Two seats were sent for one camper at one time. Assign again."
+      ],
+      // The first that is wrong is the one said.
+      [[sentSeat(lower, { blockId: "b0" }), sentSeat("nobody")], NO_TIME]
+    ] as const) {
+      await refused(() => send(request(seats)), sentence);
+    }
+    await refused(() => send(request([], { revision: 7 })), CHANGED);
+    await refused(() => send(request([], { revision: null })), CHANGED);
+    assert.deepEqual(camp.kept("seats"), []);
+  });
+
+  it("is refused once final, in the camp's own words", async () => {
+    await withWords({ term: "Seats", singular: "Spot", plural: "Spots" });
+    keepRun({ status: "Final" });
+    await refused(
+      () => send(request([])),
+      `"Chugim · Week 1" is final, so its Spots can't change. Choose Change Spots first.`
+    );
+    keepRun({ status: "Committed" });
+    await refused(
+      () => send(request([sentSeat("camper01", { blockId: "b0" })])),
+      "A Spot is at a time when that camper has no Chugim on the schedule. Reload the page."
+    );
+  });
+
+  it("may not fill more than the seats locks leave free", async () => {
+    const upper = campersIn(...UPPER);
+    const OVER = `"Ropes Course" has more campers than seats on Day 3, Period 3. Assign again.`;
+    const inRopes = (campers: readonly string[]): SeatIn[] =>
+      campers.map((camper) => sentSeat(camper, { offeringId: ROPES }));
+    const [first = "", second] = upper;
+    assert.ok(upper.length > 7);
+    await refused(() => send(request(inRopes(upper.slice(0, 7)))), OVER);
+    // Two there by hand leave four of its six.
+    await change({ camperId: first, offeringId: ROPES });
+    await change({ camperId: second, offeringId: ROPES });
+    const more = { revision: 3 };
+    await refused(() => send(request(inRopes(upper.slice(2, 7)), more)), OVER);
+    // A lock sent as it is stays, and isn't counted twice.
+    const view = await send(request(inRopes(upper.slice(0, 6)), more));
+    assert.equal(view.seats.length, 6);
+    assert.equal(seatOf(view, first)?.locked, true);
+    await refused(
+      () => send(request([sentSeat(first)], { revision: 4 })),
+      "A locked seat was changed. Reload the page and assign again."
+    );
+  });
+
+  it("has no limit where the seats are blank, none, or ticked as no limit", async () => {
+    const upper = campersIn(...UPPER);
+    const all = request(
+      upper.map((camper) => sentSeat(camper, { offeringId: ROPES }))
+    );
+    const ropes = (await camp.setup(SEASON)).offerings.find(
+      ({ id }) => id === ROPES
+    );
+    let revision = 1;
+    for (const more of [
+      { seats: null },
+      { seats: 0 },
+      { seats: 1, noSeatLimit: true }
+    ]) {
+      await camp.changeSetup(() => ({
+        rows: [
+          {
+            do: "change",
+            kind: "offerings",
+            row: { ...ropes, ...more }
+          } as never
+        ]
+      }));
+      const view = await send({ ...all, revision });
+      assert.equal(view.seats.length, upper.length);
+      ({ revision } = view);
+    }
+  });
+
+  it("isn't saved in an archived season", async () => {
+    await ask("SeasonArchive.archive", { seasonId: SEASON });
+    const saves = camp.saves();
+    for (const asked of [assign, () => change({ offeringId: NATURE })]) {
+      await assert.rejects(asked(), (error) => {
+        const { body } = error as { body?: { message: string } };
+        assert.match(
+          body?.message ?? "",
+          /is archived, so it can't be changed/
+        );
+        return true;
+      });
+    }
+    assert.equal(camp.saves(), saves);
+  });
+
+  it("isn't saved when the core can't be asked, or over a seat changed while it was", async () => {
+    const view = await openRun();
+    const sent = planned(view);
+    open(() => Promise.reject(new Error("no core")));
+    const saves = camp.saves();
+    await assert.rejects(send(sent));
+    assert.equal(camp.saves(), saves);
+    let meanwhile: (() => void) | null = () => {
+      keepRun({ revision: 2 });
+    };
+    open((asked) => {
+      if (asked.includes("seatDifference")) {
+        meanwhile?.();
+        meanwhile = null;
+      }
+      return Promise.resolve(replyTo(asked));
+    });
+    await assert.rejects(send(sent), says(CHANGED));
+    assert.deepEqual(camp.kept("seats"), []);
+  });
+});
+
+describe("a linked choice's seats", () => {
+  const MISMATCH =
+    "A seat sent as part of a linked choice doesn't match it. Reload the page and assign again.";
+  /** Chugim twice, Wednesday and Thursday, for everyone, and Nature Walk both days as one. */
+  const twice = async (more: object = {}): Promise<string> => {
+    const { days } = (await hereIn(camp).ofSchedule("generated-p2-w2"))
+      .schedule;
+    const row = {
+      id: "by-hand",
+      program: "p2",
+      week: "w2",
+      status: "Draft",
+      origin: "Manual",
+      name: "By Hand",
+      revision: 1,
+      option: null,
+      notes: null,
+      days: days.map((day) => ({
+        ...day,
+        items: [{ kind: "E", id: SET, name: "Chugim" }],
+        rows: day.rows.map(() =>
+          [WEDNESDAY, THURSDAY].includes(day.date) ? ",,1,,," : ",,,,,"
+        )
+      }))
+    };
+    camp.keep([{ kind: "schedules", id: row.id, row }]);
+    keepRun({ schedule: row.id });
+    camp.keep([
+      {
+        kind: "linkedChoices",
+        id: "both",
+        row: {
+          id: "both",
+          name: "Nature Walk Twice",
+          electiveSet: SET,
+          offering: NATURE,
+          appliesTo: "All",
+          sortOrder: 1,
+          divisions: [],
+          periods: ["Wednesday", "Thursday"].map((weekday) => ({
+            weekday,
+            timeBlock: "b2"
+          })),
+          ...more
+        }
+      }
+    ]);
+    return "both";
+  };
+  const camper = "camper01";
+  const part = (day: string, more: Partial<SeatIn> = {}): SeatIn =>
+    sentSeat(camper, { day, linkedChoiceId: "both", ...more });
+
+  it("are kept whole, and moving one by hand takes that one out of it", async () => {
+    await twice();
+    const view = await send(request([part(WEDNESDAY), part(THURSDAY)]));
+    assert.deepEqual(
+      view.seats.map(({ day, linkedChoiceId }) => [day, linkedChoiceId]),
+      [
+        [WEDNESDAY, "both"],
+        [THURSDAY, "both"]
+      ]
+    );
+    const upper = oneIn(...UPPER);
+    const own = { camperId: upper };
+    await send(
+      request([part(WEDNESDAY, own), part(THURSDAY, own)], { revision: 2 })
+    );
+    const moved = await change({ camperId: upper, offeringId: ARCHERY });
+    assert.deepEqual(
+      moved.seats.map(({ day, linkedChoiceId }) => [day, linkedChoiceId]),
+      [
+        [WEDNESDAY, null],
+        [THURSDAY, "both"]
+      ]
+    );
+  });
+
+  it("are refused by halves, elsewhere than its own, or for a division it isn't for", async () => {
+    await twice();
+    const upper = oneIn(...UPPER);
+    const away = { camperId: upper, offeringId: ARCHERY };
+    for (const seats of [
+      [part(WEDNESDAY)],
+      [part(WEDNESDAY, away), part(THURSDAY, away)],
+      [part(WEDNESDAY, { linkedChoiceId: "gone" })]
+    ]) {
+      await refused(() => send(request(seats)), MISMATCH);
+    }
+    const whole = request([part(WEDNESDAY), part(THURSDAY)]);
+    await twice({ appliesTo: "AllExcept", divisions: ["div1"] });
+    await refused(() => send(whole), MISMATCH);
+    await twice({ appliesTo: "OnlyThese", divisions: ["div2"] });
+    await refused(() => send(whole), MISMATCH);
+    // A period it has that the run doesn't is left out, not refused.
+    await twice({
+      periods: [
+        { weekday: "Wednesday", timeBlock: "b2" },
+        { weekday: "Friday", timeBlock: "b2" }
+      ]
+    });
+    assert.equal((await send(request([part(WEDNESDAY)]))).seats.length, 1);
+  });
+
+  it("are placed by the core as the screen explains them", async () => {
+    await twice();
+    // Two ask for it: one can't have it whole, holding a lock on one of its days.
+    const asks = [camper, "camper02"];
+    for (const row of camp.kept("camperChoices")) {
+      if (asks.includes(row.camper)) {
+        const choices = [
+          {
+            n: "Twice",
+            a: "a8",
+            l: "both",
+            add: null,
+            r: 1,
+            k: "ranked",
+            d: null,
+            p: null
+          }
+        ];
+        camp.keep([
+          { kind: "camperChoices", id: row.id, row: { ...row, choices } }
+        ]);
+      }
+    }
+    await change({ camperId: "camper02", offeringId: NATURE });
+    const opened = await openRun();
+    assert.deepEqual(
+      today.splitOf(opened).map(({ camperId }) => camperId),
+      ["camper02"]
+    );
+    const sent = planned(opened);
+    assert.deepEqual(sent, today.planSeats(opened));
+    const view = await send(sent);
+    assert.deepEqual(
+      asks.map((one) =>
+        view.seats
+          .filter(({ camperId }) => camperId === one)
+          .map(({ linkedChoiceId }) => linkedChoiceId)
+      ),
+      [
+        ["both", "both"],
+        [null, null]
+      ]
+    );
+  });
+});
+
+describe("one seat by hand", () => {
+  it("is moved and locked, a new one or the one there, then unlocked", async () => {
+    const camper = oneIn(...UPPER);
+    const made = await change({ camperId: camper, offeringId: ARCHERY });
+    const seat = seatOf(made, camper);
+    assert.deepEqual(seat, {
+      id: seat?.id,
+      camperId: camper,
+      day: WEDNESDAY,
+      blockId: "b2",
+      offeringId: ARCHERY,
+      linkedChoiceId: null,
+      locked: true,
+      byHand: true,
+      activityName: null,
+      locationName: null,
+      groupName: null
+    });
+    assert.equal(made.revision, 2);
+    const moved = await change({ camperId: camper, offeringId: ROPES });
+    assert.deepEqual(moved.seats, [{ ...seat, offeringId: ROPES }]);
+    const unlocked = await change({ camperId: camper, locked: false });
+    assert.deepEqual(unlocked.seats, [
+      { ...seat, offeringId: ROPES, locked: false, byHand: false }
+    ]);
+    // Locked as it is, it wasn't moved by hand.
+    const locked = await change({ camperId: camper, locked: true });
+    assert.deepEqual(
+      [seatOf(locked, camper)?.locked, seatOf(locked, camper)?.byHand],
+      [true, false]
+    );
+    open();
+    assert.deepEqual((await openRun()).seats, locked.seats);
+  });
+
+  it("may go over an offering's seats", async () => {
+    const upper = campersIn(...UPPER).slice(0, 7);
+    let view: View | undefined;
+    for (const camperId of upper) {
+      view = await change({ camperId, offeringId: ROPES });
+    }
+    assert.equal(
+      view?.seats.filter(({ offeringId }) => offeringId === ROPES).length,
+      7
+    );
+  });
+
+  it("is refused in today's words", async () => {
+    const GONE = "That seat is no longer there. Reload the page.";
+    const NOT_SENT = "The change could not be sent. Try again.";
+    await change({ offeringId: NATURE });
+    for (const [more, sentence] of [
+      [
+        { offeringId: NATURE },
+        "Pickle Moonbeam is already in Nature Walk then; nothing changed."
+      ],
+      [{}, GONE],
+      [{ camperId: "camper02", locked: true }, GONE],
+      [{ runId: null }, NOT_SENT],
+      [{ camperId: null }, NOT_SENT],
+      [{ day: null }, NOT_SENT],
+      [{ blockId: null }, NOT_SENT],
+      [{ day: "Wednesday" }, "The seats could not be sent. Try again."],
+      [{ revision: 1, locked: false }, CHANGED],
+      [
+        { camperId: "nobody", locked: true },
+        "That camper is not in these seats. Reload the page."
+      ],
+      [
+        { offeringId: ARCHERY },
+        "A seat is in something not offered then. Reload the page."
+      ],
+      [
+        { offeringId: NATURE, blockId: "b0" },
+        "A seat is at a time when that camper has no Chugim on the schedule. Reload the page."
+      ]
+    ] as const) {
+      await refused(() => change(more), sentence);
+    }
+  });
+
+  it("of a camper in no group is at the first time there", async () => {
+    const row = camp
+      .kept("camperChoices")
+      .find((one) => one.camper === "camper01");
+    assert.ok(row);
+    camp.keep([
+      { kind: "camperChoices", id: row.id, row: { ...row, group: null } }
+    ]);
+    // Lower Camp's, which has Nature Walk and not Archery.
+    await refused(
+      () => change({ offeringId: ARCHERY }),
+      "A seat is in something not offered then. Reload the page."
+    );
+    const view = await change({ offeringId: NATURE });
+    assert.equal(view.seats.length, 1);
+  });
+});
+
+describe("Roots' elective seats", () => {
+  interface RootsSeats extends Row {
+    readonly seats: readonly Row[];
+    readonly shortSeats: readonly Row[];
+  }
+  const roots = (): Promise<RootsSeats> =>
+    ask("RootsController.getTable", {
+      seasonId: SEASON
+    }) as Promise<RootsSeats>;
+
+  it("are the shown week's, each with the most campers it has at one time", async () => {
+    storage = tab();
+    open();
+    const none = await roots();
+    assert.deepEqual([none.seats, none.shortSeats], [[], []]);
+    await build();
+    const empty = await roots();
+    assert.deepEqual(
+      [
+        empty["seatsSetId"],
+        empty["seatsWeekId"],
+        empty["seatsScheduleId"],
+        empty["seatsRunId"]
+      ],
+      [SET, "w2", "generated-p2-w2", RUN]
+    );
+    const row = (name: string, seats: number, more: object = {}): object => ({
+      name,
+      seats,
+      minimum: null,
+      taken: 0,
+      fewest: 0,
+      ...more
+    });
+    // Drama isn't confirmed.
+    assert.deepEqual(empty.seats, [
+      row("Archery", 12),
+      row("Nature Walk", 10),
+      row("Ropes Course", 6)
+    ]);
+    // Two of Lower Camp and one of Upper at one hour: never three, as each division is its own time.
+    const [one, two] = campersIn("g00", "g01");
+    for (const camperId of [one, two, oneIn(...UPPER)]) {
+      await change({ camperId, offeringId: NATURE });
+    }
+    assert.deepEqual(
+      (await roots()).seats[1],
+      row("Nature Walk", 10, { taken: 2, fewest: 1 })
+    );
+  });
+
+  it("say what is kept below its minimum, and only once someone is in it", async () => {
+    const ropes = (await camp.setup(SEASON)).offerings.find(
+      ({ id }) => id === ROPES
+    );
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "change",
+          kind: "offerings",
+          row: { ...ropes, minimumToRun: 2 }
+        } as never
+      ]
+    }));
+    const short = async (): Promise<unknown[]> =>
+      (await roots()).shortSeats.map(({ name }) => name);
+    assert.deepEqual(await short(), []);
+    const [one, two] = campersIn(...UPPER);
+    await change({ camperId: one, offeringId: ROPES });
+    assert.deepEqual(await short(), ["Ropes Course"]);
+    await change({ camperId: two, offeringId: ROPES });
+    assert.deepEqual(await short(), []);
+  });
+
+  it("are the run being worked on, not a final one, and never another week's", async () => {
+    const again = {
+      ...run(),
+      id: "again",
+      createdAt: "2030-01-01T00:00:00.000Z",
+      status: "Final"
+    };
+    const keepAgain = (more: object = {}): void => {
+      const row = { ...again, ...more };
+      camp.keep([{ kind: "electiveRuns", id: row.id, row }]);
+    };
+    keepAgain();
+    assert.equal((await roots())["seatsRunId"], RUN);
+    keepRun({ status: "Final" });
+    assert.equal((await roots())["seatsRunId"], "again");
+    keepAgain({ status: "Committed" });
+    keepRun({ status: "Committed" });
+    assert.equal((await roots())["seatsRunId"], "again");
+    keepAgain({ week: "w1" });
+    keepRun({ week: "w1" });
+    assert.deepEqual((await roots()).seats, []);
+  });
+});
