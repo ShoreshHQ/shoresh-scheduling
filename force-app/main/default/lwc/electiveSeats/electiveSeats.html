@@ -636,9 +636,8 @@
                                   <span class="of"> {cell.droppedText}</span>
                                 </template>
                                 <template lwc:elseif={cell.of}>
-                                  <span class="of scheduler-num">
-                                    {cell.of}</span
-                                  >
+                                  <!-- One line: the space before the number is part of what is read. -->
+                                  <span class="of scheduler-num"> {cell.of}</span>
                                 </template>
                               </span>
                               <span class="dots" aria-hidden="true">
