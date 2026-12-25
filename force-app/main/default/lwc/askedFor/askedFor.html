@@ -1,50 +1,52 @@
 <template>
   <!-- What a camper asked for, in order, ticked where they got it (ELECT-6.7). -->
-  <div
-    class="scheduler-pop panel"
-    role="dialog"
-    aria-label={name}
-    aria-describedby="asked"
-    tabindex="-1"
-    data-id="panel"
-    onkeydown={handleKey}
-  >
-    <div id="asked">
-      <template lwc:if={line}>
-        <p class="line" data-id="line">{line}</p>
-      </template>
-      <template for:each={asked.lists} for:item="list">
-        <div key={list.key} class="list" data-list={list.key}>
-          <template lwc:if={list.heading}>
-            <div class="scheduler-pop-head scheduler-num">{list.heading}</div>
-          </template>
-          <ul>
-            <template for:each={list.rows} for:item="row">
-              <li key={row.key} class="row" data-got={row.got}>
-                <template lwc:if={row.rank}>
-                  <span class="rank scheduler-num">{row.rank}</span>
-                </template>
-                <span class="name">{row.name}</span>
-                <template lwc:if={row.got}>
-                  <span class="slds-assistive-text">, {row.spoken}</span>
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d="m3.5 8.5 3 3 6-7"></path>
-                  </svg>
-                  <template lwc:if={row.when}>
-                    <span class="when scheduler-num" aria-hidden="true"
-                      >{row.when}</span
-                    >
-                  </template>
-                </template>
-              </li>
+  <div class="place">
+    <div
+      class="scheduler-pop panel"
+      role="dialog"
+      aria-label={name}
+      aria-describedby="asked"
+      tabindex="-1"
+      data-id="panel"
+      onkeydown={handleKey}
+    >
+      <div id="asked">
+        <template lwc:if={line}>
+          <p class="line" data-id="line">{line}</p>
+        </template>
+        <template for:each={asked.lists} for:item="list">
+          <div key={list.key} class="list" data-list={list.key}>
+            <template lwc:if={list.heading}>
+              <div class="scheduler-pop-head scheduler-num">{list.heading}</div>
             </template>
-          </ul>
-        </div>
-      </template>
+            <ul>
+              <template for:each={list.rows} for:item="row">
+                <li key={row.key} class="row" data-got={row.got}>
+                  <template lwc:if={row.rank}>
+                    <span class="rank scheduler-num">{row.rank}</span>
+                  </template>
+                  <span class="name">{row.name}</span>
+                  <template lwc:if={row.got}>
+                    <span class="slds-assistive-text">, {row.spoken}</span>
+                    <svg
+                      class="scheduler-glyph"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                    >
+                      <path d="m3.5 8.5 3 3 6-7"></path>
+                    </svg>
+                    <template lwc:if={row.when}>
+                      <span class="when scheduler-num" aria-hidden="true"
+                        >{row.when}</span
+                      >
+                    </template>
+                  </template>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </div>
     </div>
   </div>
 </template>

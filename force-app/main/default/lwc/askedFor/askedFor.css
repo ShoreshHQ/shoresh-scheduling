@@ -1,8 +1,20 @@
 @import "c/tokens";
 
-/* Under the name, from its left edge (the name's own box places it). */
-.panel {
+/* Over what is under the name, from its left edge (the name's own box places it), moving nothing.
+   The room below it is its own, so the last camper's never ends on the board's edge. */
+.place {
+  position: absolute;
+  top: 100%;
   left: 0;
+  z-index: 50;
+  padding-bottom: var(--scheduler-space-pad);
+}
+
+.panel {
+  position: relative;
+  top: 0;
+  margin-top: var(--scheduler-s2);
+  scroll-margin-bottom: var(--scheduler-space-pad);
   width: max-content;
   max-width: var(--scheduler-pop-max, min(calc(var(--scheduler-u) * 88), 80vw));
   max-height: 60vh;
