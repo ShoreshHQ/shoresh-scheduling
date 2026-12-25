@@ -401,9 +401,21 @@ export function problems(spec, input, result) {
       )
     );
   };
+  // What the week's closures take out (CLOSE-4.2, 4.4): an activity, or whatever runs at a place.
+  // A closure is read under either spelling of its fields, with the namespace or without.
+  const closedOf = (field) =>
+    new Set(
+      [...(input.weekExceptions || []), ...(spec.weekExceptions || [])]
+        .map((w) => w[field] || w[`HereComesThe__${field}`])
+        .filter(Boolean)
+    );
+  const closedActs = closedOf("Activity__c");
+  const closedPlaces = closedOf("Location__c");
   for (const { k, d, b, group, gap, row, peers } of maybeFull) {
     const could = [...acts.values()].filter((act) => {
       if (
+        closedActs.has(act.id) ||
+        (act.location && closedPlaces.has(act.location)) ||
         !eligible(act, group) ||
         act.max === 0 ||
         act.span > gap ||
