@@ -55,6 +55,8 @@ export interface Version {
 }
 
 export interface Weeks {
+  /** The same weeks of another program. */
+  readonly of: (program: string) => Weeks;
   readonly camp: CampInTab;
   /** The page opened again on what this tab kept. */
   readonly reload: () => void;
@@ -156,6 +158,61 @@ export async function changedMeanwhile<T>(
 /** The engine's notes of a week, as a build sends them. */
 export const NOTES = { v: 1, open: [], blank: [], floor: null, cut: 3 };
 
+export const TEENS = "teens";
+const row = (kind: string, its: object): object => ({
+  do: "add",
+  kind,
+  row: { sortOrder: 1, ...its }
+});
+/**
+ * A second program with a day of its own, whose three groups swim on Mondays from 8:30 to 9:15: over the
+ * end of Period 1 and the start of Period 2, filling the Lake Dock.
+ */
+export const TEEN_ROWS: readonly object[] = [
+  row("programs", { id: TEENS, name: "Teens", days: ["Monday", "Tuesday"] }),
+  row("divisions", {
+    id: "teen-division",
+    program: TEENS,
+    name: "Teen division",
+    noDivision: false
+  }),
+  ...["teen-1", "teen-2", "teen-3"].map((id, at) =>
+    row("groups", {
+      id,
+      name: `Teen ${String(at + 1)}`,
+      division: "teen-division",
+      availability: "AllDay",
+      sortOrder: at
+    })
+  ),
+  ...(
+    [
+      ["teen-b0", "Teen morning", "08:30", "09:15", "Morning"],
+      ["teen-b1", "Teen noon", "12:15", "13:15", "Afternoon"]
+    ] as const
+  ).map(([id, name, startTime, endTime, partOfDay], at) =>
+    row("timeBlocks", {
+      id,
+      program: TEENS,
+      name,
+      startTime,
+      endTime,
+      partOfDay,
+      sortOrder: at
+    })
+  ),
+  row("recurringActivities", {
+    id: "teen-swim",
+    program: TEENS,
+    name: "Teen Swim",
+    location: "loc3",
+    timeBlock: "teen-b0",
+    lastTimeBlock: "teen-b0",
+    length: 1,
+    days: ["Monday"]
+  })
+];
+
 /** Archives the weeks' season; what any change to it is then refused with. */
 export const archived = async ({ camp }: Weeks): Promise<string> => {
   const { season } = await camp.setup(ONE);
@@ -195,14 +252,35 @@ export const locksOf = (day: DayView, g: number): boolean[] =>
   day.blocks.map((_, b) => day.locks[g]?.split(",")[b] === "1");
 
 export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
-  let camp = campInThisTab(CAMP, storage);
-  answerWith(doorOver(camp));
+  const opened = { camp: campInThisTab(CAMP, storage) };
+  answerWith(doorOver(opened.camp));
+  const weeks = weeksOf(opened, storage, PROGRAM);
+  const [first] = (await opened.camp.setup(OPEN_SEASON)).weeks;
+  await weeks.setup({
+    do: "add",
+    kind: "weeks",
+    row: {
+      ...first,
+      id: TWO,
+      name: "Session 2",
+      startDate: DAYS[TWO][0],
+      endDate: DAYS[TWO][4]
+    }
+  });
+  return weeks;
+}
+
+function weeksOf(
+  opened: { camp: CampInTab },
+  storage: Storage,
+  program: string
+): Weeks {
   const about = (week: WeekId): object => ({
-    programId: PROGRAM,
+    programId: program,
     weekId: week
   });
   const draft = (screen: Screen, week: WeekId): string =>
-    `${screen.toLowerCase()}-${PROGRAM}-${week}`;
+    `${screen.toLowerCase()}-${program}-${week}`;
   const inputs = async (
     week: WeekId
   ): Promise<{ readonly revision: string; readonly days: DayView[] }> =>
@@ -223,7 +301,7 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
       ? ((await manual(week))?.days ?? null)
       : (await inputs(week)).days;
   const setup: Weeks["setup"] = async (...rows) => {
-    await camp.changeSetup(() => ({ rows: rows as RowChange[] }), {
+    await opened.camp.changeSetup(() => ({ rows: rows as RowChange[] }), {
       of: OPEN_SEASON
     });
   };
@@ -243,25 +321,14 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
   };
   let marks = 0;
 
-  const [first] = (await camp.setup(OPEN_SEASON)).weeks;
-  await setup({
-    do: "add",
-    kind: "weeks",
-    row: {
-      ...first,
-      id: TWO,
-      name: "Session 2",
-      startDate: DAYS[TWO][0],
-      endDate: DAYS[TWO][4]
-    }
-  });
   const weeks: Weeks = {
+    of: (other) => weeksOf(opened, storage, other),
     get camp() {
-      return camp;
+      return opened.camp;
     },
     reload: () => {
-      camp = campInThisTab(CAMP, storage);
-      answerWith(doorOver(camp));
+      opened.camp = campInThisTab(CAMP, storage);
+      answerWith(doorOver(opened.camp));
     },
     draft,
     days,
@@ -274,7 +341,7 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
       }
       const built = await weeks.build(week, { action: "Generate" });
       assert.equal(built.conflict, false);
-      if (week === ONE) {
+      if (week === ONE && program === PROGRAM) {
         // The camp's own file has three placements locked here: taken out, so a test has only its own.
         for (const [d, group, block] of FROM_THE_FILE) {
           await weeks.lock(ONE, { action: "Unlock", groupId: group });
@@ -288,7 +355,9 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
     ) {
       const { revision, days: now } = await inputs(week);
       const generated = draft("Generated", week);
-      const isBuilt = (await camp.weeks()).some((one) => one.week === week);
+      const isBuilt = (await opened.camp.weeks()).some(
+        (one) => one.program === program && one.week === week
+      );
       const sent = now.map(({ dateValue, items, rows, groups }, d) => {
         const its = items.map(({ kind, id, name }) => ({ kind, id, name }));
         if (cell?.[0] !== d) {
@@ -333,8 +402,8 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
             {
               day: day.dateValue,
               groupId: group,
-              firstBlockId: `b${String(block)}`,
-              blockIds: cells.map((b) => `b${String(b)}`),
+              firstBlockId: day.blocks[block]?.id,
+              blockIds: cells.map((b) => day.blocks[b]?.id),
               before: cells.map((b) => cellsOf(day, g)[b]),
               after,
               ...(screen === "Generated" && {
@@ -378,7 +447,7 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
       return all.filter(({ origin }) => origin === screen);
     },
     async change(kind, id, to) {
-      const rows = (await camp.setup(OPEN_SEASON))[kind] as readonly {
+      const rows = (await opened.camp.setup(OPEN_SEASON))[kind] as readonly {
         id: string;
       }[];
       const row = rows.find((one) => one.id === id);

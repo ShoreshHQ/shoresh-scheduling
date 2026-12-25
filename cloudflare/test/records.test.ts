@@ -21,6 +21,7 @@ import type {
 import { cases, open } from "../../screens/records/test/cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
+import { otherProgramsOf } from "../local/other-programs.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER } from "../local/server.ts";
 import { answerTo, generated } from "./engine.ts";
@@ -31,7 +32,7 @@ import {
   weekOf,
   type Place
 } from "./place.ts";
-import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
+import { plain, weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
 /** The most a request may hold (src/records-door.ts). */
 const MOST_BYTES = 512 * 1024;
@@ -85,23 +86,14 @@ describe("what every place that keeps camp records does", () => {
   }
 });
 
-/** Without `gone` and a time block's `kind`: the grid Salesforce sends has them, the core never reads them. */
-function plain(json: string): unknown {
-  return JSON.parse(json, function (this: unknown, name, value: unknown) {
-    return (name === "gone" && value === false) ||
-      (name === "kind" && value === null)
-      ? undefined
-      : value;
-  });
-}
-
 describe("every rulebook week camp records can hold", () => {
   /** Why each other case isn't here, and how many: a change to this list is a change to what fits. */
   const DONT_FIT = {
-    // Not in this piece: special days, imports, seasons with several programs.
+    // Not in this piece: special days and imports.
     "special days": 5,
     "an imported week": 14,
-    "other programs' places": 43,
+    // These tables keep nothing published; other-programs.test.ts has them in the tab.
+    "an activity another program's published week does": 14,
     // Setup no camp can have: Salesforce's own rules refuse it too.
     "not a value setup takes: activities.length": 1,
     "not a value setup takes: activities.timesPerWeekMin": 1,
@@ -125,6 +117,9 @@ describe("every rulebook week camp records can hold", () => {
     const made = campOf(camp);
     if ("why" in made) {
       dontFit[made.why] = (dontFit[made.why] ?? 0) + 1;
+    } else if (otherProgramsOf(made.camp)?.published.length !== 0) {
+      const why = "an activity another program's published week does";
+      dontFit[why] = (dontFit[why] ?? 0) + 1;
     } else {
       fit.push({ id, ask, reply, camp: made.camp });
     }
@@ -136,7 +131,7 @@ describe("every rulebook week camp records can hold", () => {
 
   it("leaves out only these", () => {
     assert.deepEqual(dontFit, DONT_FIT);
-    assert.equal(fit.length, 353);
+    assert.equal(fit.length, 382);
   });
 
   for (const { id, ask, reply, camp } of fit) {
@@ -211,8 +206,8 @@ describe("every rulebook week camp records can hold", () => {
   }
 
   // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
-  it("setup stops four from being built; the rest are saved, 313 as the rulebook has them", () => {
-    assert.deepEqual({ kept, own }, { kept: 349, own: 313 });
+  it("setup stops four from being built; the rest are saved, 336 as the rulebook has them", () => {
+    assert.deepEqual({ kept, own }, { kept: 378, own: 336 });
   });
 });
 
@@ -750,19 +745,6 @@ describe("a week Generate can't be given yet", () => {
     const read = await local.records.read(weekOf(camp));
     assert.ok("failure" in read && read.failure.kind === "refused");
     assert.equal(read.failure.problem.says, "weekNotStarted");
-  });
-
-  it("a season with another program: refused, never built as if it weren't there", async () => {
-    const camp = benchCamp("small");
-    const { local } = await put(camp);
-    await local.run({
-      query: `INSERT INTO "program" ("season", "id", "name", "days")
-              VALUES (?, 'p2', 'Trips', '[]')`,
-      values: [camp.season.id]
-    });
-    const read = await local.records.read(weekOf(camp));
-    assert.ok("failure" in read && read.failure.kind === "refused");
-    assert.equal(read.failure.problem.says, "otherProgramsNotReadYet");
   });
 });
 

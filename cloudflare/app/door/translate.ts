@@ -254,7 +254,10 @@ export function weekInputs(
     weekExceptions: camp.weekExceptions.map((one) =>
       asRecord("WeekException", { ...one, week: camp.week.id })
     ),
-    otherPrograms: [],
+    otherPrograms: camp.otherPrograms.map(({ date, ...use }) => ({
+      ...use,
+      dateValue: date
+    })),
     engine: { notes: notes === null ? null : JSON.stringify(notes) }
   };
 }

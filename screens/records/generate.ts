@@ -173,8 +173,7 @@ export function campForCore(
         }))
       }
     ],
-    // Read refuses a season with other programs until their places can be read too.
-    otherPrograms: [],
+    otherPrograms: opened.otherPrograms,
     firstDay: first,
     shortWeek: { campDays: count, shrink: season.shrinkShortWeek },
     ...(season.numberedDays && {

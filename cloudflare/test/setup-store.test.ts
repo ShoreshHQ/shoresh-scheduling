@@ -23,6 +23,7 @@ import type {
 import type {
   CampSetup,
   OpenedSetup,
+  RowChange,
   SetupChange,
   SetupSaved
 } from "../../screens/records/setup.ts";
@@ -210,26 +211,10 @@ async function startedWeek(camp: {
   assert.ok("answer" in after);
   assert.deepEqual(after.answer.schedule, reopened.answer.schedule);
   assert.equal(after.answer.groups.length, 1);
-  // Building without knowing which places another program fills would double-book them.
-  await camp.setup.save(
-    changeOf(
-      await open(camp.setup),
-      add("programs", {
-        id: "teens",
-        name: "Teens",
-        days: ["Monday"],
-        sortOrder: 2
-      })
-    )
-  );
-  assert.deepEqual(
-    await camp.records.read(week),
-    refusedAs("otherProgramsNotReadYet", { program: "main" })
-  );
 }
 
 const SECOND_PROGRAM =
-  "GEN-9.9, API-1.126: a second program stops a week being opened, not a save of it";
+  "API-1.126: a second program made since stops no save of a week";
 
 /** A built week saved again, a change by hand and a lock, all sent once setup has another program. */
 async function savedWithASecondProgram(camp: {
@@ -339,6 +324,230 @@ async function savedWithASecondProgram(camp: {
   assert.ok(was && day);
   assert.notDeepEqual(slotsIn(day, 0), slotsIn(was, 0));
   assert.ok(locksIn(day, 1).includes(true), "the lock is kept");
+}
+
+const TWO_PROGRAMS =
+  "PROG-4.1, 4.3: a week holds its own program's setup and what the others do in it, and is built around them";
+
+const TEENS: readonly RowChange[] = [
+  add("programs", {
+    id: "teens",
+    name: "Teens",
+    days: ["Monday", "Tuesday"],
+    sortOrder: 2
+  }),
+  add("divisions", {
+    id: "teen-division",
+    program: "teens",
+    name: "Teen division",
+    noDivision: false,
+    sortOrder: 1
+  }),
+  ...["teen-1", "teen-2"].map((id, sortOrder) =>
+    add("groups", {
+      id,
+      name: id,
+      division: "teen-division",
+      availability: "AllDay",
+      sortOrder
+    })
+  ),
+  // It cuts across Main's First, 09:00 to 09:45.
+  add("timeBlocks", {
+    id: "teen-early",
+    program: "teens",
+    name: "Early",
+    startTime: "08:30",
+    endTime: "09:30",
+    partOfDay: "Morning",
+    sortOrder: 1
+  }),
+  add("timeBlocks", {
+    id: "teen-late",
+    program: "teens",
+    name: "Late",
+    startTime: "14:00",
+    endTime: "14:45",
+    partOfDay: "Afternoon",
+    sortOrder: 2
+  }),
+  add("recurringActivities", {
+    id: "teen-swim",
+    program: "teens",
+    name: "Teen swim",
+    days: ["Tuesday"],
+    timeBlock: "teen-early",
+    lastTimeBlock: "teen-early",
+    length: 1,
+    location: "lake",
+    sortOrder: 1
+  }),
+  add("fixedActivities", {
+    id: "teen-flag",
+    program: "teens",
+    name: "Teen flag",
+    timeBlock: "teen-late",
+    lastTimeBlock: "teen-late",
+    length: 1,
+    earlyBlocks: 0,
+    earlyDay: null,
+    location: "hall",
+    sortOrder: 1
+  }),
+  // For Teens only: Main's week has to hear of it, or anyone could do it.
+  add("eligibilities", {
+    id: "teens-games",
+    activity: "games",
+    division: "teen-division",
+    group: null
+  })
+];
+
+/** Two programs share a lake two groups fit at, and a hall. */
+async function twoPrograms(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  // Swim every day and nothing else, for as many as the lake fits.
+  const { activities } = await open(camp.setup);
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...activities.map((one) => {
+        const times = one.id === "swim" ? 5 : 0;
+        return put("activities", {
+          ...one,
+          timesPerWeekMin: times,
+          timesPerWeekMax: times,
+          groupsAtOnce: 2
+        });
+      })
+    )
+  );
+  const about = { season: SEASON, program: "main", week: "week-1" };
+  const read = async (
+    which: Pick<typeof about, "program" | "week"> = about
+  ): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...about, ...which });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  /** Which days a group swims in Main's First. */
+  const swimsFirst = (built: ReturnType<typeof generated>): string[] =>
+    built.days.flatMap(({ date, items, rows }) =>
+      rows.some((row) => items[Number(row.split(",")[0]) - 1]?.id === "swim")
+        ? [date]
+        : []
+    );
+  await camp.setup.startWeek({ what: "startWeek", ...about });
+  const alone = await read();
+  assert.deepEqual(alone.otherPrograms, []);
+  assert.ok(swimsFirst(generated(alone, 1)).includes("2026-06-30"));
+
+  const teens = { program: "teens", week: "week-1" };
+  const isSetTime = ({ kind }: RowChange): boolean =>
+    /^(?:fixed|recurring)Activities$/.test(kind);
+  // A week with set times to lay down isn't started here yet, so theirs comes first.
+  for (const rows of [
+    TEENS.filter((one) => !isSetTime(one)),
+    TEENS.filter(isSetTime)
+  ]) {
+    const made = await camp.setup.save(
+      changeOf(await open(camp.setup), ...rows)
+    );
+    assert.ok("answer" in made, JSON.stringify(made));
+    await camp.setup.startWeek({ what: "startWeek", ...about, ...teens });
+  }
+  const week = await read();
+  const flag = {
+    startTime: "14:00",
+    endTime: "14:45",
+    locationId: "hall",
+    activityId: null,
+    groups: 2,
+    names: ["Teen flag"]
+  };
+  assert.deepEqual(week.otherPrograms, [
+    { date: "2026-06-29", ...flag },
+    {
+      date: "2026-06-30",
+      startTime: "08:30",
+      endTime: "09:30",
+      locationId: "lake",
+      activityId: null,
+      groups: 2,
+      names: ["Teen swim"]
+    },
+    { date: "2026-06-30", ...flag }
+  ]);
+  // Its own setup and no other's, but for who may do what.
+  const { eligibilities } = week;
+  assert.deepEqual(
+    { ...week, seen: "", otherPrograms: [], eligibilities: [] },
+    { ...alone, seen: "", otherPrograms: [], eligibilities: [] }
+  );
+  assert.deepEqual(
+    eligibilities.map(({ id }) => id),
+    ["teens-games"]
+  );
+  const built = generated(week, 1);
+  assert.ok(!swimsFirst(built).includes("2026-06-30"));
+  assert.ok(swimsFirst(built).includes("2026-06-29"));
+  assert.ok("answer" in (await camp.records.save(built)));
+
+  // The other way round: Main holds no set time, so it is nowhere until it is published.
+  const theirs = await read(teens);
+  assert.deepEqual(theirs.otherPrograms, []);
+  assert.deepEqual(
+    [theirs.groups, theirs.timeBlocks, theirs.fixedActivities].map((rows) =>
+      rows.map(({ id }) => id)
+    ),
+    [["teen-1", "teen-2"], ["teen-early", "teen-late"], ["teen-flag"]]
+  );
+
+  // By hand too, a week takes its own program's set times and no other's.
+  const now = await read();
+  const [day] = now.schedule.days;
+  assert.ok(day);
+  const before = slotsIn(day, 0);
+  assert.deepEqual(
+    await camp.records.save({
+      what: "handEdit",
+      ...about,
+      seen: now.seen,
+      runs: [
+        {
+          date: day.date,
+          group: day.groups[0]?.id ?? "",
+          timeBlocks: day.blocks.map(({ id }) => id),
+          before,
+          after: before.map((_slot, b) => (b === 0 ? "F:teen-flag" : "")),
+          locked: locksIn(day, 0),
+          leaves: null
+        }
+      ],
+      items: [{ kind: "F", id: "teen-flag", name: "Teen flag" }]
+    }),
+    {
+      failure: {
+        kind: "refused",
+        problem: {
+          says: "notSetUp",
+          kind: "F",
+          activity: "teen-flag"
+        }
+      }
+    }
+  );
 }
 
 const AT_ONCE =
@@ -530,6 +739,7 @@ const inItsOwnTime: AskCore = async (request) => {
 describe("setup kept in the browser", () => {
   it(STARTED_WEEK, () => startedWeek(inBrowser()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(inBrowser()));
+  it(TWO_PROGRAMS, () => twoPrograms(inBrowser()));
   it(AT_ONCE, () => savedAtOnce(inBrowser()));
   it(`${AT_ONCE}, the core answering in its own time`, () =>
     savedAtOnce(inBrowser(inItsOwnTime)));
@@ -848,6 +1058,7 @@ describe("setup kept in the camp's own tables", () => {
 
   it(STARTED_WEEK, () => startedWeek(place.camp()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(place.camp()));
+  it(TWO_PROGRAMS, () => twoPrograms(place.camp()));
   it(AT_ONCE, () => savedAtOnce(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {

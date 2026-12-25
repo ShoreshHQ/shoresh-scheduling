@@ -30,9 +30,7 @@ const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
 /** Why a week can't be opened, when it is about the week. */
 const ABOUT_THE_WEEK: Readonly<Record<string, string>> = {
   noSuchWeek: "That week isn't in Shoresh any more.",
-  weekNotStarted: "That week has no schedule yet.",
-  otherProgramsNotReadYet:
-    "This season has more than one program, and Shoresh can't build those here yet."
+  weekNotStarted: "That week has no schedule yet."
 };
 
 export function needsFreshPage(failure: Failure): boolean {

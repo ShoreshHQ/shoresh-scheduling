@@ -39,6 +39,7 @@ import {
   type WhatToRead,
   type WholeWeekSave
 } from "./records.ts";
+import { otherProgramsIn } from "./other-programs.ts";
 import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
 import type { Keeping } from "./setup-in-memory.ts";
 import { list, orNull, readAs, record, whole } from "./shape.ts";
@@ -124,6 +125,8 @@ export interface FoundWeek {
   readonly keep: (week: State) => void;
   /** The season's special events, which a cell may be given by hand though a week holds none. */
   readonly events?: readonly { readonly id: string; readonly name: string }[];
+  /** What to ask the core of the season's other programs; null or none: `from` says all there is. */
+  readonly othersAsked?: string | null;
 }
 
 const seenOf = ({ setup, now }: FoundWeek): string =>
@@ -243,10 +246,21 @@ export function weekRecords(
       if ("failure" in found) {
         return found;
       }
-      const { from, now } = found.answer;
+      const { from, now, othersAsked = null } = found.answer;
+      let { otherPrograms } = from;
+      if (othersAsked !== null) {
+        let reply: Answer<unknown>;
+        try {
+          reply = JSON.parse(await askCore(othersAsked)) as typeof reply;
+        } catch {
+          return NO_ANSWER;
+        }
+        otherPrograms = otherProgramsIn(reply);
+      }
       return {
         answer: structuredClone({
           ...from,
+          otherPrograms,
           schedule: {
             option: now.option,
             notes: now.notes,

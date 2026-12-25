@@ -36,7 +36,12 @@ import {
   put
 } from "../../screens/records/test/setup-cases.ts";
 import { statementsFor } from "../local/tables.ts";
-import { askIn, CampSetupRows, campWordsNow } from "../src/camp-setup.ts";
+import {
+  askIn,
+  CampSetupRows,
+  campWordsNow,
+  forOtherPrograms
+} from "../src/camp-setup.ts";
 import { CampWeeks } from "../src/camp-week.ts";
 import { Core, startEngine } from "../src/core.ts";
 import { migrate } from "../src/migrations.ts";
@@ -173,7 +178,11 @@ const weekPlaces: Record<string, (breaks: Breaks) => WeekPlace> = {
     for (const { query, values } of statementsFor(camp)) {
       kept.sql.exec(query, ...values);
     }
-    const weeks = new CampWeeks(kept, new BreakableCore(breaks));
+    const weeks = new CampWeeks(
+      kept,
+      new BreakableCore(breaks),
+      forOtherPrograms(kept)
+    );
     return {
       read: () =>
         Promise.resolve(answered(weeks.read(weekOf(camp))) as OpenedWeek),
