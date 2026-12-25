@@ -426,13 +426,13 @@ describe("a list saved", () => {
   it("works in the small camp too", async () => {
     camp = campInThisTab(fileOf(campWithTimes("small")), storage);
     answerWith(doorOver(camp));
-    const before = await camp.setup();
+    const before = await setup();
     const { importId } = await save([
       place("Pitch", { key: "p" }),
       activity("Cricket", { refs: { Location__c: "p" }, who: ["div2"] })
     ]);
     undid(await undo(importId), { removed: 2 });
-    assert.deepEqual(await camp.setup(), before);
+    assert.deepEqual(await setup(), before);
   });
 
   it("takes a time block's part of day as the file has it, and works it out when it has none", async () => {
