@@ -38,6 +38,8 @@ describe("heavy-lock.sh", () => {
     const second = lock("take", "app-imports", "build");
     expect(second.status).toBe(1);
     expect(second.stderr).toContain("held by app-room (Chrome walk");
+    // Whoever has to wait is told what needn't.
+    expect(second.stderr).toContain("skills/walk-the-screens");
     expect(lock("release", "app-room").status).toBe(0);
     expect(lock("take", "app-imports", "build").status).toBe(0);
   });
