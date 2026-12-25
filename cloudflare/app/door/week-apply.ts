@@ -5,6 +5,7 @@
  */
 import { withRuns } from "../../../screens/records/edited.ts";
 import type { Day } from "../../../screens/records/records.ts";
+import { replacedIn } from "../../../screens/setup/special-items.ts";
 import { applyPlan, type ApplyPlan } from "./apply-plan.ts";
 import type { Sent } from "./calls.ts";
 import {
@@ -80,6 +81,16 @@ async function read(here: Here, sent: Sent): Promise<Applying> {
   };
 }
 
+/** A day a special day replaces: nothing is copied from or into it. */
+const replaced = ({ week, specialDates, specialDays }: Week) =>
+  replacedIn(week, specialDates).map(
+    ({ date, specialDay }) =>
+      [
+        date,
+        `${specialDays.find(({ id }) => id === specialDay)?.name ?? ""} stays`
+      ] as const
+  );
+
 async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
   const { sourceWeek, week, isManual } = applying;
   const setup = await here.setup(week.week.id);
@@ -108,7 +119,8 @@ async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
           .filter((group) => group.division === division.id)
           .map(({ id, name }) => ({ id, name: shown.get(id) ?? name }))
       ),
-      relocks: !isManual
+      relocks: !isManual,
+      daysThatStay: new Map([...replaced(sourceWeek), ...replaced(week)])
     }
   );
 }

@@ -38,6 +38,9 @@ interface From {
   readonly away: ReadonlySet<string>;
 }
 
+/** Why a day stays as it is, by its date in either week: "Color War stays" (WeekApplyKeep). */
+export type DaysThatStay = ReadonlyMap<string, string>;
+
 /** The first of a placement's time blocks the other day doesn't have, or undefined. */
 const blockLacking = (
   { blocks }: Day,
@@ -72,10 +75,12 @@ export function applyPlan(
   rules: WeekRules,
   {
     groups,
-    relocks
+    relocks,
+    daysThatStay
   }: {
     readonly groups: readonly { readonly id: string; readonly name: string }[];
     readonly relocks: boolean;
+    readonly daysThatStay: DaysThatStay;
   }
 ): ApplyPlan {
   const working = target.map(filling);
@@ -173,6 +178,7 @@ export function applyPlan(
     }
   };
 
+  const skipPlaces = new Set<string>();
   const others = byPlace(from.days, ({ date }) => date, rules);
   for (const [place, { it, name }] of byPlace(
     working,
@@ -180,15 +186,21 @@ export function applyPlan(
     rules
   )) {
     const other = others.get(place)?.it;
+    const why =
+      other && (daysThatStay.get(it.day.date) ?? daysThatStay.get(other.date));
     if (other === undefined) {
       // A short week's days only: the others have nothing to repeat.
       noDay.push(`${name}: stays as it is`);
+    } else if (why !== undefined) {
+      stays.add(`${name}: ${why}`);
+      skipPlaces.add(place);
     } else {
       clearDay(it, other, name);
     }
   }
   const copied = copyInto(working, from.days, rules, {
     skipGroups: away,
+    skipPlaces,
     noSuchDay: "that week has no such day"
   });
   const all = [...runs, ...copied.runs];

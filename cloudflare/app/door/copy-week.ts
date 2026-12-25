@@ -135,9 +135,12 @@ export function copyInto(
   rules: WeekRules,
   {
     skipGroups = new Set(),
+    skipPlaces = new Set(),
     noSuchDay = `not in this ${rules.words.sIn("Week")}`
   }: {
     readonly skipGroups?: ReadonlySet<string>;
+    /** Days (as `byPlace` keys them) nothing is copied from or into. */
+    readonly skipPlaces?: ReadonlySet<string>;
     readonly noSuchDay?: string;
   } = {}
 ): { readonly runs: Run[]; readonly leftOut: string[] } {
@@ -208,7 +211,7 @@ export function copyInto(
   for (const [place, to] of byPlace(target, ({ day }) => day.date, rules)) {
     const day = from.get(place)?.it;
     from.delete(place);
-    if (day !== undefined) {
+    if (day !== undefined && !skipPlaces.has(place)) {
       for (const sg of day.groups.keys()) {
         copyGroup(day, sg, to);
       }

@@ -51,8 +51,13 @@ export function matchRules(
           : DELETED;
       }
       if (!owner.startsWith("A")) {
-        // One only named has nothing to compare with; special days and events aren't in setup here yet.
-        return null;
+        // One only named has nothing to compare with.
+        return ["S:", "D:"].includes(owner.slice(0, 2)) &&
+          ![...setup.specialEvents, ...setup.specialDays].some(
+            ({ id }) => id === owner.slice(2)
+          )
+          ? DELETED
+          : null;
       }
       const id = activityIn(slot);
       if (id === null || !setup.activities.some((one) => one.id === id)) {
