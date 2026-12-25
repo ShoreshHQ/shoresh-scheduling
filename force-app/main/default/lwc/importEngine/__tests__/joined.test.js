@@ -97,6 +97,22 @@ describe("INGEST-4.20: two time blocks kept as one", () => {
     });
   });
 
+  it("the first in the file's order stays, on a page read by activity", () => {
+    // Swim's column is read first, though its 9:30 comes after Art's 9:00.
+    expect(
+      imported({
+        blocks,
+        divisions: [JUNIORS],
+        rows: [
+          ["Time", "Swim", "Art", "Music"],
+          ["9:00-9:30", "", "Bunk 1", ""],
+          ["9:30-10:00", "Bunk 1", "", ""],
+          ["11:00-12:00", "", "", "Bunk 1"]
+        ]
+      })
+    ).toMatchObject({ rows: [["Art", "Music"]], said: [["Swim", 5, TAKEN]] });
+  });
+
   it("the same in both is no clash", () => {
     expect(week("Swim", "Swim", "Music")).toMatchObject({
       blocks: ["b1", "b2"],

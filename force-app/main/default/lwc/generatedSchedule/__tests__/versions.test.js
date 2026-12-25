@@ -824,7 +824,7 @@ describe("Versions on the Generated Schedule screen", () => {
       "One moment: the week is being saved or restored."
     );
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
-    held.answer(true);
+    held.answer([]);
     await flush();
     expect(action(element, "Rebuild").disabled).toBe(false);
     expect(publishButton(element).disabled).toBe(false);
@@ -840,7 +840,7 @@ describe("Versions on the Generated Schedule screen", () => {
     await flush();
     expect(getInputs).toHaveBeenCalledTimes(1);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
-    held.answer(true);
+    held.answer([]);
     await flush();
     expect(getInputs).toHaveBeenCalledTimes(2);
   });
@@ -854,7 +854,7 @@ describe("Versions on the Generated Schedule screen", () => {
     await flush();
     expect(getInputs).toHaveBeenCalledTimes(1);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
-    held.answer(false);
+    held.answer(null);
     await flush();
     // Refused (a conflict): the box stays until Reload, so nothing is read yet.
     expect(getInputs).toHaveBeenCalledTimes(1);

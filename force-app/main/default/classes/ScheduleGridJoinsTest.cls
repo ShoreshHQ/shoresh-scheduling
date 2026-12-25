@@ -489,6 +489,12 @@ private class ScheduleGridJoinsTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = manualWithPeriod2Twice();
+      // Rest first: a program can't leave a day something is ticked for.
+      update new RecurringActivity__c(
+        Id = ids.get('Rest'),
+        Monday__c = false,
+        Tuesday__c = true
+      );
       update new Program__c(Id = ids.get('Main'), Monday__c = false);
       SetupMatch.Preview shown = SetupMatchController.getSetupChanges(draftId);
       List<Object> keys = new List<Object>();
