@@ -255,8 +255,7 @@ describe("the trial's settings", () => {
       },
       workers_dev: false,
       preview_urls: false,
-      send_metrics: false,
-      build: { command: "node local/only-local.ts" }
+      send_metrics: false
     });
   });
 
@@ -303,9 +302,11 @@ describe("the trial's settings", () => {
     assert.doesNotMatch(raw, /(?:token|secret|password|api[_-]?key)/i);
   });
 
-  it("stop every command that would upload them (test/not-online.test.ts runs those)", () => {
-    const build = config["build"] as { command: string };
-    assert.equal(build.command, "node local/only-local.ts");
+  it("may be put online, which the real Worker's settings may not (test/not-online.test.ts runs those)", () => {
+    // The trial is static files made up for anyone to see: Greg decides when, by skills/put-trial-online.
+    assert.equal(config["build"], undefined, "nothing here stops an upload");
+    const worker = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
+    assert.match(worker, /"command": "node local\/only-local\.ts"/);
   });
 
   it("are not the Worker's, and the Worker's don't change", () => {

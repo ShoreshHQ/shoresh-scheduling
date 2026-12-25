@@ -1,5 +1,6 @@
-// The open trial: static files only, no Worker of ours. It runs on this computer only, through
-// `npm run trial` (README.md, "The open trial"); going online is a decision of its own.
+// The open trial: static files only, no Worker of ours. It is the one settings file here that may be
+// put online, and only by Greg's decision, in the steps of skills/put-trial-online/SKILL.md. The
+// camp's Worker has its own settings (../wrangler.jsonc), which stop every upload.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "open-trial",
@@ -15,7 +16,5 @@
   // when it goes online (docs/conversion/cloudflare.md, "Open trial").
   "workers_dev": false,
   "preview_urls": false,
-  "send_metrics": false,
-  // Stops every command that would upload it: upload is not on the short list it allows.
-  "build": { "command": "node local/only-local.ts" }
+  "send_metrics": false
 }

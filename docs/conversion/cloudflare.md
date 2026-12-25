@@ -301,27 +301,18 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 - **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
   imported weeks. They are left out, not faked; they come when the records hold them.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
-  static files only, no web address of its own, no routes, no account, domain, address or secret (the
-  repository is public). It stops every command that would upload it, as the Worker's do; a test holds
-  the file to its exact list of settings. Names in it and in the page's storage key carry no old name.
-- **Going online, when Greg decides** (a checklist, in general terms; no host or account is written here):
-  - Two routes, exactly `<host>/try` and `<host>/try/*`, never `/try*` (which would take `/tryouts`
-    from the other site), pointing at this static-only Worker.
-  - The settings file keeps no `main`, no bindings, no `vars`, no observability and no `base_path`.
-  - The upload guard is lifted for this settings file only, not for the Worker's.
-  - For that path: Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email Obfuscation off;
-    HTTPS redirect on; no Access application over it; no HSTS on a hostname another site shares.
-  - `workers_dev` and `preview_urls` stay off, so the Worker has no address of its own to find.
-  - Share the address with its last slash (`<host>/try/`).
-  - The real app is never put on this hostname, not even to rehearse it (it needs a hostname of its own,
-    below).
-  - Bot Fight Mode can't be turned off for one path: check that no `cf_clearance` cookie is set.
-  - Network Error Logging is a whole-site setting, and Greg's call.
-  - Publish only a core built with `core/build-wasm.sh` (both builds refuse one that isn't).
-  - After it is live, also check a page that is not there, and where `/try` and `/try/small` redirect.
-  - After it is live, check: the headers on each kind of file (page, script, style, core, camp data,
-    font); no `set-cookie`, `report-to` or `nel`; no script injected into a page; and that `/tryouts`
-    is still the other site's.
+  static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
+  no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
+  is public). It is the one settings file that may be put online, by Greg's decision: the real
+  Worker's settings keep their guard against every upload, and `test/trial-build.test.ts` holds both
+  facts and the trial's exact list of settings. Names in it and in the page's storage key carry no old
+  name.
+- **Going online, when Greg decides** has one home, the skill `skills/put-trial-online/SKILL.md`, in
+  working order: look first without changing anything, prepare, set, check straight after, take it down
+  fast. No host or account is written in it or here. The points that matter most: exactly two routes,
+  `<host>/try` and `<host>/try/*`, never `/try*` (which would take `/tryouts` from the other site);
+  the real app never on this hostname, not even to rehearse; only a core built with
+  `core/build-wasm.sh`; Bot Fight Mode and Network Error Logging are whole-site settings and Greg's call.
 - **What is separate, and proven:** the trial's scripts hold none of the real records' web code or
   sign-in, and the real page holds none of the trial's records (`test/trial-build.test.ts`; the build
   itself refuses a file that is not on each one's list).
