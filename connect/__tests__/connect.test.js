@@ -59,6 +59,15 @@ const familyModules = (family) =>
     )
   );
 
+/** The test run's times with an offering taken out of each (a closed elective is offered at none). */
+const runViewTimesWithout = (offering) =>
+  require("../../force-app/main/default/lwc/electiveSeats/__tests__/data/run.js")
+    .runView()
+    .times.map((time) => ({
+      ...time,
+      offeringIds: time.offeringIds.filter((id) => id !== offering)
+    }));
+
 /** A stand-in for `sf api request rest --include`: answers status and body, and records each call. */
 const sfAnswering =
   (status, body, seen = []) =>
@@ -2475,6 +2484,7 @@ describe("Shoresh for AI tools and the command line", () => {
       seen: "r1:1",
       seats: expected.seats,
       dropped: expected.dropped,
+      closed: expected.closedOfferingIds,
       confirm: "t1"
     });
     expect(body.seats.length).toBeGreaterThan(0);
@@ -2519,6 +2529,54 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(moved[0].args[3]).toBe("/services/apexrest/v1/move_elective_seat");
     expect(JSON.parse(moved[0].stdin)).toEqual(move);
+  });
+
+  // API-1.67, ELECT-4.13: an AI's Assign holds the seats beside a closed elective as the screen's
+  // does, and sends what it saw closed, so none is deleted and a change since is refused.
+  it("electiveSeatsAssignHoldsTheOthers: with an elective closed, the seats of campers elsewhere are sent as they are, with what was closed", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const electives = async () => familyModules("electives");
+    const { MONDAY, TUESDAY, assignedView, seat } = require(
+      `${LWC}/electiveSeats/__tests__/data/run.js`
+    );
+    const view = assignedView({
+      closedOfferingIds: ["o1"],
+      times: runViewTimesWithout("o1"),
+      seats: [seat("m1", "c1", MONDAY, "o1"), seat("m2", "c1", TUESDAY, "o2")]
+    });
+    const sent = [];
+    const queue = [
+      `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Done" })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`
+    ];
+    await call(
+      "assign_elective_seats",
+      {
+        season: "Summer 2026",
+        week: "Week 1",
+        elective_set: "Chugim",
+        seen: `r1:${view.revision}`,
+        confirm: "t1"
+      },
+      {
+        run: async (args, stdin) => {
+          sent.push({ args, stdin });
+          return queue.shift();
+        },
+        electives
+      }
+    );
+    const body = JSON.parse(sent[1].stdin);
+    expect(body.closed).toEqual(["o1"]);
+    expect(body.seats).toContainEqual(
+      expect.objectContaining({
+        camperId: "c1",
+        day: TUESDAY,
+        offeringId: "o2"
+      })
+    );
+    expect(body.seats.some((one) => one.offeringId === "o1")).toBe(false);
   });
 
   // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass

@@ -46,8 +46,12 @@ public with sharing class ElectiveSeatDifference {
     state.seats = new List<Assignment__c>();
   }
 
-  /** A new seat, checked: inserted, or written over the one there when it differs. */
-  public void add(Assignment__c seat) {
+  /**
+   * A new seat, checked: inserted, or written over the one there when it differs. True when it is
+   * new or differs; false when it is the seat there as it is (nothing is written), which is not
+   * checked again as a new one (ELECT-4.13).
+   */
+  public Boolean add(Assignment__c seat) {
     Assignment__c held = unlocked.remove(keyOf(seat));
     if (held == null) {
       // Every field ElectiveSeatChecks.newSeat sets, in inserts' order.
@@ -63,7 +67,9 @@ public with sharing class ElectiveSeatDifference {
           seat.LinkedChoice__c
         }
       );
-    } else if (changes(held, seat)) {
+      return true;
+    }
+    if (changes(held, seat)) {
       updates.add(
         new List<Object>{
           held.Id,
@@ -75,7 +81,9 @@ public with sharing class ElectiveSeatDifference {
           false
         }
       );
+      return true;
     }
+    return false;
   }
 
   private String keyOf(Assignment__c seat) {
@@ -90,7 +98,8 @@ public with sharing class ElectiveSeatDifference {
     return held.Offering__c != seat.Offering__c ||
       held.Group__c != seat.Group__c ||
       held.LinkedChoice__c != seat.LinkedChoice__c ||
-      held.ByHand__c == true;
+      held.ByHand__c == true ||
+      held.Locked__c == true;
   }
 
   /**

@@ -29,20 +29,25 @@ respected.
 5. **The list of who moved** (camper, from, to or none, time, locked or by hand) is worked out for the
    visit in which Assign ran. It is never stored, so the run has no new fields.
 6. **A final run never changes.** It keeps its rosters exactly as finalized, ignoring what is closed
-   afterwards, and shows only that it is out of date. Start a new version carries every locked seat as
+   afterwards, and shows that it is out of date only when a seat of it is in something closed since (one more count where the run is read, for a final run only). Start a new version carries every locked seat as
    before, a locked seat in something closed among them (nothing is lost silently); in the new draft it
    is not placed until Assign.
-7. **A second Assign** is Assign as it is today: with nothing left seated in something closed it works
+7. **A held seat is not checked as new.** A seat sent as it already is (one of those held beside the
+   closed ones' campers) skips the limit check and the linked-choice check, which a new or changed
+   seat still meets; it still counts toward both, so a camper placed newly can never go over a limit.
+   Assign also sends what the screen saw closed, and is refused, nothing changed, if that differs
+   now (a lock the screen counted may be none).
+8. **A second Assign** is Assign as it is today: with nothing left seated in something closed it works
    everyone unlocked out again, which can move others. Not changed here.
-8. **Closure is per week and per activity or place**, not per set or per time (Greg's "one time" was
+9. **Closure is per week and per activity or place**, not per set or per time (Greg's "one time" was
    not taken as a rule).
-9. **Query limits.** The week's closures are one more query where they are read. Where the offerings
+10. **Query limits.** The week's closures are one more query where they are read. Where the offerings
    and who can take them were two queries they are now one, rooted at the activities, so no request
    reads more.
 
 ## Consequences
 
-- Built weeks' places (a closed elective takes no room at its place in a built week) are a later
-  piece (D); Finalize's own double-booked check already counts none.
+- A closed elective takes no room at its place in a built week either (piece D: both engines and the
+  week editor's checks), as Finalize's own double-booked check already did.
 - The made-up camps close Nature Walk's place in a week; tests and walks not about closing take it
   open (`withElectivesOpen`).

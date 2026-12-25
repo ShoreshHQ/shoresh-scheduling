@@ -257,7 +257,11 @@ public with sharing class ElectiveRunState {
       run.Week__c,
       offerings
     );
-    openness = new ElectiveOpenness(eligibility, closedActivities);
+    // A final run keeps its rosters as finalized: what is closed afterwards is not looked at, so its
+    // times are as they were unless the schedule changed (ELECT-4.13).
+    openness = isFinal()
+      ? openAsFinalized
+      : new ElectiveOpenness(eligibility, closedActivities);
     Set<Id> closedNow = new Set<Id>();
     for (Offering__c offering : offerings) {
       if (
@@ -268,7 +272,17 @@ public with sharing class ElectiveRunState {
       }
     }
     // A final run keeps its rosters as finalized, and only says it is out of date (ELECT-4.13).
-    closedSinceFinal = isFinal() && !closedNow.isEmpty();
+    // Only when a final seat is in something closed: closing what nobody sits in changes nothing.
+    closedSinceFinal =
+      isFinal() &&
+      !closedNow.isEmpty() &&
+      [
+        SELECT COUNT()
+        FROM Assignment__c
+        WHERE ElectiveRun__c = :run.Id AND Offering__c IN :closedNow
+        WITH USER_MODE
+        LIMIT 1
+      ] > 0;
     if (!isFinal()) {
       closedOfferings = closedNow;
     }

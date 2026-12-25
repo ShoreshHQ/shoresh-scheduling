@@ -20,7 +20,8 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
     'elective_set',
     'seen',
     'seats',
-    'dropped'
+    'dropped',
+    'closed'
   };
 
   // Seats read from the request a part at a time (CORE-6.22).
@@ -145,6 +146,12 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
       request.dropped = (List<ElectiveSeatSaves.DroppedIn>) ScreenRequests.parsed(
         JSON.serialize(body.get('dropped') ?? new List<Object>()),
         List<ElectiveSeatSaves.DroppedIn>.class,
+        'The seats'
+      );
+      // What was closed when the seats were worked out (ELECT-4.13): a change since refuses.
+      request.closedOfferingIds = (List<Id>) ScreenRequests.parsed(
+        JSON.serialize(body.get('closed') ?? new List<Object>()),
+        List<Id>.class,
         'The seats'
       );
       // The screen's own Assign seats.

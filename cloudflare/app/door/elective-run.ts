@@ -189,11 +189,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     groups,
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
-    closedSinceFinal:
-      run.status === FINAL &&
-      offerings.some(
-        ({ proposed, activity }) => !proposed && closedNow.includes(activity)
-      ),
+    closedSinceFinal: false,
     closedOfferings: new Set(
       offerings
         .filter(
@@ -216,7 +212,20 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
     )
   };
-  return now;
+  // Out of date only when a final seat is in something closed since (ELECT-4.13).
+  const closedNowIds = new Set(
+    offerings
+      .filter(
+        ({ proposed, activity }) => !proposed && closedNow.includes(activity)
+      )
+      .map(({ id }) => id)
+  );
+  return {
+    ...now,
+    closedSinceFinal:
+      run.status === FINAL &&
+      now.seats.some(({ offering }) => closedNowIds.has(offering))
+  };
 }
 
 /** The same cells give the same text (ElectiveTimes.fingerprint). */

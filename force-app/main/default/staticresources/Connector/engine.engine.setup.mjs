@@ -175,6 +175,8 @@ export function readActivities(records, weekExceptions, weekId) {
   });
   return {
     total: all.length,
+    // The activities and places closed this week (ELECT-4.13), for what an elective takes up.
+    closedIds: [...closedActivities, ...closedLocations],
     running: all.filter(
       (a) =>
         !closedActivities.has(a.id) &&

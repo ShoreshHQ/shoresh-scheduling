@@ -484,7 +484,9 @@ export function assignRequest(run, result) {
     runId: run.view.run.id,
     revision: run.view.revision,
     seats,
-    dropped
+    dropped,
+    // What was closed when the seats were read: the save refuses if that has changed (ELECT-4.13).
+    closedOfferingIds: [...run.closedOfferings].sort()
   };
 }
 

@@ -95,6 +95,7 @@ private class ElectiveClosedElectivesTest {
         view.revision
       );
       again.seats[0] = camp.seat(0, Date.newInstance(2026, 6, 29), 'Pottery');
+      again.closedOfferingIds = view.closedOfferingIds;
       view = camp.assign(again);
 
       Assignment__c placed = camp.mondaySeat(0);
@@ -150,6 +151,147 @@ private class ElectiveClosedElectivesTest {
         later.times[0].offeringIds.contains(camp.ids.get('o:Drama')),
         'as finalized'
       );
+    }
+  }
+
+  private static String refusalOf(
+    ElectiveSeatsCamp camp,
+    ElectiveSeatSaves.AssignRequest request
+  ) {
+    try {
+      camp.assign(request);
+    } catch (AuraHandledException e) {
+      return e.getMessage();
+    }
+    return null;
+  }
+
+  // ELECT-4.13: closing what nobody sits in leaves a final run as it was; a seat in it says it is out of date.
+  @IsTest
+  static void aFinalRunIsOutOfDateOnlyWhenASeatIsInSomethingClosed() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+
+      close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+      Assert.isFalse(
+        ElectiveSeatsController.openRun(camp.runId).scheduleChanged,
+        'nobody is seated in Archery'
+      );
+
+      close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
+      Assert.isTrue(
+        ElectiveSeatsController.openRun(camp.runId).scheduleChanged,
+        'everybody is seated in Drama'
+      );
+    }
+  }
+
+  // ELECT-4.13: a seat sent as it already is, one held beside a closed elective's campers, is not
+  // checked as a new one; a camper placed newly still never goes over a limit.
+  @IsTest
+  static void aHeldSeatIsNotCheckedAsNewWhenItsLimitWasLoweredSince() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
+      Id pottery = camp.ids.get('o:Pottery');
+      Database.update(
+        new Offering__c(Id = pottery, Seats__c = 5, NoSeatLimit__c = false),
+        AccessLevel.USER_MODE
+      );
+      ElectiveSeatSaves.AssignRequest first = camp.everyoneInDrama(1);
+      Date monday = first.seats[0].day;
+      first.seats[0] = camp.seat(0, monday, 'Pottery');
+      first.seats[2] = camp.seat(1, monday, 'Pottery');
+      first.seats[4] = camp.seat(2, monday, 'Archery');
+      ElectiveSeats.RunView view = camp.assign(first);
+      Database.update(
+        new Offering__c(Id = pottery, Seats__c = 1),
+        AccessLevel.USER_MODE
+      );
+      close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+      view = ElectiveSeatsController.openRun(camp.runId);
+
+      ElectiveSeatSaves.AssignRequest again = camp.everyoneInDrama(
+        view.revision
+      );
+      again.seats[0] = camp.seat(0, monday, 'Pottery');
+      again.seats[2] = camp.seat(1, monday, 'Pottery');
+      again.closedOfferingIds = view.closedOfferingIds;
+      view = camp.assign(again);
+
+      Assert.areEqual(pottery, camp.mondaySeat(0).Offering__c, 'held');
+      Assert.areEqual(pottery, camp.mondaySeat(1).Offering__c, 'held');
+      Assert.areEqual(
+        camp.ids.get('o:Drama'),
+        camp.mondaySeat(2).Offering__c,
+        'seated again'
+      );
+
+      ElectiveSeatSaves.AssignRequest over = camp.everyoneInDrama(
+        view.revision
+      );
+      over.seats[0] = camp.seat(0, monday, 'Pottery');
+      over.seats[2] = camp.seat(1, monday, 'Pottery');
+      over.seats[4] = camp.seat(2, monday, 'Pottery');
+      over.closedOfferingIds = view.closedOfferingIds;
+      String refusal = refusalOf(camp, over);
+      Assert.isNotNull(refusal, 'a newly placed camper is over its seats');
+      Assert.isTrue(refusal.contains('has more campers than'), refusal);
+    }
+  }
+
+  // ELECT-4.13: half of a linked choice locked leaves the other half, sent as it is, accepted.
+  @IsTest
+  static void aHeldSeatOfALinkedChoiceWithItsOtherHalfLockedIsKept() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      LinkedChoice__c both = camp.dramaBothDays('All', null);
+      ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
+      view = camp.lockSeat(view.revision, 0);
+
+      view = camp.assign(camp.firstAsSet(view.revision, both.Id));
+
+      Assert.areEqual(both.Id, camp.mondaySeat(0).LinkedChoice__c);
+      Assert.isTrue(camp.mondaySeat(0).Locked__c, 'still locked');
+      Integer linked = 0;
+      for (ElectiveSeats.SeatInfo seat : view.seats) {
+        if (seat.linkedChoiceId == both.Id) {
+          linked++;
+        }
+      }
+      Assert.areEqual(2, linked, 'both of its periods');
+    }
+  }
+
+  // ELECT-4.13: what is closed is what the screen saw, or nothing is changed.
+  @IsTest
+  static void assignIsRefusedWhenWhatIsClosedChangedSinceTheScreenRead() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = camp.lockSeat(view.revision, 0);
+      Id lockedId = camp.mondaySeat(0).Id;
+      ElectiveSeatSaves.AssignRequest seen = camp.everyoneInDrama(
+        view.revision
+      );
+      close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
+
+      String refusal = refusalOf(camp, seen);
+
+      Assert.isNotNull(refusal);
+      Assert.isTrue(
+        refusal.startsWith(
+          'What is closed that week has changed since you opened these'
+        ),
+        refusal
+      );
+      Assert.isTrue(
+        refusal.endsWith('Reload the page and assign again.'),
+        refusal
+      );
+      Assert.areEqual(lockedId, camp.mondaySeat(0).Id, 'nothing changed');
+      Assert.isTrue(camp.mondaySeat(0).Locked__c, 'the lock is still there');
     }
   }
 }

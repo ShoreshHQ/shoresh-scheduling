@@ -1201,6 +1201,23 @@ describe("a closed elective (ELECT-4.13)", () => {
     assert.equal(later["scheduleChanged"], true, "it says it is out of date");
   });
 
+  it("is not out of date once Assign has seated everyone elsewhere and it is finalized, nor for a closed elective nobody is seated in", async () => {
+    const top = await busiest();
+    await closeThe({ activity: top.activity });
+    await assign();
+    const done = await finalize();
+    assert.equal(done["scheduleChanged"], false);
+    assert.equal((await openRun())["scheduleChanged"], false);
+    // Another elective of the set, with no seat in it, closed afterwards.
+    const empty = CAMP.offerings.find(
+      ({ electiveSet, id }) =>
+        electiveSet === SET && seatedIn(done, id) === 0 && id !== top.id
+    );
+    assert.ok(empty, "an elective of the set has nobody in it");
+    await closeThe({ activity: empty.activity }, "w2", "we-empty");
+    assert.equal((await openRun())["scheduleChanged"], false);
+  });
+
   /** Seat (camper, day, block) -> offering, as the run holds them. */
   const heldBy = (view: View): Map<string, string> =>
     new Map(

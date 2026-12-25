@@ -16,6 +16,10 @@ public with sharing class ElectiveLinkedSeats {
   private Map<String, Set<String>> sent = new Map<String, Set<String>>();
   // camper|linked choice -> the division of the times sent.
   private Map<String, Id> divisionOf = new Map<String, Id>();
+  // camper|linked choice that a new or changed seat is in: the only ones checked (ELECT-4.13).
+  private Set<String> checked = new Set<String>();
+  // camper|linked choice with a seat held as it is that does not match its linked choice.
+  private Set<String> brokenAsHeld = new Set<String>();
 
   // The run, for the camp's words in a refusal.
   private ElectiveRunState state;
@@ -26,20 +30,45 @@ public with sharing class ElectiveLinkedSeats {
     live = runState.live;
   }
 
-  /** Checks one seat sent; a seat that is not part of a linked choice has nothing to check. */
+  /** Checks one new seat sent. */
   public void add(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
+    add(seat, at, true);
+  }
+
+  /**
+   * Checks one seat sent; a seat that is not part of a linked choice has nothing to check. A seat
+   * sent as it already is (changed false: one held beside the closed ones' campers) is checked only
+   * with a seat of its linked choice that is new or differs (ELECT-4.13), though it still counts
+   * toward the linked choice being whole.
+   */
+  public void add(
+    ElectiveSeatSaves.SeatIn seat,
+    ElectivePeriod at,
+    Boolean changed
+  ) {
     if (seat.linkedChoiceId == null) {
       return;
     }
+    String key = seat.camperId + '|' + seat.linkedChoiceId;
+    if (changed) {
+      checked.add(key);
+    }
     LinkedChoice__c choice = byId.get(seat.linkedChoiceId);
-    if (choice == null || choice.Offering__c != seat.offeringId) {
-      throw refused();
+    String period = choice == null
+      ? null
+      : periodKey(LinkedChoicePlaces.weekdayOf(at.day), at.blockId);
+    if (
+      choice == null ||
+      choice.Offering__c != seat.offeringId ||
+      !periodsOf(choice).contains(period) ||
+      !appliesTo(choice, at)
+    ) {
+      if (changed) {
+        throw refused();
+      }
+      brokenAsHeld.add(key);
+      return;
     }
-    String period = periodKey(LinkedChoicePlaces.weekdayOf(at.day), at.blockId);
-    if (!periodsOf(choice).contains(period) || !appliesTo(choice, at)) {
-      throw refused();
-    }
-    String key = seat.camperId + '|' + choice.Id;
     if (!sent.containsKey(key)) {
       sent.put(key, new Set<String>());
       divisionOf.put(key, at.divisionId);
@@ -49,7 +78,15 @@ public with sharing class ElectiveLinkedSeats {
 
   /** A camper placed in a linked choice has a seat in every one of its periods this run can give. */
   public void refuseIncomplete() {
+    for (String key : brokenAsHeld) {
+      if (checked.contains(key)) {
+        throw refused();
+      }
+    }
     for (String key : sent.keySet()) {
+      if (!checked.contains(key)) {
+        continue;
+      }
       LinkedChoice__c choice = byId.get(Id.valueOf(key.substringAfter('|')));
       if (!sent.get(key).equals(givenPeriods(choice, divisionOf.get(key)))) {
         throw refused();

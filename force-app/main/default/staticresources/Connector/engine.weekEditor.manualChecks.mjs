@@ -20,13 +20,15 @@ import { replacedDays } from "./engine.weekEditor.specials.mjs";
 import { dayNameOf, weekMeasure } from "./engine.weekEditor.measure.mjs";
 
 /** Each elective set's places (its offerings' places), for "more groups than fit" (ADR 0018 E5). */
-export function electivePlacesOf(setup) {
+export function electivePlacesOf(setup, draft) {
   // As c/electiveDetails electivesOf reads them (that module needs a screen to load).
   const electives = (setup && setup.electives) || {};
   return readElectivePlaces(
     electives.offerings || [],
     (setup || {}).activities,
-    (setup || {}).programs
+    (setup || {}).programs,
+    // The week's closed activities and places (the draft's), which an elective doesn't take up.
+    (draft && draft.closed) || []
   );
 }
 
@@ -119,7 +121,7 @@ export function manualMeasure(draft, { t, setup, setupDots }) {
   const checked = checkManualDays(draft, weekDays, {
     t,
     setup,
-    electivePlaces: electivePlacesOf(setup),
+    electivePlaces: electivePlacesOf(setup, draft),
     replaced: replacedDays(draft),
     dayName: (dateValue) => dayNameOf(dateValue)
   });
