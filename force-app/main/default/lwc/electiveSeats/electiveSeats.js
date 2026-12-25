@@ -11,6 +11,13 @@ import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElecti
 import { loadStyle } from "lightning/platformResourceLoader";
 import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { BarFit } from "c/barFit";
+import {
+  History,
+  isUndoKey,
+  keysOf,
+  nothingFocused,
+  takesTyping
+} from "c/undo";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import {
   closeRefusal,
@@ -55,6 +62,7 @@ const TIME = '[data-id="time"]';
 const PRIMARY = '[data-id="primary"]';
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
 const BUILD_MENU = '[data-id="build-menu"]';
+const EDIT_MENU = '[data-id="edit-menu"]';
 // The run's menu: where the cursor goes after Finalize (the main button is then held for good)
 // and after Start a new version (the menu it was chosen from).
 const STATE_MENU = PRIMARY;
@@ -67,6 +75,23 @@ const FOLLOW_MS = 3000;
 const FAILED_READS = 5;
 // The one timer: eslint.config.js and code-analyzer.yml allow it in this file only.
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** A seat as Undo needs it, at one camper's time; null when they have none. */
+function seatIn(view, { camperId, day, blockId }) {
+  const seat = (view.seats || []).find(
+    (s) => s.camperId === camperId && s.day === day && s.blockId === blockId
+  );
+  if (!seat || !seat.offeringId) return null;
+  const { offeringId, locked, byHand, linkedChoiceId = null } = seat;
+  return { offeringId, locked: !!locked, byHand: !!byHand, linkedChoiceId };
+}
+const NO_SEAT = {
+  offeringId: null,
+  locked: false,
+  byHand: false,
+  linkedChoiceId: null
+};
+/** These seats as they now stand: every save, whoever's it is, makes them other ones. */
+const standOf = (view) => `${view.run.id}|${view.revision}`;
 const count = (n) => Number(n || 0).toLocaleString("en-US");
 /** "Saving stopped after 9,000 of 12,000. Why." for a save that stopped in the background. */
 const stoppedWords = (verb, save) =>
@@ -170,6 +195,10 @@ export default class ElectiveSeats extends LightningElement {
   errorAction = null;
   status = "";
   focusAfter = null;
+  // Undo and Redo (ELECT-5.16): moves and locks made by hand here, and the seats the last of them
+  // left. Once anything else has changed those, there is nothing to take back.
+  history = new History();
+  historyAt = null;
   loadTicket = 0;
   // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
   answered = 0;
@@ -1236,7 +1265,8 @@ export default class ElectiveSeats extends LightningElement {
     const camper = this.run.camperById.get(camperId);
     await this.change(
       { camperId, day, blockId, locked },
-      `${locked ? "Locked" : "Unlocked"} ${camper.name}.`
+      `${locked ? "Locked" : "Unlocked"} ${camper.name}.`,
+      `${locked ? "Locked" : "Unlocked"} ${camper.name} · ${this.opened.when}`
     );
   }
 
@@ -1247,7 +1277,8 @@ export default class ElectiveSeats extends LightningElement {
     const offering = this.run.offeringById.get(offeringId);
     await this.change(
       { camperId, day, blockId, offeringId },
-      `Moved ${camper.name} to ${offering.name}, locked.`
+      `Moved ${camper.name} to ${offering.name}, locked.`,
+      `Moved ${camper.name} to ${offering.name} · ${this.opened.when}`
     );
   }
 
@@ -1299,21 +1330,105 @@ export default class ElectiveSeats extends LightningElement {
     if (opens) this.openTime(opens, camper);
   }
 
+  /** One seat by hand, which Undo can then take back: label says it there. */
+  async change(fields, said, label, focusAfter = TIME, from = null) {
+    if (!this.canChange) return;
+    if (!this.historyStands) this.history.clear();
+    const before = seatIn(this.view, fields);
+    const view = await this.save(fields, said, focusAfter, from);
+    if (!view) return;
+    const { camperId, day, blockId } = fields;
+    const after = seatIn(view, fields);
+    this.history.record({
+      id: standOf(view),
+      label,
+      runs: [{ camperId, day, blockId, before, after }]
+    });
+    this.historyAt = standOf(view);
+  }
+
+  // ---------- Undo and Redo ----------
+
+  get historyStands() {
+    return !!this.view && this.historyAt === standOf(this.view);
+  }
+  get cannotUndo() {
+    return !(this.canWork && this.historyStands && this.history.canUndo);
+  }
+  get cannotRedo() {
+    return !(this.canWork && this.historyStands && this.history.canRedo);
+  }
+  get undoTitle() {
+    return this.cannotUndo ? "Undo" : `Undo: ${this.history.undoLabel}`;
+  }
+  get redoTitle() {
+    return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
+  }
+  get undoKeys() {
+    return keysOf("undo");
+  }
+  get redoKeys() {
+    return keysOf("redo");
+  }
+  handleUndo() {
+    if (!this.cannotUndo) this.takeBack("undo", EDIT_MENU);
+  }
+  handleRedo() {
+    if (!this.cannotRedo) this.takeBack("redo", EDIT_MENU);
+  }
   /**
-   * One seat by hand; the run comes back as it now is, and what changed is said. The cursor then
+   * Undo (or Redo): the camper's seat as it was before (or after) the change, its lock with it, in
+   * one save. Refused, the change stays where it was in the list. from: where the cursor was.
+   */
+  async takeBack(which, from) {
+    const { step, runs } = this.history.next(which);
+    const [{ camperId, day, blockId, after }] = runs;
+    const view = await this.save(
+      { camperId, day, blockId, putBack: after || NO_SEAT },
+      `${which === "undo" ? "Undone" : "Redone"}: ${step.label}`,
+      this.openCell ? TIME : from,
+      from
+    );
+    if (!view) return;
+    this.history[which]();
+    this.historyAt = standOf(view);
+  }
+  /** A typing box keeps its own Undo. */
+  handleUndoKey(event) {
+    const path = event.composedPath ? event.composedPath() : [event.target];
+    if (!path.some(takesTyping)) this.undoByKey(event);
+  }
+  /** The same keys with nothing focused, while this screen is the one shown. */
+  handlePageKey(event) {
+    const root = this.template.querySelector('[data-id="seats"]');
+    const shown = !!root && root.getClientRects().length > 0;
+    if (shown && !event.defaultPrevented && nothingFocused(event)) {
+      this.undoByKey(event);
+    }
+  }
+  undoByKey(event) {
+    if (this.clearing || !this.changeable) return;
+    const which = ["undo", "redo"].find((one) => isUndoKey(event, one));
+    if (!which) return;
+    event.preventDefault();
+    const nothing = which === "undo" ? this.cannotUndo : this.cannotRedo;
+    if (!nothing) this.takeBack(which, null);
+  }
+
+  /**
+   * One seat saved; the run comes back as it now is, and what changed is said. The cursor then
    * goes to the roster, or to focusAfter when the change came from elsewhere. Refused, it goes
    * back to the control that asked (from), or the roster heading when that is gone, never to the
-   * page (the controls were off while it was sent; WCAG 2.4.3).
+   * page (the controls were off while it was sent; WCAG 2.4.3). Returns the run saved, or null.
    */
-  async change(fields, said, focusAfter = TIME, from = null) {
-    if (!this.canChange) return;
+  async save(fields, said, focusAfter, from) {
     // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
     const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
-    let done = false;
+    let done = null;
     try {
       const view = await changeSeat({
         request: JSON.stringify({
@@ -1326,7 +1441,7 @@ export default class ElectiveSeats extends LightningElement {
         this.showAnswer(view);
         this.status = said;
       }
-      done = true;
+      done = view;
     } catch (e) {
       const refused = saveFailed(
         `That ${this.t.sIn("Seats")} wasn't changed.`,
@@ -1343,6 +1458,7 @@ export default class ElectiveSeats extends LightningElement {
       }
       this.busy = false;
     }
+    return done;
   }
 
   // ---------- the counter's problems ----------
@@ -1377,6 +1493,7 @@ export default class ElectiveSeats extends LightningElement {
         locked: false
       },
       `Unlocked ${camper ? camper.name : ""}.`,
+      `Unlocked ${camper ? camper.name : ""}`,
       // The notice goes once unlocked: the next one's Unlock, or the main button.
       ['[data-id="stray"] button', PRIMARY],
       `[data-id="stray"] button[data-seat="${cssEscape(seatId)}"]`
@@ -1580,9 +1697,12 @@ export default class ElectiveSeats extends LightningElement {
   }
   connectedCallback() {
     this.connected = true;
+    this.onPageKey = (event) => this.handlePageKey(event);
+    window.addEventListener("keydown", this.onPageKey);
   }
   disconnectedCallback() {
     this.barFit.stop();
+    window.removeEventListener("keydown", this.onPageKey);
     this.connected = false;
     this.endPrint();
   }

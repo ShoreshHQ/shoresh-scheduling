@@ -1,5 +1,5 @@
 <template>
-  <div class="seats" data-id="seats">
+  <div class="seats" data-id="seats" onkeydown={handleUndoKey}>
     <!-- The rail (the design's grammar): where, then the view, then the counter, the run's
          actions and its state, and the one main button. design-research/electives-r1/seats.html -->
     <!-- End-of-season Clear takes over the screen (decision 59, clear-b): the summer drawn,
@@ -239,6 +239,45 @@
                   Clear…
                 </button>
               </template>
+            </c-rail-pop>
+          </div>
+        </template>
+        <template lwc:if={changeable}>
+          <div class="bar-part">
+            <span class="scheduler-rail-line" role="presentation"></span>
+            <c-rail-pop label="Edit" menu data-id="edit-menu">
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={undoTitle}
+                aria-label={undoTitle}
+                aria-keyshortcuts={undoKeys.shortcuts}
+                disabled={cannotUndo}
+                onclick={handleUndo}
+                data-id="undo"
+              >
+                <span>Undo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{undoKeys.hint}</span
+                >
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={redoTitle}
+                aria-label={redoTitle}
+                aria-keyshortcuts={redoKeys.shortcuts}
+                disabled={cannotRedo}
+                onclick={handleRedo}
+                data-id="redo"
+              >
+                <span>Redo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{redoKeys.hint}</span
+                >
+              </button>
             </c-rail-pop>
           </div>
         </template>

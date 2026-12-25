@@ -65,7 +65,6 @@ import {
   handleCopy,
   handlePaste
 } from "./clipboard";
-import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
 import { drawerTiles } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
@@ -73,41 +72,14 @@ import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
 import { isLockedAt } from "./locks";
 import { RULE, measureWeek, reasonFor } from "c/engine";
-
-// Inputs that take no typing: Ctrl+Z on them is the schedule's Undo.
-const NOT_TYPED = new Set([
-  "button",
-  "checkbox",
-  "radio",
-  "submit",
-  "reset",
-  "range",
-  "color",
-  "file",
-  "image"
-]);
-
-/**
- * A box the director types in, whose own Undo Ctrl+Z belongs to: a text box (Salesforce's own
- * lightning-input and lightning-textarea included, as seen from outside them) or editable text.
- */
-function takesTyping(node) {
-  const tag = node && node.tagName;
-  if (!tag) {
-    return false;
-  }
-  if (tag === "INPUT") {
-    return !NOT_TYPED.has(String(node.type || "text").toLowerCase());
-  }
-  return (
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    tag === "LIGHTNING-INPUT" ||
-    tag === "LIGHTNING-TEXTAREA" ||
-    tag === "LIGHTNING-INPUT-RICH-TEXT" ||
-    node.isContentEditable === true
-  );
-}
+import {
+  History,
+  isUndoKey,
+  keysOf,
+  nothingFocused,
+  onMac,
+  takesTyping
+} from "c/undo";
 
 // What "Set it up" makes from a cell a file noted: a special event or day (ADR 0014 slice 4), a
 // trip as a special day (SPECIAL-1.5), or an elective set, which binds the cells by name (ADR 0018
@@ -2161,20 +2133,19 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** The keys Undo and Redo answer to (undoShortcut), shown as on this computer. */
   get onMac() {
-    const nav = typeof navigator === "undefined" ? null : navigator;
-    return !!nav && /Mac|iPhone|iPad/.test(nav.platform || nav.userAgent || "");
+    return onMac();
   }
   get undoHint() {
-    return this.onMac ? "⌘Z" : "Ctrl+Z";
+    return keysOf("undo").hint;
   }
   get redoHint() {
-    return this.onMac ? "⇧⌘Z" : "Ctrl+Shift+Z";
+    return keysOf("redo").hint;
   }
   get undoKeys() {
-    return "Control+Z Meta+Z";
+    return keysOf("undo").shortcuts;
   }
   get redoKeys() {
-    return "Control+Shift+Z Meta+Shift+Z Control+Y";
+    return keysOf("redo").shortcuts;
   }
   get copyHint() {
     return this.onMac ? "⌘C" : "Ctrl+C";
@@ -2374,17 +2345,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (this.readOnly) {
       return;
     }
-    const target = event.target;
-    const nothingFocused =
-      !target ||
-      target === window ||
-      target === document ||
-      target.tagName === "BODY" ||
-      target.tagName === "HTML";
     const root = this.template.querySelector('[data-id="manual-build"]');
     if (
       event.defaultPrevented ||
-      !nothingFocused ||
+      !nothingFocused(event) ||
       !root ||
       root.getClientRects().length === 0
     ) {
@@ -2399,19 +2363,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   undoShortcut(event) {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      this.editor ||
-      this.conflict
-    ) {
+    if (this.editor || this.conflict) {
       return;
     }
-    const key = String(event.key).toLowerCase();
-    if (key === "z" && !event.shiftKey) {
+    if (isUndoKey(event, "undo")) {
       event.preventDefault();
       this.handleUndo();
-    } else if ((key === "z" && event.shiftKey) || key === "y") {
+    } else if (isUndoKey(event, "redo")) {
       event.preventDefault();
       this.handleRedo();
     }

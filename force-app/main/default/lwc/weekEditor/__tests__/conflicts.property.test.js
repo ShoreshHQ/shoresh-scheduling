@@ -10,7 +10,8 @@
  */
 import { intentOf, plan, withSeen } from "../conflicts";
 import { editRun, slots } from "../slotEdits";
-import { inverse, moveEdit, removeEdit, resizeEdit } from "../moves";
+import { moveEdit, removeEdit, resizeEdit } from "../moves";
+import { inverse } from "c/undo";
 
 const DATES = ["2026-06-29", "2026-06-30"];
 const GROUPS = [

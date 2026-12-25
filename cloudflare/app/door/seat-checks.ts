@@ -213,6 +213,11 @@ export function offeredAt(
   return { camper: camperId, group, at, offering: offeringId };
 }
 
+export const linkedDontMatch = (words: Words): FromServer =>
+  refusalFromServer(
+    `${capitalized(words.aIn("Seats"))} sent as part of ${words.aIn("LinkedChoice")} doesn't match it. Reload the page and assign again.`
+  );
+
 export const capitalized = (words: string): string =>
   words.slice(0, 1).toUpperCase() + words.slice(1);
 

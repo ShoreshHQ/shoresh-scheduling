@@ -21,8 +21,8 @@ import { refusalFromServer, thrown } from "./errors.ts";
 import type { Here } from "./here.ts";
 import {
   activityOf,
-  capitalized,
   groupOf,
+  linkedDontMatch,
   NOT_FINAL,
   notSent,
   offeredAt,
@@ -143,9 +143,7 @@ async function refuseBrokenLinks(
   const { failure } = reply;
   throw failure.kind === "refused" &&
     failure.problem.says === "linkedSeatsDontMatch"
-    ? refusalFromServer(
-        `${capitalized(words.aIn("Seats"))} sent as part of ${words.aIn("LinkedChoice")} doesn't match it. Reload the page and assign again.`
-      )
+    ? linkedDontMatch(words)
     : thrown(failure);
 }
 

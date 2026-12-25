@@ -1,4 +1,5 @@
 import { LightningElement, api } from "lwc";
+import { isUndoKey, takesTyping } from "c/undo";
 import { matches } from "./matches";
 
 const ELSEWHERE = "elsewhere";
@@ -291,6 +292,14 @@ export default class ElectiveTime extends LightningElement {
   }
   /** Escape puts down who is held, the cursor back on them, then closes. Tab stays on this screen while it is open. */
   handleKey(event) {
+    // The search keeps its own Undo: from outside, the key would not look typed.
+    if (
+      takesTyping(event.target) &&
+      (isUndoKey(event, "undo") || isUndoKey(event, "redo"))
+    ) {
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
