@@ -328,4 +328,49 @@ private class ElectiveClosedElectivesTest {
       Assert.isTrue(refusal.contains('doesn\'t match it'), refusal);
     }
   }
+
+  // CORE-6.22: with something closed, each action alone stays inside the bounds the same action has
+  // without it (ElectiveSeatsTest: a read 10, Assign again 21).
+  @IsTest
+  static void eachActionStaysBoundedWithSomethingClosed() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+      view = ElectiveSeatsController.openRun(camp.runId);
+      ElectiveSeatSaves.AssignRequest again = camp.everyoneInDrama(
+        view.revision
+      );
+      again.closedOfferingIds = view.closedOfferingIds;
+
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      ElectiveSeatsController.openRun(camp.runId);
+      Integer opened = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.isTrue(opened <= 10, 'Opening a run: ' + opened);
+
+      Test.startTest();
+      before = Limits.getQueries();
+      view = camp.assign(again);
+      Integer assigned = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.isTrue(assigned <= 21, 'Assign: ' + assigned);
+
+      Test.startTest();
+      before = Limits.getQueries();
+      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      Integer finalized = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.isTrue(finalized <= 30, 'Finalize: ' + finalized);
+
+      close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
+      Test.startTest();
+      before = Limits.getQueries();
+      ElectiveSeatsController.openRun(camp.runId);
+      Integer openedFinal = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.isTrue(openedFinal <= 11, 'Opening a final run: ' + openedFinal);
+    }
+  }
 }

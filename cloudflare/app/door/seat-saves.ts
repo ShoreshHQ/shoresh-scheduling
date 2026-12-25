@@ -160,6 +160,13 @@ async function refuseBrokenLinks(
       )
       .map((seat) => `${seat.camper}|${seat.linkedChoice}`)
   );
+  // Looked up, not searched for each seat: 12,000 held seats were 1.6 s.
+  const checkedKeys = new Set(removed);
+  for (const { camper, linkedChoice, changed } of seats) {
+    if (changed) {
+      checkedKeys.add(`${camper}|${linkedChoice}`);
+    }
+  }
   const reply = await asked<object>(camp, {
     call: "linkedSeats",
     linkedChoices: now.linkedChoices.map((one) => ({
@@ -176,15 +183,8 @@ async function refuseBrokenLinks(
     // A camper's linked choice is checked when a seat in it is new or changed; one held as it is
     // is not (ELECT-4.13), and still counts toward a whole one.
     sent: seats
-      .filter(
-        ({ camper, linkedChoice }) =>
-          removed.has(`${camper}|${linkedChoice}`) ||
-          seats.some(
-            (one) =>
-              one.changed &&
-              one.camper === camper &&
-              one.linkedChoice === linkedChoice
-          )
+      .filter(({ camper, linkedChoice }) =>
+        checkedKeys.has(`${camper}|${linkedChoice}`)
       )
       .map(({ camper, offering, linkedChoice, at }) => ({
         camper,
