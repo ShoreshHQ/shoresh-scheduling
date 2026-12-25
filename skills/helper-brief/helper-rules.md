@@ -44,6 +44,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
   day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
   only the one walk you are writing.
+- When a change alters what another open branch's walk expects, walk the two joined before you say
+  READY, and name the changed step in your report.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
