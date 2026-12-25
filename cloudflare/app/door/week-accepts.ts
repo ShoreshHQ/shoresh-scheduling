@@ -27,7 +27,7 @@ function lineSent(sent: unknown): Line | null {
       n = null
     } = JSON.parse(sent) as Record<string, unknown>;
     const read = readAs(line, { k, s, n });
-    return "answer" in read && read.answer.k.trim() !== "" ? read.answer : null;
+    return "answer" in read ? read.answer : null;
   } catch {
     return null;
   }

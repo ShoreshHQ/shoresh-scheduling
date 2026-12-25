@@ -105,8 +105,8 @@ describe("a week, another week and setup, walked", () => {
         await manual.cells.first().waitFor();
         await page.waitForTimeout(1200);
         const blank = await manual.all();
-        const open = Object.keys(blank).filter((at) => blank[at] === "Open");
-        const [cell = ""] = open.slice(-1);
+        const open = column.filter((at) => blank[at] === "Open");
+        const [cell = ""] = open;
         await manual.type(cell, gone);
         await manual.shows(blank, { [cell]: gone });
         await manual.within.locator(next).click();

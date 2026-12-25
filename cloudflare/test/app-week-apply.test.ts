@@ -8,6 +8,7 @@ import { ask, tab } from "./app-doors.ts";
 import {
   ARCHERY,
   CANOE,
+  changedMeanwhile,
   CHUGIM,
   CRAFTS,
   LUNCH,
@@ -257,6 +258,28 @@ for (const screen of ["Generated", "Manual"] as const) {
       assert.deepEqual(await weeks.versions(screen, TWO), []);
     });
 
+    it("never takes the place of a change saved while it is worked out", async () => {
+      let seen: string | null = null;
+      const points = await changedMeanwhile(
+        async () => {
+          weeks = await openWeeks();
+          await weeks.start(screen, ONE);
+          await put(ONE, [0, "g00", 0], [ARCHERY]);
+          await weeks.start(screen, TWO);
+          ({ seen } = await previewOf(source));
+          return weeks;
+        },
+        () => apply(source, seen),
+        () => put(TWO, [1, "g00", 0], [CRAFTS]),
+        async (late) => {
+          assert.deepEqual([late.changedSince, late.applied], [true, false]);
+          assert.equal((await row(TWO, 1, "g00"))[0], CRAFTS + locked);
+          assert.deepEqual(await weeks.versions(screen, TWO), []);
+        }
+      );
+      assert.ok(points >= 2, `only ${String(points)} points`);
+    });
+
     it("is refused when a week looked at with no draft was started since", async () => {
       const { seen } = await previewOf(source);
       await weeks.start(screen, TWO);
@@ -282,7 +305,7 @@ for (const screen of ["Generated", "Manual"] as const) {
       await assert.rejects(
         apply(source, seen),
         refused(
-          "This browser didn't keep it. A private window may keep nothing."
+          "This browser didn't keep it. Delete old versions to make room."
         )
       );
       assert.deepEqual(await weeks.days(screen, TWO), before);

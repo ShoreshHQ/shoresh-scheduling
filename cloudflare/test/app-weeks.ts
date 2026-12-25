@@ -3,6 +3,7 @@
  * tests of what one week does to another and of what setup does to a week.
  */
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -94,6 +95,42 @@ export interface Weeks {
   ) => Promise<void>;
   /** Marks something off in a week. */
   readonly off: (week: WeekId, what: object) => Promise<void>;
+}
+
+/**
+ * Asked with someone else's change saved in the middle, once at each point where the door waits to read a
+ * week: what it answered each time, and at how many points.
+ */
+export async function changedMeanwhile<T>(
+  open: () => Promise<Weeks>,
+  asked: (weeks: Weeks) => Promise<T>,
+  theirs: (weeks: Weeks) => Promise<void>,
+  check: (answer: T, weeks: Weeks) => Promise<void>
+): Promise<number> {
+  for (let at = 0; ; at += 1) {
+    const weeks = await open();
+    const { records } = weeks.camp;
+    const { read } = records;
+    let reads = -1;
+    const watched = mock.method(
+      records,
+      "read",
+      async (what: Parameters<typeof read>[0]) => {
+        reads += 1;
+        if (reads === at) {
+          watched.mock.restore();
+          await theirs(weeks);
+        }
+        return read(what);
+      }
+    );
+    const answer = await asked(weeks);
+    if (reads < at) {
+      watched.mock.restore();
+      return at;
+    }
+    await check(answer, weeks);
+  }
 }
 
 const FROM_THE_FILE = [

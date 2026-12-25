@@ -65,9 +65,7 @@ function withLocks(day: Day, before: Cells, locked: ReadonlySet<string>): Day {
       .map(({ id }) => {
         const cell = cellOf(group.id, id);
         const slot = made.at(cell);
-        return locked.has(cell) && slot === before.at(cell) && !isSetTime(slot)
-          ? "1"
-          : "";
+        return locked.has(cell) && slot === before.at(cell) ? "1" : "";
       })
       .join(",")
   );

@@ -11,6 +11,7 @@ import { ask, hereIn, tab } from "./app-doors.ts";
 import {
   ARCHERY,
   CANOE,
+  changedMeanwhile,
   CHUGIM,
   DAYS,
   LUNCH,
@@ -340,6 +341,34 @@ for (const screen of ["Generated", "Manual"] as const) {
       });
       assert.equal((await row(0, "g00"))[1], SWIM + mark);
       assert.deepEqual(await weeks.versions(screen, ONE), []);
+    });
+
+    it("never take the place of a change saved while they are made", async () => {
+      let sent: Preview | null = null;
+      const points = await changedMeanwhile(
+        async () => {
+          weeks = await openWeeks();
+          await weeks.start(screen, ONE);
+          await put(0, "g00", 1, SWIM);
+          await weeks.setup({ do: "delete", kind: "activities", id: "a0" });
+          sent = await previewOf(screen);
+          return weeks;
+        },
+        () =>
+          update(
+            screen,
+            sent?.changes.map(({ key }) => key) ?? [],
+            sent?.revisions ?? ""
+          ),
+        () => put(0, "g01", 1, ARCHERY),
+        async (late) => {
+          assert.equal(late.refused, "changedSince");
+          assert.equal((await row(0, "g01"))[1], ARCHERY + mark);
+          assert.equal((await row(0, "g00"))[1], SWIM + mark);
+          assert.deepEqual(await weeks.versions(screen, ONE), []);
+        }
+      );
+      assert.ok(points >= 1);
     });
 
     it("leave the week and its versions as they were in a full tab", async () => {
