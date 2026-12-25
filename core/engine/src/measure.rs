@@ -4,12 +4,10 @@
 //! over their limit, what needs a look, priorities met and spread across the week. Counts only:
 //! reported, never chased.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use serde_json::{Value, json};
 
 use crate::canonical::js_number;
-use crate::checks::{Cells, CheckModel, Checked, Placement, ShownDay, lowered};
+use crate::checks::{Cells, CheckModel, Checked, Placement, ShownDay, grouped, push_new};
 use crate::js::{JsMap, num, text};
 use crate::setup::Activity;
 use crate::week_rules::Rule;
@@ -61,6 +59,15 @@ fn float(n: usize) -> f64 {
     n as f64
 }
 
+/// How many different things these placements have.
+fn distinct<'a, T: PartialEq>(list: &[&'a Placement], of: impl Fn(&'a Placement) -> T) -> usize {
+    let mut found = Vec::new();
+    for p in list {
+        push_new(&mut found, of(p));
+    }
+    found.len()
+}
+
 /// The measure of a checked week. acts: the activities checked, in order; m: what they were
 /// checked with; days: the week's days.
 pub fn measure_week<'a>(
@@ -77,13 +84,9 @@ pub fn measure_week<'a>(
     }
     let key = |group: &str, act: &str| format!("{group}|{act}");
     let placements = || checked.placements.iter().filter(|p| p.is_activity());
-    // The day of each session of a group's activity.
-    let mut sessions: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for p in placements() {
-        let days = sessions.entry(key(&p.group_id, &p.id)).or_default();
-        days.push(p.d);
-    }
-    let again = || sessions.values().filter(|days| days.len() > 1);
+    // Each group's sessions of each activity.
+    let sessions = grouped(placements(), |p| Some(key(&p.group_id, &p.id)));
+    let again = || sessions.iter().filter(|(_, list)| list.len() > 1);
     let mut out = Measure {
         checked,
         has_goals: acts.iter().any(|a| a.full_min > 0.0),
@@ -92,20 +95,23 @@ pub fn measure_week<'a>(
         over: Vec::new(),
         high: Met::default(),
         low: Met::default(),
-        sessions: again().map(Vec::len).sum(),
-        days: again()
-            .map(|d| d.iter().collect::<BTreeSet<_>>().len())
-            .sum(),
+        sessions: again().map(|(_, list)| list.len()).sum(),
+        days: again().map(|(_, list)| distinct(list, |p| p.d)).sum(),
         by_activity: JsMap::new(),
     };
-    let lowered = lowered(acts);
     for act in acts {
         let id = text(Some(&act.id));
-        let count = |g: &str| sessions.get(&key(g, &id)).map_or(0.0, |d| float(d.len()));
+        let count = |g: &str| {
+            let key = key(g, &id);
+            let found = sessions.iter().find(|(k, _)| *k == key);
+            found.map_or(0.0, |(_, list)| float(list.len()))
+        };
         let total = |groups: &[&str]| groups.iter().map(|g| count(g)).fold(0.0, |a, b| a + b);
         let mut eligible = groups.clone();
         eligible.retain(|g| !m.not_for(&id, g));
-        let min = lowered.get(&id).copied().unwrap_or(act.full_min);
+        // A short week's (WEEK-4.2), as the checks give it by id.
+        let lowered = |a: &&Activity| a.full_min != a.min && text(Some(&a.id)) == id;
+        let min = acts.iter().rfind(lowered).map_or(act.full_min, |a| a.min);
         let goal = min * float(eligible.len());
         let got = eligible
             .iter()
@@ -130,26 +136,23 @@ pub fn measure_week<'a>(
             });
         }
         let over = act.max.map(|max| {
-            let (placed, past): (f64, BTreeSet<&str>) = if max == 0.0 {
+            let (placed, groups) = if max == 0.0 {
                 // Placed by hand only (LOCK-4.12): only the placements the check calls over.
                 let past = |p: &&Placement| {
                     let dot = checked.dot(p);
                     p.id == id && dot.is_some_and(|d| d.rules.contains(&Rule::WeeklyMax))
                 };
-                let past = || placements().filter(past);
-                (
-                    float(past().count()),
-                    past().map(|p| p.group_id.as_str()).collect(),
-                )
+                let past: Vec<&Placement> = placements().filter(past).collect();
+                (float(past.len()), distinct(&past, |p| &p.group_id))
             } else {
                 let past: Vec<&str> = groups.iter().copied().filter(|g| count(g) > max).collect();
-                (total(&past), past.into_iter().collect())
+                (total(&past), past.len())
             };
             Row {
                 act,
                 placed,
-                goal: max * float(past.len()),
-                groups: past.len(),
+                goal: max * float(groups),
+                groups,
             }
         });
         let over = over.filter(|row| row.groups > 0);

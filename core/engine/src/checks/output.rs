@@ -3,8 +3,6 @@
 //! taken apart field by field, so a field added and not written here is an error, not a gap in the
 //! answer.
 
-use std::collections::BTreeMap;
-
 use serde_json::{Map, Value, json};
 
 use crate::js::{num, text};
@@ -137,15 +135,13 @@ pub fn write(checked: &Checked, days: &[ShownDay], when_none: WhenNone) -> Map<S
     out
 }
 
-/// The weekly minimums a short week lowered (WEEK-4.2), by activity id.
-pub fn lowered(acts: &[Activity]) -> BTreeMap<String, f64> {
-    let lowered = acts.iter().filter(|a| a.full_min != a.min);
-    lowered.map(|a| (text(Some(&a.id)), a.min)).collect()
-}
-
 /// What the activities checked ask of a week, as the step 9 cases hold it.
 pub fn targets(acts: &[Activity]) -> Map<String, Value> {
-    let lowered = lowered(acts).into_iter().map(|(id, min)| (id, num(min)));
+    // The weekly minimums a short week lowered (WEEK-4.2), by activity id.
+    let mut lowered = Map::new();
+    for a in acts.iter().filter(|a| a.full_min != a.min) {
+        lowered.insert(text(Some(&a.id)), num(a.min));
+    }
     let mut out = Map::new();
     let mut put = |name: &str, value| out.insert(name.into(), value);
     put(
@@ -157,6 +153,6 @@ pub fn targets(acts: &[Activity]) -> Map<String, Value> {
         acts.iter().any(|a| a.early.is_some()).into(),
     );
     put("activityIds", acts.iter().map(|a| a.id.clone()).collect());
-    put("lowered", Value::Object(lowered.collect()));
+    put("lowered", lowered.into());
     out
 }

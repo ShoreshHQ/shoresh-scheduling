@@ -36,12 +36,13 @@ mod reference;
 use crate::terms::Terms;
 use crate::week_rules::Rule;
 
-use context::{Ctx, Mark, grouped, rules_of, said_once};
+use context::{Ctx, Mark, rules_of, said_once};
 
+pub use context::{grouped, push_new};
 pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
 pub use lines::{CellLine, LeadLine, WalkLine};
 pub use model::CheckModel;
-pub use output::{WhenNone, lowered, targets, write};
+pub use output::{WhenNone, targets, write};
 pub use placements::{Counted, Kind, Placement, counted_cells};
 pub use still::{Cells, Short, Still};
 
