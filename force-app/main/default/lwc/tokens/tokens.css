@@ -287,7 +287,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--scheduler-space-word);
+  gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   height: var(--scheduler-control-h);
   margin: 0;
   /* A schedule's bar on a phone sets its items closer (c/scheduleBar). */
@@ -424,9 +424,10 @@
   grid-area: 1 / 1;
 }
 
-/* On a phone a schedule's bar leaves the arrows out of its words (c/scheduleBar). */
-.scheduler-item:not(.scheduler-item_primary) > .scheduler-chevron {
-  display: var(--scheduler-bar-arrow, block);
+/* On a phone a schedule's bar has smaller arrows, and its pickers none (c/scheduleBar, c/railPicker). */
+.scheduler-item > .scheduler-chevron {
+  display: var(--scheduler-item-arrow, block);
+  width: var(--scheduler-bar-arrow, 12px);
 }
 
 .scheduler-steady-room {

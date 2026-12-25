@@ -6,6 +6,7 @@
 :host {
   display: inline-flex;
   flex: none;
+  --scheduler-item-arrow: var(--scheduler-bar-picker-arrow, block);
   /* A schedule's bar on a phone sets less (c/scheduleBar). */
   --scheduler-pop-label-max: var(
     --scheduler-bar-label-max,
