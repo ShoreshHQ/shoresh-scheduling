@@ -143,6 +143,19 @@ describe("one change by hand", () => {
     screen.is(0, "Swim, Hike*, Lunch, Hike*, ^*");
   });
 
+  it("a damaged row, short or starting by carrying on, is Open there and can be filled", async () => {
+    const screen = await opened([
+      "^, , Lunch",
+      ", , , , ",
+      ", , , , ",
+      ", , , , "
+    ]);
+    assert.equal(screen.shows(0), ", , Lunch, , ");
+    await screen.do(place(cell(0, 0), "Art"));
+    await screen.do(place(cell(0, 4), "Swim"));
+    screen.is(0, "Art*, , Lunch, , Swim*");
+  });
+
   it("over a longer activity, the whole of it goes", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 4), "Art"));
@@ -635,19 +648,21 @@ describe("Undo and Redo", () => {
   });
 
   it("puts back a set time, and a thing noted by its name alone, no day lists any more (LOCK-5.2)", async () => {
-    const screen = await opened([
-      "Flag, , , , ",
-      ", , , , ",
-      ", , , , ",
-      ", , , , "
-    ]);
-    await screen.do(place(cell(0, 0), "Art"));
-    await screen.do(place(cell(0, 0, TUESDAY), "Swim"));
-    screen.is(0, "Swim*, , , , ", 1);
-    await screen.do(undo);
-    screen.is(0, "Color War, , , , ", 1);
-    await screen.do(undo);
-    screen.is(0, "Flag, , , , ");
+    for (const setTime of ["Flag", "Lunch"]) {
+      const screen = await opened([
+        `${setTime}, , , , `,
+        ", , , , ",
+        ", , , , ",
+        ", , , , "
+      ]);
+      await screen.do(place(cell(0, 0), "Art"));
+      await screen.do(place(cell(0, 0, TUESDAY), "Swim"));
+      screen.is(0, "Swim*, , , , ", 1);
+      await screen.do(undo);
+      screen.is(0, "Color War, , , , ", 1);
+      await screen.do(undo);
+      screen.is(0, `${setTime}, , , , `);
+    }
   });
 });
 

@@ -710,7 +710,11 @@ function theirRows({ editor }: TodaysScreen): string[] {
       );
       return cells
         .map((cell, b) => {
-          const name = day.items[Number(cell) - 1]?.name ?? cell;
+          const item = day.items[Number(cell) - 1];
+          // A thing noted by its name alone, undone back to a day that lists it no more: today the cell
+          // has no name until it is saved (register row 160).
+          const isNameless = item?.kind === "S" && item.name === "";
+          const name = isNameless ? "Color War" : (item?.name ?? cell);
           const first = cells.findLastIndex((one, i) => i <= b && one !== "^");
           const next = cells.findIndex((one, i) => i > b && one !== "^");
           const isWhole = isLocked
@@ -868,7 +872,7 @@ async function rest(): Promise<void> {
   }
 }
 
-/** 400 more were run once, when this was written. */
+/** 400 more were run once, when the deleted activity was added. */
 const AFTERNOONS = 100;
 
 describe("a week changed by hand, as today's week editor does it", () => {

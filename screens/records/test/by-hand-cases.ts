@@ -304,6 +304,21 @@ export const byHandCases: Readonly<
       assert.deepEqual(await open(camp), locked);
     },
 
+  "built over an activity only noted from a file, not locked: Generate may move it (GEN-9.9)":
+    async (camp) => {
+      const { opened } = await begun(camp, (a) => [a]);
+      const pottery = { kind: "A", id: null, name: "Pottery" } as const;
+      await saved(camp, {
+        ...editOf(opened, runOf(opened, ["A=Pottery"], 0, [])),
+        items: [pottery]
+      });
+      const noted = await open(camp);
+      assert.equal(rowOf(noted).slots[0], "A=Pottery");
+      const built = camp.built({ ...noted, schedule: opened.schedule }, 2);
+      await saved(camp, built);
+      assert.notEqual(rowOf(await open(camp)).slots[0], "A=Pottery");
+    },
+
   "by hand: all of it or none": async (camp) => {
     const { opened, other } = await begun(camp, (a) => [a]);
     const second = runOf(opened, [other], 1);
