@@ -1090,5 +1090,11 @@
     "text": "shoresh-heavy.lock",
     "bucket": "D",
     "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
+  },
+  {
+    "path": "skills/helper-brief/helper-rules.md",
+    "text": "shoresh-heavy.lock",
+    "bucket": "D",
+    "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
   }
 ]
