@@ -276,6 +276,14 @@ describe("cells", () => {
     assert.deepEqual(await nowIn(id), ["Blue: ,", "Gold: Archery,"]);
   });
 
+  it("an edit sent as nothing, or of nothing, is refused in words", async () => {
+    const id = await colorWar();
+    for (const edits of [[null], [{}], [{ runs: null }], [{ runs: [null] }]]) {
+      await refuses(call("saveCells", { itemId: id, edits }), NOT_READ);
+    }
+    assert.equal((await openPlan(id)).revision, 4);
+  });
+
   it("an edit is a conflict at a station gone, time blocks moved, or in the middle of another", async () => {
     const id = await colorWar();
     const at = async (...its: object[]): Promise<readonly number[]> =>
@@ -652,6 +660,82 @@ describe("an import", () => {
     assert.equal(outcome.plan.hasEntries, true);
   });
 
+  it("leaves a cell Open that goes on from an empty one", async () => {
+    const id = await added("SpecialEvent", "Sports Day");
+    const blocks = [
+      ...MORNING,
+      { name: "Last", startTime: "11:20", endTime: "12:00" }
+    ];
+    const outcome = await importing(
+      id,
+      null,
+      [column("Blue", "", "^", "Swim"), column("Gold", "Swim", "", "^")],
+      { blocks }
+    );
+    assert.deepEqual(shown(outcome), ["Blue: ,,Swim", "Gold: Swim,,"]);
+    assert.equal(outcome.placed, 2);
+  });
+
+  it("names a special day's groups as setup does now", async () => {
+    const id = await added("SpecialDay", "Field Day");
+    const [first] = (await camp.setup(OPEN_SEASON)).groups;
+    assert.ok(first);
+    await change({
+      do: "change",
+      kind: "groups",
+      row: { ...first, name: "Owls" }
+    });
+    const outcome = await importing(id, 1, [
+      column("Owls", "Archery", ""),
+      column(first.name, "Swim", "")
+    ]);
+    assert.deepEqual(outcome.notGroups, [first.name]);
+    assert.equal(shown(outcome)[0], "Owls: Archery,");
+  });
+
+  it("takes the set time of the first program by name when two have one of that name", async () => {
+    const { programs, timeBlocks, fixedActivities } =
+      await camp.setup(OPEN_SEASON);
+    const [[program], [block], [fixed]] = [
+      programs,
+      timeBlocks,
+      fixedActivities
+    ];
+    assert.ok(program && block && fixed);
+    const other = {
+      program: "p1",
+      timeBlock: "b90",
+      lastTimeBlock: "b90",
+      id: "fix90"
+    };
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "add",
+            kind: "programs",
+            row: { ...program, id: "p1", name: "after Care" }
+          },
+          {
+            do: "add",
+            kind: "timeBlocks",
+            row: { ...block, id: "b90", program: "p1" }
+          },
+          { do: "add", kind: "fixedActivities", row: { ...fixed, ...other } }
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
+    const id = await added("SpecialEvent", "Sports Day");
+    const { plan } = await importing(id, null, [
+      column("Blue", fixed.name, "")
+    ]);
+    assert.deepEqual(
+      plan?.schedule.days[0].items.map((item) => [item.kind, item.id]),
+      [["F", "fix90"]]
+    );
+  });
+
   it("asks before it replaces time blocks a person changed", async () => {
     const id = await added("SpecialDay", "Field Day");
     await frame(id, 1, {
@@ -723,6 +807,18 @@ describe("an import", () => {
         blocks: [{ name: "", startTime: "nine", endTime: "09:50" }, MORNING[1]]
       }),
       badTime
+    );
+    await refuses(
+      importing(id, null, [good], { blocks: [null, MORNING[1]] }),
+      badTime
+    );
+    await refuses(
+      call("importPlan", {
+        itemId: id,
+        revision: null,
+        imported: { blocks: MORNING, columns: [null] }
+      }),
+      "That file could not be read. Try again."
     );
     const blocks = Array.from({ length: 41 }, () => MORNING[0]);
     await refuses(importing(id, null, [good], { blocks }), tooBig);

@@ -14,7 +14,7 @@ import { activityNamed, checkedName, tidy } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest, UNREADABLE } from "./errors.ts";
-import { textOr, type Here, type Row } from "./here.ts";
+import { rowsSent, textOr, type Here, type Row } from "./here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import { notThere } from "./special-placing.ts";
 import {
@@ -244,9 +244,12 @@ function editMade(shape: Shape, runs: readonly Run[]): Shape | null {
 /** Cell edits, each made only if its cells still hold what the person saw. */
 export async function saveCells(here: Here, sent: Sent): Promise<Row> {
   const { itemId } = sent;
-  const edits = (listIn(sent["edits"]) as Row[]).map((edit) => {
+  const edits = rowsSent(sent["edits"]).map((edit) => {
     refuseTheRest(edit, ["runs"]);
-    return (listIn(edit["runs"]) as Row[]).map(runSent);
+    if (!Array.isArray(edit["runs"])) {
+      throw refusalFromServer(UNREADABLE);
+    }
+    return rowsSent(edit["runs"]).map(runSent);
   });
   const { answer: conflicts } = await changing(
     here.camp,

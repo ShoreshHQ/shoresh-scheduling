@@ -37,10 +37,11 @@ export const shapeOf = ({
   slots: rows.map((row) => slotsOf(cellsOf(row, blocks.length), items, called))
 });
 
-/** Whether a cell goes on with what is just above it. */
+/** Whether a cell goes on with what is just above it: nothing goes on from an Open cell. */
 const goesOn = (row: readonly string[], b: number): boolean =>
   b > 0 &&
   carriesOn(row[b] ?? OPEN) &&
+  ownerOf(row[b] ?? OPEN) !== OPEN &&
   ownerOf(row[b - 1] ?? OPEN) === ownerOf(row[b] ?? OPEN);
 
 /** Written back as cells: a placement a change cut in two is two, and an item no cell holds goes. */
