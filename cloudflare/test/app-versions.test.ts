@@ -120,8 +120,10 @@ const screen = (controller: string, scheduleId: string) => {
       call<Result>("publish")({ seenRevisions, seenPublishedId }),
     unpublish: (seenPublishedId: string | null) =>
       call<Result>("unpublish")({ seenPublishedId }),
-    restore: <T = boolean>(versionId: string, seenRevisions: unknown) =>
-      call<T>("restoreVersion")({ versionId, seenRevisions })
+    restore: <T = readonly string[] | null>(
+      versionId: string,
+      seenRevisions: unknown
+    ) => call<T>("restoreVersion")({ versionId, seenRevisions })
   };
 };
 const generated = screen("GeneratedScheduleController", DRAFT);
@@ -472,7 +474,7 @@ describe("versions of the generated week", () => {
     await build([2, 3], { action: "FillOpen", option: 5, notes: true });
     const before = await inputs();
     assert.notEqual(before.engine.notes, null);
-    assert.equal(await generated.restore(id, before.revision), true);
+    assert.deepEqual(await generated.restore(id, before.revision), []);
     open(storage);
     const after = await inputs();
     assert.equal(mondays(after.days), "3,2,,,1,");
@@ -498,7 +500,7 @@ describe("versions of the generated week", () => {
     const { revision } = await inputs();
     await build([2], { action: "FillOpen" });
     for (const stale of [revision, null, undefined, ""]) {
-      assert.equal(await generated.restore(id, stale), false);
+      assert.equal(await generated.restore(id, stale), null);
     }
     assert.equal(mondays((await inputs()).days), ",2,3,,1,");
     assert.equal((await versions()).length, 1);
@@ -512,7 +514,7 @@ describe("versions of the generated week", () => {
     const { revision } = await inputs();
     await change(camp, "fixedActivities", "fix1", { name: "Picnic" });
     await change(camp, "activities", "a1", { name: "Bows" });
-    assert.equal(await generated.restore(id, revision), true);
+    assert.deepEqual(await generated.restore(id, revision), []);
     const { days } = await inputs();
     assert.equal(mondays(days), "3,2,,,1,");
     assert.deepEqual(
@@ -522,9 +524,9 @@ describe("versions of the generated week", () => {
     // Saved with the new names, it comes back too.
     const renamed = await generated.save("Renamed");
     await build([2], { action: "Rebuild" });
-    assert.equal(
+    assert.deepEqual(
       await generated.restore(renamed, (await inputs()).revision),
-      true
+      []
     );
     assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });
@@ -548,18 +550,21 @@ describe("versions of the generated week", () => {
     assert.deepEqual(await goneNow(), ["Archery"]);
     const { versionId, revision } = await rebuiltWithout();
     assert.deepEqual(await goneNow(), []);
-    assert.equal(
-      await of<boolean>("GeneratedUndoController.undoBuild")({
+    assert.deepEqual(
+      await of("GeneratedUndoController.undoBuild")({
         scheduleId: DRAFT,
         versionId,
         seenRevisions: revision
       }),
-      true
+      []
     );
     assert.equal(mondays((await inputs()).days), "3,2,,,1,");
     assert.deepEqual(await goneNow(), ["Archery"]);
     await rebuiltWithout();
-    assert.equal(await generated.restore(id, (await inputs()).revision), true);
+    assert.deepEqual(
+      await generated.restore(id, (await inputs()).revision),
+      []
+    );
     assert.equal(mondays((await inputs()).days), "3,2,,,1,");
     assert.deepEqual(await goneNow(), ["Archery"]);
     // Built by a person, it still can't be: only a version brings it back.
@@ -696,8 +701,8 @@ describe("versions of the generated week", () => {
 
   it("start a week not generated yet, once", async () => {
     const camp = open();
-    const start = (versionId: string): Promise<boolean> =>
-      of<boolean>("GeneratedScheduleController.restoreVersionAsNew")({
+    const start = (versionId: string): Promise<unknown> =>
+      of("GeneratedScheduleController.restoreVersionAsNew")({
         ...WEEK,
         versionId
       });
@@ -712,14 +717,14 @@ describe("versions of the generated week", () => {
         days: placed(await blankDays(camp), "3,2,,,1,")
       })
     );
-    assert.equal(await start("earlier"), true);
+    assert.deepEqual(await start("earlier"), []);
     const now = await inputs();
     assert.equal(now.scheduleId, DRAFT);
     assert.equal(now.option, 4);
     assert.equal(mondays(now.days), "3,2,,,1,");
     // Nothing was there to keep first.
     assert.equal((await versions()).length, 1);
-    assert.equal(await start("earlier"), false);
+    assert.equal(await start("earlier"), null);
   });
 
   it("start a week though a set time was renamed since", async () => {
@@ -735,12 +740,12 @@ describe("versions of the generated week", () => {
       })
     );
     await change(camp, "fixedActivities", "fix1", { name: "Picnic" });
-    assert.equal(
+    assert.deepEqual(
       await of("GeneratedScheduleController.restoreVersionAsNew")({
         ...WEEK,
         versionId: "earlier"
       }),
-      true
+      []
     );
     const { days: now } = await inputs();
     assert.equal(mondays(now), "3,2,,,1,");
@@ -882,17 +887,17 @@ describe("versions of the generated week", () => {
         days: days.slice(1)
       })
     );
-    assert.equal(
+    assert.deepEqual(
       await generated.restore("hand", (await inputs()).revision),
-      true
+      []
     );
     const [monday] = (await inputs()).days;
     assert.equal(monday?.rows[0], "3,2,,,1,");
     // Its fixed activity, the last filled, never is (LOCK-1.3).
     assert.equal(monday.locks[0], "1,1,,,,");
-    assert.equal(
+    assert.deepEqual(
       await generated.restore("short", (await inputs()).revision),
-      true
+      []
     );
     const now = await inputs();
     assert.deepEqual(
@@ -963,8 +968,8 @@ describe("a build that replaces the week", () => {
         [versionId, name, "AutoSaved"]
       );
       assert.equal(mondays((await view(versionId)).days), "3,2,,,1,");
-      const undo = (seenRevisions: string): Promise<boolean> =>
-        of<boolean>("GeneratedUndoController.undoBuild")({
+      const undo = (seenRevisions: string): Promise<unknown> =>
+        of("GeneratedUndoController.undoBuild")({
           scheduleId: DRAFT,
           versionId,
           seenRevisions
@@ -976,8 +981,8 @@ describe("a build that replaces the week", () => {
           days.every(({ items }) => items.every(({ kind }) => kind !== "A"))
         );
       }
-      assert.equal(await undo("0"), false);
-      assert.equal(await undo(revision), true);
+      assert.equal(await undo("0"), null);
+      assert.deepEqual(await undo(revision), []);
       const now = await inputs();
       assert.equal(mondays(now.days), "3,2,,,1,");
       assert.equal(now.option, 3);
@@ -1277,9 +1282,9 @@ describe("publishing the generated week", () => {
     // Publishing again is a first publish; and history comes back into the week.
     assert.equal((await generated.preview()).published, null);
     await build([2], { action: "FillOpen" });
-    assert.equal(
+    assert.deepEqual(
       await generated.restore(first.id, (await inputs()).revision),
-      true
+      []
     );
     assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });

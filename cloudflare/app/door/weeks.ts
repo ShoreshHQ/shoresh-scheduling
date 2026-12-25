@@ -17,7 +17,7 @@ import { refuseBySetup } from "./built-by-setup.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import { restoreInto, seenBy } from "./restore.ts";
+import { noRoomSaid, restoreInto, seenBy } from "./restore.ts";
 import { changedSince, setupNow, type SetupThen } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { startBlankWeek, startFromWeek } from "./manual-start.ts";
@@ -248,11 +248,13 @@ export function weeks(here: Here): Family {
         versionId,
         seenRevisions
       }) =>
-        restoreInto(
-          here,
-          await draftToEdit(here, scheduleId, "Generated"),
-          { versionId, seen: seenRevisions },
-          KEPT_FIRST.undo
+        noRoomSaid(
+          await restoreInto(
+            here,
+            await draftToEdit(here, scheduleId, "Generated"),
+            { versionId, seen: seenRevisions },
+            KEPT_FIRST.undo
+          )
         ),
       "ManualBuildController.getDraft": ({ programId, weekId }) => {
         const draft = manualDraftOf(here, programId, weekId);
