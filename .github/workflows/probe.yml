@@ -23,14 +23,14 @@ jobs:
         working-directory: core
         run: ./build-wasm.sh --features live --target-dir target/live
       - run: npm ci
-      - name: trial-page.test.ts, 4 times, with what each failure said
+      - name: trial-page.test.ts, 8 times, with what each failure said
         run: |
           mkdir -p /tmp/runs
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5 6 7 8; do
             node --test --import ./test/limit.ts --test-concurrency=1 test/trial-page.test.ts > /tmp/runs/$i.log 2>&1 || true
             echo "run $i: $(grep -c '^ *not ok' /tmp/runs/$i.log) not ok"
           done
-          echo "=== what run 1 said"; grep -E -A14 '^ *not ok' /tmp/runs/1.log | grep -vE "^ *(at |async )" | cut -c1-300 | head -150
+          echo "=== what runs said"; grep -h -E -A14 '^ *not ok' /tmp/runs/*.log | grep -vE "^ *(at |async )" | cut -c1-300 | head -200
           grep -h DIAG /tmp/runs/*.log | cut -c1-700 | sort | uniq -c | head -30
       - name: the keyboard test 40 times, with two busy loops taking the runner's two cores
         run: |

@@ -44,6 +44,10 @@ const address = (...more: string[]): string =>
 async function visit(where = ""): Promise<Page> {
   const page = await browser.page();
   await page.goto(address(where));
+  if (where === "") {
+    // Not at the load, which comes before the cards are shown: a key before that has nothing to reach.
+    await cardsCanBePressed(page);
+  }
   return page;
 }
 
@@ -70,6 +74,35 @@ async function generate(page: Page): Promise<void> {
 }
 
 /** What the focused thing is called. */
+/**
+ * The cards can be pressed: the page holds them back until its font is in (or 3 seconds are up),
+ * and a card that is hidden can't take a key or a press. On a slow machine that is after the load.
+ */
+const cardsCanBePressed = (page: Page): Promise<void> =>
+  page.until(
+    `(() => { const card = document.querySelector("a.choice"); return card !== null && card.checkVisibility({ visibilityProperty: true }); })()`,
+    10
+  );
+
+/** A frame has been drawn since now (and another after it), so the page has acted on what came before. */
+const afterFrames = (page: Page): Promise<unknown> =>
+  page.run(
+    "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+  );
+
+/** The dots are on the canvas: the first frame has been drawn. */
+const dotsDrawn = (page: Page): Promise<void> =>
+  page.until(
+    `(() => {
+      const canvas = document.querySelector("canvas.dots");
+      if (canvas === null || canvas.width === 0) return false;
+      const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true;
+      return false;
+    })()`,
+    10
+  );
+
 const focused = (page: Page): Promise<unknown> =>
   page.run(
     "document.activeElement.getAttribute('aria-label') ?? document.activeElement.innerText"
@@ -132,18 +165,7 @@ describe("the choice", () => {
   });
 
   it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
-    const page = await browser.page();
-    await page.first(`window.tl = [];
-      const mark = (what) => tl.push([what, Math.round(performance.now())]);
-      addEventListener("load", () => mark("load"));
-      document.addEventListener("DOMContentLoaded", () => {
-        new MutationObserver(() => { if (document.querySelector(".choosing.ready")) mark("ready"); }).observe(document.querySelector(".choosing"), { attributes: true });
-        mark("dcl");
-      });
-      addEventListener("keydown", () => mark("key"), true);
-      addEventListener("focusin", (e) => mark("focus " + e.target.tagName), true);`);
-    await page.goto(address(""));
-    try {
+    const page = await visit();
     await page.press("Tab");
     assert.match(
       String(await focused(page)),
@@ -160,10 +182,6 @@ describe("the choice", () => {
     assert.equal(await focused(page), "All Camps");
     await page.press("Enter");
     await arrived(page, "/try/");
-    } catch (error) {
-      console.log("DIAG1", JSON.stringify(await page.run("tl")), String(await page.run("getComputedStyle(document.querySelector('a.choice')).visibility")));
-      throw error;
-    }
     await page.close();
   });
 
@@ -351,49 +369,89 @@ describe("on a phone, and in high contrast", () => {
   });
 });
 
+/** Counts every drawing of the dot field, and the strongest a dot has been drawn since, from the first. */
+const COUNT_DRAWINGS = `window.drawn = 0;
+  window.peak = 0;
+  const clear = CanvasRenderingContext2D.prototype.clearRect;
+  const fill = CanvasRenderingContext2D.prototype.fill;
+  CanvasRenderingContext2D.prototype.clearRect = function (...all) {
+    if (this.canvas.className === "dots") window.drawn += 1;
+    return clear.apply(this, all);
+  };
+  CanvasRenderingContext2D.prototype.fill = function (...all) {
+    if (this.canvas.className === "dots") {
+      const alpha = Number(String(this.fillStyle).split(",").at(-1)?.replace(")", ""));
+      window.peak = Math.max(window.peak, alpha);
+    }
+    return fill.apply(this, all);
+  };`;
+
 describe("the dot field", () => {
   /** The strongest a dot is drawn anywhere on the field: warm ones are stronger than the rest. */
-  const strongest = (page: Page): Promise<unknown> =>
-    page.run(`(() => {
+  const strongest = (page: Page): Promise<number> =>
+    page
+      .run(
+        `(() => {
       const canvas = document.querySelector("canvas.dots");
       const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
       let most = 0;
       for (let i = 3; i < data.length; i += 4) most = Math.max(most, data[i]);
       return most;
-    })()`);
+    })()`
+      )
+      .then(Number);
+
+  /** How many times the field has been drawn. A field at rest is drawn when it changes, never again. */
+  const drawn = (page: Page): Promise<number> =>
+    page.run("window.drawn").then(Number);
+
+  /** A page that counts every drawing of the field, from its first. */
+  async function counting(
+    where: string,
+    start: Browser = browser
+  ): Promise<Page> {
+    const page = await start.page();
+    await page.first(COUNT_DRAWINGS);
+    await page.goto(address(where));
+    await page.size(1280, 800);
+    await dotsDrawn(page);
+    await afterFrames(page);
+    return page;
+  }
+
+  const moves = [
+    [200, 200],
+    [215, 210],
+    [230, 220],
+    [245, 230]
+  ] as const;
+  const wiggle = async (page: Page): Promise<void> => {
+    for (const [x, y] of moves) {
+      await page.mouseTo(x, y);
+    }
+    await afterFrames(page);
+    await afterFrames(page);
+  };
 
   it("warms near a mouse, and at once stops, at rest, when reduced motion is turned on", async () => {
-    const page = await visit();
-    await page.size(1280, 800);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const rest = Number(await strongest(page));
+    const page = await counting("");
+    const rest = await strongest(page);
     assert.ok(rest > 0, "there are dots");
-    for (const [x, y] of [
-      [200, 200],
-      [215, 210],
-      [230, 220]
-    ] as const) {
-      await page.mouseTo(x, y);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    console.log("DIAG2", rest, await strongest(page), await page.run(`JSON.stringify([matchMedia("(hover: hover) and (pointer: fine)").matches, matchMedia("(prefers-reduced-motion: reduce)").matches, document.hidden])`));
-    for (const ms of [100, 300, 1000]) {
-      await new Promise((resolve) => setTimeout(resolve, ms));
-      console.log("DIAG2 later", ms, await strongest(page));
-    }
-    assert.ok(Number(await strongest(page)) > rest, "a dot is warm");
+    const resting = Number(await page.run("window.peak"));
+    await wiggle(page);
+    // Drawn warm, in some frame: what the tests below hold still.
+    assert.ok(Number(await page.run("window.peak")) > resting, "a dot is warm");
     await page.prefers("prefers-reduced-motion", "reduce");
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await afterFrames(page);
     assert.equal(await strongest(page), rest, "at rest at once");
-    for (const [x, y] of [
-      [300, 300],
-      [315, 310],
-      [330, 320]
-    ] as const) {
-      await page.mouseTo(x, y);
+    const at = await drawn(page);
+    for (const [x, y] of moves) {
+      await page.mouseTo(x + 100, y + 100);
     }
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await afterFrames(page);
+    await afterFrames(page);
     assert.equal(await strongest(page), rest, "and stay so");
+    assert.equal(await drawn(page), at, "and nothing is drawn again");
     await page.close();
   });
 
@@ -412,35 +470,50 @@ describe("the dot field", () => {
     }
   });
 
-  it("is still drawn, and never moves, when reduced motion is on from the start", async () => {
+  it("is still drawn, and never drawn again, when reduced motion is on from the start", async () => {
     const page = await browser.page();
     await page.prefers("prefers-reduced-motion", "reduce");
+    await page.first(COUNT_DRAWINGS);
     await page.goto(address(""));
     await page.size(1280, 800);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const rest = Number(await strongest(page));
+    await dotsDrawn(page);
+    await afterFrames(page);
+    const rest = await strongest(page);
     assert.ok(rest > 0, "the dots are there");
-    for (const [x, y] of [
-      [200, 200],
-      [215, 210],
-      [230, 220]
-    ] as const) {
-      await page.mouseTo(x, y);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const at = await drawn(page);
+    assert.ok(at > 0, "and were drawn");
+    await wiggle(page);
     assert.equal(await strongest(page), rest);
+    assert.equal(await drawn(page), at, "and nothing is drawn again");
     await page.close();
   });
 
-  it("is still for touch", async () => {
-    const page = await visit();
-    await page.size(375, 812);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const rest = Number(await strongest(page));
-    await page.mouseTo(100, 300);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+  it("is still, and never drawn again, for a finger or a pen on a computer that has a mouse", async () => {
+    const page = await counting("");
+    const rest = await strongest(page);
+    const at = await drawn(page);
+    await page.otherPointerAcross("touch", [200, 200], [245, 230]);
+    await page.otherPointerAcross("pen", [245, 230], [300, 260]);
+    await afterFrames(page);
+    await afterFrames(page);
     assert.equal(await strongest(page), rest);
+    assert.equal(await drawn(page), at, "and nothing is drawn again");
     await page.close();
+  });
+
+  it("is still, and never drawn again, on a touch screen, whatever moves over it", async () => {
+    const touch = await startBrowser("touch");
+    try {
+      const page = await counting("", touch);
+      const rest = await strongest(page);
+      const at = await drawn(page);
+      await wiggle(page);
+      assert.equal(await strongest(page), rest);
+      assert.equal(await drawn(page), at, "and nothing is drawn again");
+      await page.close();
+    } finally {
+      await touch.stop();
+    }
   });
 });
 
@@ -461,38 +534,48 @@ describe("a cell of several groups, on a phone", () => {
         )) as number;
         for (let at = 0; at < found; at += 1) {
           for (const share of [0, 0.5, 1]) {
-            // Where the words are, against the screen's edges, when the grid is scrolled this far.
+            // What a visitor sees: the part of the cell to the right of the times, which stay in view.
+            // Where that part is wide enough for the words, they are in it (they stay beside the
+            // times while the cell scrolls); where it is not, the cell is going out of view, and the
+            // part of it that is left behind the times is covered by them.
             const seen = (await page.run(`(() => {
               const scroller = document.querySelector(".frame-scroll");
               scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * ${String(share)};
               const cell = document.querySelectorAll(".cell_wide")[${String(at)}];
               const edge = scroller.getBoundingClientRect();
+              const times = document.querySelector(".block-time").getBoundingClientRect().right;
               const box = cell.getBoundingClientRect();
               const words = cell.querySelector(".cell-words").getBoundingClientRect();
+              const shownFrom = Math.max(box.left, times);
+              const shownTo = Math.min(box.right, edge.right);
+              const room = shownTo - shownFrom;
+              // Where the cell is left of the times' edge, the topmost thing there is the times.
+              const covered = box.right > edge.left + 1 && box.left < times
+                ? document.elementFromPoint(
+                    (Math.max(box.left, edge.left) + Math.min(box.right, times)) / 2,
+                    box.top + box.height / 2
+                  )?.closest(".block-time, .head") !== null
+                : true;
               return {
-                shown: box.right > edge.left + 1 && box.left < edge.right - 1,
-                inside: words.left >= edge.left - 1 && words.right <= edge.right + 1,
+                fits: room >= words.width,
+                inside: words.left >= shownFrom - 1 && words.right <= shownTo + 1,
+                covered,
                 text: cell.textContent.trim()
               };
-            })()`)) as { shown: boolean; inside: boolean; text: string };
-            if (seen.shown && !seen.inside) {
-              console.log("DIAG3", day, share, JSON.stringify(await page.run(`(() => {
-                const scroller = document.querySelector(".frame-scroll");
-                const cell = document.querySelectorAll(".cell_wide")[${String(at)}];
-                const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.width].map(Math.round); };
-                return { scrollbar: [scroller.offsetWidth - scroller.clientWidth, scroller.offsetHeight - scroller.clientHeight],
-                  scroller: r(scroller), cell: r(cell), words: r(cell.querySelector(".cell-words")),
-                  scrollLeft: scroller.scrollLeft, scrollWidth: scroller.scrollWidth, clientWidth: scroller.clientWidth,
-                  fonts: [...document.fonts].map((f) => f.weight + f.status), font: getComputedStyle(cell).fontFamily.slice(0, 40),
-                  sticky: getComputedStyle(cell.querySelector(".cell-words")).left, head: getComputedStyle(document.documentElement).getPropertyValue("--scheduler-head-w") };
-              })()`)));
-            }
-            if (seen.shown) {
-              assert.equal(
-                seen.inside,
-                true,
-                `${day}, "${seen.text}", scrolled ${String(share)}`
-              );
+            })()`)) as {
+              fits: boolean;
+              inside: boolean;
+              covered: boolean;
+              text: string;
+            };
+            const where = `${day}, "${seen.text}", scrolled ${String(share)}`;
+            assert.equal(
+              seen.covered,
+              true,
+              `${where}: the part left of the times is covered by them`
+            );
+            if (seen.fits) {
+              assert.equal(seen.inside, true, where);
             }
           }
           wide += 1;

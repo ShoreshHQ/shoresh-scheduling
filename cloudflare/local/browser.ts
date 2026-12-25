@@ -266,6 +266,25 @@ export class Page {
     }
   }
 
+  /**
+   * A pointer that is not the mouse (a finger, a pen) moves over the page, as on a computer that
+   * has a mouse and a touch screen. Sent from the page: switching Chrome to touch would make it
+   * say it has no mouse at all, which is another case.
+   */
+  async otherPointerAcross(
+    type: "touch" | "pen",
+    from: [number, number],
+    to: [number, number]
+  ): Promise<void> {
+    await this.run(`(() => {
+      for (const [x, y] of [${JSON.stringify(from)}, ${JSON.stringify(to)}]) {
+        dispatchEvent(new PointerEvent("pointermove", {
+          pointerType: ${JSON.stringify(type)}, clientX: x, clientY: y, bubbles: true
+        }));
+      }
+    })()`);
+  }
+
   /** The mouse moves to a place on the page. */
   async mouseTo(x: number, y: number): Promise<void> {
     await this.#send("Input.dispatchMouseEvent", {
@@ -342,7 +361,20 @@ export interface Browser {
   readonly stop: () => Promise<void>;
 }
 
-export async function startBrowser(): Promise<Browser> {
+/**
+ * What the browser says its pointer is, whatever this computer has: a mouse (hover, fine), or a
+ * touch screen (no hover, coarse). Headless Chrome on Linux has no mouse of its own to report.
+ */
+const POINTERS = {
+  mouse:
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+  touch:
+    "--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"
+} as const;
+
+export async function startBrowser(
+  pointer: keyof typeof POINTERS = "mouse"
+): Promise<Browser> {
   const chrome = CHROMES.find((one) => one !== undefined && existsSync(one));
   if (chrome === undefined) {
     throw new Error("Chrome isn't on this computer (CHROME_PATH says where)");
@@ -356,6 +388,7 @@ export async function startBrowser(): Promise<Browser> {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--no-default-browser-check",
+      POINTERS[pointer],
       // It asks nobody anything but the Worker on this computer.
       "--disable-background-networking",
       "--disable-component-update",
