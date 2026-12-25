@@ -943,19 +943,27 @@ describe("INGEST-4.11: a special day in a camp of two programs covers both", () 
 
   it("INGEST-4.22: with two programs' own Fridays, a third is in the one chosen, the second time too", () => {
     const cubs = ["Cub 1", "Cub 2"];
-    const short = ["Block A 9:05-9:55", "Block B 10:15-11:20"];
+    const short = ["Block A 8:05-8:55", "Block B 9:20-10:20"];
+    const early = [
+      "Period 1 8:00-8:40",
+      "Period 2 8:50-9:30",
+      "Lunch 11:20-11:50",
+      "Period 3 12:10-12:50",
+      "Period 4 1:10-1:50"
+    ];
     const three = [
       ...files,
       ...[0, 1, 2].map((w) =>
         file(`Cubs - Week ${w + 1}.csv`, [
           sheetOf(
             "C",
-            weekRows(w, (d) => (w === 1 && d === 4 ? short : late), cubs)
+            weekRows(w, (d) => (w === 1 && d === 4 ? short : early), cubs)
           )
         ])
       )
     ];
     const asks = propose(three, existingSetup({ weeks }));
+    expect(asks.timetables).toHaveLength(3);
     const clash = asks.asks.find((a) => a.type === "specialDayClash");
     const answers = { [clash.id]: clash.options[0] };
     const first = propose(three, existingSetup({ weeks }), answers);
