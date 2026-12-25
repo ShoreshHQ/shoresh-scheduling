@@ -22,7 +22,7 @@ import {
   tab
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
-import { generated } from "./engine.ts";
+import { generated, replyTo } from "./engine.ts";
 
 const LWC = path.resolve(
   import.meta.dirname,
@@ -267,6 +267,40 @@ describe("today's screens' door, over the camp in this tab", () => {
     ]);
     assert.ok("answer" in again);
     await isThere(1, ["first", "again"]);
+  });
+
+  it("lays a week down once for each setup, and one of a setup since changed isn't saved", async () => {
+    let laid = 0;
+    const camp = open(tab(), MEDIUM, (request) => {
+      laid += request.includes('"startWeek"') ? 1 : 0;
+      return Promise.resolve(replyTo(request));
+    });
+    const here = hereIn(camp);
+    const { seen, schedule } = await here.opened();
+    await here.opened();
+    assert.equal(laid, 1);
+    await rename("Acorn Owls", "Acorns");
+    const old = await camp.records.save({
+      what: "builtWeek",
+      season: "season",
+      program: "p2",
+      week: "w2",
+      seen,
+      option: 1,
+      notes: null,
+      days: schedule.days.map(({ date, items, rows }) => ({
+        date,
+        items,
+        rows
+      }))
+    });
+    assert.ok("failure" in old);
+    assert.equal(old.failure.kind, "changedSince");
+    await here.opened();
+    assert.equal(laid, 2);
+    // One that isn't in setup is never asked for.
+    await assert.rejects(here.opened("p2", "w9"), refused(/Reload the page/));
+    assert.equal(laid, 2);
   });
 
   it("still saves a built week once what is in it is renamed or moved in setup", async () => {
