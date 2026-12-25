@@ -206,9 +206,8 @@ function dayNames({ season, program }: Week): (date: string) => string {
   const { first } = campDays(program.days, season.startDate);
   return (date) => {
     const day = new Date(`${date}T12:00:00Z`);
-    const weekday = day.getUTCDay() || 7;
     return season.numberedDays
-      ? `Day ${String(((weekday - first + 7) % 7) + 1)}`
+      ? `Day ${String(((day.getUTCDay() - first + 7) % 7) + 1)}`
       : day.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
   };
 }

@@ -5,6 +5,7 @@ import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import type { Term } from "./fields.ts";
 import type { Built, Here } from "./here.ts";
+import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { whyInUse } from "./setup-in-use.ts";
 import { fullSetup, type FullSetup } from "./setup-rows.ts";
@@ -116,10 +117,40 @@ function inside(
   return term === "Program" || term === "Week"
     ? `Anything inside it is deleted too.${savedSchedules(
         words,
-        schedules.filter(({ program, week }) => [program, week].includes(id))
+        schedulesOf(now, term, id, schedules)
       )}`
     : "";
 }
+
+/** PublishedHistory: a season, program or week whose schedule was ever published is kept as history. */
+function whyKept(
+  words: Words,
+  term: Term,
+  row: Whole,
+  schedules: readonly Listed[]
+): string | null {
+  const isHistory = ({ status, publishedAt }: Listed): boolean =>
+    status === "Published" || publishedAt !== null;
+  if (!schedules.some(isHistory)) {
+    return null;
+  }
+  const says = `"${String(row["name"])}" has ${words.pIn("PublishedSchedule")}, which are kept as history, so this ${words.sIn(term)} can't be deleted.`;
+  return term === "Season" ? `${says} Archive it instead.` : says;
+}
+
+/** The schedules that go with a season, program or week; none with anything else. */
+const schedulesOf = <T extends Pick<Built, "program" | "week">>(
+  now: FullSetup,
+  term: Term,
+  id: string,
+  all: readonly T[]
+): T[] =>
+  all.filter(({ program, week }) =>
+    term === "Season"
+      ? now.programs.some((one) => one.id === program)
+      : (term === "Program" && program === id) ||
+        (term === "Week" && week === id)
+  );
 
 export async function deletePreview(
   { camp, schedules }: Here,
@@ -172,7 +203,11 @@ export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   await changing(camp, ({ now, words, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
-    const why = whyInUse(now, words, term, row.id);
+    // Asked in the change's own turn, so nothing is published in between. The question before it
+    // doesn't say so of a program or a week: today only the delete does.
+    const why =
+      whyInUse(now, words, term, row.id) ??
+      whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);
     }

@@ -356,6 +356,24 @@ describe("versions and publishing, walked", () => {
       const names = await screen.versions();
       assert.equal(names.length, 1);
       assert.match(names[0] ?? "", /^Published /);
+      // Its week is kept now: asked to delete it, setup says why not, and it is still there.
+      await go(page, "weeks");
+      const week = page
+        .locator('[data-screen="weeks"]')
+        .getByRole("button", { name: "Delete Week 1" });
+      await week.first().click();
+      await page
+        .locator("dialog, [role=dialog], [role=alertdialog]")
+        .getByRole("button", { name: "Delete Week 1" })
+        .click();
+      await page
+        .getByText(
+          /"Week 1" has published schedules, which are kept as history/
+        )
+        .first()
+        .waitFor();
+      await picture(page, "published-week-kept");
+      await week.first().waitFor({ state: "attached" });
     }));
 
   it("saves and restores by keyboard alone", () =>

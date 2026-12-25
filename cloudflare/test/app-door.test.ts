@@ -601,13 +601,17 @@ describe("today's screens' door, over the camp in this tab", () => {
     full = true;
     await assert.rejects(
       rename("Oak Owls", "Acorn Owls"),
-      refused(/^This browser didn't keep it\./)
+      refused(
+        /^This browser didn't keep it\. Delete old versions to make room\.$/
+      )
     );
     assert.throws(
       () => {
         camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
       },
-      refused(/^This browser didn't keep it\./)
+      refused(
+        /^This browser didn't keep it\. Delete old versions to make room\.$/
+      )
     );
     assert.deepEqual(await hereIn(camp).schedules(), []);
     assert.match(await setupText(), /"Acorn Owls"/);
@@ -969,7 +973,9 @@ describe("today's screens' door, over the camp in this tab", () => {
         full = true;
         await assert.rejects(
           save(camp, revision),
-          refused(/^This browser didn't keep it\./)
+          refused(
+            /^This browser didn't keep it\. A private window may keep nothing\.$/
+          )
         );
         assert.equal((await inputs()).option, null);
         assert.deepEqual(await hereIn(camp).schedules(), []);

@@ -45,7 +45,13 @@ export const startOver = (
     if (!isWeekOf(change.seen, now)) {
       return null;
     }
-    const made = builtRows(now.days, change.days, change.notes, new Set());
+    const made = builtRows(
+      now.days,
+      change.days,
+      change.notes,
+      new Set(),
+      change.what
+    );
     if (
       "failure" in made ||
       made.rows.some(

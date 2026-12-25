@@ -69,7 +69,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
-  has a `publishedAt` in `listed(camp)`. A week that gets its own special days has them carried into a published copy
+  has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
+  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
   by that family; until then Publish refuses such a week.
 - **Manual Build's week** is a kept schedule, opened by `openManualDraft` (`manual-draft.ts`) and started blank or
   as another week by `manual-start.ts`, over `copy-week.ts` and `week-rules.ts` (why something can't go in a week).

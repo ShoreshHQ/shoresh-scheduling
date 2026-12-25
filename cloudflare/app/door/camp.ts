@@ -30,6 +30,7 @@ import { thrown } from "./errors.ts";
 import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
+import { draftOf, SCHEDULES } from "./schedules.ts";
 import { startedWeek, type Started } from "./start-week.ts";
 
 export type { KeptRow };
@@ -67,7 +68,8 @@ export interface CampInTab {
   /**
    * One change to setup. `plan` is given setup as it is when its turn comes, and nothing else is saved
    * until the change is; it throws what the person is to be told instead of saving. The camp's own
-   * rules are asked after it, and what they refuse is thrown in their words.
+   * rules are asked after it, and what they refuse is thrown in their words. A schedule goes with its
+   * program or week, and so does all kept under its id.
    */
   readonly changeSetup: (
     plan: (now: SeasonSetup) => SetupEdit
@@ -183,6 +185,11 @@ export function campInThisTab(
   askCore: (request: string) => Promise<string>
 ): CampInTab {
   const kept = new KeptInTab(tab, `${KEPT} ${file}`);
+  // Each was held to its kind's shape as it was kept, or as this page opened.
+  const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
+    kept.rows.flatMap((one) =>
+      one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
+    );
 
   let there: Promise<KeptCamp> | undefined;
   const got = async (): Promise<KeptCamp> => {
@@ -318,13 +325,50 @@ export function campInThisTab(
     store = undefined;
   }
 
+  /** Every row kept under the id of a schedule that goes with what this deletes. */
+  const withTheirSchedules = (
+    camp: KeptCamp,
+    rows: readonly RowChange[]
+  ): KeptRow[] => {
+    const gone = new Set(
+      rows.flatMap((one) => (one.do === "delete" ? [one.id] : []))
+    );
+    const goes = (one: {
+      readonly season?: string;
+      readonly program: string;
+      readonly week: string;
+    }): boolean =>
+      [one.season, one.program, one.week].some(
+        (id) => id !== undefined && gone.has(id)
+      );
+    const seasonOf = new Map(
+      camp.seasons.flatMap(({ setup }) =>
+        setup.programs.map(({ id }) => [id, setup.season.id] as const)
+      )
+    );
+    const ids = new Set([
+      ...camp.schedules
+        .filter(goes)
+        .map(({ program, week }) => draftOf(program, week)),
+      ...keptOf(SCHEDULES)
+        .filter((one) =>
+          goes({ ...one, season: seasonOf.get(one.program) ?? "" })
+        )
+        .map(({ id }) => id)
+    ]);
+    return kept.rows
+      .filter(({ id, row }) => ids.has(id) && row !== null)
+      .map((one) => ({ ...one, row: null }));
+  };
+
   return {
     isLost: kept.isLost,
     setup: async () => setupOf(await campNow()),
     changeSetup: (plan) =>
       inTurn(async () => {
         const camp = await campNow();
-        const { rows, beside: more = [] } = plan(setupOf(camp));
+        const { rows, beside: ownRows = [] } = plan(setupOf(camp));
+        const more = [...ownRows, ...withTheirSchedules(camp, rows)];
         if (rows.length === 0) {
           if (more.length > 0) {
             kept.keep(kept.camp, more);
@@ -361,7 +405,7 @@ export function campInThisTab(
           await startIfNew(change);
           const there = weekThere(await campNow(), change);
           const named =
-            change.what === "builtWeek"
+            change.what === "builtWeek" || change.what === "restoredWeek"
               ? {
                   ...change,
                   days: asNamedThere(change.days, there?.days ?? [])
@@ -426,11 +470,7 @@ export function campInThisTab(
     keep(rows) {
       kept.keep(kept.camp, rows);
     },
-    // Each was held to its kind's shape as it was kept, or as this page opened.
-    kept: <K extends KeptKind>(kind: K) =>
-      kept.rows.flatMap((one) =>
-        one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
-      ),
+    kept: keptOf,
     changes: async () =>
       differences(setupOf(await asItCame()), setupOf(await campNow()))
   };

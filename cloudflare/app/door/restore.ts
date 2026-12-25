@@ -18,7 +18,10 @@ import { inSentence } from "./words.ts";
  * Whether the week is still as a screen saw it: the week alone, for what it sends back also says
  * which setup it saw (in-browser.ts), and setup never stops a Restore or a Publish.
  */
-export const asSeen = ({ seen }: Week, ticket: unknown): boolean =>
+export const asSeen = (
+  { seen }: Pick<Week, "seen">,
+  ticket: unknown
+): boolean =>
   typeof ticket === "string" &&
   ticket.split(".").at(-1) === seen.split(".").at(-1);
 
@@ -122,7 +125,8 @@ export async function restoreInto(
     return intoGenerated(here, draft.week, version, keptFirst);
   }
   const now = keptSchedules(here).find(({ id }) => id === draft.id);
-  if (now === undefined) {
+  // Saved again since it was read: nothing is waited for between this look and the keep.
+  if (now === undefined || !asSeen({ seen: String(now.revision) }, sent.seen)) {
     return false;
   }
   camp.keep([
