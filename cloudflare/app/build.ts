@@ -194,11 +194,29 @@ const noSupportCode: Plugin = {
   }
 };
 
+/** A file is measured before SheetJS unpacks it, which today's reader leaves to SheetJS (file-bytes.ts). */
+const READS_A_WORKBOOK = "new Uint8Array(await file.arrayBuffer())";
+const measuredFiles: Plugin = {
+  name: "measured files",
+  transform(code, id) {
+    if (id.split("?")[0] !== path.join(LWC, "importEngine/importEngine.js")) {
+      return null;
+    }
+    if (code.split(READS_A_WORKBOOK).length !== 2) {
+      this.error("c/importEngine no longer reads a workbook as it did.");
+    }
+    return `import { bytesOf } from "app/file-bytes";\n${code.replace(READS_A_WORKBOOK, "await bytesOf(file)")}`;
+  }
+};
+
 const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
       return path.join(HERE, "door/calls.ts");
+    }
+    if (id === "app/file-bytes") {
+      return path.join(HERE, "page/file-bytes.ts");
     }
     // Today's own words, for the ones here that begin from them.
     if (id.startsWith("todays/")) {
@@ -253,6 +271,7 @@ export async function script(
       salesforce,
       stylesByScript,
       noSupportCode,
+      measuredFiles,
       lwc({
         rootDir: REPO,
         exclude: ["**/*.ts", "**/not-made/*"],

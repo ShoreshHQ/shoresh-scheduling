@@ -45,6 +45,7 @@ function asKept(term: Term, row: Whole, was: Whole | undefined): Whole {
 export class Draft {
   readonly now: FullSetup;
   readonly #rows: ReadonlyMap<Term, Map<string, Whole>>;
+  readonly #asItWas = new Set<string>();
 
   constructor(now: FullSetup) {
     this.now = now;
@@ -79,6 +80,12 @@ export class Draft {
     return kept;
   }
 
+  /** Puts one that is there back as an Undo knows it was, where it ended with it. */
+  putBack(term: Term, row: Whole): void {
+    this.put(term, row);
+    this.#asItWas.add(row.id);
+  }
+
   takeOut(term: Term, id: string): void {
     this.#of(term).delete(id);
   }
@@ -93,7 +100,7 @@ export class Draft {
           if (term === "LocationType") {
             this.#checkType(row, before, words);
           }
-          edit.put(before === undefined ? "add" : "change", term, row);
+          edit.put(this.#how(before, row), term, row);
         }
       }
       for (const id of was.keys()) {
@@ -102,7 +109,30 @@ export class Draft {
         }
       }
     }
+    this.#keepWeeks(edit);
     this.#letHoldersGo(edit);
+  }
+
+  #how(before: Whole | undefined, { id }: Whole): "add" | "change" | "putBack" {
+    if (before === undefined) {
+      return "add";
+    }
+    return this.#asItWas.has(id) ? "putBack" : "change";
+  }
+
+  /**
+   * The weeks are as this change leaves them, whatever became of the programs' days: a change that
+   * holds a week is one whose weeks the store doesn't move (WEEK-2.7).
+   */
+  #keepWeeks(edit: Edit): void {
+    const [week] = this.rows("Week");
+    if (
+      week !== undefined &&
+      edit.rows.some(({ kind }) => kind === "programs") &&
+      !edit.rows.some((row) => row.kind === "weeks" && row.do !== "delete")
+    ) {
+      edit.put("change", "Week", week);
+    }
   }
 
   /** A location type is no row of the store's, so its rules are asked here. */

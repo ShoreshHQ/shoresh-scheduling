@@ -83,9 +83,14 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   and the answers given, in one `changeSetup`. A save and its Undo each work on a `Draft` of setup
   (`setup-draft.ts`) and hand over what differs. **A new kind of row** is an entry in `import-kinds.ts` (its fields
   and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
-  has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Undo works out a set
-  time's last time block again rather than putting back the old one, and can't put back what a rule of setup
-  refuses today.
+  has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Where the
+  weeks go when a program's days change is decided here, saved versions counted (`import-weeks.ts`); a `Draft`
+  then sends a week with the days, so the store moves none. Undo sends a set time as `putBack`, so where it
+  ended comes back with it. **Limit:** when a rain plan it must put back was made outdoors since, Undo is
+  refused whole, saying why; in Salesforce it puts it back.
+- **Files** (`page/file-bytes.ts`): a workbook is unpacked once as a counted stream before SheetJS gets it, and
+  refused over 100 MB. Today's limits on sheets, rows and cells look only after SheetJS has unpacked it all, so
+  a small file made to unpack to gigabytes would hang the page. `build.ts` puts this into `c/importEngine`.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

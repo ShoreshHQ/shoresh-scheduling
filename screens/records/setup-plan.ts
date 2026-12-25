@@ -157,15 +157,18 @@ function namedBlock(
  * The last time block each fixed or recurring activity sent covers, once every time block is in
  * place (`SetTimeItemTriggerHandler.rememberLastBlocks`): worked out when it is new or its time
  * changed, and otherwise left, so what it covered when it was set can still be told from what it
- * covers now.
+ * covers now. An Undo puts back what it covered then.
  */
 function fillInLastBlocks(
   sent: readonly SentChange[],
   was: Rows,
   rows: Rows
 ): void {
-  for (const { kind, row } of sent) {
-    if (kind !== "fixedActivities" && kind !== "recurringActivities") {
+  for (const { do: how, kind, row } of sent) {
+    if (
+      (kind !== "fixedActivities" && kind !== "recurringActivities") ||
+      how === "putBack"
+    ) {
       continue;
     }
     const before = was[kind].get(row.id);
@@ -317,7 +320,7 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
       held.delete(id);
       continue;
     }
-    if (held.has(id) !== (change.do === "change")) {
+    if (held.has(id) === (change.do === "add")) {
       return refused(change.do === "add" ? "alreadyThere" : "noSuchRow", about);
     }
     held.set(id, { ...filledIn(change, rows) });

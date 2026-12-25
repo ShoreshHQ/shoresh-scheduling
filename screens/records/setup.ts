@@ -210,10 +210,14 @@ const sentKinds = {
 };
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 
-/** A row added or changed is sent whole: every field, as it should be. */
+/**
+ * A row added or changed is sent whole: every field, as it should be. `putBack`: a change that an Undo
+ * makes, so where a fixed or recurring activity ends is as sent, not worked out again (Apex
+ * `SetupWrite`, rule 3).
+ */
 export type SentChange = {
   readonly [K in Kind]: {
-    readonly do: "add" | "change";
+    readonly do: "add" | "change" | "putBack";
     readonly kind: K;
     readonly row: SentRow<K>;
   };
@@ -226,7 +230,7 @@ export type RowChange =
 
 const aKind = oneOf(...KINDS);
 const puts = record({
-  do: oneOf("add", "change"),
+  do: oneOf("add", "change", "putBack"),
   kind: aKind,
   row: (row: unknown) => row
 });

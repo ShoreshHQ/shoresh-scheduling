@@ -17,6 +17,16 @@ const addTo = (counts: Counts, term: string): void => {
 export const pick = (row: Row, fields: Iterable<string>): Row =>
   Object.fromEntries([...fields].map((field) => [field, row[field]]));
 
+/**
+ * Where one ended, kept beside a new time block or length: the store works it out again, and Undo puts
+ * it back with them, and with it a note that its blocks had changed (ImportLogValues).
+ */
+const endOf = (was: Row, now: Row): string[] =>
+  "lastTimeBlock" in was &&
+  (was["timeBlock"] !== now["timeBlock"] || was["length"] !== now["length"])
+    ? ["lastTimeBlock"]
+    : [];
+
 /** How a person knows it: an offering has no name but its activity's. */
 export function nameOf(draft: Draft, term: ImportTerm, row: Row): string {
   const named =
@@ -68,7 +78,7 @@ export class Writer {
       term,
       id: row.id,
       name: nameOf(this.draft, term, was),
-      before: pick(was, fields),
+      before: pick(was, [...fields, ...endOf(was, row)]),
       after: pick(row, fields)
     });
     this.countChanged(term, row.id);

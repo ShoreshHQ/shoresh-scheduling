@@ -132,7 +132,7 @@ export const IMPORT_KINDS = {
     links: { Program: "Program", TimeBlock: "TimeBlock", Location: "Location" },
     isChanged: true,
     fixedLinks: ["Program"],
-    undo: { as: "item" }
+    undo: { as: "item", keptBy: [["WeekException", "fixedActivity"]] }
   },
   Activity: {
     plain: {
@@ -159,7 +159,8 @@ export const IMPORT_KINDS = {
         ["ActivityOffTime", "activity"],
         ["ActivityLeader", "activity"],
         ["Activity", "rainPlan"],
-        ["Offering", "activity"]
+        ["Offering", "activity"],
+        ["WeekException", "activity"]
       ]
     }
   },
@@ -182,7 +183,8 @@ export const IMPORT_KINDS = {
       keptBy: [
         ["Activity", "location"],
         ["FixedActivity", "location"],
-        ["RecurringActivity", "location"]
+        ["RecurringActivity", "location"],
+        ["WeekException", "location"]
       ]
     }
   },
@@ -201,7 +203,7 @@ export const IMPORT_KINDS = {
     plain: { Name: "text", Availability: "text" },
     links: { Division: "Division" },
     isChanged: true,
-    undo: { as: "item" }
+    undo: { as: "item", keptBy: [["WeekException", "group"]] }
   },
   Division: {
     plain: { Name: "text", NoDivision: "yes" },
