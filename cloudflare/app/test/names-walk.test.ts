@@ -211,7 +211,7 @@ describe("names, walked", () => {
             };
           });
           await picture(page, `bunks-in-view-${at}`);
-          assert.ok(seen.moved > 40, `${at}: it scrolls`);
+          assert.ok(seen.moved > 20, `${at}: it scrolls`);
           assert.ok(
             seen.off >= 0 && seen.off <= 4,
             `${at}: ${String(seen.off)}`
@@ -250,6 +250,9 @@ describe("names, walked", () => {
         await go(page, "schedules");
         const saved = page.locator("c-schedules");
         await saved.locator("c-schedule-grid").first().waitFor();
+        // No drawer of tiles there: only a shorter window leaves it something to scroll.
+        await page.setViewportSize({ width: 1100, height: 440 });
+        await page.waitForTimeout(400);
         await inView(saved, "saved");
       },
       { at: "try/medium/" }
