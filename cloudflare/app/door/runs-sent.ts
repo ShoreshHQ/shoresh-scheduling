@@ -106,28 +106,3 @@ export function editOf(
       )
   });
 }
-
-/**
- * Whether the cell that stays is the one just before a run that makes its placement longer or shorter,
- * and it was locked since the person looked: then it is a conflict, as any cell someone else changed,
- * and no refusal (GeneratedEdits.asSeen).
- */
-export const isLockedSince = (
-  runs: readonly Row[],
-  { days }: { readonly days: readonly Day[] },
-  at: Readonly<Record<string, string | undefined>>
-): boolean => {
-  const blocks = days.find(({ date }) => date === at["day"])?.blocks ?? [];
-  const next =
-    blocks[blocks.findIndex(({ id }) => id === at["timeBlock"]) + 1]?.id;
-  const here = runs.filter(
-    (run) => run["day"] === at["day"] && run["groupId"] === at["group"]
-  );
-  return (
-    !here.some((run) => listIn(run["blockIds"]).includes(at["timeBlock"])) &&
-    here.some(
-      (run) =>
-        listIn(run["blockIds"])[0] === next && run["previousLock"] !== LOCKED
-    )
-  );
-};

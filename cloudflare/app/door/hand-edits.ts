@@ -21,7 +21,7 @@ import {
 import type { Here, Row, Week } from "./here.ts";
 import { openSchedule } from "./open-schedule.ts";
 import { seenBy } from "./restore.ts";
-import { editOf, isLockedSince, runsSent } from "./runs-sent.ts";
+import { editOf, runsSent } from "./runs-sent.ts";
 import { dayWords } from "./start-week.ts";
 import { scheduleRowOf } from "./version-rows.ts";
 import { inSentence } from "./words.ts";
@@ -116,12 +116,7 @@ async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
     return answered(here, id, { isMade: true, revision: answer.answer.seen });
   }
   const { failure } = answer;
-  if (
-    failure.kind === "changedSince" ||
-    (failure.kind === "refused" &&
-      failure.problem.says === "cellLocked" &&
-      isLockedSince(runs, { days }, failure.problem))
-  ) {
+  if (failure.kind === "changedSince") {
     return answered(here, id, { isMade: false, revision: seen });
   }
   throw await refusal(here, week, failure);

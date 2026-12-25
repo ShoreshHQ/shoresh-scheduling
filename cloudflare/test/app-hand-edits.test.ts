@@ -321,19 +321,6 @@ describe("a hand edit on Generated Schedule", () => {
     );
   });
 
-  it("that carries a placement on past a lock is a conflict when it wasn't seen, and refused by name when it was (LOCK-4.4, LOCK-4.13)", async () => {
-    await edit([{ first: 2, before: [""], after: [SWIM] }]);
-    const now = await inputs();
-    const longer = { first: 3, before: [""], after: [`^${SWIM}`] };
-    const unseen = await edit([{ ...longer, previousLock: "" }]);
-    assert.deepEqual(unseen.conflicts, [0]);
-    await assert.rejects(
-      edit([{ ...longer, previousLock: "1" }]),
-      refused("Acorns · Day 1 · Period 3 is locked.")
-    );
-    assert.deepEqual(await inputs(), now);
-  });
-
   it("changes nothing where the cell isn't as it was seen, and says so", async () => {
     await edit([{ before: [""], after: [ARCHERY] }]);
     const before = await inputs();
@@ -481,7 +468,7 @@ describe("a hand edit on Generated Schedule", () => {
     full = true;
     await assert.rejects(
       edit([{ before: [""], after: [ARCHERY] }]),
-      refused("This browser didn't keep it. A private window may keep nothing.")
+      refused("This browser didn't keep it. Delete old versions to make room.")
     );
     assert.deepEqual(await inputs(), before);
   });
