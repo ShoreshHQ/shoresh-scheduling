@@ -746,6 +746,66 @@ describe("only the days an item is ticked for count (BlankWeek.runningIn, runDay
     assert.ok("failure" in startWeek(from, "p1", "w1", standard));
   });
 
+  it("an elective set at another program's time block does not stop it, one at this program's does", () => {
+    const block = (id: string, program: string) => ({
+      id,
+      name: id,
+      startTime: "10:00",
+      endTime: "10:45",
+      partOfDay: "Morning" as const,
+      sortOrder: 2,
+      program
+    });
+    const [first] = camp().timeBlocks;
+    assert.ok(first);
+    const timeBlocks = [first, block("t2", "p2"), block("t3", "p1")];
+    const at = (timeBlock: string): StartFrom =>
+      camp({ timeBlocks, electiveSets: [{ timeBlock, days: MF }] });
+    assert.ok("answer" in startWeek(at("t2"), "p1", "w1", standard));
+    assert.ok("failure" in startWeek(at("t3"), "p1", "w1", standard));
+    assert.ok("failure" in startWeek(at("t1"), "p1", "w1", standard));
+  });
+
+  it("a day the program does not run in the week is not counted, for a set or a recurring activity", () => {
+    // Monday to Sunday: the program runs Monday to Friday, so Saturday and Sunday are no days of it.
+    const weekend = [
+      {
+        id: "w1",
+        name: "Week 1",
+        startDate: "2026-06-29",
+        endDate: "2026-07-05",
+        sortOrder: 1
+      }
+    ];
+    const set = (days: Weekday[]): Partial<StartFrom> => ({
+      weeks: weekend,
+      electiveSets: [{ timeBlock: "t1", days }]
+    });
+    assert.ok(
+      "answer" in startWeek(camp(set(["Saturday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "answer" in
+        startWeek(camp(set(["Saturday", "Sunday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "failure" in
+        startWeek(camp(set(["Saturday", "Friday"])), "p1", "w1", standard)
+    );
+    const recurring = (days: Weekday[]): Partial<StartFrom> => ({
+      weeks: weekend,
+      recurringActivities: [
+        { program: "p1", timeBlock: "t1", weeksOff: [], days }
+      ]
+    });
+    assert.ok(
+      "answer" in startWeek(camp(recurring(["Sunday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "failure" in startWeek(camp(recurring(["Monday"])), "p1", "w1", standard)
+    );
+  });
+
   it("each kind is said in the camp's own word for it", () => {
     const own = wordsOf("setwords");
     const base = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };

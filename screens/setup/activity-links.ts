@@ -19,7 +19,11 @@ export interface ActivityLinks {
   readonly rainPlan: string | null;
 }
 
-/** What the far end of a link is: its season and, for a rain plan, whether it is outdoors as saved. */
+/**
+ * What the far end of a link is: its season and, for a rain plan, whether it is outdoors as this
+ * same save leaves it (`outdoorsAfterSave`: its own change counts when it is saved with this one,
+ * else the value saved).
+ */
 export interface LinkTargets {
   readonly locationSeason: string | null;
   readonly rainPlanSeason: string | null;

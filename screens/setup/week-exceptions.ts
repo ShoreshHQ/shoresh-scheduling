@@ -46,3 +46,40 @@ export function groupsAway(
     group === null ? [] : [{ week, group }]
   );
 }
+
+/** A mark: what is off, and the week it is off in. */
+export type Mark = Omit<WeekException, "id"> & { readonly week: string };
+
+/** The one thing a mark names: the first of its targets, in the order a row holds them (`targetOf`). */
+function targetOf(mark: Omit<WeekException, "id">): string | null {
+  for (const [field] of TARGETS) {
+    const id = mark[field];
+    if (id !== null) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * The marks a save adds: a target already marked in that week is dropped, whether the mark is saved
+ * or comes earlier in the same save (one mark per target and week, `WeekExceptions.newMarks`);
+ * said nowhere, as today. A row naming no target counts as one thing too, so a second is dropped
+ * (the first is refused by `weekExceptionRefusal`).
+ */
+export function marksToAdd(
+  existing: readonly Mark[],
+  toAdd: readonly Mark[]
+): Mark[] {
+  const taken = new Set(
+    existing.map((mark) => `${mark.week}|${String(targetOf(mark))}`)
+  );
+  return toAdd.filter((mark) => {
+    const key = `${mark.week}|${String(targetOf(mark))}`;
+    if (taken.has(key)) {
+      return false;
+    }
+    taken.add(key);
+    return true;
+  });
+}

@@ -11,7 +11,7 @@ export const REQUIRED_BLANK =
  * (ScreenErrors.withName). A row with no name is not named.
  */
 export function named(name: string, message: string): string {
-  return name === "" || message.includes(`"${name}"`)
+  return name.trim() === "" || message.includes(`"${name}"`)
     ? message
     : `"${name}": ${message}`;
 }

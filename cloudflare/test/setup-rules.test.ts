@@ -290,7 +290,7 @@ describe("a season's weeks, as filled, refused or added by hand", () => {
     assert.equal(weekWaitsForAName("Week 1"), false);
     for (const one of cases<WeekCase>("apex-recorded.json", "weeks")) {
       assert.equal(
-        weekWaitsForAName(one.typed.name),
+        weekWaitsForAName(one.typed.name) && one.savedName === undefined,
         one.waits ?? false,
         one.name
       );

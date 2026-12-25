@@ -119,3 +119,13 @@ export function seasonRefusals(
   const server = seasonSaveRefusal(typed, others, words, savedName);
   return server === null ? [] : [server];
 }
+
+/**
+ * Why nothing in an archived season can be changed (`ArchivedSeasons.refusal`, WEEK-1.10): every
+ * insert, change or delete of a record in it is refused first, before any other check of its kind,
+ * whoever makes it. A screen adds what to do ("Bring it back first."). The records do not say a
+ * season is archived yet, so a caller that knows says it with the season's name.
+ */
+export function archivedRefusal(seasonName: string): string {
+  return `"${seasonName}" is archived, so it can't be changed.`;
+}

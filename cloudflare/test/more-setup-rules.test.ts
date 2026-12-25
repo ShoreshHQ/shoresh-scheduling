@@ -21,7 +21,12 @@ import {
   pluralOf,
   standardWord
 } from "../../screens/setup/camp-words.ts";
-import { offeringRefusals } from "../../screens/setup/electives.ts";
+import {
+  electiveSetRefusals,
+  offeringRefusals,
+  type ElectiveSetSave,
+  type OfferingLinks
+} from "../../screens/setup/electives.ts";
 import { sameSeason } from "../../screens/setup/links.ts";
 import {
   groupsThatFitRefusal,
@@ -38,8 +43,10 @@ import {
   runsAt
 } from "../../screens/setup/off-times.ts";
 import {
+  NEW_SET_TIME_LENGTH,
   recurringWaitsForADay,
-  setTimeRefusals
+  setTimeRefusals,
+  type SetTimeLinks
 } from "../../screens/setup/set-times.ts";
 import type {
   Eligibility,
@@ -50,8 +57,15 @@ import { leaderRefusal } from "../../screens/setup/staff.ts";
 import type { Weekday } from "../../screens/setup/weekdays.ts";
 import {
   groupsAway,
-  weekExceptionRefusal
+  marksToAdd,
+  weekExceptionRefusal,
+  type Mark
 } from "../../screens/setup/week-exceptions.ts";
+import {
+  whoRowRefusal,
+  type WhoFacts,
+  type WhoRow
+} from "../../screens/setup/who-rows.ts";
 import type { SetupTerm, SetupWords } from "../../screens/setup/words.ts";
 import {
   eligibilityRefusal,
@@ -111,6 +125,7 @@ describe("locations (GroupsThatFitAtLeastOne, LocationTypeTriggerHandler)", () =
   interface TypeCase {
     name: string;
     type: string;
+    saved?: string | null;
     others: string[];
     words: string;
     says: string | null;
@@ -119,7 +134,12 @@ describe("locations (GroupsThatFitAtLeastOne, LocationTypeTriggerHandler)", () =
   for (const one of more<TypeCase>("locationTypes")) {
     it(`a location type: ${one.name} (${one.cite})`, () => {
       assert.equal(
-        locationTypeRefusal(one.type, one.others, wordsOf(one.words)),
+        locationTypeRefusal(
+          one.type,
+          one.others,
+          wordsOf(one.words),
+          one.saved ?? undefined
+        ),
         one.says
       );
     });
@@ -128,6 +148,7 @@ describe("locations (GroupsThatFitAtLeastOne, LocationTypeTriggerHandler)", () =
   interface SeasonCase {
     name: string;
     location: string;
+    saved?: string;
     seasons: [string, string | null];
     words: string;
     says: string | null;
@@ -141,7 +162,8 @@ describe("locations (GroupsThatFitAtLeastOne, LocationTypeTriggerHandler)", () =
           one.location,
           location,
           type,
-          wordsOf(one.words)
+          wordsOf(one.words),
+          one.saved
         ),
         one.says
       );
@@ -258,11 +280,16 @@ describe("when an activity does not run (ActivityOffTimes)", () => {
     boxes: string[];
     rows?: { timeBlock: string; day: string }[];
     refused?: string;
+    words?: string;
     cite: string;
   }
   for (const one of more<SentCase>("offTimeBoxes")) {
     it(`boxes sent: ${one.name} (${one.cite})`, () => {
-      const answer = rowsForBoxes(one.boxes, new Set(["t1", "t2"]));
+      const answer = rowsForBoxes(
+        one.boxes,
+        { inSeason: new Set(["t1", "t2"]), elsewhere: new Set(["t3"]) },
+        wordsOf(one.words ?? "standard")
+      );
       assert.deepEqual(
         answer,
         one.refused === undefined
@@ -332,6 +359,10 @@ describe("fixed and recurring activities (FixedActivity__c, RecurringActivity__c
       assert.deepEqual(setTimeRefusals(one.item, one.savedName), one.refusals);
     });
   }
+
+  it("a new fixed or recurring activity is 1 time block long (AgentSetupNewRow.defaults)", () => {
+    assert.equal(NEW_SET_TIME_LENGTH, 1);
+  });
 
   it("a recurring activity's blank row waits for a day, saying nothing", () => {
     assert.equal(recurringWaitsForADay([]), true);
@@ -445,6 +476,112 @@ describe("names flagged as the same, here and elsewhere (editableTable sameNameK
           ...sameNameIds(one.rows, (id) => scopes.get(id) ?? "", one.elsewhere)
         ].sort(),
         one.flagged
+      );
+    });
+  }
+});
+
+describe("an elective set's save (ElectiveSetupTriggers, ElectiveSetSeasonBlocks, ElectiveSetMoves)", () => {
+  interface SetCase {
+    name: string;
+    set: ElectiveSetSave;
+    words: string;
+    refusals: unknown[];
+    cite: string;
+  }
+  for (const one of more<SetCase>("electiveSets")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.deepEqual(
+        electiveSetRefusals(one.set, wordsOf(one.words)),
+        one.refusals
+      );
+    });
+  }
+});
+
+describe("an offering's activity (ElectiveSetupTriggers.offeringsSaving)", () => {
+  interface LinkCase {
+    name: string;
+    offering: Parameters<typeof offeringRefusals>[0];
+    links: OfferingLinks;
+    words: string;
+    refusals: unknown[];
+    cite: string;
+  }
+  for (const one of more<LinkCase>("offeringLinks")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.deepEqual(
+        offeringRefusals(one.offering, one.links, wordsOf(one.words)),
+        one.refusals
+      );
+    });
+  }
+
+  it("with no links given, only the fields are looked at", () => {
+    assert.deepEqual(
+      offeringRefusals({ minimumToRun: 1, seats: 1, noSeatLimit: false }),
+      []
+    );
+  });
+});
+
+describe("the links of a fixed or recurring activity (SetTimeItemTriggerHandler.check)", () => {
+  interface LinkCase {
+    name: string;
+    kind: SetTimeLinks["kind"];
+    item: Parameters<typeof setTimeRefusals>[0];
+    links: Omit<SetTimeLinks, "kind" | "words">;
+    savedName?: string;
+    words: string;
+    refusals: unknown[];
+    cite: string;
+  }
+  for (const one of more<LinkCase>("setTimeLinks")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.deepEqual(
+        setTimeRefusals(one.item, one.savedName, {
+          ...one.links,
+          kind: one.kind,
+          words: wordsOf(one.words)
+        }),
+        one.refusals
+      );
+    });
+  }
+});
+
+describe("one mark for a target and a week (WeekExceptions.newMarks)", () => {
+  interface MarkCase {
+    name: string;
+    existing: Mark[];
+    toAdd: Mark[];
+    kept: number[];
+    cite: string;
+  }
+  for (const one of more<MarkCase>("weekMarks")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.deepEqual(
+        marksToAdd(one.existing, one.toAdd),
+        one.kept.map((at) => one.toAdd[at])
+      );
+    });
+  }
+});
+
+describe("who a recurring activity or an elective set is for (CoverageTriggerHandler, ElectiveSetWhoRows)", () => {
+  interface WhoRowCase {
+    name: string;
+    row: WhoRow;
+    facts: WhoFacts;
+    words: string;
+    says: string | null;
+    cite: string;
+  }
+  for (const one of more<WhoRowCase>("whoRows")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.equal(
+        whoRowRefusal(one.row, one.facts, wordsOf(one.words)),
+        one.says
       );
     });
   }

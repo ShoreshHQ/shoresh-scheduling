@@ -42,12 +42,20 @@ export function runsAt(
 }
 
 /**
- * The rows for the boxes a save sends, each once (`ActivityOffTimes.rows`), or the refusal for a
- * box that is not a time block and a weekday. `known`: the ids of the season's time blocks.
+ * The rows for the boxes a save sends, each once (`ActivityOffTimes.rows`), or the refusal: a box
+ * that is not a time block and a weekday (the panel's words, for the first such box), else a time
+ * block of another season (its trigger's sentence, `offTimeSeasonRefusal`: the rows are made first
+ * and the trigger sees them after). A weekday is spelled as stored, capitals and all.
+ * `blocks.inSeason`: the ids of the activity's season's time blocks; `blocks.elsewhere`: of other
+ * seasons'.
  */
 export function rowsForBoxes(
   boxes: readonly string[],
-  known: ReadonlySet<string>
+  blocks: {
+    readonly inSeason: ReadonlySet<string>;
+    readonly elsewhere: ReadonlySet<string>;
+  },
+  words: SetupWords
 ):
   | { readonly rows: readonly { timeBlock: string; day: string }[] }
   | {
@@ -59,14 +67,16 @@ export function rowsForBoxes(
     const timeBlock = at < 0 ? box : box.slice(0, at);
     const day = at < 0 ? "" : box.slice(at + 1);
     if (
-      !known.has(timeBlock) ||
+      !(blocks.inSeason.has(timeBlock) || blocks.elsewhere.has(timeBlock)) ||
       !(WEEKDAYS as readonly string[]).includes(day)
     ) {
       return { refused: NOT_A_BOX };
     }
     rows.push({ timeBlock, day });
   }
-  return { rows };
+  return rows.some(({ timeBlock }) => blocks.elsewhere.has(timeBlock))
+    ? { refused: otherSeason(words, "TimeBlock", "Activity") }
+    : { rows };
 }
 
 /** `ActivityOffTimeTriggerHandler`: the time block must be the activity's season's. */

@@ -8,6 +8,12 @@ import { otherSeason, sameSeason } from "./links.ts";
 import { named } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 
+/**
+ * The order of a location's save, as Salesforce meets it: the type's season (`locationTypeSeasonRefusal`,
+ * a before-save trigger), then the groups that fit (`groupsThatFitRefusal`, a validation rule).
+ * A location type's own name is a separate record (`locationTypeRefusal`).
+ */
+
 /** A new location fits one group (Greg, 2026-10-16). */
 export const NEW_GROUPS_THAT_FIT = 1;
 
@@ -27,18 +33,20 @@ export function groupsThatFitRefusal(
 
 /**
  * Why a location type's name is refused: another type of the season has it, capitals and spaces at
- * the ends aside (`LocationTypeTriggerHandler.keyOf`). Said with the name as saved; the sentence
- * already holds it. `others`: the season's other types.
+ * the ends aside (`LocationTypeTriggerHandler.keyOf`). The sentence holds the name typed; a type
+ * already saved is also named by the name it has (`savedName`), so a refused rename says which.
+ * `others`: the season's other types.
  */
 export function locationTypeRefusal(
   name: string,
   others: readonly string[],
-  words: SetupWords
+  words: SetupWords,
+  savedName?: string
 ): string | null {
   const key = name.trim().toLowerCase();
   return others.some((other) => other.trim().toLowerCase() === key)
     ? named(
-        name,
+        savedName ?? name,
         `There is already a ${words.sIn("LocationType")} called "${name}" in this ${words.sIn("Season")}.`
       )
     : null;
