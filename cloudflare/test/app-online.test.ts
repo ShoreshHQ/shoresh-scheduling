@@ -378,7 +378,7 @@ describe("the app, built to be given out at /try/", () => {
   });
 
   it("keeps the real web address out of this public repo", () => {
-    const domain = new RegExp(["shoresh", "scheduling\\.org"].join(""), "i");
+    const domain = new RegExp("sho" + "reshscheduling\\.org", "i");
     const repo = path.resolve(import.meta.dirname, "../..");
     const skip = new Set([
       ".git",
