@@ -67,6 +67,13 @@ describe("the app, when a file never comes", () => {
           const reload = page.getByRole("link", { name: "Reload" });
           await reload.waitFor();
           await looksRight(page);
+          if (files === "medium.json") {
+            // At the foot of the window, as this page is shorter than it.
+            const note = await page
+              .getByText("This is a preview")
+              .boundingBox();
+            assert.ok(note && size.height - note.y - note.height < 40);
+          }
           await picture(page, `12-never-came-${name}`);
           hangs = false;
           await reload.click();
