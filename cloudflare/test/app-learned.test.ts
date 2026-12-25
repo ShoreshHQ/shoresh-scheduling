@@ -1000,6 +1000,22 @@ describe("what an import guessed", () => {
     ]);
   });
 
+  it("is forgotten when its group is moved to another division", async () => {
+    const { group, division, setup } = await records();
+    const other = setup.divisions.find(
+      ({ id, program }) => id !== division.id && program === division.program
+    );
+    assert.ok(other);
+    plant(guessedAt(1, "g1", group.id, "division", division.name));
+    await camp.changeSetup(() => ({
+      rows: [
+        { do: "change", kind: "groups", row: { ...group, division: other.id } }
+      ]
+    }));
+    assert.deepEqual(await guessesOf(), []);
+    assert.equal((await events())[0]?.answerId, "g1");
+  });
+
   it("is forgotten for one field of a record and stands for its other", async () => {
     const { activity } = await records();
     plant(
