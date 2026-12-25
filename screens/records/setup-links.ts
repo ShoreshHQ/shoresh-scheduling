@@ -207,5 +207,29 @@ export const LINKS: readonly Link[] = [
     field: "recurringActivity",
     to: "recurringActivities",
     onDelete: "goes"
+  },
+  {
+    from: "specialEvents",
+    field: "location",
+    to: "locations",
+    onDelete: "refuses"
+  },
+  {
+    from: "specialDates",
+    field: "week",
+    to: "weeks",
+    onDelete: "goes"
+  },
+  {
+    from: "specialDates",
+    field: "specialDay",
+    to: "specialDays",
+    onDelete: "refuses"
+  },
+  {
+    from: "specialDates",
+    field: "specialEvent",
+    to: "specialEvents",
+    onDelete: "refuses"
   }
 ];

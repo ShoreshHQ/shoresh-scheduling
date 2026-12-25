@@ -192,9 +192,14 @@ activity's id). Then:
 | `sharing.rs` | Rules a block shares: groups at once, one division, what a place fits, places crowded by electives |
 | `busy.rs` | A group in two blocks whose times overlap |
 | `lines.rs`, `still.rs`, `day_words.rs` | The lines that aren't dots, what is still to place, how a day is said |
-| `output.rs` | The typed results written as the answer's JSON |
-| `mod.rs` | `check_week`: the rules in give-way order, folded into each placement's dots |
+| `mod.rs` | `check_week`: the rules in give-way order, folded into each placement's dots, and everything found, typed (`Checked`) |
+| `output.rs` | `Checked` written as JSON: the one place its lines, dots and counts get their names in an answer |
 | `reference.rs`, `differential.rs` | Tests only: the old checks, and the differential with its invariants |
+
+The results stay typed to that edge. The floor and a second build (`week_floor/`, `week_run.rs`)
+and the measure (`measure.rs`) read `Checked`'s fields, a rule is a `Rule` (declared in the order
+rules give way) and a week's notes are `Notes` (`notes.rs`); each is written as JSON once, last, so
+a misspelled or missing field doesn't compile. The names in the JSON are held by the rulebook.
 
 The checks raise no errors: a day that can't be read says so (`problem`) and is skipped, so
 there is no error order to keep (convention point 3).

@@ -23,7 +23,7 @@ import {
   whole,
   type Shape
 } from "../../../screens/records/shape.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+import { refusalFromServer } from "./errors.ts";
 import { shapeOf, type KeptKind } from "./kept-kinds.ts";
 
 /** A row of a family's own. */
@@ -35,8 +35,7 @@ export interface KeptRow {
 }
 
 const revision = text(100);
-/** A camp's own file is one too (app/camps.ts). */
-export const keptCamp: Shape<KeptCamp> = record({
+const keptCamp: Shape<KeptCamp> = record({
   format: (value: unknown, at: string) => whole(1, 1)(value, at) as 1,
   campWords: list(campWord, MANY),
   seasons: list(record({ setup: seasonSetup, revision }), 1000),
@@ -89,36 +88,51 @@ const keptRow: Shape<KeptRow> = (value, at) => {
   }
   return one as KeptRow;
 };
-const keptText = record({
-  camp: orNull(keptCamp),
-  rows: list(keptRow, MANY)
-});
+const rows = list(keptRow, MANY);
+const keptText = record({ camp: orNull(keptCamp), rows });
+/** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
+export const campFile = record({ camp: keptCamp, rows });
 
 /**
- * The tab is full, which it is only once it has kept something, or keeps nothing: known, so never
- * "can't tell whether".
+ * Why the tab didn't keep it: it is full once it has kept anything, of this camp or another opened in
+ * it, or it keeps nothing. Known, so never "can't tell whether".
  */
-const notKept = (isFull: boolean): FromServer =>
-  refusalFromServer(
-    isFull
-      ? "This browser didn't keep it. Delete old versions to make room."
-      : "This browser didn't keep it. A private window may keep nothing."
-  );
+const NOT_KEPT = {
+  ours: "Delete old versions to make room.",
+  another: "Another camp fills this tab. Open this one in a new tab.",
+  nothing: "A private window may keep nothing."
+} as const;
 
 export class KeptInTab {
   readonly #tab: Storage;
   readonly #where: string;
+  readonly #follows: (
+    camp: KeptCamp | null,
+    rows: readonly KeptRow[]
+  ) => readonly KeptRow[];
   #camp: KeptCamp | null = null;
   #rows: ReadonlyMap<string, KeptRow> = new Map();
+  /** Whether the tab holds anything of this camp. */
+  #isKept = false;
+  #saves = 0;
   /**
    * Whether what was kept couldn't be read as this page opened. None of it is used then, since one
    * wrong row would stop every screen, and it is taken away, so that this is so only once.
    */
   readonly isLost: boolean;
 
-  constructor(tab: Storage, where: string) {
+  /** `follows`: the rows that change because of what is kept, given all there would then be. */
+  constructor(
+    tab: Storage,
+    where: string,
+    follows: (
+      camp: KeptCamp | null,
+      rows: readonly KeptRow[]
+    ) => readonly KeptRow[]
+  ) {
     this.#tab = tab;
     this.#where = where;
+    this.#follows = follows;
     this.isLost = !this.#read();
   }
 
@@ -129,6 +143,19 @@ export class KeptInTab {
 
   get rows(): readonly KeptRow[] {
     return [...this.#rows.values()];
+  }
+
+  /** How many times anything was kept here: the same twice, and nothing has changed between. */
+  get saves(): number {
+    return this.#saves;
+  }
+
+  /** The rows the camp's file starts with, wherever nothing was made of them here yet. */
+  startFrom(rows: readonly KeptRow[]): void {
+    this.#rows = new Map([
+      ...rows.map((one) => [keyOf(one), one] as const),
+      ...this.#rows
+    ]);
   }
 
   /**
@@ -150,16 +177,36 @@ export class KeptInTab {
     for (const one of changed) {
       rows.set(keyOf(one), one);
     }
+    for (const one of this.#follows(camp, [...rows.values()])) {
+      rows.set(keyOf(one), one);
+    }
     try {
       this.#tab.setItem(
         this.#where,
         JSON.stringify({ camp, rows: [...rows.values()] })
       );
     } catch {
-      throw notKept(this.#camp !== null || this.#rows.size > 0);
+      throw refusalFromServer(
+        `This browser didn't keep it. ${NOT_KEPT[this.#filledBy()]}`
+      );
     }
     this.#camp = camp;
     this.#rows = rows;
+    this.#isKept = true;
+    this.#saves += 1;
+  }
+
+  #filledBy(): keyof typeof NOT_KEPT {
+    if (this.#isKept) {
+      return "ours";
+    }
+    const [start = ""] = this.#where.split(" ");
+    for (let at = 0; at < this.#tab.length; at++) {
+      if (this.#tab.key(at)?.startsWith(`${start} `) === true) {
+        return "another";
+      }
+    }
+    return "nothing";
   }
 
   #read(): boolean {
@@ -170,6 +217,7 @@ export class KeptInTab {
       if ("answer" in read) {
         this.#camp = read.answer.camp;
         this.#rows = new Map(read.answer.rows.map((one) => [keyOf(one), one]));
+        this.#isKept = true;
         return true;
       }
     } catch {

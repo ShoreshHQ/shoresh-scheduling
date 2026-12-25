@@ -31,6 +31,13 @@ export const refusalFromServer = (message: string, where = ""): FromServer => ({
   }
 });
 
+/** ScheduleDaySaves.CHANGED_SINCE. */
+export const CHANGED_SINCE =
+  "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
+/** GeneratedFrames.unreadable. */
+export const UNREADABLE =
+  "That change could not be read. Reload the page and try again.";
+
 const isNothing = (value: unknown): boolean =>
   value === null ||
   value === undefined ||

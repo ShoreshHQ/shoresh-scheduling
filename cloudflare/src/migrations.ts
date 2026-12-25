@@ -480,6 +480,45 @@ DROP TABLE "recurringActivityWas";
 DROP TABLE "electiveSetWas";
 `;
 
+/** Special days and special events, each with its own schedule (`plan`), and the days they are on. */
+const SPECIAL_DAYS = `
+CREATE TABLE "specialDay" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "notes" TEXT,
+  "plan" TEXT CHECK (json_type("plan") = 'object'),
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "specialEvent" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "notes" TEXT,
+  "plan" TEXT CHECK (json_type("plan") = 'object'),
+  "sortOrder" INTEGER,
+  "location" TEXT,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "location") REFERENCES "location"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "specialDate" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "day" TEXT NOT NULL,
+  "specialDay" TEXT,
+  "specialEvent" TEXT,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "week") REFERENCES "week",
+  FOREIGN KEY ("season", "specialDay") REFERENCES "specialDay",
+  FOREIGN KEY ("season", "specialEvent") REFERENCES "specialEvent",
+  CHECK (("specialDay" IS NULL) <> ("specialEvent" IS NULL))
+) STRICT, WITHOUT ROWID;
+`;
+
 const STEPS: readonly string[] = [
   SETUP,
   SCHEDULE,
@@ -487,7 +526,8 @@ const STEPS: readonly string[] = [
   EARLY_WEEK_COUNT,
   WHOLE_OFF_TIMES,
   SETUP_SAVES,
-  WHEN_THEY_MEET
+  WHEN_THEY_MEET,
+  SPECIAL_DAYS
 ];
 
 export const LATEST = STEPS.length;
