@@ -1841,7 +1841,7 @@ export default class ElectiveSeats extends LightningElement {
   /** The schedule grid's own columns: the labels', then one a week, all of one width. */
   get clearGridStyle() {
     const weeks = this.clearWeeks;
-    return `grid-template-columns: var(--scheduler-head-w) repeat(${weeks}, minmax(0, 1fr)); min-width: ${gridMinWidth(weeks)};`;
+    return `grid-template-columns: minmax(var(--scheduler-head-w), max-content) repeat(${weeks}, minmax(0, 1fr)); min-width: ${gridMinWidth(weeks)};`;
   }
   /** The four rows that go, a cell per week. */
   get clearRows() {

@@ -347,6 +347,13 @@ table {
   display: none;
 }
 
+/* Cancel opens no menu: on a phone its word stays in its middle, and it stands clear of Clear. */
+.bar[data-fold="3"] .clear-out {
+  --scheduler-bar-word-up: 0;
+  --scheduler-bar-item-x: var(--scheduler-s2);
+  gap: var(--scheduler-s1);
+}
+
 /* A narrow bar has room for what to clear and the two buttons: the rest stands under it, whole. */
 .bar[data-fold="2"] .clear-title,
 .bar[data-fold="2"] .no-undo,
@@ -368,6 +375,8 @@ table {
   justify-content: space-between;
   gap: var(--scheduler-s1) var(--scheduler-s4);
   margin-bottom: var(--scheduler-s3);
+  /* Starts where the labels under it do. */
+  padding: 0 calc(var(--scheduler-space-control-x) + 3px);
   font-weight: 500;
 }
 

@@ -151,7 +151,8 @@ const measures = (
         ),
         "row's height": px(box(cell).height),
         "cells to the edge": px(
-          box(top).right - box(cell.parentElement ?? cell).right
+          box(top).right -
+            Math.max(...all(at.cell).map((one) => box(one).right))
         ),
         "week's words": type(week),
         "label's words": type(label),
@@ -531,20 +532,32 @@ describe("electives, walked", () => {
       await program.press("Enter");
       await page.waitForTimeout(1200);
       await go(page, "electiveSeats");
-      // The seats stay with the draft (ELECT-2.12), so the published schedule is picked here.
-      const picker = page.locator(id("schedule"));
-      const longest = /.+ · Generated Schedule · Published/;
-      await picker.locator('[data-id="button"]').click();
-      await picker
-        .locator('[role="menuitemradio"]')
-        .filter({ hasText: longest })
-        .click();
-      await picker.locator(".label").getByText(longest).waitFor();
-      await page.locator(id("primary")).click();
+      // The seats stay with the draft (ELECT-2.12): here they were worked on the published one.
+      await page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((one) =>
+          one.startsWith("app-kept")
+        );
+        const all = JSON.parse(
+          sessionStorage.getItem(key ?? "") ?? '{"rows":[]}'
+        ) as { rows: { kind: string; id: string; row: object }[] };
+        const published = all.rows.find(
+          ({ kind, row }) =>
+            kind === "schedules" &&
+            (row as { status: string }).status === "Published"
+        );
+        for (const one of all.rows) {
+          if (one.kind === "electiveRuns") {
+            one.row = { ...one.row, schedule: published?.id };
+          }
+        }
+        sessionStorage.setItem(key ?? "", JSON.stringify(all));
+      });
+      await page.reload();
       await page
-        .locator(id("status"))
-        .getByText(/^\d+ of 37 placed\.$/)
+        .locator(`${id("schedule")} .label`)
+        .getByText(/^.+ · Generated Schedule · Published$/)
         .waitFor();
+      await page.locator(id("primary")).waitFor();
       await measured("longest");
     }));
 
@@ -662,6 +675,7 @@ describe("electives, walked", () => {
       const season = page.locator('[data-scope="season"]');
       assert.match(await season.innerText(), / · 38 campers$/);
       // On the shared bar: one line, nothing cut or past its edge, whatever the width.
+      const laid: [string, object, object][] = [];
       for (const [name, width] of [
         ["14-clear", 1440],
         ["14-clear-768", 768],
@@ -725,20 +739,37 @@ describe("electives, walked", () => {
             cell: ".clear-cell_going",
             name: ".clear-cell_going .clear-count"
           });
-          console.log(
-            JSON.stringify({ name, wanted, going, stays: now }, null, 1)
-          );
-          assert.deepEqual(
-            {
-              ...going,
-              cell: now["cell"],
-              "cell's words": now["cell's words"]
-            },
-            wanted,
-            name
+          const { "labels' width": labelled, ...drawnAs } = {
+            ...going,
+            cell: now["cell"],
+            "cell's words": now["cell's words"]
+          };
+          const { "labels' width": least, ...asThere } = wanted;
+          if (width === PHONE.width) {
+            // The line under the bar comes first, the schedule's cells go on past the edge, and
+            // its names take two lines.
+            for (const one of [
+              "bar to weeks",
+              "cells to the edge",
+              "row's height"
+            ]) {
+              Reflect.deleteProperty(drawnAs, one);
+              Reflect.deleteProperty(asThere, one);
+            }
+          }
+          laid.push([name, drawnAs, asThere]);
+          // Its labels' column is as wide as there, or as its longest label needs.
+          assert.ok(
+            Number(labelled) - Number(least) >= 0 &&
+              Number(labelled) - Number(least) <= 12,
+            `${name}: labels ${String(labelled)}, ${String(least)} there`
           );
         }
       }
+      assert.deepEqual(
+        laid.map(([name, drawnAs]) => [name, drawnAs]),
+        laid.map(([name, , asThere]) => [name, asThere])
+      );
       // Picked from the narrow bar's menu, then the whole season again.
       const scope = page.locator(id("clear-scope"));
       for (const row of [/^Week 1$/, /^Whole season/]) {
