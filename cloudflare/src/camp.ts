@@ -4,7 +4,8 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../screens/records/failure.ts";
-import { change, whatToRead } from "../../screens/records/records.ts";
+import { whatToRead } from "../../screens/records/records.ts";
+import { changeSent } from "../../screens/records/sent.ts";
 import { readAs, type Shape } from "../../screens/records/shape.ts";
 import {
   setupChange,
@@ -53,7 +54,7 @@ export class Camp extends DurableObject {
   }
 
   save(request: string, person: Person): string {
-    return this.#reply(request, change, (asked) =>
+    return this.#reply(request, changeSent, (asked) =>
       this.#weeks.save(asked, person)
     );
   }

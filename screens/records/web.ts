@@ -12,6 +12,7 @@ import {
   weekStarted,
   type CampSetup
 } from "./setup.ts";
+import { asSent } from "./sent.ts";
 import { readAs, type Shape } from "./shape.ts";
 
 /** The browser's own `fetch`, or a test's. */
@@ -66,7 +67,7 @@ export function recordsOnTheWeb(
   const ask = asking(base, send);
   return {
     read: (what) => ask("records/read", what, openedWeek),
-    save: (change) => ask("records/save", change, saved)
+    save: (change) => ask("records/save", asSent(change), saved)
   };
 }
 

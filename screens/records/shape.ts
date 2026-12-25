@@ -175,6 +175,29 @@ export function kindsOf<S extends Record<string, Shape<unknown>>>(
   };
 }
 
+/** Taken as it is, for whoever reads it next. */
+export const anything: Shape<unknown> = (value) => value;
+
+/** The shape of the rest of a value written in this `format`; any other says `says`, and isn't read. */
+export function ofFormat<T>(
+  format: number,
+  says: string,
+  shape: Shape<T>
+): Shape<T> {
+  return (value, at) => {
+    const { format: written, ...rest } = isFields(value) ? value : {};
+    if (written !== format) {
+      throw new Unreadable(says, "format");
+    }
+    return shape(rest, at);
+  };
+}
+
+/** For a value that comes to more than is ever kept. */
+export function tooBig(at: string): never {
+  throw new Unreadable("requestTooBig", at);
+}
+
 export function readAs<T>(
   shape: Shape<T>,
   value: unknown
