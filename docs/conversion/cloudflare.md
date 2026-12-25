@@ -468,6 +468,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **Which limit a free account's object has is measured** ("What it costs"): 10 ms of processor time a request, or
+  30 seconds. Cloudflare's pages say both. At 10 ms the largest weeks, and one hand edit of every cell, don't fit.
 
 ## Planned
 
