@@ -12,6 +12,7 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 | `failure.ts`    | Why something wasn't answered or saved: refused, changed since, unexplained, no answer                     |
 | `web.ts`        | Camp records behind a web address: what a browser uses to reach the camp's own Worker                      |
 | `generate.ts`   | A week opened from records as the core's `generate` request, and the week it builds as a save              |
+| `start.ts`      | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words |
 | `shape.ts`      | Reads what came from outside into those types, or says which field was wrong                               |
 | `test/cases.ts` | What every place must do: saved, refused (locks, set times, another week's grid), changed since, no answer |
 
