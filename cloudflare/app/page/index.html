@@ -11,61 +11,47 @@
   </head>
   <!-- data-terms: the terms are written for the app in Salesforce, so Settings leaves them out here
        until there are some for this page ("shown"; page/settings.ts). -->
-  <body bgcolor="#f3f5f2" data-terms="not-this-pages">
-    <!-- Goes when the app is up. The blank state's look (c/emptyState) and our main button (c/tokens),
-         all in attributes: it needs no other file, so it is right whichever never came. -->
-    <svg
-      id="opening"
-      width="100%"
-      height="240"
-      font-family="Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
-      text-anchor="middle"
-    >
-      <svg x="50%" y="40" overflow="visible" aria-hidden="true">
-        <g
-          transform="translate(-20) scale(1.6667)"
+  <body
+    bgcolor="#f3f5f2"
+    text="#1e2a34"
+    link="#1f6651"
+    vlink="#1f6651"
+    data-terms="not-this-pages"
+  >
+    <nav class="way-back"><a href="../">All Camps</a></nav>
+    <!-- Goes when the app is up. Ordinary text in the middle of the page, with every look in attributes:
+         it needs no other file, so it can be read whichever never came, in high contrast too. -->
+    <div id="opening" align="center">
+      <font
+        face="Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+      >
+        <br />
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
           fill="none"
-          stroke="#5c6670"
+          stroke="currentColor"
           stroke-width="1.5"
           stroke-linecap="round"
           stroke-linejoin="round"
+          aria-hidden="true"
         >
           <path d="M12 4 2.5 20h19L12 4z"></path>
           <path d="M12 11.5 8.5 20M12 11.5l3.5 8.5"></path>
           <path d="M10.5 3 12 4l1.5-1"></path>
-        </g>
-      </svg>
-      <g role="status">
-        <text
-          x="50%"
-          y="106"
-          fill="#1e2a34"
-          font-size="15"
-          font-weight="600"
-          role="heading"
-          aria-level="1"
-          data-part="title"
-        >
-          Opening Shoresh
-        </text>
-        <text
-          x="50%"
-          y="130"
-          fill="#504f47"
-          font-size="13"
-          data-part="how"
-        ></text>
-      </g>
-      <svg x="50%" y="150" overflow="visible" data-part="reload">
-        <a href="" role="link">
-          <rect x="-42" width="84" height="32" rx="8" fill="#1f6651"></rect>
-          <text y="20.5" fill="#f6f8f5" font-size="13" font-weight="500">
-            Reload
-          </text>
-        </a>
-      </svg>
-    </svg>
+        </svg>
+        <div role="status">
+          <h4 role="heading" aria-level="1" data-part="title">
+            Opening Shoresh
+          </h4>
+          <p data-part="how"></p>
+        </div>
+        <p data-part="reload"><a href="">Reload</a></p>
+      </font>
+    </div>
     <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
+    <footer class="preview"><p>This is a preview</p></footer>
     <link rel="stylesheet" href="../app.css" />
   </body>
 </html>

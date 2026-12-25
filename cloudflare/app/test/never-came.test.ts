@@ -14,7 +14,7 @@ describe("the app, when a file never comes", () => {
   });
   after(() => chrome.stop());
 
-  /** The blank state's look, whatever did not come: the tent, and Reload as our main button. */
+  /** Read easily, whatever did not come: the tent, the words and the way on, in the middle. */
   async function looksRight(page: Page): Promise<void> {
     const wide = page.viewportSize()?.width ?? 0;
     const middle = async (what: Locator): Promise<number> => {
@@ -23,7 +23,7 @@ describe("the app, when a file never comes", () => {
       return box.x + box.width / 2;
     };
     for (const what of [
-      page.locator("#opening g path").first(),
+      page.locator("#opening svg"),
       page.getByRole("heading"),
       page.getByRole("link", { name: "Reload" })
     ]) {
@@ -37,7 +37,7 @@ describe("the app, when a file never comes", () => {
           (el, name) => getComputedStyle(el).getPropertyValue(name),
           how
         );
-    assert.equal(await drawn("#opening a rect", "fill"), "rgb(31, 102, 81)");
+    assert.equal(await drawn("#opening h4", "color"), "rgb(30, 42, 52)");
     assert.equal(await drawn("body", "background-color"), "rgb(243, 245, 242)");
   }
 
@@ -82,6 +82,49 @@ describe("the app, when a file never comes", () => {
       DESK,
       (page) => page.locator('c-roots [data-card="weeks"]').waitFor(),
       { start: (page) => page.route("**/opening.js", () => undefined) }
+    ));
+
+  it("can be read in dark high contrast, with nothing but the page itself", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.getByRole("link", { name: "Reload" }).waitFor();
+        // In the person's own colours: white words on black, and links in theirs.
+        for (const [what, colour] of [
+          ["#opening h4", "CanvasText"],
+          ["#opening svg", "CanvasText"],
+          ["#opening a", "LinkText"]
+        ] as const) {
+          const [drawn, theirs, behind] = await page
+            .locator(what)
+            .evaluate((el, name) => {
+              const sample = document.createElement("p");
+              sample.style.color = name;
+              sample.style.backgroundColor = "Canvas";
+              document.body.append(sample);
+              const { color, backgroundColor } = getComputedStyle(sample);
+              const at = getComputedStyle(el);
+              return [
+                el.tagName === "svg" ? at.stroke : at.color,
+                color,
+                backgroundColor
+              ];
+            }, colour);
+          assert.equal(drawn, theirs, what);
+          assert.notEqual(drawn, behind, what);
+        }
+        assert.equal(await page.locator("#opening text").count(), 0);
+        await picture(page, "12-never-came-high-contrast");
+      },
+      {
+        start: async (page) => {
+          await page.emulateMedia({
+            forcedColors: "active",
+            colorScheme: "dark"
+          });
+          await page.route("**/*.*", () => undefined);
+        }
+      }
     ));
 
   it("offers no Reload while it is only opening", () =>

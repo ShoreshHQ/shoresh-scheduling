@@ -31,7 +31,11 @@ const LOST = {
   message: "",
   variant: "error"
 };
-const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, core.forSaves);
+const camp = campInThisTab(
+  `../camps/${key}.json`,
+  sessionStorage,
+  core.forSaves
+);
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);
 dragByTouch(document);

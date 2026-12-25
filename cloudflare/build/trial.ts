@@ -81,14 +81,21 @@ const TENT = (/<svg[\s\S]*?<\/svg>/.exec(
   .replace(/\s+/g, " ")
   .replace(/ class="empty-icon" data-id="empty-icon"/, ' class="empty-icon"');
 
-/** Where a camp is chosen. app/build.ts gives the same page. */
-export function choicePage(camps: readonly TrialCamp[]): string {
+/** What the choice offers: a made-up camp, or one with nothing in it yet, which has no size. */
+type Choice = Pick<TrialCamp, "key" | "name"> & Partial<TrialCamp>;
+
+/** Where a camp is chosen. app/build.ts gives the same page, with a camp to start from blank. */
+export function choicePage(camps: readonly Choice[]): string {
   const choices = camps
     .map(({ key, name, camp }) => {
+      const size =
+        camp === undefined
+          ? ""
+          : `
+            <span class="choice-size"><b>${String(camp.groups.length)}</b> Groups · <b>${String(camp.activities.length)}</b> Activities</span>`;
       return `<li>
           <a class="scheduler-item choice" href="${key}/">
-            <span class="choice-name">${escaped(name)}</span>
-            <span class="choice-size"><b>${String(camp.groups.length)}</b> Groups · <b>${String(camp.activities.length)}</b> Activities</span>
+            <span class="choice-name">${escaped(name)}</span>${size}
           </a>
         </li>`;
     })

@@ -16,7 +16,7 @@ import {
   whole,
   type Of
 } from "../../screens/records/shape.ts";
-import { trialCamps } from "../build/trial-camps.ts";
+import { trialCamps, type TrialCamp } from "../build/trial-camps.ts";
 
 const fixed = rowKinds.fixedActivities.shapes;
 const recurring = rowKinds.recurringActivities.shapes;
@@ -171,4 +171,22 @@ export function asKept(camp: Camp): KeptCamp {
   };
 }
 
-export const appCamp = (key: string): KeptCamp => asKept(campWithTimes(key));
+/** A camp with nothing in it, for a person to begin their own. */
+const BLANK = { key: "blank", name: "Start From Blank" };
+const blankCamp: KeptCamp = {
+  format: 1,
+  campWords: [],
+  seasons: [],
+  schedules: [],
+  saves: []
+};
+
+/** Every camp this app opens, each at its own address, in the order the choice offers them. */
+export const appCamps = (): (Pick<TrialCamp, "key" | "name"> &
+  Partial<TrialCamp> & { readonly kept: KeptCamp })[] => [
+  ...trialCamps().map((one) => ({
+    ...one,
+    kept: asKept(campWithTimes(one.key))
+  })),
+  { ...BLANK, kept: blankCamp }
+];
