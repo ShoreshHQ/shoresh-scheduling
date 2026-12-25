@@ -87,7 +87,7 @@ describe("c-bar-note", () => {
     const heard = (event) => notes.push(event.detail);
     const element = await render({ cut: true, heard });
     const [note] = notes;
-    expect(note.button).toBe(true);
+    expect(note.onlyWay).toBe(false);
     // It says when it had the keys as it went behind.
     expect(note.show(true)).toBe(false);
     element
