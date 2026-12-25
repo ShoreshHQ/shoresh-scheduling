@@ -216,11 +216,13 @@
   --scheduler-steady-at: center;
 }
 
-/* The same width for a day or a bunk's name, so nothing after it moves with the view. */
+/* The same width for a day or a bunk's name, so nothing after it moves with the view; a little to
+   the right, where there is room, so the week's focus ring stays clear of it. */
 .bar[data-fold="3"] .bar-choice {
   flex: none;
   width: 2.5rem;
   min-width: 0;
+  margin: 0 -1px 0 1px;
 }
 
 .bar[data-fold="3"] .bar-choice > * {
