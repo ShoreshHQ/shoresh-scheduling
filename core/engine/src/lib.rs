@@ -20,7 +20,8 @@
 //! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
 //! remembered answers ([`patterns`], with [`letters`]) and what they suggest on an import's
 //! questions (also [`patterns`]) and "What Shoresh has learned" in camp words ([`learned_screen`],
-//! with [`headings`]), ported from JavaScript.
+//! with [`headings`]), ported from JavaScript; and the set times a new week or special
+//! day starts with, ported from Apex ([`set_times`]).
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -52,6 +53,7 @@ pub mod sameness;
 pub mod seat_rules;
 pub mod seat_saves;
 pub mod seats;
+pub mod set_times;
 pub mod setup;
 pub mod sha256;
 pub mod steps;

@@ -19,6 +19,7 @@
     "rulebook:learnedScreen": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeLearnedScreen\\.js$",
     "rulebook:learned": "node rulebook/harvest/makeLearned.js",
     "rulebook:letters": "node rulebook/harvest/makeLetters.js",
+    "rulebook:setTimes": "node rulebook/harvest/makeSetTimes.js",
     "rulebook:seats": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSeats\\.js$",
     "rulebook:seats:harvest": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=2 force-app/main/default/lwc/electiveEngine --testPathIgnorePatterns performance /__tests__/data/",
     "rulebook:steps": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSteps\\.js$",

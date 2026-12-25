@@ -196,8 +196,10 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 - **Starting a week** (its days, time blocks, groups and set times): Salesforce's `BlankWeek` does it.
   `screens/records/start.ts` does it for a program's week that holds no fixed or recurring activity (at a
   time block, not off that week), elective set or special day, and refuses one that does, saying so
-  in the camp's words. Placing those (`SetTimePlan`) is to move
-  into the core, as its own piece; until then a week with them has to be put in already started.
+  in the camp's words. The core now places those too (`startWeek`, `core/engine/src/set_times/`), but
+  the records don't hold when a set time meets yet (`core-shape.md`, section 4), so the records' start
+  still refuses them. Until the records hold it, a week with set times has to be put in already started,
+  as the made-up camp is.
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.
