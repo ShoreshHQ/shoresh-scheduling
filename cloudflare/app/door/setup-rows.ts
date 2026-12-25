@@ -15,8 +15,28 @@ import {
 import type { CampInTab, KeptRow } from "./camp.ts";
 
 export const LOCATION_TYPES = "locationTypes";
-export const locationType = record({ id, name, sortOrder: order });
+export const locationType = record({ id, season: id, name, sortOrder: order });
 export type LocationType = Of<typeof locationType>;
+
+/** What a person calls a camp they begin here (seasons.ts): a camp's file has no name of its own. */
+export const campNamed = record({ id, name });
+/** A season that takes no change until it is brought back (camp.ts), under its own id. */
+export const archivedSeason = record({ id });
+
+const COPIED_FROM = "copiedFrom";
+/** Which season one was copied from, under its own id. */
+export const copiedFrom = record({ id, season: id });
+/** What that season is called now; none once it is deleted (a lookup in Salesforce). */
+export async function copiedFromOf(
+  camp: CampInTab,
+  season: string
+): Promise<{ readonly id: string; readonly name: string } | null> {
+  const from = camp.kept(COPIED_FROM).find((one) => one.id === season);
+  return (
+    (await camp.seasons()).find((one) => one.season.id === from?.season)
+      ?.season ?? null
+  );
+}
 
 const GONE_HOLDERS = "goneHolders";
 export const goneHolder = record({ id });
@@ -57,6 +77,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   const last = (sortOrder: number | null): number => sortOrder ?? Infinity;
   const locationTypes = camp
     .kept(LOCATION_TYPES)
+    .filter(({ season }) => season === setup.season.id)
     .sort(
       (a, b) =>
         last(a.sortOrder) - last(b.sortOrder) ||
@@ -83,10 +104,19 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   };
 }
 
+/** This id, or the season's of a location type: the camp knows every other row of setup itself. */
+export const knownToCamp = (camp: CampInTab, of: unknown): unknown =>
+  camp.kept(LOCATION_TYPES).find(({ id }) => id === of)?.season ?? of;
+
 export const typeRow = (id: string, row: LocationType | null): KeptRow => ({
   kind: LOCATION_TYPES,
   id,
   row
+});
+export const copiedFromRow = (id: string, season: string | null): KeptRow => ({
+  kind: COPIED_FROM,
+  id,
+  row: season === null ? null : { id, season }
 });
 export const goneHolderRow = (id: string): KeptRow => ({
   kind: GONE_HOLDERS,

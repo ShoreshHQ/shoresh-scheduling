@@ -16,7 +16,7 @@ import {
   whole,
   type Of
 } from "../../screens/records/shape.ts";
-import { trialCamps } from "../build/trial-camps.ts";
+import { trialCamps, type TrialCamp } from "../build/trial-camps.ts";
 
 const fixed = rowKinds.fixedActivities.shapes;
 const recurring = rowKinds.recurringActivities.shapes;
@@ -133,7 +133,12 @@ export function asKept(camp: Camp): KeptCamp {
           groups: camp.groups,
           timeBlocks: camp.timeBlocks.map((one) => ({ ...one, program })),
           locations: camp.locations,
-          activities: camp.activities,
+          // A blank "how many at once" builds as 1 (docs/engine/protocol.md 1.5), but no screen saves one.
+          activities: camp.activities.map((one) =>
+            one.groupsAtOnce === null && !one.noGroupLimit
+              ? { ...one, groupsAtOnce: 1 }
+              : one
+          ),
           eligibilities: camp.eligibilities,
           offTimes: camp.offTimes,
           staffMembers: camp.staffMembers,
@@ -171,4 +176,22 @@ export function asKept(camp: Camp): KeptCamp {
   };
 }
 
-export const appCamp = (key: string): KeptCamp => asKept(campWithTimes(key));
+/** A camp with nothing in it, for a person to begin their own. */
+const BLANK = { key: "blank", name: "Start From Blank" };
+const blankCamp: KeptCamp = {
+  format: 1,
+  campWords: [],
+  seasons: [],
+  schedules: [],
+  saves: []
+};
+
+/** Every camp this app opens, each at its own address, in the order the choice offers them. */
+export const appCamps = (): (Pick<TrialCamp, "key" | "name"> &
+  Partial<TrialCamp> & { readonly kept: KeptCamp })[] => [
+  ...trialCamps().map((one) => ({
+    ...one,
+    kept: asKept(campWithTimes(one.key))
+  })),
+  { ...BLANK, kept: blankCamp }
+];

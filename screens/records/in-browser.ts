@@ -26,7 +26,6 @@ import {
   day,
   MOST_DAYS,
   notes,
-  type BuiltWeekSave,
   type CampRecords,
   type CampWeek,
   type Change,
@@ -37,7 +36,8 @@ import {
   type Notes,
   type OpenedWeek,
   type Saved,
-  type WhatToRead
+  type WhatToRead,
+  type WholeWeekSave
 } from "./records.ts";
 import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
 import type { Keeping } from "./setup-in-memory.ts";
@@ -160,7 +160,7 @@ async function saveByHand(
 
 async function saveBuilt(
   found: FoundWeek,
-  change: BuiltWeekSave,
+  change: WholeWeekSave,
   askCore: AskCore
 ): Promise<Answer<Saved>> {
   const { from, setup, now, keep } = found;
@@ -189,7 +189,7 @@ async function saveBuilt(
   if (seenSetup !== setup) {
     return changedSince("setupChangedSince", about);
   }
-  const made = builtRows(now.days, days, change.notes, names);
+  const made = builtRows(now.days, days, change.notes, names, change.what);
   if ("failure" in made) {
     return made;
   }
@@ -226,9 +226,9 @@ export function weekRecords(
       return found;
     }
     try {
-      return await (change.what === "builtWeek"
-        ? saveBuilt(found.answer, change, askCore)
-        : saveByHand(found.answer, change, askCore));
+      return await (change.what === "handEdit" || change.what === "locks"
+        ? saveByHand(found.answer, change, askCore)
+        : saveBuilt(found.answer, change, askCore));
     } catch {
       // The core couldn't be asked. Nothing is kept, and the same save can be sent again.
       return NO_ANSWER;
@@ -295,7 +295,9 @@ export function recordsInThisBrowser(
             unbuilt.days,
             read.answer.days,
             read.answer.notes,
-            new Set(from.activities.map(({ id }) => id))
+            new Set(from.activities.map(({ id }) => id)),
+            // It may be one brought back, so what a save let in is never lost to a reload.
+            "restoredWeek"
           )
       ) {
         return read.answer;

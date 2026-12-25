@@ -9,10 +9,12 @@ description: Walk the full app's real screens in a browser on GitHub's Linux run
 runs `npm run app:test` in the runner's Chrome: the same job CI runs on a pull request. Free for this
 public repository, no secrets, nothing goes online.
 
-1. Commit, read the commit's diff for anything planted, and push the branch. No pull request needed.
+1. Commit, read the commit's diff for anything planted, and push the branch. No pull request needed. The
+   branch must hold `.github/workflows/walk-screens.yml`: if it doesn't, merge `origin/main` first.
 2. Start it, inside the repository: `gh workflow run walk-screens.yml --ref <branch>`
-3. Find it, and check that it is your commit (`headSha`):
-   `gh run list --workflow walk-screens.yml --branch <branch> --limit 1 --json databaseId,headSha,status`
+3. Find it a few seconds later, and check that it is your commit (`headSha`) and was made after you
+   started it (`createdAt`); if not, look again:
+   `gh run list --workflow walk-screens.yml --branch <branch> --limit 1 --event workflow_dispatch --json databaseId,headSha,createdAt,status`
 4. Wait for it in the background: `gh run watch <id> --exit-status`
 5. If it fails: `gh run view <id> --log-failed`
 6. Look at the pictures: `gh run download <id> --name real-screens-pictures --dir <a new folder>`
