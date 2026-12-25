@@ -74,27 +74,29 @@
                   ondragstart={handleDragStart}
                   ondragend={handleDragEnd}
                 >
-                  <span class="lock-place">
-                    <template lwc:if={one.canLock}>
-                      <button
-                        type="button"
-                        class={one.lockClass}
-                        aria-label={one.lockName}
-                        aria-pressed={one.locked}
-                        disabled={cannotChange}
-                        data-camper={one.camperId}
-                        data-id="lock"
-                        onclick={handleLock}
-                      >
-                        <c-lock class="padlock" open={one.open}></c-lock>
-                      </button>
-                    </template>
-                    <template lwc:elseif={one.locked}>
-                      <span class="lock lock_on"
-                        ><c-lock class="padlock" label="Locked"></c-lock
-                      ></span>
-                    </template>
-                  </span>
+                  <template lwc:if={one.isPlaced}>
+                    <span class="lock-place">
+                      <template lwc:if={one.canLock}>
+                        <button
+                          type="button"
+                          class={one.lockClass}
+                          aria-label={one.lockName}
+                          aria-pressed={one.locked}
+                          disabled={cannotChange}
+                          data-camper={one.camperId}
+                          data-id="lock"
+                          onclick={handleLock}
+                        >
+                          <c-lock class="padlock" open={one.open}></c-lock>
+                        </button>
+                      </template>
+                      <template lwc:elseif={one.locked}>
+                        <span class="lock lock_on"
+                          ><c-lock class="padlock" label="Locked"></c-lock
+                        ></span>
+                      </template>
+                    </span>
+                  </template>
                   <button
                     type="button"
                     class="name"

@@ -1220,13 +1220,7 @@ export default class ElectiveSeats extends LightningElement {
   /** The open camper's panel in the pop-out, with where they are at its time. */
   get askedHere() {
     return this.openAsked
-      ? askedAt(
-          this.run,
-          this.board,
-          this.openAsked,
-          this.opened.timeKey,
-          this.t
-        )
+      ? askedAt(this.run, this.board, this.openAsked, this.opened, this.t)
       : null;
   }
   handleCloseTime() {
@@ -1268,7 +1262,9 @@ export default class ElectiveSeats extends LightningElement {
     for (const { camper, column } of board.problems.unplaced) {
       columnsOf.set(camper, [...(columnsOf.get(camper) || []), column]);
     }
-    return [...columnsOf].map(([camper, columns]) => {
+    const byName = ([a], [b]) =>
+      (a.name || "").localeCompare(b.name || "", "en");
+    return [...columnsOf].sort(byName).map(([camper, columns]) => {
       const [column] = columns;
       const cell = board.offeringRows
         .flatMap(({ cells }) => cells)

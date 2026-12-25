@@ -63,7 +63,7 @@ describe("toldApart", () => {
 });
 
 describe("askedAt", () => {
-  const now = (seats, choices) => {
+  const now = (seats, choices, cell = ARCHERY) => {
     const { run, board } = read(
       assignedView({
         seats,
@@ -78,33 +78,34 @@ describe("askedAt", () => {
         ]
       })
     );
-    const asked = askedAt(
-      run,
-      board,
-      "c1",
-      electiveAt(run, board, ARCHERY, t).timeKey,
-      t
-    );
+    const asked = askedAt(run, board, "c1", electiveAt(run, board, cell, t), t);
     expect([asked.bunk, asked.comment]).toEqual(["Aspen", "With Bea"]);
     return asked.now;
   };
   const drama = [{ n: "Drama", a: "a2", r: 1, k: "ranked" }];
 
-  it("says where they are only when a tick doesn't already", () => {
-    const both = (offering) => [
-      seat("x1", "c1", MONDAY, offering),
-      seat("x2", "c1", TUESDAY, offering)
-    ];
+  const DRAMA = `${MONDAY}|b1|d1|o2`;
+  const both = (offering) => [
+    seat("x1", "c1", MONDAY, offering),
+    seat("x2", "c1", TUESDAY, offering)
+  ];
+
+  it("says where they are when placed elsewhere, unless a tick does", () => {
     expect(now(both("o2"), drama)).toBe("");
-    expect(now(both("o1"), drama)).toBe("Now in Archery");
-    expect(now(both("o1"), [])).toBe("Now in Archery");
+    expect(now(both("o1"), drama, DRAMA)).toBe("Now in Archery");
+    expect(now(both("o1"), [], DRAMA)).toBe("Now in Archery");
   });
 
-  it("says it when the tick is for another time, and Not Placed with no seat then", () => {
-    const tuesday = seat("x2", "c1", TUESDAY, "o2");
-    expect(now([seat("x1", "c1", MONDAY, "o1"), tuesday], drama)).toBe(
-      "Now in Archery"
-    );
-    expect(now([tuesday], drama)).toBe("Not Placed");
+  it("says it when the tick is for another time", () => {
+    const mixed = [
+      seat("x1", "c1", MONDAY, "o1"),
+      seat("x2", "c1", TUESDAY, "o2")
+    ];
+    expect(now(mixed, drama, DRAMA)).toBe("Now in Archery");
+  });
+
+  it("leaves it to their list when they are placed here or not at all", () => {
+    expect(now(both("o1"), drama)).toBe("");
+    expect(now([], drama)).toBe("");
   });
 });

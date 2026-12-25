@@ -133,7 +133,10 @@ describe("its lists", () => {
       "lock-place",
       "name"
     ]);
-    expect(view.lock("c5")).toBeUndefined();
+    // No seat, no padlock, and no room kept for one.
+    expect([...view.row("c5").children].map((n) => n.className)).toEqual([
+      "name"
+    ]);
   });
 
   it("a search leaves the three where they are, and finds someone placed elsewhere", async () => {

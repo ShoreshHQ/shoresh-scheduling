@@ -73,16 +73,16 @@ export function electiveAt(run, board, cellKey, t) {
 }
 
 /**
- * The camper's panel (asked.js) with where they are at one time, said only when a tick doesn't
- * already say it.
+ * The camper's panel (asked.js) in the pop-out of one elective (at: electiveAt), with where they
+ * are then when they are placed elsewhere and no tick already says it. Their list says the rest.
  */
-export function askedAt(run, board, camperId, timeKey, t) {
+export function askedAt(run, board, camperId, at, t) {
   const asked = askedFor(run, board.seatAt, camperId, t);
-  const placed = board.seatAt.get(`${camperId}|${timeKey}`);
-  if (!placed) return { ...asked, now: "Not Placed" };
-  const name = placed.offering ? placed.offering.name : "";
+  const placed = board.seatAt.get(`${camperId}|${at.timeKey}`);
+  const offering = placed && placed.offering;
+  if (!offering || offering.id === at.offeringId) return { ...asked, now: "" };
   const ticked = asked.lists.some(({ rows }) =>
-    rows.some((row) => row.got && !row.when && row.name === name)
+    rows.some((row) => row.got && !row.when && row.name === offering.name)
   );
-  return { ...asked, now: name && !ticked ? `Now in ${name}` : "" };
+  return { ...asked, now: ticked ? "" : `Now in ${offering.name}` };
 }
