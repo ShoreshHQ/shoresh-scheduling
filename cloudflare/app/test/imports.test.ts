@@ -323,42 +323,56 @@ describe("a list imported in Chrome", () => {
   }
 
   it("refuses at once a file made to get past the measuring", () =>
-    chrome.walked(DESK, async (page) => {
-      const enormous = {
-        name: "xl/worksheets/sheet1.xml",
-        holds: Buffer.alloc(600 * MB)
-      };
-      const files = {
-        "a part's marker is wrong": workbookWith([
-          { ...enormous, marker: 0x05034b50 }
-        ]),
-        "the list's marker is wrong": workbookWith([
-          { ...enormous, listedMarker: 0x02014b51 }
-        ]),
-        "a workbook is inside it": workbookWith([
-          { name: "Index.zip", holds: workbookWith([enormous]) }
-        ]),
-        "it has 60,000 parts": workbookWith(
-          Array.from({ length: 60_000 }, (_, i) => ({
-            name: `xl/media/${String(i)}`
-          }))
-        )
-      };
-      for (const [why, buffer] of Object.entries(files)) {
-        const { said, took } = await refused(page, buffer);
-        assert.ok(
-          said.startsWith(
-            why === "it has 60,000 parts"
-              ? "That file has too many parts (over 5,000) to import safely. Nothing was imported."
-              : "That file could not be read."
-          ),
-          `${why}: ${said}`
-        );
-        await picture(page, `refused-${why.replaceAll(/\W+/g, "-")}`);
-        assert.ok(took < 5000, `${why}: ${String(took)} ms`);
-        await page.reload();
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const enormous = {
+          name: "xl/worksheets/sheet1.xml",
+          holds: Buffer.alloc(600 * MB)
+        };
+        const files = {
+          "a part's marker is wrong": workbookWith([
+            { ...enormous, marker: 0x05034b50 }
+          ]),
+          "the list's marker is wrong": workbookWith([
+            { ...enormous, listedMarker: 0x02014b51 }
+          ]),
+          "a workbook is inside it": workbookWith([
+            { name: "Index.zip", holds: workbookWith([enormous]) }
+          ]),
+          "it has 60,000 parts": workbookWith(
+            Array.from({ length: 60_000 }, (_, i) => ({
+              name: `xl/media/${String(i)}`
+            }))
+          )
+        };
+        for (const [why, buffer] of Object.entries(files)) {
+          const { said, took } = await refused(page, buffer);
+          assert.ok(
+            said.startsWith(
+              why === "it has 60,000 parts"
+                ? "That file has too many parts (over 5,000) to import safely. Nothing was imported."
+                : "That file could not be read."
+            ),
+            `${why}: ${said}`
+          );
+          await picture(page, `refused-${why.replaceAll(/\W+/g, "-")}`);
+          assert.ok(took < 5000, `${why}: ${String(took)} ms`);
+          await page.reload();
+        }
+      },
+      {
+        // The support code of each that is only broken, as the screen gives any unexplained error one.
+        allowed: [
+          "a part isn't where it is listed",
+          "its list stops too soon",
+          "it is another kind of file"
+        ].flatMap((why) => [
+          new RegExp(`^Shoresh \\S+: .*Not a whole workbook: ${why}`),
+          /^Shoresh \S+: not kept in this camp's Salesforce\.$/
+        ])
       }
-    }));
+    ));
 
   it("refuses a small file that unpacks to something enormous, and goes on working", () =>
     chrome.walked(DESK, async (page) => {
