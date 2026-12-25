@@ -20,7 +20,7 @@ const csv = (rows: Cells): string =>
     )
     .join("\r\n");
 const TOO_MUCH =
-  "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
+  "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
 /** A workbook whose one sheet is this, however odd. */
 const withSheet = (sheet: string): Buffer =>
   zipOf(
@@ -392,7 +392,10 @@ describe("a list imported in Chrome", () => {
       .setInputFiles({ name: "list.xlsx", mimeType: XLSX_TYPE, buffer });
     const said = page.locator('[data-id="error"]:visible').first();
     await said.waitFor();
-    return { said: await said.innerText(), took: Date.now() - from };
+    const took = Date.now() - from;
+    // The keyboard is where it was, on the button that waited.
+    await panel(page).locator('[data-id="choose"]:focus').waitFor();
+    return { said: await said.innerText(), took };
   }
 
   it("refuses at once a file that isn't what it says", () =>
@@ -521,25 +524,76 @@ describe("a list imported in Chrome", () => {
 
   it("gives up a file that would take for ever, the page working all along, and reads the next", () =>
     chrome.walked(DESK, async (page) => {
-      const link = '<hyperlink ref="A1:XFD1048576" display="x"/>';
+      const reader = "**/file-worker.js";
+      await page.route(reader, (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: 'onmessage = () => { console.info("reading"); for (;;); }; postMessage({ ready: true });'
+        })
+      );
       await page.clock.install();
       await openImport(page, "activities");
-      await giveFile(
-        page,
-        withSheet(
-          `<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><hyperlinks>${link.repeat(20)}</hyperlinks></worksheet>`
-        )
-      );
-      await page.clock.fastForward(1000);
+      const reading = page.waitForEvent("console", {
+        predicate: (said) => said.text() === "reading"
+      });
+      await giveFile(page, workbook([["Activity"], ["Chess"]]));
+      await reading;
+      await page.clock.fastForward(29_000);
       // The menu answers while it is read.
       await page.locator('c-menu [data-screen="staff"]').hover();
       const said = page.locator('[data-id="error"]:visible').first();
       assert.equal(await said.count(), 0);
-      await page.clock.fastForward(30_000);
+      await page.clock.fastForward(1000);
       await said.waitFor();
       assert.equal(await said.innerText(), TOO_MUCH);
       await picture(page, "refused-takes-too-long");
+      await page.unroute(reader);
       await give(page, "xlsx", [["Activity"], ["Chess"]]);
+      assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
+    }));
+
+  it("refuses at once a link over a whole sheet, each cell of which would be made", () =>
+    chrome.walked(DESK, async (page) => {
+      const { said, took } = await refused(
+        page,
+        withSheet(
+          '<worksheet><sheetData/><hyperlinks><hyperlink ref="A1:XFD1048576"/></hyperlinks></worksheet>'
+        )
+      );
+      assert.equal(said, TOO_MUCH);
+      assert.ok(took < 5000, `${String(took)} ms`);
+    }));
+
+  it("reads a list whose first heading is ID, a semicolon between columns, as Excel saves it in much of Europe", () =>
+    chrome.walked(DESK, async (page) => {
+      await openImport(page, "activities");
+      await panel(page)
+        .locator('[data-id="file"]')
+        .setInputFiles({
+          name: "list.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("ID;Activity\r\n1;Chess\r\n2;Archery Tag\r\n")
+        });
+      await saveButton(page).waitFor();
+      assert.deepEqual((await save(page)).split("\n"), ["Added 2 activities"]);
+    }));
+
+  it("says when the browser is too old to open one, and still reads a .csv", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.route("**/file-worker.js", async (route) => {
+        const came = await route.fetch();
+        await route.fulfill({
+          response: came,
+          body: `delete self.DecompressionStream;${await came.text()}`
+        });
+      });
+      const { said } = await refused(page, workbookWith([]));
+      assert.equal(
+        said,
+        "This browser is too old to open Excel files. Nothing was imported. Update it, or save the file as .csv, and try again."
+      );
+      await picture(page, "refused-old-browser");
+      await give(page, "csv", [["Activity"], ["Chess"]]);
       assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
     }));
 

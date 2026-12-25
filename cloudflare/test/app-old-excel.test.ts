@@ -182,6 +182,24 @@ describe("an old Office file is refused", () => {
   it("when it is another kind", () =>
     refused(oldFileOf([other("WordDocument", 5000)]), notExcel));
 
+  it("when what it calls its workbook is another file, which SheetJS would open", async () => {
+    const xlsx = Buffer.from("PK\x03\x04");
+    for (const holds of [
+      Buffer.concat([xlsx, Buffer.alloc(5000)]),
+      oldFileOf([{ name: "Workbook", holds: Buffer.alloc(5000, 9) }]),
+      Buffer.from("ID;P\nC;Y9"),
+      // One of Lotus's, a program of the 1980s.
+      Buffer.from([0, 0, 2, 0, 4, 4]),
+      Buffer.from([9]),
+      Buffer.from([9, 9])
+    ]) {
+      await refused(
+        oldFileOf([{ name: "Workbook", holds }]),
+        /its workbook is another file/
+      );
+    }
+  });
+
   it("when it is locked with a password", async () => {
     for (const name of ["EncryptedPackage", "encryption"]) {
       await refused(

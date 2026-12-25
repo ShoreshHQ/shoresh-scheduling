@@ -109,6 +109,10 @@ async function refusedThenRead(text, { screenKey, setup }) {
   const refusal = $(element, '[data-id="error"]').textContent;
   expect(big.text).not.toHaveBeenCalled();
   expect(saveList).not.toHaveBeenCalled();
+  // The button waited while the file was read: the cursor is back on it (WCAG 2.4.3).
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, 'button[data-id="choose"]')
+  );
   Object.defineProperty(input, "files", {
     value: [file("list.csv", text)],
     configurable: true
@@ -658,6 +662,9 @@ describe("c-list-import", () => {
     const element = await openWith(["Activity", "Canoeing"].join("\n"));
     const said = $(element, '[data-id="error"]').textContent;
     expect(said).toMatch(/^This season's setup couldn't be read\./);
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, 'button[data-id="choose"]')
+    );
     expect(said).not.toContain("file");
     expect(saveList).not.toHaveBeenCalled();
   });
@@ -1902,6 +1909,9 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     await paste(element, "\n\t\n");
     expect($(element, '[data-id="error"]').textContent).toBe(
       "There was nothing in what was pasted. Nothing was imported."
+    );
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, 'button[data-id="paste"]')
     );
     expect(saveList).not.toHaveBeenCalled();
     await paste(element, ["Activity", "Hiking"].join("\n"));

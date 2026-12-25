@@ -6,6 +6,7 @@
  */
 import { refusedFile, workbookFile } from "c/importEngine";
 import { bytesOf, refusal } from "./file-bytes.ts";
+import { held, type SheetJs } from "./held-sheetjs.ts";
 import type { FileRead, FromFileWorker } from "./file-messages.ts";
 
 declare const importScripts: (address: string) => void;
@@ -49,8 +50,8 @@ function refuseTooMuch({ sheets }: FileRead): void {
 
 async function read(file: File): Promise<FileRead> {
   const bytes = await bytesOf(file);
-  const { XLSX } = globalThis as unknown as { readonly XLSX: object };
-  const book = workbookFile(XLSX, file.name, bytes);
+  const { XLSX } = globalThis as unknown as { readonly XLSX: SheetJs };
+  const book = workbookFile(held(XLSX, bytes), file.name, bytes);
   refuseTooMuch(book);
   return book;
 }
