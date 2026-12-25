@@ -75,6 +75,40 @@ describe("machine-made mistakes", () => {
   });
 });
 
+describe("the app's own code", () => {
+  const ROOT = path.join(__dirname, "../..");
+  // TypeScript as the repository has it here: cloudflare/node_modules isn't there for these tests.
+  const loaded = new Set(
+    ask(`[...m.loadedByTests(ts, ${JSON.stringify(ROOT)})]`)
+  );
+
+  it("is tried where a Cloudflare test loads it from source, bundled as it runs or not", () => {
+    for (const file of [
+      "door/here.ts",
+      "door/week-apply.ts",
+      "core/request.ts"
+    ]) {
+      expect([file, loaded.has(`cloudflare/app/${file}`)]).toEqual([
+        file,
+        true
+      ]);
+    }
+  });
+
+  it("isn't where only the built app has it, which no mistake in the source reaches", () => {
+    expect(loaded.has("cloudflare/app/page/start.ts")).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, "cloudflare/app/page/start.ts"))).toBe(
+      true
+    );
+  });
+});
+
+it("names the changed files the jobs' picks left out", () => {
+  const all = [..."aaaaaaaaab"].map((file) => ({ file }));
+  expect(ask(`m.notPicked(${JSON.stringify(all)}, 1, 1)`)).toEqual(["b"]);
+  expect(ask(`m.notPicked(${JSON.stringify(all)}, 1, 10)`)).toEqual([]);
+});
+
 describe("machine-made mistakes, run on a made-up change", () => {
   const TYPES = path.dirname(require.resolve("typescript/package.json"));
   let dir;
@@ -150,6 +184,41 @@ describe("machine-made mistakes, run on a made-up change", () => {
     ]);
     expect(did.stdout).toContain("4 mistakes possible");
     expect(did.status).toBe(0);
+  });
+
+  it("tries the app's code a test loads, and names what it tried nothing in", () => {
+    put(
+      "cloudflare/app/door/a.ts",
+      "export const on = (): boolean => true;\nexport const off = false;\n"
+    );
+    put("cloudflare/app/page/start.ts", "export const yes = true;\n");
+    put("cloudflare/app/door/shape.ts", "export type A = 1;\n");
+    put("scripts/other.ts", "export const yes = true;\n");
+    const did = go(
+      "export type B = 1;\n",
+      `${head}import type { yes } from "../app/page/start.ts";\nimport type { A } from "../app/door/shape.ts";\nimport { on } from "../app/door/a.ts";\nassert.ok(on());\n`
+    );
+    expect(verdicts(did)).toEqual([
+      "CAUGHT: true  ->  false",
+      "SURVIVED: false  ->  true"
+    ]);
+    expect(did.stdout.match(/^- `.*$/gm).sort()).toEqual([
+      "- `cloudflare/app/door/shape.ts`: nothing in its changed lines to get wrong",
+      "- `cloudflare/app/page/start.ts`: no Cloudflare test loads it; only the walks run it, built",
+      "- `cloudflare/src/a.ts`: nothing in its changed lines to get wrong",
+      "- `scripts/other.ts`: not in the code this tries"
+    ]);
+    expect(did.stdout).toContain("NO mistake tried in it: 4");
+  });
+
+  it("an empty run says which changed files it says nothing about", () => {
+    put("cloudflare/app/page/start.ts", "export const yes = true;\n");
+    const did = go("export type B = 1;\n", "");
+    expect(did.status).toBe(0);
+    expect(did.stdout).toContain(
+      "- `cloudflare/app/page/start.ts`: no Cloudflare test loads it"
+    );
+    expect(did.stdout).toContain("0 mistakes possible in the whole change");
   });
 
   it("never calls a test that didn't finish caught", () => {

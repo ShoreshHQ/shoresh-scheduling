@@ -96,11 +96,11 @@ first job, and every job checks out exactly that commit; every summary prints it
 ## Machine-made mistakes, before asking for review
 
 A builder's own mistakes test what the builder already thought of. This makes them from the changed
-lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `screens/`
-(`scripts/machine-mistakes.mjs`), in `.github/workflows/machine-mistakes.yml`.
+lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/`, `screens/` and what the tests
+load of `cloudflare/app/` (`scripts/machine-mistakes.mjs`), in `.github/workflows/machine-mistakes.yml`.
 
-Run it once, on the final code, for changes to camp records or other code in `cloudflare/src/` and
-`screens/`, and for new behaviour in `core/`. Skip it for a `core/` change that only moves code: the
+Run it once, on the final code, for changes to camp records or other code in `cloudflare/src/`,
+`screens/` and `cloudflare/app/`, and for new behaviour in `core/`. Skip it for a `core/` change that only moves code: the
 rulebook's recorded answers cover that (trial, with the old build beside the new, 2026-12-24: 5 of
 48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
 for 2 hours 45 minutes of machine time).
@@ -112,7 +112,9 @@ for 2 hours 45 minutes of machine time).
    gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
    ```
 
-2. Read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
+2. Read "Changed TypeScript with NO mistake tried in it" first: the run proves nothing about those files.
+   Browser-only app code is always there, since only the walks run it, from a built copy.
+   Then read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
    Only CAUGHT (Rust: `caught`) counts as caught. These don't fail the run, so look for them:
    - SURVIVED (`missed`): every test passed.
    - TYPES ONLY: every test passed, but TypeScript refuses it, so no test covers the line.

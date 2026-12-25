@@ -15,11 +15,13 @@
  * the Worker's own runtime can't see, so every mistake would seem to survive.
  *
  * Usage: node scripts/machine-mistakes.mjs <root> <base> <shard> <shards> <most per shard>
- *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root>/cloudflare and the built core.
+ *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root> and <root>/cloudflare, and the
+ *   built core. Changed TypeScript that no mistake was tried in is always named, with why.
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  existsSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -167,6 +169,63 @@ function run(command, args, cwd, limit) {
   });
 }
 
+/** The files a file runs when it is loaded: never one only its types come from. */
+function runsWith(ts, file, app) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const said = [];
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const typesOnly = node.isTypeOnly || node.importClause?.isTypeOnly;
+      if (!typesOnly && node.moduleSpecifier) {
+        said.push(node.moduleSpecifier.text);
+      }
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      said.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  // What a test bundles from source as it runs (test/app-modules.ts), written out with ${APP}.
+  const bundled = [...source.text.matchAll(/"\$\{APP\}\/([^"]+\.ts)"/g)];
+  return [
+    ...said
+      .filter((id) => id.startsWith("."))
+      .map((id) => path.resolve(path.dirname(file), id)),
+    ...bundled.map(([, id]) => path.join(app, id))
+  ].filter((found) => found.endsWith(".ts") && existsSync(found));
+}
+
+/** Every file the Cloudflare tests load from source, by its path in the repository. */
+export function loadedByTests(ts, root) {
+  const folder = path.resolve(root, "cloudflare/test");
+  const app = path.resolve(root, "cloudflare/app");
+  const next = (existsSync(folder) ? readdirSync(folder) : [])
+    .filter((file) => file.endsWith(".test.ts"))
+    .map((file) => path.join(folder, file));
+  const loaded = new Set(next);
+  for (const file of next) {
+    for (const found of runsWith(ts, file, app)) {
+      if (!loaded.has(found)) {
+        loaded.add(found);
+        next.push(found);
+      }
+    }
+  }
+  return new Set(
+    [...loaded].map((file) => path.relative(path.resolve(root), file))
+  );
+}
+
+/** The mistakes in the changed TypeScript, and each changed file that has none to try, with why. */
 function changedMistakes(root, base) {
   const ts = createRequire(path.resolve(root, "cloudflare/package.json"))(
     "typescript"
@@ -182,18 +241,50 @@ function changedMistakes(root, base) {
         "--no-renames",
         "--diff-filter=d"
       ],
-      ...[`${base}...HEAD`, "--", "cloudflare/src", "screens"]
+      ...[`${base}...HEAD`, "--", "*.ts"]
     ],
     { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }
   );
   if (diff.status !== 0) throw new Error(diff.stderr);
-  return [...changedLines(diff.stdout)]
-    .filter(([file]) => /\.ts$/.test(file) && !/\.d\.ts$|\/test\//.test(file))
-    .flatMap(([file, lines]) =>
-      mistakesIn(ts, readFileSync(path.join(root, file), "utf8"), lines).map(
-        (mistake) => ({ file, ...mistake })
-      )
-    );
+  const loaded = loadedByTests(ts, root);
+  const all = [];
+  const untried = [];
+  for (const [file, lines] of changedLines(diff.stdout)) {
+    if (/\.d\.ts$|\/(?:test|__tests__)\//.test(file)) continue;
+    const inApp = file.startsWith("cloudflare/app/");
+    if (!inApp && !/^(?:cloudflare\/src|screens)\//.test(file)) {
+      untried.push([file, "not in the code this tries"]);
+      continue;
+    }
+    const text = readFileSync(path.join(root, file), "utf8");
+    const found = mistakesIn(ts, text, lines);
+    if (found.length === 0) {
+      untried.push([file, "nothing in its changed lines to get wrong"]);
+    } else if (inApp && !loaded.has(file)) {
+      // A mistake here would seem to survive: the walks run a copy built before it was made.
+      untried.push([
+        file,
+        "no Cloudflare test loads it; only the walks run it, built"
+      ]);
+    } else {
+      all.push(...found.map((mistake) => ({ file, ...mistake })));
+    }
+  }
+  return { all, untried };
+}
+
+/** Changed files with mistakes to try that none of the jobs picked. */
+export function notPicked(all, shards, most) {
+  const picked = new Set(
+    Array.from({ length: shards }, (_, shard) =>
+      share(all, shard, shards).slice(0, most)
+    )
+      .flat()
+      .map(({ file }) => file)
+  );
+  return [...new Set(all.map(({ file }) => file))].filter(
+    (file) => !picked.has(file)
+  );
 }
 
 async function main([root, base, ...numbers]) {
@@ -206,18 +297,35 @@ async function main([root, base, ...numbers]) {
   ) {
     throw new Error("Usage: <root> <base> <shard> <shards> <most, 1 or more>");
   }
-  const all = changedMistakes(root, base);
-  if (shards === 0) {
-    for (const m of all) console.log(`${m.file}:${m.line}  ${m.what}`);
-    console.log(`${all.length} mistakes`);
-    return;
-  }
+  const { all, untried } = changedMistakes(root, base);
   const say = (text) => {
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
     }
   };
+  /** So a run that tried nothing in a changed file can't read as a pass. */
+  const sayUntried = (files) => {
+    if (files.length === 0) return;
+    say(
+      `\n**Changed TypeScript with NO mistake tried in it: ${files.length}**\n`
+    );
+    for (const [file, why] of files) say(`- \`${file}\`: ${why}`);
+    say("");
+  };
+  if (shards === 0) {
+    for (const m of all) console.log(`${m.file}:${m.line}  ${m.what}`);
+    console.log(`${all.length} mistakes`);
+    sayUntried(untried);
+    return;
+  }
+  sayUntried([
+    ...untried,
+    ...notPicked(all, shards, most).map((file) => [
+      file,
+      "its mistakes weren't among those picked: raise `most`"
+    ])
+  ]);
   const mine = share(all, shard, shards).slice(0, most);
   if (mine.length === 0) {
     say(`${all.length} mistakes possible in the whole change; 0 for this job.`);
