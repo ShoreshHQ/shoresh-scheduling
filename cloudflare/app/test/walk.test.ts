@@ -4,6 +4,7 @@
  * that isn't so, and at anything the browser complains about (chrome.ts).
  */
 import assert from "node:assert/strict";
+import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -784,11 +785,21 @@ describe("the app, walked", () => {
       {
         start: (page) =>
           page.route("**/medium.json", async (route) => {
-            const camp = (await (await route.fetch()).json()) as {
-              program: object;
-            };
+            const camp = (await (await route.fetch()).json()) as KeptCamp;
             await route.fulfill({
-              json: { ...camp, program: { ...camp.program, days: [] } }
+              json: {
+                ...camp,
+                seasons: camp.seasons.map(({ setup, ...season }) => ({
+                  ...season,
+                  setup: {
+                    ...setup,
+                    programs: setup.programs.map((one) => ({
+                      ...one,
+                      days: []
+                    }))
+                  }
+                }))
+              }
             });
           })
       }
@@ -914,7 +925,7 @@ describe("the app, walked", () => {
       async (page) => {
         await opened(page);
         await menu(page, "generatedSchedule").click();
-        await page.locator(GENERATE).click();
+        // A week no one has built is laid down by the core, so it can't open without it.
         const refusal = page.locator(".scheduler-refusal:visible").first();
         await refusal.waitFor();
         await picture(page, "16-not-explained");

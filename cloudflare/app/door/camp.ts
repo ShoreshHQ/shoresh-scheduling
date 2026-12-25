@@ -257,29 +257,29 @@ export function campInThisTab(
   }
 
   /**
-   * What the store answers about a week, started first when no one has built or changed it. It is laid
-   * down again after every change to setup, so it is always as setup is now.
+   * Starts this week if no one has built or changed it. It is laid down again after every change to
+   * setup, so it is always as setup is now. One that isn't in setup is the store's to refuse.
    */
-  async function ofWeek<T>(
-    which: WhichWeek,
-    ask: () => Promise<Answer<T>>
-  ): Promise<Answer<T>> {
-    const answer = await ask();
+  async function startIfNew(which: WhichWeek): Promise<void> {
+    const camp = await campNow();
+    const { season, program, week } = which;
+    const isThis = (one: WhichWeek): boolean =>
+      one.season === season && one.program === program && one.week === week;
+    const setup = setupOf(camp);
     if (
-      !("failure" in answer) ||
-      answer.failure.kind !== "refused" ||
-      answer.failure.problem.says !== "weekNotStarted"
+      [...touched(camp), ...started.map((one) => one.week)].some(isThis) ||
+      setup.season.id !== season ||
+      !setup.programs.some(({ id }) => id === program) ||
+      !setup.weeks.some(({ id }) => id === week)
     ) {
-      return answer;
+      return;
     }
-    const [setup, { schedules }] = [setupOf(await campNow()), await asItCame()];
     const { days, notPlaced } = await startedWeek(
       setup,
       which,
-      schedules,
+      (await asItCame()).schedules,
       askCore
     );
-    const { season, program, week } = which;
     started = [
       ...started,
       {
@@ -296,7 +296,6 @@ export function campInThisTab(
       }
     ];
     store = undefined;
-    return ask();
   }
 
   return {
@@ -332,23 +331,21 @@ export function campInThisTab(
       }),
     records: {
       read: (what) =>
-        inTurn(() =>
-          ofWeek(what, async () => {
-            store ??= storeOver(await campNow());
-            return store.records.read(what);
-          })
-        ),
+        inTurn(async () => {
+          await startIfNew(what);
+          store ??= storeOver(await campNow());
+          return store.records.read(what);
+        }),
       save: (change, rows = []) =>
         inTurn(async () => {
           refuseSetups(rows);
+          await startIfNew(change);
           const there = touched(await campNow()).find(
             ({ program, week }) =>
               program === change.program && week === change.week
           );
           const named = asNamedThere(change, there);
-          return ofWeek(named, () =>
-            saved(({ records }) => records.save(named), rows)
-          );
+          return saved(({ records }) => records.save(named), rows);
         })
     },
     notPlaced: (program, week) =>

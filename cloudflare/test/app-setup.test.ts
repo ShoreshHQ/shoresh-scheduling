@@ -882,30 +882,8 @@ describe("a delete", () => {
 
   it("says a built week goes too, and how many schedules an activity is in", async () => {
     const here = hereIn(camp);
-    const { seen, schedule } = await here.opened();
-    await camp.records.save({
-      what: "builtWeek",
-      season: "season",
-      program: "p2",
-      week: "w2",
-      seen,
-      option: 1,
-      notes: null,
-      // On Tuesday the Acorns have Swim for two time blocks in a row.
-      days: schedule.days.map(({ date, items, rows }, d) => {
-        if (d !== 1) {
-          return { date, items, rows };
-        }
-        const cells = (rows[0] ?? "").split(",");
-        assert.deepEqual(cells.slice(1, 3), ["", ""]);
-        cells.splice(1, 2, String(items.length + 1), "^");
-        return {
-          date,
-          items: [...items, { kind: "A", id: "a0", name: "Swim" }],
-          rows: [cells.join(","), ...rows.slice(1)]
-        };
-      })
-    });
+    const { schedule } = await here.opened();
+    await built();
     assert.equal(
       (await asked("w2"))["message"],
       "Delete Week 1? Anything inside it is deleted too. That includes its Generated Schedule."
@@ -1071,7 +1049,26 @@ describe("a week no one has built", () => {
   });
 
   it("is refused in words when the season has a second program", async () => {
+    const { schedule } = await hereIn(camp).opened();
+    await built();
+    const { seen } = await hereIn(camp).opened();
     await added("Program", { Season__c: "season", Name: "Teens" });
+    // What a person does by hand to a week they have open is still kept.
+    const [monday] = schedule.days;
+    assert.ok(monday);
+    const lock = await camp.records.save({
+      what: "locks",
+      season: "season",
+      program: "p2",
+      week: "w2",
+      seen,
+      lock: true,
+      date: monday.date,
+      group: null,
+      timeBlock: null
+    });
+    assert.ok("answer" in lock, JSON.stringify(lock));
+    assert.equal((await camp.weeks()).length, 1);
     await assert.rejects(
       hereIn(camp).opened(),
       says(/^This copy can't open a \S+ yet when the \S+ has more than one/)
@@ -1081,6 +1078,35 @@ describe("a week no one has built", () => {
     await ask("RootsController.getTable");
   });
 });
+
+/** The medium camp's week built, as it was laid down but for the Acorns' Swim on Tuesday. */
+async function built(): Promise<void> {
+  const { seen, schedule } = await hereIn(camp).opened();
+  const saved = await camp.records.save({
+    what: "builtWeek",
+    season: "season",
+    program: "p2",
+    week: "w2",
+    seen,
+    option: 1,
+    notes: null,
+    // On Tuesday the Acorns have Swim for two time blocks in a row.
+    days: schedule.days.map(({ date, items, rows }, d) => {
+      if (d !== 1) {
+        return { date, items, rows };
+      }
+      const cells = (rows[0] ?? "").split(",");
+      assert.deepEqual(cells.slice(1, 3), ["", ""]);
+      cells.splice(1, 2, String(items.length + 1), "^");
+      return {
+        date,
+        items: [...items, { kind: "A", id: "a0", name: "Swim" }],
+        rows: [cells.join(","), ...rows.slice(1)]
+      };
+    })
+  });
+  assert.ok("answer" in saved);
+}
 
 /** The camp's words, as its own answer has them. */
 async function wordsNow() {
