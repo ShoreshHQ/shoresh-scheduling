@@ -844,6 +844,7 @@ describe("the app, walked", () => {
             if (sessionStorage.getItem("damaged-once") === null) {
               sessionStorage.setItem("damaged-once", "yes");
               sessionStorage.setItem("app-kept medium", "[{");
+              sessionStorage.setItem("app-here", String(Date.now()));
             }
           }),
         allowed: ["What this tab kept can't be read, so it isn't used."]

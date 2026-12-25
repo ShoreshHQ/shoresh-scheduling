@@ -15,7 +15,8 @@ import {
   endDay,
   forItsDay,
   nameOf,
-  staysHere
+  staysHere,
+  toFirst
 } from "../door/tab.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
@@ -43,14 +44,14 @@ const say = (title: string): void => {
   );
 };
 const name = nameOf(key);
-/** To where a camp is chosen; nothing here goes on meanwhile. */
-const toFirst = (): Promise<never> => {
-  location.replace("../");
+/** Nothing here goes on once the page is on its way to the first one. */
+const leaves = (): Promise<never> => {
+  toFirst();
   return new Promise(() => undefined);
 };
 const endsDay = (): Promise<never> => {
   endDay(name);
-  return toFirst();
+  return leaves();
 };
 const isBack = comesBack();
 staysHere();
@@ -62,7 +63,7 @@ const opened = isBack
       }
       throw error;
     })
-  : toFirst();
+  : leaves();
 const opening = opened.then(async (kept) => {
   const shelf = forItsDay(kept, () => {
     void endsDay();

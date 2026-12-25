@@ -18,11 +18,10 @@ const BEAT = 10_000;
 /** The browser may show a page again as it was left for this long (Chrome's own limit). */
 const SHOWN_AGAIN = 10 * MINUTE;
 
-const [KEPT, HERE, SIGN, OVER, CAMP] = [
+const [KEPT, HERE, SIGN, CAMP] = [
   "app-kept ",
   "app-here",
   "app-left ",
-  "app-day-over",
   "app-camp"
 ];
 
@@ -114,11 +113,8 @@ export function comesBack(): boolean {
     if (names.length === 0 || (wasAsleep() ? !isOver : away < LEFT)) {
       return true;
     }
-    dataset["gone"] = "";
+    dataset["gone"] = wasAsleep() ? "day" : "left";
     forget(names);
-    if (wasAsleep()) {
-      sessionStorage.setItem(OVER, "yes");
-    }
     return false;
   } catch {
     // Nothing is kept in a tab that has no store of its own.
@@ -161,20 +157,24 @@ export function holdToItsDay(started: number): void {
   }
 }
 export function endDay(name: string): void {
+  document.documentElement.dataset["gone"] = "day";
   trying(() => {
     forget([name]);
-    sessionStorage.setItem(OVER, "yes");
   });
+}
+const DAY_OVER = "#day-over";
+/** To the first page, which says why when it is the day (in its address: a tab may have no store). */
+export function toFirst(): void {
+  const { gone } = document.documentElement.dataset;
+  location.replace(gone === "day" ? `../${DAY_OVER}` : "../");
 }
 /** Whether the first page is to say so: once. */
 export function isDayOverSaid(): boolean {
-  try {
-    const isIt = sessionStorage.getItem(OVER) !== null;
-    sessionStorage.removeItem(OVER);
-    return isIt;
-  } catch {
-    return false;
+  if (location.hash === DAY_OVER) {
+    history.replaceState(null, "", location.pathname);
+    return true;
   }
+  return document.documentElement.dataset["gone"] === "day";
 }
 
 /** The shelf until its day is up: asked before each save, and when the person comes back to the page. */
