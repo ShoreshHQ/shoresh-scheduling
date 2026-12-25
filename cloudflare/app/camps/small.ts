@@ -27,13 +27,13 @@ export const smallCamp: CampTable = {
     "Blacktop Court": [2],
     Playground: [2],
     "Nature Trail": [2, "Woods"],
-    "Archery Range": [1, "Woods"],
+    "Archery Range": [2, "Woods"],
     Gym: [2],
     "Art Room": [2],
     "Music Room": [1],
-    Stage: [1],
-    "Teaching Kitchen": [1],
-    "Discovery Lab": [1],
+    Stage: [2],
+    "Teaching Kitchen": [2],
+    "Discovery Lab": [2],
     "Game Lounge": [4],
     Library: [1],
     "Multipurpose Room": [12]
@@ -136,11 +136,26 @@ export const smallCamp: CampTable = {
   someDays: {
     "Camp Sing": { in: "Period 6", at: "Multipurpose Room", on: ["Friday"] }
   },
+  electives: {
+    name: "Electives",
+    in: "Period 5",
+    on: ["Tuesday", "Thursday"],
+    for: [MIDDLES, SENIORS],
+    seats: {
+      Archery: 8,
+      Cooking: 8,
+      Basketball: 10,
+      "Arts & Crafts": 8,
+      Soccer: 10,
+      Science: 8,
+      Drama: 8
+    }
+  },
   // The holiday's Friday.
   shortWeeks: { 2: "Thursday" },
   off: [
-    [3, "Archery Range"],
-    [5, "Cooking"],
+    [3, "Music"],
+    [5, "Nature Trail"],
     // Away all week, camping.
     [6, "Wolves"]
   ]

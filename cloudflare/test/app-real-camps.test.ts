@@ -124,137 +124,157 @@ for (const [key, about, bunks, keptForRain] of [
   });
 }
 
-describe("the medium camp's electives", () => {
-  const { file, setup } = setupIn("medium");
-  const [set] = setup.electiveSets;
-  const offered = setup.offerings.map(({ activity, seats }) => {
-    const only = setup.eligibilities.filter((one) => one.activity === activity);
-    return {
-      activity: setup.activities.find(({ id }) => id === activity),
-      seats: seats ?? 0,
-      divisions: setup.divisions
-        .map(({ id }) => id)
-        .filter(
-          (id) =>
-            only.length === 0 || only.some(({ division }) => division === id)
-        )
-    };
-  });
-
-  /** An elective's seats are for each division apart: how many campers it has, and what it is offered. */
-  const choosing = setup.divisions.map(({ id, name }) => {
-    const bunks = setup.groups.filter(({ division }) => division === id);
-    return {
-      name,
-      bunks: new Set<string | null>(bunks.map((one) => one.id)),
-      campers: bunks.length * CAMPERS_PER_BUNK,
-      offered: offered.filter(({ divisions }) => divisions.includes(id))
-    };
-  });
-
-  it("have a seat for every camper of each division", () => {
-    assert.ok(set);
-    // Nobody is left out: the set is for everyone.
-    assert.deepEqual(setup.whoRows, []);
-    for (const { name, campers, offered: theirs } of choosing) {
-      const seats = theirs.reduce((sum, one) => sum + one.seats, 0);
-      assert.ok(
-        seats >= campers,
-        `${name}: ${String(seats)} seats, ${String(campers)} campers`
+for (const [key, choosers] of [
+  ["small", ["Middles", "Seniors"]],
+  // Said for nobody, it is for everyone.
+  ["medium", []]
+] as const)
+  describe(`the ${key} camp's electives`, () => {
+    const { file, setup } = setupIn(key);
+    const inIt = setup.divisions.filter(
+      ({ name }) =>
+        choosers.length === 0 || choosers.some((one) => one === name)
+    );
+    const [set] = setup.electiveSets;
+    const offered = setup.offerings.map(({ activity, seats }) => {
+      const only = setup.eligibilities.filter(
+        (one) => one.activity === activity
       );
-    }
-  });
+      return {
+        activity: setup.activities.find(({ id }) => id === activity),
+        seats: seats ?? 0,
+        divisions: inIt
+          .map(({ id }) => id)
+          .filter(
+            (id) =>
+              only.length === 0 || only.some(({ division }) => division === id)
+          )
+      };
+    });
 
-  it("have places that fit a group of each division they are offered to (ELECT-5.15)", () => {
-    for (const { id, name, groupsThatFit } of setup.locations) {
-      const at = offered
-        .filter(({ activity }) => activity?.location === id)
-        .reduce((sum, { divisions }) => sum + divisions.length, 0);
-      assert.ok(at <= (groupsThatFit ?? Infinity), `${name}: ${String(at)}`);
-    }
-  });
+    /** An elective's seats are for each division apart: how many campers it has, and what it is offered. */
+    const choosing = inIt.map(({ id, name }) => {
+      const bunks = setup.groups.filter(({ division }) => division === id);
+      return {
+        name,
+        bunks: new Set<string | null>(bunks.map((one) => one.id)),
+        campers: bunks.length * CAMPERS_PER_BUNK,
+        offered: offered.filter(({ divisions }) => divisions.includes(id))
+      };
+    });
 
-  it("are never closed in a week, since campers have chosen them", () => {
-    const off = setup.weekExceptions.flatMap(({ activity, location }) =>
-      offered.filter(
-        (one) =>
-          one.activity?.id === activity ||
-          (location !== null && one.activity?.location === location)
-      )
-    );
-    assert.deepEqual(off, []);
-  });
-
-  it("are each somebody's first choice, and more want the favorites than they seat", () => {
-    for (const { id, name } of setup.weeks) {
-      const rows = file.rows.flatMap((one) => {
-        const row = one.row as CamperChoices;
-        return one.kind === "camperChoices" && row.run === `run-${id}`
-          ? [row]
-          : [];
-      });
-      const firsts = new Set(rows.map(({ choices }) => choices[0]?.a));
-      assert.equal(firsts.size, offered.length, name);
-      const without = choosing.flatMap(({ bunks, offered: theirs }) =>
-        theirs.map(({ activity, seats }) => {
-          const wants = rows.filter(
-            ({ group, choices }) =>
-              bunks.has(group) && choices[0]?.a === activity?.id
-          ).length;
-          return Math.max(0, wants - seats);
-        })
+    it("have a seat for every camper of each division", () => {
+      assert.ok(set);
+      const saidFor = setup.whoRows.filter(
+        ({ electiveSet }) => electiveSet === set.id
       );
-      const share = without.reduce((sum, one) => sum + one, 0) / rows.length;
-      assert.ok(share > 0.05 && share < 0.3, `${name}: ${String(share)}`);
-    }
-  });
-
-  it("are wanted unevenly: of those everyone may choose, the first offered at least twice as much as the last", () => {
-    const forAll = offered.filter(
-      ({ divisions }) => divisions.length === setup.divisions.length
-    );
-    const wants = (of: string | undefined): number =>
-      file.rows.filter(
-        (one) =>
-          one.kind === "camperChoices" &&
-          (one.row as CamperChoices).choices[0]?.a === of
-      ).length;
-    const [most, least] = [forAll[0], forAll.at(-1)].map((one) =>
-      wants(one?.activity?.id)
-    );
-    assert.ok(most !== undefined && least !== undefined);
-    assert.ok(most >= 2 * least, `${String(most)} and ${String(least)}`);
-  });
-
-  it("have every camper's choices in every week, only of what their division is offered", () => {
-    const rows = file.rows.flatMap((one) =>
-      one.kind === "camperChoices" ? [one.row as CamperChoices] : []
-    );
-    const campers = setup.groups.length * CAMPERS_PER_BUNK;
-    assert.equal(rows.length, campers * WEEKS);
-    const divisionOf = new Map(
-      setup.groups.map(({ id, division }) => [id, division])
-    );
-    const names = new Map(
-      offered.map(({ activity, divisions }) => [activity?.id, divisions])
-    );
-    const many = new Set(rows.map(({ choices }) => choices.length));
-    assert.deepEqual([...many].sort(), [3, 4, 5]);
-    for (const { id, group, choices } of rows) {
-      assert.equal(new Set(choices.map(({ a }) => a)).size, choices.length, id);
-      for (const { a } of choices) {
-        const divisions = names.get(a ?? "");
-        assert.ok(divisions, `${id} chose ${String(a)}`);
-        const division = group === null ? null : divisionOf.get(group);
+      assert.deepEqual(
+        saidFor.map(({ division }) => division),
+        choosers.length === 0 ? [] : inIt.map(({ id }) => id)
+      );
+      for (const { name, campers, offered: theirs } of choosing) {
+        const seats = theirs.reduce((sum, one) => sum + one.seats, 0);
         assert.ok(
-          division === null || divisions.includes(division ?? ""),
-          `${id} chose ${String(a)}`
+          seats >= campers,
+          `${name}: ${String(seats)} seats, ${String(campers)} campers`
         );
       }
-    }
-    const people = file.rows.flatMap((one) =>
-      one.kind === "campers" ? [(one.row as { name: string }).name] : []
-    );
-    assert.equal(new Set(people).size, campers);
+    });
+
+    it("have places that fit a group of each division they are offered to (ELECT-5.15)", () => {
+      for (const { id, name, groupsThatFit } of setup.locations) {
+        const at = offered
+          .filter(({ activity }) => activity?.location === id)
+          .reduce((sum, { divisions }) => sum + divisions.length, 0);
+        assert.ok(at <= (groupsThatFit ?? Infinity), `${name}: ${String(at)}`);
+      }
+    });
+
+    it("are never closed in a week, since campers have chosen them", () => {
+      const off = setup.weekExceptions.flatMap(({ activity, location }) =>
+        offered.filter(
+          (one) =>
+            one.activity?.id === activity ||
+            (location !== null && one.activity?.location === location)
+        )
+      );
+      assert.deepEqual(off, []);
+    });
+
+    it("are each somebody's first choice, and more want the favorites than they seat", () => {
+      for (const { id, name } of setup.weeks) {
+        const rows = file.rows.flatMap((one) => {
+          const row = one.row as CamperChoices;
+          return one.kind === "camperChoices" && row.run === `run-${id}`
+            ? [row]
+            : [];
+        });
+        const firsts = new Set(rows.map(({ choices }) => choices[0]?.a));
+        assert.equal(firsts.size, offered.length, name);
+        const without = choosing.flatMap(({ bunks, offered: theirs }) =>
+          theirs.map(({ activity, seats }) => {
+            const wants = rows.filter(
+              ({ group, choices }) =>
+                bunks.has(group) && choices[0]?.a === activity?.id
+            ).length;
+            return Math.max(0, wants - seats);
+          })
+        );
+        const share = without.reduce((sum, one) => sum + one, 0) / rows.length;
+        assert.ok(share > 0.05 && share < 0.3, `${name}: ${String(share)}`);
+      }
+    });
+
+    it("are wanted unevenly: of those everyone may choose, the first offered at least twice as much as the last", () => {
+      const forAll = offered.filter(
+        ({ divisions }) => divisions.length === inIt.length
+      );
+      const wants = (of: string | undefined): number =>
+        file.rows.filter(
+          (one) =>
+            one.kind === "camperChoices" &&
+            (one.row as CamperChoices).choices[0]?.a === of
+        ).length;
+      const [most, least] = [forAll[0], forAll.at(-1)].map((one) =>
+        wants(one?.activity?.id)
+      );
+      assert.ok(most !== undefined && least !== undefined);
+      assert.ok(most >= 2 * least, `${String(most)} and ${String(least)}`);
+    });
+
+    it("have every camper's choices in every week, only of what their division is offered", () => {
+      const rows = file.rows.flatMap((one) =>
+        one.kind === "camperChoices" ? [one.row as CamperChoices] : []
+      );
+      const campers = choosing.reduce((sum, one) => sum + one.campers, 0);
+      assert.equal(rows.length, campers * WEEKS);
+      const divisionOf = new Map(
+        setup.groups.map(({ id, division }) => [id, division])
+      );
+      const names = new Map(
+        offered.map(({ activity, divisions }) => [activity?.id, divisions])
+      );
+      const many = new Set(rows.map(({ choices }) => choices.length));
+      assert.deepEqual([...many].sort(), [3, 4, 5]);
+      for (const { id, group, choices } of rows) {
+        assert.equal(
+          new Set(choices.map(({ a }) => a)).size,
+          choices.length,
+          id
+        );
+        for (const { a } of choices) {
+          const divisions = names.get(a ?? "");
+          assert.ok(divisions, `${id} chose ${String(a)}`);
+          const division = group === null ? null : divisionOf.get(group);
+          assert.ok(
+            division === null || divisions.includes(division ?? ""),
+            `${id} chose ${String(a)}`
+          );
+        }
+      }
+      const people = file.rows.flatMap((one) =>
+        one.kind === "campers" ? [(one.row as { name: string }).name] : []
+      );
+      assert.equal(new Set(people).size, campers);
+    });
   });
-});
