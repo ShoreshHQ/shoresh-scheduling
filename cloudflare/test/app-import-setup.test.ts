@@ -787,6 +787,34 @@ describe("last year's week", () => {
     assert.equal(schedules()[0]?.name, "x".repeat(80));
   });
 
+  it("is refused, and nothing kept, with a time block or a group in it twice (INGEST-4.20)", async () => {
+    const day = {
+      b: [
+        ["b0", "Period 1", "08:00", "08:45"],
+        ["b1", "Period 2", "09:00", "09:45"]
+      ],
+      g: [
+        ["g00", "Acorns"],
+        ["g01", "Badgers"]
+      ],
+      i: [["A", "a0", "Swim"]],
+      r: ["1,", ",1"]
+    };
+    const [[firstBlock], [firstGroup]] = [day.b, day.g];
+    for (const twice of [
+      { ...day, b: [firstBlock, firstBlock] },
+      // The same one again, though it has another name and time.
+      { ...day, b: [firstBlock, ["b0", "Early", "08:00", "08:20"]] },
+      { ...day, g: [firstGroup, firstGroup] },
+      { ...day, g: [firstGroup, ["g00", "Oaks"]] }
+    ]) {
+      await refused(lastWeek(twice), UNREADABLE);
+      assert.deepEqual(schedules(), []);
+    }
+    await save(lastWeek(day));
+    assert.equal(schedules().length, 1);
+  });
+
   it("is refused when it isn't a week", async () => {
     for (const day of [
       grid([["Z", "a0", "Swim"]], ["1,", ","]),

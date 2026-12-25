@@ -46,7 +46,14 @@ const TERM_OF: Readonly<Record<string, Parameters<Keys["of"]>[1]>> = {
   E: "ElectiveSet"
 };
 
-/** One day as the screen read it, each key in it now the id of its row. */
+const isTwice = (all: readonly { readonly id: string }[]): boolean =>
+  new Set(all.map(({ id }) => id)).size < all.length;
+
+/**
+ * One day as the screen read it, each key in it now the id of its row. The screen's import joins the
+ * file's time blocks and groups that the camp keeps as one, and lists in its review what lost its
+ * place, so no day of its has one twice (INGEST-4.20, ScheduleGridJoins.check).
+ */
 function dayIn(sent: Row, keys: Keys): Day {
   const grid = rowIn(sent["grid"]);
   const rows: unknown = grid["r"];
@@ -73,7 +80,11 @@ function dayIn(sent: Row, keys: Keys): Day {
     rows,
     locks: []
   });
-  if ("failure" in read) {
+  if (
+    "failure" in read ||
+    isTwice(read.answer.blocks) ||
+    isTwice(read.answer.groups)
+  ) {
     throw unreadable();
   }
   return read.answer;
