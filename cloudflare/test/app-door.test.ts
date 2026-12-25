@@ -402,7 +402,6 @@ describe("today's screens' door, over the camp in this tab", () => {
       startedFrom: { id: "v1", setup },
       campNamed: { id: "v1", name: "Maple Grove" },
       archivedSeasons: { id: "v1" },
-      copiedFrom: { id: "v1", season: "s0" },
       locationTypes: {
         id: "v1",
         season: "season",
@@ -410,6 +409,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         sortOrder: null
       },
       goneHolders: { id: "v1" },
+      copiedFrom: { id: "v1", season: "season" },
       setupMore: { id: "v1", locationType: null, notes: "Slippery" },
       learned: {
         id: "v1",
