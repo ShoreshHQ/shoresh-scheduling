@@ -4,32 +4,12 @@
  * and all of it after a reload. Every file here is made up.
  */
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
-
-const { utils, write } = createRequire(
-  path.resolve(import.meta.dirname, "../../../package.json")
-)("xlsx") as typeof import("xlsx");
+import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
 const DESK = { width: 1440, height: 900 };
-const XLSX_TYPE =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-type Cells = readonly (readonly (string | number)[])[];
-
-const workbook = (sheets: Readonly<Record<string, Cells>>): Buffer => {
-  const book = utils.book_new();
-  for (const [name, rows] of Object.entries(sheets)) {
-    utils.book_append_sheet(
-      book,
-      utils.aoa_to_sheet(rows.map((row) => [...row])),
-      name
-    );
-  }
-  return write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
-};
 const csv = (rows: Cells): string =>
   rows
     .map((row) =>
