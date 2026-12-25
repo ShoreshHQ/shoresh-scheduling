@@ -1,16 +1,17 @@
 //! Camps whose keys tangle: groups and blocks with a "|" in their ids, so that a cell's key names
 //! another cell too, together with activities of two and three blocks. The other random camps
-//! ([`super::random_camp`]) seldom have all of it at once, and only then does a repair's chain meet
+//! ([`super::camps`]) seldom have all of it at once, and only then does a repair's chain meet
 //! two placements laid over one another.
 //!
-//! `TANGLED_SEEDS` sets how many camps to compare from seed `TANGLED_FROM`, instead of the first
+//! `TANGLED_SEEDS` sets how many camps to check from seed `TANGLED_FROM`, instead of the first
 //! 1,000 [`Kind::Loose`], 1,000 [`Kind::Dense`] and 10,000 [`Kind::Tight`] ones.
 
 use serde_json::{Value, json};
 
-use super::{Dice, compare, compare_build, env};
+use super::camps::Dice;
+use super::{env, pinned, rules, sweep};
 use crate::random::Mulberry32;
-use crate::steps::RUN_WORK;
+use crate::week_run::RUN_WORK;
 
 /// Camps the two builds once came apart on. The first three: a chain lifted a multi-block placement
 /// that doesn't cover the cell it needs. The next two: it refilled a cell of the session it had
@@ -197,19 +198,28 @@ pub(super) fn tangled_camp(seed: u32) -> Value {
         "eligibilities": eligibilities, "locations": [], "days": days })
 }
 
+/// The six camps of [`FOUND`], each with its week ([`pinned`]).
 #[test]
-fn camps_found_before_are_the_same_on_both() {
+fn tangled_weeks_found_before_are_as_they_were() {
     let camps: Vec<Value> = serde_json::from_str(FOUND).unwrap();
-    assert_eq!(camps.len(), 6);
-    for (i, camp) in camps.iter().enumerate() {
-        assert_eq!(compare(camp, RUN_WORK).err(), None, "camp {i}");
-    }
+    let now: Vec<String> = camps.iter().map(pinned).collect();
+    assert_eq!(
+        now,
+        [
+            "54449b63b926bad6",
+            "beb4a4144b8fc25c",
+            "f1a19b9095e7a0b9",
+            "a45ebfca98a454c4",
+            "d2f55cbdeff4dac0",
+            "4cd9b8e89b6a51ad"
+        ]
+    );
 }
 
-/// Every step of both builds of each camp, lenient and strict (GEN-8.4); everything there is to
-/// compare on one in ten.
+/// Every rule on each camp with the "|"s of its ids made plain, so each cell is its own: long
+/// activities and tight minimums. One in ten as it is too, where fewer rules can be told.
 #[test]
-fn tangled_weeks_are_the_same_on_both() {
+fn tangled_weeks_keep_the_rules() {
     let count = env("TANGLED_SEEDS", 0);
     let from = env("TANGLED_FROM", 1);
     let seeds: Vec<u32> = if count > 0 {
@@ -220,35 +230,12 @@ fn tangled_weeks_are_the_same_on_both() {
             .chain(TIGHT..TIGHT + 10_000)
             .collect()
     };
-    // Every other camp on each of two threads (the shared Mac's limit).
-    let run = |first: u32| -> Vec<String> {
-        seeds
-            .iter()
-            .filter(|&seed| seed % 2 == first)
-            .filter_map(|&seed| {
-                let camp = tangled_camp(seed);
-                let same = if seed / 2 % 10 == 0 {
-                    compare(&camp, RUN_WORK).map(|_| ())
-                } else {
-                    compare_build(&camp, RUN_WORK, false)
-                        .and_then(|()| compare_build(&camp, RUN_WORK, true))
-                };
-                same.err().map(|why| format!("seed {seed}: {why}"))
-            })
-            .collect()
-    };
-    let differ = std::thread::scope(|s| {
-        let half = s.spawn(|| run(1));
-        let mut differ = run(0);
-        differ.extend(half.join().unwrap());
-        differ
+    sweep(&seeds, |seed, _| {
+        let camp = tangled_camp(seed);
+        let plain = serde_json::from_str(&camp.to_string().replace('|', "_")).unwrap();
+        if seed / 2 % 10 == 0 {
+            rules::hold(&camp, RUN_WORK)?;
+        }
+        rules::hold(&plain, RUN_WORK).map(|_| ())
     });
-    println!("{} compared, {} differ", seeds.len(), differ.len());
-    let few: Vec<&str> = differ.iter().take(5).map(String::as_str).collect();
-    assert!(
-        differ.is_empty(),
-        "{} differ\n{}",
-        differ.len(),
-        few.join("\n")
-    );
 }

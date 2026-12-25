@@ -28,35 +28,70 @@ pub const RELAX_ORDER: [&str; 6] = [
     rule::PLACE_CAPACITY,
 ];
 
-/// What never-blank may bend (GEN-7.1, GEN-7.3): the weekly max only. The build asks for that one
-/// by name (`week_options::allowed`); the old build, in tests, asks this list.
-#[cfg(test)]
-pub const PREFERENCES: [&str; 1] = [rule::WEEKLY_MAX];
-
-/// Why a cell stays Open (GEN-9.6), as its code (`why`).
+/// What marks a placement beside the rules it bends, as its code.
 pub mod why {
-    /// The group holds something at an overlapping time (GEN-7.5).
+    /// The group is already busy at an overlapping time (GEN-3.9).
     pub const BUSY: &str = "busy";
-    /// No activity's length fits the gap (GEN-7.5).
-    pub const NO_FIT: &str = "noFit";
-    /// No room for the activity's full length (GEN-3.8).
-    pub const LENGTH: &str = "length";
-    /// The group is already somewhere at an overlapping time (GEN-3.9).
-    pub const OVERLAP: &str = "overlap";
     /// The activity can't run then (GEN-3.14, GEN-3.15).
     pub const OFF_TIME: &str = "offTime";
+}
+
+/// Why a cell stays Open (GEN-9.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenWhy {
+    /// The group is already somewhere at an overlapping time (GEN-3.9, GEN-7.5).
+    Overlap,
+    /// No activity's full length fits the gap (GEN-3.8, GEN-7.5).
+    Length,
+    /// No activity set up for the group can run then (GEN-3.14, GEN-3.15).
+    OffTime,
     /// Every activity set up for the group is taken then.
-    pub const FULL: &str = "full";
+    Full,
     /// No activity running this week is set up for the group.
-    pub const NONE_FOR: &str = "noneFor";
+    NoneFor,
     /// Every arrangement of the day was tried (GEN-8.15).
-    pub const SEARCHED: &str = "searched";
+    Searched,
     /// Filling it would leave a group short of a minimum (GEN-8.16).
-    pub const MIN_COST: &str = "minCost";
+    MinCost,
     /// The search ran out of work (GEN-8.17): never a proof.
-    pub const BUDGET: &str = "budget";
+    Budget,
     /// Left Open so another group gets a weekly minimum (GEN-8.29 to 8.32).
-    pub const TRADE: &str = "trade";
+    Trade,
+}
+
+impl OpenWhy {
+    /// Every reason.
+    pub const ALL: [Self; 9] = [
+        Self::Overlap,
+        Self::Length,
+        Self::OffTime,
+        Self::Full,
+        Self::NoneFor,
+        Self::Searched,
+        Self::MinCost,
+        Self::Budget,
+        Self::Trade,
+    ];
+
+    /// Its code, as a saved week's notes keep it.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Overlap => "overlap",
+            Self::Length => "length",
+            Self::OffTime => "offTime",
+            Self::Full => "full",
+            Self::NoneFor => "noneFor",
+            Self::Searched => "searched",
+            Self::MinCost => "minCost",
+            Self::Budget => "budget",
+            Self::Trade => "trade",
+        }
+    }
+
+    /// The reason a saved code names; none for one this engine doesn't know.
+    pub fn read(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|why| why.code() == code)
+    }
 }
 
 /// Priority's rank: high before low (GEN-4.1).
@@ -78,6 +113,15 @@ pub fn lex_less(a: &[f64], b: &[f64]) -> bool {
 mod tests {
     use super::*;
 
+    /// GEN-9.6: the codes a saved week's notes hold (notes.js OPEN_WHY); any other is unknown.
+    #[test]
+    fn gen_9_6_saved_reasons_read_back() {
+        let saved = "overlap length offTime full noneFor searched minCost budget trade";
+        let read: Vec<_> = saved.split(' ').filter_map(OpenWhy::read).collect();
+        assert_eq!(read, OpenWhy::ALL);
+        assert_eq!(OpenWhy::read("busy"), None);
+    }
+
     #[test]
     fn lex_less_reads_entry_by_entry() {
         assert!(lex_less(&[0.0, 2.0], &[0.0, 3.0]));
@@ -86,9 +130,8 @@ mod tests {
     }
 
     #[test]
-    fn weekly_max_gives_way_first_and_alone_to_never_blank() {
+    fn weekly_max_gives_way_first() {
         assert_eq!(RELAX_ORDER.first(), Some(&rule::WEEKLY_MAX));
-        assert_eq!(PREFERENCES, [rule::WEEKLY_MAX]);
         assert!(priority_rank("high") < priority_rank("low"));
     }
 }

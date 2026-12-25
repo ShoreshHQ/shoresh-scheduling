@@ -339,6 +339,21 @@ export const cases: Readonly<
     ]);
   },
 
+  'refused: an id with a "|" in it': async (camp) => {
+    const built = camp.built(await open(camp), 1);
+    const at = built.days[0]?.items.length ?? 0;
+    const change = firstDay(built, ({ items }) => ({
+      items: [...items, { kind: "A", id: "a|b", name: "Swim" }]
+    }));
+    await refusedEach(camp, [
+      [
+        "an activity's",
+        change,
+        { says: "requestMissing", field: `days[0].items[${String(at)}].id` }
+      ]
+    ]);
+  },
+
   "refused: notes about another week, or for no reason Shoresh gives": async (
     camp
   ) => {

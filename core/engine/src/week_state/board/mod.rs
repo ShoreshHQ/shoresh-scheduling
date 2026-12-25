@@ -23,7 +23,7 @@ mod read;
 pub(super) use read::overlapping;
 
 /// A block's id as it reads in a cell's key (`${blockId}`: "undefined" when the frame has none).
-pub fn block_text(b: &Block) -> String {
+fn block_text(b: &Block) -> String {
     b.id.as_ref()
         .map_or_else(|| "undefined".to_owned(), |id| text(Some(id)))
 }

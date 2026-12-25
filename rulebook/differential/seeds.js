@@ -12,7 +12,7 @@
  */
 import { problems } from "../../force-app/main/default/lwc/engine/__tests__/data/check";
 import { canonical } from "../js/canonical";
-import { seededCamp } from "./camps";
+import { importOf, seededCamp } from "./camps";
 import { firstDifference, jsAnswer, neutralOf, rustAnswer } from "./compare";
 import { instance, loadModule } from "./wasmEngine";
 
@@ -66,9 +66,13 @@ export function runSeeds(n) {
         let notOk = 0;
         // Camps whose build compared with, or kept, the imported week (step 8's floor, GEN-8.21).
         let floors = 0;
+        const imports = {};
         for (const seed of seeds) {
           const { kind, spec, input } = seededCamp(seed);
           kinds[kind] = (kinds[kind] || 0) + 1;
+          if (kind === "imported") {
+            imports[importOf(seed)] = (imports[importOf(seed)] || 0) + 1;
+          }
           const neutral = neutralOf(input);
           const js = jsAnswer(neutral);
           const rs = rust(neutral);
@@ -117,7 +121,7 @@ export function runSeeds(n) {
         }
         // Said in the log, so a run shows what it covered.
         console.log(
-          `differential shard ${n + 1}: ${seeds.length} seeds, ${JSON.stringify(kinds)}, ${notOk} answered not ok, ${floors} built against an imported week, ${differ.length} differ, ${broken.length} invariants broken`
+          `differential shard ${n + 1}: ${seeds.length} seeds, ${JSON.stringify(kinds)}, imported weeks ${JSON.stringify(imports)}, ${notOk} answered not ok, ${floors} built against an imported week, ${differ.length} differ, ${broken.length} invariants broken`
         );
         expect(few(differ)).toEqual([]);
         expect(few(broken)).toEqual([]);

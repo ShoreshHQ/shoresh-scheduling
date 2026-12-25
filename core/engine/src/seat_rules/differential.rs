@@ -573,7 +573,7 @@ fn pointers(v: &Value, at: String, out: &mut Vec<String>) {
                 pointers(x, p, out);
             }
         }
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
 
@@ -611,7 +611,7 @@ pub(super) fn break_one(d: &mut Draw, v: &mut Value) {
                 a[i] = replacement;
             }
         }
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
 

@@ -193,7 +193,9 @@ fn attendance(input: &Value) -> Result<Option<HashMap<&str, Vec<&str>>>, Failure
         let times = match times {
             Value::Null => &[][..],
             Value::Array(times) => times,
-            _ => return Err(missing("attendance")),
+            Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
+                return Err(missing("attendance"));
+            }
         };
         let times = times
             .iter()

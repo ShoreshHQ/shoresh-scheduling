@@ -107,6 +107,11 @@ const STEP_CALLS: &[&str] = &[
 /// tells the screen as it builds, run through the door's `progress` with the week case's camp.
 const PROGRESS: &str = "progress.json";
 
+/// The run cases (`rulebook/README.md`, "A run case"): camps' whole Generates at chosen amounts of
+/// work (GEN-8.8), their steps, progress, week and rule checks, counted with the ported cases. The
+/// door has no work limit, so the engine is called directly.
+const RUNS: &str = "runs.json";
+
 /// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
 /// each week case's finished week, run through the door's `writeWhy` with the week case's camp
 /// and week, and counted with the step cases.
@@ -170,6 +175,8 @@ fn main() -> ExitCode {
             Ok(())
         } else if name == PROGRESS {
             run_progress(&root, &mut t)
+        } else if name == RUNS {
+            run_runs(&root, &mut t)
         } else if name.starts_with(STEPS) {
             run_steps(&root, name, &mut t)
         } else if name.starts_with(WEEK) {
@@ -542,12 +549,7 @@ fn run_progress(root: &Path, t: &mut Tally) -> Result<(), String> {
         let reply: Value =
             serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
         let points = reply["answer"].as_array().cloned().unwrap_or_default();
-        let mut got = json!({
-            "count": points.len(),
-            "first": points.iter().take(3).collect::<Vec<_>>(),
-            "last": points.iter().skip(points.len().saturating_sub(3)).collect::<Vec<_>>(),
-            "digest": engine::steps::fnv64(&canonical(&Value::Array(points.clone()))),
-        });
+        let mut got = progress_held(&points);
         if case.get("points").is_some() {
             got["points"] = Value::Array(points);
         }
@@ -566,6 +568,55 @@ fn run_progress(root: &Path, t: &mut Tally) -> Result<(), String> {
         }
     }
     println!("  {PROGRESS}: {} of {} pass", t.progress_pass, cases.len());
+    Ok(())
+}
+
+/// What a progress case holds of a camp's points (`rulebook/js/progress.js` progressOf).
+fn progress_held(points: &[Value]) -> Value {
+    json!({
+        "count": points.len(),
+        "first": points.iter().take(3).collect::<Vec<_>>(),
+        "last": points.iter().skip(points.len().saturating_sub(3)).collect::<Vec<_>>(),
+        "digest": engine::steps::fnv64(&canonical(&Value::Array(points.to_vec()))),
+    })
+}
+
+/// The run cases: each camp at each amount of work it holds, every part of the run compared.
+fn run_runs(root: &Path, t: &mut Tally) -> Result<(), String> {
+    let text = fs::read_to_string(root.join(RUNS)).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let (before, mut ran) = (t.pass, 0);
+    for case in doc["cases"].as_array().ok_or("no \"cases\" list")? {
+        let camp = with_placed_in(&case["camp"], &["days", "imported"]);
+        for run in case["runs"].as_array().ok_or("a case has no \"runs\"")? {
+            let work = run["work"].as_u64().ok_or("a run has no \"work\"")?;
+            let mut week = engine::week::generate_within(&camp, work);
+            let checks = week.as_object_mut().and_then(|w| w.remove("ruleChecks"));
+            let got = json!({
+                "steps": engine::steps::steps_within(&camp, work),
+                "progress": progress_held(&engine::steps::progress_within(&camp, work)),
+                "week": without_placed(&week),
+                "ruleChecks": checks,
+            });
+            // The first part that differs, in the order a run makes them.
+            let differs = ["steps", "progress", "week", "ruleChecks"]
+                .into_iter()
+                .find(|part| canonical(&got[*part]) != canonical(&run[*part]));
+            ran += 1;
+            if let Some(part) = differs {
+                t.fail += 1;
+                t.problems.push(format!(
+                    "{RUNS} case {}, work {work}, {part}:\n  want {}\n  got  {}",
+                    case["id"],
+                    canonical(&run[part]),
+                    canonical(&got[part])
+                ));
+            } else {
+                t.pass += 1;
+            }
+        }
+    }
+    println!("  {RUNS}: {} of {ran} pass", t.pass - before);
     Ok(())
 }
 

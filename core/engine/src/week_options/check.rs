@@ -245,6 +245,8 @@ mod tests {
         st.place(swim, g2, b2);
         st.place(swim, g1, b2);
         assert_eq!(blocked_by(&mut st, hike, g1, b1), Some(Blocker::Length));
+        // The day ends before the hike does, and its place is full: the place comes first.
+        assert_eq!(blocked_by(&mut st, hike, g1, b2), full);
     }
 
     /// GEN-3.1: an activity not set up for the group is refused where the max may bend, as each
@@ -257,5 +259,12 @@ mod tests {
         let (hike, g, b0) = (st.act_id("hike"), st.group_id("g1"), st.period_id(0, "b0"));
         assert_eq!(allowed(&mut st, hike, g, b0), None);
         assert!(can_place(&mut st, hike, g, b0));
+    }
+
+    /// GEN-3.4, 3.6: groups there and other programs', added up as they are, against the most.
+    #[test]
+    fn gen_3_6_a_part_of_a_group_counts_as_sent() {
+        assert!(full(1, 0.5, 1.5) && full(1, 1.0, 2.0));
+        assert!(!full(1, 0.5, 2.0) && !full(0, 0.5, 1.0));
     }
 }

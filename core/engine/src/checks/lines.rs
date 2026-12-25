@@ -164,6 +164,9 @@ pub fn leading<'c>(cx: &Ctx<'c>) -> Vec<LeadLine<'c>> {
     lines
 }
 
+/// How many changes of area in a day are said (ADR 0031 C3).
+const WALKS_SAID: usize = 2;
+
 /// ADR 0031 C3: a group changing area of camp twice or more in a day.
 pub fn walks<'c>(cx: &Ctx<'c>) -> Vec<WalkLine<'c>> {
     let mut lines = Vec::new();
@@ -195,7 +198,7 @@ pub fn walks<'c>(cx: &Ctx<'c>) -> Vec<WalkLine<'c>> {
                 }
                 last = Some(area);
             }
-            if changes >= 2 {
+            if changes >= WALKS_SAID {
                 lines.push(WalkLine {
                     day,
                     group_id: &g.id,

@@ -62,17 +62,16 @@ pub mod terms;
 mod wasm;
 pub mod week;
 pub mod week_across;
-#[cfg(test)]
-mod week_differential;
 pub mod week_fixed;
 pub mod week_floor;
+#[cfg(test)]
+mod week_invariants;
 pub mod week_never_blank;
 pub mod week_options;
 pub mod week_place;
-#[cfg(test)]
-mod week_reference;
 pub mod week_repair;
 pub mod week_rules;
+pub mod week_run;
 pub mod week_search;
 pub mod week_state;
 pub mod week_written;

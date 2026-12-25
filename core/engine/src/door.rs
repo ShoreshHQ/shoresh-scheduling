@@ -113,7 +113,7 @@ fn ids_as_text(value: &Value) -> Result<(), Failure> {
                 (None, _) => ids_as_text(v),
             }
         }),
-        _ => Ok(()),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
     }
 }
 

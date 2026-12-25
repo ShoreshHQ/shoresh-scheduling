@@ -26,7 +26,9 @@ in for the platform as the Rust rulebook runner does: it marks placed elective s
 The seeds cycle through four generators (`camps.js`): `randomCamp` with locks and hand edits
 (`withHistory`), the desktop differential's `sharedCamp`, a medium-sized camp, and `randomCamp`
 with elective sets on the grid and an imported week (built from the same camp with its limits
-lifted, so about one camp in three builds again from it).
+lifted, so about one camp in three builds again from it). The imported week comes in seven shapes
+by seed (`camps.js` IMPORTS): as built, its groups in another order, part full, with an activity
+setup no longer has, over cells this camp has locked or placed by hand, and two of another frame.
 
 Each seed file checks that at least one camp built against its imported week, when it has five
 or more imported camps (CI's 100 seeds give each file about twelve); a smaller run doesn't check it.

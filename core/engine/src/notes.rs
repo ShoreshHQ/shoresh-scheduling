@@ -9,7 +9,8 @@ use crate::canonical::canonical;
 use crate::js::{JsMap, text, truthy};
 use crate::setup::{list, read_activities, read_groups, read_locations};
 use crate::terms::Terms;
-use crate::words::{Named, blank_setup_note, floor_note, open_why, reason_for};
+use crate::week_rules::OpenWhy;
+use crate::words::{Named, blank_setup_note, floor_note, open_reason};
 
 const NOTES_VERSION: u32 = 1;
 /// Under the record field's 131,072 characters, with room to spare.
@@ -137,7 +138,7 @@ pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
             text(Some(&part(2)))
         );
         // A Map: the same cell again keeps its first place and takes the later reason.
-        let reason = reason_for(open_why(&why).unwrap_or_default(), &n, t);
+        let reason = OpenWhy::read(&why).map_or_else(String::new, |why| open_reason(why, &n, t));
         if let Some(old) = open
             .iter_mut()
             .find(|e: &&mut Value| e.get(0) == Some(&Value::from(key.as_str())))

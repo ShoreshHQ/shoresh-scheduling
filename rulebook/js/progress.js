@@ -24,12 +24,15 @@ export const FULL = [
   "search-023"
 ];
 
-/** Every pause of a camp's Generate, in order: [how far the bar is, what it is doing now]. */
-export function pointsOf(camp) {
+/**
+ * Every pause of a camp's Generate, in order: [how far the bar is, what it is doing now]. runWork:
+ * the most work the run may do (GEN-8.8), the engine's own when left out.
+ */
+export function pointsOf(camp, runWork = undefined) {
   const points = [];
   const watch = {};
   inSeason(camp, () => {
-    const steps = generateWeekSteps(engineInput(camp), watch);
+    const steps = generateWeekSteps(engineInput(camp), watch, runWork);
     for (let s = steps.next(); !s.done; s = steps.next()) {
       points.push(JSON.parse(canonical([s.value, watch.now])));
     }
@@ -42,8 +45,8 @@ export function pointsOf(camp) {
  * where a mismatch is), and a 64-bit FNV-1a over them all, written canonically; with `full`, every
  * point.
  */
-export function progressOf(camp, full = false) {
-  const points = pointsOf(camp);
+export function progressOf(camp, full = false, runWork = undefined) {
+  const points = pointsOf(camp, runWork);
   return {
     count: points.length,
     first: points.slice(0, 3),
