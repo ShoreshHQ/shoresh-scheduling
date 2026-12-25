@@ -79,7 +79,7 @@ export async function changeSeat(here: Here, sent: unknown): Promise<string> {
       if (seat?.locked === true) {
         // ELECT-5.2, LOCK-4.13.
         throw refusalFromServer(
-          `${nameOf(here, camperId)} · ${sayDay(now.setup, at.day)} · ${at.blockName} is locked.`
+          `Locked: ${nameOf(here, camperId)} · ${sayDay(now.setup, at.day)} · ${at.blockName}`
         );
       }
       const held = seat ?? {

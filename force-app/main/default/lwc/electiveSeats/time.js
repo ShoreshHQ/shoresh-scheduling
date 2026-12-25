@@ -1,15 +1,24 @@
-import { bunkName, rankAt } from "./seats";
+import { rankAt, toldApart } from "./seats";
 import { askedFor } from "./asked";
 
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "en");
+function wordsOf({ count, seats }) {
+  return seats === null ? String(count) : `${count} of ${seats}`;
+}
+const tileOf = (cell) => ({
+  id: cell.offering.id,
+  name: cell.offering.name,
+  words: wordsOf(cell),
+  over: !!cell.over
+});
 
 /**
- * One elective at one time, to work in (ELECT-6.8): who is placed there, who chose it and is
- * placed elsewhere then, who has no seat then, everyone else with that time (found by the search),
- * and the other electives offered then. cellKey: the board's cell.
+ * One elective at one time, to work in (ELECT-6.8): who has no seat then, who is placed there, and
+ * who chose it and is placed elsewhere; the search also finds everyone else placed then. cellKey:
+ * the board's cell.
  *
- * Returns null when the cell is gone, else { offeringId, name, when, day, blockId, count, seats,
- * over, groups: [{ key, heading, searched, people }], tiles }.
+ * Returns null when the cell is gone, else { offeringId, name, when, timeKey, day, blockId, own, people,
+ * tiles }: own is this elective as a tile, tiles the others offered then, in the board's order.
  */
 export function electiveAt(run, board, cellKey, t) {
   const cells = board.offeringRows.flatMap((row) => row.cells);
@@ -17,79 +26,41 @@ export function electiveAt(run, board, cellKey, t) {
   if (!cell) return null;
   const { column, offering } = cell;
   const { time } = column;
+  const apart = toldApart(run, t);
 
   const personOf = (camper) => {
     const placed = board.seatAt.get(`${camper.id}|${time.key}`);
     const at = placed && placed.offering;
-    const asked = askedFor(run, board.seatAt, camper.id, t, time.key);
     return {
-      key: camper.id,
       camperId: camper.id,
       name: camper.name,
-      bunk: camper.group
-        ? bunkName(run, camper.group.name, camper.groupId)
-        : `No ${t.sIn("Group")}`,
+      apart: apart.get(camper.id) || "",
       isPlaced: !!placed,
-      isHere: !!at && at.id === offering.id,
+      at: at ? at.id : null,
       choseIt: !!rankAt(
         board.choices,
         camper.id,
         time.key,
         offering.activityId
       ),
-      where: at ? at.name : "",
-      locked: !!placed && !!placed.seat.locked,
-      note: camper.comment || "",
-      noChoices: asked.unreadable
-        ? "Choices couldn't be read"
-        : asked.none
-          ? "No choices"
-          : "",
-      choices: asked.lists.flatMap((list) =>
-        list.rows.map((row) => ({
-          ...row,
-          key: `${list.key}|${row.key}`,
-          name: list.heading ? `${row.name} (${list.heading})` : row.name
-        }))
-      )
+      locked: !!placed && !!placed.seat.locked
     };
   };
-  const everyone = run.campers
-    .filter((camper) => run.timesOf(camper).some(({ key }) => key === time.key))
-    .map(personOf)
-    .sort(byName);
-  const group = (key, heading, is, searched = false) => ({
-    key,
-    heading,
-    searched,
-    people: everyone.filter(is)
-  });
-  const elsewhere = (one) => one.isPlaced && !one.isHere;
 
   return {
     offeringId: offering.id,
     name: offering.name,
     when: column.label,
+    timeKey: time.key,
     day: time.day,
     blockId: time.blockId,
-    count: cell.count,
-    seats: cell.seats,
-    over: !!cell.over,
-    groups: [
-      group("here", "Placed Here", (one) => one.isHere),
-      group(
-        "chose",
-        "Chose It, Placed Elsewhere",
-        (one) => elsewhere(one) && one.choseIt
-      ),
-      group("none", "Not Placed", (one) => !one.isPlaced),
-      group(
-        "rest",
-        "Placed Elsewhere",
-        (one) => elsewhere(one) && !one.choseIt,
-        true
+    own: tileOf(cell),
+    people: run.campers
+      .filter((camper) =>
+        run.timesOf(camper).some(({ key }) => key === time.key)
       )
-    ],
+      .map(personOf)
+      .sort(byName),
     tiles: cells
       .filter(
         (one) =>
@@ -97,14 +68,21 @@ export function electiveAt(run, board, cellKey, t) {
           one.column.key === column.key &&
           one.offering.id !== offering.id
       )
-      .map((one) => ({
-        id: one.offering.id,
-        name: one.offering.name,
-        words:
-          one.seats === null
-            ? String(one.count)
-            : `${one.count} of ${one.seats}`,
-        over: !!one.over
-      }))
+      .map(tileOf)
   };
+}
+
+/**
+ * The camper's panel (asked.js) with where they are at one time, said only when a tick doesn't
+ * already say it.
+ */
+export function askedAt(run, board, camperId, timeKey, t) {
+  const asked = askedFor(run, board.seatAt, camperId, t);
+  const placed = board.seatAt.get(`${camperId}|${timeKey}`);
+  if (!placed) return { ...asked, now: "Not Placed" };
+  const name = placed.offering ? placed.offering.name : "";
+  const ticked = asked.lists.some(({ rows }) =>
+    rows.some((row) => row.got && !row.when && row.name === name)
+  );
+  return { ...asked, now: name && !ticked ? `Now in ${name}` : "" };
 }

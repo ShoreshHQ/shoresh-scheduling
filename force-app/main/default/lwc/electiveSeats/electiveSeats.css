@@ -4,7 +4,7 @@
 /*
  * Elective seats, as Greg's approved mock-ups draw it (design-research/electives-r1: seats-offering-a,
  * seats-camper, seats-problems, seats-final, seats-out-of-date): the rail, a hairline, then the
- * board, with the roster beside. Only the design system's tokens and classes (ADR 0015): three
+ * board; an elective at a time opens over it (c/electiveTime). Only the design system's tokens and classes (ADR 0015): three
  * colours, the one raised treatment, the needs-a-look corner top-right, the padlock bottom-right.
  */
 :host {
@@ -18,6 +18,16 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
+}
+
+/* The green button at the bar's end, only as wide as its word, in the room its widest needs. */
+.primary-room {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.primary-room > * {
+  grid-area: 1 / 1;
 }
 
 /* ---------- the bar's menus ---------- */
@@ -45,7 +55,7 @@
   color: var(--scheduler-text-2);
 }
 
-/* ---------- the board, with the roster beside ---------- */
+/* ---------- the board ---------- */
 
 .below {
   display: flex;
@@ -151,13 +161,9 @@ table {
 }
 
 .offer-table td {
+  /* As tall as the row's fullest cell; each fills it (a height is needed for 100% inside). */
+  height: 1px;
   padding: 0;
-  height: calc(var(--scheduler-u) * 28);
-}
-
-/* The heading row's empty corner is no seat: it takes the headings' height, not a seat's. */
-.offer-table .corner {
-  height: auto;
 }
 
 .seat-cell {
@@ -187,12 +193,6 @@ table {
 .seat-cell:focus-visible {
   outline: none;
   box-shadow: var(--scheduler-focus-ring);
-}
-
-.seat-cell_open {
-  box-shadow:
-    var(--scheduler-raise),
-    inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 
 .seat-cell_off {
@@ -346,96 +346,6 @@ table {
 .comment-head {
   color: var(--scheduler-text-2);
   font-size: var(--scheduler-font-size-label);
-}
-
-/* ---------- the roster beside ---------- */
-
-/* Wide enough for a camper's name, their bunk and Move to… on one line (word walk W6: at 64
-   units names and "Bunk 1" broke onto two lines). */
-.roster {
-  flex: none;
-  width: calc(var(--scheduler-u) * 88);
-  padding: var(--scheduler-space-pad);
-  border-left: 1px solid var(--scheduler-rule);
-  overflow-y: auto;
-}
-
-.roster-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--scheduler-s2);
-}
-
-.roster-heading {
-  font-size: var(--scheduler-font-size-title);
-  font-weight: 600;
-}
-
-.roster-heading:focus {
-  outline: none;
-}
-
-.people {
-  margin: var(--scheduler-s3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.person {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  min-height: var(--scheduler-control-h);
-  padding: 0 var(--scheduler-s2);
-  border-radius: var(--scheduler-radius);
-}
-
-.person:hover {
-  background: var(--scheduler-surface-hover);
-}
-
-.person[draggable="true"] {
-  cursor: grab;
-}
-
-.person-name {
-  position: relative;
-  /* What a camper asked for stays inside the roster. */
-  --scheduler-pop-max: calc(var(--scheduler-u) * 72);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.person-group {
-  color: var(--scheduler-text-2);
-  white-space: nowrap;
-}
-
-.lock-button {
-  display: inline-flex;
-  padding: 4px;
-  border: 0;
-  border-radius: var(--scheduler-radius);
-  background: none;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-}
-
-.lock-button[aria-pressed="true"] {
-  color: var(--scheduler-text-1);
-  background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-raise);
-}
-
-.lock-button:focus-visible {
-  outline: none;
-  box-shadow: var(--scheduler-focus-ring);
-}
-
-.roster-foot {
-  margin-top: var(--scheduler-s3);
-  color: var(--scheduler-text-2);
 }
 
 /* ---------- Download: the main button's menu ---------- */
@@ -679,13 +589,6 @@ table {
 }
 
 /* Who has no seat: the names, bunks and times each start in line. */
-.not-placed {
-  display: grid;
-  grid-template-columns: 10rem 5rem 8rem max-content;
-  gap: var(--scheduler-s4);
-  text-align: left;
-}
-
 /* A phone's bar has no room for a name there is no choosing from. */
 .bar[data-fold="3"] .rail-word {
   display: none;
@@ -739,17 +642,5 @@ table {
 
   .work {
     padding-left: 0;
-  }
-
-  .not-placed {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 var(--scheduler-s4);
-    padding-top: var(--scheduler-s2);
-    padding-bottom: var(--scheduler-s2);
-  }
-
-  .not-placed-choices {
-    grid-column: 1 / 3;
-    white-space: normal;
   }
 }

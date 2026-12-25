@@ -1,0 +1,110 @@
+// One elective at one time, as the pop-out is given it (ELECT-6.8). Every name is made up.
+import { buildTerms } from "c/terms";
+import { askedAt, electiveAt } from "../time";
+import { buildBoard, readRun, toldApart } from "../seats";
+import { MONDAY, TUESDAY, assignedView, seat } from "./data/run";
+
+const t = buildTerms([]);
+const ARCHERY = `${MONDAY}|b1|d1|o1`;
+const read = (view) => {
+  const run = readRun(view);
+  return { run, board: buildBoard(run, t) };
+};
+const namesOf = (people) => people.map(({ name }) => name);
+
+describe("electiveAt", () => {
+  it("has everyone with that time, by name, and where each is", () => {
+    const view = assignedView();
+    const { run, board } = read(view);
+    const { people, own, offeringId, timeKey } = electiveAt(
+      run,
+      board,
+      ARCHERY,
+      t
+    );
+    expect(offeringId).toBe("o1");
+    expect(namesOf(people)).toEqual(namesOf(people).sort());
+    expect(people).toHaveLength(view.campers.length);
+    const here = people.filter(({ at }) => at === "o1");
+    expect(own.words.split(" ")[0]).toBe(String(here.length));
+    for (const { camperId, at, isPlaced } of people) {
+      const placed = board.seatAt.get(`${camperId}|${timeKey}`);
+      expect([isPlaced, at]).toEqual([
+        !!placed,
+        placed ? placed.offering.id : null
+      ]);
+    }
+  });
+
+  it("has the others offered then along the bottom, never itself, and nothing for a cell that is gone", () => {
+    const { run, board } = read(assignedView());
+    const ids = electiveAt(run, board, ARCHERY, t).tiles.map(({ id }) => id);
+    expect(ids).toContain("o2");
+    expect(ids).not.toContain("o1");
+    expect(electiveAt(run, board, "gone", t)).toBeNull();
+  });
+});
+
+describe("toldApart", () => {
+  const sharing = (campers) => {
+    const { run } = read(assignedView({ campers }));
+    return Object.fromEntries(toldApart(run, t));
+  };
+  it("gives the bunk only to campers who share a name, whatever its capitals", () => {
+    expect(
+      sharing([
+        { id: "c1", name: "Ivy Snowberry", groupId: "g1" },
+        { id: "c2", name: "ivy snowberry ", groupId: "g2" },
+        { id: "c3", name: "Ivy Snow", groupId: "g1" },
+        { id: "c4", name: "Ivy Snowberry", groupId: null }
+      ])
+    ).toEqual({ c1: "Aspen", c2: expect.any(String), c4: "No group" });
+  });
+});
+
+describe("askedAt", () => {
+  const now = (seats, choices) => {
+    const { run, board } = read(
+      assignedView({
+        seats,
+        campers: [
+          {
+            id: "c1",
+            name: "Ivy Snowberry",
+            groupId: "g1",
+            comment: "With Bea",
+            choices: JSON.stringify(choices)
+          }
+        ]
+      })
+    );
+    const asked = askedAt(
+      run,
+      board,
+      "c1",
+      electiveAt(run, board, ARCHERY, t).timeKey,
+      t
+    );
+    expect([asked.bunk, asked.comment]).toEqual(["Aspen", "With Bea"]);
+    return asked.now;
+  };
+  const drama = [{ n: "Drama", a: "a2", r: 1, k: "ranked" }];
+
+  it("says where they are only when a tick doesn't already", () => {
+    const both = (offering) => [
+      seat("x1", "c1", MONDAY, offering),
+      seat("x2", "c1", TUESDAY, offering)
+    ];
+    expect(now(both("o2"), drama)).toBe("");
+    expect(now(both("o1"), drama)).toBe("Now in Archery");
+    expect(now(both("o1"), [])).toBe("Now in Archery");
+  });
+
+  it("says it when the tick is for another time, and Not Placed with no seat then", () => {
+    const tuesday = seat("x2", "c1", TUESDAY, "o2");
+    expect(now([seat("x1", "c1", MONDAY, "o1"), tuesday], drama)).toBe(
+      "Now in Archery"
+    );
+    expect(now([tuesday], drama)).toBe("Not Placed");
+  });
+});

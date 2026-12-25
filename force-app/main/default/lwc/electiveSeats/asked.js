@@ -1,5 +1,6 @@
 import {
   CHOICES_READ,
+  bunkOf,
   ordinal,
   parseChoices,
   timeLabel,
@@ -10,19 +11,23 @@ import { linkedOf } from "./linked";
 
 /**
  * What a camper asked for, in order, with a tick on what they got (ELECT-6.7): the panel their
- * name opens. seatAt: the board's seats, by "camper|time". only: tick for this time alone (its key).
+ * name opens, on every view. seatAt: the board's seats, by "camper|time".
  *
- * Returns { none, unreadable, lists: [{ key, heading, rows: [{ key, rank, name, got, when,
+ * Returns { bunk, comment, none, unreadable, lists: [{ key, heading, rows: [{ key, rank, name, got, when,
  * spoken }] }] }: a list for the week, then one for each time they chose for by itself, under its
  * name. got: they are seated in it. when: at which times ("Tue 12:30"), only where their seats
  * differ from one time to another, so that a tick is never read as the whole week's.
  */
-export function askedFor(run, seatAt, camperId, t, only = null) {
+export function askedFor(run, seatAt, camperId, t) {
   const camper = run.camperById.get(camperId);
-  const read = parseChoices(camper && camper.choices);
+  const about = {
+    bunk: bunkOf(run, camper, t),
+    comment: camper.comment || ""
+  };
+  const read = parseChoices(camper.choices);
   if (read.outcome !== CHOICES_READ.SOME) {
     const unreadable = read.outcome === CHOICES_READ.UNREADABLE;
-    return { none: !unreadable, unreadable, lists: [] };
+    return { ...about, none: !unreadable, unreadable, lists: [] };
   }
   const times = run.timesOf(camper);
   const gotAt = (time) => {
@@ -50,11 +55,9 @@ export function askedFor(run, seatAt, camperId, t, only = null) {
       if (byItself.has(`${time.key}|${choice.a}`)) return false;
       return !use || use.timeKeys.has(time.key);
     });
-    const got = could.filter(
-      (time) => (!only || time.key === only) && gotAt(time) === choice.a
-    );
+    const got = could.filter((time) => gotAt(time) === choice.a);
     const everywhere = got.length === (use ? could : times).length;
-    const said = only || timeKey || everywhere ? [] : got;
+    const said = timeKey || everywhere ? [] : got;
     const offering = run.offeringByActivity.get(choice.a);
     return {
       name: use ? use.choice.name : offering ? offering.name : choice.n || "",
@@ -93,5 +96,5 @@ export function askedFor(run, seatAt, camperId, t, only = null) {
         }))
     }))
     .filter(({ rows }) => rows.length);
-  return { none: false, unreadable: false, lists };
+  return { ...about, none: false, unreadable: false, lists };
 }

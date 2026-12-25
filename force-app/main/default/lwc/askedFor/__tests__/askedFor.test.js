@@ -107,6 +107,31 @@ describe("c-asked-for (ELECT-6.7)", () => {
     expect(line({ none: false, unreadable: false })).toEqual([]);
   });
 
+  it("says the bunk, where they are when no tick does, and the sheet's comment", () => {
+    const lines = (more) => {
+      const { all } = open({ ...some(), ...more });
+      return all(".line").map((p) => p.textContent.trim());
+    };
+    expect(
+      lines({ bunk: "Aspen", now: "Now in Drama", comment: "With Bea" })
+    ).toEqual(["Aspen", "Now in Drama", "From the sheet: With Bea"]);
+    expect(lines({ bunk: "Aspen", now: "", comment: "" })).toEqual(["Aspen"]);
+  });
+
+  it("offers Move only when they can be moved, with the cursor on it", async () => {
+    const { panel, all } = open(some());
+    expect(all('[data-id="move"]')).toHaveLength(0);
+    panel.canMove = true;
+    await Promise.resolve();
+    const moved = jest.fn();
+    panel.addEventListener("move", moved);
+    panel.focus();
+    const [move] = all('[data-id="move"]');
+    expect(panel.shadowRoot.activeElement).toBe(move);
+    move.click();
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+
   it("is a dialog with the camper's name, and takes the cursor", () => {
     const { panel, box } = open(some(list([row({ name: "Archery" })])));
     expect(box.getAttribute("role")).toBe("dialog");

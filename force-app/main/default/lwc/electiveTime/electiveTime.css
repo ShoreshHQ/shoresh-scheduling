@@ -31,10 +31,6 @@
   outline: none;
 }
 
-.count {
-  color: var(--scheduler-text-2);
-}
-
 .search {
   box-sizing: border-box;
   flex: 0 1 calc(var(--scheduler-u) * 88);
@@ -94,22 +90,17 @@
   background: var(--scheduler-surface-hover);
 }
 
-.group-top {
+.group-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--scheduler-s2);
   min-height: var(--scheduler-control-h);
-  margin-bottom: var(--scheduler-s2);
-}
-
-.group-head {
-  margin: 0;
+  margin: 0 0 var(--scheduler-s2);
   font-size: inherit;
   font-weight: 500;
 }
 
 .group-count {
-  margin-left: var(--scheduler-s2);
   color: var(--scheduler-text-2);
   font-weight: 400;
 }
@@ -120,15 +111,19 @@ ul {
   list-style: none;
 }
 
-/* A camper: the padlock's own column, the name and where they are, then all they asked for. */
+/* A camper: the padlock's own column, then the name. One line each. */
+.place {
+  position: relative;
+  margin-bottom: var(--scheduler-s1);
+}
+
 .person {
   position: relative;
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  column-gap: var(--scheduler-s2);
+  display: flex;
   align-items: center;
-  margin-bottom: var(--scheduler-space-cell-gap);
-  padding: var(--scheduler-s2);
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-s2);
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
   box-shadow: var(--scheduler-raise);
@@ -155,10 +150,10 @@ ul {
 .lock-place {
   position: relative;
   z-index: 1;
-  grid-row: 1;
-  grid-column: 1;
+  flex: none;
   display: flex;
   justify-content: center;
+  width: 24px;
 }
 
 .lock {
@@ -192,8 +187,9 @@ ul {
 
 /* The name's press is the whole row's. */
 .name {
-  grid-row: 1;
-  grid-column: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: none;
@@ -201,8 +197,9 @@ ul {
   font: inherit;
   font-weight: 500;
   text-align: left;
-  overflow-wrap: anywhere;
-  cursor: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .name::after {
@@ -212,58 +209,27 @@ ul {
   border-radius: var(--scheduler-radius);
 }
 
-.bunk {
-  grid-row: 1;
-  grid-column: 3;
+.apart {
+  margin-left: var(--scheduler-s1);
   color: var(--scheduler-text-2);
+  font-weight: 400;
 }
 
-.where {
-  grid-row: 2;
-  grid-column: 2 / 4;
+/* An elective opened from the bottom, and the one that takes its place there. */
+.arrives {
+  animation: arrive var(--scheduler-t-lift) var(--scheduler-flow);
 }
 
-.where::before {
-  content: "→ ";
-  content: "→ " / "In ";
-  color: var(--scheduler-text-2);
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
 }
 
-.choices,
-.note {
-  grid-column: 2 / 4;
-  color: var(--scheduler-text-2);
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--scheduler-s4);
-}
-
-.choice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--scheduler-s1);
-}
-
-.choice[data-got="true"] {
-  color: var(--scheduler-text-1);
-  font-weight: 500;
-}
-
-.choice .scheduler-glyph {
-  color: var(--scheduler-color-highlight);
-}
-
-.note {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s1);
-}
-
-.note .scheduler-glyph {
-  flex: none;
+@media (prefers-reduced-motion: reduce) {
+  .arrives {
+    animation: none;
+  }
 }
 
 /* The other electives then, as Manual Build's tiles. */
@@ -297,10 +263,18 @@ ul {
   color: inherit;
   font: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.tile[aria-disabled="true"] {
+  cursor: default;
 }
 
 .tile_takes {
-  cursor: pointer;
   outline: 1px solid var(--scheduler-color-highlight);
 }
 

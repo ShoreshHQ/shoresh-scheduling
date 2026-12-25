@@ -161,8 +161,12 @@ describe("askedFor", () => {
   });
 
   it("tells no choices from choices that can't be read (ELECT-2.10)", () => {
-    expect(panel("", [])).toEqual({ none: true, unreadable: false, lists: [] });
-    expect(panel("not a list", [])).toEqual({
+    expect(panel("", [])).toMatchObject({
+      none: true,
+      unreadable: false,
+      lists: []
+    });
+    expect(panel("not a list", [])).toMatchObject({
       none: false,
       unreadable: true,
       lists: []

@@ -1,19 +1,28 @@
 import { LightningElement, api } from "lwc";
 import { matches } from "./matches";
 
+const ELSEWHERE = "elsewhere";
+
 /**
  * One elective at one time, over the whole screen, to work in and then close (ELECT-6.8; Greg,
- * 2026-12-25): who is placed there, who chose it, who has no seat, each with all they asked for;
- * and the other electives then along the bottom. A camper is dragged onto an elective, or picked
- * (a click, Enter or Space) and put on one, as Manual Build's tiles are. A locked camper isn't
- * moved until unlocked (ELECT-5.2).
+ * 2026-12-25): who has no seat then, who is placed there, who chose it and is placed elsewhere,
+ * by name alone; and the other electives then along the bottom. A name opens the camper's panel
+ * (c/askedFor); a camper is dragged onto an elective, or moved from their panel (a phone, the
+ * keyboard). With no one held, an elective along the bottom opens in this one's place, and this
+ * one takes its place there. A locked camper isn't moved until unlocked (ELECT-5.2).
  *
- * at: electiveSeats/time.js electiveAt. canChange: seats can be changed now. isDraft: they can be
- * changed at all. error: why the last change was refused. noun: the camp's word for campers.
- * Fires move { camperId, offeringId }, lock { camperId, locked }, close.
+ * at: electiveSeats/time.js electiveAt. asked: the panel of the camper asked about, or null, and
+ * askedId whose it is. startAt: the camper the cursor starts on. canChange: seats can be changed
+ * now. isDraft: they can be changed at all. error: why the last change was refused. noun: the
+ * camp's word for campers.
+ * Fires move { camperId, offeringId }, lock { camperId, locked }, ask { camperId } (null: closed),
+ * open { offeringId }, close.
  */
 export default class ElectiveTime extends LightningElement {
   @api at;
+  @api asked;
+  @api askedId;
+  @api startAt;
   @api canChange = false;
   @api isDraft = false;
   @api error;
@@ -21,91 +30,137 @@ export default class ElectiveTime extends LightningElement {
 
   typed = "";
   held = null;
+  // Held by the panel's Move rather than dragged: the electives are pressed, not dropped on.
+  picked = false;
   over = null;
   // The camper last worked on: where the cursor goes back to once a change is saved.
   last = null;
+  // The electives along the bottom, by place, once one was opened from there.
+  places = null;
+  cursor = null;
 
-  /** The cursor on the camper last worked on, else on the heading. */
+  /** The cursor on the camper's panel, the camper last worked on, or the heading. */
   @api
   focus() {
-    const row = this.last
-      ? this.template.querySelector(
-          `[data-camper="${this.last}"][data-id="pick"]`
-        )
-      : null;
-    (row || this.template.querySelector('[data-id="heading"]')).focus();
+    const camperId = this.last || this.startAt;
+    const at =
+      this.template.querySelector('[data-id="asked"]') ||
+      (camperId && this.nameOf(camperId)) ||
+      this.template.querySelector('[data-id="heading"]');
+    at.focus();
+  }
+  nameOf(camperId) {
+    return [...this.template.querySelectorAll('[data-id="name"]')].find(
+      ({ dataset }) => dataset.camper === camperId
+    );
+  }
+  renderedCallback() {
+    const cursor = this.cursor;
+    this.cursor = null;
+    if (cursor) cursor();
   }
 
   get title() {
     return `${this.at.name} · ${this.at.when}`;
   }
-  get count() {
-    const { count, seats } = this.at;
-    return seats === null ? String(count) : `${count} of ${seats}`;
-  }
   get searchLabel() {
     return `Find ${this.noun} by name`;
   }
   get person() {
-    return this.at.groups
-      .flatMap(({ people }) => people)
-      .find(({ camperId }) => camperId === this.held);
+    return this.at.people.find(({ camperId }) => camperId === this.held);
   }
 
+  /** Always these three, in these places: a search only thins them, and adds whom it finds. */
   get groups() {
     const typed = this.typed.trim();
-    return this.at.groups
-      .filter(({ searched }) => !searched || typed)
-      .map((group) => {
-        const people = group.people
-          .filter(({ name }) => !typed || matches(name, typed))
-          .map((one) => this.shown(one));
-        const takes =
-          group.key === "here" && !!this.person && !this.person.isHere;
-        return {
-          ...group,
-          people,
-          count: people.length,
-          isEmpty: !people.length,
-          takes,
-          headingId: `group-${group.key}`,
-          className: `group${takes ? " group_takes" : ""}${
-            this.over === "here" && takes ? " group_over" : ""
-          }`
-        };
-      })
-      .filter(({ searched, isEmpty }) => !searched || !isEmpty);
+    const { people, own, offeringId } = this.at;
+    const isHere = (one) => one.at === offeringId;
+    const left = people.filter((one) => !one.isPlaced);
+    const takes = this.takes("here");
+    return [
+      {
+        key: "none",
+        heading: "Not Placed",
+        words: String(left.length),
+        people: left
+      },
+      {
+        key: "here",
+        heading: "Placed Here",
+        words: own.words,
+        over: own.over,
+        people: people.filter(isHere)
+      },
+      {
+        key: ELSEWHERE,
+        heading: typed ? "Placed Elsewhere" : "Chose It, Placed Elsewhere",
+        people: people.filter(
+          (one) => one.isPlaced && !isHere(one) && (typed || one.choseIt)
+        )
+      }
+    ].map((group) => ({
+      ...group,
+      // Its own for each elective opened, so its names come in anew and from the top.
+      id: `${offeringId}|${group.key}`,
+      people: group.people
+        .filter(({ name }) => !typed || matches(name, typed))
+        .map((one) => this.shown(one)),
+      className: [
+        "group",
+        this.places ? "arrives" : "",
+        group.key === "here" && takes ? "group_takes" : "",
+        group.key === "here" && takes && this.over === "here"
+          ? "group_over"
+          : ""
+      ]
+        .filter(Boolean)
+        .join(" ")
+    }));
   }
   shown(one) {
-    const isHeld = one.camperId === this.held;
-    const canMove = this.isDraft && !one.locked;
+    const canMove = this.isDraft && this.canChange && !one.locked;
+    const isAsked = one.camperId === this.askedId;
     return {
       ...one,
-      showsWhere: one.isPlaced && !one.isHere,
-      canMove: String(canMove && this.canChange),
-      held: String(isHeld),
-      stuck: String(!canMove),
+      asked: isAsked ? this.asked : null,
+      expanded: String(isAsked),
+      canMove,
+      canDrag: String(canMove),
       canLock: this.isDraft && one.isPlaced,
       open: !one.locked,
-      lockName: `${one.locked ? "Unlock" : "Lock"} ${one.name}`,
+      lockName: `${one.locked ? "Unlock" : "Lock"} ${one.name}${
+        one.apart ? `, ${one.apart}` : ""
+      }`,
       lockClass: one.locked ? "lock lock_on" : "lock",
-      className: `person${isHeld ? " person_held" : ""}${
-        canMove ? "" : " person_stuck"
-      }`
+      className: [
+        "person",
+        one.camperId === this.held ? "person_held" : "",
+        canMove ? "" : "person_stuck"
+      ]
+        .filter(Boolean)
+        .join(" ")
     };
   }
+  /** The others in their places; then, for a camper picked to move, this one too. */
+  get offered() {
+    const { tiles, own } = this.at;
+    const place = ({ id }) => (this.places ? this.places.indexOf(id) : 0);
+    const inPlace = [...tiles].sort((a, b) => place(a) - place(b));
+    return this.picked && this.takes("here") ? [...inPlace, own] : inPlace;
+  }
   get tiles() {
-    return this.at.tiles.map((tile) => {
-      const takes = !!this.person && this.person.where !== tile.name;
+    const { person } = this;
+    return this.offered.map((tile) => {
+      const takes = this.takes(tile.id);
       return {
         ...tile,
-        said: `${this.person ? `Move ${this.person.name} to ` : ""}${tile.name}, ${tile.words}`,
-        disabled: !takes || !this.canChange,
+        said: `${person ? `Move ${person.name} to ` : ""}${tile.name}, ${tile.words}`,
+        disabled: String(!!person && !takes),
         className: [
           "tile",
+          this.places ? "arrives" : "",
           takes ? "tile_takes" : "",
-          this.over === tile.id && takes ? "tile_target" : "",
-          tile.over ? "tile_over" : ""
+          this.over === tile.id && takes ? "tile_target" : ""
         ]
           .filter(Boolean)
           .join(" ")
@@ -123,22 +178,46 @@ export default class ElectiveTime extends LightningElement {
     this.typed = event.target.value;
   }
 
+  /** The camper's panel, opened or closed; whoever was picked to move is put down. */
+  handleName(event) {
+    const { camper } = event.currentTarget.dataset;
+    this.putDown();
+    this.ask(this.askedId === camper ? null : camper);
+  }
+  ask(camperId) {
+    this.dispatchEvent(new CustomEvent("ask", { detail: { camperId } }));
+  }
+  handleAskedClose(event) {
+    const { camper } = event.currentTarget.dataset;
+    // The press that closes one camper's panel may just have opened another's.
+    if (this.askedId !== camper) return;
+    this.ask(null);
+    if (event.detail.back) this.nameOf(camper).focus();
+  }
+  /** Move, in the panel: the electives along the bottom now take them. */
   handlePick(event) {
-    const id = event.currentTarget.dataset.camper;
-    const one = this.at.groups
-      .flatMap(({ people }) => people)
-      .find(({ camperId }) => camperId === id);
-    if (!one || one.locked || !this.isDraft || !this.canChange) return;
-    this.held = this.held === id ? null : id;
+    this.held = event.currentTarget.dataset.camper;
+    this.picked = true;
+    this.ask(null);
+    this.cursor = () => {
+      const tile = this.template.querySelector(".tile_takes");
+      if (tile) tile.focus();
+    };
+  }
+  putDown() {
+    this.held = null;
+    this.picked = false;
+    this.over = null;
   }
   handleDragStart(event) {
+    this.putDown();
     this.held = event.currentTarget.dataset.camper;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", this.person.name);
+    if (this.askedId) this.ask(null);
   }
   handleDragEnd() {
-    this.held = null;
-    this.over = null;
+    this.putDown();
   }
   handleDragOver(event) {
     if (!this.takes(event.currentTarget.dataset.to)) return;
@@ -148,14 +227,27 @@ export default class ElectiveTime extends LightningElement {
   handleDragLeave(event) {
     if (this.over === event.currentTarget.dataset.to) this.over = null;
   }
+  /** With a camper picked, a press moves them there; else it opens that elective here. */
+  handleTile(event) {
+    if (this.held) {
+      this.handlePut(event);
+      return;
+    }
+    const { to } = event.currentTarget.dataset;
+    const { tiles, offeringId } = this.at;
+    this.places = (this.places || tiles.map(({ id }) => id)).map((id) => {
+      return id === to ? offeringId : id;
+    });
+    this.last = null;
+    this.dispatchEvent(new CustomEvent("open", { detail: { offeringId: to } }));
+  }
   handlePut(event) {
     const { to } = event.currentTarget.dataset;
     if (!this.takes(to)) return;
     event.preventDefault();
     const camperId = this.held;
     this.last = camperId;
-    this.held = null;
-    this.over = null;
+    this.putDown();
     this.dispatchEvent(
       new CustomEvent("move", {
         detail: {
@@ -165,18 +257,20 @@ export default class ElectiveTime extends LightningElement {
       })
     );
   }
-  /** Whether the camper held can be put there: "here", or another elective. */
+  /** Whether the camper held can be put there: "here", or an elective. */
   takes(to) {
-    if (!this.person || !this.canChange) return false;
-    if (to === "here") return !this.person.isHere;
-    const tile = this.at.tiles.find(({ id }) => id === to);
-    return !!tile && tile.name !== this.person.where;
+    const { person } = this;
+    if (!person || !this.canChange) return false;
+    const { offeringId, tiles } = this.at;
+    const id = to === "here" ? offeringId : to;
+    const isOne = id === offeringId || tiles.some((tile) => tile.id === id);
+    return isOne && person.at !== id;
   }
 
   handleLock(event) {
     const camperId = event.currentTarget.dataset.camper;
     this.last = camperId;
-    this.held = null;
+    this.putDown();
     this.dispatchEvent(
       new CustomEvent("lock", {
         detail: {
@@ -190,13 +284,16 @@ export default class ElectiveTime extends LightningElement {
   handleClose() {
     this.dispatchEvent(new CustomEvent("close"));
   }
-  /** Escape puts down who is held, then closes. Tab stays on this screen while it is open. */
+  /** Escape puts down who is held, the cursor back on them, then closes. Tab stays on this screen while it is open. */
   handleKey(event) {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      if (this.held) this.held = null;
-      else this.handleClose();
+      const { held } = this;
+      if (held) {
+        this.putDown();
+        this.nameOf(held)?.focus();
+      } else this.handleClose();
     } else if (event.key === "Tab") {
       const stops = [
         ...this.template.querySelectorAll("button:not([disabled]), input")

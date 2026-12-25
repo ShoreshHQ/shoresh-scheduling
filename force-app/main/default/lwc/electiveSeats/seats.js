@@ -108,6 +108,26 @@ export function bunkName(run, name, groupId) {
   return same > 1 ? `${name} (${group.divisionName})` : name;
 }
 
+/** A camper's bunk, or that they have none. */
+export function bunkOf(run, camper, t) {
+  if (!camper.group) return `No ${t.sIn("Group")}`;
+  return bunkName(run, camper.group.name, camper.groupId);
+}
+
+/** The bunk beside a name that two campers share, by camper: nothing for a name of their own. */
+export function toldApart(run, t) {
+  const plain = ({ name }) => (name || "").trim().toLowerCase();
+  const sharing = new Map();
+  for (const camper of run.campers) {
+    sharing.set(plain(camper), (sharing.get(plain(camper)) || 0) + 1);
+  }
+  return new Map(
+    run.campers
+      .filter((camper) => sharing.get(plain(camper)) > 1)
+      .map((camper) => [camper.id, bunkOf(run, camper, t)])
+  );
+}
+
 /**
  * Everything the screen needs about a run, worked out once: its times in order, which time each
  * camper takes at each day and block, each camper's choices with the time they are for.
@@ -609,27 +629,42 @@ export function buildBoard(run, t) {
     }
   });
 
+  // By camper, a time is one column for every division: a camper takes one of them (timesOf).
+  const camperTimes = [
+    ...new Map(
+      run.times.map((time) => [
+        slotOf(time.day, time.blockId),
+        { key: slotOf(time.day, time.blockId), label: timeLabel(time) }
+      ])
+    ).values()
+  ];
   const attending = [];
   let placedCount = 0;
   const camperRows = run.campers.map((camper) => {
-    const mine = new Set(run.timesOf(camper).map((x) => x.key));
+    const mine = new Map(
+      run
+        .timesOf(camper)
+        .map((time) => [
+          slotOf(time.day, time.blockId),
+          columnByKey.get(time.key)
+        ])
+    );
     if (mine.size) attending.push(camper);
     else problems.notOnSchedule += 1;
     let complete = mine.size > 0;
-    const cells = columns.map((column) => {
-      if (!mine.has(column.key)) {
-        return { key: column.key, attends: false };
-      }
+    const cells = camperTimes.map(({ key }) => {
+      const column = mine.get(key);
+      if (!column) return { key, attends: false };
       const placed = seatAt.get(`${camper.id}|${column.key}`);
       if (!placed) {
         complete = false;
         problems.unplaced.push({ camper, column });
-        return { key: column.key, attends: true, unplaced: true };
+        return { key, attends: true, unplaced: true };
       }
       countRank(problems.ranks, placed.ranked);
       const words = rankWords(placed.ranked);
       return {
-        key: column.key,
+        key,
         attends: true,
         name: placed.offering ? placed.offering.name : "",
         words,
@@ -649,6 +684,7 @@ export function buildBoard(run, t) {
   return {
     t,
     columns,
+    camperTimes,
     columnByKey,
     offeringRows,
     camperSections: camperSections(camperRows, run, t),

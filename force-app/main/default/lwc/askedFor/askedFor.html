@@ -1,5 +1,5 @@
 <template>
-  <!-- What a camper asked for, in order, ticked where they got it (ELECT-6.7). -->
+  <!-- A camper: their bunk, what they asked for, ticked where they got it, and the comment (ELECT-6.7). -->
   <div class="place">
     <div
       class="scheduler-pop panel"
@@ -11,6 +11,12 @@
       onkeydown={handleKey}
     >
       <div id="asked">
+        <template lwc:if={asked.bunk}>
+          <p class="line about" data-id="bunk">{asked.bunk}</p>
+        </template>
+        <template lwc:if={asked.now}>
+          <p class="line now" data-id="now">{asked.now}</p>
+        </template>
         <template lwc:if={line}>
           <p class="line" data-id="line">{line}</p>
         </template>
@@ -46,7 +52,22 @@
             </ul>
           </div>
         </template>
+        <template lwc:if={asked.comment}>
+          <p class="line comment" data-id="comment">
+            From the sheet: {asked.comment}
+          </p>
+        </template>
       </div>
+      <template lwc:if={canMove}>
+        <button
+          type="button"
+          class="scheduler-item scheduler-raised move"
+          data-id="move"
+          onclick={handleMove}
+        >
+          Move
+        </button>
+      </template>
     </div>
   </div>
 </template>

@@ -717,7 +717,7 @@ describe("one seat by hand", () => {
     await assert.rejects(
       () => change({ camperId: camper, offeringId: ROPES }),
       (error: { body?: { message?: string } }) => {
-        assert.match(error.body?.message ?? "", / · .+ · .+ is locked\.$/);
+        assert.match(error.body?.message ?? "", /^Locked: .+ · .+ · .+$/);
         return true;
       }
     );

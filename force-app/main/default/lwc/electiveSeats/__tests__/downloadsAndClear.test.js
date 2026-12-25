@@ -143,33 +143,31 @@ describe("downloads come once seats are final", () => {
   // Word walk W4: no "Download after Finalize" row; Download shows once seats are Final.
   it("a draft run shows no Download, and offers Clear", async () => {
     const element = await render(assignedView());
-    expect(pop(element, "download")).toBeNull();
-    const state = pop(element, "state");
+    expect($(element, '[data-id="download"]')).toBeNull();
+    const state = pop(element, "primary");
     // Nothing about Download in the row, said or read out (no "Download, after Finalize").
     const readOut = [...state.querySelectorAll("[aria-label]")].map((n) =>
       n.getAttribute("aria-label")
     );
     expect([state.textContent, ...readOut].join(" ")).not.toMatch(/download/i);
-    expect(text(state.querySelector('[data-id="clear-open"]'))).toBe(
-      "Clear at season end…"
-    );
+    expect(text($(element, '[data-id="clear-open"]'))).toBe("Clear…");
   });
 
-  it("a final run's main button is Download, with the mock-up's menu", async () => {
+  it("a final run's green button holds Print Rosters and every download", async () => {
     const element = await render(finalView());
-    const menu = pop(element, "download");
+    const menu = pop(element, "primary");
     expect(menu.primary).toBe(true);
     expect(
       [...menu.querySelectorAll('[role="menuitem"]')].map(
         (r) => r.getAttribute("aria-label") || text(r)
       )
     ).toEqual([
+      "Change Seats",
+      "Print Rosters",
       "Rosters",
-      "Print rosters",
-      "Camper schedules",
-      "Full report",
-      "Campers, to edit and import again",
-      "Clear at season end…"
+      "Camper Schedules",
+      "Full Report",
+      "Campers, to edit and import again"
     ]);
     await expect(element).toBeAccessible();
   });
@@ -188,7 +186,7 @@ describe("downloads come once seats are final", () => {
     async (kind, file, names) => {
       const element = await render(finalView());
       runDownload.mockResolvedValue(finalDownload());
-      await choose(element, "download", kind);
+      await choose(element, "primary", kind);
       expect(runDownload).toHaveBeenCalledWith({ runId: "r1" });
       const [, sheets, fileName] = downloadWorkbook.mock.calls[0];
       expect(fileName).toBe(file);
@@ -196,15 +194,15 @@ describe("downloads come once seats are final", () => {
       expect(text($(element, '[data-id="status"]'))).toBe(
         `Downloaded ${file}.`
       );
-      expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+      expect(element.shadowRoot.activeElement).toBe(pop(element, "primary"));
     }
   );
 
   it("reads the run once for several downloads", async () => {
     const element = await render(finalView());
     runDownload.mockResolvedValue(finalDownload());
-    await choose(element, "download", "rosters");
-    await choose(element, "download", "report");
+    await choose(element, "primary", "rosters");
+    await choose(element, "primary", "report");
     expect(runDownload).toHaveBeenCalledTimes(1);
     expect(downloadWorkbook).toHaveBeenCalledTimes(2);
   });
@@ -214,7 +212,7 @@ describe("downloads come once seats are final", () => {
     runDownload.mockRejectedValue({
       body: { message: "Downloads come once seats are final. Finalize first." }
     });
-    await choose(element, "download", "rosters");
+    await choose(element, "primary", "rosters");
     expect(text($(element, '[data-id="error"]'))).toBe(
       "Nothing was downloaded. Downloads come once seats are final. Finalize first."
     );
@@ -225,7 +223,7 @@ describe("downloads come once seats are final", () => {
     const element = await render(finalView());
     runDownload.mockResolvedValue(finalDownload());
     window.print = jest.fn();
-    await choose(element, "download", "print");
+    await choose(element, "primary", "print");
     expect(window.print).toHaveBeenCalled();
     const printout = $(element, "c-roster-print");
     expect(printout.pages.map((p) => p.title)).toEqual([
@@ -245,7 +243,7 @@ describe("end-of-season Clear", () => {
   async function openClear(view = finalView()) {
     const element = await render(view);
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     return element;
   }
   // Week 1, whose seats are all final: Clear can go there (API-1.181).
@@ -500,7 +498,7 @@ describe("end-of-season Clear", () => {
         working: []
       }))
     });
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     expect($(element, '[data-id="clear-go"]').disabled).toBe(true);
   });
 
@@ -509,9 +507,9 @@ describe("end-of-season Clear", () => {
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
     expect($(element, '[data-id="clear-heading"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+    expect(element.shadowRoot.activeElement).toBe(pop(element, "build-menu"));
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     $(element, '[data-id="clear-body"], [data-id="clear"]').dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
@@ -523,12 +521,12 @@ describe("end-of-season Clear", () => {
   it("opens from a committed run's menu too", async () => {
     const element = await render(assignedView());
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "state", "clear");
+    await choose(element, "build-menu", "clear");
     expect(text($(element, '[data-id="clear-heading"]'))).toBe(
       "Clear Summer 2027"
     );
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "state"));
+    expect(element.shadowRoot.activeElement).toBe(pop(element, "build-menu"));
   });
 });

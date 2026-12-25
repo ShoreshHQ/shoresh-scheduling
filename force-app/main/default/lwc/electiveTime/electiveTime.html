@@ -12,12 +12,6 @@
       <h2 id="heading" class="heading" tabindex="-1" data-id="heading">
         {title}
       </h2>
-      <span class="count scheduler-num" data-id="count">
-        <template lwc:if={at.over}>
-          <span class="scheduler-look-mark" aria-hidden="true"></span>
-        </template>
-        {count}
-      </span>
       <input
         class="search"
         type="search"
@@ -50,7 +44,7 @@
     <div class="groups">
       <template for:each={groups} for:item="group">
         <div
-          key={group.key}
+          key={group.id}
           class={group.className}
           data-to={group.key}
           data-group={group.key}
@@ -58,105 +52,76 @@
           ondragleave={handleDragLeave}
           ondrop={handlePut}
         >
-          <div class="group-top">
-            <h3 class="group-head">
-              {group.heading}
-              <span class="group-count scheduler-num">{group.count}</span>
-            </h3>
-            <template lwc:if={group.takes}>
-              <button
-                type="button"
-                class="scheduler-item scheduler-raised"
-                data-to={group.key}
-                data-id="put-here"
-                onclick={handlePut}
+          <h3 class="group-head">
+            {group.heading}
+            <template lwc:if={group.words}>
+              <span class="slds-assistive-text">, </span>
+              <span class="group-count scheduler-num" data-id="count"
+                >{group.words}</span
               >
-                Put Here
-              </button>
             </template>
-          </div>
+            <template lwc:if={group.over}>
+              <span class="scheduler-look-mark" aria-hidden="true"></span>
+            </template>
+          </h3>
           <ul>
             <template for:each={group.people} for:item="one">
-              <li
-                key={one.key}
-                class={one.className}
-                draggable={one.canMove}
-                data-camper={one.camperId}
-                ondragstart={handleDragStart}
-                ondragend={handleDragEnd}
-              >
-                <span class="lock-place">
-                  <template lwc:if={one.canLock}>
-                    <button
-                      type="button"
-                      class={one.lockClass}
-                      aria-label={one.lockName}
-                      aria-pressed={one.locked}
-                      disabled={cannotChange}
-                      data-camper={one.camperId}
-                      data-id="lock"
-                      onclick={handleLock}
-                    >
-                      <c-lock class="padlock" open={one.open}></c-lock>
-                    </button>
-                  </template>
-                  <template lwc:elseif={one.locked}>
-                    <span class="lock lock_on"><c-lock class="padlock" label="Locked"></c-lock></span>
-                  </template>
-                </span>
-                <button
-                  type="button"
-                  class="name"
-                  aria-pressed={one.held}
-                  aria-disabled={one.stuck}
+              <li key={one.camperId} class="place">
+                <div
+                  class={one.className}
+                  draggable={one.canDrag}
                   data-camper={one.camperId}
-                  data-id="pick"
-                  onclick={handlePick}
+                  ondragstart={handleDragStart}
+                  ondragend={handleDragEnd}
                 >
-                  {one.name}
-                </button>
-                <span class="bunk">{one.bunk}</span>
-                <template lwc:if={one.showsWhere}>
-                  <span class="where" data-id="where">{one.where}</span>
-                </template>
-                <span class="choices">
-                  <template lwc:if={one.noChoices}>{one.noChoices}</template>
-                  <template for:each={one.choices} for:item="choice">
-                    <span
-                      key={choice.key}
-                      class="choice"
-                      data-got={choice.got}
-                    >
-                      <template lwc:if={choice.rank}>
-                        <span class="rank scheduler-num">{choice.rank}</span>
-                      </template>
-                      <span>{choice.name}</span>
-                      <template lwc:if={choice.got}>
-                        <span class="slds-assistive-text"
-                          >, {choice.spoken}</span
-                        >
-                        <svg
-                          class="scheduler-glyph"
-                          viewBox="0 0 16 16"
-                          aria-hidden="true"
-                        >
-                          <path d="m3.5 8.5 3 3 6-7"></path>
-                        </svg>
-                      </template>
-                    </span>
-                  </template>
-                </span>
-                <template lwc:if={one.note}>
-                  <span class="note">
-                    <svg
-                      class="scheduler-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z"></path>
-                    </svg>
-                    <span>From the sheet: {one.note}</span>
+                  <span class="lock-place">
+                    <template lwc:if={one.canLock}>
+                      <button
+                        type="button"
+                        class={one.lockClass}
+                        aria-label={one.lockName}
+                        aria-pressed={one.locked}
+                        disabled={cannotChange}
+                        data-camper={one.camperId}
+                        data-id="lock"
+                        onclick={handleLock}
+                      >
+                        <c-lock class="padlock" open={one.open}></c-lock>
+                      </button>
+                    </template>
+                    <template lwc:elseif={one.locked}>
+                      <span class="lock lock_on"
+                        ><c-lock class="padlock" label="Locked"></c-lock
+                      ></span>
+                    </template>
                   </span>
+                  <button
+                    type="button"
+                    class="name"
+                    aria-expanded={one.expanded}
+                    aria-haspopup="dialog"
+                    data-camper={one.camperId}
+                    data-id="name"
+                    onclick={handleName}
+                  >
+                    {one.name}
+                    <template lwc:if={one.apart}>
+                      <span class="slds-assistive-text">, </span>
+                      <span class="apart">{one.apart}</span>
+                    </template>
+                  </button>
+                </div>
+                <template lwc:if={one.asked}>
+                  <c-asked-for
+                    class="asked"
+                    data-id="asked"
+                    name={one.name}
+                    asked={one.asked}
+                    can-move={one.canMove}
+                    data-camper={one.camperId}
+                    onmove={handlePick}
+                    onclose={handleAskedClose}
+                  ></c-asked-for>
                 </template>
               </li>
             </template>
@@ -177,7 +142,7 @@
               aria-disabled={tile.disabled}
               data-to={tile.id}
               data-id="tile"
-              onclick={handlePut}
+              onclick={handleTile}
               ondragover={handleDragOver}
               ondragleave={handleDragLeave}
               ondrop={handlePut}

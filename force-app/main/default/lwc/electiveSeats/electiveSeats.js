@@ -19,28 +19,21 @@ import {
   floatRefusal,
   saveFailed
 } from "c/errors";
-import {
-  article,
-  buildTerms,
-  countOf,
-  electiveSeatsTitle,
-  shortDate
-} from "c/terms";
+import { buildTerms, countOf, electiveSeatsTitle, shortDate } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
 import { placeSeats } from "./place";
 import {
   assignRequest,
   buildBoard,
-  bunkName,
   engineInput,
   needsLook,
   rankAt,
   problemSections,
   readRun,
-  timeLabel
+  toldApart
 } from "./seats";
 import { askedFor } from "./asked";
-import { electiveAt } from "./time";
+import { askedAt, electiveAt } from "./time";
 import {
   camperScheduleSheets,
   campersSheets,
@@ -141,6 +134,7 @@ export default class ElectiveSeats extends LightningElement {
   view = null;
   viewMode = "offering";
   openCell = null;
+  openFor = null;
   openComment = null;
   // Work under way: the buttons wait for it. A save in the background on a run opened meanwhile
   // is followed once it is done (ELECT-5.8, ELECT-5.12).
@@ -557,11 +551,6 @@ export default class ElectiveSeats extends LightningElement {
   get hasNoSets() {
     return this.isLoaded && this.sets.length === 0;
   }
-  // No picker beside ‹ Roots: its own divider would stand doubled or alone.
-  get backStandsAlone() {
-    return !this.showsPickers;
-  }
-
   get showsPickers() {
     return this.isLoaded && this.sets.length > 0;
   }
@@ -815,24 +804,34 @@ export default class ElectiveSeats extends LightningElement {
 
   // ---------- the main button and Assign again ----------
 
-  /** The roster pop when no one is left without one: "Everyone has a spot." */
-  get everyoneSeated() {
-    return `Everyone has ${article(this.t.sIn("Seats"))}.`;
-  }
-
   /** Before Finalize: Assign seats, then Finalize. A final run's main button is Download. */
   get primaryLabel() {
     if (this.saveProgress) {
       return `Saving ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`;
     }
     if (this.isFinal) return FINAL;
+    // Nothing to finalize (the set isn't on the schedule): the menu holds only the versions.
+    if (this.hasNoTimes) return "Versions";
     return this.isAssigned ? "Finalize" : `Assign ${this.t.p("Seats")}`;
+  }
+  /** Every word the green button may show, but the counting as seats are saved. */
+  get primaryWords() {
+    return [`Assign ${this.t.p("Seats")}`, "Finalize", FINAL];
   }
   /** Nobody seated yet: the green button seats them; then it is Finalize's menu. */
   get showsAssign() {
     return (
       this.showsBoard && this.changeable && !this.hasNoTimes && !this.isAssigned
     );
+  }
+  /** The green button's menu: it has something in it, or is counting as seats are saved. */
+  get showsMenu() {
+    return this.showsBoard && (!this.hasNoTimes || this.runRows.length > 1);
+  }
+  /** What the green button shows, then whose seats and how they stand. */
+  get primaryName() {
+    const { primaryLabel: label, stateName: name } = this;
+    return name.includes(label) ? name : `${label}, ${name}`;
   }
   get canFinalize() {
     return this.changeable && this.isAssigned && !this.hasNoTimes;
@@ -882,12 +881,7 @@ export default class ElectiveSeats extends LightningElement {
   }
 
   async handlePrimary() {
-    if (this.isFinal) return;
-    if (this.isAssigned) {
-      await this.finalize();
-    } else {
-      await this.assign();
-    }
+    await this.assign();
   }
   async handleAssignAgain() {
     await this.assign([BUILD_MENU, PRIMARY]);
@@ -1169,9 +1163,14 @@ export default class ElectiveSeats extends LightningElement {
     const board = this.board;
     return board ? board.columns : [];
   }
+  /** By camper: the week's times once each, whoever they are for. */
+  get camperTimes() {
+    const board = this.board;
+    return board ? board.camperTimes : [];
+  }
   /** A bunk's heading row spans the whole table. */
   get columnSpan() {
-    return String(this.columns.length + 1);
+    return String(this.camperTimes.length + 1);
   }
   /** The elective and time being worked in (c/electiveTime), or null. */
   get opened() {
@@ -1192,22 +1191,48 @@ export default class ElectiveSeats extends LightningElement {
   get canChange() {
     return this.isCommitted && !this.busy;
   }
-  get cannotChange() {
-    return !this.canChange;
-  }
 
   handleCell(event) {
     this.openTime(event.currentTarget.dataset.cell);
   }
-  openTime(key) {
+  /** camperId: whom the cursor starts on, when it was opened for them. */
+  openTime(key, camperId = null) {
     this.openCell = key;
+    this.openFor = camperId;
     this.openAsked = null;
     this.error = null;
     this.focusAfter = TIME;
   }
+  /** Another elective at the same time, in the open one's place. */
+  handleOpenOther(event) {
+    const { offeringId } = event.detail;
+    const cells = this.board.offeringRows.flatMap((row) => row.cells);
+    const { column } = cells.find(({ key }) => key === this.openCell);
+    const other = cells.find(
+      (one) => one.column.key === column.key && one.offering.id === offeringId
+    );
+    this.openTime(other.key);
+  }
+  handleAsk(event) {
+    this.openAsked = event.detail.camperId;
+    if (this.openAsked) this.focusAfter = TIME;
+  }
+  /** The open camper's panel in the pop-out, with where they are at its time. */
+  get askedHere() {
+    return this.openAsked
+      ? askedAt(
+          this.run,
+          this.board,
+          this.openAsked,
+          this.opened.timeKey,
+          this.t
+        )
+      : null;
+  }
   handleCloseTime() {
     const key = this.openCell;
     this.openCell = null;
+    this.openAsked = null;
     this.error = null;
     this.focusAfter = `button[data-cell="${cssEscape(key)}"]`;
   }
@@ -1233,11 +1258,12 @@ export default class ElectiveSeats extends LightningElement {
     );
   }
 
-  /** Everyone with no seat at a time that is theirs, once for each such time. */
+  /** Everyone with no seat at a time that is theirs, by name. */
   get notPlaced() {
     const board = this.board;
     if (!board || !this.isAssigned) return [];
-    // One row for a camper, with every time they have no seat; it opens at the first.
+    const apart = toldApart(this.run, this.t);
+    // One row for a camper; it opens at the first time they have no seat.
     const columnsOf = new Map();
     for (const { camper, column } of board.problems.unplaced) {
       columnsOf.set(camper, [...(columnsOf.get(camper) || []), column]);
@@ -1251,20 +1277,11 @@ export default class ElectiveSeats extends LightningElement {
           (a, b) =>
             this.rankOf(camper, column, a) - this.rankOf(camper, column, b)
         )[0];
-      const asked = askedFor(this.run, board.seatAt, camper.id, this.t);
       return {
         camperId: camper.id,
         opens: cell ? cell.key : null,
         name: camper.name,
-        bunk: camper.group
-          ? bunkName(this.run, camper.group.name, camper.groupId)
-          : `No ${this.t.sIn("Group")}`,
-        time: columns.map(({ time }) => timeLabel(time)).join(", "),
-        choices: asked.unreadable
-          ? "Choices couldn't be read"
-          : asked.lists
-              .flatMap(({ rows }) => rows.map(({ name }) => name))
-              .join(", ") || "No choices"
+        apart: apart.get(camper.id)
       };
     });
   }
@@ -1281,10 +1298,10 @@ export default class ElectiveSeats extends LightningElement {
   get hasNotPlaced() {
     return this.notPlaced.length > 0;
   }
-  /** At their time, on what they asked for first. */
+  /** At their time, on what they asked for first, the cursor on them. */
   handleNotPlaced(event) {
-    const { opens } = event.currentTarget.dataset;
-    if (opens) this.openTime(opens);
+    const { opens, camper } = event.currentTarget.dataset;
+    if (opens) this.openTime(opens, camper);
   }
 
   /**
@@ -1836,12 +1853,6 @@ export default class ElectiveSeats extends LightningElement {
       this.busy = false;
       this.focusAfter = focusAfter;
     }
-  }
-
-  /** ‹ Roots on this screen's rail: said again to the page, which goes home (repo ADR 0020). */
-  handleBackToRoots(event) {
-    event.stopPropagation();
-    this.dispatchEvent(new CustomEvent("backtoroots", { bubbles: true }));
   }
 }
 

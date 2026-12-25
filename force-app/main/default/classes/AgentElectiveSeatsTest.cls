@@ -440,7 +440,7 @@ private class AgentElectiveSeatsTest {
       update new Assignment__c(Id = first.Id, Locked__c = false);
       List<Object> done = move('Synthetic Camper 1', 'Archery');
       Test.stopTest();
-      String words = 'Synthetic Camper 1 · Monday · Period 1 is locked.';
+      String words = 'Locked: Synthetic Camper 1 · Monday · Period 1';
       Assert.areEqual(words, screen);
       Assert.areEqual(409, refused[0], String.valueOf(refused[1]));
       Assert.isTrue(

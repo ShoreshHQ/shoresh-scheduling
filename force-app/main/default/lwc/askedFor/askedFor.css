@@ -49,6 +49,21 @@ ul {
   padding: 0 var(--scheduler-space-control-x);
 }
 
+.about,
+.comment {
+  color: var(--scheduler-text-2);
+}
+
+.comment {
+  margin-top: var(--scheduler-s1);
+  border-top: 1px solid var(--scheduler-rule);
+  overflow-wrap: anywhere;
+}
+
+.move {
+  margin: var(--scheduler-s1) var(--scheduler-space-control-x);
+}
+
 /* What they got: the menus' own tone for a row, with the tick. */
 .row[data-got="true"] {
   border-radius: var(--scheduler-radius);
