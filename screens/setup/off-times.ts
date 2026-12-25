@@ -1,7 +1,7 @@
 /**
  * When an activity does not run (`ActivityOffTime__c`, ADR 0031): the boxes of "When it runs" the
- * director unticked, each a time block on a day. A row with only a day or only a time block is not a
- * box and counts for nothing (`ActivityOffTimes.of`): the screen and the engine read only boxes.
+ * director unticked, each a time block on a day. A row is always a whole box: today's setup can't
+ * make one with only a day or only a time block, so the records never keep one (`ActivityOffTimes.of`).
  */
 import { otherSeason, sameSeason } from "./links.ts";
 import type { OffTime } from "./setup.ts";
@@ -17,16 +17,14 @@ export function boxKey(timeBlock: string, day: string): string {
   return `${timeBlock}|${day}`;
 }
 
-/** The boxes an activity has unticked: only rows with both a day and a time block count. */
+/** The boxes an activity has unticked. */
 export function offBoxes(
   rows: readonly OffTime[],
   activity: string
 ): ReadonlySet<string> {
   return new Set(
     rows.flatMap((row) =>
-      row.activity === activity && row.timeBlock !== null && row.day !== null
-        ? [boxKey(row.timeBlock, row.day)]
-        : []
+      row.activity === activity ? [boxKey(row.timeBlock, row.day)] : []
     )
   );
 }

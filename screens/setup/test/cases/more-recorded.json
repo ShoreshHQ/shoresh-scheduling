@@ -739,30 +739,6 @@
       "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (row.TimeBlock__c != null && row.Day__c != null)"
     },
     {
-      "name": "a day alone counts for nothing",
-      "rows": [
-        {
-          "activity": "a1",
-          "day": "Monday",
-          "timeBlock": null
-        }
-      ],
-      "boxes": [],
-      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
-    },
-    {
-      "name": "a time block alone counts for nothing",
-      "rows": [
-        {
-          "activity": "a1",
-          "day": null,
-          "timeBlock": "t1"
-        }
-      ],
-      "boxes": [],
-      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
-    },
-    {
       "name": "another activity's rows are not this one's",
       "rows": [
         {

@@ -126,8 +126,8 @@ export const setupKinds = {
   offTimes: record({
     id,
     activity: id,
-    day: weekday,
-    timeBlock: id
+    day: orNull(weekday),
+    timeBlock: orNull(id)
   }),
   staffMembers: record({ id, name, sortOrder: order }),
   leaders: record({ id, activity: id, staffMember: id }),

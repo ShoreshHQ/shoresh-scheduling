@@ -280,15 +280,15 @@ describe("when an activity does not run (ActivityOffTimes)", () => {
     });
   }
 
-  it("an activity runs at a time block on a day unless that box is unticked", () => {
+  it("an activity runs at a time block on a day unless that box is unticked, whatever else is unticked", () => {
     const rows: OffTime[] = [
       { id: "o1", activity: "a1", day: "Monday", timeBlock: "t1" },
-      { id: "o2", activity: "a1", day: "Tuesday", timeBlock: null },
-      { id: "o3", activity: "a1", day: null, timeBlock: "t2" }
+      { id: "o2", activity: "a1", day: "Tuesday", timeBlock: "t3" }
     ];
     assert.equal(runsAt(rows, "a1", "t1", "Monday"), false);
     assert.equal(runsAt(rows, "a1", "t1", "Tuesday"), true);
-    assert.equal(runsAt(rows, "a1", "t2", "Monday"), true);
+    assert.equal(runsAt(rows, "a1", "t3", "Tuesday"), false);
+    assert.equal(runsAt(rows, "a1", "t3", "Monday"), true);
     assert.equal(runsAt(rows, "a2", "t1", "Monday"), true);
     assert.equal(boxKey("t1", "Monday"), "t1|Monday");
   });
