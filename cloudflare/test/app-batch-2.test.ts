@@ -147,6 +147,94 @@ describe("a week with a special day", () => {
     );
   });
 
+  describe("Start over", () => {
+    const send = async (
+      days: readonly {
+        readonly dateValue: string;
+        readonly items: readonly {
+          readonly kind: string;
+          readonly id: string | null;
+          readonly name: string;
+        }[];
+        readonly rows: readonly string[];
+      }[]
+    ): Promise<unknown> =>
+      ask("GeneratedScheduleController.saveWeek", {
+        request: {
+          programId: "p2",
+          weekId: ONE,
+          scheduleId: weeks.draft("Generated", ONE),
+          revision: await weeks.seen("Generated", ONE),
+          action: "StartOver",
+          option: 1,
+          days: days.map(({ dateValue, items, rows }) => ({
+            dateValue,
+            items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+            rows
+          })),
+          engineNotes: null
+        }
+      });
+    const refused = (error: unknown): boolean => {
+      assert.equal(
+        (error as { body: { message: string } }).body.message,
+        "That change could not be read. Reload the page and try again."
+      );
+      return true;
+    };
+
+    it("refuses a save that leaves an activity on an ordinary day, and changes nothing", async () => {
+      await weeks.start("Generated", ONE);
+      await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
+      const days = (await weeks.days("Generated", ONE)) ?? [];
+      const before = await weeks.camp.weeks();
+      await assert.rejects(send(days), refused);
+      assert.deepEqual(await weeks.camp.weeks(), before);
+    });
+
+    it("refuses a save that takes out or moves any set time, fixed or recurring", async () => {
+      await weeks.start("Generated", ONE);
+      const days = (await weeks.days("Generated", ONE)) ?? [];
+      const noActivities = days.map((day) => ({
+        ...day,
+        rows: day.rows.map((row) =>
+          row
+            .split(",")
+            .map((cell) =>
+              day.items[Number(cell) - 1]?.kind === "A" ? "" : cell
+            )
+            .join(",")
+        )
+      }));
+      const kinds = new Set<string>();
+      for (const kind of ["F", "R"]) {
+        const without = noActivities.map((day) => ({
+          ...day,
+          rows: day.rows.map((row) => {
+            let out = false;
+            return row
+              .split(",")
+              .map((cell) => {
+                // What carries on from one taken out goes with it, so the row is still readable.
+                out =
+                  cell === "^"
+                    ? out
+                    : day.items[Number(cell) - 1]?.kind === kind;
+                return out ? "" : cell;
+              })
+              .join(",");
+          })
+        }));
+        if (JSON.stringify(without) === JSON.stringify(noActivities)) {
+          continue;
+        }
+        kinds.add(kind);
+        await assert.rejects(send(without), refused);
+      }
+      assert.ok(kinds.size > 0, "this camp has a set time to take out");
+    });
+  });
+
   it("is made to match setup as before once its special day comes off", async () => {
     await weeks.start("Manual", ONE);
     await weeks.put("Manual", ONE, [0, "g00", 1], [SWIM]);
