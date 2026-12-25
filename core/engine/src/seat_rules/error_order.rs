@@ -171,7 +171,7 @@ fn place_clashes_errors_in_order() {
 #[test]
 fn clear_earlier_errors_in_order() {
     let base = json!({ "schedules": [], "programs": [],
-                       "runs": [{ "finalized": true, "earlier": true, "name": "Run 1" }] });
+                       "runs": [{ "stillWorkedOn": true, "earlier": true, "name": "Run 1" }] });
     check(
         "clearEarlier",
         &base,
@@ -181,11 +181,11 @@ fn clear_earlier_errors_in_order() {
             ("runs", "/runs/0/name", bad()),
         ],
     );
-    // A run not finalized is read no further: a bad value past it refuses nothing, as before.
+    // A final run is read no further: a bad value past it refuses nothing, as before.
     let unread = broken(
         &base,
         &[
-            &("finalized", "/runs/0/finalized", Some(json!(false))),
+            &("stillWorkedOn", "/runs/0/stillWorkedOn", Some(json!(false))),
             &("earlier", "/runs/0/earlier", bad()),
         ],
     );

@@ -95,6 +95,151 @@ private class ScheduleSpecialsTest {
     return draft.Id;
   }
 
+  // A special day's lines name the day it is on: put on two days, each is said for its own.
+  @IsTest
+  static void aSpecialDaySavedWithOneTwiceNamesTheDayItIsOn() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Id fieldDay = ids.get('Field Day');
+      SpecialDates.place(fieldDay, ids.get('Week 1'), 'Wednesday');
+      PlanPart__c plan = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialDay__c = :fieldDay
+        WITH SYSTEM_MODE
+        LIMIT 1
+      ];
+      update new PlanPart__c(
+        Id = plan.Id,
+        Plan__c = '{"b":[["b1","Relays","09:00","10:00"]],"g":[["s1","Blue"],["s1","Blue"]],"i":[["T","","Tug of war"],["T","","Sack race"]],"r":["1","2"]}'
+      );
+      Test.startTest();
+      ScheduleViews.ScheduleView view = SchedulesController.openSchedule(
+        ids.get('Draft')
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Sack race · Blue · Tuesday · Relays',
+          'Sack race · Blue · Wednesday · Relays'
+        },
+        view.specials.notPlaced
+      );
+    }
+  }
+
+  // A special day is the whole camp's: what another program's group had no room for is said on
+  // that program's screens, never on this one's, and an AI publishing hears this one's too.
+  @IsTest
+  static void whatASpecialDayHadNoRoomForIsSaidForTheProgramsOwnGroups() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      PlanPart__c plan = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialDay__c = :ids.get('Field Day')
+        WITH SYSTEM_MODE
+        LIMIT 1
+      ];
+      String ours = '["' + ids.get('Group A') + '","Group A"]';
+      String theirs = '["other","Other program"]';
+      update new PlanPart__c(
+        Id = plan.Id,
+        Plan__c = '{"b":[["b1","Relays","09:00","10:00"]],"g":[' +
+          String.join(new List<String>{ ours, ours, theirs, theirs }, ',') +
+          '],"i":[["T","","Tug of war"],["T","","Sack race"]],"r":["1","2","1","2"]}'
+      );
+      Schedule__c draft = [
+        SELECT Week__r.Name, Program__r.Name, Program__r.Season__r.Name
+        FROM Schedule__c
+        WHERE Id = :ids.get('Draft')
+        WITH SYSTEM_MODE
+      ];
+      String line = 'Sack race · Group A · Tuesday · Relays';
+      Test.startTest();
+      List<String> onThePage = SchedulesController.openSchedule(draft.Id)
+        .specials.notPlaced;
+      List<String> onTheWeek = ManualBuildViews.open(draft.Id)
+        .specials.notPlaced;
+      String published = new AgentPublish()
+        .run(
+          new Map<String, Object>{
+            'season' => draft.Program__r.Season__r.Name,
+            'week' => draft.Week__r.Name,
+            'program' => draft.Program__r.Name
+          }
+        );
+      Test.stopTest();
+      Assert.areEqual(new List<String>{ line }, onThePage);
+      Assert.areEqual(new List<String>{ line }, onTheWeek);
+      Assert.areEqual(
+        'Published ' +
+          draft.Week__r.Name +
+          '. Not placed, the cell was taken: ' +
+          line +
+          '.',
+        published
+      );
+    }
+  }
+
+  // CORE-6.1: Color War's own schedule saved with Blue twice (before INGEST-4.20) is shown joined,
+  // as it is now and as it was published, saying what had no room; what is stored stays.
+  @IsTest
+  static void aSpecialsScheduleSavedWithOneTwiceSaysWhatHadNoRoom() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      String twice = '{"b":[["b1","Relays","09:00","10:00"]],"g":[["s1","Blue"],["s1","Blue"]],"i":[["T","","Tug of war"],["T","","Sack race"]],"r":["1","2"]}';
+      Id eventId = ids.get('Color War');
+      publishNow(ids.get('Draft'));
+      Id publishedId = [
+        SELECT Id
+        FROM Schedule__c
+        WHERE Status__c = 'Published'
+        WITH SYSTEM_MODE
+      ]
+      .Id;
+      PlanPart__c plan = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialEvent__c = :eventId
+        WITH SYSTEM_MODE
+      ];
+      update new PlanPart__c(Id = plan.Id, Plan__c = twice);
+      // A copy published then, beside what this one carried (a copy is never changed).
+      PublishedGuard.allow();
+      insert new PublishedPlan__c(
+        Schedule__c = publishedId,
+        Kind__c = ScheduleSpecials.EVENT,
+        Item__c = ids.get('Field Day'),
+        Name = 'An older war',
+        Part__c = 1,
+        Revision__c = 1,
+        GridFormatVersion__c = 1,
+        Plan__c = twice
+      );
+      PublishedGuard.done();
+      Test.startTest();
+      List<ScheduleViews.ScheduleView> views = SchedulesController.openSchedules(
+        new List<Id>{ ids.get('Draft'), publishedId }
+      );
+      Test.stopTest();
+      for (ScheduleViews.ScheduleView view : views) {
+        Assert.areEqual(
+          new List<String>{ 'Sack race · Blue · Relays' },
+          view.specials.notPlaced
+        );
+        // The older war comes first by name; the draft has only Color War.
+        Assert.areEqual(1, view.specials.events[0].plan.groups.size());
+      }
+      Assert.areEqual(
+        twice,
+        [SELECT Plan__c FROM PlanPart__c WHERE Id = :plan.Id WITH SYSTEM_MODE]
+        .Plan__c
+      );
+    }
+  }
+
   // API-6.5: on a day a special day replaced, what goes out is its own schedule as published,
   // never the regular cells kept under it, and a group with no line in it goes out naming the
   // special day. A key reads it, in the bound a request must keep (one query for what's carried).

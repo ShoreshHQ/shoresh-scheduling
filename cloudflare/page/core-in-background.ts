@@ -31,10 +31,10 @@ interface Started {
 }
 
 /**
- * The longest its file, and then its worker, may take to come: time for a slow phone line, but
- * never for ever.
+ * The longest its file, and then its worker, may take to come, and the longest a save waits in all:
+ * time for a slow phone line, but never for ever.
  */
-const WAIT_MS = 60_000;
+export const WAIT_MS = 60_000;
 
 const noAnswer: Failure = { kind: "noAnswer" };
 
@@ -80,7 +80,8 @@ export interface CoreInBackground {
   readonly forBuilds: CoreAtWork;
   /**
    * For a save. It isn't what was cancelled, and its question changes nothing, so when the core is
-   * stopped it is asked once more, of the fresh one.
+   * stopped it is asked once more, of the fresh one. Not answered in `WAIT_MS`, it is refused and the
+   * core stopped, so that the next question gets a fresh one.
    */
   readonly forSaves: (request: string) => Promise<string>;
 }
@@ -196,15 +197,26 @@ export function coreInBackground(
 
   return {
     forBuilds: { ask, stop },
-    forSaves: async (request) => {
-      try {
-        return await ask(request);
-      } catch (error) {
-        if (error instanceof CoreStopped) {
-          return ask(request);
-        }
-        throw error;
-      }
+    forSaves: (request) => {
+      let isLate = false;
+      return new Promise((resolve, reject) => {
+        const late = setTimeout(() => {
+          isLate = true;
+          reject(new Error("the core didn't answer in time"));
+          stop();
+        }, WAIT_MS);
+        ask(request)
+          .catch((error: unknown) => {
+            if (error instanceof CoreStopped && !isLate) {
+              return ask(request);
+            }
+            throw error;
+          })
+          .then(resolve, reject)
+          .finally(() => {
+            clearTimeout(late);
+          });
+      });
     }
   };
 }

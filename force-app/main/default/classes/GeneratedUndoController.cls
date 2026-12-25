@@ -4,23 +4,22 @@
  * named after what was pressed, "Before Undo", not "Before Restore" (word walk W6).
  */
 public with sharing class GeneratedUndoController {
-  /** True when undone; false, with nothing changed, when someone saved the week since. */
+  /** As restoreVersion: what had no room, or null when someone saved the week since. */
   @AuraEnabled
-  public static Boolean undoBuild(
+  public static List<String> undoBuild(
     Id scheduleId,
     Id versionId,
     String seenRevisions
   ) {
     TermsGate.require();
     try {
-      ManualVersions.undoInto(
+      return ManualVersions.undoInto(
         GeneratedDrafts.lockedToEdit(scheduleId),
         versionId,
         seenRevisions
       );
-      return true;
     } catch (ManualVersions.ChangedSinceException e) {
-      return false;
+      return null;
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
