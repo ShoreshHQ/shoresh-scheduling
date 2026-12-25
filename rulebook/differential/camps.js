@@ -159,8 +159,23 @@ export function withElectives(input, spec, seed) {
   if (offered.length === 0 || r() < 0.2) {
     return;
   }
+  // What the imported week already holds is left open: a closure there is a different question
+  // (an activity gone from a week built against an import), not the one this adds.
+  const held = new Set(
+    (input.imported || []).flatMap((d) =>
+      (d.items || []).filter((i) => i.kind === "A").map((i) => i.id)
+    )
+  );
   const closing = spec.activities.find((a) => a.id === offered[0].Activity__c);
   const byPlace = r() < 0.5 && closing && closing.location;
+  const inUse = byPlace
+    ? spec.activities.some(
+        (a) => a.location === closing.location && held.has(a.id)
+      )
+    : held.has(offered[0].Activity__c);
+  if (inUse) {
+    return;
+  }
   input.weekExceptions = [
     ...input.weekExceptions,
     ...nsRecord([
@@ -253,14 +268,14 @@ export function seededCamp(seed) {
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
   const input = camp(spec);
-  if (kind === "imported") {
-    withElectives(input, spec, seed);
-  }
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));
     const days = week.ok ? week.days : camp(spec.lifted).days;
     input.imported = reshaped(days, importOf(seed), seed);
     input.importedName = "Week 1 (imported)";
+  }
+  if (kind === "imported") {
+    withElectives(input, spec, seed);
   }
   return { kind, spec, input };
 }
