@@ -1,0 +1,59 @@
+# Rules for every helper
+
+Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` still hold.
+
+## Before you start
+
+- Load the skills your brief names. Your report says what each one changed.
+- Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
+  in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
+  changes no branch, pushes nothing and posts nothing.
+- Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
+  Helpers share the scratchpad and have overwritten each other's files.
+
+## On this Mac
+
+- `source ~/.profile` first. Rust: `-j 2` on the command and `--test-threads=2`. Jest:
+  `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
+  There is no `timeout` command.
+- One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
+  tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
+  work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
+  safety check can refuse it inside a script), and never remove one you didn't make.
+- Stop every program you started.
+- The Salesforce test org only on a turn the coordinator gives you, and only as
+  `.claude/rules/apex.md` says.
+
+## Proof
+
+- Long random-camp runs and batches of planted mistakes in the Rust core run once, on the final
+  code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
+  the coordinator that folder and the command.
+- Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
+  didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
+  it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
+- A test that starts a program has a time limit, and stops the program before deleting its files,
+  pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
+  minutes).
+
+## Before every push
+
+These take seconds and have each cost a full round when left to GitHub:
+
+- `npm run check:old-name`
+- `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
+- the lint and types of the part you changed (`cloudflare/` has its own)
+- current `main` is merged in
+
+## Finishing
+
+- A builder pushes, opens the pull request and reports at once, without waiting for the checks, so
+  the review can start beside them. Then it watches them in the foreground (`gh run watch`) and
+  fixes what fails. A Mac job cancelled with no steps is GitHub's shortage, not your code.
+- A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
+- Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
+- Nothing goes online, and no setting changes in any account.
+
+Report, most important first: the pull request and commit (copied from git's output); what a camp
+person can now do; what was planted and what caught it; choices someone should know about; what was
+not checked; and "Not done", which ends empty.
