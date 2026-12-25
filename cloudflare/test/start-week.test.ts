@@ -351,6 +351,22 @@ describe("the order of a started day's blocks and groups (ProgramReads: SOQL's o
     }
   });
 
+  it("two divisions whose names differ only by capitals are equal: their groups' own order decides, whichever way they are given (ORDER BY ... Name, Id)", () => {
+    const divisions = [division("d1", "Div A", 1), division("d2", "div a", 1)];
+    const given = [group("g1", "One", "d1", 2), group("g2", "Two", "d2", 1)];
+    for (const groups of [given, given.toReversed()]) {
+      for (const those of [divisions, divisions.toReversed()]) {
+        const [day] = days(
+          startWeek(camp({ divisions: those, groups }), "p1", "w1", standard)
+        );
+        assert.deepEqual(
+          day?.groups.map(({ id }) => id),
+          ["g2", "g1"]
+        );
+      }
+    }
+  });
+
   it("groups with everything else the same are ordered by id", () => {
     const from = camp({
       groups: [group("gb", "Same", "d1", 1), group("ga", "Same", "d1", 1)]

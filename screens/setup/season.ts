@@ -7,7 +7,7 @@
  * - Apex `SeasonNames`, which stops a name another season of the camp has.
  */
 import { date } from "../records/shape.ts";
-import { named, REQUIRED_BLANK } from "./names.ts";
+import { named, nameTooLong, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 
 /** What a new season starts with besides what is typed (field metadata: both unticked). */
@@ -73,6 +73,10 @@ export function seasonSaveRefusal(
   }
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
+  const tooLong = nameTooLong(typed.name, savedName);
+  if (tooLong !== null) {
+    return { field: "name", says: tooLong };
+  }
   if (typed.name.trim() === "") {
     return { field: "name", says: says(REQUIRED_BLANK) };
   }

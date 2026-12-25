@@ -35,6 +35,11 @@ export interface CampRecords {
   save(change: Change): Promise<Answer<Saved>>;
 }
 
+/**
+ * 255, not Salesforce's 80 for a name (`MOST_NAME`, which `screens/setup` refuses over): a name noted
+ * from an imported file, with no record behind it yet (an item `item`), keeps what the file said, and
+ * a record read from Salesforce is never longer than 80.
+ */
 const name = text(255);
 const order = orNull(whole(0, 9999));
 const weekday = oneOf(

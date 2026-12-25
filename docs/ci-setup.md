@@ -291,6 +291,14 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   (#46; also a local `targets` before `TARGETS.keySet()`, #48). Only uses with a dot count, and only
   under a different spelling. Opt out on the declaration's line, with a reason:
   `// apex-name-clash-ok: <why>`.
+- **Every refusal of a setup save is on the conversion list** (`npm run check:setup-refusals`,
+  `scripts/setup-refusals.js`, list in `docs/conversion/setup-refusals.json`). It counts each
+  `addError(` and `throw` in the non-test Apex of force-app, and each validation rule, in every
+  trigger, every `*TriggerHandler` and the classes the list names, and fails when a file has a
+  number of them other than the list's, or a handler or rule is missing from it. Each entry says
+  whether the rule moved to `screens/setup` or which register row holds it. It cannot see a new
+  helper class that nobody listed: a change that adds a class a setup save goes through adds it to
+  the list.
 - **No Apex name that is a reserved word** (`npm run check:reserved-words`,
   `scripts/apex-reserved-words.js`): a local, parameter, field, class, interface or enum named
   with one of Salesforce's Apex reserved keywords, ignoring case (`Integer number`, #46;

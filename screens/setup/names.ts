@@ -7,6 +7,29 @@ export const REQUIRED_BLANK =
   "Something required is blank. Fill it in and save again.";
 
 /**
+ * The longest name Salesforce takes: the Name field of every setup kind is Text with no length of
+ * its own in its metadata, which is the platform's 80 (a test reads each kind's metadata, and the
+ * camp words and a location's area, which say 80). Counted as Apex counts, `String.length()`:
+ * UTF-16 units, as JavaScript's `.length` does, so an emoji is two. Today's test
+ * (IncomingSetupTest) holds 81 `x` refused and a name of 80 saved.
+ */
+export const MOST_NAME = 80;
+
+/** What the platform says of a value too long (`ScreenErrors.PLAIN` STRING_TOO_LONG, with the screen's advice). */
+export const TOO_LONG =
+  "Something typed is too long. Shorten it and save again.";
+
+/**
+ * Why a name is too long, said with the name as typed (a row already saved: with the name it has,
+ * `savedName`): `"<80 characters and one more>": Something typed is too long. Shorten it and save
+ * again.` One rule for every kind. Asked first of a save: nothing else of the row is looked at
+ * once a value does not fit (the order is not proved; Apex was not run).
+ */
+export function nameTooLong(name: string, savedName?: string): string | null {
+  return name.length > MOST_NAME ? named(savedName ?? name, TOO_LONG) : null;
+}
+
+/**
  * What a refused row is named in: `"Art": Must be 1 or more.`, unless the message already names it
  * (ScreenErrors.withName). A row with no name is not named.
  */

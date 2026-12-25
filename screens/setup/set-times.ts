@@ -13,7 +13,7 @@
  * once the whole save is written (not row by row), and say what it answers.
  */
 import { otherSeason, sameSeason } from "./links.ts";
-import { named } from "./names.ts";
+import { named, nameTooLong } from "./names.ts";
 import type { FixedActivity, RecurringActivity } from "./setup.ts";
 import { WEEKDAYS } from "./weekdays.ts";
 import type { SetupWords } from "./words.ts";
@@ -26,7 +26,7 @@ export const CHOOSE_START = "Choose when it starts.";
 export const TICK_A_DAY = "Tick at least one day.";
 
 export interface SetTimeRefusal {
-  readonly field: "length" | "timeBlock" | "days" | "location";
+  readonly field: "name" | "length" | "timeBlock" | "days" | "location";
   readonly says: string;
 }
 
@@ -56,6 +56,10 @@ export function setTimeRefusals(
   const add = (field: SetTimeRefusal["field"], says: string): void => {
     found.push({ field, says: named(savedName ?? item.name, says) });
   };
+  const tooLong = nameTooLong(item.name, savedName);
+  if (tooLong !== null) {
+    return [{ field: "name", says: tooLong }];
+  }
   if (links !== undefined) {
     const { words, kind } = links;
     if (

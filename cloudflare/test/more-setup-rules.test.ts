@@ -32,14 +32,27 @@ import {
   type MoveTarget
 } from "../../screens/setup/groups.ts";
 import { sameSeason } from "../../screens/setup/links.ts";
-import { archivedRefusal, BRING_IT_BACK } from "../../screens/setup/season.ts";
+import { activityRefusals } from "../../screens/setup/activities.ts";
+import { newActivity } from "../../screens/setup/new-rows.ts";
+import {
+  archivedRefusal,
+  BRING_IT_BACK,
+  seasonSaveRefusal
+} from "../../screens/setup/season.ts";
+import { timeBlockRefusal } from "../../screens/setup/time-blocks.ts";
+import { weekRefusal } from "../../screens/setup/weeks.ts";
 import {
   groupsThatFitRefusal,
   locationTypeRefusal,
   locationTypeSeasonRefusal,
   NEW_GROUPS_THAT_FIT
 } from "../../screens/setup/locations.ts";
-import { sameNameIds } from "../../screens/setup/names.ts";
+import {
+  MOST_NAME,
+  nameTooLong,
+  sameNameIds,
+  TOO_LONG
+} from "../../screens/setup/names.ts";
 import {
   boxKey,
   offBoxes,
@@ -635,6 +648,130 @@ describe("a group moves to another division (GroupMoves)", () => {
         ),
         one.says
       );
+    });
+  }
+});
+
+describe("a name over 80 characters (STRING_TOO_LONG, IncomingSetupTest)", () => {
+  const FORCE = path.resolve(
+    import.meta.dirname,
+    "../../force-app/main/default/objects"
+  );
+  it("80 is let through and 81 is refused, in today's sentence", () => {
+    assert.equal(MOST_NAME, 80);
+    assert.equal(nameTooLong("x".repeat(80)), null);
+    assert.equal(
+      nameTooLong("x".repeat(81)),
+      `"${"x".repeat(81)}": Something typed is too long. Shorten it and save again.`
+    );
+    assert.equal(
+      TOO_LONG,
+      "Something typed is too long. Shorten it and save again."
+    );
+  });
+
+  // Every kind that has a save rule says it: refused at 81, let through at 80.
+  const eighty = "x".repeat(80);
+  const over = "y".repeat(81);
+  const said = (name: string): string =>
+    `"${name}": Something typed is too long. Shorten it and save again.`;
+  const words = wordsOf("standard");
+  const kinds: Record<string, (name: string) => string | null> = {
+    season: (name) =>
+      seasonSaveRefusal(
+        { name, startDate: "2026-06-01", endDate: "2026-08-01" },
+        [],
+        words
+      )?.says ?? null,
+    week: (name) =>
+      weekRefusal(
+        { name, startDate: "2026-06-01", endDate: "2026-06-07" },
+        [],
+        words
+      ),
+    timeBlock: (name) =>
+      timeBlockRefusal({
+        name,
+        startTime: "09:00",
+        endTime: "10:00",
+        partOfDay: ""
+      }),
+    locationType: (name) => locationTypeRefusal(name, [], words),
+    activity: (name) => activityRefusals(newActivity(name, 1))[0]?.says ?? null,
+    fixedActivity: (name) =>
+      setTimeRefusals({ name, length: 1, timeBlock: "tb" })[0]?.says ?? null,
+    electiveSet: (name) =>
+      electiveSetRefusals(
+        {
+          name,
+          season: "s",
+          timeBlock: null,
+          lastTimeBlock: null,
+          others: [],
+          blocks: {}
+        },
+        words
+      )[0]?.says ?? null
+  };
+  for (const [kind, refusal] of Object.entries(kinds)) {
+    it(`${kind}: 80 is let through, 81 is refused`, () => {
+      assert.equal(refusal(eighty), null);
+      assert.equal(refusal(over), said(over));
+    });
+  }
+
+  it("a saved row is named by the name it has", () => {
+    assert.equal(
+      nameTooLong("y".repeat(81), "Pool"),
+      '"Pool": Something typed is too long. Shorten it and save again.'
+    );
+    assert.equal(nameTooLong("Pool", "Lake"), null);
+  });
+
+  it("counts UTF-16 units, as Apex's String.length() does: an emoji is two", () => {
+    assert.equal(nameTooLong("x".repeat(78) + "\u{1F600}"), null);
+    assert.notEqual(nameTooLong("x".repeat(79) + "\u{1F600}"), null);
+    assert.notEqual(nameTooLong("x".repeat(78) + "\u{1F600}!"), null);
+  });
+
+  // Every setup kind's name is the platform's own Name field: Text, no length in the metadata.
+  for (const object of [
+    "Season__c",
+    "Program__c",
+    "Week__c",
+    "Division__c",
+    "Group__c",
+    "TimeBlock__c",
+    "Activity__c",
+    "Location__c",
+    "LocationType__c",
+    "StaffMember__c",
+    "FixedActivity__c",
+    "RecurringActivity__c",
+    "ElectiveSet__c"
+  ]) {
+    it(`${object}'s name is Text, which the platform keeps to 80`, () => {
+      const xml = readFileSync(
+        path.join(FORCE, object, `${object}.object-meta.xml`),
+        "utf8"
+      );
+      const field = /<nameField>([\s\S]*?)<\/nameField>/.exec(xml)?.[1] ?? "";
+      assert.match(field, /<type>Text<\/type>/);
+      assert.doesNotMatch(field, /<length>/);
+    });
+  }
+
+  for (const field of [
+    "CampLabel__c/fields/Singular__c",
+    "CampLabel__c/fields/Plural__c",
+    "Location__c/fields/Area__c"
+  ]) {
+    it(`${field} is 80 long`, () => {
+      const xml = readFileSync(
+        path.join(FORCE, `${field}.field-meta.xml`),
+        "utf8"
+      );
+      assert.match(xml, /<length>80<\/length>/);
     });
   }
 });

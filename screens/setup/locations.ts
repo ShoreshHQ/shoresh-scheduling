@@ -5,7 +5,7 @@
  * type is the `area` of the records.
  */
 import { otherSeason, sameSeason } from "./links.ts";
-import { named } from "./names.ts";
+import { named, nameTooLong } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 
 /**
@@ -43,6 +43,10 @@ export function locationTypeRefusal(
   words: SetupWords,
   savedName?: string
 ): string | null {
+  const tooLong = nameTooLong(name, savedName);
+  if (tooLong !== null) {
+    return tooLong;
+  }
   const key = name.trim().toLowerCase();
   return others.some((other) => other.trim().toLowerCase() === key)
     ? named(

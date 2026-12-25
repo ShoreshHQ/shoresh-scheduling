@@ -16,7 +16,7 @@
  * activity's season, then "already offered", then the validation rules (`offeringRefusals`).
  */
 import { otherSeason, sameSeason } from "./links.ts";
-import { named } from "./names.ts";
+import { named, nameTooLong } from "./names.ts";
 import type { Offering } from "./setup.ts";
 import { minutesOf } from "./time-blocks.ts";
 import type { SetupWords } from "./words.ts";
@@ -151,6 +151,10 @@ export function electiveSetRefusals(
   set: ElectiveSetSave,
   words: SetupWords
 ): ElectiveSetRefusal[] {
+  const tooLong = nameTooLong(set.name, set.savedName);
+  if (tooLong !== null) {
+    return [{ field: "name", says: tooLong }];
+  }
   const block = set.timeBlock === null ? undefined : set.blocks[set.timeBlock];
   const says = (refusal: ElectiveSetRefusal): ElectiveSetRefusal => ({
     field: refusal.field,

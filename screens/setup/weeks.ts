@@ -5,7 +5,7 @@
  * and `SeasonWeeks.toFill`, the validation rule `Week__c.EndOnOrAfterStart` and
  * `WeekTriggerHandler`.
  */
-import { named, REQUIRED_BLANK } from "./names.ts";
+import { named, nameTooLong, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 import {
   dateOf,
@@ -145,6 +145,10 @@ export function weekRefusal(
   }
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
+  const tooLong = nameTooLong(typed.name, savedName);
+  if (tooLong !== null) {
+    return tooLong;
+  }
   const same =
     typed.startDate === ""
       ? undefined
