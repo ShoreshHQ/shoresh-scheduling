@@ -16,12 +16,14 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
 - A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
   (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was
-  loosened anyway, tell Greg in plain words before the batch merges (Greg, 2026-11-27).
+  loosened anyway, tell Greg in plain words before it merges (Greg, 2026-11-27).
 - Finish the piece before reporting: its known rough spots and leftovers get fixed, and a
   helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
-  be done, and why (2026-10-24, 11-13). Hands-on checks in the test org come after the batch
-  merges, one at a time, run by the coordinator; a single-change helper uses the org only for the
-  compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
+  be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and give the
+  finished report once, when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
+  after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
+  only for the compile dry run and, on its turn, the test classes it wrote or changed (the repo's
+  `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
 
@@ -66,7 +68,16 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
   When two disagree, the simpler result wins; none of them widens a change beyond its task.
 - Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
-  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
+  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours). While work
+  runs, Greg gets one plain line at least every 45 minutes: what finished, what is running, and what
+  it is waiting for (2026-12-24: Greg had to ask three times in a week).
+- Helpers of one session share its scratchpad, so each makes a folder of its own first (`mktemp -d`
+  inside it) and keeps every file there. Mistakes are planted only in a clean copy, never in
+  working files (2026-12-24: helpers mixed up or lost work three times). Every brief says so.
+- **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
+  failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
+  right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
+  (Greg, 2026-12-24).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
   check has reported and passed (2026-11-06, #300).
 - A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,
@@ -82,7 +93,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - When filtering Jest output, keep the `Test Suites:` line: a suite that fails to load shows no
   failing test. A test counts as cover only if it goes through the tool itself, and a failure is
   "load" only if the same test passes in CI. A long background job gets its own time limit and
-  stops the processes it started.
+  stops the processes it started. A test that starts a program (a browser, a server) has a
+  time limit, and stops the program before deleting its files, whether the test passes or fails
+  (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30 minutes).
 
 ## Product principles (carry into every Shoresh product)
 

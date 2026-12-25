@@ -101,7 +101,7 @@ to the same cases (`screens/records/test/setup-cases.ts`).
 - **A change is a list of rows** to add, change or delete, in any order, all or none.
 - **Made from older setup, it is refused** (`setupChangedSince`), whichever rows either change touched.
 - **The same one sent again** gets the answer it got the first time, however much has changed since: each
-  save is kept with a short name for its text (`setupSave`, step 4), and who made it and when.
+  save is kept with a short name for its text (`setupSave`, step 5), and who made it and when.
 - **What goes with a deleted record** goes in the same save: a division's groups, an activity's
   eligibilities, off times and leaders, week-off marks, a week's or program's schedules. What setup still
   uses is refused (`inUse`), saying what uses it.

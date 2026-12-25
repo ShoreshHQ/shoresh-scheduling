@@ -282,6 +282,19 @@ CREATE TABLE "person" (
 `;
 
 /**
+ * An early-week count is 1 or more, as Salesforce has it (EarlyWeekCountAtLeastOne). A column's
+ * check can't be changed in place, so a new column takes over its name; making the table again would
+ * delete what hangs on its activities. A 0 becomes empty, which says the same: no early-week goal.
+ * It rewrites activities alone, a few hundred rows at most.
+ */
+const EARLY_WEEK_COUNT = `
+ALTER TABLE "activity" ADD COLUMN "atLeastOne" INTEGER CHECK ("atLeastOne" >= 1);
+UPDATE "activity" SET "atLeastOne" = "earlyWeekCount" WHERE "earlyWeekCount" >= 1;
+ALTER TABLE "activity" DROP COLUMN "earlyWeekCount";
+ALTER TABLE "activity" RENAME COLUMN "atLeastOne" TO "earlyWeekCount";
+`;
+
+/**
  * What saving setup needs: the order programs and weeks are shown in, none for those a camp has
  * already; and every save made of a season's setup, so the same one sent again is known. A season's
  * revision is saved from once, so its row says who saved what, and when, too. A season that went
@@ -302,7 +315,13 @@ CREATE TABLE "setupSave" (
 ) STRICT, WITHOUT ROWID;
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE, SETUP_SAVES];
+const STEPS: readonly string[] = [
+  SETUP,
+  SCHEDULE,
+  PEOPLE,
+  EARLY_WEEK_COUNT,
+  SETUP_SAVES
+];
 
 export const LATEST = STEPS.length;
 
