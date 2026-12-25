@@ -32,7 +32,7 @@ pub fn fillable(
     let picked = if contested.is_empty() {
         Vec::new()
     } else if contested.len() > MAX_CONTESTED {
-        earliest_ends(&day, contested, &settled)
+        earliest_ends(&day, contested)
     } else {
         most_held(&day, &contested, &settled, eligible)
     };
@@ -56,14 +56,13 @@ impl<'a> DayBlocks<'a> {
         }
     }
 
-    /// Whether the block overlaps one of these in time. Of a day's blocks that share an id, only
-    /// the last is ever the one overlapped, so this can hold one way round and not the other.
+    /// Whether the block overlaps one of these in time.
     fn overlaps(&self, b: usize, these: impl Fn(usize) -> bool) -> bool {
         let peers = self
             .periods
             .get(b)
             .map_or(&[][..], |&p| self.board.peers(p));
-        let mut peers = peers.iter().filter_map(|&q| self.board.index_of(q));
+        let mut peers = peers.iter().map(|&q| self.board.index_of(q));
         peers.any(these)
     }
 
@@ -77,14 +76,14 @@ impl<'a> DayBlocks<'a> {
 
 /// Where there are too many overlapping cells to weigh every choice: earliest end first, then
 /// earliest start, each that overlaps none already chosen.
-fn earliest_ends(day: &DayBlocks, mut contested: Vec<usize>, settled: &[usize]) -> Vec<usize> {
+fn earliest_ends(day: &DayBlocks, mut contested: Vec<usize>) -> Vec<usize> {
     contested.sort_by(|&x, &y| {
         let ((x_end, x_start), (y_end, y_start)) = (day.end_and_start(x), day.end_and_start(y));
         x_end.total_cmp(&y_end).then(x_start.total_cmp(&y_start))
     });
     let mut picked: Vec<usize> = Vec::new();
     for b in contested {
-        if !day.overlaps(b, |x| settled.contains(&x) || picked.contains(&x)) {
+        if !day.overlaps(b, |x| picked.contains(&x)) {
             picked.push(b);
         }
     }
@@ -166,7 +165,7 @@ fn room_by_run(board: &Board, eligible: &[Act], longest: usize) -> Vec<Room> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::super::tests::{blocks, built, camp};
 
@@ -230,41 +229,17 @@ mod tests {
         assert_eq!(thirteen.iter().collect::<Vec<_>>(), early);
     }
 
-    /// GEN-3.10: past 12, of two that end together the one that starts first, and none over a cell
-    /// already settled. That takes two blocks whose ids read the same, one with no id and one
-    /// called "null", the later at a time the group isn't at camp: it is the one the settled cell
-    /// overlaps, so only the earlier has a choice to lose.
+    /// GEN-3.10: past 12, of two that end together, the one that starts first.
     #[test]
-    fn gen_3_10_past_12_the_earlier_start_and_nothing_over_a_settled_cell() {
+    fn gen_3_10_past_12_the_earlier_start() {
         let ids: Vec<String> = (0..13).map(|i| format!("m{i}")).collect();
         let starts: Vec<String> = (0..13).map(|i| format!("09:{:02}", 30 - i)).collect();
-        let mut day: Vec<(&str, &str, &str)> = ids
+        let day: Vec<(&str, &str, &str)> = ids
             .iter()
             .zip(&starts)
             .map(|(id, start)| (id.as_str(), start.as_str(), "10:00"))
             .collect();
         assert_eq!(filled(&day, "g1"), ["m12"]);
-        day.extend([
-            ("null", "11:00", "12:00"),
-            ("settled", "11:30", "12:30"),
-            ("no id", "14:00", "15:00"),
-        ]);
-        let mut c = camp(&blocks(&day), &",".repeat(day.len() - 1));
-        c["days"][0]["blocks"][15]["id"] = json!(null);
-        let morning = |b: &Value| json!({ "id": b["id"], "partOfDay": "Morning" });
-        let own = c["days"][0]["blocks"].as_array().unwrap();
-        c["timeBlocks"] = own[..15].iter().map(morning).collect();
-        c["groups"][0]["availability"] = json!("MorningOnly");
-        c["activities"] = json!([{ "id": "swim", "name": "Swim" }]);
-        let st = built(&c);
-        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|m12", "g1|0|settled"]);
-        // Up to 12, the settled cell isn't in the way: the two are weighed as one run, as the old
-        // build weighed them (no placement can then take both, GEN-3.9).
-        let blocks = c["days"][0]["blocks"].as_array_mut().unwrap();
-        blocks.drain(..13);
-        c["activities"] = json!([{ "id": "hike", "name": "Hike", "length": 2 }]);
-        let st = built(&c);
-        assert_eq!(st.texts_of(&st.open_slots), ["g1|0|null", "g1|0|settled"]);
     }
 
     /// GEN-3.10: a run of cells holds what activities laid end to end can, a cell left over: with

@@ -113,7 +113,7 @@ pub(super) fn random_camp(seed: u32) -> (Value, Odd) {
 
 /// A random camp, small enough to build fast and tight enough to need every step. Half are small,
 /// with a few odd ids each; half are wider, with more groups, activities, lengths and odd ids.
-/// Each half reaches what the other misses ([`super::FOUND`]'s are all small).
+/// Each half reaches what the other misses.
 #[allow(clippy::too_many_lines)]
 pub(super) fn odd_camp(seed: u32) -> (Value, Odd) {
     let wide = seed / 4 % 2 == 1;

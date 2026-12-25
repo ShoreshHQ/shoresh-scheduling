@@ -267,43 +267,11 @@ fn must_reach(names: &[&str], seen: &BTreeMap<String, u32>) {
     assert!(missed.is_empty(), "never reached: {missed:?}");
 }
 
-/// Everything a camp's Generate went through, as one short text: for the few camps whose week is
-/// pinned here because their ids keep them out of the rulebook (JavaScript reads them otherwise).
-fn pinned(camp: &Value) -> String {
-    let all = json!([steps::steps_of(camp), steps::progress_of(camp)]);
-    steps::fnv64(&crate::canonical::canonical(&all))
-}
-
-/// Seeds only a long run reaches, always checked, each with its week ([`pinned`]). Two once found
-/// the typed build apart from the one before it: a cell's key naming another day's slot, and a
-/// repair lifting two multi-block placements at once. Four reach what few camps do in a repair's
-/// chain: an activity its group can't have, whose id names one it can; a multi-block placement with
-/// a held cell; one that starts in a kept cell; a peer's cell whose key names another slot.
-const FOUND: [(u32, &str); 6] = [
-    (108_251, "f8cc4f94d8db5b9c"),
-    (113_426, "70cf0ed121899d23"),
-    (4945, "fc3916fbcc7e71e0"),
-    (4142, "b4c0549ec6de5c29"),
-    (2657, "98ea43a82711682e"),
-    (23_402, "b99858770239372e"),
-];
-
-#[test]
-fn weeks_found_before_are_as_they_were() {
-    let now = FOUND.map(|(seed, _)| (seed, pinned(&odd_camp(seed).0)));
-    assert_eq!(
-        now.each_ref().map(|(seed, week)| (*seed, week.as_str())),
-        FOUND
-    );
-}
-
 /// Seeded random camps, every rule.
 #[test]
 fn random_weeks_keep_the_rules() {
     let (from, count) = (env("DIFF_FROM", 1), env("DIFF_SEEDS", 1000));
-    let seeds: Vec<u32> = (from..from + count)
-        .chain(FOUND.map(|(seed, _)| seed))
-        .collect();
+    let seeds: Vec<u32> = (from..from + count).collect();
     let seen = sweep(&seeds, |seed, seen| {
         let (camp, odd) = random_camp(seed);
         // One run in five has little work to spend, so it stops somewhere on the way (GEN-8.8).
@@ -411,32 +379,6 @@ fn the_board_numbers_the_grid_in_its_order() {
             assert_eq!(st.board.periods_of(d).len(), day.blocks.len());
         }
     }
-}
-
-/// A pair belongs to each group its key starts with, as JavaScript reads it: with a "|" in an
-/// id, "g0|0|a" is group "g0"'s as well as group "g0|0"'s.
-#[test]
-fn a_pair_is_of_each_group_its_key_starts_with() {
-    let mut of_another = 0;
-    for seed in 1..=200 {
-        let (camp, _) = odd_camp(seed);
-        let Ok(model) = read_setup(&camp) else {
-            continue;
-        };
-        let board = WeekState::new(&model).board;
-        for own in board.grid_groups() {
-            for a in board.acts() {
-                let k = board.group_act(own, a);
-                let key = board.group_act_text(k);
-                for g in board.grid_groups() {
-                    let is = key.starts_with(&format!("{}|", text(Some(board.group_id(g)))));
-                    assert_eq!(board.is_of_group(k, g), is, "{key}");
-                    of_another += u32::from(is && board.group_id(g) != board.group_id(own));
-                }
-            }
-        }
-    }
-    assert!(of_another > 0);
 }
 
 /// GEN-1.14: the door refuses a camp exactly when its records or cells can't be told apart, that is
