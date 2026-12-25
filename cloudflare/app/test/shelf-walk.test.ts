@@ -246,7 +246,9 @@ describe("where a camp is kept", () => {
         keys[0],
         "the browser copied the tab's own store"
       );
-      assert.deepEqual((await open(copy)).names, { a: "Mine" });
+      const copied = await open(copy);
+      assert.deepEqual(copied.names, { a: "Mine" });
+      assert.equal(copied.isLost, false);
       await save(copy, ["a", "The copy's"]);
       await save(page, ["b", "Mine too"]);
       await Promise.all([page.reload(), copy.reload()]);
@@ -339,6 +341,49 @@ describe("where a camp is kept", () => {
       assert.deepEqual(Object.keys((await open(page)).names), ["a", "b", "c"]);
     }));
 
+  it("writes all there is when the browser took its store away between two saves", () =>
+    alone(async (page) => {
+      await open(page);
+      await save(page, ["a", "Before"]);
+      // As the person clearing the site's data does, with the tab open.
+      const browser = await page.context().newCDPSession(page);
+      await browser.send("Storage.clearDataForOrigin", {
+        origin: new URL(page.url()).origin,
+        storageTypes: "indexeddb"
+      });
+      await page.waitForTimeout(500);
+      await save(page, ["b", "After"]);
+      await page.reload();
+      assert.deepEqual((await open(page)).names, { a: "Before", b: "After" });
+    }));
+
+  it("refuses a save the browser takes its store away from midway, and writes all with the next", () =>
+    alone(async (page) => {
+      await open(page);
+      await save(page, ["a", "Before"]);
+      await page.evaluate(() => {
+        const seal = crypto.subtle.encrypt.bind(crypto.subtle);
+        crypto.subtle.encrypt = async (...asked) => {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          return seal(...asked);
+        };
+      });
+      const refused = assert.rejects(save(page, ["b", "Midway"]), /closed/);
+      const browser = await page.context().newCDPSession(page);
+      await browser.send("Storage.clearDataForOrigin", {
+        origin: new URL(page.url()).origin,
+        storageTypes: "indexeddb"
+      });
+      await refused;
+      await save(page, ["c", "After"]);
+      await page.reload();
+      assert.deepEqual((await open(page)).names, {
+        a: "Before",
+        b: "Midway",
+        c: "After"
+      });
+    }));
+
   it("writes nothing of a save there is room for only the start of", () =>
     alone(async (page) => {
       await open(page);
@@ -424,7 +469,7 @@ describe("where a camp is kept", () => {
       assert.deepEqual((await open(page)).names, { ...names, more: "After" });
     }));
 
-  it("lets a save go before a fold already begun", () =>
+  it("lets a save go before a fold already begun, and folds after it", () =>
     alone(async (page) => {
       await open(page);
       const { longest, before } = await page.evaluate(async () => {
@@ -444,8 +489,9 @@ describe("where a camp is kept", () => {
           }
           return seal(...asked);
         };
-        for (let n = 0; n < 203; n++) {
-          await here.save([["a", `Name ${String(n)}`]]);
+        // Long by its letters, not by how many.
+        for (let n = 0; n < 5; n++) {
+          await here.save([["a", String(n).repeat(1_000_000)]]);
         }
         isLong = true;
         await folding;
@@ -456,10 +502,14 @@ describe("where a camp is kept", () => {
       assert.equal(before, 2);
       assert.ok(longest < 1000, `the save took ${String(longest)}`);
       // The fold gave way: the log is all still there, with the save on it.
-      assert.ok((await places(page)).length > 200);
+      assert.ok((await places(page)).length > 5);
+      for (let n = 0; (await places(page)).length > 1; n++) {
+        assert.ok(n < 60, "it was never folded");
+        await page.waitForTimeout(100);
+      }
       await page.reload();
       assert.deepEqual((await open(page)).names, {
-        a: "Name 202",
+        a: "4".repeat(1_000_000),
         b: "Meanwhile"
       });
     }));
@@ -499,6 +549,25 @@ describe("where a camp is kept", () => {
       await page.reload();
       await open(page);
       assert.equal(await heads(page), 3);
+      // Looking says this tab still uses its own, though it saved nothing.
+      const { id } = JSON.parse(
+        await page.evaluate(
+          (where) => sessionStorage.getItem(where) ?? "",
+          WHERE
+        )
+      ) as { id: string };
+      const used = await page.evaluate(async (mine) => {
+        const db = await (globalThis as unknown as Here).raw();
+        const asked = db.transaction("heads").objectStore("heads").get(mine);
+        const head = await new Promise<{ used: number }>((resolve) => {
+          asked.onsuccess = () => {
+            resolve(asked.result as { used: number });
+          };
+        });
+        db.close();
+        return Date.now() - head.used;
+      }, id);
+      assert.ok(used < 60_000, String(used));
       await age(25);
       await page.reload();
       await open(page);

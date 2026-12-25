@@ -37,6 +37,8 @@ const say = (title: string): void => {
 const opening = openShelf(`app-kept ${key}`).then(async (shelf) => {
   const camp = campInThisTab(`../camps/${key}.json`, shelf, core.forSaves);
   answerWith(doorOver(camp));
+  // Only once the door says what it answers.
+  leaveOutWhatIsntSo(document);
   buildsFrom(hereIn(camp).opened);
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
@@ -44,7 +46,6 @@ const opening = openShelf(`app-kept ${key}`).then(async (shelf) => {
 });
 dragByTouch(document);
 showToasts(document);
-leaveOutWhatIsntSo(document);
 
 opening.then(
   ({ isLost, isForgetful }) => {

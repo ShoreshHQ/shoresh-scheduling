@@ -43,10 +43,20 @@ export interface InTab {
 }
 const NOTHING: InTab = { camp: null, rows: [] };
 
-/** All this tab keeps of a camp, by its key: a later row of an id is instead of an earlier. */
-export async function keptIn(page: Page, camp = "medium"): Promise<InTab> {
+/** All this tab keeps of a camp, by its key, or of the only one it has open: a later row of an id is instead of an earlier. */
+export async function keptIn(page: Page, camp?: string): Promise<InTab> {
   await withShelves(page);
-  const kept = await page.evaluate(async (where) => {
+  const kept = await page.evaluate(async (named) => {
+    const all = Object.keys(sessionStorage).filter((one) =>
+      one.startsWith("app-kept ")
+    );
+    if (named === null && all.length > 1) {
+      throw new Error(`which camp: ${all.join()}?`);
+    }
+    const where = named === null ? all[0] : `app-kept ${named}`;
+    if (where === undefined) {
+      return null;
+    }
     const { opened, fromTab, readAll } = (globalThis as unknown as WithShelves)
       .shelves;
     const db = await opened();
@@ -54,7 +64,7 @@ export async function keptIn(page: Page, camp = "medium"): Promise<InTab> {
     const read = mine === null ? null : await readAll(db, mine);
     db.close();
     return read;
-  }, `app-kept ${camp}`);
+  }, camp ?? null);
   if (kept === null) {
     return NOTHING;
   }
