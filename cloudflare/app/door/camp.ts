@@ -357,13 +357,14 @@ export function campInThisTab(
     store ??= storeOver(await campNow());
     beside = rows;
     outcome = null;
-    const answer = await save(store);
+    let answer: Answer<T>;
+    try {
+      answer = await save(store);
+    } finally {
+      beside = [];
+    }
     const wrote = outcome as { readonly error?: unknown } | null;
-    beside = [];
     const along = wrote === null ? alongOf(await campNow()) : [];
-    saving = null;
-    picks = [];
-    changes = [];
     if (wrote !== null && "error" in wrote) {
       store = undefined;
       throw wrote.error;
@@ -527,11 +528,19 @@ export function campInThisTab(
     saving = before === null ? null : { season, before };
     picks = picked;
     changes = rows;
-    const answer = await saved(
-      ({ setup }) =>
-        setup.save({ what: "setup", season, seen, rows: [...rows] }),
-      more
-    );
+    let answer: Awaited<ReturnType<typeof saved<SetupSaved>>>;
+    try {
+      answer = await saved(
+        ({ setup }) =>
+          setup.save({ what: "setup", season, seen, rows: [...rows] }),
+        more
+      );
+    } finally {
+      // Whatever became of the save, the next one starts from nothing of this one's.
+      saving = null;
+      picks = [];
+      changes = [];
+    }
     if ("failure" in answer) {
       throw thrown(answer.failure);
     }
