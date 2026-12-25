@@ -55,6 +55,7 @@ const CAMP: Camp = {
     endDate: "2026-07-09"
   },
   campWords: [{ term: "Group", singular: "Bunk", plural: "Bunks" }],
+  replacedDates: [],
   divisions: [
     { id: "d2", name: "Older", noDivision: false, sortOrder: 2 },
     { id: "d1", name: "Younger", noDivision: false, sortOrder: 1 },

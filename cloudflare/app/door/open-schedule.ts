@@ -5,7 +5,8 @@ import { refusalFromServer } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { namedByPublish } from "./published-names.ts";
 import { dayView, goneFrom } from "./translate.ts";
-import { listed, type Listed } from "./version-rows.ts";
+import { carriedBy, listed, type Listed } from "./version-rows.ts";
+import { shownSpecials, specialsNow } from "./week-specials.ts";
 
 /** One line of Versions or Saved versions (VersionRow). */
 export const versionRow = (
@@ -55,15 +56,23 @@ export async function openSchedule(
           days: week.schedule.days,
           revisions: week.seen
         };
+  const asPublished = one.status === "Published" || one.publishedAt !== null;
   return {
     schedule: versionRow(one),
     status: one.status,
     days: dayViews(one.days, week),
     revisions: one.revisions,
     specials: {
-      days: [],
-      events: [],
-      asPublished: one.status === "Published" || one.publishedAt !== null
+      ...shownSpecials(
+        asPublished
+          ? carriedBy(here.camp, one.id)
+          : specialsNow({
+              ...week,
+              schedule: { ...week.schedule, days: [...one.days] }
+            }),
+        week
+      ),
+      asPublished
     }
   };
 }

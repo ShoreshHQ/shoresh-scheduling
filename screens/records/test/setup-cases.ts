@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import type { Answer, Failure } from "../failure.ts";
 import { newSeason } from "../new-season.ts";
-import type { Day } from "../records.ts";
+import type { CampRecords, Day } from "../records.ts";
 import {
   LIST_KINDS,
   type CampSetup,
@@ -25,6 +25,8 @@ import type { SetupWords } from "../../setup/words.ts";
 /** A camp with nothing in it, new for each case. */
 export interface SetupUnderTest {
   readonly setup: CampSetup;
+  /** Its weeks, read as a page reads one. */
+  readonly records: Pick<CampRecords, "read">;
   /** The same camp opened afresh: after a reload, or a restart. */
   readonly again: () => Promise<CampSetup>;
   /** Shoresh's own words for things, from the core. */
@@ -2694,16 +2696,28 @@ export const setupCases: Readonly<
     assert.ok("failure" in elective && elective.failure.kind === "refused");
     assert.equal(
       elective.failure.problem["words"],
-      "Elective sets and special days would have to be placed in Main's week, which a new week can't do yet."
+      "Elective sets would have to be placed in Main's week, which a new week can't do yet."
     );
-    // An event is a cell a person fills: only a special day would replace what a new week holds.
+    // A special day is on its Tuesday: that day starts as any other, and comes back so (SPECIAL-1.1).
+    await saved(camp, await open(camp.setup), gone("electiveSets", "chugim"));
+    assert.deepEqual(answerOf(await start(camp, "week-4")), { started: true });
+    // The week read says which date it replaces, and an event replaces none.
+    const replaced = async (): Promise<readonly string[]> =>
+      answerOf(
+        await camp.records.read({
+          what: "week",
+          season: SEASON,
+          program: PROGRAM,
+          week: "week-4"
+        })
+      ).replacedDates;
+    assert.deepEqual(await replaced(), ["2026-07-21"]);
     await saved(
       camp,
       await open(camp.setup),
-      gone("electiveSets", "chugim"),
       gone("specialDates", "war-on-tuesday")
     );
-    assert.deepEqual(answerOf(await start(camp, "week-4")), { started: true });
+    assert.deepEqual(await replaced(), []);
   },
 
   "what isn't a change is refused, saying which part": async (camp) => {

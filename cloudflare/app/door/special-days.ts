@@ -5,6 +5,14 @@ import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { cellsOf } from "../../../screens/records/slots.ts";
 import type { Family } from "./door.ts";
 import { asRecord, type Row } from "./fields.ts";
+import type { Here } from "./here.ts";
+import {
+  putOnDay,
+  setUpItem,
+  setUpNamed,
+  takeOffDay
+} from "./special-placing.ts";
+import { replacedDays } from "./week-specials.ts";
 
 /** What each time block of a row holds, starting there or carried on. */
 function itemsIn(row: string, { blocks, items }: Plan): (Item | undefined)[] {
@@ -57,10 +65,15 @@ function specialRows(now: SeasonSetup): Row {
   };
 }
 
-export const specialDays = (): Family => ({
-  answers: {},
+export const specialDays = (here: Here): Family => ({
+  answers: {
+    "SpecialPlacingController.putOnDay": (sent) => putOnDay(here, sent),
+    "SpecialPlacingController.takeOffDay": (sent) => takeOffDay(here, sent),
+    "SpecialPlacingController.setUpItem": (sent) => setUpItem(here, sent),
+    "SpecialPlacingController.setUpNamed": (sent) => setUpNamed(here, sent)
+  },
   parts: {
     seasonSetup: (now) => ({ special: specialRows(now) }),
-    weekInputs: () => ({ specials: { days: [] } })
+    weekInputs: (week) => ({ specials: { days: replacedDays(week) } })
   }
 });

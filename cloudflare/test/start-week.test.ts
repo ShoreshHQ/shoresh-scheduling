@@ -108,7 +108,6 @@ function camp(change: Partial<StartFrom> = {}): StartFrom {
     fixedActivities: [],
     recurringActivities: [],
     electiveSets: [],
-    specialDays: [],
     ...change
   };
 }
@@ -404,14 +403,9 @@ describe("what is left out is refused, not left out unsaid", () => {
       "Elective sets would have to be placed in Main's week, which a new week can't do yet."
     ],
     [
-      "a special day on this week",
-      { specialDays: [{ week: "w1" }] },
-      "Special days would have to be placed in Main's week, which a new week can't do yet."
-    ],
-    [
       "two kinds say both",
-      { fixedActivities: [fixed], specialDays: [{ week: "w1" }] },
-      "Fixed activities and special days would have to be placed in Main's week, which a new week can't do yet."
+      { fixedActivities: [fixed], recurringActivities: [fixed] },
+      "Fixed activities and recurring activities would have to be placed in Main's week, which a new week can't do yet."
     ]
   ];
   for (const [what, change, sentence] of before) {
@@ -448,8 +442,7 @@ describe("what is left out is refused, not left out unsaid", () => {
       { electiveSets: [{ timeBlock: "t2", days: MF }] },
       { electiveSets: [{ timeBlock: null, days: MF }] },
       { electiveSets: [{ timeBlock: "t1", days: ["Saturday"] }] },
-      { recurringActivities: [{ ...fixed, days: ["Saturday"] }] },
-      { specialDays: [{ week: "w2" }] }
+      { recurringActivities: [{ ...fixed, days: ["Saturday"] }] }
     ];
     for (const change of fine) {
       assert.ok(
@@ -943,7 +936,6 @@ describe("only the days an item is ticked for count (BlankWeek.runningIn, runDay
       say({ electiveSets: [{ timeBlock: "t1", days: MF }] }),
       /^Choices would/
     );
-    assert.match(say({ specialDays: [{ week: "w1" }] }), /^Event days would/);
   });
 });
 
@@ -1177,6 +1169,7 @@ function campWeekOf(from: StartFrom, started: readonly Day[]): CampWeek {
     electiveSets: [],
     offerings: [],
     weekExceptions: [],
+    replacedDates: [],
     schedule: { option: null, days: [...started], notes: null }
   };
 }

@@ -319,6 +319,7 @@ export function campOf(camp: Fields): { camp: CampWeek } | { why: string } {
           "recurringActivity"
         ])
       ),
+    replacedDates: camp["replacedDates"] ?? [],
     schedule: { option: null, days, notes: null }
   });
   if ("answer" in read) {

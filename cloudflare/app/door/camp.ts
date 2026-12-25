@@ -9,7 +9,11 @@
 import { campInThisBrowser } from "../../../screens/records/camp-in-browser.ts";
 import type { Answer } from "../../../screens/records/failure.ts";
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
-import type { CampRecords, Change } from "../../../screens/records/records.ts";
+import type {
+  CampRecords,
+  Change,
+  Day
+} from "../../../screens/records/records.ts";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
   LIST_KINDS,
@@ -29,6 +33,7 @@ import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
 import { askedOf, startedWeek, type Started } from "./start-week.ts";
+import { eventDates } from "./week-specials.ts";
 
 export type { KeptRow };
 
@@ -149,9 +154,18 @@ const isSameRow = (one: object, other: object): boolean => {
 };
 
 /** Every season, the last to start first (SeasonSetupController.getSeasons). */
-const seasonsOf = (camp: KeptCamp): SeasonSetup[] =>
+const seasonsOf = (
+  camp: KeptCamp,
+  drafts: readonly { readonly week: string; readonly days: readonly Day[] }[]
+): SeasonSetup[] =>
   camp.seasons
-    .map(({ setup }) => inOrder({ ...setup, campWords: camp.campWords }))
+    .map(({ setup }) =>
+      inOrder({
+        ...setup,
+        campWords: camp.campWords,
+        specialDates: [...setup.specialDates, ...eventDates(setup, drafts)]
+      })
+    )
     .sort((a, b) => b.season.startDate.localeCompare(a.season.startDate));
 
 /** The row this is, in whichever list of the season's it is. */
@@ -228,6 +242,13 @@ export function campInThisTab(
   // Each was held to its kind's shape as it was kept, or as this page opened.
   const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
     rowsOf(kept.rows, kind);
+
+  /** With the days each event is on, by every draft there is now. */
+  const seasonsIn = (camp: KeptCamp): SeasonSetup[] =>
+    seasonsOf(camp, [
+      ...touched(camp),
+      ...keptOf(SCHEDULES).filter(({ status }) => status === "Draft")
+    ]);
 
   let there: Promise<KeptCamp> | undefined;
   const got = async (): Promise<KeptCamp> => {
@@ -328,7 +349,7 @@ export function campInThisTab(
     const { season, program, week } = which;
     const isThis = (one: WhichWeek): boolean =>
       one.season === season && one.program === program && one.week === week;
-    const setup = seasonsOf(camp).find((one) => one.season.id === season);
+    const setup = seasonsIn(camp).find((one) => one.season.id === season);
     if (
       [...touched(camp), ...started.map((one) => one.week)].some(isThis) ||
       setup === undefined ||
@@ -370,7 +391,7 @@ export function campInThisTab(
     of?: unknown,
     gone = notFound()
   ): SeasonSetup => {
-    const seasons = seasonsOf(camp);
+    const seasons = seasonsIn(camp);
     const setup = isNone(of)
       ? // The season the screens open on is never an archived one, while there is another (WEEK-1.11).
         (seasons.find(({ season }) => !isArchived(season.id)) ?? seasons[0])
@@ -404,7 +425,7 @@ export function campInThisTab(
         .filter(({ id }) => ids.has(id))
         .map(({ program }) => program)
     );
-    for (const setup of kept.camp === null ? [] : seasonsOf(kept.camp)) {
+    for (const setup of kept.camp === null ? [] : seasonsIn(kept.camp)) {
       if (setup.programs.some(({ id }) => programs.has(id))) {
         refuseArchived(setup, { of: setup.season.id });
       }
@@ -473,7 +494,7 @@ export function campInThisTab(
   return {
     isLost: kept.isLost,
     askCore: (request) => askedOf(askCore, request),
-    seasons: async () => seasonsOf(await campNow()),
+    seasons: async () => seasonsIn(await campNow()),
     campWords: async () => (await campNow()).campWords,
     nameInFile: async () => {
       const { seasons } = await asItCame().catch(() => {
@@ -506,7 +527,7 @@ export function campInThisTab(
       }),
     addSeason: (plan) =>
       inTurn(async () => {
-        const made = plan(seasonsOf(await campNow()));
+        const made = plan(seasonsIn(await campNow()));
         await saveSetup(made.season, null, made);
       }),
     records: {
@@ -553,7 +574,7 @@ export function campInThisTab(
     kept: keptOf,
     changes: async (of) => {
       const now = setupOf(await campNow(), of);
-      const was = seasonsOf(await asItCame()).find(
+      const was = seasonsOf(await asItCame(), []).find(
         ({ season }) => season.id === now.season.id
       );
       return differences(was, now);

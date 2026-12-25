@@ -9,7 +9,9 @@ import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
 export type { Row };
-export type Week = OpenedWeek;
+/** A week, and the season's special days and events with the days they are on. */
+export type Week = OpenedWeek &
+  Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates">;
 /** A schedule there is, whichever family has it. */
 export type Built = Omit<Schedule, "revision" | "days"> & {
   readonly days: readonly Schedule["days"][number][];
@@ -117,7 +119,13 @@ export function hereIn(
     if ("failure" in read) {
       throw thrown(read.failure);
     }
-    return namedNow(weekInOrder(read.answer, now));
+    const { specialDays, specialEvents, specialDates } = now;
+    return namedNow({
+      ...weekInOrder(read.answer, now),
+      specialDays,
+      specialEvents,
+      specialDates
+    });
   };
 
   const schedules = async (): Promise<Built[]> => [

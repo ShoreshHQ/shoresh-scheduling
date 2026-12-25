@@ -10,6 +10,7 @@ import type { Row, Week } from "./here.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
 import { startedAs } from "./since.ts";
+import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
 import { inSentence } from "./words.ts";
 
 /** ManualVersions' names for a week kept before something replaces it, and GeneratedSaves'. */
@@ -125,14 +126,28 @@ export function newSchedule(
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
       }),
-      startedAs(camp, draft.id, made)
+      startedAs(camp, draft.id, made),
+      ...(isPublished
+        ? [
+            {
+              kind: CARRIED,
+              id: made,
+              row: { id: made, specials: specialsNow(draft.week) }
+            } as const
+          ]
+        : [])
     ]
   };
 }
+
+/** What it was published with. */
+export const carriedBy = (camp: CampInTab, published: string): Special[] =>
+  camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
 
 /** A version taken away, with all that is known of it. */
 export const withoutSchedule = (camp: CampInTab, gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
   { kind: FACTS, id: gone, row: null },
+  { kind: CARRIED, id: gone, row: null },
   startedAs(camp, null, gone)
 ];

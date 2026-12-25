@@ -14,12 +14,15 @@ import {
   more
 } from "./setup-rows.ts";
 import { started } from "./since.ts";
+import { carriedSpecials } from "./week-specials.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
   schedules: schedule,
   /** When and why one was saved, and when it was published. */
   scheduleFacts: facts,
+  /** The special days and events one was published with. */
+  publishedSpecials: carriedSpecials,
   /** Setup as it was when a schedule was started or built. */
   startedFrom: started,
   campNamed,

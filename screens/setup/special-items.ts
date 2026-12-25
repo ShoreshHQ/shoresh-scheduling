@@ -72,6 +72,18 @@ export function dateOn(
   return null;
 }
 
+/** The week's dates a special day takes the place of, each with it, in order (`WeekSpecials`). */
+export const replacedIn = (
+  week: Pick<WeekRow, "id" | "startDate" | "endDate">,
+  specialDates: readonly OnDay[]
+): { readonly date: string; readonly specialDay: string }[] =>
+  specialDates
+    .flatMap(({ week: its, day, specialDay }) => {
+      const date = its === week.id ? dateOn(week, day) : null;
+      return date === null || specialDay === null ? [] : [{ date, specialDay }];
+    })
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+
 /** "Week 2 · Tuesday" (`SpecialDates.onDay`). */
 const onDay = (setup: SpecialSetup, { week, day }: OnDay): string =>
   `${setup.weeks.find(({ id }) => id === week)?.name ?? ""} · ${sayWeekday(setup, day)}`;

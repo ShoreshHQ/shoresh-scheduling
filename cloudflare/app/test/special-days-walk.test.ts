@@ -59,5 +59,66 @@ describe("special days and events, walked", () => {
         },
         { at: `try/${key}/` }
       ));
+
+    it(`replace a day of the ${key} camp's week: built round it, published with it, and taken off`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          const screen = page.locator('[data-id="generated-schedule"]:visible');
+          const cells = async (): Promise<string[]> =>
+            (
+              await screen
+                .locator("c-schedule-grid [data-cell]")
+                .allInnerTexts()
+            ).filter((text) => text.trim() !== "");
+          const openDetails = async (): Promise<void> => {
+            await go(page, "specialEvents");
+            await page
+              .getByRole("button", {
+                name: /Color War.*details|Details.*Color War/i
+              })
+              .first()
+              .click();
+          };
+          await go(page, "specialEvents");
+          await add(page, "special-days", "Color War");
+          await openDetails();
+          await page.locator('[data-id="put-on-day"]').click();
+          await page.locator('[data-id="place-day"]').selectOption("Tuesday");
+          await page.locator('[data-id="put"]').click();
+          const said = page.locator('[data-id="place-said"]');
+          await said.getByText(/^"Color War" is on .+ · .+\.$/).waitFor();
+          await picture(page, `special-3-put-${key}`);
+
+          // Built, with the special day in its place and Color War's name on it.
+          await go(page, "generatedSchedule");
+          await screen.locator('[data-id="generate"] button').click();
+          await screen.locator("c-schedule-grid [data-cell]").first().waitFor();
+          await screen.getByText("Color War").first().waitFor();
+          assert.ok((await cells()).length > 10);
+          await picture(page, `special-4-built-${key}`);
+
+          // Published with it: taking it off is then a change to publish.
+          await screen.locator('[data-id="publish"]').click();
+          const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
+          const menu = screen.locator(
+            '[data-id="published-menu"] [data-id="button"]'
+          );
+          await ask.or(menu).first().waitFor();
+          if (await ask.isVisible()) {
+            await ask.locator('[data-id="yes"]').click();
+          }
+          await menu.waitFor();
+          await openDetails();
+          await page.locator('[data-id="take-off"]').first().click();
+          await said.getByText(/has its regular schedule again/).waitFor();
+          await go(page, "generatedSchedule");
+          await screen.locator('[data-id="publish"]').click();
+          await ask.waitFor();
+          assert.match(await ask.innerText(), /Color War → the regular day/);
+          await picture(page, `special-5-taken-off-${key}`);
+        },
+        { at: `try/${key}/` }
+      ));
   }
 });

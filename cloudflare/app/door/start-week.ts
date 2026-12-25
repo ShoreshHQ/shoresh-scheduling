@@ -28,8 +28,7 @@ function whyNot(
       groupsAway: groupsAway(setup.weekExceptions),
       fixedActivities: [],
       recurringActivities: [],
-      electiveSets: [],
-      specialDays: []
+      electiveSets: []
     },
     program,
     week,

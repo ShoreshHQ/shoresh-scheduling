@@ -14,7 +14,6 @@ import {
   ask,
   campInThisTab,
   doorOver,
-  FAMILIES,
   fileOf,
   hereIn,
   tab
@@ -1383,29 +1382,6 @@ describe("publishing the generated week", () => {
         '"Week" was the Final, which is kept as history, so it can\'t be deleted.'
       )
     );
-  });
-
-  it("is refused while the week has special days, which it would lose", async () => {
-    const camp = open();
-    await build([0]);
-    const { revision } = await inputs();
-    answerWith(
-      doorOver(camp, [
-        ...Object.values({ ...FAMILIES, "special-days": undefined }).filter(
-          (one) => one !== undefined
-        ),
-        () => ({
-          answers: {},
-          parts: { weekInputs: () => ({ specials: { days: [{}] } }) }
-        })
-      ])
-    );
-    const says = refused(
-      "This copy can't publish special days yet, so nothing was published."
-    );
-    await assert.rejects(generated.preview(), says);
-    await assert.rejects(generated.publish(revision, null), says);
-    assert.deepEqual(await saved(), []);
   });
 
   it("keeps its week and program from being deleted, once published, for good", async () => {

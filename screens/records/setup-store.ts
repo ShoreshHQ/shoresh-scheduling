@@ -355,9 +355,6 @@ export class SetupStore {
               weeksOff: weeksOff("recurringActivity", id),
               days
             })
-          ),
-          specialDays: setup.specialDates.filter(
-            ({ specialDay }) => specialDay !== null
           )
         },
         program,

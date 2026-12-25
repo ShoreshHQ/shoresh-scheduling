@@ -2,16 +2,20 @@
 import { refusalFromServer } from "./errors.ts";
 import type { Draft } from "./drafts.ts";
 import type { Here, Row, Week } from "./here.ts";
-import { changesFrom } from "./published-changes.ts";
+import { changesFrom, type Changes } from "./published-changes.ts";
 import { nameInHistory, publishedName } from "./published-names.ts";
 import { asSeen } from "./restore.ts";
-import { changed, listedIn, newSchedule, type Listed } from "./version-rows.ts";
+import {
+  carriedBy,
+  changed,
+  listedIn,
+  newSchedule,
+  type Listed
+} from "./version-rows.ts";
+import { specialsNow } from "./week-specials.ts";
 
 const NOTHING_YET =
   "There is nothing to publish yet, so nothing was published.";
-// What a published schedule would lose unsaid: no family here keeps them with it yet.
-const SPECIAL_DAYS =
-  "This copy can't publish special days yet, so nothing was published.";
 
 const publishedIn = (
   { camp }: Pick<Here, "camp">,
@@ -31,8 +35,16 @@ const stateFor = (published: Listed, changedSince: boolean): Row => ({
   changedSince
 });
 
-const changesSince = (published: Listed, week: Week) =>
-  changesFrom(published.days, week.schedule.days, week);
+const changesSince = (
+  camp: Here["camp"],
+  published: Listed,
+  week: Week
+): Changes =>
+  changesFrom(
+    { days: published.days, specials: carriedBy(camp, published.id) },
+    { days: week.schedule.days, specials: specialsNow(week) },
+    week
+  );
 
 /** The week's published schedule beside these days of it (PublishState), or null for none. */
 export function publishedState(
@@ -42,26 +54,21 @@ export function publishedState(
   const [current] = publishedIn(here, week);
   return current === undefined
     ? null
-    : stateFor(current, changesSince(current, week).count > 0);
+    : stateFor(current, changesSince(here.camp, current, week).count > 0);
 }
 
-async function refuseUnpublishable(here: Here, week: Week): Promise<void> {
+function refuseUnpublishable(week: Week): void {
   if (week.schedule.days.length === 0) {
     throw refusalFromServer(NOTHING_YET);
-  }
-  const { specials } = await here.whole("weekInputs", week);
-  const { days } = specials as { readonly days: readonly unknown[] };
-  if (days.length > 0) {
-    throw refusalFromServer(SPECIAL_DAYS);
   }
 }
 
 /** What publishing the draft now would do. */
-export async function preview(here: Here, { week }: Draft): Promise<Row> {
-  await refuseUnpublishable(here, week);
+export function preview(here: Here, { week }: Draft): Row {
+  refuseUnpublishable(week);
   const [current] = publishedIn(here, week);
   const changes =
-    current === undefined ? undefined : changesSince(current, week);
+    current === undefined ? undefined : changesSince(here.camp, current, week);
   return {
     revisions: week.seen,
     published:
@@ -74,8 +81,8 @@ export async function preview(here: Here, { week }: Draft): Promise<Row> {
     moreCount: changes?.moreCount ?? 0,
     renameCount: changes?.renames ?? 0,
     retimeCount: changes?.retimes ?? 0,
-    specialDayCount: 0,
-    eventCount: 0,
+    specialDayCount: changes?.specialDays ?? 0,
+    eventCount: changes?.events ?? 0,
     rainDayCount: 0
   };
 }
@@ -99,23 +106,23 @@ const asHistory = (one: Listed, week: Week) => {
 };
 
 /** The draft becomes the week's published schedule, if both are still as the preview showed them. */
-export async function publish(
+export function publish(
   here: Here,
   draft: Draft,
   seen: { readonly revisions: unknown; readonly publishedId: unknown }
-): Promise<Row> {
+): Row {
   const { camp } = here;
   const { week } = draft;
   if (!asSeen(week, seen.revisions)) {
     return { ...NOT_DONE, draftChanged: true };
   }
-  await refuseUnpublishable(here, week);
+  refuseUnpublishable(week);
   const published = publishedIn(here, week);
   const [current] = published;
   if ((current?.id ?? null) !== (seen.publishedId ?? null)) {
     return { ...NOT_DONE, publishedChanged: true };
   }
-  if (current !== undefined && changesSince(current, week).count === 0) {
+  if (current !== undefined && changesSince(camp, current, week).count === 0) {
     return {
       ...NOT_DONE,
       unchanged: true,
