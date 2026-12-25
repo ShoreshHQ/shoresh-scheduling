@@ -1211,6 +1211,27 @@ export const setupCases: Readonly<
         await last(changed({ ...kept, lastTimeBlock: "quarter" })),
         "quarter"
       );
+      // An Undo puts it back with where it ended then, though its time blocks changed since; what it
+      // names must still be there (Apex `SetupWrite`, rule 3).
+      const putBack = (lastTimeBlock: string): RowChange => ({
+        do: "putBack",
+        kind: "fixedActivities",
+        row: { ...flag, length: 2, lastTimeBlock }
+      });
+      assert.equal(await last(changed({ length: 1 })), "zero");
+      assert.equal(await last(putBack("half")), "half");
+      await refusedEach(camp, [
+        [
+          "gone",
+          [putBack("gone")],
+          {
+            kind: "fixedActivities",
+            id: "flag",
+            link: "lastTimeBlock",
+            says: "linkToNothing"
+          }
+        ]
+      ]);
     },
 
   "a time block something starts in can't be deleted; where something only ends, it is left with none":

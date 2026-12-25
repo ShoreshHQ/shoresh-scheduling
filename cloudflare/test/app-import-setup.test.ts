@@ -264,6 +264,7 @@ const ONE_DAY = grid(
   ],
   ["1,^", "2,1"]
 );
+const ONE_DAY_OF_SWIM = grid([["A", "a0", "Swim"]], ["1,", ","]);
 const schedules = () => camp.kept("schedules");
 
 describe("a whole setup saved", () => {
@@ -452,6 +453,72 @@ describe("a whole setup saved", () => {
     assert.deepEqual((await camp.setup()).weeks, []);
   });
 
+  it("keeps a week it filled in that a schedule made since is of", async () => {
+    open((all) => {
+      all["weeks"] = [];
+      all["weekExceptions"] = [];
+    });
+    const { importId } = await save({
+      fillWeeks: [{ start: "2026-07-06", name: "Opening", days: "" }]
+    });
+    const [week] = (await camp.setup()).weeks;
+    assert.ok(week);
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "mine",
+        row: {
+          id: "mine",
+          program: "p2",
+          week: week.id,
+          status: "Version",
+          origin: "Manual",
+          name: "Mine",
+          revision: 1,
+          option: null,
+          notes: null,
+          days: []
+        }
+      }
+    ]);
+    undid(await undo(importId), { keptInUse: [week.name] });
+  });
+
+  it("makes a holder for a group in no division, which Undo takes with it (DIV-1.1)", async () => {
+    const { importId } = await save({
+      divisions: [
+        {
+          key: "D|Loner",
+          id: null,
+          programKey: "p2",
+          name: "Loner",
+          noDivision: true
+        }
+      ],
+      groups: [{ key: "G|L", id: null, divisionKey: "D|Loner", name: "Loner" }]
+    });
+    const { groups, divisions } = await camp.setup();
+    const { division } = named(groups, "Loner");
+    assert.equal(divisions.find(({ id }) => id === division)?.noDivision, true);
+    await undo(importId);
+    assert.ok(
+      !(await camp.setup()).divisions.some(({ id }) => id === division)
+    );
+  });
+
+  it("leaves the weeks when a week it brings in has a day they would lose", async () => {
+    const { weeks } = await camp.setup();
+    const { weeksFollowed } = await save({
+      programs: [{ id: "p2", days: FOUR_DAYS }],
+      ...lastWeek(grid([["A", "a0", "Swim"]], ["1,", ","]))
+    });
+    assert.equal(
+      weeksFollowed,
+      "The Sessions were left as they are: Week 1 has a schedule on a day it would no longer have. Change them on Sessions."
+    );
+    assert.deepEqual((await camp.setup()).weeks, weeks);
+  });
+
   it("lets the weeks follow a program's new days", async () => {
     const { weeksFollowed, importId } = await save({
       programs: [{ key: "p2", id: "p2", days: FOUR_DAYS }]
@@ -601,6 +668,26 @@ describe("a setup that isn't what the screen sends", () => {
     assert.equal(names.includes("Yak Yard"), saved.status === "fulfilled");
   });
 
+  it("saves nothing over a change that got in just ahead of it", async (t) => {
+    const { seen } = await review();
+    const { subtle } = globalThis.crypto;
+    const digest = subtle.digest.bind(subtle);
+    // The camp is read, its stamp is being worked out, and just then someone saves.
+    t.mock.method(
+      subtle,
+      "digest",
+      async (...how: Parameters<typeof digest>) => {
+        t.mock.restoreAll();
+        const made = await digest(...how);
+        await byHand("Location", "loc1", { Name: "Gym" }, { Name: "Big Gym" });
+        return made;
+      }
+    );
+    await assert.rejects(send({ ...WHOLE, seen }), says(CHANGED));
+    const { locations } = await camp.setup();
+    assert.ok(!locations.some(({ name }) => name === "Yak Yard"));
+  });
+
   it("keeps none of it when the tab is full", async () => {
     storage = tab((_, text) => text.includes("Yak"));
     open(NOTHING_CHANGED);
@@ -662,6 +749,17 @@ describe("last year's week", () => {
     assert.equal(schedules().length, 3);
   });
 
+  it("comes in beside a copy of it that a person saved", async () => {
+    await save(lastWeek(ONE_DAY_OF_SWIM));
+    const [one] = schedules();
+    assert.ok(one);
+    camp.keep([
+      { kind: "schedules", id: one.id, row: { ...one, origin: "Manual" } }
+    ]);
+    await save(lastWeek(ONE_DAY_OF_SWIM));
+    assert.equal(schedules().length, 2);
+  });
+
   it("has its name cut as long as a version's may be", async () => {
     await save(lastWeek(grid([], ["", ""]), { name: "x".repeat(90) }));
     assert.equal(schedules()[0]?.name, "x".repeat(80));
@@ -677,10 +775,7 @@ describe("last year's week", () => {
     ]) {
       await refused(lastWeek(day), UNREADABLE);
     }
-    await refused(
-      lastWeek(ONE_DAY, { weekKey: "p2" }),
-      /could not be read|refers to something/
-    );
+    await refused(lastWeek(ONE_DAY_OF_SWIM, { weekKey: "w2" }), UNREADABLE);
     assert.deepEqual(schedules(), []);
   });
 
@@ -934,6 +1029,49 @@ describe("the same camp's files a second time", () => {
     );
   });
 
+  it("won't take out what is off in a week, or in the week it brings in now", async () => {
+    await save({
+      activities: [activity("Kites", { offWeeks: ["w2"] }), activity("Chess")]
+    });
+    const { activities } = await camp.setup();
+    const { id: kites } = named(activities, "Kites");
+    await refused(
+      { removals: [{ id: kites, name: "Kites" }] },
+      "Kites is off in Week 1, so it can't be removed. Nothing was saved."
+    );
+    const { id } = named(activities, "Chess");
+    await refused(
+      {
+        removals: [{ id, name: "Chess" }],
+        ...lastWeek(grid([["A", id, "Chess"]], ["1,", ","]))
+      },
+      "Chess is on Imported from last year.xlsx, so it can't be removed. Nothing was saved."
+    );
+  });
+
+  it("puts one back without who it was for, once that is gone", async () => {
+    await save({
+      divisions: [
+        { key: "D|Owls", id: null, programKey: "p2", name: "Owls" },
+        { key: "D|Elks", id: null, programKey: "p2", name: "Elks" }
+      ],
+      activities: [activity(OLD, { who: ["D|Owls", "D|Elks"] })]
+    });
+    const { activities, divisions } = await camp.setup();
+    const { id } = named(activities, OLD);
+    const { importId } = await save({ removals: [{ id, name: OLD }] });
+    await ask("SeasonSetupController.deleteRecord", {
+      recordId: named(divisions, "Owls").id
+    });
+    undid(await undo(importId), { restored: 1 });
+    assert.deepEqual(
+      (await camp.setup()).eligibilities
+        .filter((one) => one.activity === id)
+        .map(({ division }) => division),
+      [named(divisions, "Elks").id]
+    );
+  });
+
   it("won't take out what a built week uses", async () => {
     const id = await first();
     const WEEK = { programId: "p2", weekId: "w2" };
@@ -1027,6 +1165,20 @@ describe("what is left for later", () => {
     const text = String((await review()).lastImport?.["Open__c"]);
     assert.equal((JSON.parse(text) as unknown[]).length, 2);
     assert.ok(text.length <= 131_072);
+  });
+
+  it("keeps questions up to the last letter there is room for", async () => {
+    const MOST = 131_072;
+    const two = (length: number): object[] => {
+      const start = [
+        { key: "a", title: "" },
+        { key: "b", title: "x" }
+      ];
+      const title = "x".repeat(length - JSON.stringify(start).length);
+      return [{ key: "a", title }, start[1] ?? {}];
+    };
+    assert.equal((await save({ open: two(MOST) })).openNotKept, 0);
+    assert.equal((await save({ open: two(MOST + 1) })).openNotKept, 1);
   });
 
   it("remembers the answers, and forgets the one left out", async () => {

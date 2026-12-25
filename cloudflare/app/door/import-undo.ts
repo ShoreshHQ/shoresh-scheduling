@@ -185,14 +185,7 @@ function putBackValues(
       `${called}: couldn't put back what it was before. That was removed. Reload the page.`
     );
   }
-  draft.put(term, {
-    ...row,
-    ...back,
-    // Worked out again from where it is now: until then it ends at no time block.
-    ...("lastTimeBlock" in row && term !== "ElectiveSet"
-      ? { lastTimeBlock: null }
-      : {})
-  });
+  draft.putBack(term, { ...row, ...back });
   undone.restored += 1;
 }
 

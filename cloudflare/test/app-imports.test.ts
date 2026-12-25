@@ -77,6 +77,77 @@ const activity = (name: string, more: Partial<Sent> = {}): Sent => ({
   fields: { Name: name, Length__c: 1 },
   ...more
 });
+/** A saved version of Week 1 with one cell, as Publish or a person kept it. */
+const keepVersion = (
+  id: string,
+  {
+    program = "p2",
+    date,
+    block = { id: "b0", name: "Period 1" },
+    group = { id: "g00", name: "Acorns" },
+    items = [{ kind: "A", id: "a5", name: "Woodshop" }],
+    rows = ["1"]
+  }: {
+    readonly program?: string;
+    readonly date: string;
+    readonly block?: { readonly id: string; readonly name: string };
+    readonly group?: { readonly id: string; readonly name: string };
+    readonly items?: readonly {
+      readonly kind: "A" | "E";
+      readonly id: string;
+      readonly name: string;
+    }[];
+    readonly rows?: readonly string[];
+  }
+): void => {
+  camp.keep([
+    {
+      kind: "schedules",
+      id,
+      row: {
+        id,
+        program,
+        week: "w2",
+        status: "Version",
+        origin: "Generated",
+        name: "Mine",
+        revision: 1,
+        option: null,
+        notes: null,
+        days: [
+          {
+            date,
+            blocks: [{ ...block, startTime: "08:00", endTime: "08:45" }],
+            groups: [group],
+            items,
+            rows,
+            locks: []
+          }
+        ]
+      }
+    }
+  ]);
+};
+/** Generates Week 1, as its button does. */
+const generateWeek = async (): Promise<void> => {
+  const WEEK = { programId: "p2", weekId: "w2" };
+  const { revision } = (await ask(
+    "GeneratedScheduleController.getInputs",
+    WEEK
+  )) as { revision: string };
+  const { days, notes } = generated(await hereIn(camp).opened(), 1);
+  await ask("GeneratedScheduleController.saveWeek", {
+    request: {
+      ...WEEK,
+      revision,
+      scheduleId: null,
+      action: "Generate",
+      option: 1,
+      days: days.map(({ date, ...day }) => ({ ...day, dateValue: date })),
+      engineNotes: JSON.stringify(notes)
+    }
+  });
+};
 const UNREADABLE = "The import could not be read. Start it again.";
 const NOT_HERE =
   "The import refers to something that is not in this season. Start it again.";
@@ -433,6 +504,29 @@ describe("a list saved", () => {
     undid(await undo(importId), { restored: 2 });
     assert.deepEqual((await camp.setup()).weeks, before);
   });
+
+  it("leaves the weeks, and says so, when a schedule or a saved version has a day they would lose", async () => {
+    const LEFT =
+      "The Sessions were left as they are: Week 1 has a schedule on a day it would no longer have. Change them on Sessions.";
+    const { weeks: before } = await camp.setup();
+    const noMonday: Sent = {
+      kind: "Program",
+      id: "p2",
+      fields: { Monday__c: false },
+      seen: { fields: { Monday__c: true } }
+    };
+    keepVersion("v1", { date: "2026-07-06" });
+    const { weeksFollowed, changed, importId } = await save([noMonday]);
+    assert.equal(weeksFollowed, LEFT);
+    assert.deepEqual(changed, { Program: 1 });
+    assert.deepEqual((await camp.setup()).weeks, before);
+    undid(await undo(importId), { restored: 1 });
+    assert.deepEqual((await camp.setup()).weeks, before);
+    camp.keep([{ kind: "schedules", id: "v1", row: null }]);
+    await generateWeek();
+    assert.equal((await save([noMonday])).weeksFollowed, LEFT);
+    assert.deepEqual((await camp.setup()).weeks, before);
+  });
 });
 
 describe("a list is refused whole, and nothing of it is kept", () => {
@@ -656,15 +750,18 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     const [row] = [answerRow({ id: "learned-1", question: "q", answer: "a" })];
     camp.keep([keptAnswer(row)]);
     await assert.rejects(sendPlan({ seen, records: [good] }), says(CHANGED));
-    const { seen: before } = await review();
-    // The setup is as it was, but the last import isn't.
-    const area: Sent = {
-      kind: "Location",
-      id: "loc1",
-      fields: { Area__c: "Hill" },
-      seen: { fields: { Area__c: "Main Building" } }
+    const early: Sent = {
+      kind: "Group",
+      id: "g00",
+      fields: { Availability__c: "MorningOnly" },
+      seen: { fields: { Availability__c: "AllDay" } }
     };
-    await undo((await save([area])).importId);
+    // Once first, so that setup reads back exactly alike the second time.
+    await undo((await save([early])).importId);
+    const [{ seen: before }, asItWas] = [await review(), await setup()];
+    await undo((await save([early])).importId);
+    // The setup is as it was, but the last import isn't.
+    assert.deepEqual(await setup(), asItWas);
     await assert.rejects(
       sendPlan({ seen: before, records: [good] }),
       says(CHANGED)
@@ -1306,46 +1403,13 @@ describe("Undo", () => {
       activity("Unused")
     ]);
     const { activities, timeBlocks } = await camp.setup();
-    camp.keep([
-      {
-        kind: "schedules",
-        id: "v1",
-        row: {
-          id: "v1",
-          program: "p2",
-          week: "w2",
-          status: "Version",
-          origin: "Generated",
-          name: "Mine",
-          revision: 1,
-          option: null,
-          notes: null,
-          days: [
-            {
-              date: "2026-07-06",
-              blocks: [
-                {
-                  id: named(timeBlocks, "Late").id,
-                  name: "Late",
-                  startTime: "16:00",
-                  endTime: "16:45"
-                }
-              ],
-              groups: [{ id: "g00", name: "Acorns" }],
-              items: [
-                {
-                  kind: "A",
-                  id: named(activities, "Cricket").id,
-                  name: "Cricket"
-                }
-              ],
-              rows: ["1"],
-              locks: []
-            }
-          ]
-        }
-      }
-    ]);
+    keepVersion("v1", {
+      date: "2026-07-06",
+      block: { id: named(timeBlocks, "Late").id, name: "Late" },
+      items: [
+        { kind: "A", id: named(activities, "Cricket").id, name: "Cricket" }
+      ]
+    });
     const result = await undo(importId);
     assert.deepEqual([...result.keptInUse].sort(), [
       "Chess",
@@ -1413,43 +1477,14 @@ describe("Undo", () => {
       }
     ]);
     const { activities, groups } = await camp.setup();
-    camp.keep([
-      {
-        kind: "schedules",
-        id: "v1",
-        row: {
-          id: "v1",
-          program: "p2",
-          week: "w2",
-          status: "Version",
-          origin: "Generated",
-          name: "Mine",
-          revision: 1,
-          option: null,
-          notes: null,
-          days: [
-            {
-              date: "2026-07-06",
-              blocks: [
-                {
-                  id: "b0",
-                  name: "Period 1",
-                  startTime: "08:00",
-                  endTime: "08:45"
-                }
-              ],
-              groups: [{ id: named(groups, "Yaks").id, name: "Yaks" }],
-              items: [
-                { kind: "A", id: named(activities, "Cricket").id, name: "x" },
-                { kind: "E", id: "a0K5g00000Chug1", name: "Chugim" }
-              ],
-              rows: ["1"],
-              locks: []
-            }
-          ]
-        }
-      }
-    ]);
+    keepVersion("v1", {
+      date: "2026-07-06",
+      group: { id: named(groups, "Yaks").id, name: "Yaks" },
+      items: [
+        { kind: "A", id: named(activities, "Cricket").id, name: "x" },
+        { kind: "E", id: "a0K5g00000Chug1", name: "Chugim" }
+      ]
+    });
     undid(await undo(importId), {
       keptInUse: ["Kites", "Chess", "Cricket", "Kites", "Yaks"]
     });
@@ -1468,23 +1503,159 @@ describe("Undo", () => {
         refs: { Division__c: "div1" }
       }
     ]);
-    const WEEK = { programId: "p2", weekId: "w2" };
-    const { revision } = (await ask(
-      "GeneratedScheduleController.getInputs",
-      WEEK
-    )) as { revision: string };
-    const { days, notes } = generated(await hereIn(camp).opened(), 1);
-    await ask("GeneratedScheduleController.saveWeek", {
-      request: {
-        ...WEEK,
-        revision,
-        scheduleId: null,
-        action: "Generate",
-        option: 1,
-        days: days.map(({ date, ...day }) => ({ ...day, dateValue: date })),
-        engineNotes: JSON.stringify(notes)
-      }
-    });
+    await generateWeek();
     undid(await undo(importId), { keptInUse: ["Yaks"] });
+  });
+
+  it("keeps a program a schedule is of", async () => {
+    const { importId } = await save([
+      { kind: "Program", key: "p", fields: { Name: "Half Day" } }
+    ]);
+    const { id } = named((await camp.setup()).programs, "Half Day");
+    keepVersion("v1", { program: id, date: "2026-07-06" });
+    undid(await undo(importId), { keptInUse: ["Half Day"] });
+  });
+
+  it("keeps what someone marked off for a week by hand, and the mark (undoKeepsWhatIsStillInUse)", async () => {
+    const set = (TimeBlock__c: string): Fields => ({
+      Program__c: "p2",
+      TimeBlock__c
+    });
+    const { importId } = await save([
+      {
+        kind: "Group",
+        key: "g",
+        fields: { Name: "Yaks" },
+        refs: { Division__c: "div1" }
+      },
+      place("Pitch"),
+      activity("Cricket"),
+      {
+        kind: "FixedActivity",
+        key: "f",
+        fields: { Name: "Tea" },
+        refs: set("b1")
+      },
+      {
+        kind: "RecurringActivity",
+        key: "r",
+        fields: { Name: "Hike", Friday__c: true },
+        refs: set("b2")
+      },
+      activity("Chess")
+    ]);
+    const { groups, locations, activities, ...rest } = await camp.setup();
+    const of = {
+      group: named(groups, "Yaks").id,
+      location: named(locations, "Pitch").id,
+      activity: named(activities, "Cricket").id,
+      fixedActivity: named(rest.fixedActivities, "Tea").id,
+      recurringActivity: named(rest.recurringActivities, "Hike").id
+    };
+    const NOTHING = {
+      group: null,
+      location: null,
+      activity: null,
+      fixedActivity: null,
+      recurringActivity: null
+    };
+    await camp.changeSetup(() => ({
+      rows: Object.entries(of).map(([item, id]) => ({
+        do: "add" as const,
+        kind: "weekExceptions" as const,
+        row: { id: `off-${item}`, week: "w2", ...NOTHING, [item]: id }
+      }))
+    }));
+    const undone = await undo(importId);
+    assert.deepEqual([...undone.keptInUse].sort(), [
+      "Cricket",
+      "Hike",
+      "Pitch",
+      "Tea",
+      "Yaks"
+    ]);
+    assert.equal(undone.removed, 1);
+    const { weekExceptions } = await camp.setup();
+    for (const item of Object.keys(of)) {
+      assert.ok(
+        weekExceptions.some(({ id }) => id === `off-${item}`),
+        item
+      );
+    }
+  });
+
+  it("leaves a week's dates someone set since, though its program's days go back", async () => {
+    const { importId } = await save([
+      {
+        kind: "Program",
+        id: "p2",
+        fields: { Monday__c: false },
+        seen: { fields: { Monday__c: true } }
+      }
+    ]);
+    await byHand(
+      "Week",
+      "w2",
+      { StartDate__c: "2026-07-07" },
+      { StartDate__c: "2026-07-08" }
+    );
+    undid(await undo(importId), { restored: 1, keptEdited: ["Week 1"] });
+    const { weeks, programs } = await camp.setup();
+    assert.equal(weeks[0]?.startDate, "2026-07-08");
+    assert.ok(programs[0]?.days.includes("Monday"));
+  });
+
+  it("puts back where a fixed activity ended, and the note that its time blocks changed (ingest510UndoBringsBackAChangedBlocksNote)", async () => {
+    const lunch = async () =>
+      named((await camp.setup()).fixedActivities, "Lunch");
+    const { id, timeBlock, length } = await lunch();
+    assert.equal(timeBlock, "b4");
+    await ask("SeasonSetupController.deleteRecord", { recordId: "rec1" });
+    // It covers Period 5 and 6; then a block comes between them, so it no longer ends where it did.
+    await byHand("FixedActivity", id, { Length__c: length }, { Length__c: 2 });
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "add",
+          kind: "timeBlocks",
+          row: {
+            id: "snack",
+            program: "p2",
+            name: "Snack",
+            startTime: "12:46",
+            endTime: "12:55",
+            partOfDay: null,
+            sortOrder: null
+          }
+        }
+      ]
+    }));
+    const noted = await lunch();
+    assert.equal(noted.lastTimeBlock, "b5");
+    const change = (fields: Fields, was: Fields): Sent => ({
+      kind: "FixedActivity",
+      id,
+      fields,
+      seen: { fields: was }
+    });
+    // The import doesn't touch its time: nor does Undo.
+    const early = await save([
+      change({ EarlyDay__c: "Friday" }, { EarlyDay__c: noted.earlyDay })
+    ]);
+    assert.equal((await lunch()).lastTimeBlock, "b5");
+    undid(await undo(early.importId), { restored: 1 });
+    assert.deepEqual(await lunch(), noted);
+    const shorter = await save([change({ Length__c: 1 }, { Length__c: 2 })]);
+    assert.equal((await lunch()).lastTimeBlock, "b4");
+    undid(await undo(shorter.importId), { restored: 1 });
+    assert.deepEqual(await lunch(), noted);
+  });
+
+  it("offers no earlier import once the last is undone (INGEST-5.10)", async () => {
+    await save([place("One")]);
+    const { importId } = await save([place("Two")]);
+    assert.equal((await review()).lastImport?.["Id"], importId);
+    await undo(importId);
+    assert.equal((await review()).lastImport, null);
   });
 });

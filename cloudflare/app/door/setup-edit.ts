@@ -146,8 +146,8 @@ export class Edit implements SetupEdit {
   readonly rows: RowChange[] = [];
   readonly beside: KeptRow[] = [];
 
-  /** Adds the row, or changes the one with its id. */
-  put(how: "add" | "change", term: Term, row: Whole): void {
+  /** Adds the row, or changes the one with its id; `putBack`: as an Undo does (setup.ts). */
+  put(how: "add" | "change" | "putBack", term: Term, row: Whole): void {
     if (term === "LocationType") {
       const { id, name, sortOrder } = row as unknown as LocationType;
       this.beside.push(typeRow(id, { id, name, sortOrder }));

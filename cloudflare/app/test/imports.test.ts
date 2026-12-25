@@ -5,10 +5,13 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { deflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
+import { zip } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
+const MB = 1024 * 1024;
 const DESK = { width: 1440, height: 900 };
 const csv = (rows: Cells): string =>
   rows
@@ -348,5 +351,50 @@ describe("a list imported in Chrome", () => {
         (JSON.parse(await keptText(page)) as { camp: string }).camp,
         /Kickball|Ball Field|Opening|Cabins/
       );
+    }));
+
+  /** An Activities list given as this file, which is refused; answers what the screen says and how long it took. */
+  async function refused(
+    page: Page,
+    buffer: Buffer
+  ): Promise<{ readonly said: string; readonly took: number }> {
+    await openImport(page, "activities");
+    const from = Date.now();
+    await panel(page)
+      .locator('[data-id="file"]')
+      .setInputFiles({ name: "list.xlsx", mimeType: XLSX_TYPE, buffer });
+    const said = page.locator('[data-id="error"]:visible').first();
+    await said.waitFor();
+    return { said: await said.innerText(), took: Date.now() - from };
+  }
+
+  it("refuses a small file that unpacks to something enormous, and goes on working", () =>
+    chrome.walked(DESK, async (page) => {
+      const { said, took } = await refused(
+        page,
+        zip(deflateRawSync(Buffer.alloc(50 * MB)), { says: 10, times: 20 })
+      );
+      assert.equal(
+        said,
+        "That file is too large to import (over 100 MB once it is opened). Nothing was imported."
+      );
+      assert.ok(took < 5000, `${String(took)} ms`);
+      await picture(page, "refused-unpacks-large");
+      await give(page, "xlsx", [["Activity"], ["Chess"]]);
+      assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
+    }));
+
+  it("refuses a sheet of over 20,000 rows, in today's words", () =>
+    chrome.walked(DESK, async (page) => {
+      const rows = Array.from({ length: 20_001 }, (_, i) => [
+        `Activity ${String(i)}`
+      ]);
+      const { said } = await refused(page, workbook({ List: rows }));
+      assert.equal(
+        said,
+        "A sheet in that file has too many rows (over 20,000) to import safely. Nothing was imported."
+      );
+      await picture(page, "refused-rows");
+      assert.equal(await keptText(page), "");
     }));
 });
