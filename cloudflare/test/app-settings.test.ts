@@ -95,6 +95,23 @@ describe("the camp's words", () => {
     await save(word("Group", "", "", "Bunk / Bunks"));
   });
 
+  it("are changed even when every season is archived: they are the camp's, in no season (WEEK-1.10)", async () => {
+    for (const { season } of await camp.seasons()) {
+      await ask("SeasonArchive.archive", { seasonId: season.id });
+    }
+    const sent = (await save(
+      word("Group", "Cabin", "Cabins", "Group / Groups")
+    )) as Label[];
+    assert.equal(sent.find((one) => one.term === "Group")?.singular, "Cabin");
+    assert.equal((await wordOf("Group")).singular, "Cabin");
+    assert.equal(
+      await ask("SeasonSetupController.campWordsBlockedReason", {
+        campId: CAMP
+      }),
+      null
+    );
+  });
+
   it("are changed at once, with the words that follow them, and come back after a reload", async () => {
     const sent = await save(word("Group", "Cabin", "Cabins", "Group / Groups"));
     const back = sent as Label[];

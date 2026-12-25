@@ -343,6 +343,7 @@
       "recurringActivity": null
     }
   ],
+  "replacedDates": [],
   "schedule": {
     "option": null,
     "days": [

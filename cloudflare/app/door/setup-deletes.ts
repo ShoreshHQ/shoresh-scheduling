@@ -4,6 +4,7 @@ import {
   archivedRefusal,
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
+import { sayWeekday } from "../../../screens/setup/day-words.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
@@ -11,11 +12,12 @@ import type { Term } from "./fields.ts";
 import type { Built, Here } from "./here.ts";
 import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
+import { runsIn, schedulesIn } from "./elective-uses.ts";
 import { whyInUse } from "./setup-in-use.ts";
 import { fullSetup, knownToCamp, type FullSetup } from "./setup-rows.ts";
 import { goesWithSeason, inSeason } from "./season-contents.ts";
 import { isNamedIn } from "./setup-placed.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+import { andList, setupWordsOf, type Words } from "./words.ts";
 
 interface Preview {
   readonly refusal: string | null;
@@ -34,7 +36,7 @@ function toDelete(now: FullSetup, id: unknown): { term: Term; row: Whole } {
   if (there === null) {
     throw gone();
   }
-  if (setupKind(there.term) === undefined) {
+  if (there.term !== "LinkedChoice" && setupKind(there.term) === undefined) {
     throw refusalFromServer("These screens can't delete that.");
   }
   return there;
@@ -57,11 +59,6 @@ function shown(now: FullSetup, term: Term, row: Whole): string {
         : undefined;
   return parent === undefined ? name : `${name} (${parent.name})`;
 }
-
-export const andList = (parts: readonly string[]): string =>
-  parts.length < 2
-    ? parts.join("")
-    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`;
 
 function savedSchedules(words: Words, schedules: readonly Built[]): string {
   const count = (
@@ -94,6 +91,23 @@ function savedSchedules(words: Words, schedules: readonly Built[]): string {
   return parts.length === 0 ? "" : ` That includes ${andList(parts)}.`;
 }
 
+/** ' It takes "Field Day" off Tuesday.' (SetupDeleteContents.specialDaysTakenOff) */
+function takenOff(now: FullSetup, week: string): string {
+  const off = [...now.specialDays, ...now.specialEvents].flatMap(
+    ({ id, name }) => {
+      const days = now.specialDates
+        .filter(
+          (one) =>
+            one.week === week &&
+            (one.specialDay === id || one.specialEvent === id)
+        )
+        .map(({ day }) => sayWeekday(now, day));
+      return days.length === 0 ? [] : [`"${name}" off ${andList(days)}`];
+    }
+  );
+  return off.length === 0 ? "" : ` It takes ${andList(off)}.`;
+}
+
 /** What else goes, or stays without it. */
 function inside(
   now: FullSetup,
@@ -123,7 +137,7 @@ function inside(
     ? `Anything inside it is deleted too.${savedSchedules(
         words,
         schedulesOf(now, term, id, schedules)
-      )}`
+      )}${term === "Week" ? takenOff(now, id) : ""}`
     : "";
 }
 
@@ -169,7 +183,7 @@ export async function deletePreview(
   const all = await schedules();
   const refusal = camp.isArchived(now.season.id)
     ? `${archivedRefusal(now.season.name)} ${BRING_IT_BACK}`
-    : whyInUse(now, words, term, row.id);
+    : whyInUse(now, words, term, row.id, runsIn(camp, all));
   const asked = (label: string, confirmLabel: string, happens: string) => ({
     refusal,
     label,
@@ -192,7 +206,7 @@ export async function deletePreview(
         archivable: kept !== null
       };
     }
-    const lines = inSeason(now, words, its.length);
+    const lines = inSeason(now, words, its.length, camp);
     const label = `Delete ${now.season.name}?`;
     return {
       ...asked(label, `Delete ${now.season.name}`, ""),
@@ -209,6 +223,18 @@ export async function deletePreview(
     return {
       ...asked(`Take ${activity} off ${set}?`, `Take ${activity} off`, kept),
       message: `Take "${activity}" off "${set}"? ${kept}`
+    };
+  }
+  if (term === "LinkedChoice") {
+    const offering = now.offerings.find(({ id }) => id === row["offering"]);
+    const activity = now.activities.find(
+      ({ id }) => id === offering?.activity
+    )?.name;
+    const name = String(row["name"]);
+    const counts = `A sheet that names it then counts as ${activity ?? ""}.`;
+    return {
+      ...asked(`Delete ${name}?`, `Delete ${name}`, counts),
+      message: `Delete "${name}"? ${counts}`
     };
   }
   const name = shown(now, term, row);
@@ -231,12 +257,13 @@ export async function deletePreview(
 export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   const about = { of: sent["recordId"], gone: gone(), named: "" };
+  const there = await schedulesIn(camp);
   await changing(camp, about, ({ now, words, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
     // Asked in the change's own turn, so nothing is published in between. The question before it
     // doesn't say so of a program or a week: today only the delete does.
     const why =
-      whyInUse(now, words, term, row.id) ??
+      whyInUse(now, words, term, row.id, runsIn(camp, there)) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);

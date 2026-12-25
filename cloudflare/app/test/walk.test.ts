@@ -18,6 +18,7 @@ import {
   type Chrome,
   type Size
 } from "./chrome.ts";
+import { dragTo, finger } from "./gestures.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 const BUILT_CELL = "c-schedule-grid [data-cell]";
@@ -95,48 +96,11 @@ const TABLET: Size = { width: 1024, height: 768, touch: true };
 const PHONE: Size = { width: 390, height: 844, touch: true };
 const GENERATE = '[data-id="generate"] button';
 
-/** What a drag asks to save, as the page says it until its family answers. */
-const SAVE_SLOTS = "GeneratedScheduleController.saveSlots";
 /** What Settings asks that this page can't answer yet. */
 const LEARNED = notYet(
   "LearnedController.getLearned",
   "LearnedController.getLearnedHistory"
 );
-
-/** A finger's own events, sent as the browser gets them from the glass. */
-async function finger(page: Page) {
-  const session = await page.context().newCDPSession(page);
-  const send = async (
-    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
-    ...at: { x: number; y: number }[]
-  ): Promise<void> => {
-    await session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: at.map((one, id) => ({ ...one, id }))
-    });
-  };
-  return {
-    down: (at: { x: number; y: number }) => send("touchStart", at),
-    move: (at: { x: number; y: number }) => send("touchMove", at),
-    /** The first finger still there, and another put down. */
-    second: (first: { x: number; y: number }, at: { x: number; y: number }) =>
-      send("touchStart", first, at),
-    up: () => send("touchEnd"),
-    cancel: () => send("touchCancel"),
-    /** The long press's own menu, as a browser would open it now. */
-    pressLong: async ({ x, y }: { x: number; y: number }): Promise<void> => {
-      for (const type of ["mousePressed", "mouseReleased"] as const) {
-        await session.send("Input.dispatchMouseEvent", {
-          type,
-          x,
-          y,
-          button: "right",
-          clickCount: 1
-        });
-      }
-    }
-  };
-}
 
 const middle = async (what: Locator): Promise<{ x: number; y: number }> => {
   const box = await what.boundingBox();
@@ -296,82 +260,48 @@ describe("the app, walked", () => {
     /** Each drag's request, as the door was asked it: a tile onto a cell, then a cell onto a cell. */
     const asked = async (size: Size): Promise<string[]> => {
       const all: string[] = [];
-      await chrome.walked(
-        size,
-        async (page) => {
-          await opened(page);
-          const touch = await finger(page);
-          const drag = async (from: Locator, to: Locator): Promise<void> => {
-            await from.scrollIntoViewIfNeeded();
-            const [a, z] = [await from.boundingBox(), await to.boundingBox()];
-            assert.ok(a && z);
-            const at = (part: number): { x: number; y: number } => {
-              const [x, y] = [a.x + a.width / 3, a.y + a.height / 3];
-              return {
-                x: x + (z.x + z.width / 2 - x) * part,
-                y: y + (z.y + z.height / 2 - y) * part
-              };
-            };
-            if (size.touch) {
-              await touch.down(at(0));
-              await page.waitForTimeout(600);
-              for (let n = 1; n <= 12; n++) {
-                await touch.move(at(n / 12));
-                await page.waitForTimeout(25);
-                if (n === 9) {
-                  await picture(
-                    page,
-                    `9-dragged-by-finger-${String(all.length)}`
-                  );
-                }
-              }
-              await touch.up();
-            } else {
-              await page.mouse.move(at(0).x, at(0).y);
-              await page.mouse.down();
-              await page.mouse.move(at(0).x + 9, at(0).y + 9, { steps: 3 });
-              await page.mouse.move(at(1).x, at(1).y, { steps: 12 });
-              await page.mouse.up();
+      await chrome.walked(size, async (page) => {
+        await opened(page);
+        await page.addInitScript(() => {
+          const write = JSON.stringify;
+          const sent: string[] = [];
+          Object.assign(window, { sent });
+          JSON.stringify = ((value: unknown, ...how: []) => {
+            const text = write(value, ...how);
+            if (
+              typeof value === "object" &&
+              value !== null &&
+              "request" in value
+            ) {
+              sent.push(text);
             }
-          };
-          await page.addInitScript(() => {
-            const write = JSON.stringify;
-            const sent: string[] = [];
-            Object.assign(window, { sent });
-            JSON.stringify = ((value: unknown, ...how: []) => {
-              const text = write(value, ...how);
-              if (
-                typeof value === "object" &&
-                value !== null &&
-                "request" in value
-              ) {
-                sent.push(text);
-              }
-              return text;
-            }) as typeof JSON.stringify;
+            return text;
+          }) as typeof JSON.stringify;
+        });
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        await built(page);
+        const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
+        const tile = page.locator("c-build-palette [draggable=true]").nth(1);
+        for (const from of [tile, cells.nth(0)]) {
+          await page.reload();
+          await cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          await dragTo(page, from, cells.nth(from === tile ? 0 : 1), {
+            byFinger: size.touch === true,
+            nearlyThere: () =>
+              picture(page, `9-dragged-by-finger-${String(all.length)}`)
           });
-          await menu(page, "generatedSchedule").click();
-          await page.locator(GENERATE).click();
-          await built(page);
-          const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
-          const tile = page.locator("c-build-palette [draggable=true]").nth(1);
-          for (const from of [tile, cells.nth(0)]) {
-            await page.reload();
-            await cells.first().waitFor();
-            await page.waitForTimeout(1200);
-            await drag(from, from === tile ? cells.nth(0) : cells.nth(1));
-            await page.waitForFunction(
-              () => (window as unknown as { sent: string[] }).sent.length > 0
-            );
-            all.push(
-              ...(await page.evaluate(
-                () => (window as unknown as { sent: string[] }).sent
-              ))
-            );
-          }
-        },
-        { allowed: notYet(SAVE_SLOTS, SAVE_SLOTS) }
-      );
+          await page.waitForFunction(
+            () => (window as unknown as { sent: string[] }).sent.length > 0
+          );
+          all.push(
+            ...(await page.evaluate(
+              () => (window as unknown as { sent: string[] }).sent
+            ))
+          );
+        }
+      });
       return all;
     };
     const { width, height } = TABLET;
@@ -482,36 +412,60 @@ describe("the app, walked", () => {
       assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
     }));
 
-  it("shows a hand edit that is refused as refused, and the week as it was", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        await opened(page);
-        await menu(page, "generatedSchedule").click();
-        await page.locator(GENERATE).click();
-        const cells = await built(page);
-        const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
-        const from = await middle(movable.nth(0));
-        const to = await middle(movable.nth(1));
-        await page.mouse.move(from.x, from.y);
-        await page.mouse.down();
-        await page.mouse.move(from.x + 9, from.y + 9, { steps: 3 });
-        await page.mouse.move(to.x, to.y, { steps: 12 });
-        await page.mouse.up();
-        const refusal = page.locator(".scheduler-refusal:visible").first();
-        await refusal.waitFor();
-        await picture(page, "18-refused-hand-edit");
-        const says = await refusal.innerText();
-        assert.match(says, /That isn't here yet\./);
-        assert.doesNotMatch(says, /can't tell/);
-        assert.deepEqual(await cellsOf(page), cells);
-        await page.reload();
-        await page.locator(BUILT_CELL).first().waitFor();
-        await page.waitForTimeout(1200);
-        assert.deepEqual(await cellsOf(page), cells);
-      },
-      { allowed: notYet(SAVE_SLOTS) }
-    ));
+  it("shows a hand edit a full tab didn't keep as not kept, and the week as it was", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "generatedSchedule").click();
+      await page.locator(GENERATE).click();
+      const cells = await built(page);
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("Full", "QuotaExceededError");
+        };
+      });
+      const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
+      await dragTo(page, movable.nth(0), movable.nth(1));
+      const refusal = page.locator(".scheduler-refusal:visible").first();
+      await refusal.waitFor();
+      await picture(page, "18-refused-hand-edit");
+      const says = await refusal.innerText();
+      assert.match(says, /This browser didn't keep it\./);
+      assert.doesNotMatch(says, /can't tell/);
+      assert.deepEqual(await cellsOf(page), cells);
+      await page.reload();
+      await page.locator(BUILT_CELL).first().waitFor();
+      await page.waitForTimeout(1200);
+      assert.deepEqual(await cellsOf(page), cells);
+    }));
+
+  it("starts a week over that has a cell put by hand, which locks it, and says nothing is wrong", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "generatedSchedule").click();
+      await page.locator(GENERATE).click();
+      const cells = await built(page);
+      const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
+      await dragTo(page, movable.nth(0), movable.nth(1));
+      await saved(page).waitFor();
+      await page.waitForTimeout(800);
+      const padlock = page.locator("c-schedule-grid .cell-lock");
+      assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
+      await page.locator('[data-action="StartOver"]').click();
+      await page.waitForTimeout(1500);
+      await picture(page, "19-started-over-with-a-lock");
+      assert.equal(
+        await page.locator(".scheduler-refusal:visible").count(),
+        0,
+        "Start over was refused"
+      );
+      const after = await cellsOf(page);
+      assert.ok(
+        after.filter((text) => text !== "").length <
+          cells.filter((text) => text !== "").length,
+        "the activities went"
+      );
+      assert.equal(await padlock.count(), 0, "no cell stays locked");
+    }));
 
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
@@ -1095,21 +1049,19 @@ describe("the app, walked", () => {
       {
         start: (page) =>
           page.route("**/medium.json", async (route) => {
-            const camp = (await (await route.fetch()).json()) as KeptCamp;
-            await route.fulfill({
-              json: {
-                ...camp,
-                seasons: camp.seasons.map(({ setup, ...season }) => ({
-                  ...season,
-                  setup: {
-                    ...setup,
-                    programs: setup.programs.map((one) => ({
-                      ...one,
-                      days: []
-                    }))
-                  }
-                }))
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                programs: setup.programs.map((one) => ({ ...one, days: [] }))
               }
+            }));
+            await route.fulfill({
+              json: { camp: { ...camp, seasons }, rows }
             });
           })
       }

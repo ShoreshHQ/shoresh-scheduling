@@ -35,21 +35,21 @@ import {
 const MEDIUM = fileOf(campWithTimes("medium"));
 let camp: CampInTab;
 let storage: Storage;
-interface Kept {
-  seasons: {
-    setup: Record<string, object[]> & { season: { numberedDays: boolean } };
-  }[];
-  schedules: object[];
+interface Season {
+  setup: Record<string, object[]> & { season: { numberedDays: boolean } };
 }
-const open = (change: (all: Kept["seasons"][0]["setup"]) => void): void => {
+interface Kept {
+  camp: { seasons: Season[]; schedules: object[] };
+}
+const open = (change: (all: Season["setup"]) => void): void => {
   const file = JSON.parse(
     decodeURIComponent(MEDIUM.slice(MEDIUM.indexOf(",") + 1))
   ) as Kept;
-  const [season] = file.seasons;
+  const [season] = file.camp.seasons;
   assert.ok(season);
   change(season.setup);
   // The built week is a test's own to make: what it uses would keep what these take away.
-  file.schedules = [];
+  file.camp.schedules = [];
   camp = campInThisTab(
     `data:application/json,${encodeURIComponent(JSON.stringify(file))}`,
     storage

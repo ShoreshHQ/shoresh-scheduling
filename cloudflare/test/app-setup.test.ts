@@ -8,7 +8,7 @@ import path from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { MOST_NOTES } from "../app/door/setup-rows.ts";
+import { MOST_NOTES } from "../../screens/records/setup.ts";
 import {
   answerWith,
   ask,
@@ -17,7 +17,8 @@ import {
   fileOf,
   hereIn,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 
 const OBJECTS = path.resolve(
@@ -149,6 +150,11 @@ describe("a row of a setup table", () => {
         "ElectiveSet",
         { ...inSeason, Name: "Clubs", TimeBlock__c: "b0", Monday__c: true },
         { Name: "Club time", Thursday__c: true }
+      ],
+      [
+        "SpecialEvent",
+        { ...inSeason, Name: "Fair", Location__c: "loc0", Notes__c: "Tents" },
+        { Name: "Big Fair", Location__c: null, Notes__c: null }
       ]
     ];
     const whole = async (): Promise<string> =>
@@ -272,7 +278,6 @@ describe("a row of a setup table", () => {
         { seen: { Notes__c: null } }
       ],
       [CHANGE, "Division", { Id: "div1", Program__c: "p2" }, { seen: {} }],
-      ["This copy can't save that yet.", "SpecialDay", { Name: "Color War" }],
       [
         '"Owls" was deleted by someone else.',
         "Group",
@@ -334,7 +339,13 @@ describe("a row of a setup table", () => {
     const season = { Season__c: "season" };
     const tooLong = (name: string): string =>
       `"${name}": Something typed is too long. Shorten it and save again.`;
-    for (const object of ["Location", "Activity", "StaffMember"]) {
+    for (const object of [
+      "Location",
+      "Activity",
+      "StaffMember",
+      "SpecialDay",
+      "SpecialEvent"
+    ]) {
       const field = readFileSync(
         path.join(OBJECTS, `${object}__c/fields/Notes__c.field-meta.xml`),
         "utf8"
@@ -1141,6 +1152,7 @@ describe("a delete", () => {
     );
     assert.match(String((await asked("a0"))["message"]), /in 2 schedules/);
     camp.keep([{ kind: "schedules", id: "v1", row: null }]);
+    await withoutSeats(camp);
     await removed("w2");
     assert.deepEqual(await here.schedules(), []);
     await assert.rejects(here.opened("p2", "w2"));

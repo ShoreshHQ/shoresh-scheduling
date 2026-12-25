@@ -9,9 +9,8 @@
  * off that week (`SetTimePlan`, `BlankWeek.runningIn`), and reads the program's elective sets'
  * times (`ElectiveSetTimes`); that rule is to move into the core, as its own piece. Another
  * program's, one off this week, and one ticked only for days the week doesn't run on, change nothing
- * here and do not stop a start. `BlankWeek` does
- * not place special days at all; one on this week is refused here all the same, because a week with
- * one is not a plain week, until its own piece decides how it starts.
+ * here and do not stop a start. Nor does a special day: the day it replaces starts as any other, and
+ * comes back so when it is taken off.
  *
  * Every refusal is `BlankWeek`'s or `ProgramReads`'s, in its words, in the order Start a blank week
  * gives them: activities before the week's time blocks (`ManualDrafts.startWith`), as the core does.
@@ -33,7 +32,6 @@ export interface StartFrom extends Setup {
   readonly fixedActivities: readonly SetTimed[];
   readonly recurringActivities: readonly SetTimed[];
   readonly electiveSets: readonly ElectiveSetAt[];
-  readonly specialDays: readonly { readonly week: string }[];
 }
 
 /**
@@ -183,8 +181,7 @@ function unplaced(
         (set) => ofProgram(set.timeBlock) && meets(set.days)
       ),
       "ElectiveSet"
-    ],
-    [from.specialDays.some((day) => day.week === week), "SpecialDay"]
+    ]
   ];
   return kinds
     .filter(([present]) => present)

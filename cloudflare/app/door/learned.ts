@@ -4,6 +4,7 @@ import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Door } from "./calls.ts";
 import type { Family } from "./door.ts";
+import type { CampInTab } from "./camp.ts";
 import type { Here } from "./here.ts";
 import {
   bookOf,
@@ -36,7 +37,7 @@ import {
   standingOf
 } from "./learned-guesses.ts";
 import { keptAnswer, keptEvent } from "./learned-book.ts";
-import { fullSetup } from "./setup-rows.ts";
+import { fullSetup, linkedChoicesOf } from "./setup-rows.ts";
 import { CAMP } from "./translate.ts";
 
 /** LearnedGuesses.MAX_ROWS and LearnedEvents.forCamp's limit. */
@@ -58,6 +59,12 @@ const learnedOf = (one: Answer): Record<string, unknown> => ({
 
 /** An event as the screen reads it (LearnedEvents.Event). */
 const eventOf = (one: Event): Record<string, unknown> => ({ ...one });
+
+/** A season's setup with the linked choices kept beside it, which guesses are about too. */
+const withLinked = (setup: SeasonSetup, camp: CampInTab) => ({
+  ...setup,
+  linkedChoices: linkedChoicesOf(camp, setup.electiveSets)
+});
 
 const isThisCamp = (campId: unknown): boolean => campId === CAMP;
 
@@ -141,15 +148,17 @@ export const learned = (
     const guesses = (
       await Promise.all(
         (await camp.seasons()).flatMap((setup) =>
-          standingOf(setup, all).map(async ({ row, record }) => ({
-            ...row,
-            question: await questionOf(
-              setup.season.id,
-              record,
-              aboutOf(row).field,
-              (value) => part(ask, value)
-            )
-          }))
+          standingOf(withLinked(setup, camp), all).map(
+            async ({ row, record }) => ({
+              ...row,
+              question: await questionOf(
+                setup.season.id,
+                record,
+                aboutOf(row).field,
+                (value) => part(ask, value)
+              )
+            })
+          )
         )
       )
     ).flat();
@@ -186,7 +195,10 @@ export const learned = (
           throw refusalFromServer(NOT_LOOKED_AT);
         }
         mayLookAt(
-          await camp.setup(recordId, refusalFromServer(NOT_FOUND)),
+          withLinked(
+            await camp.setup(recordId, refusalFromServer(NOT_FOUND)),
+            camp
+          ),
           recordId,
           field
         );
@@ -218,7 +230,10 @@ export const learned = (
     answers,
     parts: {
       seasonSetup: (setup) => ({
-        guesses: inSetupOrder(setup, standingOf(setup, book.answers()))
+        guesses: inSetupOrder(
+          withLinked(setup, camp),
+          standingOf(withLinked(setup, camp), book.answers())
+        )
       })
     }
   };

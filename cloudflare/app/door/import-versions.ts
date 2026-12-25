@@ -132,12 +132,10 @@ export const schedulesIn = (
     .filter(({ program }) => programs.some(({ id }) => id === program));
 
 export class Versions {
-  readonly #camp: CampInTab;
   readonly #was: ReadonlyMap<string, Schedule>;
   readonly #now: Map<string, Schedule>;
 
   constructor(camp: CampInTab, now: Pick<SeasonSetup, "programs">) {
-    this.#camp = camp;
     const kept = schedulesIn(camp, now).map((one) => [one.id, one] as const);
     this.#was = new Map(kept);
     this.#now = new Map(kept);
@@ -194,7 +192,7 @@ export class Versions {
       ]);
     const gone = [...this.#was.keys()]
       .filter((id) => !this.#now.has(id))
-      .flatMap((id) => withoutSchedule(this.#camp, id));
+      .flatMap((id) => withoutSchedule(id));
     return [...kept, ...gone];
   }
 }

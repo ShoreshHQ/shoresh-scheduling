@@ -225,6 +225,22 @@ function putBackWho(
   undone.restored += 1;
 }
 
+/** The ids in a field: one link, a list of them, or a linked choice's time blocks by day. */
+const idsAt = (value: unknown): unknown[] =>
+  Array.isArray(value)
+    ? value.map((one: unknown) =>
+        typeof one === "object" && one !== null && "timeBlock" in one
+          ? one.timeBlock
+          : one
+      )
+    : [value];
+const hasMore = (now: unknown, wrote: unknown): boolean => {
+  const [has, had] = [now, wrote].map((list) =>
+    ((list ?? []) as unknown[]).map((one) => JSON.stringify(one))
+  );
+  return has?.some((one) => had?.includes(one) !== true) === true;
+};
+
 /** Takes away what the import made, each kind before what it is in; what stays keeps what it needs. */
 class TakingAway {
   readonly #draft: Draft;
@@ -280,12 +296,17 @@ class TakingAway {
       if (row === undefined) {
         return [];
       }
-      if (!holds(row, wrote)) {
+      const { inside = [] } = kindOf(term).undo;
+      const values = Object.entries(wrote).filter(
+        ([field]) => !inside.includes(field)
+      );
+      if (!holds(row, Object.fromEntries(values))) {
         this.#keep(row);
         this.#undone.keptEdited.push(nameOf(this.#draft, term, row));
         return [];
       }
-      if (this.#isHeld(term, id)) {
+      const isMore = inside.some((list) => hasMore(row[list], wrote[list]));
+      if (isMore || this.#isHeld(term, id)) {
         this.#keep(row);
         this.#undone.keptInUse.push(nameOf(this.#draft, term, row));
         return [];
@@ -302,7 +323,9 @@ class TakingAway {
       (kindOf(term).undo.keptBy ?? []).some(([by, field]) =>
         this.#draft
           .rows(by)
-          .some((row) => row[field] === id && !this.#its.has(row.id))
+          .some(
+            (row) => idsAt(row[field]).includes(id) && !this.#its.has(row.id)
+          )
       )
     );
   }
@@ -442,7 +465,7 @@ export async function undoImport(
           putBackOut(draft, one, undone);
         });
         takeOutVersions(versions, done.versions, undone);
-        const used = usedBy([...built, ...versions.all()], draft);
+        const used = usedBy(camp, built, versions.all(), draft);
         if (isCopied(camp, season)) {
           used.add(season);
         }

@@ -19,7 +19,6 @@ import {
 } from "./app-doors.ts";
 import { FIELDS } from "../app/door/learned-guesses.ts";
 import { generated } from "./engine.ts";
-import { startedFrom } from "../app/door/since.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
@@ -960,7 +959,7 @@ describe("what an import guessed", () => {
   it("is the fields the core says can be guessed", async () => {
     const asked = async (kind: string, field: string): Promise<boolean> => {
       const reply = JSON.parse(
-        await camp.askCore(
+        await camp.askCoreRaw(
           JSON.stringify({
             call: "guessOf",
             question: `guessed|s|${kind}|p|n|${field}|r1`,
@@ -1437,11 +1436,10 @@ describe("a failed setup save", () => {
     const [week] = setup.weeks;
     assert.ok(program && week);
     const opened = await hereIn(camp).opened(program.id, week.id);
-    const id = `generated-${program.id}-${week.id}`;
-    const saved = await camp.records.save(
-      { ...generated(opened, 1), season: setup.season.id },
-      [await startedFrom(camp, id, week.id)]
-    );
+    const saved = await camp.records.save({
+      ...generated(opened, 1),
+      season: setup.season.id
+    });
     assert.ok("answer" in saved);
     assert.equal((await guessesOf()).length, 1);
     assert.deepEqual(await events(), []);

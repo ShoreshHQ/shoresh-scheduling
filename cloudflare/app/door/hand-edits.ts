@@ -1,4 +1,229 @@
-/** Cells changed by hand, locked, added and taken out. */
+/**
+ * Cells changed by hand, locked and unlocked; and an activity added from a cell, or taken off again.
+ * What a change makes of a week is the camp's own shared rule (screens/records/edited.ts), and what is
+ * locked stays by the core's one lock gate. Here: what a screen sends, and what it is told.
+ */
+import { sayDay } from "../../../screens/setup/day-words.ts";
+import { savedByHand, setupNameIn } from "../../../screens/records/edited.ts";
+import type { Failure } from "../../../screens/records/failure.ts";
+import { namedApart } from "../../../screens/week/names.ts";
+import { addActivity, removeAdded, type Added } from "./added-activities.ts";
+import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
+import { draftToEdit, keptSchedules, type Draft } from "./drafts.ts";
+import {
+  CHANGED_SINCE,
+  refusalFromServer,
+  refuseTheRest,
+  thrown,
+  UNREADABLE,
+  type FromServer
+} from "./errors.ts";
+import type { Here, Row, Week } from "./here.ts";
+import { openSchedule } from "./open-schedule.ts";
+import { seenBy } from "./restore.ts";
+import { editOf, runsSent } from "./runs-sent.ts";
+import { scheduleRowOf } from "./version-rows.ts";
+import { inSentence } from "./words.ts";
 
-export const handEdits = (): Family => ({ answers: {} });
+const LOCKS = new Map<unknown, boolean>([
+  ["Lock", true],
+  ["Unlock", false]
+]);
+
+/** "Bunk 1 (Juniors) · Monday · Period 2 is locked." (LockedCellWords) */
+async function lockedWords(
+  { setup }: Here,
+  week: Week,
+  at: Readonly<Record<string, string | undefined>>
+): Promise<string> {
+  const day = namedApart(week).schedule.days.find(
+    ({ date }) => date === at["day"]
+  );
+  const group = day?.groups.find(({ id }) => id === at["group"])?.name ?? "";
+  const block =
+    day?.blocks.find(({ id }) => id === at["timeBlock"])?.name ?? "";
+  return `${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block} is locked.`;
+}
+
+/** Why a change by hand wasn't made, as Apex says it. */
+async function refusal(
+  here: Here,
+  week: Week,
+  failure: Failure
+): Promise<FromServer> {
+  if (failure.kind !== "refused") {
+    return thrown(failure);
+  }
+  const { says, field = "" } = failure.problem;
+  if (says === "cellLocked") {
+    return refusalFromServer(await lockedWords(here, week, failure.problem));
+  }
+  if (says === "notSetUp") {
+    return refusalFromServer(
+      `That ${inSentence(week, "Activity")} was not found. It may have been deleted.`
+    );
+  }
+  if (field.endsWith(".date")) {
+    return refusalFromServer(
+      "That day is not in this schedule. Reload the page."
+    );
+  }
+  return refusalFromServer(
+    field.endsWith(".before[0]")
+      ? "That change would cut into the cell next to it. Reload the page and try again."
+      : UNREADABLE,
+    [says, field].join(" ")
+  );
+}
+
+/** What a hand edit did, as the week editor is told: the edits not made, by their place, and the week. */
+const answered = async (
+  here: Here,
+  scheduleId: string,
+  { isMade, revision }: { readonly isMade: boolean; readonly revision?: string }
+): Promise<Row> => ({
+  conflicts: isMade ? [] : [0],
+  schedule: await openSchedule(here, scheduleId),
+  revision: revision ?? null
+});
+
+const readRuns = (edits: unknown): Row[] => {
+  const runs = runsSent(edits);
+  if (runs === null) {
+    throw refusalFromServer(UNREADABLE);
+  }
+  return runs;
+};
+
+async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
+  refuseTheRest(sent, ["request"]);
+  const asked = (sent["request"] ?? {}) as Sent;
+  // The engine's notes: the records take out the reasons of the cells an edit changes themselves.
+  refuseTheRest(asked, ["scheduleId", "edits", "revision", "engineNotes"]);
+  const runs = readRuns(asked["edits"]);
+  const { id, week } = await draftToEdit(
+    here,
+    asked["scheduleId"],
+    "Generated"
+  );
+  const seen = seenBy(week, asked["revision"]);
+  const { days } = week.schedule;
+  const edit = editOf(runs, { ...week, seen }, { days, hasLocks: true });
+  const answer =
+    "failure" in edit ? edit : await here.camp.records.save(edit.answer);
+  if (!("failure" in answer)) {
+    return answered(here, id, { isMade: true, revision: answer.answer.seen });
+  }
+  const { failure } = answer;
+  if (failure.kind === "changedSince") {
+    return answered(here, id, { isMade: false, revision: seen });
+  }
+  throw await refusal(here, week, failure);
+}
+
+/** Manual Build's draft is a schedule kept here, with no locks to stand in the way (LOCK-4.8). */
+async function saveManual(here: Here, sent: Sent): Promise<Row> {
+  refuseTheRest(sent, ["scheduleId", "edits"]);
+  const runs = readRuns(sent["edits"]);
+  const { id, week } = await draftToEdit(here, sent["scheduleId"], "Manual");
+  // Read and kept with nothing waited for between them, so no other save comes in the middle.
+  const now = keptSchedules(here).find((one) => one.id === id);
+  if (now === undefined) {
+    throw refusalFromServer(CHANGED_SINCE);
+  }
+  const edit = editOf(runs, week, { days: now.days, hasLocks: false });
+  const made =
+    "failure" in edit
+      ? edit
+      : savedByHand(
+          {
+            days: now.days,
+            // Any but none: a manual week is there to change from its start.
+            option: 1,
+            notes: null,
+            setup: "",
+            revision: String(now.revision),
+            setupName: setupNameIn(week)
+          },
+          edit.answer
+        );
+  if ("failure" in made) {
+    if (made.failure.kind === "changedSince") {
+      return answered(here, id, { isMade: false });
+    }
+    throw await refusal(here, week, made.failure);
+  }
+  if (made.days !== now.days) {
+    here.camp.keep([
+      scheduleRowOf({
+        ...now,
+        days: made.days.map((day) => ({ ...day, locks: [] })),
+        revision: now.revision + 1
+      })
+    ]);
+  }
+  return answered(here, id, { isMade: true });
+}
+
+/** One Lock or Unlock, of a cell, a day, a group's week or a group's day: a screen sends one at a time. */
+async function setLocks(here: Here, sent: Sent): Promise<Row> {
+  refuseTheRest(sent, ["scheduleId", "changes", "revision"]);
+  const [change, ...more] = (sent["changes"] ?? []) as Sent[];
+  const lock = LOCKS.get(change?.["action"]);
+  if (change === undefined || lock === undefined || more.length > 0) {
+    throw refusalFromServer(UNREADABLE);
+  }
+  refuseTheRest(change, ["action", "dateValue", "groupId", "blockId"]);
+  const { id, week }: Draft = await draftToEdit(
+    here,
+    sent["scheduleId"],
+    "Generated"
+  );
+  const named = (field: string): string | null => {
+    const value = change[field];
+    return typeof value === "string" && value !== "" ? value : null;
+  };
+  const answer = await here.camp.records.save({
+    what: "locks",
+    season: week.season.id,
+    program: week.program.id,
+    week: week.week.id,
+    seen: seenBy(week, sent["revision"]),
+    lock,
+    date: named("dateValue"),
+    group: named("groupId"),
+    timeBlock: named("blockId")
+  });
+  if ("failure" in answer) {
+    if (answer.failure.kind === "changedSince") {
+      return { conflict: true, message: CHANGED_SINCE };
+    }
+    throw await refusal(here, week, answer.failure);
+  }
+  return {
+    conflict: false,
+    schedule: await openSchedule(here, id),
+    revision: answer.answer.seen
+  };
+}
+
+export const handEdits = (here: Here): Family => {
+  const added: Added = new Map();
+  return {
+    answers: {
+      "GeneratedScheduleController.saveSlots": (sent) =>
+        saveGenerated(here, sent),
+      "ManualBuildController.saveSlots": (sent) => saveManual(here, sent),
+      "GeneratedScheduleController.setLocks": (sent) => setLocks(here, sent),
+      "GeneratedScheduleController.addActivity": (sent) =>
+        addActivity(here, "Generated", sent, added),
+      "ManualBuildController.addActivity": (sent) =>
+        addActivity(here, "Manual", sent, added),
+      "AddedActivityController.removeFromGenerated": (sent) =>
+        removeAdded(here, "Generated", sent, added),
+      "AddedActivityController.removeFromManualBuild": (sent) =>
+        removeAdded(here, "Manual", sent, added)
+    }
+  };
+};

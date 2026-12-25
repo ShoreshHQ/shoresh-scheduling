@@ -1,0 +1,231 @@
+/** Elective seats as their screen reads them: the season's runs, and one run whole (Apex ElectiveSeats, ElectiveRunState). */
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { CampInTab } from "./camp.ts";
+import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
+import type {
+  CamperChoices,
+  ElectiveRun,
+  LinkedChoice,
+  Seat
+} from "./elective-rows.ts";
+import { refusalFromServer } from "./errors.ts";
+import type { Here, Row, Week } from "./here.ts";
+import { linkedChoicesOf } from "./setup-rows.ts";
+
+export const FINAL = "Final";
+
+/** Rows in the order Salesforce gives them, by the text `said` makes of each. */
+export const byText = <T>(rows: readonly T[], said: (row: T) => string): T[] =>
+  rows
+    .map((row) => ({ row, at: said(row) }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({ row }) => row);
+
+/** Every run on one of these schedules, the first made first. A made-up camp's waits for its week to be built. */
+export const runsOn = (
+  camp: Pick<CampInTab, "kept">,
+  schedules: readonly { readonly id: string }[]
+): ElectiveRun[] =>
+  byText(
+    camp
+      .kept("electiveRuns")
+      .filter(({ schedule }) => schedules.some(({ id }) => id === schedule)),
+    ({ createdAt, id }) => `${createdAt} ${id}`
+  );
+
+const runInfo = (run: ElectiveRun): Row => ({
+  id: run.id,
+  name: run.name,
+  setId: run.electiveSet,
+  weekId: run.week,
+  scheduleId: run.schedule,
+  status: run.status,
+  createdAt: run.createdAt,
+  finalizedAt: run.finalizedAt,
+  // Nobody signs in here.
+  finalizedBy: null,
+  newVersionOf: run.newVersionOf
+});
+
+export async function situation(here: Here, seasonId: unknown): Promise<Row> {
+  const { season } = await here.setup(seasonId);
+  const runs = runsOn(here.camp, await here.schedules());
+  return {
+    runs: runs.filter((run) => run.season === season.id).map(runInfo)
+  };
+}
+
+type Offering = SeasonSetup["offerings"][number];
+type Group = SeasonSetup["groups"][number];
+/** One run as it is now. */
+export interface RunNow {
+  readonly run: ElectiveRun;
+  readonly setup: SeasonSetup;
+  /** The program's groups, in setup's order. */
+  readonly groups: readonly Group[];
+  /** The set's, by their activity's name. */
+  readonly offerings: readonly Offering[];
+  readonly linkedChoices: readonly LinkedChoice[];
+  /** Where the set sits on the run's schedule now, and as the run shows it: a final one, as it was finalized. */
+  readonly live: ElectiveTimes;
+  readonly shown: ElectiveTimes;
+  /** The campers' choices, by camper; none of one withdrawn. */
+  readonly choices: readonly CamperChoices[];
+  readonly seats: readonly Seat[];
+}
+
+export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
+  const { camp } = here;
+  // The camp first: its file brings the rows it starts with.
+  const schedules = await here.schedules();
+  const run = runsOn(camp, schedules).find(({ id }) => id === runId);
+  if (run === undefined) {
+    throw refusalFromServer(
+      "These seats are no longer there. Reload the page."
+    );
+  }
+  const setup = await here.setup(run.season);
+  const week = await here.ofSchedule(run.schedule);
+  const divisions = setup.divisions.filter(
+    ({ program }) => program === week.program.id
+  );
+  const groups = setup.groups.filter(({ division }) =>
+    divisions.some(({ id }) => id === division)
+  );
+  const offerings = setup.offerings.filter(
+    ({ electiveSet }) => electiveSet === run.electiveSet
+  );
+  const timesOf = ({ schedule }: Week): Promise<ElectiveTimes> =>
+    electiveTimes(camp, setup, {
+      electiveSet: run.electiveSet,
+      days: schedule.days,
+      groups,
+      offerings
+    });
+  const live = await timesOf(week);
+  const shown =
+    run.status === FINAL && run.finalSchedule !== null
+      ? await timesOf(await here.ofSchedule(run.finalSchedule))
+      : live;
+  const away = new Set(
+    camp
+      .kept("campers")
+      .filter(({ withdrawn }) => withdrawn)
+      .map(({ id }) => id)
+  );
+  return {
+    run,
+    setup,
+    groups,
+    offerings,
+    linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
+    live,
+    shown,
+    choices: byText(
+      camp
+        .kept("camperChoices")
+        .filter((one) => one.run === run.id && !away.has(one.camper)),
+      ({ camper }) => camper
+    ),
+    seats: byText(
+      camp.kept("seats").filter((one) => one.run === run.id),
+      ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
+    )
+  };
+}
+
+/** The same cells give the same text (ElectiveTimes.fingerprint). */
+export async function fingerprint({ cells }: ElectiveTimes): Promise<string> {
+  const bytes = new TextEncoder().encode(cells.join("\n"));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Choices as the screen reads them: text, blank keys left out (CamperChoices.write). */
+const written = (choices: CamperChoices["choices"]): string =>
+  JSON.stringify(choices, (_key, value: unknown) => value ?? undefined);
+
+/** One run as the seats screen shows it (ElectiveSeats.RunView). */
+export async function runView(here: Here, runId: unknown): Promise<Row> {
+  const now = await runNow(here, runId);
+  const { run, setup } = now;
+  const isAssigned = run.timesFingerprint !== null;
+  const nameOf = new Map(
+    [...setup.activities, ...setup.divisions, ...setup.electiveSets].map(
+      ({ id, name }) => [id, name]
+    )
+  );
+  const camperOf = new Map(
+    here.camp.kept("campers").map((one) => [one.id, one])
+  );
+  return {
+    run: runInfo(run),
+    revision: run.revision,
+    setName: nameOf.get(run.electiveSet),
+    sourceFile: run.sourceFile,
+    assigned: isAssigned,
+    scheduleChanged:
+      isAssigned && (await fingerprint(now.live)) !== run.timesFingerprint,
+    times: now.shown.times,
+    offerings: now.offerings.map((one) => ({
+      id: one.id,
+      activityId: one.activity,
+      name: nameOf.get(one.activity),
+      seats: one.seats,
+      noLimit: one.noSeatLimit,
+      minimum: one.minimumToRun,
+      proposed: one.proposed
+    })),
+    linkedChoices: now.linkedChoices.map((one) => ({
+      id: one.id,
+      name: one.name,
+      offeringId: one.offering,
+      appliesTo: one.appliesTo,
+      divisionIds: one.divisions,
+      periods: one.periods.map(({ weekday, timeBlock }) => ({
+        weekday,
+        blockId: timeBlock
+      }))
+    })),
+    groups: now.groups.map(({ id, name, division }) => ({
+      id,
+      name,
+      divisionId: division,
+      divisionName: setup.divisions.some(
+        (one) => one.id === division && one.noDivision
+      )
+        ? null
+        : nameOf.get(division)
+    })),
+    campers: now.choices.map(({ camper, group, choices }) => {
+      const one = camperOf.get(camper);
+      return {
+        id: camper,
+        name: one?.name,
+        camperNumber: one?.camperNumber,
+        comment: one?.comment,
+        groupId: group,
+        choices: written(choices)
+      };
+    }),
+    seats: now.seats.map((one) => ({
+      id: one.id,
+      camperId: one.camper,
+      day: one.date,
+      blockId: one.timeBlock,
+      offeringId: one.offering,
+      linkedChoiceId: one.linkedChoice,
+      locked: one.locked,
+      byHand: one.byHand,
+      activityName: one.activityName,
+      locationName: one.locationName,
+      groupName: one.groupName
+    })),
+    dropped: run.dropped.length === 0 ? null : JSON.stringify(run.dropped),
+    unreadable: [],
+    // Every save here is whole at once.
+    save: null
+  };
+}

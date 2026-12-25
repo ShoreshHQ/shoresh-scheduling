@@ -17,6 +17,8 @@ interface Undone {
   readonly as?: "item" | "withItem" | "withParent";
   /** For `withItem`: the fields that name its item. */
   readonly items?: readonly string[];
+  /** Lists of what is inside it: something added to one since keeps it, and a list is no edit. */
+  readonly inside?: readonly string[];
   /** A row of these kinds, by this field, keeps it, unless the import made that row too. */
   readonly keptBy?: readonly (readonly [Term, string])[];
   /** Not counted, neither as it is added nor as it goes: it belongs to something that is. */
@@ -98,6 +100,12 @@ export const IMPORT_KINDS = {
       isUncounted: true
     }
   },
+  /** Its divisions and time blocks are in it; one of those added by hand keeps it. */
+  LinkedChoice: {
+    plain: {},
+    links: {},
+    undo: { as: "item", inside: ["divisions", "periods"] }
+  },
   Offering: {
     plain: {
       Seats: "number",
@@ -108,7 +116,7 @@ export const IMPORT_KINDS = {
     links: { ElectiveSet: "ElectiveSet", Activity: "Activity" },
     isChanged: true,
     fixedLinks: ["ElectiveSet", "Activity"],
-    undo: { as: "item" }
+    undo: { as: "item", keptBy: [["LinkedChoice", "offering"]] }
   },
   ElectiveSet: {
     plain: { Name: "text" },
@@ -221,7 +229,12 @@ export const IMPORT_KINDS = {
     plain: { Name: "text", NoDivision: "yes" },
     links: { Program: "Program" },
     fixedLinks: ["Program"],
-    undo: { keptBy: [["Group", "division"]] }
+    undo: {
+      keptBy: [
+        ["Group", "division"],
+        ["LinkedChoice", "divisions"]
+      ]
+    }
   },
   TimeBlock: {
     plain: {
@@ -238,7 +251,8 @@ export const IMPORT_KINDS = {
         ["FixedActivity", "lastTimeBlock"],
         ["RecurringActivity", "lastTimeBlock"],
         ["ElectiveSet", "timeBlock"],
-        ["ElectiveSet", "lastTimeBlock"]
+        ["ElectiveSet", "lastTimeBlock"],
+        ["LinkedChoice", "periods"]
       ]
     }
   },
@@ -262,7 +276,12 @@ export const IMPORT_KINDS = {
     isChanged: true,
     // It is found by the day it starts.
     fixedPlain: ["StartDate"],
-    undo: { keptBy: [["WeekException", "week"]] }
+    undo: {
+      keptBy: [
+        ["WeekException", "week"],
+        ["SpecialDate", "week"]
+      ]
+    }
   },
   /**
    * Made only by a copy of another; an import changes how it says its days (WEEK-2.6). Last, as it goes

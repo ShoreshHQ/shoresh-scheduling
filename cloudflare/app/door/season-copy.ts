@@ -5,9 +5,11 @@
 import { LINKS } from "../../../screens/records/setup-links.ts";
 import {
   LIST_KINDS,
+  type ListKind,
   type RowChange,
   type SeasonSetup
 } from "../../../screens/records/setup.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { nameTaken, seasonNameTaken } from "../../../screens/setup/season.ts";
 import { addDays } from "../../../screens/setup/weekdays.ts";
 import type { Sent } from "./calls.ts";
@@ -18,7 +20,7 @@ import { UNDO_ORDER } from "./import-kinds.ts";
 import { keptImport, recordOf } from "./import-log.ts";
 import { leftBy } from "./import-standing.ts";
 import { Draft } from "./setup-draft.ts";
-import { newId, notFound } from "./setup-edit.ts";
+import { newId, notFound, type Whole } from "./setup-edit.ts";
 import {
   copiedFromRow,
   fullSetup,
@@ -28,7 +30,6 @@ import {
   typeRow,
   type FullSetup
 } from "./setup-rows.ts";
-import { dayWords } from "./start-week.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 const DAY = 86_400_000;
@@ -62,8 +63,8 @@ export async function previewCopy(camp: CampInTab, sent: Sent): Promise<Row> {
   return {
     startDate: newStart,
     endDate: addDays(endDate, days),
-    oldWeekday: dayWords(setup, startDate),
-    newWeekday: dayWords(setup, newStart),
+    oldWeekday: sayDay(setup, startDate),
+    newWeekday: sayDay(setup, newStart),
     weekdaysChange: days % 7 !== 0,
     weeks: setup.weeks.map((week) => ({
       name: week.name,
@@ -75,7 +76,15 @@ export async function previewCopy(camp: CampInTab, sent: Sent): Promise<Row> {
   };
 }
 
-/** Every row of the season again, each with an id of its own and pointing at the copies. */
+/** Items stay in their season, with their schedules and their days (ADR 0014 choice 2). */
+const STAYS = new Set<ListKind>([
+  "campWords",
+  "specialDays",
+  "specialEvents",
+  "specialDates"
+]);
+
+/** Every row of the season that is copied again, each with an id of its own and pointing at the copies. */
 function copyOf(
   source: SeasonSetup,
   camp: CampInTab,
@@ -103,11 +112,11 @@ function copyOf(
       row: { ...moved(source.season), id: season, name }
     }
   ];
-  for (const kind of LIST_KINDS.filter((one) => one !== "campWords")) {
+  for (const kind of LIST_KINDS.filter((one) => !STAYS.has(one))) {
     const links = LINKS.filter(({ from }) => from === kind);
     for (const row of kind === "weeks"
       ? source.weeks.map(moved)
-      : source[kind]) {
+      : (source[kind] as readonly Whole[])) {
       const copy: Record<string, unknown> = { ...row, id: copied(row.id) };
       for (const { field } of links) {
         const to = copy[field];
@@ -123,6 +132,21 @@ function copyOf(
     ...full.locationTypes.map((one) => {
       const id = copied(one.id);
       return typeRow(id, { ...one, id, season });
+    }),
+    ...full.linkedChoices.map((one) => {
+      const id = copied(one.id);
+      const row = {
+        ...one,
+        id,
+        electiveSet: copied(one.electiveSet),
+        offering: copied(one.offering),
+        divisions: one.divisions.map(copied),
+        periods: one.periods.map(({ weekday, timeBlock }) => ({
+          weekday,
+          timeBlock: copied(timeBlock)
+        }))
+      };
+      return { kind: "linkedChoices" as const, id, row };
     }),
     ...[...full.locations, ...full.activities, ...full.staffMembers].map(
       ({ id: was, locationType, notes }) => {
@@ -160,6 +184,9 @@ function asSetup(
     campWords: source.campWords,
     locationTypes: beside.flatMap(({ kind, row }) =>
       kind === LOCATION_TYPES && row !== null ? [row] : []
+    ),
+    linkedChoices: beside.flatMap(({ kind, row }) =>
+      kind === "linkedChoices" && row !== null ? [row] : []
     ),
     goneHolders: new Set()
   } as unknown as FullSetup;

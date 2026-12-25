@@ -24,10 +24,10 @@ export type Ask = (call: string, fields: object) => Promise<Reply>;
 
 /** One request to the core, and its reply read. A reply that isn't one stops the call. */
 export const askerOf =
-  ({ askCore }: Pick<CampInTab, "askCore">): Ask =>
+  ({ askCoreRaw }: Pick<CampInTab, "askCoreRaw">): Ask =>
   async (call, fields) => {
     const reply: unknown = JSON.parse(
-      await askCore(JSON.stringify({ call, ...fields }))
+      await askCoreRaw(JSON.stringify({ call, ...fields }))
     );
     if (typeof reply !== "object" || reply === null) {
       throw new Error(`the core's reply to ${call} isn't one`);

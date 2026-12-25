@@ -7,6 +7,15 @@ import type { Shape } from "../../../screens/records/shape.ts";
 import { importFiles } from "./import-files.ts";
 import { imported } from "./import-log.ts";
 import { answer, event } from "./learned-book.ts";
+import { accepted } from "./accepted-lines.ts";
+import {
+  camper,
+  camperChoices,
+  electiveRun,
+  linkedChoice,
+  seat
+} from "./elective-rows.ts";
+import type { KeptRow } from "./kept.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
 import {
@@ -17,15 +26,17 @@ import {
   locationType,
   more
 } from "./setup-rows.ts";
-import { started } from "./since.ts";
+import { carriedSpecials } from "./week-specials.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
   schedules: schedule,
   /** When and why one was saved, and when it was published. */
   scheduleFacts: facts,
-  /** Setup as it was when a schedule was started or built. */
-  startedFrom: started,
+  /** What a person said is fine in a schedule, under its id. */
+  acceptedLines: accepted,
+  /** The special days and events one was published with. */
+  publishedSpecials: carriedSpecials,
   campNamed,
   archivedSeasons: archivedSeason,
   copiedFrom,
@@ -36,6 +47,13 @@ export const KINDS = {
   /** What the camp remembers, and what happened to it. */
   learned: answer,
   learnedEvents: event,
+  /** The season's campers, and what each chose in one set's week (a run). */
+  campers: camper,
+  electiveRuns: electiveRun,
+  camperChoices,
+  /** Who sits where in a run. */
+  seats: seat,
+  linkedChoices: linkedChoice,
   /** Each import, with what it made and changed. */
   imports: imported,
   /** The files of the last import, while it has questions open. */
@@ -49,3 +67,42 @@ export const shapeOf = (
   kind: string
 ): Shape<{ readonly id: string }> | undefined =>
   Object.hasOwn(KINDS, kind) ? KINDS[kind as KeptKind] : undefined;
+
+/**
+ * What a row is nothing without: it goes when any row it names here does. Why one that is still used
+ * can't be deleted yet is asked before (setup-deletes.ts).
+ */
+const GOES_WITH: Readonly<Partial<Record<KeptKind, readonly string[]>>> = {
+  campers: ["season"],
+  electiveRuns: ["season", "week", "electiveSet"],
+  camperChoices: ["run", "camper", "group"],
+  seats: ["run", "camper"],
+  linkedChoices: ["electiveSet", "offering"]
+};
+
+/** The rows that go with these ids, and those that go with them in turn, each deleted. */
+export function goingWith(
+  ids: readonly string[],
+  rows: readonly KeptRow[]
+): KeptRow[] {
+  const gone = new Set(ids);
+  if (gone.size === 0) {
+    return [];
+  }
+  const going = new Set<KeptRow>();
+  let before: number;
+  do {
+    before = going.size;
+    for (const one of rows) {
+      const row = one.row as Readonly<Record<string, unknown>> | null;
+      if (
+        row !== null &&
+        GOES_WITH[one.kind]?.some((field) => gone.has(row[field] as string))
+      ) {
+        going.add(one);
+        gone.add(one.id);
+      }
+    }
+  } while (going.size > before);
+  return [...going].map((one) => ({ ...one, row: null }));
+}

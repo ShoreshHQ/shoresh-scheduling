@@ -91,12 +91,33 @@ describe("the app's weeks, built by the Rust core", () => {
     }
   }
 
+  it("leave a day a special day replaces as it is, and build the rest", async () => {
+    const camp = numbered(
+      withSalesforceIds(campWithTimes("medium")) as Camp,
+      false
+    );
+    const replaced = "2026-07-07";
+    const input = await app.inputOf({ ...camp, replacedDates: [replaced] }, 1);
+    assert.deepEqual(input["replacedDates"], [replaced]);
+    const ours = (await asked(input)) as { days: { dateValue: string }[] };
+    assert.equal(
+      js.canonical(ours),
+      js.canonical(
+        js.inSeason({ dayNaming: null }, () => js.generateWeek(input))
+      )
+    );
+    const { days } = input as unknown as { days: { dateValue: string }[] };
+    const on = (all: { dateValue: string }[], date: string): string =>
+      js.canonical(all.find(({ dateValue }) => dateValue === date) as object);
+    assert.equal(on(ours.days, replaced), on(days, replaced));
+    assert.notEqual(on(ours.days, "2026-07-08"), on(days, "2026-07-08"));
+  });
+
   it("stops at what changes a week and isn't sent to the core yet", async () => {
     const input = await app.inputOf(campWithTimes("medium"), 1);
     for (const more of [
       { imported: [{ dateValue: "2026-07-06" }] },
-      { replacedDates: ["2026-07-06"] },
-      { specials: { days: [{ dateValue: "2026-07-06" }] } }
+      { otherPrograms: [{ dateValue: "2026-07-06" }] }
     ]) {
       await assert.rejects(
         app.requestFor({ ...input, ...more }),

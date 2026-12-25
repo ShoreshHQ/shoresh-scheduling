@@ -385,6 +385,11 @@ export const cases: Readonly<
     const { seen, schedule } = await open(camp);
     const [day] = schedule.days;
     const restored = { ...unlocked, what: "restoredWeek", seen } as const;
+    const spoiled = (spoil: Parameters<typeof firstDay>[1]) => ({
+      ...restored,
+      days: firstDay(unlocked, spoil).days
+    });
+    const items = unlocked.days[0]?.items.length ?? 0;
     await unchanged(camp, async () => {
       for (const [change, problem] of [
         [
@@ -399,6 +404,23 @@ export const cases: Readonly<
         [
           { ...restored, days: restored.days.slice(1) },
           { says: "notThisWeek", field: "days" }
+        ],
+        [
+          spoiled(({ rows }) => ({ rows: rows.slice(1) })),
+          { says: "notThisWeek", field: "days[0].rows" }
+        ],
+        [
+          spoiled(({ rows: [first, ...rows] }) => ({
+            rows: [`${first ?? ""},`, ...rows]
+          })),
+          { says: "notThisWeek", field: "days[0].rows[0]" }
+        ],
+        // A set time it lists must be in some cell.
+        [
+          spoiled((day) => ({
+            items: [...day.items, { kind: "F", id: "lunch", name: "Lunch" }]
+          })),
+          { says: "notThisWeek", field: `days[0].items[${String(items)}]` }
         ]
       ] as const) {
         assert.deepEqual(await camp.records.save(change), {
@@ -642,16 +664,23 @@ export const cases: Readonly<
     await camp.changeSetup();
     await unchanged(camp, async (now) => {
       assert.notEqual(now.seen, old.seen);
-      assert.deepEqual(await camp.records.save(camp.built(old, 1)), {
-        failure: {
-          kind: "changedSince",
-          problem: {
-            says: "setupChangedSince",
-            program: camp.week.program,
-            week: camp.week.week
-          }
-        }
-      });
+      // One brought back is held to it as one built is.
+      for (const what of ["builtWeek", "restoredWeek"] as const) {
+        assert.deepEqual(
+          await camp.records.save({ ...camp.built(old, 1), what }),
+          {
+            failure: {
+              kind: "changedSince",
+              problem: {
+                says: "setupChangedSince",
+                program: camp.week.program,
+                week: camp.week.week
+              }
+            }
+          },
+          what
+        );
+      }
     });
   },
 

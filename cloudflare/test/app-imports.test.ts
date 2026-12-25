@@ -168,11 +168,11 @@ interface SetupInFile {
 const openedWith = (change: (setup: SetupInFile) => void): void => {
   const file = JSON.parse(
     decodeURIComponent(MEDIUM.slice(MEDIUM.indexOf(",") + 1))
-  ) as { seasons: { setup: SetupInFile }[]; schedules: object[] };
-  const [season] = file.seasons;
+  ) as { camp: { seasons: { setup: SetupInFile }[]; schedules: object[] } };
+  const [season] = file.camp.seasons;
   assert.ok(season);
   change(season.setup);
-  file.schedules = [];
+  file.camp.schedules = [];
   camp = campInThisTab(
     `data:application/json,${encodeURIComponent(JSON.stringify(file))}`,
     storage

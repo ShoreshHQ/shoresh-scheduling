@@ -7,7 +7,6 @@ import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { startedFrom } from "../app/door/since.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   answerWith,
@@ -17,7 +16,8 @@ import {
   fileOf,
   hereIn,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 
@@ -101,10 +101,10 @@ const says = (sentence: string) => (error: unknown) => {
 const build = async (): Promise<string> => {
   const week = await hereIn(camp).opened(CAMP.program.id, CAMP.week.id);
   const id = `generated-${week.program.id}-${week.week.id}`;
-  const saved = await camp.records.save(
-    { ...generated(week, 1), season: SEASON.id },
-    [await startedFrom(camp, id, week.week.id)]
-  );
+  const saved = await camp.records.save({
+    ...generated(week, 1),
+    season: SEASON.id
+  });
   assert.ok("answer" in saved);
   return id;
 };
@@ -128,7 +128,9 @@ beforeEach(() => {
 
 describe("a camp begun from blank", () => {
   beforeEach(() => {
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
   });
 
   it("has no camp until one is named, then no season until one is made", async () => {
@@ -182,7 +184,9 @@ describe("a camp begun from blank", () => {
     await ask("SeasonSetupController.addWeeksFromSeasonDates", {
       seasonId: season
     });
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
     const week = await hereIn(camp).opened();
     assert.equal(week.season.id, season);
     const built = await camp.records.save(generated(week, 1));
@@ -323,12 +327,20 @@ describe("with a newer season beside it, which the screens open on, a season", (
       }
     })) as Row;
   };
-  const setupChanges = async (scheduleId: string): Promise<unknown> =>
-    (
-      (await ask("SetupMatchController.getSetupChanges", {
-        scheduleId
-      })) as Row
-    )["problem"];
+  /** Each difference as the preview says it. */
+  const setupChanges = async (scheduleId: string): Promise<string[]> => {
+    const { problem, changes } = (await ask(
+      "SetupMatchController.getSetupChanges",
+      { scheduleId }
+    )) as {
+      problem: string | null;
+      changes: { lines: { before: string; reason: string | null }[] }[];
+    };
+    assert.equal(problem, null);
+    return changes.flatMap(({ lines }) =>
+      lines.map(({ before, reason }) => `${before}: ${reason ?? ""}`)
+    );
+  };
   const sources = async (call: string, weekId: string): Promise<unknown> =>
     (
       (await ask(`${call}.getWeekSources`, {
@@ -359,18 +371,17 @@ describe("with a newer season beside it, which the screens open on, a season", (
         await outOfRain();
         const id = await build();
         const none = await setupChanges(id);
-        // It has no name of its own, so it is said by its activity's.
-        const { offTimes } = await camp.setup(SEASON.id);
-        await ask("ActivitiesController.saveWhenItRuns", {
-          activityId: "a2",
-          offTimes: ["b0|Monday"],
-          seen: offTimes
-            .filter(({ activity }) => activity === "a2")
-            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
-        });
+        await camp.changeSetup(
+          () => ({
+            rows: [{ do: "delete", kind: "recurringActivities", id: "rec1" }]
+          }),
+          { of: SEASON.id }
+        );
         return [none, await setupChanges(id)];
       },
-      (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
+      (said) =>
+        said.startsWith("[[],[") &&
+        said.includes("Cabin Clean-Up is no longer set up here")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
@@ -939,6 +950,43 @@ describe("an archived season", () => {
     assert.equal((await seasons())[0]?.["Archived__c"], false);
   });
 
+  it("takes no change by hand, no week put in place of another, and none started", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    const about = { programId: CAMP.program.id, weekId: CAMP.week.id };
+    const built = await build();
+    await ask("ManualBuildController.startBlankWeek", about);
+    const which = {
+      season: SEASON.id,
+      program: CAMP.program.id,
+      week: CAMP.week.id
+    };
+    const manual = `manual-${CAMP.program.id}-${CAMP.week.id}`;
+    const now = await camp.weeks();
+    await ask("SeasonArchive.archive", { seasonId: SEASON.id });
+    await assert.rejects(
+      camp.records.replace(which, (week) => ({ week })),
+      says(ARCHIVED)
+    );
+    for (const [screen, scheduleId] of [
+      ["GeneratedScheduleController", built],
+      ["ManualBuildController", manual]
+    ] as const) {
+      await assert.rejects(
+        ask(`${screen}.addActivity`, { scheduleId, name: "Kites" }),
+        says(ARCHIVED)
+      );
+    }
+    await assert.rejects(
+      ask("GeneratedScheduleController.setLocks", {
+        scheduleId: built,
+        changes: [{ action: "Lock", dateValue: CAMP.week.startDate }],
+        revision: (await hereIn(camp).ofSchedule(built)).seen
+      }),
+      says(ARCHIVED)
+    );
+    assert.deepEqual(await camp.weeks(), now);
+  });
+
   it("keeps its versions and what is published as they are", async () => {
     await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
     const draft = await build();
@@ -1140,6 +1188,14 @@ describe("a season deleted", () => {
     const asked = await question(SEASON.id);
     assert.deepEqual([asked["refusal"], asked["archivable"]], [why, true]);
     await assert.rejects(remove(SEASON.id), says(why));
+    // What uses the week is said before its history.
+    await assert.rejects(
+      remove(week.id),
+      says(
+        'This can\'t be deleted yet: it has seats in "Chugim · Week 1". First clear them, then delete it.'
+      )
+    );
+    await withoutSeats(camp);
     await assert.rejects(remove(week.id), says(kept(week.name, "Session")));
     assert.equal((await seasons()).length, 1);
     assert.ok((await hereIn(camp).schedules()).some((one) => one.id === id));
@@ -1147,6 +1203,7 @@ describe("a season deleted", () => {
 
   it("and a week deleted takes what was kept of its schedules", async () => {
     const id = await build();
+    await withoutSeats(camp);
     await remove(CAMP.week.id);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"

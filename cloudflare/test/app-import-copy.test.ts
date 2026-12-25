@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { startedFrom } from "../app/door/since.ts";
 import {
   answerWith,
   ask,
@@ -97,10 +96,7 @@ const buildWeekIn = async (season: string): Promise<void> => {
   const [program, week] = [programs[0]?.id ?? "", weeks[0]?.id ?? ""];
   const open = await hereIn(camp).opened(program, week);
   assert.ok(
-    "answer" in
-      (await camp.records.save({ ...generated(open, 1), season }, [
-        await startedFrom(camp, `generated-${program}-${week}`, week)
-      ]))
+    "answer" in (await camp.records.save({ ...generated(open, 1), season }))
   );
 };
 /** All the camp holds: each season's setup, its weeks, and what every family keeps. */

@@ -6,6 +6,7 @@
 import type { CampInTab, KeptWeek } from "./camp.ts";
 import type { Row } from "./fields.ts";
 import { importsOf, type Change, type Imported } from "./import-log.ts";
+import type { plansIn } from "./import-uses.ts";
 import { isImported } from "./import-versions.ts";
 import type { Schedule } from "./schedules.ts";
 import type { Draft } from "./setup-draft.ts";
@@ -130,12 +131,18 @@ const DRAFT = "Generated Schedule";
 const isOn = (day: Schedule["days"][number], id: string): boolean =>
   day.items.some((one) => one.id === id);
 
+/** Every schedule there is that may have a cell of an item. */
+export interface Uses {
+  readonly built: readonly KeptWeek[];
+  readonly schedules: readonly Schedule[];
+  readonly plans: ReturnType<typeof plansIn>;
+}
+
 /** The first reason a kind of use gives, of what still uses this item outside imports' own weeks. */
 function reasonFor(
   draft: Draft,
   { term, row }: { readonly term: ItemTerm; readonly row: Whole },
-  built: readonly KeptWeek[],
-  schedules: readonly Schedule[]
+  { built, schedules, plans }: Uses
 ): string | null {
   const name = String(row["name"]);
   const nameIn = (kind: "ElectiveSet" | "Week", id: unknown): string =>
@@ -162,26 +169,30 @@ function reasonFor(
     ...built.map(({ days }) => ({ name: DRAFT, days })),
     ...schedules.filter((one) => !isImported(one))
   ].find(({ days }) => days.some((day) => isOn(day, row.id)));
-  return on === undefined ? null : `${name} is on ${on.name ?? DRAFT}`;
+  if (on !== undefined) {
+    return `${name} is on ${on.name ?? DRAFT}`;
+  }
+  const planned = plans.find(({ plan }) =>
+    plan.items.some(({ id }) => id === row.id)
+  );
+  return planned === undefined ? null : `${name} ${planned.where}`;
 }
 
 /** Of these items, what uses each, with the cells in imports' own weeks apart (INGEST-5.8). */
 export function standingOf(
   draft: Draft,
   ids: ReadonlySet<string>,
-  built: readonly KeptWeek[],
-  schedules: readonly Schedule[]
+  uses: Uses
 ): Standing {
   const inUse: Record<string, string> = {};
   const versionUses: Record<string, VersionUse[]> = {};
   for (const id of ids) {
     const item = itemIn(draft, id);
-    const reason =
-      item === undefined ? null : reasonFor(draft, item, built, schedules);
+    const reason = item === undefined ? null : reasonFor(draft, item, uses);
     if (reason !== null) {
       inUse[id] = reason;
     }
-    const uses = schedules.filter(isImported).flatMap((one) =>
+    const inImports = uses.schedules.filter(isImported).flatMap((one) =>
       one.days
         .filter((day) => isOn(day, id))
         .map((day) => ({
@@ -192,8 +203,8 @@ export function standingOf(
           name: one.name ?? ""
         }))
     );
-    if (uses.length > 0) {
-      versionUses[id] = uses;
+    if (inImports.length > 0) {
+      versionUses[id] = inImports;
     }
   }
   return { untouched: [...ids], inUse, versionUses };

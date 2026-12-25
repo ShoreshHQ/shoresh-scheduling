@@ -32,6 +32,7 @@ import {
   type ListName,
   type SetupPlan
 } from "./import-setup-plan.ts";
+import { plansIn } from "./import-uses.ts";
 import { untouchedIn } from "./import-standing.ts";
 import { Versions } from "./import-versions.ts";
 import { fillWeeks, followDays } from "./import-weeks.ts";
@@ -314,7 +315,14 @@ export async function saveSetup(
   saveAll(saving, plan);
   const fresh = versions.bringIn(plan.lists.versions, saving.keys);
   writer.countVersions(fresh.length);
-  takeOutRemoved(plan, { writer, versions, fresh, untouched, built });
+  takeOutRemoved(plan, {
+    writer,
+    versions,
+    fresh,
+    untouched,
+    built,
+    plans: plansIn(camp, draft, versions.all())
+  });
   const guesses = await guessesOf(askerOf(camp), saving, plan.guessed);
   const weeksFollowed = followDays(
     writer,

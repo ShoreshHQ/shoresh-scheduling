@@ -10,6 +10,7 @@ import { saveList, stampLastYear, stampNow, weeksIn } from "./import-lists.ts";
 import { importsOf } from "./import-log.ts";
 import { saveSetup } from "./import-setup.ts";
 import { standingOf, untouchedIn } from "./import-standing.ts";
+import { plansIn } from "./import-uses.ts";
 import { undoImport } from "./import-undo.ts";
 import { schedulesIn } from "./import-versions.ts";
 import { Draft } from "./setup-draft.ts";
@@ -59,12 +60,12 @@ export const imports = (
         const now = await camp.setup(seasonId);
         const built = await weeksIn(camp, seasonId);
         const draft = new Draft(fullSetup(now, camp));
-        return standingOf(
-          draft,
-          untouchedIn(camp, draft),
+        const schedules = schedulesIn(camp, now);
+        return standingOf(draft, untouchedIn(camp, draft), {
           built,
-          schedulesIn(camp, now)
-        );
+          schedules,
+          plans: plansIn(camp, draft, schedules)
+        });
       },
       "ImportController.getOpenFiles": async ({ importId }) =>
         Promise.resolve(openFiles(camp, importId)),

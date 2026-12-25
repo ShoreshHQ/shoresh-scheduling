@@ -5,11 +5,10 @@
  * week in again.
  */
 import { LINKS } from "../../../screens/records/setup-links.ts";
-import type { KeptWeek } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
 import { listOf, TERMS } from "./fields.ts";
 import type { SetupPlan } from "./import-setup-plan.ts";
-import { itemIn, standingOf } from "./import-standing.ts";
+import { itemIn, standingOf, type Uses } from "./import-standing.ts";
 import { isImported, withoutItems, type Versions } from "./import-versions.ts";
 import type { Writer } from "./import-writer.ts";
 import type { Schedule } from "./schedules.ts";
@@ -23,7 +22,8 @@ export interface Removing {
   /** The versions this import brought in just now. */
   readonly fresh: readonly Schedule[];
   readonly untouched: ReadonlySet<string>;
-  readonly built: readonly KeptWeek[];
+  readonly built: Uses["built"];
+  readonly plans: Uses["plans"];
 }
 
 /** The rows that go with this one, each with its kind. */
@@ -46,7 +46,7 @@ function partsOf(
 
 export function takeOutRemoved(
   { removals, lists }: SetupPlan,
-  { writer, versions, fresh, untouched, built }: Removing
+  { writer, versions, fresh, untouched, built, plans }: Removing
 ): void {
   const { draft } = writer;
   if (removals.length === 0) {
@@ -71,7 +71,11 @@ export function takeOutRemoved(
   const isSuperseded = ({ id, program, week }: Schedule): boolean =>
     again.has(`${program}|${week}`) && !fresh.some((one) => one.id === id);
   const all = versions.all();
-  const { inUse, versionUses } = standingOf(draft, gone, built, all);
+  const { inUse, versionUses } = standingOf(draft, gone, {
+    built,
+    schedules: all,
+    plans
+  });
   for (const { row, name } of items) {
     const use = versionUses[row.id]?.find(
       ({ scheduleId }) =>
