@@ -586,6 +586,57 @@ function weekCases() {
     camp({ activities: [], timeBlocks: [] }),
     "noActivities"
   );
+  {
+    // ProgramReads.groupsOf: ORDER BY division order, division name, group order, group name, id.
+    // SOQL compares names without regard to capitals, and the id is not a key until the group's
+    // own name, so two divisions that tie on order and name do not keep their groups together.
+    const division = (id, name) => row(id, name, { program: "main" });
+    const same = (setup, order) => {
+      const laid = started(setup, each(FIRST, [], [",,", ",,"]));
+      const byId = new Map(setup.groups.map((g) => [g.id, g]));
+      for (const day of laid.answer.days) {
+        day.groups = order.map((id) => ({ id, name: byId.get(id).name }));
+      }
+      return laid;
+    };
+    const tied = camp({
+      divisions: [division("d1", "Div A"), division("d2", "div a")],
+      groups: [
+        row("g1", "One", {
+          division: "d1",
+          availability: "AllDay",
+          sortOrder: 2
+        }),
+        row("g2", "Two", {
+          division: "d2",
+          availability: "AllDay",
+          sortOrder: 1
+        })
+      ]
+    });
+    add(
+      "week-026",
+      "Two divisions whose names differ only by capitals and have no order tie: their groups mix by the groups' own order",
+      ["GEN-1.1"],
+      "Read from ProgramReads.groupsOf",
+      startWeek(tied),
+      same(tied, ["g2", "g1"])
+    );
+    const capitals = camp({
+      groups: [
+        group("g2", "Bunk A", "juniors"),
+        group("g1", "bunk a", "juniors")
+      ]
+    });
+    add(
+      "week-027",
+      "Two groups whose names differ only by capitals tie: the id decides, whichever way they are given",
+      ["GEN-1.1"],
+      "Read from ProgramReads.groupsOf",
+      startWeek(capitals),
+      same(capitals, ["g1", "g2"])
+    );
+  }
   return cases;
 }
 

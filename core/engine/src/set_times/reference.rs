@@ -41,11 +41,14 @@ fn text(a: &Value, b: &Value) -> Ordering {
     a.as_str().cmp(&b.as_str())
 }
 
+/// `ORDER BY SortOrder__c NULLS LAST, Name`: the id is not a key of its own.
+fn order_and_name(a: &Value, b: &Value) -> Ordering {
+    nulls_last(&a["sortOrder"], &b["sortOrder"]).then(lower(&a["name"]).cmp(&lower(&b["name"])))
+}
+
 /// `ORDER BY SortOrder__c NULLS LAST, Name, Id`.
 fn setup_order(a: &Value, b: &Value) -> Ordering {
-    nulls_last(&a["sortOrder"], &b["sortOrder"])
-        .then(lower(&a["name"]).cmp(&lower(&b["name"])))
-        .then(text(&a["id"], &b["id"]))
+    order_and_name(a, b).then(text(&a["id"], &b["id"]))
 }
 
 fn by_id<'a>(setup: &'a Value, list: &str, id: &Value) -> &'a Value {
@@ -150,12 +153,13 @@ fn blocks_of<'a>(setup: &'a Value, program: &Value) -> Vec<&'a Value> {
     found
 }
 
-/// The program's groups (`ProgramReads.groupsOf`), a division's kept together (register 171).
+/// The program's groups (`ProgramReads.groupsOf`): `ORDER BY` the division's order and name, then the
+/// group's own order, name and id, so two divisions that tie there mix their groups (register 171).
 fn groups_of<'a>(setup: &'a Value, program: &Value) -> Vec<&'a Value> {
     let division = |g: &Value| by_id(setup, "divisions", &g["division"]);
     let mut found = rows(setup, "groups");
     found.retain(|g| division(g)["program"] == *program);
-    found.sort_by(|a, b| setup_order(division(a), division(b)).then(setup_order(a, b)));
+    found.sort_by(|a, b| order_and_name(division(a), division(b)).then(setup_order(a, b)));
     found
 }
 

@@ -305,14 +305,29 @@ fn read_groups(
     let divisions = sorted(setup, "divisions", |d| {
         let program = found(program_at, &id(d, "program")?, "program")?;
         let place = Place::read(d)?;
+        let kept = (place.order, place.name.clone());
         let id = place.id.clone();
-        Ok((place, (id, program)))
+        Ok((place, (id, program, kept)))
     })?;
     let division_at: HashMap<String, usize> = divisions
         .iter()
         .enumerate()
-        .map(|(at, (id, _))| (id.clone(), at))
+        .map(|(at, (id, _, _))| (id.clone(), at))
         .collect();
+    // Groups follow their division's order and name only (`ProgramReads.groupsOf`, `ORDER BY` the
+    // division's order, name, then the group's own): two divisions that tie there are one place, so
+    // their groups mix by the groups' own order, as Apex's do (register 171).
+    let mut division_place: Vec<usize> = Vec::with_capacity(divisions.len());
+    for (at, (_, _, kept)) in divisions.iter().enumerate() {
+        let tied = match (at.checked_sub(1), division_place.last()) {
+            (Some(before), Some(&place)) => divisions
+                .get(before)
+                .is_some_and(|(_, _, earlier)| earlier == kept)
+                .then_some(place),
+            _ => None,
+        };
+        division_place.push(tied.unwrap_or(at));
+    }
     let groups = sorted(setup, "groups", |g| {
         let division = id(g, "division")?;
         let availability = match g.get("availability") {
@@ -325,16 +340,17 @@ fn read_groups(
             })?,
         };
         let at = found(&division_at, &division, "division")?;
+        let place_at = division_place.get(at).copied().unwrap_or(at);
         let group = Group {
             id: id(g, "id")?,
             name: text(g.get("name"), "name")?,
             division,
             availability,
         };
-        Ok((Place::read(g)?.after(rank(at)), (at, group)))
+        Ok((Place::read(g)?.after(rank(place_at)), (at, group)))
     })?;
     for (at, group) in groups {
-        let program = divisions.get(at).and_then(|(_, p)| programs.get_mut(*p));
+        let program = divisions.get(at).and_then(|(_, p, _)| programs.get_mut(*p));
         if let Some(program) = program {
             program.groups.push(group);
         }
