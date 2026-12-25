@@ -52,8 +52,10 @@ const sheetsIn = (bytes: Uint8Array): string => {
 
 const book = utils.book_new();
 utils.book_append_sheet(book, utils.aoa_to_sheet([["Activity"], ["Chess"]]));
-const written = (bookType: "xlsx" | "biff8" | "ods", compression = true) =>
-  write(book, { type: "buffer", bookType, compression }) as Buffer;
+const written = (
+  bookType: "xlsx" | "xlsb" | "xlsm" | "biff8" | "ods",
+  compression = true
+) => write(book, { type: "buffer", bookType, compression }) as Buffer;
 /** The parts of a real workbook, to lay out as another writer would. */
 const PARTS: readonly Part[] = ((): Part[] => {
   const { FullPaths, FileIndex } = CFB.read(written("xlsx"), {
@@ -118,7 +120,12 @@ describe("SheetJS is given a workbook as it would have read it", () => {
       Buffer.from("Activity,Location\nChess,Barn"),
       Buffer.from("PK is how this text begins"),
       Buffer.from("PK\t\x01 and this"),
-      Buffer.alloc(0)
+      Buffer.alloc(0),
+      // Locked with a password, which SheetJS says.
+      Buffer.concat([
+        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+        Buffer.from("EncryptionInfo", "utf16le")
+      ])
     ]) {
       assert.deepEqual(await given(bytes), Uint8Array.from(bytes));
     }
@@ -139,6 +146,8 @@ describe("SheetJS is given a workbook as it would have read it", () => {
   for (const [writer, bytes] of Object.entries({
     "SheetJS, packed": written("xlsx"),
     "SheetJS, unpacked": written("xlsx", false),
+    "SheetJS, as Excel's own binary kind": written("xlsb"),
+    "SheetJS, with macros allowed": written("xlsm"),
     Excel: zipOf(
       PARTS.map((one, i) =>
         i === 0
@@ -188,6 +197,15 @@ describe("SheetJS is given a workbook as it would have read it", () => {
     it(`one as laid out by ${writer}`, () => opens(bytes));
   }
 
+  it("one that says only one size in the field for large files", async () => {
+    const size = Buffer.alloc(12);
+    size.writeUInt16LE(1, 0);
+    size.writeUInt16LE(8, 2);
+    size.writeUInt32LE(12, 4);
+    const listedExtra = Buffer.concat([size, LOOKS_LARGE]);
+    await given(workbookWith([part({ listedExtra })]));
+  });
+
   it("one with a comment longer than the end itself, or that says it ends there", async () => {
     await opens(
       zipOf(PARTS, { comment: "made up by no one at all".repeat(9) })
@@ -219,7 +237,15 @@ describe("a workbook is refused", () => {
     );
 
   it("when it unpacks to too much, packed or not, in one part or all together", async () => {
-    await given(workbookWith([part({ holds: Buffer.alloc(99 * MB) })]));
+    const kinds = "<Types>spreadsheetml</Types>".length;
+    const most = part({ holds: Buffer.alloc(MOST_UNPACKED - kinds) });
+    await given(workbookWith([most]));
+    // Said only in the field for large files, over 4 GB.
+    const real = Buffer.alloc(10);
+    await refused(
+      workbookWith([part({ holds: real, isLarge: true, says: 2 ** 33 + 10 })]),
+      tooLarge
+    );
     await refused(
       workbookWith([part({ holds: Buffer.alloc(MOST_UNPACKED + 1) })]),
       tooLarge
@@ -276,6 +302,7 @@ describe("a workbook is refused", () => {
       { packed: packed.subarray(0, -3) },
       { packed: Buffer.alloc(0) },
       { method: 0, says: 10 },
+      { method: 0, says: 9 * MB, saysPacked: 9 * MB },
       { method: 0, saysPacked: 10, says: 11 },
       { method: 12 },
       { flags: 1 },
@@ -410,12 +437,39 @@ describe("a packed part", () => {
     }
   });
 
-  it("is refused when it goes back before its start, or uses no code there is", () => {
+  it("is refused when it repeats what came before its start", () => {
+    const holds = made(3000, 5);
+    const packed = deflateRawSync(holds, { dictionary: holds });
+    assert.throws(() => inflated(packed, holds.length), /broken/);
+  });
+
+  it("is refused when it uses a code or a kind of block there isn't", () => {
+    const holds = made(3000, 5);
+    const packed = deflateRawSync(holds);
+    assert.equal((packed[0] ?? 0) & 7, 5, "one block, with codes of its own");
+    packed[0] = (packed[0] ?? 0) | 2;
+    assert.throws(() => inflated(packed, holds.length), /broken/);
+    // One code for one byte, 256 for the end, and a code between them that means nothing.
+    const none = Uint8Array.from([
+      0x05, 0xc0, 0x81, 0x08, 0, 0, 0, 0, 0x20, 0xff
+    ]);
+    assert.throws(() => inflated(none, 4), /broken/);
+  });
+
+  it("is refused at once when it would go on for gigabytes", () => {
+    const more = deflateRawSync(Buffer.alloc(50 * MB), {
+      finishFlush: constants.Z_SYNC_FLUSH
+    });
+    const packed = Buffer.concat(Array.from({ length: 60 }, () => more));
+    const from = performance.now();
+    assert.throws(() => inflated(packed, 10), /broken/);
+    assert.ok(performance.now() - from < 200);
+  });
+
+  it("is refused when a repeat has nothing before it, or a kept block isn't as long as it says", () => {
     for (const bytes of [
       // Fixed codes: a repeat with nothing before it.
       [0x03, 0x02, 0x00],
-      // A kind of block there isn't.
-      [0x07],
       // A kept block whose length isn't the same both times.
       [0x01, 0x01, 0x00, 0x00, 0x00, 0x41]
     ]) {

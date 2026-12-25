@@ -37,16 +37,13 @@ interface Codes {
 
 /** The codes of symbols whose codes are this long, 0 for one never used. */
 function codesOf(lengths: readonly number[]): Codes {
-  const bits = Math.max(1, ...lengths);
+  const bits = Math.max(...lengths);
   const meaning = new Uint16Array(1 << bits);
   let code = 0;
   for (let length = 1; length <= bits; length += 1) {
     lengths.forEach((one, symbol) => {
       if (one !== length) {
         return;
-      }
-      if (code >= 1 << length) {
-        throw broken();
       }
       // A code is kept highest bit first, among numbers kept lowest bit first.
       let turned = 0;
@@ -87,7 +84,8 @@ class Bits {
   }
   #hold(count: number): void {
     while (this.#count < count) {
-      // A last code is looked up with bits after it, which may be past the end: they are 0.
+      // A last code is looked up with bits after it, which may be past the end: they are 0. Further on
+      // there is nothing, and 0 may be a code that never ends.
       if (this.#at > this.#bytes.length + 2) {
         throw broken();
       }
@@ -142,19 +140,12 @@ function codesIn(bits: Bits): readonly [Codes, Codes] {
     if (symbol <= LONGEST_CODE) {
       lengths.push(symbol);
     } else if (symbol === 16) {
-      const last = lengths.at(-1);
-      if (last === undefined) {
-        throw broken();
-      }
-      lengths.push(...times(bits.take(2) + 3, last));
+      lengths.push(...times(bits.take(2) + 3, lengths.at(-1) ?? 0));
     } else {
       lengths.push(
         ...times(symbol === 17 ? bits.take(3) + 3 : bits.take(7) + 11, 0)
       );
     }
-  }
-  if (lengths.length !== literals + distances) {
-    throw broken();
   }
   return [
     codesOf(lengths.slice(0, literals)),
@@ -162,7 +153,7 @@ function codesIn(bits: Bits): readonly [Codes, Codes] {
   ];
 }
 
-/** Unpacks one block after the `at` bytes there are, and says how many there are then. */
+/** Unpacks one block (what is past the end of `out` is dropped, and refused at the end) after the `at` bytes there are, and says how many there are then. */
 function unpackBlock(
   bits: Bits,
   [literals, distances]: readonly [Codes, Codes],
@@ -176,9 +167,6 @@ function unpackBlock(
       return at;
     }
     if (symbol < END_OF_BLOCK) {
-      if (at >= out.length) {
-        throw broken();
-      }
       out[at] = symbol;
       at += 1;
       continue;
@@ -189,6 +177,7 @@ function unpackBlock(
     const further = bits.symbol(distances);
     const back =
       (DISTANCES[further] ?? Infinity) + bits.take(DISTANCE_BITS[further] ?? 0);
+    // Not at the end only: a few bytes may repeat for gigabytes.
     if (back > at || at + length > out.length) {
       throw broken();
     }
@@ -204,7 +193,7 @@ function copyBlock(bits: Bits, out: Uint8Array, from: number): number {
   bits.toNextByte();
   const length = bits.take(8) + bits.take(8) * 256;
   const turned = bits.take(8) + bits.take(8) * 256;
-  if (length + turned !== 0xffff || from + length > out.length) {
+  if (length + turned !== 0xffff) {
     throw broken();
   }
   for (let at = from; at < from + length; at += 1) {
