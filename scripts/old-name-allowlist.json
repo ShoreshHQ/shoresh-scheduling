@@ -1080,20 +1080,8 @@
     "reason": "the test org alias"
   },
   {
-    "path": "scripts/engine-proof.sh",
-    "text": "shoresh-heavy.lock",
-    "bucket": "D",
-    "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
-  },
-  {
-    "path": "skills/engine-proof/SKILL.md",
-    "text": "shoresh-heavy.lock",
-    "bucket": "D",
-    "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
-  },
-  {
-    "path": "skills/helper-brief/helper-rules.md",
-    "text": "shoresh-heavy.lock",
+    "path": "skills/helper-brief/heavy-lock.sh",
+    "text": "shoresh-heavy",
     "bucket": "D",
     "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
   }
