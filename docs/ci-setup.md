@@ -21,13 +21,31 @@ pull requests never deploy over each other. Tests run one class at a time (see b
 the test org is also used by hand, the
 deploy ignores change-tracking conflicts: the repository is always what should end up in the org.
 
-### Changes go in as batches (Greg, 2026-11-24)
+### Salesforce changes go in as batches (Greg, 2026-11-24 and 2026-12-24)
 
 Only a pull request from a `batch/` branch uses the test org. Any other pull request gets the
-quick checks and its reviews; its org check reports category `later` and passes without touching
-the org. Before this, each pull request took its own 45-to-65-minute turn, and every merge sent the
+quick checks, the Mac checks and its reviews, and its org check passes without touching the org. It says one of two things:
+
+- `docs`: it goes straight to `main`, and nothing the test org sees changed. This pull request merges by itself, with no batch,
+  once it contains current `main`, every check has passed on that commit and its review is done.
+  Its changelog line and wiki edits go in the same pull request, and step 4 below says how it is
+  merged. (2026-12-24: 14 such changes in a week had been tested a second time in a batch of one.)
+- `later`: the test org would see it, screens included, or it is stacked on another branch. It
+  waits for a batch, or for a new run once it is based on `main` (push a commit to start one).
+
+Several ready changes may still share a batch, whatever they change. Before this, each pull request took its own 45-to-65-minute turn, and every merge sent the
 others back for another (2026-11-23: three tracks, most org time spent re-testing changes that had
 passed). Never merge a `later` pull request on its own.
+
+A merge needs current `main` in the branch because GitHub tests a pull request against `main` as
+it was when the run started, and a re-run uses that same copy (2026-12-24: batch #829 was green,
+but not with #818, and broke `main`). GitHub itself holds this: a second ruleset on main, P2, has
+no bypass list, so `--admin` can't skip it. It refuses a merge while the branch is behind `main`
+or while any of these four hasn't passed on its latest commit: "LWC Jest and Code Analyzer", "Connector on
+macos-15", "Core engine on macos-15" (skipped counts as passed) and "Scratch org deploy and Apex
+tests". Rename one of those jobs and P2 must change with it, or nothing can merge. P2 is added right
+after #831, which settles those names; until it is, check by hand that this prints 0:
+`gh api repos/ShoreshHQ/shoresh-scheduling/compare/main...<branch> --jq .behind_by`.
 
 How the coordinator puts a batch in:
 
@@ -44,8 +62,8 @@ How the coordinator puts a batch in:
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
    ordinary merge; only someone on its bypass list going around it can update main, so the
    coordinator merges a green batch with `--admin` (Greg, 2026-12-16: "Yes to you doing it"). That
-   skips no check: P1 requires none, and the merge guard still refuses a batch until every check
-   has reported and passed. Each pull request in it shows as
+   skips no check: P1 requires none, P2 can't be skipped, and the merge guard on Greg's Mac still refuses a batch until every check
+   has reported and passed. If it is behind `main`, merge `main` in and let the checks run again. Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
 5. Red: find which change broke it, remake the batch without it, and send it back to its track.
    A change pushed again after joining a batch also means remaking the batch.
@@ -59,11 +77,14 @@ A full check (every Apex class) takes 45 to 65 minutes (the job stops at 90), an
 first, quick check ("Which org checks this change needs", `scripts/ci-pr-category.js`) looks at
 the files the pull request changes and picks one of three:
 
-| Category | What changed                                                                                                                                                                                                                                    | What the org check does                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), Jest and lint settings | Passes at once. Doesn't wait in line for the test org or touch it. |
-| `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files                        | Deploys to the test org (proves it deploys); no Apex tests.        |
-| `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, CI, `scripts/`, `package.json`, `config/`                                                                                                                                | Deploys and runs the Apex tests the change can affect (below).     |
+| Category | What changed                                                                                                                                                                                                                                                                                                                                        | What the org check does                                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), Jest and lint settings, `package.json`, the other checks' workflows and scripts (named in the script; a new one is `full`) | Passes at once. Doesn't wait in line for the test org or touch it. |
+| `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files                                                                                                                            | Deploys to the test org (proves it deploys); no Apex tests.        |
+| `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, `ci-org.yml`, other `scripts/`, `config/`                                                                                                                                                                                                                                    | Deploys and runs the Apex tests the change can affect (below).     |
+
+`package.json` and the other checks' files can be `docs` because the org check installs no npm
+package and runs only `scripts/run-apex-tests.mjs`; a test fails if that stops being true.
 
 When in doubt it picks `full`: a path not in the first two rows, a failure to list the
 changed files, or the quick check itself failing runs everything. It uses the rules as they are
@@ -95,10 +116,10 @@ pull request that runs every class) checks coverage.
 
 ### The nightly full run on main (the safety net)
 
-Merges to main run only the quick check ("LWC Jest and Code Analyzer"). That check is a summary:
+Merges to main run only the quick check ("LWC Jest and Code Analyzer") and the Mac checks. The quick check is a summary:
 it passes only when its jobs, run side by side, pass ("LWC Jest", "LWC Jest, as if the
-package had its namespace", "Code Analyzer and Apex file checks", and "Connector on ..." for each
-system); open the red one to see why. Every night at 07:15 UTC
+package had its namespace", "Code Analyzer and Apex file checks", and "Connector on ..." for Linux and
+Windows); open the red one to see why. Every night at 07:15 UTC
 (03:15 New York time in summer, 02:15 in winter) the full check runs on main: deploy and every
 Apex test. Whatever a pull request skipped (all Apex tests for `docs` and `screen`, the ones its
 change can't reach for `full`) is tested by the next morning. It
@@ -108,11 +129,11 @@ comes, not as it was when the run was created (below, rule CI-8).
 A failed nightly run shows as a red run in the repository's **Actions** tab (filter by event
 "schedule"); GitHub also emails whoever last changed the schedule. The coordinator session
 checks the latest nightly run each morning:
-`gh run list --repo ShoreshHQ/shoresh-scheduling --workflow CI --event schedule --limit 1`.
+`gh run list --repo ShoreshHQ/shoresh-scheduling --workflow ci-org.yml --event schedule --limit 1`.
 
-To start a full run by hand (for example right after a risky merge): **Actions** tab → **CI** →
+To start a full run by hand (for example right after a risky merge): **Actions** tab → **Salesforce test org** →
 **Run workflow** → branch `main` → **Run workflow**, or
-`gh workflow run CI --repo ShoreshHQ/shoresh-scheduling --ref main`.
+`gh workflow run ci-org.yml --repo ShoreshHQ/shoresh-scheduling --ref main`.
 
 GitHub turns scheduled runs off after 60 days with no commits to the repository; the Actions tab
 then offers to turn it back on.
@@ -121,7 +142,7 @@ then offers to turn it back on.
 
 When several pull requests are open, their checks take turns: the rest wait (shown as
 "Waiting" / "Pending" on the pull request) and start in the order they arrived. Nothing needs
-pushing again. This is the `queue: max` setting on the check in `.github/workflows/ci.yml`,
+pushing again. This is the `queue: max` setting on the check in `.github/workflows/ci-org.yml`,
 which lets up to 100 checks wait.
 
 Without it, GitHub lets only **one** check wait: when a third arrived, the waiting one was
@@ -135,8 +156,7 @@ version of each pull request is checked. A `docs` pull request doesn't join the 
 `batch/` pull request, the nightly run and a by-hand run all wait in the same line
 (`shared-test-org`), so two never deploy or test in the org at once. The line is set on the org
 check alone (a `concurrency` block on that job), not on the whole workflow, on purpose: the
-workflow's own group exists to cancel an older run of the same pull request after a new push, and
-the quick checks must not wait in the org's line. The workflow group also carries the run id for a
+workflow's own group exists to cancel an older run of the same pull request after a new push. The workflow group also carries the run id for a
 nightly or by-hand run, so a second by-hand run can't replace a waiting one (GitHub keeps one waiting
 run per group). No other run ever cancels a waiting check: `queue: max` keeps every one in the org
 line (only a new push to the same pull request replaces its own older run).
@@ -154,7 +174,7 @@ the job starts, and the next step prints which commit that was, in the log and t
 Rules a guard holds, each with a test that names its number (as the protocol's statements are
 proved, `docs/protocol/README.md`). A guard run from the base branch's copy can't be loosened by
 editing that guard in the pull request it judges. The workflow itself is the pull request's own,
-though: a pull request that edits `.github/workflows/ci.yml` could drop a step or change what runs,
+though: a pull request that edits a file in `.github/workflows/` could drop a step or change what runs,
 so review reads every workflow change.
 
 | Rule  | Statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Guard                                                                                                                               | Test                                                   |
@@ -166,9 +186,10 @@ so review reads every workflow change.
 | CI-5  | No permission set Shoresh ships MAY grant an org-wide power: `<userPermissions>`, `<customSettingAccesses>`, `<customMetadataTypeAccesses>`, `<externalCredentialPrincipalAccesses>`, `<externalDataSourceAccesses>`, `<customPermissions>`, `<flowAccesses>`, `<pageAccesses>`, `<emailRoutingAddressAccesses>`, `<servicePresenceStatusAccesses>`, `<agentAccesses>`, or View All Fields, View All or Modify All on any object. The one exception: Shoresh Scheduler's View All and Modify All on `Season__c` (a camp is the organization, so everyone with Shoresh sees every season). Any other need goes on the test's allow-list, by set and grant, with its reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the test itself, on every permission set in the folder                                                                              | `scripts/__tests__/api-access.test.js`                 |
 | CI-6  | A pull request that changes an Apex class no test class reaches (a new class with no test yet, say) MUST run every Apex test class, never none: the name chain would select no test, and the class would be tested only by the next nightly run (architecture review 2026-11-30, 21f). A class the pull request deletes has nothing to test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `scripts/ci-apex-tests.js` (base branch's copy)                                                                                     | `scripts/__tests__/ci-apex-tests.test.js`              |
 | CI-7  | No `@AuraEnabled` method MAY take a parameter whose own type is an inner class (`SetupMatch.Ask ask`, or `Ask ask` inside `SetupMatch`): with the package's namespace Salesforce can't find such a method when a screen calls it, and every call fails as "An internal server error has occurred" before a line of it runs (2026-12-08, the namespaced test org: every row save from Camp setup and every Generate). Nor MAY it take any other type naming an inner class except a plain list of one: a `Map<String, X.Y>` or `List<List<X.Y>>` parameter failed the same way. The parameter's type is a top-level class; a list of an inner class (`List<SlotEdits.Edit>`) and an inner class held by a top-level class reach Apex and stay allowed (ADR 0009 rule 8).                                                                                                                                                                                                                                                                                                                                                                               | `scripts/apex-aura-inputs.js`                                                                                                       | `scripts/__tests__/apex-aura-inputs.test.js`           |
-| CI-8  | The org check ("Scratch org deploy and Apex tests") MUST run in the one `shared-test-org` line whatever started it, with `cancel-in-progress: false` and `queue: max`, so two runs never use the test org at once and no waiting run is cancelled; only a run that never touches the org (`docs`, `later`) may have a group of its own. A nightly or by-hand run MUST check out its branch's latest commit when the org check starts, not the commit it was created on, and MUST print the commit it tested (2026-12-09: a nightly created before a batch merged deployed the old `main` after it). A pull request tests its own commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the workflow itself (`.github/workflows/ci.yml`, job `scratch-org`); review reads every change to it                                | `scripts/__tests__/ci-org-job-queue.test.js`           |
+| CI-8  | The org check ("Scratch org deploy and Apex tests") MUST run in the one `shared-test-org` line whatever started it, with `cancel-in-progress: false` and `queue: max`, so two runs never use the test org at once and no waiting run is cancelled; only a run that never touches the org (`docs`, `later`) may have a group of its own. A nightly or by-hand run MUST check out its branch's latest commit when the org check starts, not the commit it was created on, and MUST print the commit it tested (2026-12-09: a nightly created before a batch merged deployed the old `main` after it). A pull request tests its own commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the workflow itself (`.github/workflows/ci-org.yml`, job `scratch-org`); review reads every change to it                            | `scripts/__tests__/ci-org-job-queue.test.js`           |
 | CI-9  | No Apex class or trigger outside the tests MAY say the screen's reload advice (the word "reload" or "refresh the page", any case, in a string, so advice split across strings or reworded counts too) except `AgentRefusal`, and none but `AgentRefusal` and the doors (`AgentRequest`, `IncomingDoors`, `OutgoingDoors`) MAY name `AgentRefusal.forAgent`: a refusal an AI hears never tells it to reload (API-1.105), so the advice is voiced by `AgentRefusal` for whoever the answering door says is listening (`reload`, `reloadOr`, `wasNotSaved`, `withFix`, `say`). Two sweeps found refusals that said it in raw words, to an AI too (73a3f746, 75790b3a). Comments don't count; tests may say and set both.                                                                                                                                                                                                                                                                                                                                                                                                                                 | `scripts/refusal-advice.js` (`npm run check:refusal-advice`)                                                                        | `scripts/__tests__/refusal-advice.test.js`             |
 | CI-10 | Every way into Shoresh's Apex MUST ask `TermsGate.require()` first, so nothing runs until a Salesforce admin has accepted Shoresh's terms (CORE-6.36, API-1.184, API-4.13): every `@AuraEnabled`, `@RemoteAction` and `webservice` method in any classes folder under `force-app` starts with it, except `TermsGate.state`, `TermsGate.accept` and `ErrorCodes.keepFromScreen`; every web address's first statement is a call to `AgentRequest.answer`, `IncomingDoors.byWeb` or `OutgoingDoors.byWeb`, every Flow action's to `IncomingDoors.byFlow` or `OutgoingDoors.bySend`, and each of those asks it (`IncomingDoors.byFlow` through `IncomingBatch.run`); the check fails if it counts an annotated method it can't read.                                                                                                                                                                                                                                                                                                                                                                                                                      | `scripts/terms-gate.js` (`npm run check:terms-gate`) in "Code Analyzer and Apex file checks"                                        | `scripts/__tests__/terms-gate.test.js`                 |
+| CI-11 | The Mac checks MUST run in `ci-mac.yml`, with the same steps and triggers as the other systems' in `ci.yml`, and both MUST pass before a merge. `ci-mac-retry.yml` MAY rerun only a run whose every failed job GitHub never started (cancelled, no runner, no steps, and GitHub's note that no runner took it), at most three times, and never one a newer run replaced (2026-12-24: 117 attempts in a week stalled this way, and each rerun waited for the whole workflow).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
@@ -374,7 +395,7 @@ seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
 The connector (`connect/`) runs on the director's own computer, so its Jest suite also runs on
 Windows and macOS runners, besides Linux: one check per system ("Connector on ubuntu-24.04",
-"windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Those run Node 22; Linux
+"windows-2025", "macos-15"). The Mac one is a check of its own (rule CI-11); the others count in "LWC Jest and Code Analyzer". Those run Node 22; Linux
 also runs the suite on Node 20, the oldest the connector's manifest allows (`>=20.0.0`), and on
 Node 26, the newest LTS ("Connector on ubuntu-24.04, Node 20", "..., Node 26"), since a
 director's computer or Claude desktop may run either. It is named by number, not `current` (that
@@ -391,7 +412,8 @@ constraints, jobs targeting macOS arm64 runners may experience longer queue time
 starts, the job has no runner name, and GitHub cancels it at 15 minutes (seen 2026-12-16 and
 2026-12-17: the connector job in runs 49865205261, 50071807638, 50075104992 and 50082423310, the
 core engine job in run 50090775176). That is GitHub's macOS capacity, not our code, and no setting here
-changes it. The next run or a re-run passes (the connector job takes about a minute, the core engine job under a minute). A run that stops
+changes it. The Mac jobs have a workflow of their own (`ci-mac.yml`), and `ci-mac-retry.yml` reruns such a run by itself, up to
+three times (rule CI-11); after that, rerun it by hand: `gh run rerun <run id> --failed`. A run that stops
 this way at 15 minutes with no steps is that, not a test failure. A real failure shows its steps
 and a log, at any duration; a queue stall has no runner and no steps. The job's own time limit
 (20 minutes) is for a step that hangs once running; none has been seen. When it fires: steps
@@ -439,8 +461,8 @@ the rulebook's cell, at-camp and seat cases and one whole week case through it, 
 artifact. Cargo's downloads and build are cached per system.
 
 They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs` or
-this workflow ("Which core checks this change needs"), and always on main, nightly and by hand.
-All of them count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
+these checks' workflows ("Which core checks this change needs"), and always on main, nightly and by hand.
+All but the Mac one, a check of its own (rule CI-11), count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
 that first check said the change doesn't need it.
 
 Locally, on the shared Mac: `source ~/.profile`, then in `core/` every cargo build with `-j 2`
@@ -525,7 +547,7 @@ updates, grouped, one for the Cloudflare part's own npm packages (`cloudflare/`)
 a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
 #623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
 every job). Each is a single change like any other: the
-quick checks and reviews, then it joins a batch (its org check says `later`; "Changes go in as
+quick checks and reviews, then it merges by itself (its org check says `docs`) or joins a batch (`later`; "Salesforce changes go in as
 batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
 update to either MUST rebuild the connector in the same pull request
 (`node scripts/build-connect.js`): `connect.test.js` fails when the shipped pdf.js differs from
@@ -562,8 +584,8 @@ the package's namespace (`HereComesThe`, from `sfdx-project.json`) linked to it,
 Dev Hub's daily allowance of new test orgs isn't used up. Then it deletes the old test org,
 creates a new 30-day one with the namespace, hands its login to GitHub as `SFDX_AUTH_URL_CI`
 (nothing is shown on screen or saved to a file), and prints the new org's namespace and expiry
-date. Then re-run the failed check: on the pull request, **Checks** tab → **CI** →
-**Re-run all jobs**. Each renewal is also a clean from-scratch check.
+date. Then re-run the failed check: on the pull request, **Checks** tab →
+**Salesforce test org** → **Re-run all jobs**. Each renewal is also a clean from-scratch check.
 
 Current test org: created 2026-11-18, expires 2026-12-19, on the new Dev Hub (Developer Edition org 00Dbm000014tFy6, signed up 2026-10-20). The old Dev Hub (00DgK00000VLOOr) was frozen by Salesforce on 2026-10-20 because a sign-in came through a VPN, and with one admin it could not be unfrozen. Turn any VPN off before signing in to Salesforce.
 

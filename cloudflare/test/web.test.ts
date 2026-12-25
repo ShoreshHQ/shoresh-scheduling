@@ -1,6 +1,7 @@
 /**
  * What a browser hears when what comes back isn't the camp's own reply (screens/records/web.ts), and
- * the days a camp runs, which the core is told (screens/records/generate.ts).
+ * the days a camp runs and the placements it locked, which the core is told
+ * (screens/records/generate.ts).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,9 +9,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { campDays } from "../../screens/records/generate.ts";
+import { campDays, whyOfBuilt } from "../../screens/records/generate.ts";
 import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
 import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import { benchCamp } from "../local/made-up.ts";
 import { answerRecords } from "../src/records-door.ts";
 
 const WEEK = {
@@ -111,6 +113,41 @@ describe("a reply that isn't the camp's own", () => {
     );
     assert.ok(init.signal, "and never waits for ever");
   });
+});
+
+describe("the most and least an activity's numbers can be", () => {
+  const limits = [
+    ["length", 1, 99],
+    ["timesPerWeekMin", 0, 99],
+    ["timesPerWeekMax", 0, 99],
+    ["groupsAtOnce", 1, 999],
+    ["earlyWeekCount", 1, 99]
+  ] as const;
+  const camp = benchCamp("small");
+  /** Whether a week is read when its first activity has this number. */
+  const isRead = async (field: string, value: number): Promise<boolean> => {
+    const activities = camp.activities.map((one, a) =>
+      a === 0 ? { ...one, [field]: value } : one
+    );
+    const read = await readBack(() =>
+      Promise.resolve(
+        Response.json({ answer: { ...camp, activities, seen: "1.2" } })
+      )
+    );
+    return "answer" in (read as object);
+  };
+  for (const [field, least, most] of limits) {
+    it(`${field}: ${String(least)} to ${String(most)}, and nothing past either`, async () => {
+      assert.deepEqual(
+        await Promise.all(
+          [least - 1, least, most, most + 1].map((value) =>
+            isRead(field, value)
+          )
+        ),
+        [false, true, true, false]
+      );
+    });
+  }
 });
 
 describe("a save the camp's records never finished, told by the Worker", () => {
@@ -239,4 +276,46 @@ it("nobody waits longer than 30 seconds to hear", async (t) => {
   over.abort();
   assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
   assert.deepEqual(limits, [30_000]);
+});
+
+describe("the placements a build is told the person locked", () => {
+  const camp = benchCamp("small");
+  /** What the core is told, for these rows of cells and locks on the first groups of the second day. */
+  const lockedFor = (cells: string[], locks: string[]): unknown => {
+    const days = camp.schedule.days.map((day, d) =>
+      d === 1
+        ? {
+            ...day,
+            rows: day.rows.map((row, g) => cells[g] ?? row),
+            locks: day.groups.map((_, g) => locks[g] ?? ",,,,")
+          }
+        : day
+    );
+    const built = { days: [], openCells: [], setupBlank: [], floor: {} };
+    const asked = JSON.parse(
+      whyOfBuilt({ ...camp, schedule: { ...camp.schedule, days } }, 1, built)
+    ) as { given: { locked: unknown } };
+    return asked.given.locked;
+  };
+  const day = camp.schedule.days[1];
+  assert.ok(day);
+  assert.equal(day.blocks.length, 5);
+  const at = (g: number, b: number): string =>
+    `${day.date}|${day.groups[g]?.id ?? ""}|${day.blocks[b]?.id ?? ""}`;
+
+  it("each by its own day, group and time block", () => {
+    assert.deepEqual(
+      lockedFor(["1,2,3,4,5", "1,2,3,4,5"], [",,1,,", "1,,,,1"]),
+      [at(0, 2), at(1, 0), at(1, 4)]
+    );
+  });
+
+  it("a longer one by its first time block, once, whichever of its cells are locked", () => {
+    assert.deepEqual(lockedFor(["1,2,^,^,3"], [",,,1,"]), [at(0, 1)]);
+    assert.deepEqual(lockedFor(["1,2,^,^,3"], [",1,1,1,"]), [at(0, 1)]);
+  });
+
+  it("not an Open cell, which holds no placement", () => {
+    assert.deepEqual(lockedFor(["1,,2,,"], [",1,1,,"]), [at(0, 2)]);
+  });
 });
