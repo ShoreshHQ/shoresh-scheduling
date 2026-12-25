@@ -207,6 +207,7 @@ describe("electives, walked", () => {
       const before = await placed(page, "name").count();
       const mover = placed(page, "name").nth(before - 1);
       const name = (await mover.innerText()).trim();
+      const camper = await mover.getAttribute("data-camper");
       const said = `Moved ${name} to Nature Walk`;
       await mover.click();
       await page.locator(id("move")).click();
@@ -230,19 +231,18 @@ describe("electives, walked", () => {
       await says.getByText(`Redone: ${said}`).waitFor();
 
       await cell("of3").last().click();
-      const moved = page
-        .locator('[data-group="here"] .person')
-        .filter({ hasText: name });
-      await moved.waitFor();
-      assert.equal(
-        await moved.locator('[data-id="lock"]').getAttribute("aria-pressed"),
-        "true"
+      // Two campers have that name: it is this one.
+      const moved = page.locator(
+        `[data-group="here"] [data-id="lock"][data-camper="${String(camper)}"]`
       );
+      await moved.waitFor();
+      assert.equal(await moved.getAttribute("aria-pressed"), "true");
       await picture(page, "9-moved-and-locked");
 
       await page.reload();
       await cell("of3").last().click();
       await moved.waitFor();
+      await page.locator(id("close")).click();
       await go(page, "roots");
       await page.locator('c-roots [data-card="weeks"]').waitFor();
       await page.waitForTimeout(900);
@@ -254,7 +254,7 @@ describe("electives, walked", () => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
       await buildTheWeek(page);
       await go(page, "electives");
-      const name = page.locator(`${id("elective-sets")} input`).last();
+      const name = page.locator('[data-id="elective-sets"] input').last();
       await name.fill("Afternoon Clubs");
       await name.press("Enter");
       await go(page, "electiveSeats");
@@ -419,6 +419,7 @@ describe("electives, walked", () => {
         assert.doesNotMatch(await said.innerText(), /can't tell whether/);
         await picture(page, "16-a-lock-not-kept");
         assert.equal(await lock.getAttribute("aria-pressed"), "false");
+        await page.locator(id("close")).click();
         // Roots: the schedules at once, and only the seats unread.
         await go(page, "roots");
         await cardSays(page, "electiveSeats")
@@ -441,6 +442,7 @@ describe("electives, walked", () => {
         await page
           .locator('[data-group="here"] [data-id="lock"][aria-pressed="true"]')
           .waitFor();
+        await page.locator(id("close")).click();
         await go(page, "roots");
         await cardSays(page, "electiveSeats").getByText("Archery").waitFor();
       },
