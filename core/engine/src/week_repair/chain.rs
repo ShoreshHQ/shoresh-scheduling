@@ -132,7 +132,7 @@ impl<'a> Chain<'a> {
     /// GEN-8.7: whether this cell to fill (never a kept one) holds a single-block placement.
     pub fn is_single(&self, k: Cell) -> bool {
         let held = self.st.assigned.get(k);
-        !self.st.span_tails.has(k) && held.is_some_and(|&a| self.st.board.length(a) == 1)
+        held.is_some_and(|&a| self.st.board.length(a) == 1)
     }
 
     /// Whether this cell to fill holds a session of the activity that may move.

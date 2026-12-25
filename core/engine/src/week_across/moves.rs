@@ -76,13 +76,12 @@ impl<'a> Chain<'a> {
             }
             self.tried();
             let mark = self.mark();
-            if self.clear(group, periods) {
-                if self.allowed(act, group, first) {
-                    self.place(act, group, first);
-                    self.run(more);
-                } else if more > 0 {
-                    self.make_room(act, group, periods, more);
-                }
+            self.clear(group, periods);
+            if self.allowed(act, group, first) {
+                self.place(act, group, first);
+                self.run(more);
+            } else if more > 0 {
+                self.make_room(act, group, periods, more);
             }
             self.undo_to(mark);
         }
@@ -101,22 +100,17 @@ impl<'a> Chain<'a> {
         runs.filter(|run| run.iter().all(may_change)).collect()
     }
 
-    /// Lifts whatever is in the group's cells then, for the activity to go there. False when a
-    /// placement there reaches a kept cell.
-    fn clear(&mut self, group: Group, periods: &[Period]) -> bool {
+    /// Lifts whatever is in the group's cells then, for the activity to go there.
+    fn clear(&mut self, group: Group, periods: &[Period]) {
         let mut lifted = Vec::new();
         for &p in periods {
             let Some(there) = placement_at(self.st, self.board.cell(group, p)) else {
                 continue;
             };
-            if !self.may_lift(there) {
-                return false;
-            }
             self.take(Step::Lifted(there));
             lifted.push(there);
         }
         self.owe(&lifted, group, periods);
-        true
     }
 
     /// The activity, or its place, is full then: another group's session there makes room.
