@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::at_camp::at_camp;
 use crate::checks::{Placement, ShownDay};
 use crate::js::text;
+use crate::progress::Watch;
 use crate::read::{Model, read_setup};
 use crate::steps;
 use crate::week_floor::{Reason, Used, floor};
@@ -130,7 +131,7 @@ fn ledgers(st: &WeekState) -> Value {
 /// out again, they are as step 2 left them, and its count of empty cells is the cells empty.
 fn taken_back(model: &Model, work: u64, strict: bool) -> Broken {
     let (mut fixed, mut broken) = (Value::Null, Ok(()));
-    week_run::build(model, work, strict, false, &mut |step, st| {
+    week_run::build(model, work, strict, None, &mut |step, st| {
         if step == Through::Fixed {
             fixed = ledgers(st);
         }
@@ -156,7 +157,13 @@ fn taken_back(model: &Model, work: u64, strict: bool) -> Broken {
 /// A build is the same watched by the screen or not.
 fn same_watched(model: &Model, work: u64) -> Broken {
     let [alone, watched] = [false, true].map(|watched| {
-        let st = week_run::build(model, work, false, watched, &mut |_, _| {});
+        let st = week_run::build(
+            model,
+            work,
+            false,
+            watched.then(Watch::default),
+            &mut |_, _| {},
+        );
         steps::state(&st, Through::Search)
     });
     holds(alone == watched, || {

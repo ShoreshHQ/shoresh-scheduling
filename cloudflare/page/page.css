@@ -1,0 +1,295 @@
+/*
+ * The page around the week. How the grid, the rail, the counter and the progress bar look is today's
+ * screens' own styles, taken in as they are (../build/page.ts); this adds only what Salesforce gives
+ * them there: the page itself, the frame, and words for screen readers.
+ */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  line-height: 1.25;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  font-size: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+main {
+  box-sizing: border-box;
+  padding: var(--scheduler-space-page-margin);
+}
+
+.assistive-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One piece: the season's row, the rail, the message row and the week, a hairline between. */
+.piece {
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-surface-shelf);
+  box-shadow: var(--scheduler-piece-edge);
+}
+
+.season {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad)
+    calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+}
+
+.season h1 {
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+}
+
+.season p {
+  color: var(--scheduler-text-2);
+}
+
+/* However long the camp's words are, they wrap: nothing is cut off, and the page never scrolls
+   sideways. */
+.season h1,
+.season p,
+.messages p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.side_left {
+  min-width: 0;
+}
+
+.scheduler-item.week-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: auto;
+  min-height: var(--scheduler-control-h);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: default;
+}
+
+.scheduler-item.week-name:hover {
+  background: transparent;
+}
+
+/* Always as tall as the tallest message, so one coming or going never moves the week. */
+.messages {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s3);
+  min-height: calc(var(--scheduler-control-h) + var(--scheduler-s4));
+  padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+}
+
+/* What stays true of the week, above it for as long as it is. */
+.standing {
+  padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+  overflow-wrap: anywhere;
+}
+
+.messages .busy:focus-visible {
+  outline: none;
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.messages .conflict {
+  padding-block: 3px;
+}
+
+/* Only holds the progress bar, which takes its place in the row. */
+.busy-row .bar {
+  display: contents;
+}
+
+/* Today's bar is still the earlier navy, and its words Salesforce's mono: here both are the design
+   system's, like all else on the page. */
+.progress-fill {
+  background: var(--scheduler-color-highlight);
+}
+
+.busy-text {
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-2);
+}
+
+.conflict-actions {
+  display: flex;
+  gap: var(--scheduler-s2);
+}
+
+.start-title {
+  font-size: 16px;
+}
+
+/* The one thing on the page while the week is read, and only if that takes a moment. */
+.opening {
+  padding: 60px 16px;
+  animation: appear 0s 300ms both;
+}
+
+.opening .progress {
+  max-width: 20rem;
+  margin: 0 auto;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.frame-scroll:focus-visible,
+.list:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: 2px;
+}
+
+/* A phone: the times stay in sight while the groups scroll under them. */
+@media (max-width: 40em) {
+  .corner,
+  .row-head {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--scheduler-surface-shelf);
+  }
+
+  .messages {
+    padding-block: var(--scheduler-s2);
+  }
+
+  .messages .conflict {
+    flex-wrap: wrap;
+    padding-block: var(--scheduler-s2);
+  }
+
+  .busy-row {
+    flex-wrap: wrap;
+  }
+
+  .busy-now {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
+/*
+ * High contrast (forced colours) takes away every background and shadow: the edges, the focus ring
+ * and the marks are drawn in the system's own colours instead.
+ */
+@media (forced-colors: active) {
+  .piece,
+  .scheduler-pop {
+    border: 1px solid CanvasText;
+  }
+
+  .scheduler-hairline,
+  .scheduler-pop-divider,
+  .legend-mark_gone {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  button.scheduler-item {
+    border: 1px solid ButtonBorder;
+  }
+
+  /* The day shown, and the checks while they are open. */
+  button.scheduler-item[aria-pressed="true"],
+  button.scheduler-item[aria-expanded="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  button.scheduler-item[aria-expanded="true"] b,
+  button.scheduler-item[aria-expanded="true"] .scheduler-look-mark {
+    color: HighlightText;
+  }
+
+  button.scheduler-item[aria-expanded="true"] .scheduler-look-mark {
+    background: HighlightText;
+  }
+
+  /* Something placed has an edge; Open has a dotted one; not at camp is hatched. */
+  .cell .cell-inner {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .cell_not-set-up .cell-inner {
+    outline-style: dashed;
+  }
+
+  .cell_open .cell-inner {
+    outline: 1px dotted GrayText;
+  }
+
+  .cell_away .cell-inner,
+  .legend-mark_away {
+    forced-color-adjust: none;
+    outline: none;
+    background: repeating-linear-gradient(
+      135deg,
+      Canvas 0 5px,
+      CanvasText 5px 6px
+    );
+  }
+
+  .legend-mark_away {
+    background: repeating-linear-gradient(
+      135deg,
+      Canvas 0 2px,
+      CanvasText 2px 3px
+    );
+  }
+
+  .cell_same .cell-inner {
+    outline: 2px solid Highlight;
+  }
+
+  .progress,
+  .week-checks .bar {
+    outline: 1px solid CanvasText;
+  }
+
+  .progress-fill,
+  .bar-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .scheduler-item:focus-visible,
+  .messages .busy:focus-visible,
+  .frame-scroll:focus-visible,
+  .list:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

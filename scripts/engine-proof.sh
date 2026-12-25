@@ -410,8 +410,10 @@ cmd_mutants() {
   [ "${#patches[@]}" -gt 0 ] || fail "no .patch or .diff file in $patch_dir: zero mistakes tried"
 
   mkdir -p "$OUT/logs" "$WORK"
-  # Own tests' sweeps: ordinary from MUTANT_SEEDS, tangled the test's own default (loose, dense and tight).
-  local envs=(-u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM -u FLOOR_SEEDS -u FLOOR_FROM "DIFF_SEEDS=$seeds" DIFF_FROM=1)
+  # Every test runs its own default sweep. Asked for more than the ordinary camps' own default, all
+  # that read DIFF_SEEDS do that many: other modules' sweeps need more than 1,000 to reach every rule.
+  local envs=(-u DIFF_SEEDS -u DIFF_FROM -u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM -u FLOOR_SEEDS -u FLOOR_FROM)
+  [ "$seeds" -eq "$REACH_FROM" ] || envs+=("DIFF_SEEDS=$seeds")
   local limit=$((minutes * 60))
   local rows="$OUT/mutants.tsv" info="$OUT/mutants-info.txt" p log t0 build_s run_s result detail passed failed rc
   : >"$rows"

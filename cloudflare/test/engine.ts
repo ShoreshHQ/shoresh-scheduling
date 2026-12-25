@@ -22,11 +22,14 @@ const core = new Core(() =>
   startEngine(new WebAssembly.Module(readFileSync(WASM)))
 );
 
+/** The core's reply, whole. */
+export function replyTo(ask: string): string {
+  return new TextDecoder().decode(core.ask(new TextEncoder().encode(ask)).json);
+}
+
 /** The core's answer; throws when it refuses. */
 export function answerTo(ask: string): unknown {
-  const reply = JSON.parse(
-    new TextDecoder().decode(core.ask(new TextEncoder().encode(ask)).json)
-  ) as { answer?: unknown };
+  const reply = JSON.parse(replyTo(ask)) as { answer?: unknown };
   if (reply.answer === undefined) {
     throw new Error(`the core refused: ${JSON.stringify(reply)}`);
   }

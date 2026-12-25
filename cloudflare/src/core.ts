@@ -1,5 +1,6 @@
 /**
- * The one doorway to the Rust core: everything else on Cloudflare asks it through here.
+ * The one doorway to the Rust core: the Worker and the browser's background worker
+ * (page/live-core.ts) both ask it through here.
  *
  * The core is a bare .wasm that imports nothing; text crosses as UTF-8 in its own memory
  * (core/README.md, "WebAssembly"): `input(len)` gives where to write a request, `answer(len)`
@@ -39,9 +40,12 @@ function isEngine(
   );
 }
 
-/** Starts the core from its compiled module. */
-export function startEngine(module: WebAssembly.Module): Engine {
-  const { exports } = new WebAssembly.Instance(module, {});
+/** Starts the core from its compiled module; `imports`, only for the copy that says how it goes. */
+export function startEngine(
+  module: WebAssembly.Module,
+  imports: WebAssembly.Imports = {}
+): Engine {
+  const { exports } = new WebAssembly.Instance(module, imports);
   if (!isEngine(exports)) {
     throw new Error("the .wasm does not have the core's exports");
   }

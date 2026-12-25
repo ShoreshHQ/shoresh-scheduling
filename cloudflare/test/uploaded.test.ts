@@ -11,8 +11,10 @@ import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
 import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
+import { BUILT, buildPage } from "../build/page.ts";
 import { published, startAccess } from "../local/access.ts";
 import { fromOwnPage } from "../src/own-page.ts";
+import { unpack } from "../src/packed.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 /** Where the built files would be, if they were written. */
@@ -26,12 +28,18 @@ const { config } = ts.parseConfigFileTextToJson(
 ) as {
   config: {
     main: string;
+    assets?: unknown;
     compatibility_date: string;
     exports: { Camp: { type: "durable-object"; storage: "sqlite" } };
   };
 };
 
-/** What wrangler.jsonc names, built. The core comes out as a file beside it, as it is. */
+const TYPES: Readonly<Record<string, "wasm" | "data">> = {
+  ".wasm": "wasm",
+  ".bin": "data"
+};
+
+/** What wrangler.jsonc names, built. The core and the page come out as files beside it, as they are. */
 function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
   return build({
     absWorkingDir: FOLDER,
@@ -39,7 +47,7 @@ function built(): Promise<BuildResult<{ write: false; metafile: true }>> {
     bundle: true,
     external: ["cloudflare:workers"],
     format: "esm",
-    loader: { ".wasm": "copy" },
+    loader: { ".wasm": "copy", ".bin": "copy" },
     metafile: true,
     outdir: OUT,
     write: false
@@ -54,6 +62,7 @@ describe("the Worker that would be uploaded", () => {
 
   before(async () => {
     access = await startAccess();
+    await buildPage();
     bundle = await built();
     const vars = {
       RUNS_ON: "this computer",
@@ -78,7 +87,7 @@ describe("the Worker that would be uploaded", () => {
                 bundle.outputFiles.map((file) => [
                   path.relative(OUT, file.path),
                   {
-                    type: file.path.endsWith(".wasm") ? "wasm" : "esm",
+                    type: TYPES[path.extname(file.path)] ?? "esm",
                     contents: new Uint8Array(file.contents)
                   }
                 ])
@@ -121,29 +130,39 @@ describe("the Worker that would be uploaded", () => {
 
   const send = async (
     address: string,
-    token: string,
+    token: string | undefined,
     headers: Record<string, string> = {},
     body?: string
-  ): Promise<{ status: number; text: string }> => {
+  ): Promise<{ status: number; type: string | null; text: string }> => {
     const response = await worker.dispatchFetch(`${SITE}${address}`, {
-      headers: { "cf-access-jwt-assertion": token, ...headers },
+      headers: {
+        ...(token !== undefined && { "cf-access-jwt-assertion": token }),
+        ...headers
+      },
       ...(body === undefined ? {} : { method: "POST", body })
     });
-    return { status: response.status, text: await response.text() };
+    return {
+      status: response.status,
+      type: response.headers.get("content-type"),
+      text: await response.text()
+    };
   };
 
   it("is src/worker.ts", () => {
     assert.equal(config.main, "src/worker.ts");
   });
 
-  it("has nothing in it but src/, what a screen asks, and the core", () => {
+  it("has nothing in it but src/, what a screen asks, the core, and the page", () => {
     const inside = Object.keys(bundle.metafile.inputs);
     assert.ok(inside.includes("src/requests.ts"));
     assert.deepEqual(
       inside.filter(
         (file) => !/^(?:src|\.\.\/screens\/records)\/[\w-]+\.ts$/.test(file)
       ),
-      ["../core/target/wasm32-unknown-unknown/release/engine.wasm"]
+      [
+        "../core/target/wasm32-unknown-unknown/release/engine.wasm",
+        "page/built/page.bin"
+      ]
     );
   });
 
@@ -155,6 +174,22 @@ describe("the Worker that would be uploaded", () => {
     assert.deepEqual(JSON.parse(people.text), {
       answer: [{ email: OWNER, role: "admin" }]
     });
+  });
+
+  it("gives none of the page's files to someone signed out or not on the list, and all to the owner", async () => {
+    const { files } = unpack(new Uint8Array(readFileSync(BUILT)).buffer);
+    assert.ok(files.length > 5);
+    for (const { address, type, etag } of files) {
+      for (const token of [undefined, access.signIn("stranger@camp.example")]) {
+        const got = await send(address, token, { "if-none-match": etag });
+        assert.equal(got.status, 403, address);
+        assert.match(got.text, /"signInNeeded"|"notOnTheList"/);
+      }
+      const got = await send(address, access.signIn(OWNER));
+      assert.deepEqual([got.status, got.type], [200, type], address);
+    }
+    // Nor does Cloudflare serve any file by itself, before the Worker is asked.
+    assert.equal(config.assets, undefined);
   });
 
   it("asks the camp's own records, once signed in", async () => {
