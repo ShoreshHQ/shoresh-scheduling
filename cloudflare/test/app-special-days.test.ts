@@ -7,6 +7,8 @@ import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { RowChange } from "../../screens/records/setup.ts";
+import { specialItemInUse } from "../../screens/setup/special-items.ts";
+import { addDays } from "../../screens/setup/weekdays.ts";
 import {
   answerWith,
   ask,
@@ -83,7 +85,7 @@ const setUp = (...rows: RowChange[]): Promise<unknown> =>
   camp.changeSetup(() => ({ rows }));
 const onDay = (
   id: string,
-  day: "Tuesday" | "Thursday" | "Monday",
+  day: "Tuesday" | "Thursday" | "Monday" | "Friday",
   what: { specialDay: string } | { specialEvent: string }
 ): RowChange => ({
   do: "add",
@@ -132,6 +134,34 @@ describe("a new special day", () => {
       day.plan.blocks.map((one) => one.id),
       ["b1", "b2", "b3", "b4", "b5", "b6"]
     );
+  });
+
+  it("names the bunk whose slot is taken, and a recurring activity it starts with is nothing planned", async () => {
+    // A camp kept so: setup itself never lets two have a bunk at one time.
+    const recurringTimes = CAMP.recurringTimes.map((row) => ({
+      ...row,
+      days: CAMP.program.days,
+      // Cabin Clean-Up, for three bunks, is at Lunch.
+      ...(row.id === "rec1" ? { timeBlock: "b4", lastTimeBlock: "b4" } : {})
+    }));
+    camp = campInThisTab(
+      fileOf({ ...CAMP, recurringTimes, weekExceptions: [] }),
+      tab()
+    );
+    answerWith(doorOver(camp));
+    const { id, seeded } = await added("SpecialDay", { Name: "Zoo" });
+    const { broughtIn, slotTaken } = seeded as Record<string, string[]>;
+    assert.deepEqual(broughtIn, ["Lunch", "Flag Raising", "Cabin Visit"]);
+    assert.deepEqual(
+      slotTaken,
+      ["g00", "g01", "g02"].map(
+        (one) =>
+          `Cabin Clean-Up · ${CAMP.groups.find((row) => row.id === one)?.name ?? ""}`
+      )
+    );
+    const { planState, periods } = await briefOf(id);
+    assert.equal(planState, "empty");
+    assert.deepEqual(periods[3]?.items, ["Cabin Visit"]);
   });
 
   it("starts with nothing where there are no time blocks to start from", async () => {
@@ -300,6 +330,52 @@ describe("special days and events in setup", () => {
     assert.deepEqual((await special()).specialDays, []);
   });
 
+  it("is said to be on each day in the order camp has them, the last of a week too, up to 20", () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, w) => ({
+        id: `w${String(w)}`,
+        // Named against their dates, and kept so.
+        name: `Week ${String(count - w)}`,
+        startDate: addDays("2026-01-04", 7 * (count - w)),
+        endDate: addDays("2026-01-04", 7 * (count - w) + 4)
+      }));
+    const say = (): string => "special day";
+    const words = { s: say, p: say, sIn: say, pIn: say, aIn: say };
+    const said = (count: number): string | null =>
+      specialItemInUse(
+        "SpecialDay",
+        "zoo",
+        {
+          season: { startDate: "2026-01-04", numberedDays: false },
+          programs: [],
+          weeks: rows(count),
+          specialDays: [{ id: "zoo", name: "Zoo" }],
+          specialDates: rows(count).map(({ id }) => ({
+            id: `on-${id}`,
+            week: id,
+            day: "Thursday",
+            specialDay: "zoo",
+            specialEvent: null
+          }))
+        },
+        words
+      );
+    const names = (count: number): string[] =>
+      Array.from(
+        { length: count },
+        (_, w) => `Week ${String(w + 1)} · Thursday`
+      );
+    assert.ok(
+      said(3)?.includes(
+        `it is on ${names(2).join(", ")} and Week 3 · Thursday.`
+      )
+    );
+    assert.ok(
+      said(20)?.includes(`${names(19).join(", ")} and Week 20 · Thursday.`)
+    );
+    assert.ok(said(21)?.includes(`${names(20).join(", ")} and more.`));
+  });
+
   it("an event keeps its location from being deleted, and goes with a merged one", async () => {
     const { id } = await added("SpecialEvent", {
       Name: "Carnival",
@@ -372,6 +448,33 @@ describe("special days and events in setup", () => {
     assert.deepEqual(await changed(), []);
     await setUp(onDay("d2", "Tuesday", { specialDay: day }));
     assert.deepEqual(await changed(), ["Field Day"]);
+  });
+
+  it("an opened week keeps only the setup it is built from, and says what is put back as it was", async () => {
+    await added("SpecialDay", { Name: "Field Day" });
+    const fair = await added("SpecialEvent", { Name: "Carnival" });
+    await setUp(onDay("d1", "Thursday", { specialEvent: fair.id }));
+    const [day] = (await camp.setup()).specialDays;
+    assert.ok(day?.plan);
+    await setUp(onDay("d2", "Friday", { specialDay: day.id }));
+    const then = await setupNow(camp, "w2");
+    assert.deepEqual([...then.keys()], ["specialDates d2"]);
+    const changed = (): Promise<string[]> => changedSince(camp, then, "w2");
+    assert.deepEqual(await changed(), []);
+    // Off again, setup is as the file has it: not as the week was opened.
+    await setUp({ do: "delete", kind: "specialDates", id: "d2" });
+    assert.deepEqual(await changed(), ["Field Day"]);
+    await setUp(onDay("d2", "Friday", { specialDay: day.id }));
+
+    const [swim] = (await camp.setup()).activities;
+    assert.ok(swim);
+    const to = (more: object): Promise<unknown> =>
+      setUp({ do: "change", kind: "activities", row: { ...swim, ...more } });
+    await to({ name: "Lake" });
+    const renamed = await setupNow(camp, "w2");
+    assert.deepEqual(await changedSince(camp, renamed, "w2"), []);
+    await to({});
+    assert.deepEqual(await changedSince(camp, renamed, "w2"), [swim.name]);
   });
 
   it("stay as they are across a reload", async () => {

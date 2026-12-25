@@ -95,9 +95,7 @@ export async function changedSince(
       setup[kind].filter((one) => "id" in one && `${kind} ${one.id}` === key)
     )[0];
     const before = JSON.parse(text) as object | null;
-    return said(row ?? null) === said(before)
-      ? []
-      : [row ?? before ?? {}];
+    return said(row ?? null) === said(before) ? [] : [row ?? before ?? {}];
   });
   return [...new Set([...changed, ...putBack].map(nameOf))];
 }
