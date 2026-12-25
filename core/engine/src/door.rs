@@ -49,12 +49,18 @@ use serde_json::{Map, Value};
 
 use crate::canonical::canonical;
 use crate::failure::{Failure, Problem};
+use crate::progress::Listener;
 use crate::{at_camp, cell};
 
 /// Answers one request. Never panics: a request it can't read is refused.
 pub fn answer(request: &str) -> String {
+    answer_heard(request, None)
+}
+
+/// [`answer`], with a Generate heard as it goes (`progress.rs`). The answer is the same.
+pub fn answer_heard(request: &str, listener: Option<Listener>) -> String {
     let mut out = Map::new();
-    match call(request) {
+    match call(request, listener) {
         Ok(value) => out.insert("answer".into(), value),
         Err(failure) => out.insert("failure".into(), failure.to_json()),
     };
@@ -121,7 +127,7 @@ fn object_of<'a>(request: &'a Value, name: &'static str) -> Result<&'a Value, Fa
     Ok(value)
 }
 
-fn call(request: &str) -> Result<Value, Failure> {
+fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
     let request: Value =
         serde_json::from_str(request).map_err(|_| refused("requestNotJson", None))?;
     let name = request
@@ -168,7 +174,10 @@ fn call(request: &str) -> Result<Value, Failure> {
         // A whole Generate: the week built, as the week cases hold it, with the run's rule checks.
         "generate" => {
             let camp = object_of(&request, "camp")?;
-            Ok(crate::week::generate(camp))
+            Ok(match listener {
+                Some(listener) => crate::week::generate_heard(camp, listener),
+                None => crate::week::generate(camp),
+            })
         }
         // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
         "writeWhy" => {

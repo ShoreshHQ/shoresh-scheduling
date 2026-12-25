@@ -131,7 +131,7 @@ describe("requests the Worker refuses", () => {
   });
 
   it("any other address or method: refused", async () => {
-    const address = await send("{}", {}, "/");
+    const address = await send("{}", {}, "/nowhere");
     assert.equal(address.text, refused("noSuchAddress"));
     assert.equal(address.status, 404);
     const response = await fetch(`${server.url}/week`, {
