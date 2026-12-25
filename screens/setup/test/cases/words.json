@@ -1,0 +1,87 @@
+{
+  "standard": {
+    "Season": ["Season", "Seasons", "season", "seasons"],
+    "Week": ["Week", "Weeks", "week", "weeks"],
+    "Program": ["Program", "Programs", "program", "programs"],
+    "Division": ["Division", "Divisions", "division", "divisions"],
+    "Group": ["Group", "Groups", "group", "groups"],
+    "TimeBlock": ["Time block", "Time blocks", "time block", "time blocks"],
+    "Activity": ["Activity", "Activities", "activity", "activities"],
+    "FixedActivity": [
+      "Fixed activity",
+      "Fixed activities",
+      "fixed activity",
+      "fixed activities"
+    ],
+    "RecurringActivity": [
+      "Recurring activity",
+      "Recurring activities",
+      "recurring activity",
+      "recurring activities"
+    ],
+    "ElectiveSet": [
+      "Elective set",
+      "Elective sets",
+      "elective set",
+      "elective sets"
+    ],
+    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+  },
+  "camp": {
+    "Season": ["Session", "Sessions", "Session", "Sessions"],
+    "Week": ["Week", "Weeks", "week", "weeks"],
+    "Program": ["Program", "Programs", "program", "programs"],
+    "Division": ["Edah", "Edot", "Edah", "Edot"],
+    "Group": ["Bunk", "Bunks", "Bunk", "Bunks"],
+    "TimeBlock": ["Period", "Periods", "Period", "Periods"],
+    "Activity": ["Activity", "Activities", "activity", "activities"],
+    "FixedActivity": [
+      "Fixed activity",
+      "Fixed activities",
+      "fixed activity",
+      "fixed activities"
+    ],
+    "RecurringActivity": [
+      "Recurring activity",
+      "Recurring activities",
+      "recurring activity",
+      "recurring activities"
+    ],
+    "ElectiveSet": [
+      "Elective set",
+      "Elective sets",
+      "elective set",
+      "elective sets"
+    ],
+    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+  },
+  "about": "Each term as the four ways today's c/terms say it: on its own, plural, in a sentence, plural in a sentence. 'standard' is a camp with no words of its own; 'camp' has its own for Season (Session), Division (Edah, Edot), Group (Bunk) and TimeBlock (Period). Jest checks each table against c/terms buildTerms, so the node test can use it without a copy of that code. 'sessions' has only Week as Session (Apex WeekTriggerHandlerTest's camp).",
+  "sessions": {
+    "Season": ["Season", "Seasons", "season", "seasons"],
+    "Week": ["Session", "Sessions", "Session", "Sessions"],
+    "Program": ["Program", "Programs", "program", "programs"],
+    "Division": ["Division", "Divisions", "division", "divisions"],
+    "Group": ["Group", "Groups", "group", "groups"],
+    "TimeBlock": ["Time block", "Time blocks", "time block", "time blocks"],
+    "Activity": ["Activity", "Activities", "activity", "activities"],
+    "FixedActivity": [
+      "Fixed activity",
+      "Fixed activities",
+      "fixed activity",
+      "fixed activities"
+    ],
+    "RecurringActivity": [
+      "Recurring activity",
+      "Recurring activities",
+      "recurring activity",
+      "recurring activities"
+    ],
+    "ElectiveSet": [
+      "Elective set",
+      "Elective sets",
+      "elective set",
+      "elective sets"
+    ],
+    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+  }
+}

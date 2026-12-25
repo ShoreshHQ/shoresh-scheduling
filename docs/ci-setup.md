@@ -49,7 +49,7 @@ after #831, which settles those names; until it is, check by hand that this prin
 
 How the coordinator puts a batch in:
 
-1. Each change is ready: its own pull request, quick checks green, both reviews done and fixed.
+1. Each change is ready: its own pull request, quick checks green, its reviews done and fixed.
 2. Make `batch/<yyyy-mm-dd>-<n>` from the latest main and merge each ready branch into it
    (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
    its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.

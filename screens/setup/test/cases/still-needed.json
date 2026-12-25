@@ -1,0 +1,478 @@
+{
+  "about": "What a week still needs before it can be built, the sentence that says it, and the setup menu's marks (readiness.js describeSetupGaps; c/setupRules stillNeeded, stillNeededSentence, menuMarks). A setup here is only what those read: weeks, programs with their days, divisions (noDivision marks a holding record), groups, time blocks per program, and activities, as counts or ids. 'words' names a table in words.json. 'sentence' is the sentence's parts joined. 'marks' leaves out what the menu does not mark here. Run by Jest against c/setupRules and by node --test against screens/setup/needed.ts.",
+  "cases": [
+    {
+      "name": "nothing set up",
+      "setup": {
+        "weeks": 0,
+        "programs": [],
+        "divisions": [],
+        "groups": [],
+        "timeBlocks": [],
+        "activities": 0
+      },
+      "words": "standard",
+      "needed": [
+        {
+          "screen": "weeks",
+          "label": "Weeks"
+        },
+        {
+          "screen": "programs",
+          "label": "Programs"
+        },
+        {
+          "screen": "activities",
+          "label": "Activities"
+        }
+      ],
+      "sentence": "3 things still needed before you can build the schedule: Weeks, Programs and Activities.",
+      "marks": {
+        "weeks": "needed",
+        "programs": "needed",
+        "activities": "needed"
+      },
+      "cite": "setupRules.test.js; readiness.js describeSetupGaps"
+    },
+    {
+      "name": "everything there",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [],
+      "sentence": "",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "done",
+        "activities": "done"
+      },
+      "cite": ""
+    },
+    {
+      "name": "a program with nothing under it",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [],
+        "groups": [],
+        "timeBlocks": [],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [
+        {
+          "screen": "divisions",
+          "label": "Divisions"
+        },
+        {
+          "screen": "groups",
+          "label": "Groups"
+        },
+        {
+          "screen": "timeBlocks",
+          "label": "Time blocks"
+        }
+      ],
+      "sentence": "3 things still needed before you can build the schedule: Divisions, Groups and Time blocks.",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "needed",
+        "groups": "needed",
+        "timeBlocks": "needed",
+        "activities": "done"
+      },
+      "cite": ""
+    },
+    {
+      "name": "groups held in no division need no division of their own",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          }
+        ],
+        "timeBlocks": [],
+        "activities": 1
+      },
+      "words": "camp",
+      "needed": [
+        {
+          "screen": "timeBlocks",
+          "label": "Periods"
+        }
+      ],
+      "sentence": "One thing still needed before you can build the schedule: Periods.",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "needed",
+        "activities": "done"
+      },
+      "cite": "DIV-1.1"
+    },
+    {
+      "name": "a division with no groups",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          }
+        ],
+        "groups": [],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "camp",
+      "needed": [
+        {
+          "screen": "groups",
+          "label": "Bunks"
+        }
+      ],
+      "sentence": "One thing still needed before you can build the schedule: Bunks.",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "needed",
+        "timeBlocks": "done",
+        "activities": "done"
+      },
+      "cite": ""
+    },
+    {
+      "name": "a program running no day",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": []
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [
+        {
+          "screen": "programs",
+          "label": "Days"
+        }
+      ],
+      "sentence": "One thing still needed before you can build the schedule: Days.",
+      "marks": {
+        "weeks": "done",
+        "programs": "needed",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "done",
+        "activities": "done"
+      },
+      "cite": "PROG-1.2"
+    },
+    {
+      "name": "two programs, the second chosen, with no time blocks",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          },
+          {
+            "id": "p2",
+            "days": ["Saturday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          },
+          {
+            "id": "d2",
+            "program": "p2",
+            "noDivision": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          },
+          {
+            "id": "g2",
+            "division": "d2"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [
+        {
+          "screen": "timeBlocks",
+          "label": "Time blocks"
+        }
+      ],
+      "sentence": "One thing still needed before you can build the schedule: Time blocks.",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "needed",
+        "activities": "done"
+      },
+      "cite": "WEEK-1.1; PROG-1.1",
+      "programId": "p2"
+    },
+    {
+      "name": "two programs, none chosen: the first",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          },
+          {
+            "id": "p2",
+            "days": ["Saturday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          },
+          {
+            "id": "d2",
+            "program": "p2",
+            "noDivision": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          },
+          {
+            "id": "g2",
+            "division": "d2"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [],
+      "sentence": "",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "needed",
+        "activities": "done"
+      },
+      "cite": "the menu counts every program, the sentence only the chosen one"
+    },
+    {
+      "name": "an unknown program chosen: the first",
+      "setup": {
+        "weeks": 2,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 1
+      },
+      "words": "standard",
+      "needed": [],
+      "sentence": "",
+      "marks": {
+        "weeks": "done",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "done",
+        "activities": "done"
+      },
+      "cite": "",
+      "programId": "nope"
+    },
+    {
+      "name": "one thing, then two",
+      "setup": {
+        "weeks": 0,
+        "programs": [
+          {
+            "id": "p1",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+          }
+        ],
+        "divisions": [
+          {
+            "id": "d1",
+            "program": "p1",
+            "noDivision": false
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "division": "d1"
+          }
+        ],
+        "timeBlocks": [
+          {
+            "id": "t1",
+            "program": "p1"
+          }
+        ],
+        "activities": 0
+      },
+      "words": "standard",
+      "needed": [
+        {
+          "screen": "weeks",
+          "label": "Weeks"
+        },
+        {
+          "screen": "activities",
+          "label": "Activities"
+        }
+      ],
+      "sentence": "2 things still needed before you can build the schedule: Weeks and Activities.",
+      "marks": {
+        "weeks": "needed",
+        "programs": "done",
+        "divisions": "done",
+        "groups": "done",
+        "timeBlocks": "done",
+        "activities": "needed"
+      },
+      "cite": ""
+    }
+  ]
+}
