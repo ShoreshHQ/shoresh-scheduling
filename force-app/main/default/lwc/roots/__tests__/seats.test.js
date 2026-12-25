@@ -49,10 +49,9 @@ const nameOf = (key) =>
   element.shadowRoot
     .querySelector(`[data-card="${key}"]`)
     .getAttribute("aria-label");
-const calmWords = () =>
-  element.shadowRoot
-    .querySelector('[data-id="roots-hand"]')
-    .shadowRoot.querySelector('[data-id="calm"]').textContent;
+const handEl = () =>
+  element.shadowRoot.querySelector('[data-id="roots-hand"]').shadowRoot;
+const calmWords = () => handEl().querySelector('[data-id="calm"]').textContent;
 const wordsOn = (key) =>
   [
     ...element.shadowRoot
@@ -87,20 +86,40 @@ it("says the seats couldn't be read in their card's name, and in no other", asyn
   expect(nameOf("schedules")).not.toContain("read");
 });
 
-it("doesn't say nothing needs a look until the seats are read", async () => {
+// Nothing else needs a look: every week is built.
+it.each([
+  ["", "coming", { seatsComing: true }],
+  ["", "unread", { seatsUnread: true }],
+  ["Nothing needs a look", "read", SEATS]
+])('says "%s" of a calm camp whose seats are %s', async (said, _, more) => {
   const [[, table, show]] = showWithSeats.mock.calls;
-  // Nothing else needs one: every week is built.
-  for (const [more, said] of [
-    [{ seatsComing: true }, ""],
-    [{ seatsUnread: true }, ""],
-    [SEATS, "Nothing needs a look"]
-  ]) {
-    show({ ...table, ...more });
-    // eslint-disable-next-line no-await-in-loop
-    await flush();
-    expect(calmWords()).toBe(said);
-  }
+  show({ ...table, ...more });
+  await flush();
+  expect(calmWords()).toBe(said);
 });
+
+it.each([
+  ["being read again", { seatsComing: true }],
+  ["unread", { seatsUnread: true }]
+])(
+  "keeps a short elective's card in the hand while the seats are %s",
+  async (_, more) => {
+    const [[, table, show]] = showWithSeats.mock.calls;
+    const known = {
+      ...table,
+      ...SEATS,
+      shortSeats: [{ name: "Ropes", fewest: 5, minimum: 6, seats: 12 }]
+    };
+    show(known);
+    await flush();
+    show({ ...known, ...more });
+    await flush();
+    const cards = handEl().querySelectorAll("[data-hand]:not([data-gone])");
+    expect([...cards].map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Ropes is one seat short of its minimum."
+    ]);
+  }
+);
 
 it("never shows seats that come once another season is open", async () => {
   const [[, table, show]] = showWithSeats.mock.calls;
