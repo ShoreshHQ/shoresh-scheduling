@@ -10,7 +10,12 @@ const REPO = path.resolve(import.meta.dirname, "../..");
 const LWC = path.join(REPO, "force-app/main/default/lwc");
 const APP = path.join(REPO, "cloudflare/app");
 
+/** One word of how a build is going: how far, 0 to 1, and what it is doing then (c/engine NOW). */
+export type Step = readonly [part: number, now: unknown];
+
 export interface AppModules {
+  /** Everything today's engine says as it builds this, a step at a time. */
+  readonly stepsOf: (input: object) => Step[];
   /** Generate's whole input for this camp's week, read through the door as the screen reads it. */
   readonly inputOf: (
     camp: CampWeek,
@@ -24,6 +29,15 @@ import { campInThisTab } from "${APP}/door/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
 import { buildTerms } from "c/terms";
+import { generateWeekSteps } from "c/engine";
+export function stepsOf(input) {
+  const watch = {};
+  const said = [];
+  for (const part of generateWeekSteps(input, watch)) {
+    said.push([part, JSON.parse(JSON.stringify(watch.now ?? null))]);
+  }
+  return said;
+}
 export async function inputOf(camp, option) {
   const kept = new Map();
   const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };

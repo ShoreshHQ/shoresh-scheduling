@@ -56,6 +56,17 @@ describe("the app's weeks, built by the Rust core", () => {
   });
 
   for (const { key, camp } of trialCamps()) {
+    it(`say on the ${key} camp what today's says as it builds`, async () => {
+      const input = await app.inputOf(withSalesforceIds(camp), 1);
+      const { answer } = JSON.parse(
+        replyTo(
+          generateRequest(input, WORDS).replace('"generate"', '"progress"')
+        )
+      ) as { answer: unknown[] };
+      assert.ok(answer.length > 20, String(answer.length));
+      assert.deepEqual(answer, app.stepsOf(input));
+    });
+
     for (const option of [1, 2, 3]) {
       it(`are today's on the ${key} camp, option ${String(option)}`, async () => {
         const input = await app.inputOf(withSalesforceIds(camp), option);

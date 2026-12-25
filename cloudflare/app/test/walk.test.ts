@@ -72,7 +72,9 @@ const GENERATE = '[data-id="generate"] button';
 /** What a drag asks to save, until the hand edits' own calls are answered (door/hand-edits.ts). */
 const NOT_YET = "Not answered here yet: GeneratedScheduleController.saveSlots";
 /** Settings' learned answers, until door/learned.ts answers them. */
-const NOT_LEARNED = "Not answered here yet: LearnedController.getLearned";
+const NOT_LEARNED = ["getLearned", "getLearnedHistory"].map(
+  (call) => `Not answered here yet: LearnedController.${call}`
+);
 
 describe("the app, walked", () => {
   let chrome: Chrome;
@@ -358,7 +360,7 @@ describe("the app, walked", () => {
           .waitFor();
         await picture(page, "11-terms");
       },
-      { allowed: [NOT_LEARNED] }
+      { allowed: NOT_LEARNED }
     ));
 
   it("is sent squeezed, with every licence", () =>
