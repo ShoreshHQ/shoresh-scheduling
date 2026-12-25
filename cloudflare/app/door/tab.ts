@@ -99,13 +99,17 @@ export function hold(
   holding.set(name, one);
   return one;
 }
+/** Waits for it no more: another page has it, and may let go of it only to have it again. */
+export function letGo(name: string): void {
+  // Nothing, once it is granted.
+  holding.get(name)?.stop.abort();
+  holding.delete(name);
+}
 /** Whether this page has it; when another page goes on having it, this one waits no more. */
 export async function held(name: string): Promise<boolean> {
-  const { granted, stop } = hold(name);
+  const { granted } = hold(name);
   const late = setTimeout(() => {
-    // Nothing, once it is granted.
-    stop.abort();
-    holding.delete(name);
+    letGo(name);
   }, LONGEST_HANDOVER);
   const isHeld = await granted;
   if (isHeld) {
@@ -230,6 +234,12 @@ export function staysHere(): void {
   setInterval(sayHere, BEAT);
   (naming ??= named()).catch(() => undefined);
   document.addEventListener("visibilitychange", sayHere);
+  // The page before this one may go, and sign as it does, only after this one has begun.
+  addEventListener("storage", ({ key, newValue }) => {
+    if (newValue !== null && key?.startsWith(SIGN) === true) {
+      sayHere();
+    }
+  });
   addEventListener("pagehide", ({ persisted }) => {
     sayHere();
     hasLeft = true;
