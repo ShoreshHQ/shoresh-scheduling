@@ -743,10 +743,21 @@ describe("last year's week", () => {
         locks: []
       }
     ]);
+    // Saved versions says when it was saved, and no reason: a person didn't.
+    const [known, ...others] = camp.kept("scheduleFacts");
+    assert.equal(others.length, 0);
+    assert.deepEqual(known, {
+      id: version.id,
+      savedAt: known?.savedAt,
+      reason: null,
+      publishedAt: null
+    });
+    assert.ok(Math.abs(Date.now() - Date.parse(known.savedAt ?? "")) < 60_000);
     open(NOTHING_CHANGED);
     // The week it brought in is its own, so it keeps nothing the import made.
     undid(await undo(importId), { removed: 1 });
     assert.deepEqual(schedules(), []);
+    assert.deepEqual(camp.kept("scheduleFacts"), []);
   });
 
   it("isn't kept twice, unless a cell, its name or its week differs", async () => {
@@ -1279,6 +1290,26 @@ describe("what is left for later", () => {
     assert.equal(
       questions[3],
       `guessed|season|Group|Evening Camp|Barn Owls|division|${barn}`
+    );
+  });
+
+  it("remembers a guess that a group is in no division as none, not as its holder's name (DIV-1.1)", async () => {
+    await save({
+      divisions: [
+        {
+          key: "D|Loner",
+          id: null,
+          programKey: "p2",
+          name: "Loner",
+          noDivision: true
+        }
+      ],
+      groups: [{ key: "G|L", id: null, divisionKey: "D|Loner", name: "Loner" }],
+      guessed: [{ key: "G|L", fields: ["division"] }]
+    });
+    assert.deepEqual(
+      camp.kept("learned").map(({ answer }) => answer),
+      [""]
     );
   });
 

@@ -1198,10 +1198,16 @@ describe("the app, walked", () => {
         ]) {
           assert.doesNotMatch(says, untrue);
         }
-        // The two steps that work here: the walks by mouse are their clicks.
+        // The steps that work here: the walks by mouse are their clicks (last-year.test.ts has the first).
         assert.deepEqual(
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
+            "▾",
+            "New season",
+            "Create season",
+            "Roots",
+            "Import last year",
+            "Sample camp (made up).xlsx",
             "Generated Schedule",
             "Generate a schedule",
             "Generated Schedule",

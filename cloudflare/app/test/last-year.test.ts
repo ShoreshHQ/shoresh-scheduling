@@ -87,6 +87,32 @@ const setupNow = (page: Page) =>
     };
   });
 
+/** Each season kept in this tab, and what a sample camp should bring into one. */
+const seasonsNow = (page: Page) =>
+  page.evaluate(() => {
+    const { camp } = JSON.parse(
+      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
+    ) as {
+      camp: {
+        seasons: {
+          setup: { season: { name: string } } & Record<
+            "groups" | "activities" | "fixedActivities" | "electiveSets",
+            { name: string }[]
+          >;
+        }[];
+      };
+    };
+    const names = (rows: { name: string }[]): string[] =>
+      rows.map(({ name }) => name).sort();
+    return camp.seasons.map(({ setup }) => ({
+      name: setup.season.name,
+      groups: setup.groups.length,
+      activities: names(setup.activities),
+      fixedActivities: names(setup.fixedActivities),
+      electiveSets: names(setup.electiveSets)
+    }));
+  });
+
 describe("last year's schedules in Chrome", () => {
   let chrome: Chrome;
   before(async () => {
@@ -167,19 +193,40 @@ describe("last year's schedules in Chrome", () => {
       const field = (name: string) =>
         page.locator(`[data-field="${name}"] input`);
       await field("name").fill("Sample summer");
-      await field("startDate").fill("2031-06-23");
-      await field("endDate").fill("2031-08-15");
+      await field("start").fill("2031-06-23");
+      await field("end").fill("2031-08-15");
       await picture(page, "sample-1-season");
       await page.getByRole("button", { name: "Create season" }).click();
       await page.locator('c-menu [data-screen="roots"]').click();
       await openLastYear(page);
       await give(page, readFileSync(SAMPLE));
       await picture(page, "sample-2-review");
-      console.log(await screen(page).innerText());
-      await part(page, "save").click();
-      await page.waitForTimeout(2500);
-      await picture(page, "sample-3-saved");
-      console.log("SAVED", await screen(page).innerText());
+      const review = screen(page);
+      await review.getByText("Same: call it “Music”").click();
+      await review.getByText("Session 1 (starts Jun 23)").first().click();
+      await picture(page, "sample-3-answered");
+      await save(page, "Add");
+      await picture(page, "sample-4-saved");
+      assert.match(
+        await review.innerText(),
+        /Imported from last year\.xlsx\.\s+Added\s+6 Bunks/
+      );
+      const [, sample] = await seasonsNow(page);
+      assert.deepEqual(sample, {
+        name: "Sample summer",
+        groups: 6,
+        activities: [
+          "Archery",
+          "Art",
+          "Boating",
+          "Gym games",
+          "Music",
+          "Soccer",
+          "Swim"
+        ],
+        fixedActivities: ["Lunch"],
+        electiveSets: ["Chugim"]
+      });
     }));
 
   it("have a season's copy undone on Roots, and the copy is gone", () =>
@@ -188,7 +235,26 @@ describe("last year's schedules in Chrome", () => {
       await page.locator('[data-id="copy-season"]').click();
       const form = page.locator("c-copy-season");
       await form.locator("input").first().waitFor();
-      console.log(await form.innerText(), await form.locator("input").count());
+      await form.locator("input").first().fill("Next Summer");
+      await form.locator('[data-id="start"] input').fill("2027-07-05");
+      await form.locator('[data-id="new-weeks"]').waitFor();
       await picture(page, "copy-1-form");
+      await form.locator('[data-id="copy"]').click();
+      await form.waitFor({ state: "hidden" });
+      await page.locator('c-menu [data-screen="roots"]').click();
+      const roots = page.locator("c-roots");
+      await roots.getByText('Last import: the copy of "Medium Camp"').waitFor();
+      await picture(page, "copy-2-roots");
+      await roots.getByRole("button", { name: "Undo last import" }).click();
+      await page
+        .locator("c-ask")
+        .getByRole("button", { name: /^Undo/ })
+        .click();
+      await page.getByText("Import undone", { exact: false }).first().waitFor();
+      await picture(page, "copy-3-undone");
+      assert.deepEqual(
+        (await seasonsNow(page)).map(({ name }) => name),
+        ["Medium Camp"]
+      );
     }));
 });

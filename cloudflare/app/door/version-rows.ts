@@ -76,7 +76,7 @@ export const listedIn = (
     )
     .slice(0, MOST_LISTED);
 
-const factsRow = (row: Facts): KeptRow => ({ kind: FACTS, id: row.id, row });
+export const factsRow = (row: Facts): KeptRow => ({ kind: FACTS, id: row.id, row });
 export const scheduleRowOf = (row: Schedule): KeptRow => ({
   kind: SCHEDULES,
   id: row.id,

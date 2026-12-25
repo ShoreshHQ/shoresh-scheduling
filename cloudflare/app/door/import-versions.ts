@@ -14,6 +14,7 @@ import { rowIn, unreadable } from "./import-plan.ts";
 import type { Item } from "./import-setup-plan.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
 import { newId } from "./setup-edit.ts";
+import { factsRow, scheduleRowOf, withoutSchedule } from "./version-rows.ts";
 
 type Day = Schedule["days"][number];
 const MOST_NAME = 80;
@@ -131,10 +132,12 @@ export const schedulesIn = (
     .filter(({ program }) => programs.some(({ id }) => id === program));
 
 export class Versions {
+  readonly #camp: CampInTab;
   readonly #was: ReadonlyMap<string, Schedule>;
   readonly #now: Map<string, Schedule>;
 
   constructor(camp: CampInTab, now: Pick<SeasonSetup, "programs">) {
+    this.#camp = camp;
     const kept = schedulesIn(camp, now).map((one) => [one.id, one] as const);
     this.#was = new Map(kept);
     this.#now = new Map(kept);
@@ -178,12 +181,20 @@ export class Versions {
 
   /** Every schedule that differs, to be kept or deleted beside the change to setup. */
   changes(): KeptRow[] {
+    const savedAt = new Date().toISOString();
     const kept = this.all()
       .filter((one) => this.#was.get(one.id) !== one)
-      .map((one): KeptRow => ({ kind: SCHEDULES, id: one.id, row: one }));
+      .flatMap((one) => [
+        scheduleRowOf(one),
+        ...(this.#was.has(one.id)
+          ? []
+          : [
+              factsRow({ id: one.id, savedAt, reason: null, publishedAt: null })
+            ])
+      ]);
     const gone = [...this.#was.keys()]
       .filter((id) => !this.#now.has(id))
-      .map((id): KeptRow => ({ kind: SCHEDULES, id, row: null }));
+      .flatMap((id) => withoutSchedule(this.#camp, id));
     return [...kept, ...gone];
   }
 }
