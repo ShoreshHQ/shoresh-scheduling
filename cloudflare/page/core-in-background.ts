@@ -84,8 +84,10 @@ export interface CoreInBackground {
    */
   readonly forSaves: (request: string) => Promise<string>;
   /**
-   * Begins fetching the core's file now, asking nothing, so that a person's first build finds it
-   * there. Where it doesn't come, nothing is said and it is fetched again at the first question.
+   * Begins fetching the core's file (and its worker's script) now, asking nothing, so that a person's
+   * first build or save finds them on the way. A question waits for whatever is left of the download,
+   * inside its own time. Where it doesn't come, nothing is said and it is fetched again at the first
+   * question.
    */
   readonly warm: () => void;
 }

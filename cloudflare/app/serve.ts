@@ -78,6 +78,8 @@ export async function serveApp(
   const headersOf = headersIn(
     readFileSync(path.join(folder, "_headers"), "utf8")
   );
+  // A 404 carries the headers the rules give its address, as Cloudflare's header rules go by address and
+  // not by whether a file is there: a made-up file in this build's own folder is 404 and 'kept a year'.
   const server = createServer((request, reply) => {
     const { pathname, search } = new URL(request.url ?? "/", "http://here");
     // An address is a folder's, with its last slash added: a page's own links need it.
@@ -88,7 +90,7 @@ export async function serveApp(
           there ? 307 : 404,
           there
             ? { location: `${path.posix.normalize(pathname)}/${search}` }
-            : {}
+            : headersOf(pathname)
         )
         .end();
       return;
@@ -99,7 +101,7 @@ export async function serveApp(
     );
     const kind = KINDS[path.extname(file)];
     if (!file.startsWith(folder + path.sep) || kind === undefined) {
-      reply.writeHead(404).end();
+      reply.writeHead(404, headersOf(pathname)).end();
       return;
     }
     const headers = headersOf(pathname);
@@ -124,7 +126,7 @@ export async function serveApp(
           })
           .end(body);
       },
-      () => reply.writeHead(404).end()
+      () => reply.writeHead(404, headersOf(pathname)).end()
     );
   });
   await new Promise<void>((ready) => server.listen(port, "127.0.0.1", ready));

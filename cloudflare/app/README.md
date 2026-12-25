@@ -146,3 +146,10 @@ that end a button: "Set it up" on a Generated Schedule cell ("This copy can't se
 Schedule yet", `door/special-placing.ts`; Restore can bring such cells in), a season with more than one
 program ("can't open a Week yet", `door/here.ts`), and fields the store has no place for ("can't keep
 all of that yet", `door/errors.ts`).
+
+## The engine's download and a save's minute
+
+The engine's file and its worker's script start coming as the page opens (`core.warm()` in `page/start.ts`),
+so the first build or save usually finds them on the way. A question still waits for whatever is left of
+the download, inside its own time (a save's one minute): a very slow line can still run it out. Then the
+question fails as it does today, and the file is fetched again at the next one.

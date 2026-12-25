@@ -1,7 +1,7 @@
 /**
  * What a tab keeps of a camp is found again by the camp's fixed name, not by the address of the file it
  * came from, which changes with every build (app/page/start.ts); and the page starts the engine's file
- * coming as soon as the camp is on screen.
+ * coming as the page opens, before the camp is read.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

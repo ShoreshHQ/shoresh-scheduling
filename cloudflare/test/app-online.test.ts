@@ -349,10 +349,12 @@ describe("the app, built to be given out at /try/", () => {
     ]) {
       const missing = await get(nothing);
       assert.equal(missing.status, 404, nothing);
-      // A file missing for a moment in a deploy must not be remembered as missing.
-      assert.doesNotMatch(
-        missing.headers.get("cache-control") ?? "",
-        /max-age=[1-9]|immutable/,
+      // A file missing for a moment in a deploy must not be remembered as missing, except that one
+      // address in this build's own folder, where the header rules (by address) say "a year".
+      const own = nothing.startsWith(`/try/v/${id}/`);
+      assert.equal(
+        (missing.headers.get("cache-control") ?? "").includes("immutable"),
+        own,
         nothing
       );
     }
