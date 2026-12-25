@@ -2,6 +2,8 @@ const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
 
 module.exports = {
   ...jestConfig,
+  // A failed comparison of page elements is reported, not the end of the worker (see the file).
+  testEnvironment: "<rootDir>/jest/page-environment.js",
   modulePathIgnorePatterns: ["<rootDir>/.localdevserver"],
   // Before LWC loads: its list tidying must not freeze a later test (see the file).
   setupFiles: [
