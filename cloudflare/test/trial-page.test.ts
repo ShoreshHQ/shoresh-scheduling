@@ -44,6 +44,10 @@ const address = (...more: string[]): string =>
 async function visit(where = ""): Promise<Page> {
   const page = await browser.page();
   await page.goto(address(where));
+  if (where === "") {
+    // Not at the load, which comes before the cards are shown: a key before that has nothing to reach.
+    await cardsCanBePressed(page);
+  }
   return page;
 }
 
@@ -162,7 +166,6 @@ describe("the choice", () => {
 
   it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
     const page = await visit();
-    await cardsCanBePressed(page);
     await page.press("Tab");
     assert.match(
       String(await focused(page)),
@@ -531,26 +534,48 @@ describe("a cell of several groups, on a phone", () => {
         )) as number;
         for (let at = 0; at < found; at += 1) {
           for (const share of [0, 0.5, 1]) {
-            // Where the words are, against the screen's edges, when the grid is scrolled this far.
+            // What a visitor sees: the part of the cell to the right of the times, which stay in view.
+            // Where that part is wide enough for the words, they are in it (they stay beside the
+            // times while the cell scrolls); where it is not, the cell is going out of view, and the
+            // part of it that is left behind the times is covered by them.
             const seen = (await page.run(`(() => {
               const scroller = document.querySelector(".frame-scroll");
               scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * ${String(share)};
               const cell = document.querySelectorAll(".cell_wide")[${String(at)}];
               const edge = scroller.getBoundingClientRect();
+              const times = document.querySelector(".block-time").getBoundingClientRect().right;
               const box = cell.getBoundingClientRect();
               const words = cell.querySelector(".cell-words").getBoundingClientRect();
+              const shownFrom = Math.max(box.left, times);
+              const shownTo = Math.min(box.right, edge.right);
+              const room = shownTo - shownFrom;
+              // Where the cell is left of the times' edge, the topmost thing there is the times.
+              const covered = box.right > edge.left + 1 && box.left < times
+                ? document.elementFromPoint(
+                    (Math.max(box.left, edge.left) + Math.min(box.right, times)) / 2,
+                    box.top + box.height / 2
+                  )?.closest(".block-time, .head") !== null
+                : true;
               return {
-                shown: box.right > edge.left + 1 && box.left < edge.right - 1,
-                inside: words.left >= edge.left - 1 && words.right <= edge.right + 1,
+                fits: room >= words.width,
+                inside: words.left >= shownFrom - 1 && words.right <= shownTo + 1,
+                covered,
                 text: cell.textContent.trim()
               };
-            })()`)) as { shown: boolean; inside: boolean; text: string };
-            if (seen.shown) {
-              assert.equal(
-                seen.inside,
-                true,
-                `${day}, "${seen.text}", scrolled ${String(share)}`
-              );
+            })()`)) as {
+              fits: boolean;
+              inside: boolean;
+              covered: boolean;
+              text: string;
+            };
+            const where = `${day}, "${seen.text}", scrolled ${String(share)}`;
+            assert.equal(
+              seen.covered,
+              true,
+              `${where}: the part left of the times is covered by them`
+            );
+            if (seen.fits) {
+              assert.equal(seen.inside, true, where);
             }
           }
           wide += 1;
