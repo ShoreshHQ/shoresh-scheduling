@@ -30,12 +30,14 @@ use crate::week_options::can_place;
 use crate::week_run::{self, RUN_WORK, Through};
 use crate::week_state::{Group, Id, WeekState};
 
+mod apart;
 mod camps;
 pub(crate) mod floors;
 mod rules;
 mod tangled;
 
-use camps::{Odd, random_camp};
+use apart::apart;
+use camps::{Odd, odd_camp, random_camp};
 
 /// What a new build holds that its step case doesn't write.
 fn more_of(st: &WeekState) -> Value {
@@ -157,7 +159,10 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
     });
 }
 
-const MUST_REACH: [&str; 38] = [
+/// Not "open searched": a day proven full leaves nothing that still fits, so only a camp whose
+/// cells can't be told apart says it (none of 60,000 random camps the door takes did), and the door
+/// refuses those (GEN-1.14).
+const MUST_REACH: [&str; 37] = [
     "ids Plain",
     "ids Twice",
     "ids Bars",
@@ -170,7 +175,6 @@ const MUST_REACH: [&str; 38] = [
     "open noneFor",
     "open offTime",
     "open length",
-    "open searched",
     "open minCost",
     "moved fill",
     "moved minimum",
@@ -286,7 +290,7 @@ const FOUND: [(u32, &str); 6] = [
 
 #[test]
 fn weeks_found_before_are_as_they_were() {
-    let now = FOUND.map(|(seed, _)| (seed, pinned(&random_camp(seed).0)));
+    let now = FOUND.map(|(seed, _)| (seed, pinned(&odd_camp(seed).0)));
     assert_eq!(
         now.each_ref().map(|(seed, week)| (*seed, week.as_str())),
         FOUND
@@ -323,7 +327,10 @@ fn random_weeks_keep_the_rules() {
 /// proves, fills and gives up on, built with every amount of work from none to all they need.
 #[test]
 fn running_out_of_work_anywhere_keeps_the_rules() {
-    for (seed, needs) in [(674, 1021), (3056, 779), (5968, 1040)] {
+    const NEEDS: [(u32, u64); 3] = [(674, 1185), (3056, 779), (5968, 1040)];
+    let mut needs = NEEDS;
+    for (seed, needed) in &mut needs {
+        let seed = *seed;
         let (camp, _) = random_camp(seed);
         let mut used = 0;
         week_run::build(
@@ -333,12 +340,13 @@ fn running_out_of_work_anywhere_keeps_the_rules() {
             None,
             &mut |_, st| used = st.rule_checks + st.looks_used,
         );
-        assert_eq!(used, needs, "seed {seed}");
+        *needed = used;
         for work in 0..=used + 1 {
             let kept = rules::hold(&camp, work);
             assert_eq!(kept.err(), None, "seed {seed}, work {work}");
         }
     }
+    assert_eq!(needs, NEEDS);
 }
 
 /// Everything the state holds but the work it counts, without the lists an unplace leaves empty.
@@ -353,7 +361,7 @@ fn held(st: &WeekState) -> Value {
 }
 
 /// Placing an activity anywhere it may go and taking it out again leaves every ledger as it was,
-/// its order too, with odd ids and without.
+/// its order too.
 #[test]
 fn unplacing_undoes_placing() {
     let mut placed = 0;
@@ -411,7 +419,7 @@ fn the_board_numbers_the_grid_in_its_order() {
 fn a_pair_is_of_each_group_its_key_starts_with() {
     let mut of_another = 0;
     for seed in 1..=200 {
-        let (camp, _) = random_camp(seed);
+        let (camp, _) = odd_camp(seed);
         let Ok(model) = read_setup(&camp) else {
             continue;
         };
@@ -431,12 +439,43 @@ fn a_pair_is_of_each_group_its_key_starts_with() {
     assert!(of_another > 0);
 }
 
-/// Every random camp is one the door lets in: its ids are text or left out (GEN-1.13).
+/// GEN-1.14: the door refuses a camp exactly when its records or cells can't be told apart, that is
+/// when [`apart`] has something to change; every other camp, and each one put right, it takes.
 #[test]
-fn the_door_lets_every_random_camp_in() {
+fn the_door_takes_a_camp_exactly_when_its_ids_are_apart() {
+    let mut refused: BTreeMap<String, u32> = BTreeMap::new();
+    let mut taken = 0;
     for seed in 1..=400 {
-        let request = json!({ "call": "readSetup", "camp": random_camp(seed).0 });
-        let said = crate::answer(&request.to_string());
-        assert!(said.starts_with(r#"{"answer":"#), "seed {seed}: {said}");
+        for camp in [
+            odd_camp(seed).0,
+            tangled::tangled_camp(seed),
+            floors::odd_floor_camp(seed),
+        ] {
+            let ask = |camp: &Value| -> Value {
+                let request = json!({ "call": "readSetup", "camp": camp });
+                serde_json::from_str(&crate::answer(&request.to_string())).unwrap()
+            };
+            let proper = apart(&camp);
+            assert!(ask(&proper).get("answer").is_some(), "seed {seed}");
+            let said = ask(&camp);
+            assert_eq!(
+                said.get("answer").is_some(),
+                proper == camp,
+                "seed {seed}: {said}"
+            );
+            if said.get("answer").is_some() {
+                taken += 1;
+            } else {
+                *refused
+                    .entry(text(said["failure"]["problem"].get("says")))
+                    .or_insert(0) += 1;
+            }
+        }
     }
+    println!("{taken} taken, refused {refused:?}");
+    assert!(taken > 0);
+    must_reach(
+        &["idTwice", "idMissing", "idHoldsBar", "dateTwice"],
+        &refused,
+    );
 }
