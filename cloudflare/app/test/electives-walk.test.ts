@@ -557,6 +557,27 @@ describe("electives, walked", () => {
       const primary = page.locator(id("primary"));
       await primary.click();
       await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      // Every cell of both views is Generated Schedule's: its corners, its surface, its lift.
+      const cellThere = (beside[1440]?.["cell"] ?? "").split(" | ").slice(0, 3);
+      for (const [view, cells] of [
+        ["offering", ["button.seat-cell:not(.seat-cell_off)"]],
+        ["camper", [".camper-row th", ".camper-row td"]]
+      ] as const) {
+        await page.locator(`[data-view="${view}"]:visible`).click();
+        for (const cell of cells) {
+          const drawnAs = await page
+            .locator(`${cell}:visible`)
+            .first()
+            .evaluate((one) => {
+              const look = getComputedStyle(one);
+              return [look.borderRadius, look.backgroundColor, look.boxShadow];
+            });
+          assert.deepEqual(drawnAs, cellThere, cell);
+        }
+        await page.mouse.move(0, 0);
+        await picture(page, `12-by-${view}`);
+      }
+      await page.locator('[data-view="offering"]:visible').click();
       await choose(page, "primary", "finalize");
       await says.getByText(/^Finalized: Final/).waitFor();
       await picture(page, "12-final");

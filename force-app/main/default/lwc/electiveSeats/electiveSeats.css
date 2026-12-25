@@ -180,7 +180,7 @@ table {
   border: 0;
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-piece-edge);
+  box-shadow: var(--scheduler-raise);
   color: var(--scheduler-text-1);
   font: inherit;
   text-align: left;
@@ -257,14 +257,11 @@ table {
   position: relative;
   height: var(--scheduler-short-h);
   padding: 0 var(--scheduler-s2);
+  border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-piece-edge);
+  box-shadow: var(--scheduler-raise);
   text-align: left;
   font-weight: 400;
-}
-
-.camper-name {
-  border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
 }
 
 /* A camper's name opens what they asked for (c/askedFor), in both views. */
