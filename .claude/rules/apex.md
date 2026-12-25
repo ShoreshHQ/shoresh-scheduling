@@ -29,6 +29,26 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   compile error, while waiting only loses your place in the queue. It can't catch a clash with a class
   only `main` has deleted, since the org may still hold it. #46 and #48 were pushed with Apex that
   didn't compile.
+- **Run your own test classes first**, so a new test never runs for the first time in a batch
+  (2026-12-19: #771 and #774 each failed after more than an hour and needed a second full run; #779
+  ran its own class first and its batch passed). One helper at a time has the org: ask the
+  coordinator for the turn, and say when it is back. CI doesn't wait for you, so check for a CI run
+  before every step, not once.
+  1. Deploy your branch (the command above without `--dry-run`).
+  2. Run each test class you wrote or changed:
+     `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
+  3. Put the org back, whether the tests passed or not. Deploying leaves behind what `main` doesn't
+     have, and a leftover can fail the next batch. List what you added:
+     `git diff --diff-filter=A --no-renames --name-only origin/main...HEAD -- force-app`. Then, in a fresh
+     checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
+     your own worktree, deploy with the command from step 1, then delete the whole list in one command
+     (`sf project delete source --target-org shoresh-test --no-prompt`, with a `--metadata
+     <Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
+     it says it succeeded, and remove the checkout (`git worktree remove <folder>`).
+  4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
+     coordinator: that run may have failed because of your leftovers.
+
+  If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.
