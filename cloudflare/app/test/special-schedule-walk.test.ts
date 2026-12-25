@@ -47,7 +47,7 @@ const inForm = async (
   for (const [field, value] of Object.entries(values)) {
     await page.locator(`[data-id="form-${field}"] input`).fill(value);
   }
-  await page.locator('[data-id="form-save"] button').click();
+  await page.locator('[data-id="form-save"]').click();
   await page.locator('[data-id="frame-form"]').waitFor({ state: "detached" });
 };
 
@@ -88,7 +88,7 @@ describe("special schedules and rainy days, walked", () => {
             mimeType: "text/csv",
             buffer: Buffer.from(FILE)
           });
-          await page.locator('[data-id="import-lines"]').waitFor();
+          await page.locator('[data-id="import-note"]').waitFor();
           await picture(page, `special-7-imported-${key}`);
           assert.deepEqual(Object.values(await plan.all()).sort(), [
             "Relay races",
@@ -134,7 +134,7 @@ describe("special schedules and rainy days, walked", () => {
         DESK,
         async (page) => {
           await go(page, "generatedSchedule");
-          await page.locator('[data-id="generate"] button').click();
+          await page.locator('[data-id="generate"]').click();
           const week = weekOn(page, "generated-schedule");
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);
@@ -219,7 +219,7 @@ describe("special schedules and rainy days, walked", () => {
           .getByText(/^"Color War" is on .+ · .+\.$/)
           .waitFor();
         await go(page, "generatedSchedule");
-        await page.locator('[data-id="generate"] button').click();
+        await page.locator('[data-id="generate"]').click();
         await weekOn(page, "generated-schedule").out.word.waitFor();
         await page.waitForTimeout(900);
         await go(page, "electiveSeats");

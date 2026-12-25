@@ -119,7 +119,7 @@ describe("versions and publishing, walked", () => {
           await go(page, "generatedSchedule");
           const screen = on(page, "generated-schedule");
           await changesTheWeek(page, () =>
-            page.locator('[data-id="generate"] button').click()
+            page.locator('[data-id="generate"]').click()
           );
           const first = await screen.cells();
           assert.ok(first.filter((text) => text !== "").length > 10);
@@ -127,7 +127,7 @@ describe("versions and publishing, walked", () => {
           // Saved, and there after a reload.
           assert.deepEqual(await screen.versions(), []);
           await screen.panel.locator('[data-id="save-name"]').fill("First try");
-          await screen.panel.locator('[data-id="save-button"] button').click();
+          await screen.panel.locator('[data-id="save-button"]').click();
           await screen.line("First try").waitFor();
           await page.reload();
           await page.locator(CELL).first().waitFor();
@@ -209,7 +209,7 @@ describe("versions and publishing, walked", () => {
           await screen.panel
             .locator('[data-id="rename-input"]')
             .fill("The good one");
-          await screen.panel.locator('[data-id="rename-save"] button').click();
+          await screen.panel.locator('[data-id="rename-save"]').click();
           await screen.line("The good one").waitFor();
           // Only the newest kept by itself is listed until the others are asked for.
           await screen.panel.locator('[data-id="versions-unfold"]').click();
@@ -310,7 +310,7 @@ describe("versions and publishing, walked", () => {
         await go(page, "generatedSchedule");
         const screen = on(page, "generated-schedule");
         await changesTheWeek(page, () =>
-          page.locator('[data-id="generate"] button').click()
+          page.locator('[data-id="generate"]').click()
         );
         const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
         await screen.out.publish();
@@ -376,7 +376,7 @@ describe("versions and publishing, walked", () => {
       await go(page, "generatedSchedule");
       const screen = on(page, "generated-schedule");
       await changesTheWeek(page, () =>
-        page.locator('[data-id="generate"] button').click()
+        page.locator('[data-id="generate"]').click()
       );
       // Versions is a row of the green button's menu.
       await until(/^BUTTON .*Publish/);
