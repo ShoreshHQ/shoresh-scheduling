@@ -105,6 +105,10 @@ function weekIn(
         schedule: { option, notes, days }
       } as CampWeek,
       setup: kept.revision,
+      events: kept.setup.specialEvents.map(({ id: event, name: called }) => ({
+        id: event,
+        name: called
+      })),
       now: { rev, option, notes, days },
       keep: (next) => {
         camp.keepWeek({ ...schedule, ...next });
