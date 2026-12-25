@@ -1391,6 +1391,12 @@ describe("c-import-screen", () => {
       expect(
         row.querySelector('button[aria-pressed="true"]').textContent.trim()
       ).toBe("Keep");
+      // Each button names its item: a screen reader's list has one Remove a row (WCAG 2.4.6).
+      expect(
+        [...row.querySelectorAll("button")].map((b) =>
+          b.getAttribute("aria-label")
+        )
+      ).toEqual(["Keep Pottery", "Remove Pottery"]);
       const remove = [...row.querySelectorAll("button")].find(
         (b) => b.textContent.trim() === "Remove"
       );

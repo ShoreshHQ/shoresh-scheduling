@@ -199,8 +199,10 @@
   gap: var(--scheduler-s2);
 }
 
+/* A long answer takes the lines it needs in a narrow window, never over the next one (WCAG 1.4.10). */
 .choice {
-  height: 26px;
+  height: auto;
+  min-height: 26px;
   max-width: 100%;
   white-space: normal;
   text-align: left;

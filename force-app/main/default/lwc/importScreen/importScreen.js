@@ -1345,6 +1345,7 @@ export default class ImportScreen extends LightningElement {
         const pressed = o.value === m.answer;
         return {
           ...o,
+          spoken: `${o.label} ${m.name}`,
           key: `${m.key}::${o.value}`,
           pressed: pressed ? "true" : "false",
           className: pressed
