@@ -266,7 +266,7 @@ describe("electives, walked", () => {
       await page.locator(id("set")).waitFor();
       /** How far the bar's last part goes past its margin, and how many lines it is on. */
       const measured = async (what: string): Promise<void> => {
-        for (const width of [1920, 1440, 1100, 900, 390, 375, 360]) {
+        for (const width of [1920, 1440, 1100, 900, 390, 375, 360, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `bar-${what}-${String(width)}`);

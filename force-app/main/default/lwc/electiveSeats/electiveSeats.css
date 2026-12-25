@@ -556,20 +556,6 @@ table {
   display: none;
 }
 
-/* The week and the view stay whole there, and the set has what every other word leaves, so a long
-   name can't push the green button off. */
-.bar[data-fold="3"] {
-  --scheduler-bar-label-max: calc(100vw - 21.4rem);
-}
-
-.bar[data-fold="3"] .bar-week {
-  --scheduler-bar-label-max: 3.1rem;
-}
-
-.bar[data-fold="3"] .bar-views {
-  --scheduler-bar-label-max: 5rem;
-}
-
 .bar[data-fold="3"] .assigns-what {
   display: none;
 }
