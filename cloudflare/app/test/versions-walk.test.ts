@@ -127,9 +127,9 @@ describe("versions and publishing, walked", () => {
   });
   after(() => chrome.stop());
 
-  for (const [key, week] of [
-    ["small", "Week 1"],
-    ["medium", "Week 1"]
+  for (const [key, sheets] of [
+    ["small", 3],
+    ["medium", 10]
   ] as const) {
     it(`in the ${key} camp, by mouse`, () =>
       chrome.walked(
@@ -158,19 +158,19 @@ describe("versions and publishing, walked", () => {
 
           // Its first publish has nothing to compare; it asks only of what is open or marked.
           const publish = screen.within.locator('[data-id="publish"]');
-          const ask = page.locator('[data-id="publish-ask"]:visible');
+          const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
           const menu = screen.within.locator('[data-id="published-menu"]');
           await publish.click();
-          await ask.or(menu).first().waitFor();
+          await ask.or(menu.locator('[data-id="button"]')).first().waitFor();
           await shot("2-first-publish");
           if (await ask.isVisible()) {
             await ask.locator('[data-id="yes"]').click();
           }
-          await menu.waitFor();
+          await menu.locator('[data-id="button"]').waitFor();
           await menu.locator('[data-id="button"]').click();
           assert.match(
             await menu.locator('[data-id="published"]').innerText(),
-            /^Published [A-Z][a-z]{2} \d/
+            /^Published from Generated Schedule [A-Z][a-z]{2} \d/
           );
           await shot("3-published");
           await page.keyboard.press("Escape");
@@ -204,9 +204,11 @@ describe("versions and publishing, walked", () => {
           await publish.click();
           await ask.locator('[data-id="yes"]').click();
           await page.waitForTimeout(900);
-          const [history = "", ...rest] = await screen.versions();
+          // By when each was made: the published one before the one kept since.
+          const [newest, history = "", ...rest] = await screen.versions();
+          assert.equal(newest, "Before Try another");
           assert.match(history, /^Published [A-Z][a-z]{2} \d/);
-          assert.deepEqual(rest, ["Before Try another", "First try"]);
+          assert.deepEqual(rest, ["First try"]);
           // One that was published can't be deleted.
           assert.equal(
             await screen
@@ -231,6 +233,8 @@ describe("versions and publishing, walked", () => {
             .fill("The good one");
           await screen.panel.locator('[data-id="rename-save"] button').click();
           await screen.line("The good one").waitFor();
+          // Only the newest kept by itself is listed until the others are asked for.
+          await screen.panel.locator('[data-id="versions-unfold"]').click();
           const gone = screen.line("Before Try another");
           await gone.locator('[data-action="delete"]').click();
           await gone.locator('[data-action="delete"]').click();
@@ -252,7 +256,8 @@ describe("versions and publishing, walked", () => {
           assert.ok(file.words.includes(some), some);
           const paper = await printed(page, out(screen, "Print"));
           assert.ok(paper.words.includes(some), some);
-          assert.ok(paper.pages >= 5, String(paper.pages));
+          // A page for each day; two where its groups are too many for one.
+          assert.equal(paper.pages, sheets);
 
           // Saved versions: what is published first, then each version, to view.
           await go(page, "schedules");
@@ -277,7 +282,8 @@ describe("versions and publishing, walked", () => {
           assert.ok(view.sheets.length > 0);
           assert.ok(view.words.includes(some), some);
           const sheet = await printed(page, out(all, "Print"));
-          assert.match(sheet.words, new RegExp(`${week} · The good one`));
+          assert.match(sheet.words, /Week 1 · The good one/);
+          assert.equal(sheet.boxes.length, sheets);
           for (const [, wide, high] of sheet.boxes) {
             assert.ok(Number(wide) > Number(high), "not on its side");
           }
@@ -286,7 +292,7 @@ describe("versions and publishing, walked", () => {
           await go(page, "generatedSchedule");
           await menu.locator('[data-id="button"]').click();
           await menu.locator('[data-id="unpublish"]').click();
-          const sure = page.locator('[data-id="unpublish-ask"]:visible');
+          const sure = page.locator('[data-id="unpublish-ask"] [role=dialog]');
           await shot("8-unpublish");
           await sure.locator('[data-id="yes"]').click();
           await menu.waitFor({ state: "detached" });
@@ -327,12 +333,12 @@ describe("versions and publishing, walked", () => {
       );
       await until(/^BUTTON .*Versions/);
       await page.keyboard.press("Enter");
-      await until(/^INPUT Save/);
+      await until(/^INPUT Name current version/);
       await page.keyboard.type("By key");
       await page.keyboard.press("Enter");
       await screen.line("By key").waitFor();
       await page.waitForTimeout(500);
-      await until(/^BUTTON Restore By key/);
+      await until(/^BUTTON .*Restore/);
       await changesTheWeek(page, () => page.keyboard.press("Enter"));
       assert.deepEqual(await screen.versions(), ["Before Restore", "By key"]);
     }));

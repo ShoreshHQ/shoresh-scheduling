@@ -445,6 +445,14 @@ describe("versions of the generated week", () => {
     const id = await generated.save("First");
     await generated.save("Second");
     await generated.remove(id);
+    // Nothing of it is left behind.
+    const left = JSON.parse(
+      storage.getItem(`app-rows ${fileOf(CAMP)}`) ?? "[]"
+    ) as { id: string; row: object | null }[];
+    assert.deepEqual(
+      left.filter((one) => one.id === id && one.row !== null),
+      []
+    );
     open(storage);
     assert.deepEqual(
       (await versions()).map(({ name }) => name),
@@ -660,6 +668,21 @@ describe("a build that replaces the week", () => {
     assert.deepEqual(
       (await versions()).map(({ id }) => id),
       [versionId]
+    );
+  });
+
+  it("keeps the week once when two builds are asked at the same moment", async () => {
+    open();
+    await build([0]);
+    const both = await Promise.all([
+      build([2], { action: "Rebuild" }),
+      build([3], { action: "TryAnother" })
+    ]);
+    const [done, ...more] = both.filter(({ conflict }) => !conflict);
+    assert.deepEqual(more, []);
+    assert.deepEqual(
+      (await versions()).map(({ id }) => id),
+      [done?.versionId]
     );
   });
 
@@ -984,7 +1007,8 @@ describe("publishing the generated week", () => {
   });
 
   it("is on Roots, the newest of all that is kept", async () => {
-    open();
+    const camp = open();
+    keep(camp, await byHand(camp));
     const latest = async (): Promise<unknown> =>
       (await of<{ latestVersion: unknown }>("RootsController.getTable")())
         .latestVersion;
@@ -1173,6 +1197,32 @@ describe("what changes, line by line", () => {
     assert.deepEqual([later.renameCount, later.retimeCount], [0, 1]);
   });
 
+  it("goes by the first day of the week, however the days are kept, and sees capitals", async () => {
+    const rows = [",,", ",,"];
+    const named = (name: string) => [
+      { id: "gA", name },
+      { id: "gB", name: "Group B" }
+    ];
+    const { changes } = await between(
+      [day(rows, { date: TUESDAY }), day(rows)],
+      [
+        day(rows, {
+          date: TUESDAY,
+          groups: named("Late"),
+          blocks: atTimes(1, "10:30", "11:15")
+        }),
+        day(rows, {
+          groups: named("group a"),
+          blocks: atTimes(1, "10:05", "10:50")
+        })
+      ]
+    );
+    assert.deepEqual(changes, [
+      "Renamed: Group A → group a",
+      "New times: Period 2, 10:00 AM – 10:45 AM → 10:05 AM – 10:50 AM"
+    ]);
+  });
+
   it("names a run by its times when either end is", async () => {
     const blocks = atTimes(1, "10:00", "10:45", "10:00 AM – 10:45 AM");
     assert.deepEqual(
@@ -1192,13 +1242,13 @@ describe("what changes, line by line", () => {
       dates.map((date) => day(rows, { date: `2026-07-${date}` }));
     const { changes, moreLines, moreCount, changeCount } = await between(
       days(["1,,1", "1,^,"]),
-      days([",,", "2,,2"])
+      days([",,", ",,2"])
     );
-    // Five lines a day: A's two, B's two of one cell each, and its last.
+    // Four lines a day, of five cells: Group B's first is of two. The 30th is the second of day 8.
     assert.equal(changes.length, 30);
     assert.equal(changeCount, 45);
-    assert.equal(moreLines, 15);
-    assert.equal(moreCount, 15);
+    assert.equal(moreLines, 6);
+    assert.equal(moreCount, 8);
   });
 });
 
@@ -1218,6 +1268,13 @@ describe("Manual Build's versions and publishing", () => {
   };
   const draft = (): Promise<DraftView | null> =>
     of<DraftView | null>("ManualBuildController.getDraft")(WEEK);
+
+  it("open the draft of the week asked for alone", async () => {
+    const { camp } = await started();
+    assert.equal((await draft())?.schedule?.schedule.id, "by-hand");
+    keep(camp, await byHand(camp, { week: "w9" }));
+    assert.equal(await draft(), null);
+  });
 
   it("save the draft as it is under a name", async () => {
     const { camp } = await started();
