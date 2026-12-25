@@ -2,6 +2,7 @@
 //! may move, what it places and lifts, and the way back.
 
 use super::{Cells, fits};
+use crate::week_options::head_of;
 use crate::week_state::{Act, Cell, Group, IdSet, Period, Slot, WeekState};
 
 /// GEN-8.3: the steps one chain may take.
@@ -125,7 +126,7 @@ impl<'a> Chain<'a> {
 
     /// Whether the cell holds this activity.
     pub fn holds(&self, k: Cell, a: Act) -> bool {
-        self.st.assigned.get(k) == Some(&self.st.board.named_act(a))
+        self.st.assigned.get(k) == Some(&a)
     }
 
     /// GEN-8.7: whether this cell to fill (never a kept one) holds a single-block placement.
@@ -146,37 +147,16 @@ impl<'a> Chain<'a> {
             return None;
         }
         let st = &self.st;
-        let head = span_head(st, k)?;
+        let head = head_of(st, k);
         let act = *st.assigned.get(head)?;
         (st.to_fill.has(head) && st.board.length(act) > 1).then_some(head)
     }
 
-    /// Every cell of the placement whose head this is; none when its key names no day (a "|" in an
-    /// id).
+    /// Every cell of the placement whose head this is.
     pub fn span_cells(&self, head: Cell) -> Vec<Cell> {
-        let board = &self.st.board;
-        match self.st.assigned.get(head) {
-            Some(&a) if board.cut(head).day.is_some() => board.placement(a, head),
-            _ => Vec::new(),
-        }
+        let act = self.st.assigned.get(head);
+        act.map_or_else(Vec::new, |&a| self.st.board.placement(a, head))
     }
-}
-
-/// The head of the placement covering the cell (the cell itself when it isn't a tail): back through
-/// the day while the cells hold the same activity. None when another comes first, as it can where
-/// keys with a "|" in an id lay one placement over another. (`week_options::head_of` passes over
-/// it, and would give a placement that doesn't cover the cell.)
-fn span_head(st: &WeekState, k: Cell) -> Option<Cell> {
-    if !st.span_tails.has(k) {
-        return Some(k);
-    }
-    let (board, act) = (&st.board, st.assigned.get(k));
-    let cut = board.cut(k);
-    let before = board.index_of(cut.period)?;
-    let day = board.periods_of(cut.day?).iter().take(before).rev();
-    day.map(|&p| board.cell(cut.group, p))
-        .take_while(|&back| st.assigned.get(back) == act)
-        .find(|&back| !st.span_tails.has(back))
 }
 
 #[cfg(test)]

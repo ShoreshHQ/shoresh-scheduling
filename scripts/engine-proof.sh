@@ -235,16 +235,13 @@ cmd_diff() {
   need_committed
   check_sha
   export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORK/target}"
-  local test expected="n/a" found
+  local test expected="n/a"
   local envs=(-u DIFF_SEEDS -u DIFF_FROM -u DIFF_FULL -u TANGLED_SEEDS -u TANGLED_FROM -u FLOOR_SEEDS -u FLOOR_FROM)
   case "$kind" in
     random)
       [ "$count" -ge 1 ] || fail "a random shard needs at least one camp"
       test=$RANDOM_TEST
-      # The seeds in FOUND are always checked on top of the range (week_invariants.rs).
-      found=$(sed -n 's/.*const FOUND: \[(u32, &str); \([0-9][0-9]*\)\].*/\1/p' "$CODE/core/engine/src/week_invariants.rs" | head -n 1)
-      [[ $found =~ ^[0-9]+$ ]] || fail "could not read the size of FOUND in week_invariants.rs"
-      expected=$((count + found))
+      expected=$count
       envs+=("DIFF_SEEDS=$count" "DIFF_FROM=$from")
       ;;
     tangled-loose | tangled-dense | tangled-tight)
@@ -624,12 +621,9 @@ cmd_report() {
     fi
   done
 
-  local r_ran r_asked found_ran f_ran t_loose t_dense t_tight dbg_ran reach_yes reach_all
+  local r_ran f_ran t_loose t_dense t_tight dbg_ran reach_yes reach_all
   # shellcheck disable=SC2086
   r_ran=$(kind_ran "$files" random release)
-  r_asked=$(printf '%s\n' "${PROOF_ASKED:-}" | tr ' ' '\n' | awk -F: '$1 == "random" {print $3 + 0}')
-  r_asked=${r_asked:-0}
-  found_ran=$((r_ran - r_asked))
   f_ran=$(kind_ran "$files" floors release)
   t_loose=$(kind_ran "$files" tangled-loose release)
   t_dense=$(kind_ran "$files" tangled-dense release)
@@ -642,7 +636,7 @@ cmd_report() {
   reach_yes=$(cat $files /dev/null | awk -F'\t' '($2 == "random" || $2 == "floors") && $3 == "release" && $11 ~ /check ran/' | wc -l | tr -d ' ')
   say "**Camps that really ran:**"
   say ""
-  say "- Ordinary random: $r_ran (the asked $r_asked seeds, plus $found_ran fixed earlier-found camps checked again in every shard)."
+  say "- Ordinary random: $r_ran."
   say "- Tangled: $t_loose loose, $t_dense dense, $t_tight tight."
   say "- With a week imported over them (the floor): $f_ran."
   local rec_line

@@ -32,11 +32,11 @@ fn change_to_say(
 ) -> Option<Now> {
     let board = &st.board;
     let cell = |code, m: &SearchMove| {
-        let cut = board.cut(m.cell);
+        let (group, period) = board.sides(m.cell);
         Now {
             day: Some(m.day(board)),
-            group: Some(cut.group),
-            block: Some(cut.period),
+            group: Some(group),
+            block: Some(period),
             ..Now::of(code, 8)
         }
     };
@@ -48,10 +48,9 @@ fn change_to_say(
             ..cell("trade", left)
         });
     }
-    let named = board.named_group(group);
-    let own = |m: &&SearchMove| board.named_group(board.cut(m.cell).group) == named;
+    let own = |m: &&SearchMove| board.sides(m.cell).0 == group;
     let mine = || moves.iter().filter(own);
-    let needed = Some(board.named_act(need));
+    let needed = Some(need);
     let put = mine().find(|m| m.to == needed).or(moves.first())?;
     let day: Day = put.day(board);
     // An activity it had on that day, now on another.
@@ -63,7 +62,7 @@ fn change_to_say(
         Now {
             day: Some(day),
             group: Some(group),
-            block: Some(board.cut(m.cell).period),
+            block: Some(board.sides(m.cell).1),
             activity: m.to,
             to_activity: Some(need),
             to_day: Some(m.day(board)),

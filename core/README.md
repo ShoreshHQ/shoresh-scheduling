@@ -272,10 +272,10 @@ Week builder's shared state (typed, convention points 1, 5, 10; PR #803): `engin
 | `board/read.rs` | Reads a model onto the board, giving each id once |
 | `board/mod.rs` | What the steps ask of the board, and the camp's own ids for output, order and ties |
 | `ledger.rs` | Ledgers that keep a JavaScript `Map`'s order |
-| `joined.rs` | Pairs whose text keys read the same share one entry |
+| `joined.rs` | One number for a pair of ids, and back |
 | `mod.rs` | Place and unplace |
 
-Tests only: `week_invariants.rs` holds every week it builds to the rules (`week_invariants/rules.rs`): no limit broken, nothing the director set doubled or moved, the same camp the same week, placing undone exactly, a reason for every Open cell. Its camps' ids are put right first (`apart.rs`), since the door refuses the others (GEN-1.14); one test checks the door refuses exactly those. It builds random camps, half small and half wider (up to 6 groups, 8 activities, 4 blocks), camps for the floor (`floors.rs`), tight camps of long activities (`tangled.rs`) and every recorded week; three small camps are also built at every work limit. `FOUND` and `found.json` hold camps that once caught a mistake, with their answers pinned, their ids as they came. What a week's answer is, rather than whether it keeps the rules, is the rulebook's: the week, step, progress and run cases.
+Tests only: `week_invariants.rs` holds every week it builds to the rules (`week_invariants/rules.rs`): no limit broken, nothing the director set doubled or moved, the same camp the same week, placing undone exactly, a reason for every Open cell. Its camps' ids are put right first (`apart.rs`), since the door refuses the others (GEN-1.14); one test checks the door refuses exactly those. It builds random camps, half small and half wider (up to 6 groups, 8 activities, 4 blocks), camps for the floor (`floors.rs`), tight camps of long activities (`tangled.rs`) and every recorded week; three small camps are also built at every work limit. Camps that once caught a mistake are run cases of the rulebook (`runs.json`), their ids put right. What a week's answer is, rather than whether it keeps the rules, is the rulebook's: the week, step, progress and run cases.
 
 Week search (typed, convention points 1, 5, 7, 10; PR #806): `engine/src/week_search/` replaces `week_search.rs`.
 

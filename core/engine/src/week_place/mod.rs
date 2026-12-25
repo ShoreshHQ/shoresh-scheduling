@@ -60,9 +60,9 @@ fn empty_slots(st: &WeekState, g: Group) -> impl Iterator<Item = Slot> + '_ {
         .filter(|s| !st.assigned.has(s.cell))
 }
 
-/// The weekly minimum of the activity its id names.
+/// The activity's weekly minimum.
 fn weekly_min(board: &Board, a: Act) -> f64 {
-    board.act(board.named_act(a)).min
+    board.act(a).min
 }
 
 /// How well an activity suits a cell, compared field by field, the least best (GEN-4.3, 4.5, 4.6).

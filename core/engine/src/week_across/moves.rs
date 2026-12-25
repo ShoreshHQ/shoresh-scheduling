@@ -34,8 +34,7 @@ impl<'a> Chain<'a> {
             return;
         }
         let board = self.board;
-        let cut = board.cut(cell);
-        let (group, period) = (cut.group, cut.period);
+        let (group, period) = board.sides(cell);
         let mut something_fits = false;
         for &act in board.eligible(group) {
             if self.spent() {
@@ -77,7 +76,7 @@ impl<'a> Chain<'a> {
             }
             self.tried();
             let mark = self.mark();
-            if self.clear(act, group, periods) {
+            if self.clear(group, periods) {
                 if self.allowed(act, group, first) {
                     self.place(act, group, first);
                     self.run(more);
@@ -103,14 +102,14 @@ impl<'a> Chain<'a> {
     }
 
     /// Lifts whatever is in the group's cells then, for the activity to go there. False when a
-    /// placement there reaches a kept cell, or is the activity's own.
-    fn clear(&mut self, act: Act, group: Group, periods: &[Period]) -> bool {
+    /// placement there reaches a kept cell.
+    fn clear(&mut self, group: Group, periods: &[Period]) -> bool {
         let mut lifted = Vec::new();
         for &p in periods {
             let Some(there) = placement_at(self.st, self.board.cell(group, p)) else {
                 continue;
             };
-            if there.act == act || !self.may_lift(there) {
+            if !self.may_lift(there) {
                 return false;
             }
             self.take(Step::Lifted(there));
@@ -126,16 +125,13 @@ impl<'a> Chain<'a> {
         let Some(&first) = periods.first() else {
             return;
         };
-        let (day, place) = (board.day_of(first), board.place_of(act));
+        let place = board.place_of(act);
         // One set for every call but the ones inside another, which start their own.
         let mut seen = std::mem::take(&mut self.seen);
         seen.clear();
         for other in board.grid_groups().filter(|&h| h != group) {
             for &p in periods {
-                // The block the cell's key names: with a "|" in an id, maybe another, or none.
-                let then = board.period_on(day, board.cut(board.cell(group, p)).period);
-                let Some(there) = then.and_then(|q| placement_at(self.st, board.cell(other, q)))
-                else {
+                let Some(there) = placement_at(self.st, board.cell(other, p)) else {
                     continue;
                 };
                 let head = board.cell(there.group, there.period);
@@ -196,39 +192,10 @@ fn placement_at(st: &WeekState, k: Cell) -> Option<Placement> {
         return None;
     }
     let head = head_of(st, k);
-    let cut = st.board.cut(head);
+    let (group, period) = st.board.sides(head);
     Some(Placement {
         act: *st.assigned.get(head)?,
-        group: cut.group,
-        period: cut.period,
+        group,
+        period,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use std::rc::Rc;
-
-    use serde_json::json;
-
-    use super::super::tests::{put, week_of};
-    use super::*;
-
-    /// GEN-8.24: a session never takes the place of one of its own activity. Group "g|0"'s cell at
-    /// block "b" and group "g"'s at "0|b" have one key, `g|0|0|b`: Swim there is no session of
-    /// "g|0"'s, and still isn't lifted for one.
-    #[test]
-    fn gen_8_24_an_activity_never_makes_way_for_itself() {
-        let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 },
-                          { "id": "arts", "name": "Arts" }]);
-        for (held, clears) in [("swim", false), ("arts", true)] {
-            let blocks = ["0", "b", "0|b"];
-            let mut st = week_of(1, &blocks, &["g", "g|0"], &acts, &json!([]));
-            put(&mut st, held, "g", 0, "0|b");
-            let (swim, group) = (st.act_id("swim"), st.group_id("g|0"));
-            let there = [st.period_id(0, "b")];
-            let board = Rc::clone(&st.board);
-            let mut chain = Chain::new(&mut st, &board, (group, swim), 1, false);
-            assert_eq!(chain.clear(swim, group, &there), clears);
-        }
-    }
 }
