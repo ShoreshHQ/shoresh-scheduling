@@ -7,7 +7,13 @@ import { draftToEdit, type Screen } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Here, Row } from "./here.ts";
 import { activityOptions } from "./manual-draft.ts";
-import { blankRow, changing, found, type Whole } from "./setup-edit.ts";
+import {
+  blankRow,
+  changing,
+  found,
+  type Now,
+  type Whole
+} from "./setup-edit.ts";
 import type { FullSetup } from "./setup-rows.ts";
 import { activityRows } from "./translate.ts";
 
@@ -17,24 +23,27 @@ import { activityRows } from "./translate.ts";
  */
 export type Added = Map<string, Whole>;
 
-const NAME_LIMIT = 80;
+export const NAME_LIMIT = 80;
 
-function checkedName(name: unknown): string {
-  const text = typeof name === "string" ? name.trim() : "";
-  const tidy = text.replaceAll(/\s+/g, " ");
-  if (tidy === "") {
+/** A name as typed, with one space where there are more. */
+export const tidy = (name: unknown): string =>
+  typeof name === "string" ? name.trim().replaceAll(/\s+/g, " ") : "";
+
+export function checkedName(name: unknown): string {
+  const text = tidy(name);
+  if (text === "") {
     throw refusalFromServer("Type a name first.");
   }
-  if (tidy.length > NAME_LIMIT) {
+  if (text.length > NAME_LIMIT) {
     throw refusalFromServer(
       `Keep the name to ${String(NAME_LIMIT)} characters or fewer.`
     );
   }
-  return tidy;
+  return text;
 }
 
 /** SpecialActivities.looseName */
-const loose = (name: string): string =>
+export const loose = (name: string): string =>
   name.replaceAll(/\s+/g, "").toLowerCase();
 
 /** LOCK-4.12: it isn't asked for by any build until someone says how often it is wanted. */
@@ -45,6 +54,23 @@ const newActivity = (name: string): Whole => ({
   timesPerWeekMax: 0
 });
 
+/** The season's activity of that name, or a new one: `created` when there was none. */
+export function activityNamed(
+  { now, edit }: Now,
+  name: string
+): {
+  readonly row: Whole & { readonly name: string };
+  readonly created: boolean;
+} {
+  const there = now.activities.find((one) => loose(one.name) === loose(name));
+  if (there !== undefined) {
+    return { row: { ...there }, created: false };
+  }
+  const row = newActivity(name);
+  edit.put("add", "Activity", row);
+  return { row: { ...row, name }, created: true };
+}
+
 export async function addActivity(
   here: Here,
   screen: Screen,
@@ -54,17 +80,12 @@ export async function addActivity(
   const wanted = checkedName(name);
   const draft = await draftToEdit(here, scheduleId, screen);
   const about = { of: draft.week.season.id };
-  const { answer } = await changing(here.camp, about, ({ now, edit }) => {
-    const there = now.activities.find(
-      (one) => loose(one.name) === loose(wanted)
-    );
-    if (there !== undefined) {
-      return { id: there.id, created: false };
+  const { answer } = await changing(here.camp, about, (at) => {
+    const { row, created } = activityNamed(at, wanted);
+    if (created) {
+      added.set(row.id, row);
     }
-    const row = newActivity(wanted);
-    edit.put("add", "Activity", row);
-    added.set(row.id, row);
-    return { id: row.id, created: true };
+    return { id: row.id, created };
   });
   const week = await here.ofSchedule(draft.id);
   const isIt = ({ id }: Row): boolean => id === answer.id;

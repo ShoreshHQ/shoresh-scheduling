@@ -17,7 +17,7 @@ import {
   slotOf
 } from "../../../screens/records/slots.ts";
 import { refuseTheRest } from "./errors.ts";
-import type { Row, Week } from "./here.ts";
+import { rowsSent, type Row, type Week } from "./here.ts";
 
 const LOCKED = "1";
 const RUN = [
@@ -52,18 +52,24 @@ function slotSent(slot: unknown, days: readonly Day[]): string {
   return `${carriesOn(slot) ? "^" : ""}${kind}${isNamedOnly ? "=" : ":"}${called}`;
 }
 
-/** The runs of the one edit a screen sends at a time; null when it can't be read as one. */
-export function runsSent(edits: unknown): Row[] | null {
-  const [edit, ...more] = listIn(edits) as Row[];
+/** The one edit a screen sends at a time: its runs, and a rainy day's marks as sent. */
+export interface EditSent {
+  readonly runs: Row[];
+  readonly rain: unknown;
+}
+
+/** Null when it can't be read as one. */
+export function editSent(edits: unknown): EditSent | null {
+  const [edit, ...more] = rowsSent(edits);
   if (edit === undefined || more.length > 0) {
     return null;
   }
-  refuseTheRest(edit, ["runs"]);
-  const runs = listIn(edit["runs"]) as Row[];
+  refuseTheRest(edit, ["runs", "rain"]);
+  const runs = rowsSent(edit["runs"]);
   for (const run of runs) {
     refuseTheRest(run, RUN);
   }
-  return runs;
+  return { runs, rain: edit["rain"] };
 }
 
 /**
