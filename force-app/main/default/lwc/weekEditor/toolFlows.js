@@ -126,19 +126,13 @@ function showToolNotice(page, label, said, stepId, joiner = ". ") {
 }
 
 /**
- * "Rainy day…" in Edit, with the week's days under it (a day that can't be read, or that a
- * special day replaces, left out, as on the desktop). Not in Activity View, which is read-only,
- * nor on a special day's own schedule. Held while the version is kept, an edit saves, or the
- * host restores.
+ * "Rainy Day…" in Build, with the week's days under it (a day that can't be read, or that a
+ * special day replaces, left out, as on the desktop). Not on a special
+ * day's own schedule. Held in Activity View, which is read-only (so Build never comes and goes with
+ * the view), and while the version is kept, an edit saves, or the host restores.
  */
 export function rainyItem(page) {
-  if (
-    !page.rainyWith ||
-    !page.schedule ||
-    page.hasNoDays ||
-    page.isActivity ||
-    page.planName
-  ) {
+  if (!page.rainyWith || !page.schedule || page.hasNoDays || page.planName) {
     return null;
   }
   const replaced = page.replaced;
@@ -153,7 +147,8 @@ export function rainyItem(page) {
     value: "rainy",
     label: "Rainy Day…",
     dataId: "rainy-day",
-    disabled: !!page.restoring || page.keepingVersion || page.busy,
+    disabled:
+      page.isActivity || !!page.restoring || page.keepingVersion || page.busy,
     children
   };
 }

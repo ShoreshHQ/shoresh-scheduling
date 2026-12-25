@@ -324,9 +324,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       return;
     }
     if (editor && (editMenu || selector === BUILD_MENU)) {
-      // Lock and the build actions are in the Build menu, held meanwhile: focus goes back to it,
-      // once the editor has drawn the week it was just told of.
-      Promise.resolve().then(() => editor.focusEditMenu());
+      // Lock is in the Edit menu and the build actions in Build, held meanwhile: focus goes back to
+      // it, once the editor has drawn the week it was just told of.
+      Promise.resolve().then(() =>
+        editMenu ? editor.focusEditMenu() : editor.focusBuildMenu()
+      );
       return;
     }
     const target = selector && this.template.querySelector(selector);

@@ -1,16 +1,7 @@
 @import "c/tokens";
 
-/* As wide as "Published" from the start, so the word changing never moves what is beside it. */
 :host {
   display: inline-flex;
-  --scheduler-pop-button-min: 7.25rem;
-}
-
-/* A phone has no room to spare for the longer word. */
-@media (max-width: 40em) {
-  :host {
-    --scheduler-pop-button-min: 0;
-  }
 }
 
 /* A kind's choices sit indented under it. */

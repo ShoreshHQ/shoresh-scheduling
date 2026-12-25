@@ -15,12 +15,6 @@
   white-space: nowrap;
 }
 
-/* A button whose word changes may keep the longer word's width. */
-[data-id="button"] {
-  min-width: var(--scheduler-pop-button-min, 0);
-  justify-content: center;
-}
-
 /* The needs-a-look corner sits inside the item's own inset, on the words' cap height, so its coming
    or going moves nothing (Greg 2026-12-25). */
 [data-id="button"] {
