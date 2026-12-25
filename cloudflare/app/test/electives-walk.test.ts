@@ -530,13 +530,20 @@ describe("electives, walked", () => {
       await program.fill("Afternoon Enrichment");
       await program.press("Enter");
       await page.waitForTimeout(1200);
-      await picture(page, "bar-longest-programs");
       await go(page, "electiveSeats");
-      await page.waitForTimeout(1200);
-      await picture(page, "bar-longest-first");
+      // The seats stay with the draft (ELECT-2.12), so the published schedule is picked here.
+      const picker = page.locator(id("schedule"));
+      const longest = /.+ · Generated Schedule · Published/;
+      await picker.locator('[data-id="button"]').click();
+      await picker
+        .locator('[role="menuitemradio"]')
+        .filter({ hasText: longest })
+        .click();
+      await picker.locator(".label").getByText(longest).waitFor();
+      await page.locator(id("primary")).click();
       await page
-        .locator(`${id("schedule")} c-rail-pop .label`)
-        .getByText(/^.+ · Generated Schedule · Published$/)
+        .locator(id("status"))
+        .getByText(/^\d+ of 37 placed\.$/)
         .waitFor();
       await measured("longest");
     }));
