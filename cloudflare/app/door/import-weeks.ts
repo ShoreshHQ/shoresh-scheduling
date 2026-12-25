@@ -3,11 +3,15 @@
  * import's own change, so that its Undo puts them back (Apex SetupWrite rule 5).
  */
 import type { Program } from "../../../screens/setup/setup.ts";
+import { weeksToFill } from "../../../screens/setup/weeks.ts";
 import {
   weeksFollow,
   weeksFollowedSays
 } from "../../../screens/setup/weeks-follow.ts";
-import type { Writer } from "./import-writer.ts";
+import { refusalFromServer } from "./errors.ts";
+import type { WeekToFill } from "./import-plan.ts";
+import type { Saving, Writer } from "./import-writer.ts";
+import { newId } from "./setup-edit.ts";
 import type { Words } from "./words.ts";
 
 /** A schedule, whichever it is, by its week and the dates it holds. */
@@ -48,4 +52,46 @@ export function followDays(
     }
   }
   return weeksFollowedSays(followed, season, weeks, words);
+}
+
+/**
+ * A season with no weeks gets them from its dates, as "Fill in weeks" makes them, with the names the
+ * review showed (ImportWorkbookExtras.fillWeeks). Only as it showed them: with weeks or other dates
+ * since, the file is read again.
+ */
+export function fillWeeks(
+  { draft, keys, writer }: Saving,
+  asked: readonly WeekToFill[],
+  words: Words
+): void {
+  const [first] = asked;
+  if (first === undefined) {
+    return;
+  }
+  const { season, weeks, programs } = draft.now;
+  if (weeks.length > 0) {
+    throw refusalFromServer(
+      `The ${words.pIn("Week")} changed since you chose the file. Choose it again.`
+    );
+  }
+  const filled = weeksToFill(
+    season,
+    weeks,
+    first.days.length === 0 ? programs : [{ days: first.days }],
+    words
+  );
+  if (
+    "refused" in filled ||
+    filled.weeks.length !== asked.length ||
+    filled.weeks.some(({ startDate }, i) => startDate !== asked[i]?.start)
+  ) {
+    throw refusalFromServer(
+      `This ${words.sIn("Season")}'s dates changed after the file was read. Choose the file again.`
+    );
+  }
+  filled.weeks.forEach((week, i) => {
+    const id = newId();
+    writer.add("Week", { id }, { ...week, name: asked[i]?.name });
+    keys.add(`Week:${week.startDate}`, "Week", id);
+  });
 }

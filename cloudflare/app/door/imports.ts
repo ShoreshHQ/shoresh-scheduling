@@ -36,6 +36,8 @@ export const imports = (
       "ImportController.getAnswers": ({ campId }) =>
         Promise.resolve(campId === CAMP ? answersFor(camp) : []),
       "ImportController.saveList": ({ plan }) => saveList(camp, clock, plan),
+      "ImportController.saveWorkbook": ({ plan }) =>
+        saveList(camp, clock, plan, "worksheet"),
       "ImportController.undoImport": ({ importId }) =>
         undoImport(camp, clock, importId)
     },

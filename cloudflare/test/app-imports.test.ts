@@ -150,29 +150,45 @@ const opened = (): void => {
   camp = campInThisTab(MEDIUM, storage);
   answerWith(doorOver(camp));
 };
-/** The same camp with a second week. */
-const twoWeeks = (): void => {
+interface SetupInFile {
+  readonly season: { endDate: string };
+  weeks: { id: string }[];
+  weekExceptions: object[];
+}
+/** The same camp, its file changed first. */
+const openedWith = (change: (setup: SetupInFile) => void): void => {
   const file = JSON.parse(
     decodeURIComponent(MEDIUM.slice(MEDIUM.indexOf(",") + 1))
-  ) as {
-    seasons: {
-      setup: { season: { endDate: string }; weeks: { id: string }[] };
-    }[];
-  };
+  ) as { seasons: { setup: SetupInFile }[]; schedules: object[] };
   const [season] = file.seasons;
-  const [week] = season?.setup.weeks ?? [];
-  assert.ok(season && week);
-  season.setup.season.endDate = "2026-07-17";
-  season.setup.weeks.push({
-    ...week,
-    id: "w3",
-    ...{ name: "Week 2", startDate: "2026-07-13", endDate: "2026-07-17" }
-  });
+  assert.ok(season);
+  change(season.setup);
+  file.schedules = [];
   camp = campInThisTab(
     `data:application/json,${encodeURIComponent(JSON.stringify(file))}`,
     storage
   );
   answerWith(doorOver(camp));
+};
+const twoWeeks = (): void => {
+  openedWith((setup) => {
+    setup.season.endDate = "2026-07-17";
+    setup.weeks.push({
+      ...setup.weeks[0],
+      ...{
+        id: "w3",
+        name: "Week 2",
+        startDate: "2026-07-13",
+        endDate: "2026-07-17"
+      }
+    });
+  });
+};
+const noWeeks = (): void => {
+  openedWith((setup) => {
+    setup.weeks = [];
+    setup.weekExceptions = [];
+  });
 };
 beforeEach(() => {
   storage = tab();
@@ -777,6 +793,231 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     );
     assert.equal((await review()).lastImport?.["Id"], importId);
     assert.ok(JSON.stringify(await setup()).includes("Brand New"));
+  });
+});
+
+describe("a camp worksheet", () => {
+  const worksheet = async (plan: object): Promise<Saved> =>
+    (await ask("ImportController.saveWorkbook", {
+      plan: JSON.stringify({
+        seasonId: "season",
+        seen: (await review()).seen,
+        files: "camp.xlsx",
+        records: [],
+        ...plan
+      })
+    })) as Saved;
+  const word = (
+    term: string,
+    Singular__c: string,
+    Plural__c: string,
+    seen: string
+  ): object => ({
+    kind: "CampLabel",
+    term,
+    fields: { Singular__c, Plural__c },
+    seen
+  });
+  const words = async (): Promise<unknown> =>
+    Object.fromEntries(
+      (await camp.setup()).campWords.map(({ term, singular }) => [
+        term,
+        singular
+      ])
+    );
+  const FILL = [{ start: "2026-07-06", name: "Opening", days: "" }];
+
+  it("fills an empty season's weeks, with items off in them, and Undo empties it", async () => {
+    noWeeks();
+    const { added, importId } = await worksheet({
+      fillWeeks: FILL,
+      records: [
+        place("Pitch"),
+        {
+          kind: "WeekException",
+          key: "x",
+          refs: { Week__c: "Week:2026-07-06", Location__c: "Location:Pitch" }
+        }
+      ]
+    });
+    assert.deepEqual(added, { Week: 1, Location: 1, WeekException: 1 });
+    const { weeks, weekExceptions } = await camp.setup();
+    assert.deepEqual(
+      weeks.map(({ name, startDate, endDate }) => [name, startDate, endDate]),
+      [["Opening", "2026-07-06", "2026-07-10"]]
+    );
+    assert.equal(weekExceptions[0]?.week, weeks[0]?.id);
+    undid(await undo(importId), { removed: 3 });
+    assert.deepEqual((await camp.setup()).weeks, []);
+  });
+
+  it("fills them by the days its own weeks run", async () => {
+    noWeeks();
+    await worksheet({
+      fillWeeks: [
+        { start: "2026-07-07", name: "Short", days: "Tuesday+Wednesday" }
+      ]
+    });
+    const [week] = (await camp.setup()).weeks;
+    assert.deepEqual(
+      [week?.startDate, week?.endDate],
+      ["2026-07-07", "2026-07-08"]
+    );
+  });
+
+  it("fills nothing the review didn't show", async () => {
+    await assert.rejects(
+      worksheet({ fillWeeks: FILL }),
+      says("The Sessions changed since you chose the file. Choose it again.")
+    );
+    noWeeks();
+    for (const fillWeeks of [
+      [{ ...FILL[0], start: "2026-07-07" }],
+      [...FILL, { start: "2026-07-13", name: "Two" }],
+      [{ ...FILL[0], start: "2026-07-11", days: "Saturday" }]
+    ]) {
+      await assert.rejects(
+        worksheet({ fillWeeks }),
+        says(
+          "This season's dates changed after the file was read. Choose the file again."
+        )
+      );
+    }
+    for (const bad of [
+      { ...FILL[0], days: "Someday" },
+      { ...FILL[0], name: " " },
+      { ...FILL[0], name: "x".repeat(81) }
+    ]) {
+      await assert.rejects(worksheet({ fillWeeks: [bad] }), says(UNREADABLE));
+    }
+    assert.deepEqual((await camp.setup()).weeks, []);
+  });
+
+  it("adds, renames and ends a week, but never moves its start, and a list has none", async () => {
+    twoWeeks();
+    const seen = {
+      fields: {
+        Name: "Week 2",
+        StartDate__c: "2026-07-13",
+        EndDate__c: "2026-07-17"
+      }
+    };
+    const change = (fields: Fields): Sent => ({
+      kind: "Week",
+      id: "w3",
+      fields,
+      seen
+    });
+    const { changed, importId } = await worksheet({
+      records: [change({ Name: "Closing", EndDate__c: "2026-07-16" })]
+    });
+    assert.deepEqual(changed, { Week: 1 });
+    const { name, endDate } = (await camp.setup()).weeks[1] ?? {};
+    assert.deepEqual([name, endDate], ["Closing", "2026-07-16"]);
+    undid(await undo(importId), { restored: 1 });
+    await assert.rejects(
+      worksheet({ records: [change({ StartDate__c: "2026-07-14" })] }),
+      says(UNREADABLE)
+    );
+    await assert.rejects(save([change({ Name: "Closing" })]), says(UNREADABLE));
+  });
+
+  it("changes, adds and clears the camp's words, and Undo puts each back", async () => {
+    const before = await words();
+    const plan = {
+      campWords: [
+        word("Group", "Cabin", "Cabins", "Bunk / Bunks"),
+        word("Division", "Unit", "Units", "Division / Divisions"),
+        word("Week", "Week", "Weeks", "Session / Sessions")
+      ]
+    };
+    const { added, changed, importId } = await worksheet(plan);
+    assert.deepEqual(added, { CampLabel: 1 });
+    assert.deepEqual(changed, { CampLabel: 2 });
+    assert.deepEqual(await words(), { Group: "Cabin", Division: "Unit" });
+    opened();
+    undid(await undo(importId), { removed: 1, restored: 2 });
+    assert.deepEqual(await words(), before);
+    // One chosen again since stays the camp's, and is named.
+    const again = await worksheet(plan);
+    await ask("SeasonSetupController.saveCampLabels", {
+      labels: [
+        {
+          term: "Group",
+          singular: "Tent",
+          plural: "Tents",
+          seen: "Cabin / Cabins"
+        },
+        {
+          term: "Week",
+          singular: "Turn",
+          plural: "Turns",
+          seen: "Week / Weeks"
+        },
+        { term: "Division", singular: "", plural: "", seen: "Unit / Units" }
+      ]
+    });
+    undid(await undo(again.importId), { keptEdited: ["Tent", "Turn"] });
+    assert.deepEqual(await words(), { Group: "Tent", Week: "Turn" });
+  });
+
+  it("names a word it can't put back, cleared by hand since", async () => {
+    const { importId } = await worksheet({
+      campWords: [word("Group", "Cabin", "Cabins", "Bunk / Bunks")]
+    });
+    await ask("SeasonSetupController.saveCampLabels", {
+      labels: [
+        { term: "Group", singular: "", plural: "", seen: "Cabin / Cabins" }
+      ]
+    });
+    undid(await undo(importId), { gone: ["Bunk"] });
+    assert.deepEqual(await words(), { Week: "Session" });
+  });
+
+  it("saves none of it when a word can't be saved", async () => {
+    const group = word("Group", "Cabin", "Cabins", "Bunk / Bunks");
+    for (const campWords of [
+      [word("Camper", " ", "x", "")],
+      [word("Nothing", "a", "b", "")],
+      [group, group],
+      [{ ...group, fields: { Singular__c: "Cabin" } }],
+      [
+        {
+          ...group,
+          fields: { Singular__c: "Cabin", Plural__c: "Cabins", Camp__c: "x" }
+        }
+      ]
+    ]) {
+      await assert.rejects(
+        worksheet({ records: [place("Brand New")], campWords }),
+        says(UNREADABLE)
+      );
+    }
+    await assert.rejects(
+      worksheet({
+        records: [place("Brand New")],
+        campWords: [word("Group", "Cabin", "Cabins", "Tent")]
+      }),
+      says(/^Changed by someone else since you opened it: "Group" is now /)
+    );
+    // Words saved, and then a row refused: neither is kept.
+    await assert.rejects(
+      worksheet({ records: [place("")], campWords: [group] }),
+      says(/required is blank/)
+    );
+    assert.deepEqual(await words(), { Group: "Bunk", Week: "Session" });
+    assert.ok(!JSON.stringify(await setup()).includes("Brand New"));
+  });
+
+  it("says in its own words when it is too big to be undone", async () => {
+    await assert.rejects(
+      worksheet({
+        records: Array.from({ length: 9000 }, (_, i) => place(`P${String(i)}`))
+      }),
+      says(
+        "This worksheet is too big to be undone later, so nothing was saved. Import its sheets on their own screens."
+      )
+    );
   });
 });
 

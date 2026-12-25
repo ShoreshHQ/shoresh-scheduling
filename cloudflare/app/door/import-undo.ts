@@ -11,11 +11,13 @@ import { kindOf, UNDO_ORDER, type ImportTerm } from "./import-kinds.ts";
 import {
   importsOf,
   keptImport,
+  type Change,
   type Changed,
   type Imported,
   type Made
 } from "./import-log.ts";
 import { isMarked, itemOf } from "./import-marks.ts";
+import { putBackWords } from "./import-words.ts";
 import { usedBy } from "./import-uses.ts";
 import {
   hasWho,
@@ -29,7 +31,7 @@ import { blankRow, changing, newId, type Whole } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
 
 /** ImportUndo.Result: what the screen says Undo did. */
-class Undone {
+export class Undone {
   removed = 0;
   restored = 0;
   readonly keptEdited: string[] = [];
@@ -360,9 +362,7 @@ export async function undoImport(
       const done = lastOf(camp, importId);
       const draft = new Draft(now);
       const undone = new Undone();
-      const changed = <W extends Changed<"out" | "values" | "who">["what"]>(
-        what: W
-      ): Changed<W>[] =>
+      const changed = <W extends Change["what"]>(what: W): Changed<W>[] =>
         done.changed.filter((one): one is Changed<W> => one.what === what);
       const [weeksOn, taken] = [
         changed("out").filter(({ term }) => term === "WeekException"),
@@ -383,6 +383,7 @@ export async function undoImport(
       const used = usedBy([...built, ...camp.kept("schedules")], draft);
       new TakingAway(draft, done.made, used, undone).run();
       draft.into(edit, words);
+      putBackWords(edit, now.campWords, changed("word"), undone);
       edit.beside.push(
         keptImport({ ...done, undoneAt: clock().toISOString() })
       );

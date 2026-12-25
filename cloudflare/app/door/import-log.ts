@@ -51,6 +51,13 @@ export const change = kindsOf("what", {
     before: list(id, MANY),
     after: list(id, MANY)
   }),
+  /** A word of the camp's: none before is a new one, none after is Shoresh's own again. */
+  word: record({
+    what: oneOf("word"),
+    word: typed,
+    before: orNull(record({ singular: typed, plural: typed })),
+    after: orNull(record({ singular: typed, plural: typed }))
+  }),
   /** A row taken out, named as Undo names it when it can't come back. */
   out: record({ what: oneOf("out"), ...about, row: fields })
 });

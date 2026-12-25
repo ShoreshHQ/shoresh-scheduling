@@ -15,7 +15,7 @@ import {
   type Row,
   type Term
 } from "./fields.ts";
-import { kindOf, type Holds, type ListTerm } from "./import-kinds.ts";
+import { kindOf, type Holds, type SavedTerm } from "./import-kinds.ts";
 import { unreadable, type Entry } from "./import-plan.ts";
 import { blankRow, cantSave, newId, type Whole } from "./setup-edit.ts";
 import type { Draft } from "./setup-draft.ts";
@@ -31,7 +31,7 @@ export const changedSince = (): FromServer =>
 export class Keys {
   readonly #draft: Draft;
   readonly #words: Words;
-  readonly #added = new Map<string, { term: ListTerm; id: string }>();
+  readonly #added = new Map<string, { term: SavedTerm; id: string }>();
 
   constructor(draft: Draft, words: Words) {
     this.#draft = draft;
@@ -44,7 +44,7 @@ export class Keys {
     );
   }
 
-  add(key: string | null, term: ListTerm, id: string): void {
+  add(key: string | null, term: SavedTerm, id: string): void {
     if (key !== null) {
       this.#added.set(key, { term, id });
     }
@@ -98,8 +98,8 @@ function valueAs(holds: Holds, value: unknown): unknown {
 }
 
 /** What the entry says of its row, by the row's own fields; refuses a field its kind is never given. */
-function written(term: ListTerm, entry: Entry, was: Whole, keys: Keys): Row {
-  const { plain, links, fixedLinks = [] } = kindOf(term);
+function written(term: SavedTerm, entry: Entry, was: Whole, keys: Keys): Row {
+  const { plain, links, fixedPlain = ["Name"], fixedLinks = [] } = kindOf(term);
   const values: Record<string, unknown> = {};
   const byApi = (fields: readonly string[]): Map<string, string> =>
     new Map(
@@ -110,9 +110,13 @@ function written(term: ListTerm, entry: Entry, was: Whole, keys: Keys): Row {
     );
   const plainByApi = byApi(Object.keys(plain));
   for (const [api, value] of Object.entries(entry.fields)) {
-    const holds = plain[plainByApi.get(api) ?? ""];
+    const field = plainByApi.get(api) ?? "";
+    const holds = plain[field];
     // A list never renames: a name is how a file's row finds the one that is there.
-    if (holds === undefined || (api === "Name" && entry.id !== null)) {
+    if (
+      holds === undefined ||
+      (entry.id !== null && fixedPlain.includes(field))
+    ) {
       throw unreadable();
     }
     values[api] = valueAs(holds, value);
@@ -140,7 +144,7 @@ function written(term: ListTerm, entry: Entry, was: Whole, keys: Keys): Row {
 
 /** Refuses when someone else changed what this would write over since the review showed it. */
 function refuseUnseen(
-  term: ListTerm,
+  term: SavedTerm,
   entry: Entry,
   was: Whole,
   row: Whole
@@ -170,7 +174,7 @@ export interface Planned {
 
 /** One kind's entries as rows. They may name each other, whichever comes first. */
 export function rowsOfKind(
-  term: ListTerm,
+  term: SavedTerm,
   entries: readonly Entry[],
   draft: Draft,
   keys: Keys

@@ -4,6 +4,7 @@
  */
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
+import { wordRows, wordsSaved, type Saves } from "./camp-words.ts";
 import { answersKept, rememberedIn } from "./import-answers.ts";
 import {
   changedSince,
@@ -11,7 +12,12 @@ import {
   rowsOfKind,
   type Planned
 } from "./import-entry.ts";
-import { LIST_ORDER, NOT_KEPT_YET, type ListTerm } from "./import-kinds.ts";
+import {
+  LIST_ORDER,
+  WORKSHEET_ORDER,
+  NOT_KEPT_YET,
+  type SavedTerm
+} from "./import-kinds.ts";
 import { importsOf, keptImport, recordOf } from "./import-log.ts";
 import {
   planIn,
@@ -19,7 +25,8 @@ import {
   type Entry,
   type ImportPlan
 } from "./import-plan.ts";
-import { followDays } from "./import-weeks.ts";
+import { askerOf } from "./learned-core.ts";
+import { fillWeeks, followDays } from "./import-weeks.ts";
 import { isMarked, itemOf } from "./import-marks.ts";
 import {
   hasWho,
@@ -29,7 +36,7 @@ import {
   whoTerm,
   type Owner
 } from "./import-who.ts";
-import { Writer } from "./import-writer.ts";
+import { Writer, type Saving } from "./import-writer.ts";
 import { changing, newId, type Whole } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
 import { fullSetup, type FullSetup } from "./setup-rows.ts";
@@ -48,8 +55,7 @@ export interface ImportSaved {
   readonly seeded: null;
 }
 
-const TOO_LONG =
-  "This list is too long to be undone later, so nothing was saved. Split it into two files and import each one.";
+const NO_WORDS: Saves = { added: [], changed: [], removed: [] };
 
 /** All a review reads: the setup, the camp's answers, and which imports there are. */
 const reviewed = (camp: CampInTab, now: FullSetup): string =>
@@ -82,23 +88,19 @@ function refuseNotKept({ records }: ImportPlan, words: Words): void {
   );
 }
 
-function byKind(records: readonly Entry[]): Map<ListTerm, Entry[]> {
-  const kinds = new Map<ListTerm, Entry[]>();
+function byKind(
+  records: readonly Entry[],
+  order: readonly SavedTerm[]
+): Map<SavedTerm, Entry[]> {
+  const kinds = new Map<SavedTerm, Entry[]>();
   for (const entry of records) {
-    const term = LIST_ORDER.find((one) => one === entry.kind);
+    const term = order.find((one) => one === entry.kind);
     if (term === undefined) {
       throw unreadable();
     }
     kinds.set(term, [...(kinds.get(term) ?? []), entry]);
   }
   return kinds;
-}
-
-/** A save under way: setup as it leaves it, what its keys name, and what is said of it. */
-interface Saving {
-  readonly draft: Draft;
-  readonly keys: Keys;
-  readonly writer: Writer;
 }
 
 /** Who each is for: a new one's rows are the import's own, an older one's list is replaced. */
@@ -143,7 +145,7 @@ function saveWho(
   rows.forEach((row) => draft.put(term, { ...row, id: newId() }));
 }
 
-function saveRows(saving: Saving, term: ListTerm, entries: Entry[]): void {
+function saveRows(saving: Saving, term: SavedTerm, entries: Entry[]): void {
   const { draft, keys, writer } = saving;
   const planned = rowsOfKind(term, entries, draft, keys);
   for (const { entry, was, wrote } of planned) {
@@ -163,7 +165,7 @@ function saveRows(saving: Saving, term: ListTerm, entries: Entry[]): void {
 /** The rows of a kind that is only added or taken out, by the ids of the ones to take out. */
 function takenOut(
   { draft }: Saving,
-  term: ListTerm,
+  term: SavedTerm,
   entries: readonly Entry[]
 ): Whole[] {
   return [...new Set(entries.map(({ id }) => id))].map((id) => {
@@ -224,9 +226,13 @@ const parted = (entries: readonly Entry[]): [back: Entry[], off: Entry[]] => [
   entries.filter(({ isRemoved }) => !isRemoved)
 ];
 
-function saveRecords(saving: Saving, records: readonly Entry[]): void {
-  const kinds = byKind(records);
-  for (const term of LIST_ORDER) {
+function saveRecords(
+  saving: Saving,
+  records: readonly Entry[],
+  order: readonly SavedTerm[]
+): void {
+  const kinds = byKind(records, order);
+  for (const term of order) {
     const entries = kinds.get(term) ?? [];
     if (term === "WeekException") {
       saveWeeksOff(saving, entries);
@@ -238,14 +244,35 @@ function saveRecords(saving: Saving, records: readonly Entry[]): void {
   }
 }
 
+const HOW = {
+  list: {
+    order: LIST_ORDER,
+    tooBig:
+      "This list is too long to be undone later, so nothing was saved. Split it into two files and import each one."
+  },
+  worksheet: {
+    order: WORKSHEET_ORDER,
+    tooBig:
+      "This worksheet is too big to be undone later, so nothing was saved. Import its sheets on their own screens."
+  }
+} as const;
+
+/** Saves a setup screen's list, or on Roots a camp worksheet, which also has weeks and camp words. */
 export async function saveList(
   camp: CampInTab,
   clock: () => Date,
-  sent: unknown
+  sent: unknown,
+  which: keyof typeof HOW = "list"
 ): Promise<ImportSaved> {
+  const { order, tooBig } = HOW[which];
   const plan = planIn(sent);
-  const read = reviewed(camp, fullSetup(await camp.setup(), camp));
+  const reviewedNow = fullSetup(await camp.setup(), camp);
+  const read = reviewed(camp, reviewedNow);
   const isAsSeen = (await printOf(read)) === plan.seen;
+  const campWords =
+    which === "worksheet" && isAsSeen && plan.campWords.length > 0
+      ? await wordsSaved(askerOf(camp), reviewedNow.campWords, plan.campWords)
+      : NO_WORDS;
   const { answer } = await changing(camp, ({ now, built, words, edit }) => {
     if (plan.seasonId !== now.season.id) {
       throw refusalFromServer(
@@ -259,7 +286,12 @@ export async function saveList(
     }
     const draft = new Draft(now);
     const writer = new Writer(draft);
-    saveRecords({ draft, keys: new Keys(draft, words), writer }, plan.records);
+    const saving = { draft, keys: new Keys(draft, words), writer };
+    if (which === "worksheet") {
+      fillWeeks(saving, plan.fillWeeks, words);
+    }
+    saveRecords(saving, plan.records, order);
+    writer.saveWords(campWords, now.campWords);
     const weeksFollowed = followDays(
       writer,
       [...built, ...camp.kept("schedules")],
@@ -273,9 +305,10 @@ export async function saveList(
         made: writer.made,
         changed: writer.changes
       },
-      TOO_LONG
+      tooBig
     );
     draft.into(edit, words);
+    edit.rows.push(...wordRows(campWords));
     edit.beside.push(keptImport(record), ...answersKept(camp, plan, clock));
     const { added, changed, removed } = writer;
     return {

@@ -2,7 +2,9 @@
  * An import's rows on their way into setup (Apex ImportWriter): each put in the draft, counted as the
  * screen says it, and noted for Undo with what it was before.
  */
+import type { Saves, Word } from "./camp-words.ts";
 import type { Row } from "./fields.ts";
+import type { Keys } from "./import-entry.ts";
 import { kindOf, type ImportTerm } from "./import-kinds.ts";
 import type { Change, Changed, Made } from "./import-log.ts";
 import type { Whole } from "./setup-edit.ts";
@@ -86,6 +88,38 @@ export class Writer {
     this.#rest.push({ what: "out", term, id: row.id, name, row });
   }
 
+  /** The camp's words, as saving them changes them. */
+  saveWords({ added, changed, removed }: Saves, now: readonly Word[]): void {
+    const wordsOf = (word: string): Omit<Word, "term"> | null => {
+      const its = now.find(({ term }) => term === word);
+      return its === undefined
+        ? null
+        : { singular: its.singular, plural: its.plural };
+    };
+    for (const { term, singular, plural } of [...added, ...changed]) {
+      this.#rest.push({
+        what: "word",
+        word: term,
+        before: wordsOf(term),
+        after: { singular, plural }
+      });
+    }
+    for (const { term } of removed) {
+      this.#rest.push({
+        what: "word",
+        word: term,
+        before: wordsOf(term),
+        after: null
+      });
+    }
+    added.forEach(() => {
+      addTo(this.added, "CampLabel");
+    });
+    [...changed, ...removed].forEach(() => {
+      addTo(this.changed, "CampLabel");
+    });
+  }
+
   countRemoved(term: ImportTerm): void {
     addTo(this.removed, term);
   }
@@ -97,4 +131,11 @@ export class Writer {
       addTo(this.changed, term);
     }
   }
+}
+
+/** A save under way: setup as it leaves it, what its keys name, and what is said of it. */
+export interface Saving {
+  readonly draft: Draft;
+  readonly keys: Keys;
+  readonly writer: Writer;
 }

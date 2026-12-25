@@ -19,13 +19,15 @@ const XLSX_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 type Cells = readonly (readonly (string | number)[])[];
 
-const workbook = (rows: Cells): Buffer => {
+const workbook = (sheets: Readonly<Record<string, Cells>>): Buffer => {
   const book = utils.book_new();
-  utils.book_append_sheet(
-    book,
-    utils.aoa_to_sheet(rows.map((row) => [...row])),
-    "List"
-  );
+  for (const [name, rows] of Object.entries(sheets)) {
+    utils.book_append_sheet(
+      book,
+      utils.aoa_to_sheet(rows.map((row) => [...row])),
+      name
+    );
+  }
   return write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 };
 const csv = (rows: Cells): string =>
@@ -73,7 +75,8 @@ async function give(
       .setInputFiles({
         name: `list.${how}`,
         mimeType: how === "csv" ? "text/csv" : XLSX_TYPE,
-        buffer: how === "csv" ? Buffer.from(csv(rows)) : workbook(rows)
+        buffer:
+          how === "csv" ? Buffer.from(csv(rows)) : workbook({ List: rows })
       });
   }
   await saveButton(page).waitFor();
@@ -303,5 +306,67 @@ describe("a list imported in Chrome", () => {
       );
       await picture(page, "refused-special-day");
       assert.equal(await keptText(page), "");
+    }));
+
+  it("imports a camp worksheet on Roots, and undoes it there", () =>
+    chrome.walked(DESK, async (page) => {
+      await page
+        .locator('[data-id="workbook-import"] [data-id="open"]')
+        .click();
+      await panel(page)
+        .locator('[data-id="file"]')
+        .setInputFiles({
+          name: "camp.xlsx",
+          mimeType: XLSX_TYPE,
+          buffer: workbook({
+            "Camp words": [
+              ["Shoresh word", "Camp word", "Camp word (more than one)"],
+              ["Group", "Cabin", "Cabins"]
+            ],
+            Sessions: [
+              ["Session", "Start", "End"],
+              ["Opening", "2026-07-06", "2026-07-10"]
+            ],
+            Locations: [
+              ["Location", "Bunks that fit"],
+              ["Ball Field", 3]
+            ],
+            Activities: [
+              ["Activity", "Location", "Length"],
+              ["Kickball", "Ball Field", 1]
+            ]
+          })
+        });
+      await saveButton(page).waitFor();
+      await picture(page, "worksheet-1-review");
+      const all = panel(page).locator('[data-id="change-all"]');
+      if ((await all.count()) > 0) {
+        await all.click();
+      }
+      await picture(page, "worksheet-2-answered");
+      console.log(await save(page));
+      await picture(page, "worksheet-3-saved");
+      await page.reload();
+      const last = page.locator('[data-id="undo-import"]');
+      await last.waitFor();
+      await page
+        .locator('c-menu [data-screen="groups"]', { hasText: "Cabins" })
+        .waitFor();
+      await picture(page, "worksheet-4-roots");
+      await last.click();
+      await page
+        .locator("c-ask")
+        .getByRole("button", { name: /^Undo/ })
+        .click();
+      await last.waitFor({ state: "detached" });
+      await page
+        .locator('c-menu [data-screen="groups"]', { hasText: "Bunks" })
+        .waitFor();
+      await page.waitForTimeout(500);
+      await picture(page, "worksheet-5-undone");
+      assert.doesNotMatch(
+        (JSON.parse(await keptText(page)) as { camp: string }).camp,
+        /Kickball|Ball Field|Opening|Cabins/
+      );
     }));
 });

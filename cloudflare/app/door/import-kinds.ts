@@ -29,6 +29,8 @@ export interface ImportKind {
   readonly links: Readonly<Record<string, Term>>;
   /** Whether a list may change one that is there; otherwise it only adds them. */
   readonly isChanged?: true;
+  /** Values set on a new one and never changed; its name, unless said. */
+  readonly fixedPlain?: readonly string[];
   /** Links that are what it is: set on a new one, never changed. */
   readonly fixedLinks?: readonly string[];
   /** What a new one has before the list says anything of it, when no setup screen adds one. */
@@ -241,11 +243,13 @@ export const IMPORT_KINDS = {
       ]
     }
   },
-  /** No list has one: its dates change when they follow a program's new days. */
+  /** Only a camp worksheet has them; and they follow a program's new days. */
   Week: {
     plain: { Name: "text", StartDate: "date", EndDate: "date" },
     links: {},
     isChanged: true,
+    // It is found by the day it starts.
+    fixedPlain: ["StartDate"],
     undo: { keptBy: [["WeekException", "week"]] }
   }
 } as const satisfies Partial<Record<Term, ImportKind>>;
@@ -271,7 +275,9 @@ export const LIST_ORDER = [
   "WeekException",
   "ActivityOffTime"
 ] as const satisfies readonly ImportTerm[];
-export type ListTerm = (typeof LIST_ORDER)[number];
+/** A camp worksheet's: its weeks first. */
+export const WORKSHEET_ORDER = ["Week", ...LIST_ORDER] as const;
+export type SavedTerm = (typeof WORKSHEET_ORDER)[number];
 
 /** Kinds a list may hold that this copy has no rows for yet: a list with one is refused, naming them. */
 export const NOT_KEPT_YET = ["SpecialDay", "SpecialEvent"] as const;

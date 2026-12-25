@@ -3,8 +3,11 @@
  * came from anywhere, so nothing here is trusted: anything that isn't what a screen sends is refused
  * whole, before a row is looked at.
  */
+import { FIELD } from "c/schema";
+import { WEEKDAYS, type Weekday } from "../../../screens/setup/weekdays.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
+import { named, type Row } from "./fields.ts";
+import { TERMS } from "./words.ts";
 
 export const unreadable = (): FromServer =>
   refusalFromServer("The import could not be read. Start it again.");
@@ -33,6 +36,22 @@ export interface Answered {
   readonly wasSuggested: boolean;
 }
 
+/** A week to fill in from the season's dates, as the review showed it. */
+export interface WeekToFill {
+  readonly start: string;
+  readonly name: string;
+  /** The days a week runs; none for the programs' own. */
+  readonly days: readonly Weekday[];
+}
+
+/** A word of the camp's, and what the review showed in its place. */
+export interface WordSent {
+  readonly term: string;
+  readonly singular: string;
+  readonly plural: string;
+  readonly seen: string | null;
+}
+
 export interface ImportPlan {
   readonly seasonId: string;
   /** The stamp of the setup its review read. */
@@ -41,6 +60,8 @@ export interface ImportPlan {
   readonly records: readonly Entry[];
   readonly remember: readonly Answered[];
   readonly forget: readonly string[];
+  readonly fillWeeks: readonly WeekToFill[];
+  readonly campWords: readonly WordSent[];
   readonly autoApplied: readonly Pick<Answered, "question" | "answer">[];
 }
 
@@ -104,6 +125,54 @@ function answeredIn(sent: Row): Answered {
   };
 }
 
+/** A name as typed, or `unreadable`: a screen sends none that is blank or longer than it may be. */
+function wordIn(value: unknown): string {
+  const word = (textIn(value) ?? "").trim();
+  if (word === "" || word.length > 80) {
+    throw unreadable();
+  }
+  return word;
+}
+
+function weekToFillIn(sent: Row): WeekToFill {
+  const days = (textIn(sent["days"]) ?? "")
+    .split("+")
+    .filter((day) => day.trim() !== "");
+  const known = WEEKDAYS.filter((day) => days.includes(day));
+  if (known.length !== new Set(days).size) {
+    throw unreadable();
+  }
+  return {
+    start: textIn(sent["start"]) ?? "",
+    name: wordIn(sent["name"]),
+    days: known
+  };
+}
+
+function wordsIn(sent: readonly Row[]): WordSent[] {
+  const field = (name: string): string => named(FIELD, "CampLabel", name);
+  const words = sent.map((one) => {
+    const fields = rowIn(one["fields"]);
+    if (Object.keys(fields).length !== 2) {
+      throw unreadable();
+    }
+    return {
+      term: textIn(one["term"]) ?? "",
+      singular: wordIn(fields[field("Singular")]),
+      plural: wordIn(fields[field("Plural")]),
+      seen: textIn(one["seen"])
+    };
+  });
+  const terms = new Set(words.map(({ term }) => term));
+  if (
+    terms.size !== words.length ||
+    ![...terms].every((term) => TERMS.some(([one]) => one === term))
+  ) {
+    throw unreadable();
+  }
+  return words;
+}
+
 function parsed(text: unknown): Row {
   try {
     const read: unknown = JSON.parse(typeof text === "string" ? text : "");
@@ -125,6 +194,8 @@ export function planIn(text: unknown): ImportPlan {
     records: rowsIn(sent["records"]).map(entryIn),
     remember: rowsIn(sent["remember"]).map(answeredIn),
     forget: textsIn(sent["forget"]),
+    fillWeeks: rowsIn(sent["fillWeeks"]).map(weekToFillIn),
+    campWords: wordsIn(rowsIn(sent["campWords"])),
     autoApplied: rowsIn(sent["autoApplied"]).flatMap((one) => {
       const question = textIn(one["key"]) ?? "";
       const answer = textIn(one["answer"]);
