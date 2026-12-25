@@ -16,7 +16,8 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  withoutSeats
 } from "./app-doors.ts";
 
 const OBJECTS = path.resolve(
@@ -1131,6 +1132,7 @@ describe("a delete", () => {
     );
     assert.match(String((await asked("a0"))["message"]), /in 2 schedules/);
     camp.keep([{ kind: "schedules", id: "v1", row: null }]);
+    await withoutSeats(camp);
     await removed("w2");
     assert.deepEqual(await here.schedules(), []);
     await assert.rejects(here.opened("p2", "w2"));

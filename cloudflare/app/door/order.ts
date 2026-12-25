@@ -23,7 +23,7 @@ interface Listed {
   readonly sortOrder: number | null;
 }
 /** `SortOrder NULLS LAST, Name, Id`; Salesforce sorts names whatever their capitals. */
-const setupOrder = <T extends Listed>(rows: readonly T[]): T[] =>
+export const nameOrder = <T extends Listed>(rows: readonly T[]): T[] =>
   by(rows, ({ sortOrder, name, id }) => [
     sortOrder ?? Infinity,
     name.toLowerCase(),
@@ -55,18 +55,18 @@ export function inOrder(camp: SeasonSetup): SeasonSetup {
     rows.find((row) => row.id === id)?.name.toLowerCase() ?? "";
   const placeIn = (rows: readonly { readonly id: string }[], id: string) =>
     rows.findIndex((row) => row.id === id);
-  const staffMembers = setupOrder(camp.staffMembers);
-  const divisions = setupOrder(camp.divisions);
+  const staffMembers = nameOrder(camp.staffMembers);
+  const divisions = nameOrder(camp.divisions);
   return {
     ...camp,
-    programs: setupOrder(camp.programs),
+    programs: nameOrder(camp.programs),
     weeks: by(camp.weeks, ({ startDate, sortOrder, id }) => [
       startDate,
       sortOrder ?? -Infinity,
       id
     ]),
     divisions,
-    groups: by(setupOrder(camp.groups), ({ division }) => [
+    groups: by(nameOrder(camp.groups), ({ division }) => [
       placeIn(divisions, division)
     ]),
     timeBlocks: by(camp.timeBlocks, ({ startTime, sortOrder, id }) => [
@@ -74,8 +74,8 @@ export function inOrder(camp: SeasonSetup): SeasonSetup {
       sortOrder ?? -Infinity,
       id
     ]),
-    locations: setupOrder(camp.locations),
-    activities: setupOrder(camp.activities),
+    locations: nameOrder(camp.locations),
+    activities: nameOrder(camp.activities),
     offTimes: by(camp.offTimes, ({ timeBlock, day, id }) => [
       timeBlock,
       WEEKDAYS.indexOf(day),
@@ -86,8 +86,8 @@ export function inOrder(camp: SeasonSetup): SeasonSetup {
       placeIn(staffMembers, staffMember),
       id
     ]),
-    fixedActivities: setupOrder(camp.fixedActivities),
-    recurringActivities: setupOrder(camp.recurringActivities),
+    fixedActivities: nameOrder(camp.fixedActivities),
+    recurringActivities: nameOrder(camp.recurringActivities),
     electiveSets: by(camp.electiveSets, ({ name, id }) => [
       name.toLowerCase(),
       id

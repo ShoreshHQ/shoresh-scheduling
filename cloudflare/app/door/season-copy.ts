@@ -111,6 +111,21 @@ function copyOf(
       const id = copied(one.id);
       return typeRow(id, { ...one, id, season });
     }),
+    ...full.linkedChoices.map((one) => {
+      const id = copied(one.id);
+      const row = {
+        ...one,
+        id,
+        electiveSet: copied(one.electiveSet),
+        offering: copied(one.offering),
+        divisions: one.divisions.map(copied),
+        periods: one.periods.map(({ weekday, timeBlock }) => ({
+          weekday,
+          timeBlock: copied(timeBlock)
+        }))
+      };
+      return { kind: "linkedChoices" as const, id, row };
+    }),
     ...[...full.locations, ...full.activities, ...full.staffMembers].map(
       ({ id: was, locationType, notes }) => {
         const id = copied(was);

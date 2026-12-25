@@ -11,8 +11,8 @@ import type { Kind } from "../../../screens/records/setup.ts";
 export type Row = Readonly<Record<string, unknown>>;
 
 interface Described {
-  /** The list it is in; a location type is a row of the setup family's own (setup.ts). */
-  readonly list: Kind | "locationTypes";
+  /** The list it is in; a location type or a linked choice is a row of a family's own (setup-rows.ts). */
+  readonly list: Kind | "locationTypes" | "linkedChoices";
   readonly fields: readonly string[];
   /** Seven ticks to Salesforce, one list of days here. */
   readonly hasDays?: true;
@@ -109,6 +109,10 @@ const DESCRIBED = {
       "MinimumToRun",
       "Proposed"
     ]
+  },
+  LinkedChoice: {
+    list: "linkedChoices",
+    fields: ["ElectiveSet", "Offering", "AppliesTo", "SortOrder"]
   },
   Coverage: { list: "whoRows", fields: ["Division", "Group"] },
   WeekException: {

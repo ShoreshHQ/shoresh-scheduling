@@ -17,7 +17,8 @@ import {
   FAMILIES,
   fileOf,
   hereIn,
-  tab
+  tab,
+  withoutSeats
 } from "./app-doors.ts";
 
 const CAMP = campWithTimes("medium");
@@ -1413,7 +1414,20 @@ describe("publishing the generated week", () => {
     await build([0]);
     await generated.save("First");
     const { id } = await publishNow();
-    // What uses the program is said first, as today.
+    // What uses either is said first, as today: only then that it is kept as history.
+    const SEATS =
+      'it has seats in "Chugim · Week 1". First clear them, then delete it.';
+    await assert.rejects(
+      remove("w2"),
+      refused(`This can't be deleted yet: ${SEATS}`)
+    );
+    await assert.rejects(remove("p2"), (error) => {
+      const { message } = (error as { body: { message: string } }).body;
+      assert.ok(message.startsWith("This can't be deleted yet: some of its"));
+      assert.ok(message.endsWith(` Also, ${SEATS}`), message);
+      return true;
+    });
+    await withoutSeats(camp);
     await clear(camp, [
       "eligibilities",
       "fixedActivities",
@@ -1469,12 +1483,15 @@ describe("publishing the generated week", () => {
       camp,
       await byHand(camp, { id: "theirs", status: "Version", week: "w3" })
     );
+    await withoutSeats(camp);
     await remove("w2");
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${fileOf(CAMP)}`) ?? "{}"
     ) as { rows: { kind: string; id: string; row: object | null }[] };
     assert.deepEqual(
-      rows.filter(({ row }) => row !== null).map(({ kind, id }) => [kind, id]),
+      rows
+        .filter(({ kind, row }) => row !== null && kind !== "campers")
+        .map(({ kind, id }) => [kind, id]),
       [["schedules", "theirs"]]
     );
     open(storage);

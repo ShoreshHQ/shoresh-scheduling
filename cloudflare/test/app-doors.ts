@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { asKept, type Camp } from "../app/camps.ts";
+import { asFile, type Camp } from "../app/camps.ts";
 import { replyTo } from "./engine.ts";
 
 /** The app's own modules the door reads, by the name a screen gives them. */
@@ -68,9 +68,22 @@ type Call = (sent?: object) => Promise<unknown>;
 export const ask = (name: string, sent?: object): Promise<unknown> =>
   (apexCall(name) as Call)(sent);
 
+/** Takes away every camper's choices and seats, which keep the week they are in from being deleted. */
+export const withoutSeats = async (
+  camp: ReturnType<typeof campInThisTab>
+): Promise<void> => {
+  // Its file brings them.
+  await camp.weeks();
+  camp.keep(
+    (["electiveRuns", "camperChoices", "seats"] as const).flatMap((kind) =>
+      camp.kept(kind).map(({ id }) => ({ kind, id, row: null }))
+    )
+  );
+};
+
 /** A camp as the address of its file. */
 export const fileOf = (camp: Camp): string =>
-  `data:application/json,${encodeURIComponent(JSON.stringify(asKept(camp)))}`;
+  `data:application/json,${encodeURIComponent(JSON.stringify(asFile(camp)))}`;
 
 /**
  * One tab's keeping; opening again is a reload. What `isFull` says of a key, it can't keep; `already`
@@ -81,7 +94,15 @@ export function tab(
   already: Readonly<Record<string, string>> = {}
 ): Storage {
   const kept = new Map<string, string | null>();
+  const keys = (): string[] => [
+    ...Object.keys(already),
+    ...[...kept].flatMap(([key, text]) => (text === null ? [] : [key]))
+  ];
   return {
+    get length() {
+      return keys().length;
+    },
+    key: (at: number) => keys()[at] ?? null,
     getItem: (key: string) =>
       kept.has(key)
         ? (kept.get(key) ?? null)

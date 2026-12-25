@@ -24,8 +24,8 @@ import {
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
-import type { KeptAs, KeptKind } from "./kept-kinds.ts";
-import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
+import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
+import { campFile, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
 import { startedWeek, type Started } from "./start-week.ts";
@@ -123,8 +123,12 @@ export interface CampInTab {
   readonly keep: (rows: readonly KeptRow[]) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
+  /** How many times anything of this camp was kept: the same after a wait, and nothing changed in it. */
+  readonly saves: () => number;
   /** Every row of the season `of` is that isn't as the file has it. */
   readonly changes: (of?: unknown) => Promise<readonly ChangedRow[]>;
+  /** Asks the Rust core, and gives its reply as it is. */
+  readonly askCore: (request: string) => Promise<string>;
 }
 
 const LONGEST_WAIT = 15_000;
@@ -136,6 +140,17 @@ type Store = ReturnType<typeof campInThisBrowser>;
 /** A week no one has built or changed: it is worked out again from setup, never kept. */
 const touched = ({ schedules }: KeptCamp): KeptWeek[] =>
   schedules.filter(({ rev, option }) => rev > 0 || option !== null);
+
+/** Every id a camp has in its setup. */
+const idsIn = (camp: KeptCamp): Set<string> =>
+  new Set(
+    camp.seasons.flatMap(({ setup }) => [
+      setup.season.id,
+      ...LIST_KINDS.flatMap((kind): readonly object[] => setup[kind]).flatMap(
+        (row) => ("id" in row ? [row.id as string] : [])
+      )
+    ])
+  );
 
 const isSameRow = (one: object, other: object): boolean => {
   const said = (row: object): string =>
@@ -231,11 +246,12 @@ export function campInThisTab(
       credentials: "omit",
       signal: AbortSignal.timeout(LONGEST_WAIT)
     });
-    const camp = reply.ok ? readAs(keptCamp, await reply.json()) : null;
-    if (camp === null || "failure" in camp) {
+    const read = reply.ok ? readAs(campFile, await reply.json()) : null;
+    if (read === null || "failure" in read) {
       throw new Error("the camp didn't come");
     }
-    return camp.answer;
+    kept.startFrom(read.answer.rows);
+    return read.answer.camp;
   };
   const asItCame = (): Promise<KeptCamp> =>
     (there ??= got().catch((error: unknown) => {
@@ -270,8 +286,13 @@ export function campInThisTab(
           }),
         write: (text) => {
           const next = JSON.parse(text) as KeptCamp;
+          const there = idsIn(next);
+          const gone = [...idsIn(camp)].filter((id) => !there.has(id));
           try {
-            kept.keep({ ...next, schedules: touched(next) }, beside);
+            kept.keep({ ...next, schedules: touched(next) }, [
+              ...beside,
+              ...goingWith(gone, kept.rows)
+            ]);
             outcome = {};
           } catch (error) {
             outcome = { error };
@@ -545,6 +566,8 @@ export function campInThisTab(
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,
+    saves: () => kept.saves,
+    askCore,
     changes: async (of) => {
       const now = setupOf(await campNow(), of);
       const was = seasonsOf(await asItCame()).find(

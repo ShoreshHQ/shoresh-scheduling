@@ -3,18 +3,12 @@
  * there first (Apex InUse, SetTimeInUse, ElectivesInUse).
  */
 import type { FullSetup } from "./setup-rows.ts";
+import { quoted, thatOrThose, type Use } from "./in-use-words.ts";
+import { electiveUses, seatsInSet, type Runs } from "./elective-uses.ts";
 import type { Term } from "./fields.ts";
 import type { Words } from "./words.ts";
 
 const YET = "This can't be deleted yet: ";
-const MOST_NAMES = 20;
-
-const quoted = (names: readonly string[]): string =>
-  [
-    ...names.slice(0, MOST_NAMES).map((name) => `"${name}"`),
-    ...(names.length > MOST_NAMES ? ["and more"] : [])
-  ].join(", ");
-
 interface NamedRow {
   readonly name: string;
 }
@@ -25,22 +19,11 @@ const nameIn = (
   id: string
 ): NamedRow[] => rows.filter((one) => one.id === id);
 
-/** What is wrong and what to do first, several of each as one sentence. */
-interface Use {
-  readonly part: string;
-  readonly fix: string;
-}
 const firstFix = (uses: readonly Use[]): string | null =>
   uses.length === 0
     ? null
     : `${YET}${uses.map(({ part }) => part).join(", and ")}. First ${uses.map(({ fix }) => fix).join(" and ")}, then delete it.`;
 
-const thatOrThose = (
-  words: Words,
-  term: string,
-  names: readonly string[]
-): string =>
-  names.length === 1 ? `that ${words.sIn(term)}` : `those ${words.pIn(term)}`;
 const oneOr = (names: readonly string[], one: string, many: string): string =>
   names.length === 1 ? one : many;
 
@@ -202,8 +185,12 @@ export function whyInUse(
   now: FullSetup,
   words: Words,
   term: Term,
-  id: string
+  id: string,
+  runs: Runs
 ): string | null {
+  if (term === "ElectiveSet") {
+    return seatsInSet(now, words, id, runs);
+  }
   const why =
     {
       Group: [inWhoCanDoIt, inWhoItCovers],
@@ -219,6 +206,7 @@ export function whyInUse(
   } else if (term === "Activity") {
     why.push(isRainPlan(now, words, id), isOffered(now, words, id));
   }
+  why.push(firstFix(electiveUses(now, words, term, id, runs)));
   const [first, ...more] = why.filter((one) => one !== null);
   return first === undefined
     ? null

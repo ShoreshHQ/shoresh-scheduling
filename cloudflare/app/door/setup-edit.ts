@@ -188,6 +188,10 @@ export class Edit implements SetupEdit {
       this.beside.push(typeRow(id, null));
       return;
     }
+    if (term === "LinkedChoice") {
+      this.beside.push({ kind: "linkedChoices", id, row: null });
+      return;
+    }
     this.rows.push({ do: "delete", kind: listOf(term) as Kind, id });
     if (term === "Location" || term === "Activity" || term === "StaffMember") {
       this.beside.push(moreRow(id, null));

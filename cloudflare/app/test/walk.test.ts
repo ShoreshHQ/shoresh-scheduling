@@ -1073,21 +1073,19 @@ describe("the app, walked", () => {
       {
         start: (page) =>
           page.route("**/medium.json", async (route) => {
-            const camp = (await (await route.fetch()).json()) as KeptCamp;
-            await route.fulfill({
-              json: {
-                ...camp,
-                seasons: camp.seasons.map(({ setup, ...season }) => ({
-                  ...season,
-                  setup: {
-                    ...setup,
-                    programs: setup.programs.map((one) => ({
-                      ...one,
-                      days: []
-                    }))
-                  }
-                }))
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                programs: setup.programs.map((one) => ({ ...one, days: [] }))
               }
+            }));
+            await route.fulfill({
+              json: { camp: { ...camp, seasons }, rows }
             });
           })
       }
