@@ -5,7 +5,7 @@ import { LightningElement } from "lwc";
  * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
- * data-only-way: its button is the only way on, so an ordinary message never takes its place.
+ * data-only-way: its button is the only way on from a problem, so no other message takes its place.
  * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
 export default class BarNote extends LightningElement {

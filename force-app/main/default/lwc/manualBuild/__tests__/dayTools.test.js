@@ -268,6 +268,10 @@ describe("c-manual-build: day and week tools", () => {
     expect(q(element, '[data-id="build-error"]').textContent).toBe(
       "Monday could not be cleared. The name is too long."
     );
+    // Tried again: what stopped it last time goes.
+    q(element, '[data-id="clear-day"]').click();
+    await flush();
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 
   // WEEK-6.14

@@ -7,7 +7,8 @@ const GAP = 8;
 /**
  * Where the pop-over goes, as a style: beside the menu on the right when it fits there, else on
  * the left when it fits there or that side has more room; level with its row (top 0), moved up only
- * as far as it must to stay on the page, and never taller than from there to the page's end. row and menu: their boxes; pop: its size; page: the page's.
+ * as far as it must to stay on the page, and never taller than from there to the page's end.
+ * row and menu: their boxes; pop: its size; page: the page's.
  */
 export function placeFor({ row, menu, pop, page }) {
   const right = page.width - menu.right - GAP;

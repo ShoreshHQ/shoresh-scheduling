@@ -189,6 +189,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api saveRuns;
   // True while the host is restoring or saving a version: edits wait (Restore would paint over them).
   @api restoring = false;
+  // What the host can take back once this visit's own steps are gone ("Rebuilt Week 1"), or null:
+  // Undo is then for it, asked with undobefore. A Rebuild's step can't be in the history: its week
+  // was built whole, and only the server's version kept first brings back its cells and its locks.
+  @api undoBefore = null;
   // The week's draft, where its accepted lines are kept (CORE-6.8), and what changes when the week
   // is shown fresh or rebuilt (c-week-checks scheduleId, resetKey).
   @api checksScheduleId;
@@ -2186,7 +2190,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // ---------- undo and redo ----------
 
   get canUndo() {
-    return this.historyVersion >= 0 && this.history.canUndo && !this.addedBusy;
+    return !!this.undoWhat && !this.addedBusy;
+  }
+  /** What Undo would take back: this visit's last step, else the host's (not over a save under way). */
+  get undoWhat() {
+    return (
+      (this.historyVersion >= 0 && this.history.undoLabel) ||
+      (this.busy ? null : this.undoBefore)
+    );
   }
   get cannotUndo() {
     return !this.canUndo;
@@ -2199,7 +2210,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     );
   }
   get undoTitle() {
-    return this.canUndo ? `Undo: ${this.history.undoLabel}` : "Undo";
+    return this.canUndo ? `Undo: ${this.undoWhat}` : "Undo";
   }
   get redoTitle() {
     return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
@@ -2348,6 +2359,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   handleUndo() {
     if (!this.canUndo || this.refuseWhileRestoring()) {
+      return;
+    }
+    if (!this.history.canUndo) {
+      this.dispatchEvent(new CustomEvent("undobefore"));
       return;
     }
     const { step, runs } = this.history.undo();
