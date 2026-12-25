@@ -293,19 +293,38 @@ export async function startTrial(options: {
   readonly port?: number;
 }): Promise<TrialServer> {
   await buildTrial(options.base);
-  const [first, second] = await freePorts();
-  const port = options.port ?? first;
-  const inspectorPort = second === port ? first : second;
-  const { stop, log } = await wrangler(
-    [
-      ...["-c", TRIAL_SETTINGS, "--local"],
-      ...["--ip", "127.0.0.1", "--port", String(port)],
-      ...["--inspector-ip", "127.0.0.1"],
-      ...["--inspector-port", String(inspectorPort)],
-      "--show-interactive-dev-session=false"
-    ],
-    options.minutes,
-    () => undefined
-  );
-  return { url: `http://127.0.0.1:${String(port)}`, inspectorPort, log, stop };
+  // As for the Worker: wrangler listens only after the ports are let go, so another program may
+  // take one first.
+  for (let tries = 1; ; tries++) {
+    try {
+      const [first, second] = await freePorts();
+      const port = options.port ?? first;
+      const inspectorPort = second === port ? first : second;
+      const { stop, log } = await wrangler(
+        [
+          ...["-c", TRIAL_SETTINGS, "--local"],
+          ...["--ip", "127.0.0.1", "--port", String(port)],
+          ...["--inspector-ip", "127.0.0.1"],
+          ...["--inspector-port", String(inspectorPort)],
+          "--show-interactive-dev-session=false"
+        ],
+        options.minutes,
+        () => undefined
+      );
+      return {
+        url: `http://127.0.0.1:${String(port)}`,
+        inspectorPort,
+        log,
+        stop
+      };
+    } catch (error) {
+      if (
+        options.port !== undefined ||
+        tries === TRIES ||
+        !String(error).includes("Address already in use")
+      ) {
+        throw error;
+      }
+    }
+  }
 }

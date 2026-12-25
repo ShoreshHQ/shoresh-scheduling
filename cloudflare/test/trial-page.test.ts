@@ -519,7 +519,7 @@ describe("the dot field", () => {
 
 describe("a cell of several groups, on a phone", () => {
   for (const { name, key } of CAMPS) {
-    it(`${name}: its words are in view at the start, the middle and the end of the scroll`, async () => {
+    it(`${name}: its words are whole in view at some scroll, and never half out of view where they fit`, async () => {
       const page = await visit(`${key}/`);
       await page.size(320, 640);
       await generate(page);
@@ -533,7 +533,11 @@ describe("a cell of several groups, on a phone", () => {
           `document.querySelectorAll(".cell_wide").length`
         )) as number;
         for (let at = 0; at < found; at += 1) {
-          for (const share of [0, 0.5, 1]) {
+          let fitted = false;
+          let words = "";
+          for (const share of [
+            0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1
+          ]) {
             // What a visitor sees: the part of the cell to the right of the times, which stay in view.
             // Where that part is wide enough for the words, they are in it (they stay beside the
             // times while the cell scrolls); where it is not, the cell is going out of view, and the
@@ -576,8 +580,15 @@ describe("a cell of several groups, on a phone", () => {
             );
             if (seen.fits) {
               assert.equal(seen.inside, true, where);
+              fitted = true;
             }
+            words = seen.text;
           }
+          // A cell whose words are never whole in view at any scroll would pass the checks above.
+          assert.ok(
+            fitted,
+            `${day}, "${words}": the words fit nowhere in the scroll`
+          );
           wide += 1;
         }
       }

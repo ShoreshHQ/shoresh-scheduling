@@ -37,6 +37,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
+- Types, lint and the touched suites run on the committed tree, after the commit and before the
+  push, and the commit's own diff is read for anything planted (2026-12-25, #839: a planted mistake
+  was committed).
 - A test that starts a program has a time limit, and stops the program before deleting its files,
   pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
   minutes).

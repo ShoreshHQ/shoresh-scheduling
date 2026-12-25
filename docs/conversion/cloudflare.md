@@ -302,7 +302,8 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 
 - **Only static files:** the page, its scripts, the core's WebAssembly and the made-up camps, given out
   as they are. None of our Worker code, no Durable Object, no records address, no cookie and no request
-  to another site. It lives under a path (`/try` for now; `npm run trial:build -- /other` for another)
+  to another site (true of our page; with the hosting site's own network-error reporting on, the
+  visitor's browser may itself report connection failures to Cloudflare). It lives under a path (`/try` for now; `npm run trial:build -- /other` for another)
   and links nothing outside it. `/try` opens on a choice of camp; each camp has an address of its own
   (`/try/<camp>/`), so a reload stays there.
 - **The records are the browser's own:** `screens/records/in-browser.ts` answers the same questions as
