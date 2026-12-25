@@ -1356,6 +1356,16 @@ describe("the app, walked", () => {
       async (page) => {
         await opened(page);
         const marks = page.locator('[data-id="guess"]:visible');
+        const marksLeft = async (n: number): Promise<void> => {
+          for (
+            let tries = 0;
+            tries < 60 && (await marks.count()) !== n;
+            tries++
+          ) {
+            await page.waitForTimeout(250);
+          }
+          assert.equal(await marks.count(), n);
+        };
         await menu(page, "groups").click();
         await marks.first().waitFor();
         assert.equal(await marks.count(), 2);
@@ -1375,9 +1385,7 @@ describe("the app, walked", () => {
         // Looks right on one: only that mark goes.
         await marks.first().locator('[data-id="guess-mark"]').click();
         await marks.first().locator('[data-id="looks-right"]').click();
-        await page.waitForFunction(
-          () => document.querySelectorAll('[data-id="guess"]').length === 1
-        );
+        await marksLeft(1);
         await picture(page, "51-looks-right");
         // A real change to the number it guessed: that mark goes too.
         await menu(page, "locations").click();
@@ -1390,12 +1398,7 @@ describe("the app, walked", () => {
         await fit.fill("9");
         await fit.press("Enter");
         await saved(page).waitFor();
-        await page.waitForFunction(
-          () =>
-            document.querySelectorAll(
-              '[data-screen="locations"] [data-id="guess"]'
-            ).length === 0
-        );
+        await marksLeft(0);
         await page.reload();
         await menu(page, "groups").click();
         await marks.first().waitFor();
