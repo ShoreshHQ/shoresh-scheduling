@@ -70,7 +70,7 @@ threats. What is only true there:
 
 A screen reads and saves through one doorway, `CampRecords` (`screens/records/records.ts`, with its
 own `screens/README.md`): `read` opens one program's week with all of its season's setup, in one
-request; `save` keeps a built week, all of it or none. It lives in `screens/`, beside `core/` and
+request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
 outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
 the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
 (`src/camp.ts`, `src/camp-week.ts`) answers.
@@ -85,10 +85,22 @@ the browser it asks `POST /records/read` and `POST /records/save`; here the camp
 | How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. Whatever changes setup must give its season a new revision in the same transaction                                                                              |
 | The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
 
-**A save after setup changed is refused**, whichever place keeps the records, and the week is built
+**A built week saved after setup changed is refused**, whichever place keeps the records, and the week is built
 again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
 own screens check such a save cell by cell today; how they come to this doorway is settled when that
-adapter is written. The first hand edit will want the finer answer.
+adapter is written.
+
+**A change by hand is judged cell by cell** (`screens/records/edited.ts`). It sends what its cells held
+and which were locked when the person made it, and what they hold after:
+
+- Those cells are still like that: it is made, whatever else changed in the week or in setup. If
+  something did, the answer's `seen` is the sender's own old one, so the screen reads the week again.
+- One of them isn't: `cellChangedSince`, naming the cell. The screen asks "keep theirs or use yours".
+- They already hold what it leaves: saved, nothing written, so sending it again after no answer is safe.
+- A cell that stays locked is refused by the core's lock gate (LOCK-4.13). Only Undo and Redo pass a
+  lock, as they put back the locks of their own step (LOCK-5.2).
+
+A Lock or Unlock is about everything in its day or group, so one from an older week is refused.
 
 ### When the tables change
 
@@ -151,7 +163,7 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 **Before a camp uses it:** building a week again replaces the one that was there. Salesforce keeps
 "Before Rebuild" first; versions are a later piece and must come before this is used for real.
 
-### What a save checks
+### What a save of a built week checks
 
 The browser built the week, so the Worker checks what the browser could get wrong or make up:
 that it is made from the camp's latest copy; that it is this week's days, groups and time blocks;
@@ -210,6 +222,8 @@ In the core's shape, as above. Read and save, 400 unless it says otherwise:
 | `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell      |
 | `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block of what was moved, renamed or taken away |
 | `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
+| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                               |
+| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                |
 | `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
 
 A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
@@ -233,7 +247,7 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
 - **The page's copy of the core** is built with the `live` feature (`core/README.md`, "WebAssembly"), so
   it can say how far a Generate is while it runs. Cancel ends its background worker.
 - **What isn't there yet:** Generate again (Rebuild keeps the old week as a version, so it comes with
-  versions), hand edits, locks, the Group and Activity views, choosing another week.
+  versions), drawing changes by hand and locks (what they do is built and tested), the Group and Activity views, choosing another week.
 - **What setup changed since** is said with the checks, in "Update to match setup"'s words
   (`screens/week/setup-changed.ts`; protocol 9.9). Not said yet: a fixed or recurring activity, or an
   elective set, that setup moved or added, as camp records don't hold when those meet. It comes with
@@ -261,7 +275,7 @@ Gates, not advice: until each is true, no real camp's data goes in.
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
 - **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
   (above).
-- **The rest of the records:** setup editing, hand edits, versions, publishing, imports, other
+- **The rest of the records:** setup editing, versions, publishing, imports, other
   programs and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**

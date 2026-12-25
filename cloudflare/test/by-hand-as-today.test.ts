@@ -6,7 +6,7 @@
  *
  * Both keep their week in the stand-in for camp records (by-hand.ts): the server's half is held to its
  * own rules by the shared cases (by-hand-records.test.ts). What differs on purpose is in
- * docs/conversion/register.md, rows 160 to 169, and is left out or named here.
+ * docs/conversion/register.md, rows 160 to 166, and is left out or named here.
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
@@ -703,7 +703,8 @@ function compare(
   const { byHand } = ours.now;
   const told = [...story, isQuiet ? "all saved" : "still saving"].join("\n");
   if (isQuiet || !isMixed) {
-    // Today a longer activity of theirs can show cut in two while a change over it waits.
+    // Today a longer activity of theirs can show cut in two while a change over it waits (register
+    // row 165).
     assert.deepEqual(
       [0, 1].flatMap((d) => [0, 1, 2, 3].map((g) => ours.shows(g, d))),
       theirRows(theirs),
@@ -747,7 +748,8 @@ function compare(
       ? theirs.heard.at(-1)
       : (editor.notice ?? theirs.heard.at(-1));
   if (isQuiet && words !== undefined) {
-    // Today a refusal and a save that failed have a line each; now both are in the one.
+    // Today a refusal and a save that failed have a line each; now both are in the one (register
+    // row 166).
     let left = asToday(ours.said) ?? "";
     assert.ok(
       words === PUT_BACK || left.includes(words),
