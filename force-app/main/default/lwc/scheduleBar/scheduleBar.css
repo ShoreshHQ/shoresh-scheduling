@@ -156,10 +156,13 @@
   display: inline-flex;
 }
 
-/* A phone. The words lose their arrows, and there is no width left for a message's place: it floats
+/* A phone. The week, day and view show without their arrows, so Build, Edit and Publish keep theirs,
+   smaller (Greg 2026-12-25). There is no width left for a message's place: it floats
    on a plate at the window's foot. */
 .bar[data-fold="3"] {
-  --scheduler-bar-arrow: none;
+  --scheduler-bar-picker-arrow: none;
+  --scheduler-bar-arrow: 8px;
+  --scheduler-bar-item-gap: 2px;
   --scheduler-note-plate: var(--scheduler-color-primary-50);
   --scheduler-note-shadow: var(--scheduler-pop-shadow);
   --scheduler-note-inset: var(--scheduler-s2) var(--scheduler-s3);
