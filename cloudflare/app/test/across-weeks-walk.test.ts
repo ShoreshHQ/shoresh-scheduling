@@ -112,7 +112,9 @@ describe("a week, another week and setup, walked", () => {
         await manual.within.locator(next).click();
         await page.waitForTimeout(800);
         await manual.within.locator('[data-id="start-from"] button').click();
-        await manual.within.getByRole("menuitem", { name: /Week 1/ }).click();
+        await manual.within
+          .locator("lightning-menu-item", { hasText: "Week 1" })
+          .click();
         await manual.cells.first().waitFor();
         await page.waitForTimeout(1200);
         assert.equal((await manual.all())[cell], gone);
