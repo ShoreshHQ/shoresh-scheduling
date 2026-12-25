@@ -88,6 +88,13 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   then sends a week with the days, so the store moves none. Undo sends a set time as `putBack`, so where it
   ended comes back with it. **Limit:** when a rain plan it must put back was made outdoors since, Undo is
   refused whole, saying why; in Salesforce it puts it back.
+- **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
+  was is the core's to say, and saved only if the camp is still exactly what the review read. Each list of the
+  plan is an entry in `SAVED`; `NOT_KEPT_LISTS` are the ones this page has no rows for yet. Last year's weeks are
+  saved versions with the origin `Imported` (`import-versions.ts`). What an import leaves of each item is kept
+  with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
+  value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
+  Questions left for later keep the files as read, for the last import only (`import-files.ts`).
 - **Files** (`page/file-bytes.ts`): a workbook is unpacked once as a counted stream before SheetJS gets it, and
   refused over 100 MB. Today's limits on sheets, rows and cells look only after SheetJS has unpacked it all, so
   a small file made to unpack to gigabytes would hang the page. `build.ts` puts this into `c/importEngine`.
