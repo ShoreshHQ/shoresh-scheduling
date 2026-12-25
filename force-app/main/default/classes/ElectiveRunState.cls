@@ -22,6 +22,8 @@ public with sharing class ElectiveRunState {
   public List<Offering__c> offerings = new List<Offering__c>();
   public Map<Id, Offering__c> offeringsById = new Map<Id, Offering__c>();
   private ElectiveOpenness openness;
+  // The set's confirmed offerings closed in the run's week (ELECT-4.13); none on a final run.
+  public Set<Id> closedOfferings = new Set<Id>();
   // As it was before the week's closures: a final run's rosters are as it was finalized (ELECT-4.13).
   private ElectiveOpenness openAsFinalized;
   // The set's linked choices (slice E8), with their periods and divisions.
@@ -249,10 +251,21 @@ public with sharing class ElectiveRunState {
       }
     }
     openAsFinalized = new ElectiveOpenness(eligibility);
-    openness = new ElectiveOpenness(
-      eligibility,
-      ElectiveClosures.activitiesClosed(run.Week__c, offerings)
+    Set<Id> closedActivities = ElectiveClosures.activitiesClosed(
+      run.Week__c,
+      offerings
     );
+    openness = new ElectiveOpenness(eligibility, closedActivities);
+    if (!isFinal()) {
+      for (Offering__c offering : offerings) {
+        if (
+          offering.Proposed__c != true &&
+          closedActivities.contains(offering.Activity__c)
+        ) {
+          closedOfferings.add(offering.Id);
+        }
+      }
+    }
   }
 
   /** The set's linked choices: one query, their periods and divisions with them. */

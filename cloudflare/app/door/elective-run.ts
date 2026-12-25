@@ -75,6 +75,8 @@ export interface RunNow {
   /** The set's, by their activity's name. */
   readonly offerings: readonly Offering[];
   readonly linkedChoices: readonly LinkedChoice[];
+  /** The set's confirmed offerings closed in the run's week (ELECT-4.13); none on a final run. */
+  readonly closedOfferings: ReadonlySet<string>;
   /** Where the set sits on the run's schedule now (a special day's own time on a day it replaces), and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
   /** The special days on its schedule's days now, for Finalize to keep (ELECT-5.6). */
@@ -184,6 +186,13 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     groups,
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
+    closedOfferings: new Set(
+      offerings
+        .filter(
+          ({ proposed, activity }) => !proposed && closed.includes(activity)
+        )
+        .map(({ id }) => id)
+    ),
     live,
     specials,
     shown,
@@ -242,6 +251,7 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
     scheduleChanged:
       isAssigned && (await fingerprint(now.live)) !== run.timesFingerprint,
     times: now.shown.times,
+    closedOfferingIds: [...now.closedOfferings].sort(),
     offerings: now.offerings.map((one) => ({
       id: one.id,
       activityId: one.activity,

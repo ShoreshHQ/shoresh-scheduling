@@ -19,7 +19,7 @@ public with sharing class ElectiveSeatTally {
   public Map<String, Assignment__c> addLocks() {
     Map<String, Assignment__c> result = new Map<String, Assignment__c>();
     for (Assignment__c seat : state.seats) {
-      if (!ElectiveSeatChecks.kept(seat)) {
+      if (!ElectiveSeatChecks.held(state, seat)) {
         continue;
       }
       result.put(

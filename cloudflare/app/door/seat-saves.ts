@@ -76,7 +76,7 @@ async function checked(
     parts.join("|");
   const locked = new Map(
     now.seats
-      .filter((seat) => seat.locked)
+      .filter((seat) => heldAsLock(now, seat))
       .map((seat) => [keyOf(seat.camper, seat.date, seat.timeBlock), seat])
   );
   const { added } = await answerOf<{ readonly added: readonly boolean[] }>(
@@ -162,7 +162,7 @@ async function refuseOver(
   });
   const { at: locked } = await countsOf(camp, times, {
     seated: now.seats
-      .filter((seat) => seat.locked)
+      .filter((seat) => heldAsLock(now, seat))
       .map((seat) => seatedBy(seat, groupOf(now, seat.camper))),
     at: counted
   });
@@ -199,6 +199,15 @@ interface Difference {
   readonly deletes: readonly string[];
 }
 
+/**
+ * A locked seat Assign keeps as it is: not one in something closed that week, whose camper is seated
+ * again (ELECT-4.13; Apex ElectiveSeatChecks.held).
+ */
+const heldAsLock = (
+  now: RunNow,
+  seat: { readonly locked: boolean; readonly offering: string }
+): boolean => seat.locked && !now.closedOfferings.has(seat.offering);
+
 /** The rows that make the run's unlocked seats these, leaving one that is the same as it is. */
 async function written(
   camp: CampInTab,
@@ -207,7 +216,11 @@ async function written(
 ): Promise<RunEdit["seats"]> {
   const { inserts, updates, deletes } = await answerOf<Difference>(camp, {
     call: "seatDifference",
-    there: now.seats.map(({ date: day, ...seat }) => ({ ...seat, day })),
+    there: now.seats.map(({ date: day, ...seat }) => ({
+      ...seat,
+      day,
+      locked: heldAsLock(now, seat)
+    })),
     sent: seats.map(({ camper, group, at, offering, linkedChoice }) => ({
       camper,
       group,
@@ -224,7 +237,7 @@ async function written(
       const seat = byId.get(change.id);
       return seat === undefined
         ? []
-        : [seatRow({ ...seat, ...change, byHand: false })];
+        : [seatRow({ ...seat, ...change, byHand: false, locked: false })];
     }),
     ...inserts.map(
       ({ camper, group, day, timeBlock, offering, linkedChoice }) =>
@@ -275,9 +288,9 @@ export async function assignSeats(here: Here, sent: unknown): Promise<string> {
   const { camp } = here;
   await saveRun(here, { runId, revision }, async (now, words) => {
     // A lock of a camper no longer in the run is refused before any seat sent is looked at.
-    for (const { camper, locked } of now.seats) {
-      if (locked) {
-        groupOf(now, camper);
+    for (const seat of now.seats) {
+      if (heldAsLock(now, seat)) {
+        groupOf(now, seat.camper);
       }
     }
     const placed = await checked(camp, now, words, seats);

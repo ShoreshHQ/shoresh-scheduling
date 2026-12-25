@@ -30,13 +30,14 @@ public with sharing class ElectiveSeatDifference {
       Assignment__c.Offering__c,
       Assignment__c.Group__c,
       Assignment__c.LinkedChoice__c,
-      Assignment__c.ByHand__c
+      Assignment__c.ByHand__c,
+      Assignment__c.Locked__c
     }
   );
 
   public ElectiveSeatDifference(ElectiveRunState state) {
     for (Assignment__c seat : state.seats) {
-      if (!ElectiveSeatChecks.kept(seat)) {
+      if (!ElectiveSeatChecks.held(state, seat)) {
         unlocked.put(keyOf(seat), seat);
       }
     }
@@ -69,6 +70,8 @@ public with sharing class ElectiveSeatDifference {
           seat.Offering__c,
           seat.Group__c,
           seat.LinkedChoice__c,
+          false,
+          // A locked seat in something closed is seated again, unlocked (ELECT-4.13).
           false
         }
       );

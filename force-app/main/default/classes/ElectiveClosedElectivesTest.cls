@@ -75,6 +75,36 @@ private class ElectiveClosedElectivesTest {
     }
   }
 
+  // ELECT-4.13: a locked hand move into something closed is no lock: Assign seats the camper again,
+  // unlocked, and every other seat stays the very row it was.
+  @IsTest
+  static void aLockedSeatInSomethingClosedIsSeatedAgainUnlocked() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = camp.move(view.revision, 0, 'Archery');
+      Id other = camp.mondaySeat(1).Id;
+      close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+      view = ElectiveSeatsController.openRun(camp.runId);
+      Assert.areEqual(
+        new List<Id>{ camp.ids.get('o:Archery') },
+        view.closedOfferingIds
+      );
+
+      ElectiveSeatSaves.AssignRequest again = camp.everyoneInDrama(
+        view.revision
+      );
+      again.seats[0] = camp.seat(0, Date.newInstance(2026, 6, 29), 'Pottery');
+      view = camp.assign(again);
+
+      Assignment__c placed = camp.mondaySeat(0);
+      Assert.areEqual(camp.ids.get('o:Pottery'), placed.Offering__c);
+      Assert.isFalse(placed.Locked__c || placed.ByHand__c, 'unlocked');
+      Assert.areEqual(other, camp.mondaySeat(1).Id, 'nobody else moved');
+      Assert.areEqual(6, view.seats.size());
+    }
+  }
+
   @IsTest
   static void aFinalRunKeepsItsRostersWhateverIsClosedAfterwards() {
     System.runAs(TestData.scheduler()) {

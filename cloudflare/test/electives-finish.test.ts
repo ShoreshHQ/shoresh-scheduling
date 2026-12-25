@@ -1200,6 +1200,58 @@ describe("a closed elective (ELECT-4.13)", () => {
     assert.equal(later["scheduleChanged"], false);
   });
 
+  /** Seat (camper, day, block) -> offering, as the run holds them. */
+  const heldBy = (view: View): Map<string, string> =>
+    new Map(
+      view.seats.map((seat) => [
+        `${String(seat["camperId"])}|${String(seat["day"])}|${String(seat["blockId"])}`,
+        String(seat["offeringId"])
+      ])
+    );
+
+  it("says what is closed, saves nothing by looking, and Assign moves only the campers seated there (ELECT-4.13)", async () => {
+    const top = await busiest();
+    const before = await openRun();
+    const was = heldBy(before);
+    const inClosed = [...was].filter(([, offering]) => offering === top.id);
+    assert.ok(inClosed.length > 0);
+    await closeThe({ activity: top.activity });
+    const looked = await openRun();
+    assert.deepEqual(looked["closedOfferingIds"], [top.id]);
+    assert.equal(looked.revision, before.revision, "looking saves nothing");
+    assert.deepEqual(heldBy(looked), was);
+    const after = await assign();
+    const now = heldBy(after);
+    assert.equal(seatedIn(after, top.id), 0);
+    for (const [key, offering] of was) {
+      if (offering !== top.id) assert.equal(now.get(key), offering, key);
+    }
+  });
+
+  it("seats again a camper whose locked seat is in something closed, unlocked", async () => {
+    const top = await busiest();
+    const seat = camp
+      .kept("seats")
+      .find(({ run, offering }) => run === RUN && offering === top.id);
+    assert.ok(seat);
+    camp.keep([{ kind: "seats", id: seat.id, row: { ...seat, locked: true } }]);
+    await closeThe({ activity: top.activity });
+    const after = await assign();
+    assert.equal(seatedIn(after, top.id), 0);
+    assert.ok(
+      after.seats.every((one) => one["locked"] !== true),
+      "the new seat is unlocked"
+    );
+  });
+
+  it("changes nothing for a camper not seated there, and a final run says nothing is closed", async () => {
+    const top = await busiest();
+    await finalize();
+    await closeThe({ activity: top.activity });
+    const later = await openRun();
+    assert.deepEqual(later["closedOfferingIds"], []);
+  });
+
   it("changes nothing when what is closed is none of the set's electives", async () => {
     const before = await assign();
     const other = CAMP.activities.find(
