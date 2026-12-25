@@ -6,6 +6,7 @@
 import type { Day, Item } from "../../../screens/records/records.ts";
 import { campDays } from "../../../screens/records/generate.ts";
 import type { Week } from "./here.ts";
+import { rainOn, type RainDays } from "./rain-marks.ts";
 import { asDay, eventsOn, notReplaced, type Special } from "./week-specials.ts";
 import { setupWordsOf } from "./words.ts";
 
@@ -24,10 +25,12 @@ export interface Changes {
   readonly retimes: number;
   readonly specialDays: number;
   readonly events: number;
+  readonly rainDays: number;
 }
 
 interface Line {
-  readonly kind: "rename" | "retime" | "cells" | "specialDay" | "event";
+  readonly kind:
+    "rename" | "retime" | "cells" | "specialDay" | "event" | "rain";
   readonly text: string;
   readonly covers: number;
 }
@@ -283,6 +286,7 @@ function specialDayLines(
 export interface Side {
   readonly days: readonly Day[];
   readonly specials: readonly Special[];
+  readonly rain: RainDays;
 }
 const eventsOf = ({ specials }: Side): Special[] =>
   specials.filter(({ kind }) => kind === "S");
@@ -356,14 +360,25 @@ export function changesFrom(published: Side, draft: Side, week: Week): Changes {
     }),
     ...dates
       .filter((date) => !hidden.has(date))
-      .flatMap((date) =>
-        cellLines(
+      .flatMap((date) => [
+        ...cellLines(
           was.find((day) => day.date === date),
           now.find((day) => day.date === date),
           sayDay(date),
           sayNow
-        )
-      )
+        ),
+        // Its cells can be the same with a raindrop gone or come back (PublishedRain).
+        ...(rainOn(published.rain, date).join() ===
+        rainOn(draft.rain, date).join()
+          ? []
+          : [
+              {
+                kind: "rain" as const,
+                text: `${sayDay(date)}: rain marks changed`,
+                covers: 1
+              }
+            ])
+      ])
   ];
   const covered = (some: readonly Line[]): number =>
     some.reduce((sum, { covers }) => sum + covers, 0);
@@ -378,6 +393,7 @@ export function changesFrom(published: Side, draft: Side, week: Week): Changes {
     renames: many("rename"),
     retimes: many("retime"),
     specialDays: many("specialDay"),
-    events: many("event")
+    events: many("event"),
+    rainDays: many("rain")
   };
 }

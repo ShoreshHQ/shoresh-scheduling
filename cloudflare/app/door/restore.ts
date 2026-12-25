@@ -2,6 +2,8 @@
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Here, Week } from "./here.ts";
+import { rainOf, rainRow } from "./rain-marks.ts";
+import { draftOf } from "./schedules.ts";
 import {
   KEPT_FIRST,
   listed,
@@ -79,6 +81,7 @@ async function intoGenerated(
   keptFirst: ReturnType<typeof newSchedule>["rows"]
 ): Promise<boolean> {
   const { season, program, week: which, seen } = week;
+  const rain = rainRow(draftOf(program.id, which.id), rainOf(camp, version.id));
   const replaced = await camp.records.replace(
     { season: season.id, program: program.id, week: which.id },
     (now) =>
@@ -94,7 +97,7 @@ async function intoGenerated(
               // The engine's notes were about the week it replaces.
               notes: null
             },
-            beside: keptFirst
+            beside: [...keptFirst, rain]
           }
         : null
   );
@@ -127,7 +130,8 @@ export async function restoreInto(
   }
   camp.keep([
     ...keptFirst,
-    scheduleRowOf({ ...now, days: version.days, revision: now.revision + 1 })
+    scheduleRowOf({ ...now, days: version.days, revision: now.revision + 1 }),
+    rainRow(now.id, rainOf(camp, version.id))
   ]);
   return true;
 }

@@ -3,42 +3,76 @@
 //! camp's words and setup's names as they are then. Only what a fresh build makes and reads back:
 //! reading notes kept on a record (`readNotes`, GEN-10.15) stays with the screens for now.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::canonical::canonical;
 use crate::js::{JsMap, text, truthy};
 use crate::setup::{list, read_activities, read_groups, read_locations};
 use crate::terms::Terms;
 use crate::week_rules::OpenWhy;
-use crate::words::{Named, blank_setup_note, floor_note, open_reason};
+use crate::words::{FloorNote, Named, blank_setup_note, floor_note, open_reason};
 
 const NOTES_VERSION: u32 = 1;
 /// Under the record field's 131,072 characters, with room to spare.
 pub const NOTES_MAX: usize = 120_000;
 
-/// The floor's note as kept, from what step 8's floor found (its `reason` a code, "frame" or
-/// "emptier"); none when it found nothing to say.
-fn floor_kept(floor: Option<&Value>) -> Value {
-    let Some(f) = floor.filter(|f| truthy(f.get("reason"))) else {
-        return Value::Null;
-    };
-    let mut kept = Map::new();
-    kept.insert("kind".into(), f.get("reason").cloned().unwrap_or_default());
-    kept.insert(
-        "name".into(),
-        if truthy(f.get("importedName")) {
-            f.get("importedName").cloned().unwrap_or_default()
-        } else {
-            Value::Null
-        },
-    );
-    // A count the floor didn't give is left out, as JSON.stringify leaves out undefined.
-    for (to, from) in [("built", "built"), ("imported", "imported")] {
-        if let Some(v) = f.get(from) {
-            kept.insert(to.into(), v.clone());
+/// An Open cell as a week's notes keep it. Here and below, values are as the week has them, null
+/// when it leaves one out, to be written back.
+pub struct OpenNote {
+    date: Value,
+    group: Value,
+    block: Value,
+    why: Value,
+    /// The group the cell was left Open for, or would be left short, and the activity.
+    short: Option<(Value, Value)>,
+}
+
+impl OpenNote {
+    /// One of a week's `openCells`.
+    pub fn read(cell: &Value) -> Self {
+        let of = |name: &str| cell.get(name).cloned().unwrap_or_default();
+        let short = truthy(cell.get("shortGroupId"));
+        Self {
+            date: of("date"),
+            group: of("groupId"),
+            block: of("blockId"),
+            why: of("why"),
+            short: short.then(|| (of("shortGroupId"), of("shortActivityId"))),
         }
     }
-    Value::Object(kept)
+
+    /// Why it is Open; none for a reason this engine doesn't know.
+    pub fn why(&self) -> Option<OpenWhy> {
+        OpenWhy::read(&text(Some(&self.why)))
+    }
+
+    /// The group its reason names, and the activity, when it names one.
+    pub fn named(&self) -> (&Value, Option<&Value>) {
+        match &self.short {
+            Some((group, activity)) => (group, Some(activity)),
+            None => (&self.group, None),
+        }
+    }
+
+    fn json(&self) -> Value {
+        let (date, group, block, why) = (&self.date, &self.group, &self.block, &self.why);
+        match &self.short {
+            Some((short, activity)) => json!([date, group, block, why, short, activity]),
+            None => json!([date, group, block, why]),
+        }
+    }
+}
+
+/// What a week's notes keep: codes and ids.
+pub struct Notes {
+    /// The Open cells, but those past [`NOTES_MAX`].
+    open: Vec<OpenNote>,
+    /// The settings left blank and taken as 1: the setting's code and its record's id.
+    blank: Vec<(Value, Value)>,
+    /// What the floor found, when it has something to say.
+    pub floor: Option<FloorNote>,
+    /// How many Open cells were left out.
+    cut: usize,
 }
 
 /// Length as JavaScript counts it (UTF-16 code units).
@@ -46,46 +80,37 @@ fn js_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-/// The notes to keep for a built week: its Open cells (`{ date, groupId, blockId, why,
-/// shortGroupId?, shortActivityId? }`), the blank settings taken as 1 (`{ field, id }`) and the
-/// floor as step 8 found it. The Open cells past [`NOTES_MAX`] are left out, last first, and counted.
-pub fn notes_of(open_cells: &[Value], setup_blank: &[Value], floor: Option<&Value>) -> Value {
-    let mut open: Vec<Value> = open_cells
-        .iter()
-        .map(|c| {
-            let mut row = vec![
-                c.get("date").cloned().unwrap_or_default(),
-                c.get("groupId").cloned().unwrap_or_default(),
-                c.get("blockId").cloned().unwrap_or_default(),
-                c.get("why").cloned().unwrap_or_default(),
-            ];
-            if truthy(c.get("shortGroupId")) {
-                row.push(c.get("shortGroupId").cloned().unwrap_or_default());
-                row.push(c.get("shortActivityId").cloned().unwrap_or_default());
-            }
-            Value::Array(row)
-        })
-        .collect();
-    let blank: Vec<Value> = setup_blank
-        .iter()
-        .map(|b| json!([b.get("field"), b.get("id")]))
-        .collect();
-    let floor = floor_kept(floor);
-    let mut notes =
-        json!({ "v": NOTES_VERSION, "open": open, "blank": blank, "floor": floor, "cut": 0 });
-    // Measured once; each row left out takes its text and comma, and cut's count grows a digit.
-    let mut rows = js_len(&canonical(&notes)).saturating_sub(1);
-    let mut cut: usize = 0;
-    while rows + cut.to_string().len() > NOTES_MAX {
-        let Some(row) = open.pop() else { break };
-        rows = rows.saturating_sub(js_len(&canonical(&row)) + 1);
-        cut += 1;
+impl Notes {
+    /// The notes to keep for a built week: its Open cells, the blank settings taken as 1
+    /// (`{ field, id }`) and the floor as step 8 found it. The Open cells past [`NOTES_MAX`] are
+    /// left out, last first, and counted.
+    pub fn of(open: Vec<OpenNote>, setup_blank: &[Value], floor: Option<&Value>) -> Self {
+        let blank = setup_blank.iter().map(|b| {
+            let of = |name: &str| b.get(name).cloned().unwrap_or_default();
+            (of("field"), of("id"))
+        });
+        let mut notes = Self {
+            open,
+            blank: blank.collect(),
+            floor: floor.and_then(FloorNote::read),
+            cut: 0,
+        };
+        // Measured once; each row left out takes its text and comma, and cut's count grows a digit.
+        let mut rows = js_len(&canonical(&notes.json())).saturating_sub(1);
+        while rows + notes.cut.to_string().len() > NOTES_MAX {
+            let Some(row) = notes.open.pop() else { break };
+            rows = rows.saturating_sub(js_len(&canonical(&row.json())) + 1);
+            notes.cut += 1;
+        }
+        notes
     }
-    if cut > 0 {
-        notes =
-            json!({ "v": NOTES_VERSION, "open": open, "blank": blank, "floor": floor, "cut": cut });
+
+    /// The notes as they are kept with the week.
+    pub fn json(&self) -> Value {
+        let open: Vec<Value> = self.open.iter().map(OpenNote::json).collect();
+        let floor = self.floor.as_ref().map(FloorNote::json);
+        json!({ "v": NOTES_VERSION, "open": open, "blank": self.blank, "floor": floor, "cut": self.cut })
     }
-    notes
 }
 
 fn names_of(records: Option<&Value>) -> JsMap<String> {
@@ -105,49 +130,35 @@ fn names_of(records: Option<&Value>) -> JsMap<String> {
 /// "date|groupId|blockId", and the lines with no cell. camp: the season's setup as it is now; a
 /// row whose group, activity or place is gone is left out, and so is a blank setting filled in
 /// since.
-pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
+pub fn why_of(notes: &Notes, camp: &Value, t: &Terms) -> Value {
     let groups = read_groups(camp.get("groups"));
     let activities = names_of(camp.get("activities"));
     let locations = names_of(camp.get("locations"));
-    let mut open = Vec::new();
-    for row in list(notes.get("open")) {
-        let part = |i: usize| row.get(i).cloned().unwrap_or(Value::Null);
-        let (group_id, why, short_group) = (part(1), text(Some(&part(3))), row.get(4));
-        let named = if truthy(short_group) {
-            short_group.cloned().unwrap_or_default()
-        } else {
-            group_id.clone()
-        };
-        let grp = groups.get(&named);
-        if !groups.has(&group_id) || (!truthy(short_group) && grp.is_none()) {
+    // The same cell again keeps its first place and takes the later reason.
+    let mut open: JsMap<String, String> = JsMap::new();
+    for cell in &notes.open {
+        let (group, activity) = cell.named();
+        let named = groups.get(group);
+        if !groups.has(&cell.group) || (cell.short.is_none() && named.is_none()) {
             continue;
         }
         let n = Named {
-            group: grp.map_or_else(String::new, |g| text(Some(&g.name))),
-            activity: row
-                .get(5)
+            group: named.map_or_else(String::new, |g| text(Some(&g.name))),
+            activity: activity
                 .and_then(|a| activities.get(a))
                 .cloned()
                 .unwrap_or_default(),
             ..Named::default()
         };
-        let key = format!(
-            "{}|{}|{}",
-            text(Some(&part(0))),
-            text(Some(&group_id)),
-            text(Some(&part(2)))
+        let [date, group, block] =
+            [&cell.date, &cell.group, &cell.block].map(|part| text(Some(part)));
+        let reason = cell.why().map(|why| open_reason(why, &n, t));
+        open.set(
+            format!("{date}|{group}|{block}"),
+            reason.unwrap_or_default(),
         );
-        // A Map: the same cell again keeps its first place and takes the later reason.
-        let reason = OpenWhy::read(&why).map_or_else(String::new, |why| open_reason(why, &n, t));
-        if let Some(old) = open
-            .iter_mut()
-            .find(|e: &&mut Value| e.get(0) == Some(&Value::from(key.as_str())))
-        {
-            *old = json!([key, reason]);
-            continue;
-        }
-        open.push(json!([key, reason]));
     }
+    let open: Vec<_> = open.iter().collect();
     let mut blank_now: Vec<String> = read_activities(camp.get("activities"), None, &Value::Null)
         .running
         .iter()
@@ -161,34 +172,21 @@ pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
             .map(|id| format!("fit|{}", text(Some(id)))),
     );
     let mut lines: Vec<String> = Vec::new();
-    for b in list(notes.get("blank")) {
-        let (field, id) = (text(b.get(0)), b.get(1).cloned().unwrap_or_default());
+    for (field, id) in &notes.blank {
+        let field = text(Some(field));
         let names = if field == "fit" {
             &locations
         } else {
             &activities
         };
-        if let Some(name) = names.get(&id)
-            && blank_now.contains(&format!("{field}|{}", text(Some(&id))))
+        if let Some(name) = names.get(id)
+            && blank_now.contains(&format!("{field}|{}", text(Some(id))))
         {
             lines.push(blank_setup_note(&field, name, t));
         }
     }
-    if let Some(f) = notes.get("floor").filter(|f| f.is_object()) {
-        let name = if truthy(f.get("name")) {
-            text(f.get("name"))
-        } else {
-            String::new()
-        };
-        lines.push(floor_note(
-            &text(f.get("kind")),
-            &name,
-            f.get("built"),
-            f.get("imported"),
-            t,
-        ));
-    }
-    let cut = notes.get("cut").and_then(Value::as_u64).unwrap_or(0);
+    lines.extend(notes.floor.as_ref().map(|floor| floor_note(floor, t)));
+    let cut = notes.cut;
     if cut > 0 {
         let said = if cut == 1 {
             "cell's reason wasn't"
@@ -201,4 +199,36 @@ pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
         ));
     }
     json!({ "open": open, "notes": lines })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cell(block: usize, why: &str) -> OpenNote {
+        OpenNote::read(&json!({
+            "date": "2026-07-06", "groupId": "g1", "blockId": format!("b{block}"), "why": why,
+        }))
+    }
+
+    /// A cell listed twice keeps its first place and says the later reason.
+    #[test]
+    fn a_cell_listed_twice_says_the_later_reason() {
+        let open = vec![cell(0, "overlap"), cell(1, "searched"), cell(0, "budget")];
+        let camp = json!({ "groups": [{ "id": "g1", "name": "Bunk 1" }] });
+        let said = why_of(&Notes::of(open, &[], None), &camp, &Terms::default());
+        assert_eq!(
+            said["open"],
+            json!([
+                [
+                    "2026-07-06|g1|b0",
+                    "Shoresh couldn't finish checking every way to fill this"
+                ],
+                [
+                    "2026-07-06|g1|b1",
+                    "Everything that fits this day is already placed"
+                ],
+            ])
+        );
+    }
 }

@@ -81,7 +81,7 @@ async function read(here: Here, sent: Sent): Promise<Applying> {
   };
 }
 
-/** A day a special day replaces: nothing is copied from or into it. */
+/** A day a special day replaces, or on its rain plan: nothing is copied from or into it. */
 const replaced = ({ week, specialDates, specialDays }: Week) =>
   replacedIn(week, specialDates).map(
     ({ date, specialDay }) =>
@@ -90,6 +90,8 @@ const replaced = ({ week, specialDates, specialDays }: Week) =>
         `${specialDays.find(({ id }) => id === specialDay)?.name ?? ""} stays`
       ] as const
   );
+const rainy = ({ rain }: Week) =>
+  rain.map(({ date }) => [date, "rainy day, stays as it is"] as const);
 
 async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
   const { sourceWeek, week, isManual } = applying;
@@ -120,7 +122,12 @@ async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
           .map(({ id, name }) => ({ id, name: shown.get(id) ?? name }))
       ),
       relocks: !isManual,
-      daysThatStay: new Map([...replaced(sourceWeek), ...replaced(week)])
+      daysThatStay: new Map([
+        ...rainy(sourceWeek),
+        ...rainy(week),
+        ...replaced(sourceWeek),
+        ...replaced(week)
+      ])
     }
   );
 }

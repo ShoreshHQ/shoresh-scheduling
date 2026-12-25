@@ -23,10 +23,14 @@ use serde_json::{Value, json};
 use crate::canonical::canonical;
 use crate::random::Mulberry32;
 use crate::read::read_setup;
-use crate::setup::read_parts_of_day;
+use crate::setup::{Activity, read_parts_of_day};
 use crate::terms::Terms;
+use crate::week_rules::Rule;
 
-use super::{CheckModel, Checked, ShownDay, check_week, counted_cells, reference};
+use super::{
+    CheckModel, Checked, Dot, ShownDay, WhenNone, check_week, counted_cells, reference, targets,
+    write,
+};
 
 /// Every recorded week case that built a week: its camp and days.
 fn recorded() -> Vec<(String, Value, Vec<Value>)> {
@@ -78,7 +82,7 @@ fn old_view(c: &reference::Checked) -> Value {
     })
 }
 
-fn new_view(c: &Checked) -> Value {
+fn new_view(c: &Checked, days: &[ShownDay], acts: &[Activity]) -> Value {
     let ps: Vec<Value> = c
         .placements
         .iter()
@@ -95,12 +99,18 @@ fn new_view(c: &Checked) -> Value {
             ])
         })
         .collect();
+    let of = |dots: &dyn Fn(&Dot) -> Value| -> Vec<Value> {
+        c.dots.iter().map(|d| json!([d.key, dots(d)])).collect()
+    };
+    let mut rest = write(c, days, WhenNone::Empty);
+    rest.remove("flags");
+    rest.extend(targets(acts));
     json!({
         "placements": ps,
-        "bends": c.bends,
-        "flags": c.flags,
-        "whole": c.whole_flags,
-        "rest": c.rest,
+        "bends": of(&|d| d.rules.iter().map(|r| r.code()).collect()),
+        "flags": of(&|d| d.reason.as_str().into()),
+        "whole": c.whole,
+        "rest": rest,
     })
 }
 
@@ -121,7 +131,7 @@ fn both(camp: &Value, days: &[Value], locked: &[String]) -> Option<(String, Stri
 
     let new_days: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
     let new_cx = crate::why::check_model(camp, &model, &parts, locked.to_vec());
-    let new = new_view(&check_week(&new_days, &new_cx, &t));
+    let new = new_view(&check_week(&new_days, &new_cx, &t), &new_days, &model.acts);
     let new_cells: Vec<Value> = counted_cells(&new_days, &new_cx)
         .iter()
         .map(|c| json!([c.d, c.group_id, c.b, c.item]))
@@ -628,14 +638,14 @@ fn old_and_typed_checks_agree() {
     println!("checks differential reached: {reached:?}");
     if seeds >= 1000 {
         for code in [
-            crate::week_rules::rule::WEEKLY_MAX,
-            crate::week_rules::rule::ONCE_A_DAY,
-            crate::week_rules::rule::ELIGIBILITY,
-            crate::week_rules::rule::GROUPS_AT_ONCE,
-            crate::week_rules::rule::SAME_DIVISION,
-            crate::week_rules::rule::PLACE_CAPACITY,
-            crate::week_rules::why::BUSY,
-            crate::week_rules::why::OFF_TIME,
+            Rule::WeeklyMax.code(),
+            Rule::OnceADay.code(),
+            Rule::Eligibility.code(),
+            Rule::GroupsAtOnce.code(),
+            Rule::SameDivision.code(),
+            Rule::PlaceCapacity.code(),
+            Rule::Busy.code(),
+            Rule::OffTime.code(),
             "overlapping",
             "leading",
             "walks",
@@ -685,29 +695,21 @@ fn checks_invariants() {
         };
         let (again, _) = typed(&camp, &days, &locked).unwrap();
         assert_eq!(
-            new_view(&c),
-            new_view(&again),
+            new_view(&c, &shown, &[]),
+            new_view(&again, &shown, &[]),
             "seed {seed}: the same answer twice"
         );
         let keys: Vec<&str> = c.placements.iter().map(|p| p.key.as_str()).collect();
-        for (k, rules) in &c.bends {
+        for Dot { key, rules, reason } in &c.dots {
             assert!(
-                keys.contains(&k.as_str()),
+                keys.contains(&key.as_str()),
                 "seed {seed}: a dot on no placement"
             );
-            let ranks: Vec<usize> = rules.iter().map(|r| super::rank(r)).collect();
-            assert!(
-                ranks.windows(2).all(|w| w[0] <= w[1]),
-                "seed {seed}: give-way order"
-            );
-            assert!(
-                c.flags.iter().any(|(f, _)| f == k),
-                "seed {seed}: a dot with no reason"
-            );
+            assert!(rules.is_sorted(), "seed {seed}: give-way order");
+            assert!(!reason.is_empty(), "seed {seed}: a dot with no reason");
         }
-        assert_eq!(c.flags.len(), c.bends.len(), "seed {seed}");
-        for (k, _) in &c.whole_flags {
-            assert!(c.bends.iter().any(|(b, _)| b == k), "seed {seed}");
+        for (k, _) in &c.whole {
+            assert!(c.dots.iter().any(|d| d.key == *k), "seed {seed}");
         }
         for p in &c.placements {
             assert!(
@@ -716,16 +718,9 @@ fn checks_invariants() {
             );
             assert!(p.length >= 1);
         }
-        let cells = &c.rest["cells"];
-        assert!(
-            cells["filled"].as_u64() <= cells["total"].as_u64(),
-            "seed {seed}"
-        );
-        for line in c.rest["overlapping"].as_array().unwrap() {
-            assert!(
-                !line["rules"].as_array().unwrap().is_empty(),
-                "seed {seed}: a line with no rule"
-            );
+        assert!(c.cells.filled <= c.cells.total, "seed {seed}");
+        for line in &c.overlapping {
+            assert!(!line.rules.is_empty(), "seed {seed}: a line with no rule");
         }
     }
 }

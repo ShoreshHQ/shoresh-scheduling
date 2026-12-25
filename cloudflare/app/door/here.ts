@@ -5,13 +5,25 @@ import { seasonOrOpen, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
+import { rainOf, type RainDays } from "./rain-marks.ts";
 import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
 export type { Row };
+
+/** The rows a screen sent, each as one: what is no row at all has nothing in it, so it is refused as that. */
+export const rowsSent = (value: unknown): Row[] =>
+  Array.isArray(value)
+    ? value.map((one: unknown) =>
+        typeof one === "object" && one !== null ? (one as Row) : {}
+      )
+    : [];
 /** A week, and the season's special days and events with the days they are on. */
 export type Week = OpenedWeek &
-  Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates">;
+  Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates"> & {
+    /** What rainy days left on its days. */
+    readonly rain: RainDays;
+  };
 /** A schedule there is, whichever family has it. */
 export type Built = Omit<Schedule, "revision" | "days"> & {
   readonly days: readonly Schedule["days"][number][];
@@ -124,7 +136,8 @@ export function hereIn(
       ...weekInOrder(read.answer, now),
       specialDays,
       specialEvents,
-      specialDates
+      specialDates,
+      rain: rainOf(camp, draftOf(read.answer.program.id, read.answer.week.id))
     });
   };
 
@@ -151,6 +164,7 @@ export function hereIn(
       return namedNow({
         ...week,
         schedule: { option, notes, days },
+        rain: rainOf(camp, kept.id),
         seen: String(revision)
       });
     }

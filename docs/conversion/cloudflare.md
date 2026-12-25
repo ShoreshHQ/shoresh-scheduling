@@ -229,6 +229,8 @@ the notes, then what must stay, day by day (`builtRows` and `staysIn` in `week-c
 A version put back (`restoredWeek`) is held to all of this but one: an activity deleted from setup since
 comes back with it. A build or a change by hand still can't place one. The Worker keeps no versions yet, so
 it can't see that such a save really is one; when it does, it must read the version itself, not be sent it.
+A season's copy (`do: "copy"`) is taken at its word too, that its rain plans were so in the season it is
+of: the Worker must check that season itself before anyone else can call it.
 
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.

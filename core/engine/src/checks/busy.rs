@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::week_rules::why;
+use crate::week_rules::Rule;
 
 use super::context::{Ctx, Mark, Placed};
 
@@ -53,7 +53,7 @@ pub fn busy<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 }
                 for (p, b) in [(p1, b1), (p2, b2)] {
                     if p.is_activity() {
-                        out.push(cx.mark(p, why::BUSY, Some(b)));
+                        out.push(cx.mark(p, Rule::Busy, Some(b)));
                     }
                 }
             }

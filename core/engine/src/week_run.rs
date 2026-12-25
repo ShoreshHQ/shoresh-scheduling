@@ -249,36 +249,32 @@ impl<'a> Run<'a> {
 /// GEN-8.4, 8.5: whether week a is worse than b: more lines still needed, or as many and more
 /// bends.
 fn worse(a: &Checked, b: &Checked) -> bool {
-    let bends = |c: &Checked| c.bends.iter().map(|(_, rules)| rules.len()).sum::<usize>();
-    (a.needed.len(), bends(a)) > (b.needed.len(), bends(b))
+    let bends = |c: &Checked| c.dots.iter().map(|dot| dot.rules.len()).sum::<usize>();
+    (a.still.needed.len(), bends(a)) > (b.still.needed.len(), bends(b))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checks::Needed;
-    use crate::week_rules::rule;
-    use serde_json::Map;
+    use crate::checks::{Dot, Short, Still};
+    use crate::week_rules::Rule;
 
     /// GEN-8.4: more lines still needed is worse; as many, more bends of any rule.
     #[test]
     fn gen_8_4_worse_weighs_lines_then_bends() {
-        let week = |lines: usize, bends: Vec<&'static str>| Checked {
-            placements: Vec::new(),
-            bends: vec![("x".into(), bends)],
-            flags: Vec::new(),
-            whole_flags: Vec::new(),
-            filled: 0,
-            needed: vec![
-                Needed {
-                    group: "g".into(),
-                    missing: 1.0
-                };
-                lines
-            ],
-            rest: Map::new(),
+        let week = |lines: usize, rules: Vec<Rule>| Checked {
+            dots: vec![Dot {
+                key: "x".into(),
+                rules,
+                reason: String::new(),
+            }],
+            still: Still {
+                needed: vec![Short::default(); lines],
+                spread: Vec::new(),
+            },
+            ..Checked::default()
         };
-        let (two, one) = ([rule::WEEKLY_MAX, rule::ONCE_A_DAY], [rule::WEEKLY_MAX]);
+        let (two, one) = ([Rule::WeeklyMax, Rule::OnceADay], [Rule::WeeklyMax]);
         assert!(worse(&week(2, vec![]), &week(1, two.to_vec())));
         assert!(!worse(&week(1, two.to_vec()), &week(2, vec![])));
         assert!(worse(&week(1, two.to_vec()), &week(1, one.to_vec())));

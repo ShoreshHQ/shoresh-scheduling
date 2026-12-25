@@ -16,28 +16,36 @@ use super::model::Act;
 use super::placements::counted_cells;
 
 /// A group short of an activity's target.
-pub struct Short<'c> {
-    /// The activity.
-    pub act: &'c Act<'c>,
+#[derive(Debug, Clone, Default)]
+pub struct Short {
+    /// The activity's id, as setup has it.
+    pub activity: Value,
     /// The group's id, as its first day has it.
     pub group: Value,
     /// How many sessions it is short.
     pub missing: f64,
     /// For an early-week goal, its weekday's name.
     pub by_day: Option<&'static str>,
+    /// What the line says: "Swim · Bunk 1: 2 still needed", or "... still needed by Wednesday".
+    pub text: String,
 }
 
-/// What the week still has to place: the lines a person reads, and the same by record.
+/// What the week still has to place.
 #[derive(Default)]
-pub struct Still<'c> {
-    /// "Swim · Bunk 1: 2 still needed".
-    pub needed: Vec<String>,
-    /// "Swim · Bunk 1: 1 still needed by Wednesday".
-    pub spread: Vec<String>,
-    /// Each line of `needed`, by record.
-    pub needed_by: Vec<Short<'c>>,
-    /// Each line of `spread`, by record.
-    pub spread_by: Vec<Short<'c>>,
+pub struct Still {
+    /// Short of a weekly minimum.
+    pub needed: Vec<Short>,
+    /// Short of an early-week goal.
+    pub spread: Vec<Short>,
+}
+
+/// Cells filled, of the cells to fill.
+#[derive(Default)]
+pub struct Cells {
+    /// Those filled.
+    pub filled: usize,
+    /// All of them.
+    pub total: usize,
 }
 
 /// The activities in settings order: by sort order (one that isn't a number last), then id.
@@ -57,7 +65,7 @@ fn in_settings_order<'c>(acts: &'c [Act<'c>]) -> Vec<&'c Act<'c>> {
 }
 
 /// GEN-9.4, GEN-9.5: each group and activity short of its minimum, and of its early goal.
-pub fn still_to_place<'c>(cx: &Ctx<'c>) -> Still<'c> {
+pub fn still_to_place(cx: &Ctx<'_>) -> Still {
     // Every day's groups, a day with a problem too (`checks.js` weekGroups).
     let mut groups: Vec<(&str, &str, Value)> = Vec::new();
     for day in cx.days {
@@ -87,13 +95,13 @@ pub fn still_to_place<'c>(cx: &Ctx<'c>) -> Still<'c> {
             let min = act.raw.min;
             if count < min {
                 let missing = min - count;
-                out.needed.push(format!(
-                    "{} · {gname}: {} still needed",
-                    act.name,
-                    js_number(missing)
-                ));
-                out.needed_by.push(Short {
-                    act,
+                out.needed.push(Short {
+                    text: format!(
+                        "{} · {gname}: {} still needed",
+                        act.name,
+                        js_number(missing)
+                    ),
+                    activity: act.raw.id.clone(),
                     group: graw.clone(),
                     missing,
                     by_day: None,
@@ -118,14 +126,14 @@ pub fn still_to_place<'c>(cx: &Ctx<'c>) -> Still<'c> {
             let done = mine.iter().filter(|x| dates.contains(&x.day.date)).count() as f64;
             if done < goal {
                 let missing = goal - done;
-                out.spread.push(format!(
-                    "{} · {gname}: {} still needed by {}",
-                    act.name,
-                    js_number(missing),
-                    spoken_weekday(by_day, cx.m.numbered_from)
-                ));
-                out.spread_by.push(Short {
-                    act,
+                out.spread.push(Short {
+                    text: format!(
+                        "{} · {gname}: {} still needed by {}",
+                        act.name,
+                        js_number(missing),
+                        spoken_weekday(by_day, cx.m.numbered_from)
+                    ),
+                    activity: act.raw.id.clone(),
                     group: graw.clone(),
                     missing,
                     by_day: Some(day_name(by_day)),
@@ -137,8 +145,10 @@ pub fn still_to_place<'c>(cx: &Ctx<'c>) -> Still<'c> {
 }
 
 /// Cells filled, of the cells to fill.
-pub fn filled(cx: &Ctx<'_>) -> (usize, usize) {
+pub fn cells(cx: &Ctx<'_>) -> Cells {
     let cells = counted_cells(cx.days, cx.m);
-    let filled = cells.iter().filter(|c| !c.item.is_empty()).count();
-    (filled, cells.len())
+    Cells {
+        filled: cells.iter().filter(|c| !c.item.is_empty()).count(),
+        total: cells.len(),
+    }
 }
