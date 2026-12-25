@@ -151,7 +151,10 @@ describe("Command line", () => {
     );
     expect(said.code).toBe(0);
     expect(said.out).toBe("week,group\nWeek 1,Bunk 1\n");
-    expect(said.err).toBe("Season used: Summer 2027.\n");
+    // Its week view can't be read here, so what had no room is said to be unread (INGEST-4.20).
+    expect(said.err).toBe(
+      "Season used: Summer 2027.\nWhether this week has anything not placed because its cell was taken couldn't be read this time: Shoresh's Schedules screen lists it.\n"
+    );
   });
 
   // API-1.111

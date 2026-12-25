@@ -334,7 +334,7 @@ export async function saveSetup(
   const { answer } = await changing(
     camp,
     about,
-    ({ now: then, built: builtThen, edit }) => {
+    ({ now: then, weeks: builtThen, edit }) => {
       if (reviewedLastYear(camp, then, builtThen) !== read) {
         throw changedSince();
       }

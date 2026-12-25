@@ -98,8 +98,14 @@ public with sharing class ManualBuildController {
   ) {
     TermsGate.require();
     try {
-      ManualVersions.restore(scheduleId, versionId, seenRevisions);
-      return ManualBuildViews.open(scheduleId);
+      List<String> notPlaced = ManualVersions.restore(
+        scheduleId,
+        versionId,
+        seenRevisions
+      );
+      ManualBuildViews.DraftView view = ManualBuildViews.open(scheduleId);
+      view.notPlaced = notPlaced;
+      return view;
     } catch (ManualVersions.ChangedSinceException e) {
       // Nothing changed: the screen says someone else changed the week, and offers Reload.
       ManualBuildViews.DraftView refused = new ManualBuildViews.DraftView();

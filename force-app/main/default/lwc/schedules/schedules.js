@@ -331,6 +331,13 @@ export default class Schedules extends LightningElement {
     return this.opened && this.opened.days.length === 0;
   }
 
+  /** What its days, and its special days' and events' schedules, were saved with no room for. */
+  get notPlaced() {
+    const { notPlaced = [], specials } = this.opened;
+    const lines = [...notPlaced, ...((specials && specials.notPlaced) || [])];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
+  }
+
   get viewButtons() {
     return [
       ["day", "Daily"],

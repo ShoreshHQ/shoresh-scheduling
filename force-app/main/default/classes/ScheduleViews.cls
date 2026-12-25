@@ -32,6 +32,9 @@ public with sharing class ScheduleViews {
     public String status;
     @AuraEnabled
     public List<DayView> days = new List<DayView>();
+    // What its days had no room for (ScheduleDays.notPlaced); almost always nothing.
+    @AuraEnabled
+    public List<String> notPlaced = new List<String>();
     // Each day's revision as read (WeekTickets.stamp): sent back by Restore.
     @AuraEnabled
     public String revisions;
@@ -215,6 +218,7 @@ public with sharing class ScheduleViews {
     view.schedule = row(schedule, schedule.Program__c);
     view.status = schedule.Status__c;
     view.revisions = WeekTickets.stamp(days);
+    view.notPlaced = ScheduleDays.notPlaced(days);
     return view;
   }
 

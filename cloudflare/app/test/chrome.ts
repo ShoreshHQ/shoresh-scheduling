@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
+import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
 
 const { chromium } = createRequire(
@@ -39,9 +40,9 @@ export interface Chrome {
   readonly stop: () => Promise<void>;
 }
 
-/** `folder`: something else given out, at its own top. */
+/** `folder`: something else than the app with the test camps given out, at its own top. */
 export async function startChrome(folder?: string): Promise<Chrome> {
-  const server = await serveApp(0, folder);
+  const server = await serveApp(0, folder ?? BUILT_FOR_WALKS);
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: "chrome", timeout: 30_000 });
@@ -79,13 +80,16 @@ export async function startChrome(folder?: string): Promise<Chrome> {
           waitUntil: start === undefined ? "load" : "commit"
         });
         await walk(page);
-        const unexpected = complaints.map((said, i) => {
-          const pattern = allowed[i];
-          return pattern instanceof RegExp && pattern.test(said)
-            ? pattern
-            : said;
-        });
-        assert.deepEqual(unexpected, allowed, "the browser complained");
+        assert.ok(
+          complaints.length === allowed.length &&
+            allowed.every((words, i) => {
+              const said = complaints[i] ?? "";
+              return typeof words === "string"
+                ? words === said
+                : words.test(said);
+            }),
+          `the browser complained: ${JSON.stringify(complaints)}`
+        );
       } finally {
         await context.close();
       }

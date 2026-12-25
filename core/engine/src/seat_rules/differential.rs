@@ -468,7 +468,7 @@ fn clear_earlier(d: &mut Draw) -> Value {
             ("name", json!(d.of(&["Run 1", "Run 2", "Run 3"]))),
             ("week", d.opt_id()),
             ("program", d.opt_id()),
-            ("finalized", d.flag()),
+            ("stillWorkedOn", d.flag()),
             ("earlier", d.flag()),
         ];
         obj(d, p)
@@ -996,7 +996,7 @@ fn clear_earlier_names_each_kept_run_once() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|r| r["finalized"] == json!(true) && r["earlier"] == json!(true))
+            .filter(|r| r["stillWorkedOn"] == json!(true) && r["earlier"] == json!(true))
             .count();
         assert_eq!(named, kept, "{seed}");
     }

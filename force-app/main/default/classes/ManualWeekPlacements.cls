@@ -39,6 +39,21 @@ public with sharing class ManualWeekPlacements {
     return result;
   }
 
+  /** What a group's joined cells on a source day had no room for, set-time items aside as in of(). */
+  public static List<ScheduleGridJoins.LeftOut> noRoomFor(
+    ScheduleDays.DayGrid source,
+    Integer g
+  ) {
+    String groupId = source.grid.groups[g].id;
+    List<ScheduleGridJoins.LeftOut> result = new List<ScheduleGridJoins.LeftOut>();
+    for (ScheduleGridJoins.LeftOut each : source.leftOut) {
+      if (each.groupId == groupId && !SlotIds.isSetTime(each.slot)) {
+        result.add(each);
+      }
+    }
+    return result;
+  }
+
   /** Where a placement's blocks start on a day, or -1 if it lacks any of them in a row. */
   public static Integer firstBlockOn(Placement p, List<String> blockIds) {
     Integer first = SlotIds.indexOf(blockIds, p.grid.blocks[p.first].id);
@@ -72,10 +87,10 @@ public with sharing class ManualWeekPlacements {
     return next == row.size() || row[next] != ScheduleGrid.CARRIES_ON + p.slot;
   }
 
-  /** Whether a grid has any activity placed (set-time items aside). */
-  public static Boolean hasActivities(ScheduleGrid grid) {
-    for (Integer g = 0; g < grid.groups.size(); g++) {
-      if (!of(grid, g).isEmpty()) {
+  /** Whether a day has any activity, set-time items aside, one with no room for it included. */
+  public static Boolean hasActivities(ScheduleDays.DayGrid day) {
+    for (Integer g = 0; g < day.grid.groups.size(); g++) {
+      if (!of(day.grid, g).isEmpty() || !noRoomFor(day, g).isEmpty()) {
         return true;
       }
     }

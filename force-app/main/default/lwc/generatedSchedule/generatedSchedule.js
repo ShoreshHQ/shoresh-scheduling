@@ -592,10 +592,18 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   get noDaysMessage() {
     return `${this.weekName} has no days ${this.programName} runs.`;
   }
+  /**
+   * What had no room: in a blank week as it starts, or in a week restored, until it is saved; and
+   * in a special day it shows, until that one is.
+   */
   get notPlaced() {
-    const lines =
-      (!this.isGenerated && this.loaded && this.loaded.notPlaced) || [];
-    return lines.length ? lines : null;
+    const { notPlaced, input } = this.loaded || {};
+    const specials = input && input.specials;
+    const lines = [
+      ...(notPlaced || []),
+      ...((specials && specials.notPlaced) || [])
+    ];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   /** The week's days a special day replaces ("YYYY-MM-DD"). */
@@ -1795,7 +1803,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /**
-   * The week as a Restore left it, read again (the server says only that it was done). False when
+   * The week as a Restore left it, read again (the server says only that it was done, and what had no room). False when
    * it can't be read now: it is read again once the Restore is over, and shown then as the
    * restored week (its error goes once that read works). A Restore brings back the version's
    * cells, locks and option; after someone else's save since this screen read the week, nothing
@@ -1833,7 +1841,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /** The week a Restore made, as read: a whole new week (Undo starts over), on screen now. */
-  showRestored({ id, said }, week) {
+  showRestored({ id, said, notPlaced }, week) {
+    this.loaded = { ...week, notPlaced };
     this.resetChecks();
     // Undo starts over: its steps were made on the week it replaced. So does a Rebuild's Undo.
     this.startedOver = null;

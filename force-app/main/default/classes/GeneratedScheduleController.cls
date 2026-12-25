@@ -148,25 +148,25 @@ public with sharing class GeneratedScheduleController {
 
   /**
    * Restore: the version's days, locks included, become the Generated week's (the week kept first
-   * as "Before Restore"). False, with nothing changed, when someone saved the week since the
+   * as "Before Restore"). Returns a line for each thing that had no room (ScheduleDays.notPlaced;
+   * almost always none), or null, with nothing changed, when someone saved the week since the
    * screen read it (seenRevisions); the screen then offers Reload.
    */
   @AuraEnabled
-  public static Boolean restoreVersion(
+  public static List<String> restoreVersion(
     Id scheduleId,
     Id versionId,
     String seenRevisions
   ) {
     TermsGate.require();
     try {
-      ManualVersions.restoreInto(
+      return ManualVersions.restoreInto(
         GeneratedDrafts.lockedToEdit(scheduleId),
         versionId,
         seenRevisions
       );
-      return true;
     } catch (ManualVersions.ChangedSinceException e) {
-      return false;
+      return null;
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
@@ -174,10 +174,10 @@ public with sharing class GeneratedScheduleController {
 
   /**
    * Restore on a week not generated yet: the version becomes the week's Generated Schedule (Greg's
-   * decision 9). False, with nothing changed, when the week was generated meanwhile.
+   * decision 9). As restoreVersion; null when the week was generated meanwhile.
    */
   @AuraEnabled
-  public static Boolean restoreVersionAsNew(
+  public static List<String> restoreVersionAsNew(
     Id programId,
     Id weekId,
     Id versionId

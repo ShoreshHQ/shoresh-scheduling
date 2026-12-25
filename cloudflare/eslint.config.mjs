@@ -60,7 +60,8 @@ export default defineConfig([
       // Lightning components, compiled by Salesforce's compiler.
       "app/lwc/",
       "app/test/lwc/",
-      "app/built/"
+      "app/built/",
+      "app/built-for-walks/"
     ]
   },
   {
