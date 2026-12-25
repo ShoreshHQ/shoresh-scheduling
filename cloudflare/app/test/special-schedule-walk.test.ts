@@ -208,14 +208,8 @@ describe("special schedules and rainy days, walked", () => {
         const cell = Object.keys(was).find((one) => was[one] === "Open");
         assert.ok(cell);
         await plan.type(cell, "Chugim");
-        await page.keyboard.press("Escape");
-        await go(page, "specialEvents");
-        await page
-          .getByRole("button", {
-            name: /Color War.*details|Details.*Color War/i
-          })
-          .first()
-          .click();
+        await plan.shows(was, { [cell]: "Chugim" });
+        await page.locator('c-special-schedule [data-id="back"]').click();
         await page.locator('[data-id="put-on-day"]').click();
         await page.locator('[data-id="place-day"]').selectOption("Wednesday");
         await page.locator('[data-id="put"]').click();
