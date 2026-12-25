@@ -108,6 +108,25 @@ describe("c-schedule-grid", () => {
     expect(cells.map((c) => c.getAttribute("aria-colindex"))).toEqual(["2"]);
   });
 
+  it("shows the whole name of the cell pressed, edited or only read, until another is", async () => {
+    const element = render("Daily");
+    const whole = () =>
+      [...element.shadowRoot.querySelectorAll(".cell_whole")].map(
+        (cell) => cell.dataset.cell
+      );
+    const press = async (key) => {
+      element.shadowRoot
+        .querySelector(`[data-cell="${key}"] .cell-name`)
+        .click();
+      await flush();
+    };
+    expect(whole()).toEqual([]);
+    await press("0-0");
+    expect(whole()).toEqual(["0-0"]);
+    await press("1-0");
+    expect(whole()).toEqual(["1-0"]);
+  });
+
   describe("locks and focus (Generated Schedule)", () => {
     function editable(cells) {
       const element = createElement("c-schedule-grid", {

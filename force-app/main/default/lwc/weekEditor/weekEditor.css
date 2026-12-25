@@ -34,6 +34,11 @@
    other, scrolling sideways together when the bunks need more room than the frame has. */
 .below {
   overflow-x: auto;
+  --scheduler-grid-scroll: visible;
+  /* A cell reached by keyboard comes out from under the times, which stay in view. */
+  scroll-padding-left: calc(
+    var(--scheduler-head-w) + 2 * var(--scheduler-space-cell-gap)
+  );
 }
 
 /* No grid yet (a week not built): nothing to scroll, so a menu opened there (Versions) shows

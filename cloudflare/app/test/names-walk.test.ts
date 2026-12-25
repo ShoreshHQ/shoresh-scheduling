@@ -34,6 +34,19 @@ async function built(page: Page) {
   return week;
 }
 
+/** The names cut with "…" in a schedule, each with how many cells it is cut in. */
+const cutNames = (within: Locator): Promise<Record<string, number>> =>
+  within.locator("c-schedule-grid .cell-name").evaluateAll((names) => {
+    const cut: Record<string, number> = {};
+    for (const name of names) {
+      if (name.scrollWidth > name.clientWidth && name.clientWidth > 1) {
+        const text = name.textContent;
+        cut[text] = (cut[text] ?? 0) + 1;
+      }
+    }
+    return cut;
+  });
+
 describe("names, walked", () => {
   let chrome: Chrome;
   before(async () => {
@@ -70,7 +83,7 @@ describe("names, walked", () => {
         ["end", 9999]
       ] as const) {
         const { word, view, moved } = await name.evaluate((said, left) => {
-          const scroller = said.closest(".frame-scroll");
+          const scroller = said.closest(".below");
           if (scroller !== null) {
             scroller.scrollLeft = left;
           }
@@ -90,6 +103,65 @@ describe("names, walked", () => {
         assert.ok(word[0] >= view[0] && word[1] <= view[1], at);
       }
     }));
+
+  it("too long for their cell show whole once it is pressed, for a finger has no hover", () =>
+    chrome.walked({ width: 390, height: 844, touch: true }, async (page) => {
+      const { within } = await built(page);
+      const cell = within
+        .locator(".cell_activity")
+        .filter({ hasText: "Basketball" })
+        .first();
+      const cut = (): Promise<boolean> =>
+        cell.locator(".cell-name").evaluate((name) => {
+          const { overflow } = getComputedStyle(name);
+          return name.scrollWidth > name.clientWidth && overflow === "hidden";
+        });
+      // Columns narrower than the grid ever draws them, so an everyday word is too long.
+      await within.locator(".frame").evaluate((frame) => {
+        frame.style.minWidth = "0";
+      });
+      assert.equal(await cut(), true);
+      await cell.tap();
+      await page.waitForTimeout(300);
+      await picture(page, "cut-name-pressed");
+      assert.equal(await cut(), false);
+    }));
+
+  it("of a real camp's week are none of them cut, and the times stay in view as it scrolls", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page) => {
+        const { within } = await built(page);
+        for (const width of [1920, 1440, 900]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(300);
+          assert.deepEqual(await cutNames(within), {}, String(width));
+          const { moved, off, over } = await within
+            .locator(".below")
+            .evaluate((zone) => {
+              zone.scrollLeft = 9999;
+              const time = zone
+                .querySelector(".row-head")
+                ?.getBoundingClientRect();
+              const { left } = zone.getBoundingClientRect();
+              const top = document.elementsFromPoint(
+                (time?.left ?? 0) + 20,
+                (time?.top ?? 0) + 10
+              );
+              return {
+                moved: zone.scrollLeft,
+                off: (time?.left ?? -999) - left,
+                over: top[0]?.closest(".row-head") !== null
+              };
+            });
+          await picture(page, `times-in-view-${String(width)}`);
+          assert.ok(moved > 0 || width > 900, "it scrolls");
+          assert.ok(Math.abs(off) <= 1, `${String(off)} from the edge`);
+          assert.ok(over, "nothing lies over a time");
+        }
+      },
+      { at: "try/medium/" }
+    ));
 
   it("of the side menu's notice never lie over its button", () =>
     chrome.walked({ width: 900, height: 900 }, async (page) => {

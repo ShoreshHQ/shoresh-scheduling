@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { type Chrome, startChrome } from "./chrome.ts";
+import { type Chrome, picture, startChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -84,6 +84,65 @@ describe("the bar above a schedule, walked", () => {
             before.every(({ left, right }) => left >= 0 && right <= width),
             `${String(width)}: ${JSON.stringify(before)}`
           );
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("keeps a mark wholly inside its button, level with the word and clear of it", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within, out, cells } = await built(page);
+        const bar = await parts(page);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await cells.nth(12).focus();
+        await page.keyboard.press("Delete");
+        const marks = within.locator(".bar .scheduler-item_marks > .mark");
+        await marks.nth(1).waitFor();
+        assert.deepEqual(await parts(page), bar, "the marks moved nothing");
+        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `marks-${String(width)}`);
+          const gaps = await marks.evaluateAll((all) =>
+            all.map((mark) => {
+              const button = mark.parentElement;
+              const [dot, edge, word] = [
+                mark,
+                button,
+                button?.querySelector(".label")
+              ].map((each) => each?.getBoundingClientRect() ?? new DOMRect());
+              const middle = (box?: DOMRect): number =>
+                box ? box.top + box.height / 2 : NaN;
+              return {
+                edge: (dot?.left ?? 0) - (edge?.left ?? 0),
+                word: (word?.left ?? 0) - (dot?.right ?? 0),
+                level: Math.abs(middle(dot) - middle(word))
+              };
+            })
+          );
+          assert.equal(gaps.length, 2, String(width));
+          for (const { edge, word, level } of gaps) {
+            const said = `${String(width)}: ${JSON.stringify(gaps)}`;
+            assert.ok(edge >= 3 && word >= 3 && level <= 1, said);
+          }
+          const row = await parts(page);
+          assert.equal(lines(row), 1, String(width));
+          assert.ok(
+            row.every(({ left, right }) => left >= 0 && right <= width),
+            `${String(width)}: ${JSON.stringify(row)}`
+          );
+          const fits = await within
+            .locator(".bar")
+            .evaluate((each) => each.scrollWidth <= each.clientWidth);
+          assert.ok(fits, `${String(width)}: nothing runs past the bar`);
         }
       },
       { at: "try/medium/" }
