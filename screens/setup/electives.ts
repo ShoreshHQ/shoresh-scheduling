@@ -181,6 +181,7 @@ export interface OfferingLinks {
   readonly activitySeason: string | null;
   /** Whether another offering of this set has the activity. */
   readonly alreadyOffered: boolean;
+  readonly words: SetupWords;
 }
 
 /**
@@ -189,11 +190,11 @@ export interface OfferingLinks {
  */
 export function offeringRefusals(
   offering: Pick<Offering, "minimumToRun" | "seats" | "noSeatLimit">,
-  links?: OfferingLinks,
-  words?: SetupWords
+  links?: OfferingLinks
 ): OfferingRefusal[] {
   const found: OfferingRefusal[] = [];
-  if (links !== undefined && words !== undefined) {
+  if (links !== undefined) {
+    const { words } = links;
     if (!sameSeason(links.setSeason, links.activitySeason)) {
       found.push({
         field: "activity",

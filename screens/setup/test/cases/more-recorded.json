@@ -2314,6 +2314,98 @@
         }
       ],
       "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving (ElectiveSetSeasonBlocks.refuse, ElectiveSetMoves.refuse, then the name)"
+    },
+    {
+      "name": "a block with no start is before midnight: 00:00 is later than it, whatever their orders",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 2
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "00:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "no start and 00:00 are not the same time: a later order after no start is fine, an earlier one is refused",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "00:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "both with no order: neither is later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
     }
   ],
   "offeringLinks": [
@@ -3516,6 +3608,46 @@
       "words": "standard",
       "says": "This row belongs to a different season than its recurring activity.",
       "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; (owners.get null: skipped)"
+    },
+    {
+      "name": "a linked choice's row of another season is the linked choice's own rules, not a recurring activity's",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": "c1",
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls afterOtherChecks"
+    },
+    {
+      "name": "a row with no owner and another season is asked to choose what it is for",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose what this row is for.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneOwner; CoverageTriggerHandler.cls beforeSave (no owner found)"
     }
   ]
 }

@@ -503,7 +503,7 @@ describe("an offering's activity (ElectiveSetupTriggers.offeringsSaving)", () =>
   interface LinkCase {
     name: string;
     offering: Parameters<typeof offeringRefusals>[0];
-    links: OfferingLinks;
+    links: Omit<OfferingLinks, "words">;
     words: string;
     refusals: unknown[];
     cite: string;
@@ -511,7 +511,10 @@ describe("an offering's activity (ElectiveSetupTriggers.offeringsSaving)", () =>
   for (const one of more<LinkCase>("offeringLinks")) {
     it(`${one.name} (${one.cite})`, () => {
       assert.deepEqual(
-        offeringRefusals(one.offering, one.links, wordsOf(one.words)),
+        offeringRefusals(one.offering, {
+          ...one.links,
+          words: wordsOf(one.words)
+        }),
         one.refusals
       );
     });
