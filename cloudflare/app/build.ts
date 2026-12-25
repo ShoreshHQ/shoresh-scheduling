@@ -20,12 +20,15 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { transform } from "esbuild";
 import type { Plugin } from "rollup";
+import { LIVE_CORE, pageScript } from "../build/page.ts";
 import { HEADERS, POLICY } from "../src/policy.ts";
 
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
+const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
+const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
 const CAMP = path.join(REPO, "cloudflare/trial/camps/medium.json");
 export const BUILT = path.join(HERE, "built");
 
@@ -148,6 +151,10 @@ const typescript: Plugin = {
     if (id === "app/calls") {
       return path.join(HERE, "door/calls.ts");
     }
+    // The one place the week's builder is chosen: the Rust core, in place of c/engine.
+    if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
+      return path.join(HERE, "core/pieces.ts");
+    }
     return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
       ? path.resolve(path.dirname(from), id)
       : null;
@@ -194,6 +201,9 @@ async function script(shadow: Shadow): Promise<string> {
     }
   });
   const { output } = await bundle.generate({ format: "iife" });
+  if (output[0].moduleIds.some((id) => id.startsWith(TODAYS_BUILDER))) {
+    throw new Error("Generated Schedule still builds with today's engine.");
+  }
   // The imitation must be in place before the engine's first line.
   const first =
     shadow === "imitation"
@@ -222,6 +232,17 @@ export async function buildApp(shadow: Shadow = "imitation"): Promise<void> {
   put("app.css", text(path.join(HERE, "page/page.css")));
   put("index.html", text(path.join(HERE, "page/index.html")));
   put("camp.json", text(CAMP));
+  const core = readFileSync(LIVE_CORE);
+  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
+    throw new Error(
+      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
+    );
+  }
+  writeFileSync(path.join(BUILT, "engine.wasm"), core);
+  writeFileSync(
+    path.join(BUILT, "core-worker.js"),
+    await pageScript('import "./core-worker.ts";')
+  );
   // The two sheets the app asks Salesforce for by name (loadStyle), as they are.
   put("table.css", text(path.join(FORCE, "staticresources/Table.css")));
   cpSync(path.join(FORCE, "staticresources/Fonts"), path.join(BUILT, "fonts"), {

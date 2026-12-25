@@ -1,0 +1,77 @@
+/** The app's door and today's own c/generatedWeek, together, as the page has them: for tests. */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import type { CampWeek } from "../../screens/records/records.ts";
+
+const REPO = path.resolve(import.meta.dirname, "../..");
+const LWC = path.join(REPO, "force-app/main/default/lwc");
+const APP = path.join(REPO, "cloudflare/app");
+
+export interface AppModules {
+  /** Generate's whole input for this camp's week, read through the door as the screen reads it. */
+  readonly inputOf: (
+    camp: CampWeek,
+    option: number
+  ) => Promise<Readonly<Record<string, unknown>>>;
+}
+
+const ENTRY = `
+import { answerWith, apexCall } from "${APP}/door/calls.ts";
+import { campInThisTab } from "${APP}/door/camp.ts";
+import { doorOver } from "${APP}/door/door.ts";
+import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
+import { buildTerms } from "c/terms";
+export async function inputOf(camp, option) {
+  const kept = new Map();
+  const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+  answerWith(doorOver(campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab)));
+  const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));
+  const setup = await apexCall("SeasonSetupController.getSeasonSetupInCamp")();
+  const terms = buildTerms(await apexCall("SeasonSetupController.getLabels")());
+  return buildInputOf(loaded, { action: "Generate", option, terms, setup: setup });
+}
+`;
+
+/** Salesforce's names for the app's objects and fields, and the app's own modules by name. */
+export async function appModules(): Promise<AppModules> {
+  const { outputFiles } = await build({
+    stdin: { contents: ENTRY, resolveDir: APP },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    write: false,
+    plugins: [
+      {
+        name: "app",
+        setup: (at) => {
+          at.onResolve({ filter: /^c\// }, ({ path: asked }) => {
+            const module = asked.slice("c/".length);
+            return { path: path.join(LWC, module, `${module}.js`) };
+          });
+          at.onResolve({ filter: /^@salesforce\// }, (asked) => ({
+            path: asked.path,
+            namespace: "salesforce"
+          }));
+          at.onLoad({ filter: /.*/, namespace: "salesforce" }, (asked) => {
+            const [, object = "", field = ""] =
+              /schema\/([^.]+)\.?(.*)$/.exec(asked.path) ?? [];
+            return {
+              contents: `export default ${JSON.stringify({ objectApiName: object, fieldApiName: field })}`
+            };
+          });
+        }
+      }
+    ]
+  });
+  const folder = mkdtempSync(path.join(tmpdir(), "app-modules-"));
+  try {
+    const file = path.join(folder, "app.mjs");
+    writeFileSync(file, outputFiles[0]?.contents ?? "");
+    return (await import(pathToFileURL(file).href)) as AppModules;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

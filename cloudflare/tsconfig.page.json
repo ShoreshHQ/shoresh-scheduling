@@ -10,6 +10,8 @@
     "trial/where.ts",
     "app/page",
     "app/door",
+    "app/core",
+    "app/core",
     "app/types.d.ts"
   ]
 }
