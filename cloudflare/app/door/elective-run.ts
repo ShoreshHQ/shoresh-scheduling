@@ -83,6 +83,29 @@ export interface RunNow {
   readonly seats: readonly Seat[];
 }
 
+/**
+ * The days as the run reads them: a day a special day replaces is the special day's own, its time blocks
+ * named as its own. Its own blocks are "b1", "b2"... and a made-up camp's regular ones can be too, so a
+ * seat at a regular time would otherwise read as one at the special day's (Salesforce keeps the two apart:
+ * a seat's time block and its special block are different fields, ELECT-6.4).
+ */
+const OWN = "special-";
+export const readDays = (
+  days: readonly Day[],
+  specials: readonly Special[]
+): Day[] =>
+  withSpecialDays(days, specials).map((day) =>
+    specials.some(({ date }) => date === day.date)
+      ? {
+          ...day,
+          blocks: day.blocks.map((block) => ({
+            ...block,
+            id: `${OWN}${block.id}`
+          }))
+        }
+      : day
+  );
+
 /** The special days on days its schedule has, as they are now. */
 function specialsOn(
   { week }: ElectiveRun,
@@ -128,7 +151,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const specials = specialsOn(run, setup, itsSchedule.days);
   // A day a special day replaces is read from the special day's own schedule (ELECT-4.8); the regular
   // cells under it aren't a time of the set.
-  const liveDays = withSpecialDays(itsSchedule.days, specials);
+  const liveDays = readDays(itsSchedule.days, specials);
   const live = await timesOf({ days: liveDays });
   // As it was kept, names too: a final run never changes.
   const final =
@@ -138,7 +161,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const days =
     final === undefined
       ? liveDays
-      : withSpecialDays(final.days, carriedBy(camp, final.id));
+      : readDays(final.days, carriedBy(camp, final.id));
   const shown = final === undefined ? live : await timesOf({ days });
   const away = new Set(
     camp

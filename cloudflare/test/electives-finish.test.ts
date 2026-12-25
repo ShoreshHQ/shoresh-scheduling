@@ -528,6 +528,12 @@ describe("Finalize", () => {
       assert.equal((await finalize()).run["status"], "Final");
     });
 
+    it("still counts another program on the week's ordinary days when another day has a special day (ELECT-5.13)", async () => {
+      await putOnWith("Tuesday", () => null);
+      await assign();
+      await refuses(() => finalize(), IN_USE);
+    });
+
     it("still refuses a real clash inside the special day's own schedule, with no other program named (ELECT-5.13)", async () => {
       await putOnWith("Wednesday", ownBlocks);
       await assign();
@@ -771,16 +777,8 @@ const putOnWith = async (
     { of: OPEN_SEASON }
   );
 };
-/** A copy of the day's own schedule with time blocks of its own, so no time of the day under it matches. */
-const ownBlocks = (plan: {
-  blocks: readonly object[];
-}): { blocks: object[] } => ({
-  ...plan,
-  blocks: plan.blocks.map((one) => ({
-    ...one,
-    id: `sb-${(one as { id: string }).id}`
-  }))
-});
+/** The special day's own schedule is a copy of the day's: its time blocks have the same ids as the regular ones. */
+const ownBlocks = <T>(plan: T): T => plan;
 const timesOf = (view: View): string[] =>
   view.times.map(({ day, blockId }) => `${String(day)}|${String(blockId)}`);
 
@@ -813,7 +811,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     const before = await openRun();
     const own = timesOf(before).filter((one) => one.startsWith(WEDNESDAY));
     assert.ok(own.length > 0);
-    assert.ok(own.every((one) => one.includes("|sb-")));
+    assert.ok(own.every((one) => one.includes("|special-")));
     const assigned = await assign();
     assert.ok(
       assigned.seats.length > 0 &&
@@ -822,7 +820,9 @@ describe("on a day with a special day (ELECT-4.8)", () => {
         )
     );
     assert.ok(
-      assigned.seats.some(({ blockId }) => String(blockId).startsWith("sb-"))
+      assigned.seats.some(({ blockId }) =>
+        String(blockId).startsWith("special-")
+      )
     );
     const alternatives = (seat: Row): string[] =>
       (
@@ -833,7 +833,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
       )?.filter((id) => id !== seat["offeringId"]) ?? [];
     const seat = assigned.seats.find(
       (one) =>
-        String(one["blockId"]).startsWith("sb-") &&
+        String(one["blockId"]).startsWith("special-") &&
         !one["locked"] &&
         alternatives(one).length > 0
     );
@@ -855,7 +855,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     assert.equal(done.run["status"], "Final");
     const week = (await downloaded()).find(({ day }) => day === WEDNESDAY);
     assert.ok(week);
-    assert.ok(week.blocks.every(({ id }) => String(id).startsWith("sb-")));
+    assert.ok(week.blocks.every(({ id }) => String(id).startsWith("special-")));
   });
 
   it("counts a place at the special day's own times, so a clash there is refused as on any day (ELECT-4.8)", async () => {
@@ -886,8 +886,34 @@ describe("on a day with a special day (ELECT-4.8)", () => {
       day.bunks.some(({ cells }) => cells.some(({ kind }) => kind === "E"))
     );
     assert.ok(
-      day.blocks.every(({ id }) => String(id).startsWith("sb-")) &&
+      day.blocks.every(({ id }) => String(id).startsWith("special-")) &&
         day.blocks.length > 0
+    );
+  });
+
+  it("never reads a seat at a regular time as one at the special day's time of the same id (ELECT-6.4)", async () => {
+    const before = await assign();
+    const regular = before.seats.find(({ day }) => day === WEDNESDAY);
+    assert.ok(regular);
+    // The special day's own schedule has the same time block ids as the regular one.
+    await putOnWith("Wednesday", ownBlocks);
+    const after = await openRun();
+    assert.equal(after["scheduleChanged"], true);
+    assert.ok(
+      timesOf(after)
+        .filter((one) => one.startsWith(WEDNESDAY))
+        .every((one) => one.includes("|special-"))
+    );
+    await refuses(
+      () => finalize(RUN, after.revision),
+      "Schedule changed since seats were assigned. Assign again first."
+    );
+    // Assigned again, the seats are at the special day's times.
+    const again = await assign();
+    const onIt = again.seats.filter(({ day }) => day === WEDNESDAY);
+    assert.ok(onIt.length > 0);
+    assert.ok(
+      onIt.every(({ blockId }) => String(blockId).startsWith("special-"))
     );
   });
 
