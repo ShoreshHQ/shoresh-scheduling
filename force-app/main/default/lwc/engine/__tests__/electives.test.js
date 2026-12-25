@@ -192,6 +192,26 @@ describe("c-engine: elective sets", () => {
     ).toBeUndefined();
   });
 
+  // ELECT-4.13
+  it("takes no room at a closed place, whatever is placed there by hand", () => {
+    const week = checkGeneratedWeek(
+      input({
+        activities: [
+          ...spec.activities,
+          activity("ropes", { location: "range", min: 0, max: 5 })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g2", block: "b1", act: "ropes" }
+        ],
+        weekExceptions: [{ Id: "we3", Week__c: "week1", Location__c: "range" }]
+      })
+    );
+    expect(week.checked.flags.get(`${week.days[0].dateValue}|g2|b1`)).not.toBe(
+      "More groups at Range than fit"
+    );
+  });
+
   // GEN-9.11
   it("dots a one-division activity beside another division's bunk in the set at one of its places", () => {
     // The Range fits two, so only the same-division rule can dot Archery here. Chugim (g1,
