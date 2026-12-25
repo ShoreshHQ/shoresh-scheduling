@@ -1,0 +1,49 @@
+{
+  "about": "A group in no division is held alone in a division record flagged noDivision, never shown as a division (DIV-1.1). Run by Jest against c/importEngine noDivision.js and by node --test against screens/setup/groups.ts.",
+  "cases": [
+    {
+      "name": "a real division",
+      "division": {
+        "name": "Cubs",
+        "noDivision": false
+      },
+      "holds": false,
+      "divisionName": "Cubs",
+      "identity": "Cubs",
+      "cite": "DIV-1.1"
+    },
+    {
+      "name": "a holding record",
+      "division": {
+        "name": "Bunk 1",
+        "noDivision": true
+      },
+      "holds": true,
+      "divisionName": null,
+      "identity": "no division",
+      "cite": "DIV-1.1"
+    },
+    {
+      "name": "a division called CIT alone is still a division: only the flag says",
+      "division": {
+        "name": "CIT",
+        "noDivision": false
+      },
+      "holds": false,
+      "divisionName": "CIT",
+      "identity": "CIT",
+      "cite": "DIV-3.1"
+    },
+    {
+      "name": "a holding record named like a division",
+      "division": {
+        "name": "Cubs",
+        "noDivision": true
+      },
+      "holds": true,
+      "divisionName": null,
+      "identity": "no division",
+      "cite": "DIV-1.1"
+    }
+  ]
+}

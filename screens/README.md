@@ -15,6 +15,30 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 | `shape.ts`      | Reads what came from outside into those types, or says which field was wrong                               |
 | `test/cases.ts` | What every place must do: saved, refused (locks, set times, another week's grid), changed since, no answer |
 
+`setup/` is what setting a camp up knows, with no page and nothing saved: what a new row starts with, why
+a row is refused (in today's words), what a week still needs, and the weeks a season's dates make. A
+camp's records are read and saved through `records/`; nothing here reads or saves.
+
+| File             | What it does                                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `setup.ts`       | What a season's setup holds that this version sets up, as plain records                              |
+| `weekdays.ts`    | The days a camp runs, and where its week starts (WEEK-1.2)                                           |
+| `season.ts`      | A season as typed: what is needed, and what the box, the validation rule and the camp's names refuse |
+| `program.ts`     | The days a new program starts on, and a program that runs no day (PROG-1.2, PROG-1.3)                |
+| `weeks.ts`       | The weeks a season's dates make, and a week that is refused (WEEK-2.1, WEEK-1.3)                     |
+| `groups.ts`      | A group in no division, held alone in a division of its own (DIV-1.1)                                |
+| `time-blocks.ts` | A block's name from its times, its part of day, and its end after its start (CORE-1.6, PROG-1.4)     |
+| `activities.ts`  | Why an activity's numbers are refused                                                                |
+| `new-rows.ts`    | What a new activity starts with, and the order a new row takes                                       |
+| `needed.ts`      | What a week still needs before it can be built, its sentence, and the menu's marks                   |
+| `names.ts`       | A refused row named once, and the names flagged as the same                                          |
+| `words.ts`       | The camp's words, as setup's sentences need them                                                     |
+
+Today's JavaScript and Apex say each of these too. `test/cases/*.json` are the cases both the
+TypeScript (`cloudflare/test/setup-rules.test.ts`) and the JavaScript
+(`force-app/.../setupRules/__tests__/setupCases.test.js`) run. What only Salesforce holds is in
+`apex-recorded.json`, each case citing the Apex test or rule it was drawn from; nothing here ran Apex.
+
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 
 | File               | What it does                                                                                                   |
