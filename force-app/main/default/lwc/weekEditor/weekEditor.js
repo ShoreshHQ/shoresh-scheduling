@@ -597,9 +597,25 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.dispatchEvent(new CustomEvent("edited"));
   }
 
-  /** Said to the host: the line for an error to show (null clears it). */
-  reportError(message) {
+  /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
+  reportError(message, tried = null) {
+    this.problem = tried ? { tried, message } : null;
     this.dispatchEvent(new CustomEvent("errorchange", { detail: { message } }));
+  }
+  // The last error reported, while it is one a new try takes away: { tried, message }.
+  problem = null;
+
+  /** Something is tried again: what it last said went wrong goes, if that is still shown (was). */
+  trying(tried) {
+    const { problem } = this;
+    if (problem && problem.tried === tried) {
+      this.problem = null;
+      this.dispatchEvent(
+        new CustomEvent("errorchange", {
+          detail: { message: null, was: problem.message }
+        })
+      );
+    }
   }
 
   // ---------- what the host does with the week ----------
@@ -744,8 +760,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get cannotGetOut() {
     return !this.schedule || this.hasNoDays || !!this.restoring;
   }
+  handleOutStarting() {
+    this.trying("out");
+  }
   handleOutFailed(event) {
-    this.reportError(event.detail.message);
+    this.reportError(event.detail.message, "out");
   }
   get outInPublish() {
     return !this.readOnly;

@@ -279,17 +279,19 @@ describe("the bar above a schedule, walked", () => {
       async (page) => {
         const { within } = await built(page);
         // A made-up camp opens with one program, so a second's picker is stood in for.
-        await within.locator('[data-id="week"]').evaluate((week) => {
-          const program = week.cloneNode(false) as HTMLElement;
-          program.dataset["id"] = "program";
-          program.classList.add("scheduler-first-pick");
-          const name = document.createElement("span");
-          name.textContent = "Specialty Camps";
-          name.style.cssText =
-            "max-width: var(--scheduler-bar-label-max); overflow: hidden; white-space: nowrap; margin: 0 2px";
-          program.append(name);
-          week.before(program);
-        });
+        await within
+          .locator('c-rail-picker[data-id="week"]')
+          .evaluate((week) => {
+            const program = week.cloneNode(false) as HTMLElement;
+            program.dataset["id"] = "program";
+            program.classList.add("scheduler-first-pick");
+            const name = document.createElement("span");
+            name.textContent = "Specialty Camps";
+            name.style.cssText =
+              "max-width: var(--scheduler-bar-label-max); overflow: hidden; white-space: nowrap; margin: 0 2px";
+            program.append(name);
+            week.before(program);
+          });
         for (const width of [390, 360, 320, 300, 280]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
@@ -338,6 +340,30 @@ describe("the bar above a schedule, walked", () => {
         const box = await older.boundingBox();
         assert.ok(box && box.width <= 1, "the older is only read out");
         assert.equal(await older.locator("button").isVisible(), false);
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("keeps a message whose button is the only way back from a newer one", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const week = await built(page);
+        const { within } = week;
+        await week.choose("build-menu", '[data-id="build-Rebuild"]');
+        const undo = within.locator('[data-id="start-over-undo"]');
+        await undo.waitFor();
+        await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
+        await page.keyboard.press("ControlOrMeta+c");
+        const newer = within.locator('[data-id="notice"]');
+        await newer.waitFor({ state: "attached" });
+        await page.waitForTimeout(200);
+        await picture(page, "only-way-back");
+        assert.ok(await undo.isVisible(), "the Rebuild's Undo is still there");
+        const box = await newer.boundingBox();
+        assert.ok(box && box.width <= 1, "the newer is only read out");
+        await undo.click();
+        await undo.waitFor({ state: "detached" });
       },
       { at: "try/medium/" }
     ));

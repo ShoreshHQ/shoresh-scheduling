@@ -7,7 +7,7 @@
  * Each function takes the page (c/weekEditor) first. Read: editor, schedule, draft,
  * addActivityWith, removeActivityWith, stepSeq, history, t. Set: draft, addedPending,
  * historyVersion. Called: cellByKey, closeEditor, clearRange, change, send, sayOnce,
- * reportError, dispatchEvent; and placeEvent, placeElective (./placeAndSetUp).
+ * reportError, trying, dispatchEvent; and placeEvent, placeElective (./placeAndSetUp).
  */
 import addToManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
 import { outcomeKnown, saveFailed } from "c/errors";
@@ -33,13 +33,15 @@ export async function pick(page, option) {
   }
   let activity = option.activity;
   if (option.kind === "add") {
+    page.trying("add");
     try {
       activity = await addActivity(page, option.name);
     } catch (e) {
       page.reportError(
         saveFailed(`"${option.name}" not added.`, e, {
           whether: `"${option.name}" was added`
-        })
+        }),
+        "add"
       );
       return;
     }
