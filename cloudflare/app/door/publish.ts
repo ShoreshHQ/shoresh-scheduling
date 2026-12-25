@@ -122,7 +122,7 @@ export async function publish(
       published: stateFor(current, false)
     };
   }
-  const copy = newSchedule(camp, draft, {
+  const copy = newSchedule(draft, {
     name: publishedName(week),
     publishedAt: new Date().toISOString()
   });

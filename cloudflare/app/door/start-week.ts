@@ -146,7 +146,13 @@ function withLocked(
 
 /** "Monday", or "Day 1" in a season that numbers its days (Apex DayWords.say). */
 export const dayWords = (
-  { season, programs }: Pick<SeasonSetup, "season" | "programs">,
+  {
+    season,
+    programs
+  }: {
+    readonly season: Pick<SeasonSetup["season"], "numberedDays" | "startDate">;
+    readonly programs: SeasonSetup["programs"];
+  },
   date: string
 ): string =>
   season.numberedDays

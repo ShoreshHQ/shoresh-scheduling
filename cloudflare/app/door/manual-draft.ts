@@ -39,7 +39,7 @@ const groupsOf = ({ divisions, groups }: Week): Week["groups"] =>
   divisions.flatMap(({ id }) => groups.filter((one) => one.division === id));
 
 /** Each activity with how often and how long it is, and the groups it isn't for. */
-const options = (week: Week): Row[] =>
+export const activityOptions = (week: Week): Row[] =>
   week.activities.map((one) => {
     const who = week.eligibilities.filter(
       ({ activity }) => activity === one.id
@@ -147,7 +147,7 @@ export async function openManualDraft(
       revisions: week.seen,
       specials: null
     },
-    activities: options(week),
+    activities: activityOptions(week),
     away: away(week),
     activityRecords: activityRows(week),
     locationRecords: week.locations.map((one) => asRecord("Location", one)),

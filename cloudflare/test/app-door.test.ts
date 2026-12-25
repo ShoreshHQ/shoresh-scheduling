@@ -270,6 +270,85 @@ describe("today's screens' door, over the camp in this tab", () => {
     await isThere(1, ["first", "again"]);
   });
 
+  it("replaces a whole week as a person chose, its locks and frame too, with a family's rows or not at all", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    let full = false;
+    const storage = tab(() => full);
+    const camp = open(storage);
+    const which = { season: "season", program: "p2", week: "w2" };
+    const fact = (id: string) =>
+      ({ kind: "goneHolders", id, row: { id } }) as const;
+    const opened = () => hereIn(camp).opened();
+    const [first] = (await opened()).schedule.days;
+    assert.ok(first);
+    assert.ok(first.locks.some((row) => row.includes("1")));
+    const bare = {
+      ...first,
+      groups: first.groups.slice(1),
+      rows: first.rows.slice(1).map((row) => row.replace(/[^,]/g, "")),
+      items: [],
+      locks: []
+    };
+    const week = { option: 3, notes: null, days: [bare] };
+
+    // Given the week as it is; null changes nothing.
+    assert.equal(
+      await camp.records.replace(which, ({ rev, option, days }) => {
+        assert.deepEqual([rev, option], [0, null]);
+        assert.deepEqual(days[0], first);
+        return null;
+      }),
+      null
+    );
+    full = true;
+    await assert.rejects(
+      camp.records.replace(which, () => ({ week, beside: [fact("full")] })),
+      refused(/didn't keep it/)
+    );
+    full = false;
+    await assert.rejects(
+      camp.records.replace(which, () => ({
+        week: { ...week, days: [{ ...bare, date: "today" }] },
+        beside: [fact("wrong")]
+      })),
+      /Not a week/
+    );
+    for (const other of [
+      { ...which, week: "w9" },
+      { ...which, program: "p9" },
+      { ...which, season: "s9" }
+    ]) {
+      await assert.rejects(
+        camp.records.replace(other, () => ({ week })),
+        refused(/nothing was changed/)
+      );
+    }
+    assert.deepEqual(await camp.weeks(), []);
+    assert.deepEqual(camp.kept("goneHolders"), []);
+
+    const seen = await camp.records.replace(which, () => ({
+      week,
+      beside: [fact("kept")]
+    }));
+    for (const one of [camp, open(storage)]) {
+      const now = await hereIn(one).opened();
+      assert.equal(now.seen, seen);
+      assert.deepEqual(now.schedule, week);
+      assert.deepEqual(one.kept("goneHolders"), [{ id: "kept" }]);
+    }
+    // In turn: the second is given what the first left.
+    const revs: number[] = [];
+    await Promise.all(
+      [1, 2].map(() =>
+        camp.records.replace(which, ({ rev }) => {
+          revs.push(rev);
+          return { week };
+        })
+      )
+    );
+    assert.deepEqual(revs, [1, 2]);
+  });
+
   it("lays a week down once for each setup, and one of a setup since changed isn't saved", async () => {
     let laid = 0;
     const camp = open(tab(), MEDIUM, (request) => {
@@ -361,6 +440,13 @@ describe("today's screens' door, over the camp in this tab", () => {
     );
     assert.ok("answer" in ((await save(2)) as object));
     assert.equal((await camp.weeks())[0]?.option, 2);
+    // A person's own change of the whole week keeps those names too, so the next build is saved.
+    const { schedule } = await here.opened();
+    await camp.records.replace(
+      { season: "season", program: "p2", week: "w2" },
+      () => ({ week: schedule })
+    );
+    assert.ok("answer" in ((await save(3)) as object));
   });
 
   it("refuses a schedule with anything wrong or more in it as it is kept, so the camp still opens", async (t) => {
@@ -401,7 +487,6 @@ describe("today's screens' door, over the camp in this tab", () => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
-    const setup = [["groups g00", "null"]];
     const good = {
       schedules: VERSION,
       scheduleFacts: {
@@ -410,7 +495,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         reason: "SavedByHand",
         publishedAt: null
       },
-      startedFrom: { id: "v1", setup },
+      acceptedLines: { id: "v1", lines: [{ k: "short|a1", s: null, n: 2 }] },
       campNamed: { id: "v1", name: "Maple Grove" },
       archivedSeasons: { id: "v1" },
       locationTypes: {
@@ -460,7 +545,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         "scheduleFacts",
         { id: "v1", savedAt: null, reason: "Lost", publishedAt: null }
       ],
-      ["startedFrom", { id: "v1", setup: [7] }],
+      ["acceptedLines", { id: "v1", lines: [{ k: "short|a1", s: null }] }],
       ["locationTypes", { id: "v1", name: "Water" }],
       ["goneHolders", { id: 1 }],
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
@@ -851,95 +936,15 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.equal((await inputs()).option, null);
     });
 
-    it("says what changed in setup since it was opened, and since it was built", async () => {
+    it("says what changed in setup since it was opened", async () => {
       const camp = open(tab());
       const { revision } = await inputs();
-      const changes = async (): Promise<string | null> =>
-        (
-          (await ask("SetupMatchController.getSetupChanges", {
-            scheduleId: DRAFT
-          })) as { problem: string | null }
-        ).problem;
       await rename("Acorn Owls", "Acorns");
       assert.equal(
         await conflict(save(camp, revision)),
         "Acorn Owls changed since you opened this Session. Open it again, then generate."
       );
       await save(camp, (await inputs()).revision);
-      assert.equal(await changes(), null);
-      // The week says names as they are now, so a name alone is no difference.
-      await rename("Oak Owls", "Acorn Owls");
-      assert.equal(await changes(), null);
-
-      const { activities, offTimes } = await camp.setup(OPEN_SEASON);
-      const [swim] = activities;
-      const [off] = offTimes;
-      assert.ok(swim && off);
-      await camp.changeSetup(
-        () => ({
-          rows: [
-            { do: "change", kind: "activities", row: { ...swim, length: 2 } },
-            {
-              do: "add",
-              kind: "offTimes",
-              row: { ...off, id: "ot5", activity: "a3" }
-            },
-            // What only another week has is no change to this one.
-            {
-              do: "add",
-              kind: "weeks",
-              row: {
-                id: "w9",
-                name: "Week 9",
-                startDate: "2026-08-03",
-                endDate: "2026-08-07",
-                sortOrder: 9
-              }
-            },
-            {
-              do: "add",
-              kind: "weekExceptions",
-              row: {
-                id: "we9",
-                week: "w9",
-                activity: "a1",
-                location: null,
-                group: null,
-                fixedActivity: null,
-                recurringActivity: null
-              }
-            }
-          ]
-        }),
-        { of: OPEN_SEASON }
-      );
-      assert.match(
-        (await changes()) ?? "",
-        /^Shoresh can't compare this Session .* made: Swim, Dance\.$/
-      );
-      // Back as it was: no difference.
-      await camp.changeSetup(
-        () => ({
-          rows: [
-            { do: "change", kind: "activities", row: swim },
-            { do: "delete", kind: "offTimes", id: "ot5" }
-          ]
-        }),
-        { of: OPEN_SEASON }
-      );
-      assert.equal(await changes(), null);
-      // Changed, then built again: the build is of setup as it now is.
-      await camp.changeSetup(
-        () => ({
-          rows: [
-            { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-          ]
-        }),
-        { of: OPEN_SEASON }
-      );
-      assert.match((await changes()) ?? "", /made: Swim\.$/);
-      await save(camp, (await inputs()).revision);
-      assert.equal(await changes(), null);
     });
 
     it("is kept whole or not at all by a full tab, which says so and shows the week it has", async () => {
@@ -962,18 +967,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         const built = await inputs();
         assert.equal(built.option, 1);
 
-        // A week over one it has: setup's changes are still told from the build that was kept.
-        const { activities } = await camp.setup(OPEN_SEASON);
-        const [swim] = activities;
-        assert.ok(swim);
-        await camp.changeSetup(
-          () => ({
-            rows: [
-              { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-            ]
-          }),
-          { of: OPEN_SEASON }
-        );
+        // Over a week it has, too.
         const { revision: now } = await inputs();
         full = true;
         await assert.rejects(
@@ -984,11 +978,6 @@ describe("today's screens' door, over the camp in this tab", () => {
         for (const one of [camp, open(storage)]) {
           answerWith(doorOver(one));
           assert.equal((await inputs()).option, 1);
-          const { problem } = (await ask(
-            "SetupMatchController.getSetupChanges",
-            { scheduleId: DRAFT }
-          )) as { problem: string | null };
-          assert.match(problem ?? "", /made: Swim\.$/);
         }
       }
     });

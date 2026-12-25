@@ -7,7 +7,6 @@ import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { startedFrom } from "../app/door/since.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   answerWith,
@@ -101,10 +100,10 @@ const says = (sentence: string) => (error: unknown) => {
 const build = async (): Promise<string> => {
   const week = await hereIn(camp).opened(CAMP.program.id, CAMP.week.id);
   const id = `generated-${week.program.id}-${week.week.id}`;
-  const saved = await camp.records.save(
-    { ...generated(week, 1), season: SEASON.id },
-    [await startedFrom(camp, id, week.week.id)]
-  );
+  const saved = await camp.records.save({
+    ...generated(week, 1),
+    season: SEASON.id
+  });
   assert.ok("answer" in saved);
   return id;
 };
@@ -323,12 +322,20 @@ describe("with a newer season beside it, which the screens open on, a season", (
       }
     })) as Row;
   };
-  const setupChanges = async (scheduleId: string): Promise<unknown> =>
-    (
-      (await ask("SetupMatchController.getSetupChanges", {
-        scheduleId
-      })) as Row
-    )["problem"];
+  /** Each difference as the preview says it. */
+  const setupChanges = async (scheduleId: string): Promise<string[]> => {
+    const { problem, changes } = (await ask(
+      "SetupMatchController.getSetupChanges",
+      { scheduleId }
+    )) as {
+      problem: string | null;
+      changes: { lines: { before: string; reason: string | null }[] }[];
+    };
+    assert.equal(problem, null);
+    return changes.flatMap(({ lines }) =>
+      lines.map(({ before, reason }) => `${before}: ${reason ?? ""}`)
+    );
+  };
   const sources = async (call: string, weekId: string): Promise<unknown> =>
     (
       (await ask(`${call}.getWeekSources`, {
@@ -359,18 +366,17 @@ describe("with a newer season beside it, which the screens open on, a season", (
         await outOfRain();
         const id = await build();
         const none = await setupChanges(id);
-        // It has no name of its own, so it is said by its activity's.
-        const { offTimes } = await camp.setup(SEASON.id);
-        await ask("ActivitiesController.saveWhenItRuns", {
-          activityId: "a2",
-          offTimes: ["b0|Monday"],
-          seen: offTimes
-            .filter(({ activity }) => activity === "a2")
-            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
-        });
+        await camp.changeSetup(
+          () => ({
+            rows: [{ do: "delete", kind: "recurringActivities", id: "rec1" }]
+          }),
+          { of: SEASON.id }
+        );
         return [none, await setupChanges(id)];
       },
-      (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
+      (said) =>
+        said.startsWith("[[],[") &&
+        said.includes("Cabin Clean-Up is no longer set up here")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
@@ -937,6 +943,43 @@ describe("an archived season", () => {
     await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
     await added("Activity", { Season__c: SEASON.id, Name: "Kites" });
     assert.equal((await seasons())[0]?.["Archived__c"], false);
+  });
+
+  it("takes no change by hand, no week put in place of another, and none started", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    const about = { programId: CAMP.program.id, weekId: CAMP.week.id };
+    const built = await build();
+    await ask("ManualBuildController.startBlankWeek", about);
+    const which = {
+      season: SEASON.id,
+      program: CAMP.program.id,
+      week: CAMP.week.id
+    };
+    const manual = `manual-${CAMP.program.id}-${CAMP.week.id}`;
+    const now = await camp.weeks();
+    await ask("SeasonArchive.archive", { seasonId: SEASON.id });
+    await assert.rejects(
+      camp.records.replace(which, (week) => ({ week })),
+      says(ARCHIVED)
+    );
+    for (const [screen, scheduleId] of [
+      ["GeneratedScheduleController", built],
+      ["ManualBuildController", manual]
+    ] as const) {
+      await assert.rejects(
+        ask(`${screen}.addActivity`, { scheduleId, name: "Kites" }),
+        says(ARCHIVED)
+      );
+    }
+    await assert.rejects(
+      ask("GeneratedScheduleController.setLocks", {
+        scheduleId: built,
+        changes: [{ action: "Lock", dateValue: CAMP.week.startDate }],
+        revision: (await hereIn(camp).ofSchedule(built)).seen
+      }),
+      says(ARCHIVED)
+    );
+    assert.deepEqual(await camp.weeks(), now);
   });
 
   it("keeps its versions and what is published as they are", async () => {

@@ -1,5 +1,11 @@
 /** A week built, opened, compared with setup and started over; and Roots. */
-import { refusalFromServer, refuseTheRest, thrown } from "./errors.ts";
+import {
+  CHANGED_SINCE,
+  refusalFromServer,
+  refuseTheRest,
+  thrown,
+  UNREADABLE
+} from "./errors.ts";
 import {
   daysFrom,
   glimpse,
@@ -10,28 +16,27 @@ import {
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import { namedByPublish } from "./published-names.ts";
-import { restoreInto } from "./restore.ts";
-import {
-  changedSince,
-  changedSinceStart,
-  setupNow,
-  startedFrom,
-  type SetupThen
-} from "./since.ts";
-import { KEPT_FIRST, listed, newSchedule } from "./version-rows.ts";
+import { restoreInto, seenBy } from "./restore.ts";
+import { changedSince, setupNow, type SetupThen } from "./since.ts";
+import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
+import { startBlankWeek, startFromWeek } from "./manual-start.ts";
+import { acceptedLines, acceptLine, noneAccepted } from "./week-accepts.ts";
+import { applyToWeek, previewApply } from "./week-apply.ts";
+import { setupChanges, updateToMatchSetup } from "./setup-match.ts";
+import { weekSources } from "./week-sources.ts";
+import { startOver } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
+import {
+  changedSince as changedSinceFailure,
+  type Answer
+} from "../../../screens/records/failure.ts";
+import type { BuiltWeekSave, Saved } from "../../../screens/records/records.ts";
+import type { KeptRow } from "./camp.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
 import type { Here, Row } from "./here.ts";
 
-// ScheduleDaySaves.CHANGED_SINCE.
-const CHANGED_SINCE =
-  "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
-// GeneratedFrames.unreadable.
-const UNREADABLE =
-  "That change could not be read. Reload the page and try again.";
 /** All a build sends: with its days, the time blocks and groups they were started with. */
 const REQUEST = [
   "programId",
@@ -92,46 +97,11 @@ export function weeks(here: Here): Family {
   /** Setup as it was at each opening of a week, by what the opening said back (`seen`). */
   const openings = new Map<string, SetupThen>();
 
-  /** A program's other weeks to copy from (ScheduleSourceList): drafts of this kind, and what is saved. */
-  const sources = async (
-    { programId, weekId }: Sent,
-    origin: string
-  ): Promise<Row[]> => {
-    const { weeks } = await setup(programId);
-    const isManual = origin === "Manual";
-    const drafts = (await schedules()).filter(
-      (one) =>
-        one.status === "Draft" && one.origin === origin && one.week !== weekId
-    );
-    const saved = listed(camp).filter((one) => isManual || one.week !== weekId);
-    // By week, then as Schedule__c.Status__c lists them, newest first.
-    const inOrder = [
-      ...drafts.map((one) => ({ ...one, savedAt: null, publishedAt: null })),
-      ...saved.filter(({ status }) => status === "Published"),
-      ...saved.filter(({ status }) => status === "Version")
-    ].filter((one) => one.program === programId);
-    return weeks.flatMap((week) =>
-      inOrder
-        .filter((one) => one.week === week.id)
-        .map((one) => ({
-          id: one.id,
-          weekName: week.name,
-          name: one.name ?? (isManual ? "Manual Build" : "Generated Schedule"),
-          isVersion: one.status === "Version",
-          isPublished: one.status === "Published",
-          savedAt: one.savedAt,
-          namedByPublish: namedByPublish(one)
-        }))
-    );
-  };
-
   /** GeneratedSetupChanges.sentence. */
   const setupChanged = async (week: string, seen: string): Promise<string> => {
     const then = openings.get(seen);
     const names =
-      then === undefined
-        ? []
-        : await changedSince(camp, then, week, { names: true });
+      then === undefined ? [] : await changedSince(camp, then, week);
     return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence({ campWords: await camp.campWords() }, "Week")}. Open it again, then generate.`;
   };
 
@@ -149,10 +119,25 @@ export function weeks(here: Here): Family {
       throw refusalFromServer(UNREADABLE);
     }
     const draft = await draftToEdit(here, asked["scheduleId"], "Generated");
-    return newSchedule(camp, draft, {
+    return newSchedule(draft, {
       name: KEPT_FIRST[action],
       reason: "AutoSaved"
     });
+  };
+
+  /** Once a week is built, only someone else's change to the week itself stops a save (WeekTickets). */
+  const seenOnDraft = async (draft: string, seen: unknown): Promise<string> =>
+    (await schedules()).some(({ id }) => id === draft)
+      ? seenBy(await ofSchedule(draft), seen)
+      : String(seen);
+
+  const startedOver = async (
+    ...sent: [BuiltWeekSave, readonly KeptRow[]]
+  ): Promise<Answer<Saved>> => {
+    const seen = await startOver(camp, ...sent);
+    return seen === null
+      ? changedSinceFailure("weekChangedSince", {})
+      : { answer: { seen } };
   };
 
   return {
@@ -195,19 +180,21 @@ export function weeks(here: Here): Family {
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
         const kept = await keptFirst(asked);
-        const answer = await camp.records.save(
-          {
-            what: "builtWeek",
-            season: season.id,
-            program,
-            week: weekId,
-            seen: String(asked["revision"]),
-            option: Number(asked["option"]),
-            days: daysFrom(asked["days"]),
-            notes
-          },
-          [...(kept?.rows ?? []), await startedFrom(camp, draft, weekId)]
-        );
+        const beside = [...(kept?.rows ?? []), noneAccepted(draft)];
+        const change = {
+          what: "builtWeek" as const,
+          season: season.id,
+          program,
+          week: weekId,
+          seen: await seenOnDraft(draft, asked["revision"]),
+          option: Number(asked["option"]),
+          days: daysFrom(asked["days"]),
+          notes
+        };
+        const answer =
+          asked["action"] === "StartOver"
+            ? await startedOver(change, beside)
+            : await camp.records.save(change, beside);
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
             return {
@@ -266,28 +253,22 @@ export function weeks(here: Here): Family {
           : openManualDraft(here, draft);
       },
       "WeekApplyController.getWeekSources": (sent) =>
-        sources(sent, "Generated"),
-      "ManualBuildController.getWeekSources": (sent) => sources(sent, "Manual"),
-      // Nothing here can make an accepted line yet: true, not made up.
-      "WeekAccepts.accepted": () => Promise.resolve("[]"),
-      // Any difference but a name is said, never worked out here (since.ts).
-      "SetupMatchController.getSetupChanges": async ({ scheduleId }) => {
-        const week = await ofSchedule(scheduleId);
-        const off = (kind: "activity" | "group"): string[] =>
-          week.weekExceptions.flatMap((one) => one[kind] ?? []);
-        const changed = await changedSinceStart(camp, week.week.id, scheduleId);
-        return {
-          changes: [],
-          dots: [],
-          revisions: week.seen,
-          closedActivityIds: off("activity"),
-          awayGroupIds: off("group"),
-          problem:
-            changed.length === 0
-              ? null
-              : `Shoresh can't compare this ${inSentence(week, "Week")} with setup here yet. Changed since it was made: ${changed.join(", ")}.`
-        };
-      }
+        weekSources(here, sent, "Generated"),
+      "ManualBuildController.getWeekSources": (sent) =>
+        weekSources(here, sent, "Manual"),
+      "ManualBuildController.startBlankWeek": (sent) =>
+        startBlankWeek(here, sent),
+      "ManualBuildController.startFromWeek": (sent) =>
+        startFromWeek(here, sent),
+      "WeekApplyController.previewApply": (sent) => previewApply(here, sent),
+      "WeekApplyController.applyToWeek": (sent) => applyToWeek(here, sent),
+      "WeekAccepts.accepted": (sent) =>
+        Promise.resolve(acceptedLines(here, sent)),
+      "WeekAccepts.accept": (sent) => acceptLine(here, sent),
+      "SetupMatchController.getSetupChanges": (sent) =>
+        setupChanges(here, sent),
+      "SetupMatchController.updateToMatchSetup": (sent) =>
+        updateToMatchSetup(here, sent)
     }
   };
 }

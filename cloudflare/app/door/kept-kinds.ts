@@ -5,6 +5,7 @@
  */
 import type { Shape } from "../../../screens/records/shape.ts";
 import { answer, event } from "./learned-book.ts";
+import { accepted } from "./accepted-lines.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
 import {
@@ -15,15 +16,14 @@ import {
   locationType,
   more
 } from "./setup-rows.ts";
-import { started } from "./since.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
   schedules: schedule,
   /** When and why one was saved, and when it was published. */
   scheduleFacts: facts,
-  /** Setup as it was when a schedule was started or built. */
-  startedFrom: started,
+  /** What a person said is fine in a schedule, under its id. */
+  acceptedLines: accepted,
   campNamed,
   archivedSeasons: archivedSeason,
   copiedFrom,
