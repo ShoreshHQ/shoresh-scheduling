@@ -71,7 +71,8 @@ beforeEach(async () => {
 /** The week w2 closed on this activity or this place, as Setup's week marks do. */
 const closeThe = (
   what: { activity?: string; location?: string },
-  week = "w2"
+  week = "w2",
+  id = "we-closed"
 ) =>
   camp.changeSetup(
     () =>
@@ -81,7 +82,7 @@ const closeThe = (
             do: "add",
             kind: "weekExceptions",
             row: {
-              id: "we-closed",
+              id,
               activity: null,
               location: null,
               group: null,
@@ -1241,6 +1242,46 @@ describe("a closed elective (ELECT-4.13)", () => {
     assert.ok(
       after.seats.every((one) => one["locked"] !== true),
       "the new seat is unlocked"
+    );
+  });
+
+  it("deletes only the seats of campers who can't be seated again, never the camper or their choices", async () => {
+    await assign();
+    const campers = JSON.stringify(camp.kept("campers"));
+    const choices = JSON.stringify(camp.kept("camperChoices"));
+    for (const { activity } of CAMP.offerings.filter(
+      ({ electiveSet }) => electiveSet === SET
+    )) {
+      await closeThe({ activity }, "w2", `we-${activity}`);
+    }
+    const after = await assign();
+    assert.equal(after.seats.length, 0, "nothing is open to seat them in");
+    assert.equal(JSON.stringify(camp.kept("campers")), campers);
+    assert.equal(JSON.stringify(camp.kept("camperChoices")), choices);
+    assert.ok(after.campers.length > 0);
+  });
+
+  it("is Assign as it is today on a second press, once nobody is seated in something closed", async () => {
+    const top = await busiest();
+    await closeThe({ activity: top.activity });
+    await assign();
+    // Nothing is seated in something closed now, so Assign works everyone out again as it always has
+    // (which can move others: the seats were not locked).
+    const view = await openRun();
+    assert.deepEqual(view["closedOfferingIds"], [top.id]);
+    const plan = today.planSeats(view);
+    const second = await assign();
+    const key = (seat: Row): string =>
+      [seat["camperId"], seat["day"], seat["blockId"], seat["offeringId"]].join(
+        "|"
+      );
+    assert.deepEqual(
+      second.seats.map(key).sort(),
+      plan.seats
+        .map((seat) =>
+          [seat.camperId, seat.day, seat.blockId, seat.offeringId].join("|")
+        )
+        .sort()
     );
   });
 
