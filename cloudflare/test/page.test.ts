@@ -1041,6 +1041,27 @@ describe("everyone can use it", () => {
     });
   });
 
+  it("a button that moves as the pointer reaches it is still pressed; a covered one is told", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await ready(page);
+    // A line above it goes, as when the page's own font arrives and a heading no longer wraps.
+    await page.run(`(() => {
+      const line = document.createElement("p");
+      line.style.height = "60px";
+      document.querySelector(".start-title").before(line);
+      addEventListener("mousemove", () => line.remove(), { once: true });
+    })()`);
+    await generate(page);
+    await page.run(`(() => {
+      const cover = document.createElement("div");
+      cover.id = "cover";
+      cover.style.cssText = "position: fixed; inset: 0";
+      document.body.append(cover);
+    })()`);
+    await assert.rejects(page.click(".week-checks button"), /id="cover"/);
+  });
+
   it("the longest names a camp can have wrap, on the smallest screen", async () => {
     const camp = benchCamp("small");
     const { open } = await put({

@@ -170,23 +170,45 @@ export class Page {
     );
   }
 
-  /** Clicks the middle of it with the mouse, as a person does. */
+  /**
+   * Clicks the middle of it with the mouse once the pointer is over it, as a person does: a line above it can wrap or unwrap
+   * as the page's fonts arrive, and move it from where it was measured.
+   */
   async click(selector: string): Promise<void> {
-    const { x, y } = await this.#middleOf(selector);
-    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    const at = JSON.stringify(selector);
+    let place = await this.point(selector);
+    for (
+      let i = 0;
+      !(await this.run(
+        `document.querySelector(${at})?.matches(":hover") ?? false`
+      ));
+      i++
+    ) {
+      if (i === 20) {
+        const there = await this.run(
+          `(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200))(${JSON.stringify(place)})`
+        );
+        throw new Error(
+          `${selector} can't be pressed: ${String(there)} is there`
+        );
+      }
+      await wait(50);
+      place = await this.point(selector);
+    }
+    for (const type of ["mousePressed", "mouseReleased"]) {
       await this.#send("Input.dispatchMouseEvent", {
         type,
-        x,
-        y,
-        button: type === "mouseMoved" ? "none" : "left",
-        clickCount: type === "mouseMoved" ? 0 : 1
+        ...place,
+        button: "left",
+        clickCount: 1
       });
     }
   }
 
-  async point(selector: string): Promise<void> {
+  async point(selector: string): Promise<{ x: number; y: number }> {
     const at = await this.#middleOf(selector);
     await this.#send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+    return at;
   }
 
   async #middleOf(selector: string): Promise<{ x: number; y: number }> {
