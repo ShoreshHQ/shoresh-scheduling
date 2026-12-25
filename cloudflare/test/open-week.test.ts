@@ -340,6 +340,25 @@ describe("a built week whose setup changed since", () => {
     );
   });
 
+  it("a group at camp for part of the day isn't Open for the rest", async () => {
+    const camp = benchCamp("small");
+    const week = await opened(
+      new KeptHere({
+        ...camp,
+        groups: camp.groups.map((group, g) =>
+          g === 0 ? { ...group, availability: "AfternoonOnly" } : group
+        )
+      })
+    );
+    const [day] = shown(week.state).days;
+    const parts = camp.timeBlocks.map(({ partOfDay }) => partOfDay);
+    assert.deepEqual(new Set(parts), new Set(["Morning", "Afternoon"]));
+    assert.deepEqual(
+      day?.cells.filter(({ column }) => column === 0).map(({ kind }) => kind),
+      parts.map((part) => (part === "Morning" ? "away" : "open"))
+    );
+  });
+
   it("each change is said with its place", async () => {
     const { before, after } = await builtThen(({ activities }) => ({
       weekExceptions: [{ ...OFF, id: "off", activity: activities[0]?.id ?? "" }]

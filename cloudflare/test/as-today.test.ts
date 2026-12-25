@@ -535,6 +535,20 @@ function compareChecks(built: Built): void {
 }
 
 const asItIs = (camp: CampWeek): CampWeek => camp;
+
+/** Every camp's week, built once for each way of dressing the camps. */
+const allBuilt = new Map<typeof asItIs, [name: string, week: CampWeek][]>();
+function weeksOf(dress: typeof asItIs): [name: string, week: CampWeek][] {
+  let all = allBuilt.get(dress);
+  if (all === undefined) {
+    all = camps.flatMap(([name, camp]) => {
+      const week = build(dress(camp));
+      return week === null ? [] : [[name, week]];
+    });
+    allBuilt.set(dress, all);
+  }
+  return all;
+}
 for (const [how, dress, since, more] of [
   ["as they are", asItIs, asItIs, []],
   [
@@ -554,11 +568,8 @@ for (const [how, dress, since, more] of [
   describe(`every week camp records can hold, ${how}`, () => {
     const built: [string, Built][] = [];
     before(() => {
-      for (const [name, camp] of camps) {
-        const week = build(dress(camp));
-        if (week !== null) {
-          built.push([name, opened(since(week))]);
-        }
+      for (const [name, week] of weeksOf(dress)) {
+        built.push([name, opened(since(week))]);
       }
       assert.ok(built.length > 300, String(built.length));
     });
@@ -617,6 +628,86 @@ for (const [how, dress, since, more] of [
     });
   });
 }
+
+it("an elective set deleted since is marked, and one still set up says how many electives it has", () => {
+  const camp = benchCamp("small");
+  const [day, ...rest] = camp.schedule.days;
+  const [activity] = camp.activities;
+  assert.ok(day && activity);
+  const one = opened({
+    ...camp,
+    electiveSets: [{ id: "here", name: "Chugim" }],
+    // One the camp has, and one only proposed, which isn't counted yet.
+    offerings: [false, true].map((proposed) => ({
+      id: proposed ? "proposed" : "offered",
+      electiveSet: "here",
+      activity: activity.id,
+      proposed,
+      seats: null,
+      noSeatLimit: true
+    })),
+    schedule: {
+      option: 1,
+      notes: null,
+      days: [
+        {
+          ...day,
+          items: [
+            { kind: "E", id: "here", name: "Chugim" },
+            { kind: "E", id: "deleted", name: "Clubs" }
+          ],
+          rows: ["1,,,,", "2,,,,", ",,,,", ",,,,"]
+        },
+        ...rest
+      ]
+    }
+  });
+  compareGrids(one);
+  const [shown] = shownDays(one.week, one.words, dayNamesOf(one.week), atCamp);
+  assert.deepEqual(
+    shown?.cells
+      .filter(({ kind }) => kind === "elective")
+      .map(({ text, removed }) => [text, removed]),
+    [
+      ["Chugim (1)", false],
+      ["Clubs", true]
+    ]
+  );
+});
+
+it("an event of several groups is joined only where it is as long", () => {
+  const camp = benchCamp("small");
+  const [day, ...rest] = camp.schedule.days;
+  assert.ok(day);
+  const one = opened({
+    ...camp,
+    schedule: {
+      option: 1,
+      notes: null,
+      days: [
+        {
+          ...day,
+          items: [{ kind: "S", id: "color war", name: "Color War" }],
+          // Two blocks for two groups, one for the next, and two for the last.
+          rows: ["1,^,,,", "1,^,,,", "1,,,,", "1,^,,,"]
+        },
+        ...rest
+      ]
+    }
+  });
+  compareGrids(one);
+  const [shown] = shownDays(one.week, one.words, dayNamesOf(one.week), atCamp);
+  assert.deepEqual(
+    shown?.cells
+      .filter(({ kind }) => kind === "event")
+      .map(({ column, columns, rows }) => [column, columns, rows]),
+    [
+      [0, 2, 2],
+      [2, 1, 1],
+      [3, 1, 2]
+    ]
+  );
+});
 
 describe("what a build is doing", () => {
   it("is said as today's, for everything the core says and names setup lost", () => {
