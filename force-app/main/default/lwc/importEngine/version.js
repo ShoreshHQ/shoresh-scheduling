@@ -285,6 +285,12 @@ function dayGrid(t, groups, placements, context, own) {
   return gridOf([{ t, groups, placements }], context, own);
 }
 
+/** When a time block starts and ends, as this import leaves it: ["09:00", "09:45"]. */
+function clocksOf(block) {
+  const { start, end } = block.change || block;
+  return [clock(start), clock(end)];
+}
+
 /**
  * The grid of one day for one program's groups, or (a special day, INGEST-4.11) for several
  * programs' together: the blocks each part's cells use, in time order, and every part's groups.
@@ -394,8 +400,7 @@ function gridOf(parts, context, own) {
     b: blocks.map((b, i) => [
       own ? `b${i + 1}` : b.id || `B|${b.t.key}|${b.fileKey}`,
       b.name,
-      clock(b.change ? b.change.start : b.start),
-      clock(b.change ? b.change.end : b.end)
+      ...clocksOf(b)
     ]),
     g: groups.map((x) => [x.key, x.name]),
     i: items.list,
@@ -416,6 +421,14 @@ function versionFor(t, week, label, context) {
     const date = dateIn(week, day);
     const own = date && ownDayOf(t, label, day);
     const taken = own && takenBy(context, week, day);
+    // INGEST-4.16: the week file's own day stays underneath, hidden by the special day (as the
+    // desktop keeps a special day's regular cells), said in one line.
+    const keepUnder = (under, name) => {
+      if (under.length) {
+        days.push({ date, grid: dayGrid(t, groups, under, context) });
+        context.notes.push({ type: "underneath", name, day });
+      }
+    };
     const owner = date && !own && context.ownerOf(label, day);
     const there = owner && briefOn(context, week, day);
     const joins = !there && owner;
@@ -445,9 +458,11 @@ function versionFor(t, week, label, context) {
         day,
         name: taken
       });
-      onDay.forEach((p) =>
+      const { cells, under } = specialDayCells(own, onDay);
+      cells.forEach((p) =>
         context.unmatched.push({ ...p, why: "specialDayTaken" })
       );
+      keepUnder(under, taken);
     } else if (own) {
       const { cells, under } = specialDayCells(own, onDay);
       const special = specialDayFor(t, week, day, label, {
@@ -458,12 +473,7 @@ function versionFor(t, week, label, context) {
         every: !!own.every
       });
       context.specialDays.push(special);
-      if (under.length) {
-        // INGEST-4.16: the week file's own day stays underneath, hidden by the special day (as
-        // the desktop keeps a special day's regular cells), said in one line.
-        days.push({ date, grid: dayGrid(t, groups, under, context) });
-        context.notes.push({ type: "underneath", name: special.name, day });
-      }
+      keepUnder(under, special.name);
     } else if (!date) {
       onDay.forEach((p) =>
         context.unmatched.push({ ...p, why: "dayNotInWeek" })
@@ -643,7 +653,7 @@ function briefOn(context, week, day) {
  */
 function isTheFilesDay(brief, owner, label, day, context) {
   const times = new Set();
-  for (const t of context.timetables.filter((x) => !x.leftOut)) {
+  for (const t of context.timetables) {
     const own = ownDayOf(t, label, day);
     if (own && t !== owner) {
       continue;
@@ -653,8 +663,7 @@ function isTheFilesDay(brief, owner, label, day, context) {
     );
     const cells = own ? specialDayCells(own, onDay).cells : onDay;
     for (const b of cells.flatMap(blocksOf).map((i) => t.blocks[i])) {
-      const { start, end } = b.change || b;
-      times.add(`${clock(start)}-${clock(end)}`);
+      times.add(clocksOf(b).join("-"));
     }
   }
   const there = new Set(

@@ -378,7 +378,9 @@ Each rule is clue, meaning, example, test.
     Meaning: it is that special day, with the other program's groups in it. So their day is left
     out of their week as it was the first time, its cells listed as not placed ("already has
     …"), and the week kept last time is the same one, not kept twice. A special day of any
-    other times is the camp's own, and the other program's day stays under it (rule 11).
+    other times is the camp's own, and the other program's day stays under it (rule 11). A
+    single-day file's special day (rule 16) already there: the week file's own day stays
+    underneath, as the first time.
     Test: "INGEST-4.22: the same files again bring in the same weeks: …"; its counter-case. Code:
     `version.js` `isTheFilesDay`.
 
