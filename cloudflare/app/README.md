@@ -52,8 +52,7 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept` and your
-  own shape. A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
-  that is started, so what changed in setup since can be said.
+  own shape. A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
@@ -69,6 +68,9 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 - **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
 - **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
   into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
+- **Setup and a week, cell by cell,** is `setup-match.ts`, over `match-day.ts` (one day's changes), `match-carry.ts`
+  (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
+  over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then.
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
@@ -79,9 +81,6 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 
 A season with more than one program opens in setup, but not its weeks: the store can't read the places another
 program fills yet, and would double-book them.
-
-Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
-what changed since the week was made and says the two can't be compared yet.
 
 ## Before this goes online for people to use
 

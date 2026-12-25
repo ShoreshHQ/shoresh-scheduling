@@ -14,10 +14,9 @@ import {
   NOT_FOUND
 } from "./drafts.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import { draftOf, type Built, type Here, type Row, type Week } from "./here.ts";
+import type { Built, Here, Row, Week } from "./here.ts";
 import { manualDraftOf } from "./manual-draft.ts";
 import { itemsNow, namedTogether, newManualDraft } from "./manual-start.ts";
-import { startedFrom } from "./since.ts";
 import { newSchedule, scheduleRowOf } from "./version-rows.ts";
 import { groupsAwayIn, weekRules } from "./week-rules.ts";
 import { isWeekOf } from "./whole-week.ts";
@@ -129,7 +128,6 @@ async function save(
     draftId === null
       ? []
       : newSchedule(
-          camp,
           await draftToEdit(here, draftId, isManual ? "Manual" : "Generated"),
           {
             name: `Before applying ${sourceWeek.week.name}`.slice(0, 80),
@@ -142,10 +140,6 @@ async function save(
       program: week.program.id,
       week: week.week.id
     };
-    const started = await startedFrom(
-      camp,
-      draftOf(week.program.id, week.week.id)
-    );
     const seen = await camp.records.replace(which, (now) =>
       isWeekOf(week.seen, now)
         ? {
@@ -155,7 +149,7 @@ async function save(
               notes: null,
               days: made(now.days)
             },
-            beside: draftId === null ? [started] : keptFirst
+            beside: keptFirst
           }
         : null
     );
@@ -163,11 +157,10 @@ async function save(
   }
   if (draftId === null) {
     const draft = newManualDraft(week, made(week.schedule.days));
-    const started = await startedFrom(camp, draft.id);
     if (manualDraftOf(here, draft.program, draft.week) !== undefined) {
       return false;
     }
-    camp.keep([scheduleRowOf(draft), started]);
+    camp.keep([scheduleRowOf(draft)]);
     return true;
   }
   const now = keptSchedules(here).find(({ id }) => id === draftId);

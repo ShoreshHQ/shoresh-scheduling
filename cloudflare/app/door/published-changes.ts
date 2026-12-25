@@ -34,11 +34,11 @@ function clock(time: string): string {
   const [hour = 0, minute = 0] = time.split(":").map(Number);
   return `${String(hour % 12 || 12)}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
-const timesOf = (first: Block, last = first): string =>
+export const timesOf = (first: Block, last = first): string =>
   `${clock(first.startTime)} – ${clock(last.endTime)}`;
 
 /** "Period 1 – Lunch", or by the times when either end is named by its own. */
-function rangeOf(first: Block, last: Block): string {
+export function rangeOf(first: Block, last: Block): string {
   if (first.id === last.id) {
     return first.name;
   }

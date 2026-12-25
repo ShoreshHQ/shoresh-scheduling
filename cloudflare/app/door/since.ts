@@ -1,21 +1,17 @@
 /**
- * What changed in setup since a week was opened or built, from the rows this tab keeps (camp.ts). A
- * name alone is no difference to a built week, which says names as they are now (WEEK-6.21). How a
- * week and setup differ, cell by cell (SetupMatch, about 2,000 lines), isn't here.
+ * What changed in setup since a week was opened, by name, from the rows this tab keeps (camp.ts). How a
+ * built week and setup differ, cell by cell, is setup-match.ts.
  */
-import { list, record, text } from "../../../screens/records/shape.ts";
-import type { CampInTab, ChangedRow, KeptRow } from "./camp.ts";
+import type { CampInTab, ChangedRow } from "./camp.ts";
 
 /** Setup as it was at some moment: every row changed by then, as text. */
 export type SetupThen = ReadonlyMap<string, string>;
 
-const said = (row: object | null, names: boolean): string =>
+const said = (row: object | null): string =>
   JSON.stringify(
     row === null
       ? null
-      : Object.entries(row)
-          .filter(([field]) => names || field !== "name")
-          .sort(([a], [b]) => (a < b ? -1 : 1))
+      : Object.entries(row).sort(([a], [b]) => (a < b ? -1 : 1))
   );
 const keyOf = ({ kind, id }: ChangedRow): string => `${kind} ${id}`;
 
@@ -39,8 +35,7 @@ function isOfAnotherWeek(kind: string, row: object, week: string): boolean {
 export async function changedSince(
   camp: CampInTab,
   then: SetupThen,
-  week: string,
-  { names }: { readonly names: boolean }
+  week: string
 ): Promise<string[]> {
   const known = new Map(
     Object.values(await camp.setup())
@@ -71,52 +66,7 @@ export async function changedSince(
     const text = then.get(keyOf(one));
     const before =
       text === undefined ? one.was : (JSON.parse(text) as object | null);
-    return said(one.row, names) !== said(before, names);
+    return said(one.row) !== said(before);
   });
   return [...new Set(changed.map(({ row, was }) => nameOf(row ?? was ?? {})))];
-}
-
-const STARTED = "startedFrom";
-const anyText = text(10_000_000);
-const started = record({
-  id: anyText,
-  setup: list(list(anyText, 2), 100_000)
-});
-
-/**
- * Setup as a schedule is started or built from it: a row to keep in the same `keep` as the schedule,
- * so neither is ever kept without the other.
- */
-export const startedFrom = async (
-  camp: CampInTab,
-  id: string
-): Promise<KeptRow> => ({
-  kind: STARTED,
-  id,
-  row: { id, setup: [...(await setupNow(camp))] }
-});
-
-/** The same setup for another schedule made of that one's days; null: of none. */
-export const startedAs = (
-  camp: CampInTab,
-  from: string | null,
-  id: string
-): KeptRow => {
-  const row = camp.kept(STARTED, started).find((one) => one.id === from);
-  return {
-    kind: STARTED,
-    id,
-    row: row === undefined ? null : { ...row, id }
-  };
-};
-
-/** What changed since that schedule was started or built, names aside. */
-export async function changedSinceStart(
-  camp: CampInTab,
-  week: string,
-  id: unknown
-): Promise<string[]> {
-  const from = camp.kept(STARTED, started).find((one) => one.id === id);
-  const then = (from?.setup ?? []) as [string, string][];
-  return changedSince(camp, new Map(then), week, { names: false });
 }

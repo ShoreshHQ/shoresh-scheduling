@@ -17,17 +17,12 @@ import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
 import { restoreInto, seenBy } from "./restore.ts";
-import {
-  changedSince,
-  changedSinceStart,
-  setupNow,
-  startedFrom,
-  type SetupThen
-} from "./since.ts";
+import { changedSince, setupNow, type SetupThen } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { startBlankWeek, startFromWeek } from "./manual-start.ts";
 import { acceptedLines, acceptLine, noneAccepted } from "./week-accepts.ts";
 import { applyToWeek, previewApply } from "./week-apply.ts";
+import { setupChanges, updateToMatchSetup } from "./setup-match.ts";
 import { weekSources } from "./week-sources.ts";
 import { startOver } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
@@ -106,9 +101,7 @@ export function weeks(here: Here): Family {
   const setupChanged = async (week: string, seen: string): Promise<string> => {
     const then = openings.get(seen);
     const names =
-      then === undefined
-        ? []
-        : await changedSince(camp, then, week, { names: true });
+      then === undefined ? [] : await changedSince(camp, then, week);
     return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence(await setup(), "Week")}. Open it again, then generate.`;
   };
 
@@ -126,7 +119,7 @@ export function weeks(here: Here): Family {
       throw refusalFromServer(UNREADABLE);
     }
     const draft = await draftToEdit(here, asked["scheduleId"], "Generated");
-    return newSchedule(camp, draft, {
+    return newSchedule(draft, {
       name: KEPT_FIRST[action],
       reason: "AutoSaved"
     });
@@ -184,11 +177,7 @@ export function weeks(here: Here): Family {
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
         const kept = await keptFirst(asked);
-        const beside = [
-          ...(kept?.rows ?? []),
-          await startedFrom(camp, draft),
-          noneAccepted(draft)
-        ];
+        const beside = [...(kept?.rows ?? []), noneAccepted(draft)];
         const change = {
           what: "builtWeek" as const,
           season: season.id,
@@ -273,24 +262,10 @@ export function weeks(here: Here): Family {
       "WeekAccepts.accepted": (sent) =>
         Promise.resolve(acceptedLines(here, sent)),
       "WeekAccepts.accept": (sent) => acceptLine(here, sent),
-      // Any difference but a name is said, never worked out here (since.ts).
-      "SetupMatchController.getSetupChanges": async ({ scheduleId }) => {
-        const week = await ofSchedule(scheduleId);
-        const off = (kind: "activity" | "group"): string[] =>
-          week.weekExceptions.flatMap((one) => one[kind] ?? []);
-        const changed = await changedSinceStart(camp, week.week.id, scheduleId);
-        return {
-          changes: [],
-          dots: [],
-          revisions: week.seen,
-          closedActivityIds: off("activity"),
-          awayGroupIds: off("group"),
-          problem:
-            changed.length === 0
-              ? null
-              : `Shoresh can't compare this ${inSentence(week, "Week")} with setup here yet. Changed since it was made: ${changed.join(", ")}.`
-        };
-      }
+      "SetupMatchController.getSetupChanges": (sent) =>
+        setupChanges(here, sent),
+      "SetupMatchController.updateToMatchSetup": (sent) =>
+        updateToMatchSetup(here, sent)
     }
   };
 }

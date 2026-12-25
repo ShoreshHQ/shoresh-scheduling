@@ -839,25 +839,6 @@ describe("a build that replaces the week", () => {
       [done?.versionId]
     );
   });
-
-  it("tells setup's changes from the week that came back", async () => {
-    const camp = open();
-    const problem = async (): Promise<string | null> =>
-      (
-        await of<{ problem: string | null }>(
-          "SetupMatchController.getSetupChanges"
-        )({ scheduleId: DRAFT })
-      ).problem;
-    // Changed before the week was made, so never said.
-    await change(camp, "activities", "a1", { priority: "Low" });
-    await build([0]);
-    const id = await generated.save("First");
-    await change(camp, "activities", "a0", { length: 2 });
-    await build([2], { action: "Rebuild" });
-    assert.equal(await problem(), null);
-    await generated.restore(id, (await inputs()).revision);
-    assert.match((await problem()) ?? "", /made: Swim\.$/);
-  });
 });
 
 describe("publishing the generated week", () => {

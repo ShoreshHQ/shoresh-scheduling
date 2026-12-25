@@ -41,7 +41,7 @@ function onDraft(here: Here, screen: Screen) {
   return {
     saveVersion: async (sent: Sent) => {
       const draft = await draftOf(sent);
-      const { id, rows } = newSchedule(here.camp, draft, {
+      const { id, rows } = newSchedule(draft, {
         name: checkedName(sent["name"], draft.week),
         reason: "SavedByHand"
       });
