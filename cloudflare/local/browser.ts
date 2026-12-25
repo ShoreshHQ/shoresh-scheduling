@@ -24,8 +24,9 @@ interface Message {
   readonly error?: { readonly message: string };
 }
 
-/** What a request meets on its way: nothing gets there, the reply is lost, or it waits for ever. */
-export type Trouble = "never gets there" | "reply lost" | "waits for ever";
+/** What a request meets on its way: nothing gets there, the reply is lost, it waits for ever, or 300 ms. */
+export type Trouble =
+  "never gets there" | "reply lost" | "waits for ever" | "comes late";
 
 const KEYS: Readonly<Record<string, { code: string; windows: number }>> = {
   Tab: { code: "Tab", windows: 9 },
@@ -71,6 +72,13 @@ export class Page {
     if (met !== undefined && stops) {
       this.#troubles = this.#troubles.filter((one) => one !== met);
       if (met.trouble === "waits for ever") {
+        return;
+      }
+      if (met.trouble === "comes late") {
+        await wait(300);
+        await this.#send("Fetch.continueRequest", { requestId }).catch(
+          () => undefined
+        );
         return;
       }
     }
@@ -170,23 +178,40 @@ export class Page {
     );
   }
 
-  /** Clicks the middle of it with the mouse, as a person does. */
+  /**
+   * Clicks the middle of it with the mouse, as a person does, and fails if the press lands on
+   * something else: it moved, or something covers it.
+   */
   async click(selector: string): Promise<void> {
-    const { x, y } = await this.#middleOf(selector);
-    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    const at = await this.point(selector);
+    await this.run(`(() => {
+      window.pressed = null;
+      addEventListener("click", ({ target }) => {
+        window.pressed = target.closest(${JSON.stringify(selector)}) !== null
+          ? "it" : target.outerHTML.slice(0, 200);
+      }, { capture: true, once: true });
+    })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
       await this.#send("Input.dispatchMouseEvent", {
         type,
-        x,
-        y,
-        button: type === "mouseMoved" ? "none" : "left",
-        clickCount: type === "mouseMoved" ? 0 : 1
+        ...at,
+        button: "left",
+        clickCount: 1
       });
+    }
+    // Gone with the page, when the press loads another.
+    const pressed = await this.run("window.pressed").catch(() => undefined);
+    if (pressed !== "it" && pressed !== undefined) {
+      throw new Error(
+        `the press on ${selector} landed on ${JSON.stringify(pressed)}`
+      );
     }
   }
 
-  async point(selector: string): Promise<void> {
+  async point(selector: string): Promise<{ x: number; y: number }> {
     const at = await this.#middleOf(selector);
     await this.#send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+    return at;
   }
 
   async #middleOf(selector: string): Promise<{ x: number; y: number }> {

@@ -299,6 +299,17 @@ describe("a built week whose setup changed since", () => {
           }))
         }),
         "No activities run this week."
+      ],
+      [
+        "every activity and time block deleted, said once",
+        () => ({
+          activities: [],
+          eligibilities: [],
+          offTimes: [],
+          leaders: [],
+          timeBlocks: []
+        }),
+        "Add time blocks to Main first."
       ]
     ];
   for (const [name, change, why] of nothingRuns) {
@@ -311,15 +322,18 @@ describe("a built week whose setup changed since", () => {
           cells.map(({ row, rows, column, text }) => [row, rows, column, text])
         );
       assert.deepEqual(places(after), places(before));
-      assert.deepEqual(after.notices, [
+      assert.equal(
+        after.notice,
         `This week's checks couldn't be worked out. ${why}`
-      ]);
+      );
       assert.equal(after.checks?.filled, null);
       const placed = after.days
         .flatMap(({ cells }) => cells)
         .filter(({ kind }) => kind === "activity").length;
       assert.ok(placed > 0);
-      assert.equal(lookOf(after).length, placed, "each is said");
+      if (!why.startsWith("Add time blocks")) {
+        assert.equal(lookOf(after).length, placed, "each is said");
+      }
     });
   }
 
@@ -401,17 +415,14 @@ describe("a built week whose setup changed since", () => {
         /^Bunk g0\d · (Mon|Tues|Wednes)day · Period \d · a0: Not running this week$/
       );
     }
-    assert.deepEqual(after.notices, []);
+    assert.equal(after.notice, null);
   });
 
   it("one it can't be compared with is said once", async () => {
     const { after } = await builtThen(({ program }) => ({
       program: { ...program, days: ["Sunday"] }
     }));
-    assert.ok(
-      after.notices.includes("Main does not run on any day of Week 1."),
-      after.notices.join()
-    );
+    assert.equal(after.notice, "Main does not run on any day of Week 1.");
     assert.deepEqual(lookOf(after), []);
   });
 
@@ -439,7 +450,7 @@ describe("a built week whose setup changed since", () => {
     const state = shown((await opened(records)).state);
     assert.equal(state.isBuilt, false);
     assert.equal(state.checks, null);
-    assert.deepEqual(state.notices, []);
+    assert.equal(state.notice, null);
     assert.deepEqual(state.can, ["generate"]);
   });
 });

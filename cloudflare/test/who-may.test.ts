@@ -58,6 +58,10 @@ async function ask(
   const text = await response.text();
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(
+    response.headers.get("cross-origin-resource-policy"),
+    "same-origin"
+  );
   return {
     status: response.status,
     says: /"says":"(\w+)"/.exec(text)?.[1] ?? "",
