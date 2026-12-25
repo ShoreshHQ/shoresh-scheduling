@@ -39,7 +39,7 @@ showToasts(document);
 leaveOutWhatIsntSo(document);
 
 // The camp first: without it no screen has anything to show, and none has a way to ask again.
-camp.setup().then(
+camp.seasons().then(
   () => {
     menuInARow(document);
     document.body.append(createElement("c-app", { is: App }));

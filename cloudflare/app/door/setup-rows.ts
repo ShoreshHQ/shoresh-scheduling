@@ -15,7 +15,7 @@ import {
 import type { CampInTab, KeptRow } from "./camp.ts";
 
 export const LOCATION_TYPES = "locationTypes";
-const locationType = record({ id, name, sortOrder: order });
+const locationType = record({ id, season: id, name, sortOrder: order });
 export type LocationType = Of<typeof locationType>;
 
 const GONE_HOLDERS = "goneHolders";
@@ -54,6 +54,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   const last = (sortOrder: number | null): number => sortOrder ?? Infinity;
   const locationTypes = camp
     .kept(LOCATION_TYPES, locationType)
+    .filter(({ season }) => season === setup.season.id)
     .sort(
       (a, b) =>
         last(a.sortOrder) - last(b.sortOrder) ||
@@ -81,6 +82,11 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
     staffMembers: withMore(setup.staffMembers)
   };
 }
+
+/** This id, or the season's of a location type: the camp knows every other row of setup itself. */
+export const knownToCamp = (camp: CampInTab, of: unknown): unknown =>
+  camp.kept(LOCATION_TYPES, locationType).find(({ id }) => id === of)?.season ??
+  of;
 
 export const typeRow = (id: string, row: LocationType | null): KeptRow => ({
   kind: LOCATION_TYPES,

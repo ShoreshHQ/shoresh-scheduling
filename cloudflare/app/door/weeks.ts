@@ -97,7 +97,7 @@ export function weeks(here: Here): Family {
     { programId, weekId }: Sent,
     origin: string
   ): Promise<Row[]> => {
-    const { weeks } = await setup();
+    const { weeks } = await setup(programId);
     const isManual = origin === "Manual";
     return (await schedules())
       .filter(
@@ -133,13 +133,15 @@ export function weeks(here: Here): Family {
       then === undefined
         ? []
         : await changedSince(camp, then, week, { names: true });
-    return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence(await setup(), "Week")}. Open it again, then generate.`;
+    return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence({ campWords: await camp.campWords() }, "Week")}. Open it again, then generate.`;
   };
 
   return {
     parts: {
-      seasonSetup: async () => ({
-        schedules: (await schedules()).map(scheduleRow)
+      seasonSetup: async ({ programs }) => ({
+        schedules: (await schedules())
+          .filter(({ program }) => programs.some(({ id }) => id === program))
+          .map(scheduleRow)
       }),
       weekInputs: async (week) => {
         const draft = await draftIn(week);
@@ -152,13 +154,14 @@ export function weeks(here: Here): Family {
       roots: (setup) => rootsPart(setup, schedules)
     },
     answers: {
-      "RootsController.getTable": async () => whole("roots", await setup()),
+      "RootsController.getTable": async ({ seasonId }) =>
+        whole("roots", await setup(seasonId)),
       "GeneratedScheduleController.getInputs": async ({
         programId,
         weekId
       }) => {
         const week = await opened(programId, weekId);
-        openings.set(week.seen, await setupNow(camp));
+        openings.set(week.seen, await setupNow(camp, week.week.id));
         return whole("weekInputs", week);
       },
       "GeneratedScheduleController.saveWeek": async (sent: Sent) => {
@@ -170,7 +173,7 @@ export function weeks(here: Here): Family {
             "This copy can't keep versions yet, so it doesn't replace a built week."
           );
         }
-        const { season } = await setup();
+        const { season } = await setup(asked["weekId"]);
         const [program, weekId] = [
           textOr(asked["programId"], ""),
           textOr(asked["weekId"], "")
@@ -188,7 +191,7 @@ export function weeks(here: Here): Family {
             days: daysFrom(asked["days"]),
             notes
           },
-          [await startedFrom(camp, draft)]
+          [await startedFrom(camp, draft, weekId)]
         );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {

@@ -25,7 +25,10 @@ export const setupNow = async (
   week: string
 ): Promise<SetupThen> =>
   new Map(
-    (await camp.changes(week)).map((one) => [keyOf(one), JSON.stringify(one.row)])
+    (await camp.changes(week)).map((one) => [
+      keyOf(one),
+      JSON.stringify(one.row)
+    ])
   );
 
 /** Whether a row says something of another week alone, so nothing of this one. */

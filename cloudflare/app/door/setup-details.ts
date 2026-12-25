@@ -62,7 +62,7 @@ export async function saveActivityDetails(
     : null;
   // An empty list from a screen that never showed who can do it says nothing of them.
   const wanted = who?.length === 0 && !isWhoSeen ? null : who;
-  const { answer } = await changing<Saved>(camp, (at) => {
+  const { answer } = await changing<Saved>(camp, { of: id }, (at) => {
     const { now, words, edit } = at;
     const row = activityIn(at, id);
     const changes: Record<string, unknown> = {};
@@ -131,7 +131,7 @@ export async function saveWhenItRuns(
     throw wasntSaved("When it runs");
   }
   const boxes = idsIn(sent["offTimes"]);
-  const { answer } = await changing<Saved>(camp, (at) => {
+  const { answer } = await changing<Saved>(camp, { of: id }, (at) => {
     const { now, edit } = at;
     const wanted = boxes.map((box) => {
       const cut = box.indexOf("|");
@@ -173,7 +173,7 @@ export async function saveWhoLeadsIt(
     throw wasntSaved("Who leads it");
   }
   const staff = idsIn(sent["leaders"]);
-  const { answer } = await changing<Saved>(camp, (at) => {
+  const { answer } = await changing<Saved>(camp, { of: id }, (at) => {
     const { now, words, edit } = at;
     if (!staff.every((one) => now.staffMembers.some(({ id }) => id === one))) {
       throw refusalFromServer(

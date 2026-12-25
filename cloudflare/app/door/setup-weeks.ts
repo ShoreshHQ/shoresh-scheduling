@@ -6,8 +6,11 @@ import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import { changing, newId } from "./setup-edit.ts";
 
 /** SeasonWeeks.fillFromSeasonDates */
-export async function addWeeksFromSeasonDates(camp: CampInTab): Promise<null> {
-  await changing(camp, ({ now, words, edit }) => {
+export async function addWeeksFromSeasonDates(
+  camp: CampInTab,
+  { seasonId }: Sent
+): Promise<null> {
+  await changing(camp, { of: seasonId }, ({ now, words, edit }) => {
     const filled = weeksToFill(now.season, now.weeks, now.programs, words);
     if ("refused" in filled) {
       throw refusalFromServer(filled.refused);
@@ -42,7 +45,12 @@ interface Moved {
 export async function putWeeksBack(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["moved"]);
   const moved = JSON.parse(String(sent["moved"])) as Moved[] | null;
-  await changing(camp, ({ now, edit }) => {
+  // One of them may be gone: the season is any other's.
+  const seasons = await camp.seasons();
+  const of = (moved ?? []).find(({ weekId }) =>
+    seasons.some(({ weeks }) => weeks.some(({ id }) => id === weekId))
+  )?.weekId;
+  await changing(camp, { of, named: "" }, ({ now, edit }) => {
     const changed: string[] = [];
     for (const week of moved ?? []) {
       const held = now.weeks.find(({ id }) => id === week.weekId);

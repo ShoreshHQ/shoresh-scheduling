@@ -19,9 +19,15 @@ import type { FullSetup } from "./setup-rows.ts";
 /** The records keep no camp of their own: a season's camp is this one. */
 export const CAMP = "camp";
 
-export const seasonRow = ({ season }: Pick<SeasonSetup, "season">): Row => ({
+export const seasonRow = (
+  { season }: Pick<SeasonSetup, "season">,
+  isArchived: boolean
+): Row => ({
   ...asRecord("Season", season),
-  ...record("Season", season.id, season.name, { Camp: CAMP, Archived: false }),
+  ...record("Season", season.id, season.name, {
+    Camp: CAMP,
+    Archived: isArchived
+  }),
   [named(PARENT, "Season", "Camp")]: { Id: CAMP }
 });
 
@@ -89,8 +95,8 @@ const exceptionRows = (
 ): Row[] => rows.map((one) => asRecord("WeekException", one));
 
 /** The setup's own part of SeasonSetupReader.SeasonSetup; other families give theirs. */
-export const setupRows = (camp: FullSetup): Row => ({
-  season: seasonRow(camp),
+export const setupRows = (camp: FullSetup, isArchived: boolean): Row => ({
+  season: seasonRow(camp, isArchived),
   weeks: camp.weeks.map((one) => asRecord("Week", one)),
   weekExceptions: exceptionRows(camp.weekExceptions),
   programs: camp.programs.map((program) => {

@@ -51,7 +51,7 @@ export async function groupPlacements(
   { setup, schedules }: Here,
   { groupId }: Sent
 ): Promise<Row> {
-  const { groups, divisions } = await setup();
+  const { groups, divisions } = await setup(groupId);
   const group = groups.find(({ id }) => id === groupId);
   const program = divisions.find(({ id }) => id === group?.division)?.program;
   const drafts = (await schedules()).filter(
@@ -79,7 +79,7 @@ export async function placedInWeeks(
     readonly target?: string;
     readonly week?: string;
   }[];
-  const now = await setup();
+  const now = await setup(asked[0]?.week);
   const locationOf = new Map(
     [...now.activities, ...now.fixedActivities, ...now.recurringActivities].map(
       ({ id, location }) => [id, location]
