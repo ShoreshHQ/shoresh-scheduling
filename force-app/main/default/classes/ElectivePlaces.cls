@@ -107,7 +107,8 @@ public with sharing class ElectivePlaces {
           FROM ActivityEligibility__c
           WHERE Activity__c IN :activityIds
           WITH USER_MODE
-        ]
+        ],
+        ElectiveClosures.activitiesClosed(state.run.Week__c, offerings.values())
       );
     }
     ElectiveTimes times = new ElectiveTimes(state.days.live, setId, groups);

@@ -54,6 +54,18 @@ const { answerWith, apexCall, isAnswered } =
 const door = await import("../app/door/camp.ts");
 /** Said where a test means the season the screens open on. */
 export const OPEN_SEASON = door.OPEN_SEASON;
+
+/**
+ * The camp with its electives' places left open. The made-up camps close Nature Walk's place in a
+ * week (we3), and a closed elective is offered at no time (ELECT-4.13): tests of what is not about
+ * closing take it open. "a closed elective" in electives-finish.test.ts closes things itself.
+ */
+export const withElectivesOpen = (camp: Camp): Camp => ({
+  ...camp,
+  weekExceptions: camp.weekExceptions.filter(
+    ({ location }) => location !== "loc2"
+  )
+});
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");

@@ -230,7 +230,8 @@ public with sharing class ElectiveRunState {
             FROM ActivityEligibility__c
             WHERE Activity__c IN :activityIds
             WITH USER_MODE
-          ]
+          ],
+      ElectiveClosures.activitiesClosed(run.Week__c, offerings)
     );
   }
 

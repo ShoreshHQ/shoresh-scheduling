@@ -21,12 +21,13 @@ import {
   hereIn,
   rootsSeats,
   tab,
+  withElectivesOpen,
   OPEN_SEASON
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { todaysSeats, type TodaysSeats } from "./todays-seats.ts";
 
-const CAMP = campWithTimes("medium");
+const CAMP = withElectivesOpen(campWithTimes("medium"));
 const SEASON = CAMP.season.id;
 const SET = "a0K5g00000Chug1";
 const RUN = `run-${SET}`;
@@ -655,6 +656,8 @@ describe("Finalize", () => {
         // Published first: what is off since is still on it.
         await teensWeek("Published", false);
         await setUp([marked(target)]);
+        // A closed place closes the electives held there too (ELECT-4.13): seat again first.
+        if ("location" in target) await assign();
         assert.equal((await finalize()).run["status"], "Final");
         const { schedule, timesFingerprint } = keptRun();
         setRun({ status: "Committed", schedule, timesFingerprint });
@@ -1055,6 +1058,94 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     const copy = await newVersion();
     assert.equal(copy.run["status"], "Committed");
     assert.equal(copy["scheduleChanged"], false);
+  });
+});
+
+describe("a closed elective (ELECT-4.13)", () => {
+  /** The week w2 closed on this activity or this place, as Setup's week marks do. */
+  const closeThe = (what: { activity?: string; location?: string }) =>
+    camp.changeSetup(
+      () =>
+        ({
+          rows: [
+            {
+              do: "add",
+              kind: "weekExceptions",
+              row: {
+                id: "we-closed",
+                activity: null,
+                location: null,
+                group: null,
+                fixedActivity: null,
+                recurringActivity: null,
+                week: "w2",
+                ...what
+              }
+            }
+          ],
+          beside: []
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+  /** The offering with the most seats once assigned, and its activity and place. */
+  const busiest = async (): Promise<{
+    id: string;
+    activity: string;
+    place: string | null;
+  }> => {
+    const view = await assign();
+    const counts = new Map<string, number>();
+    for (const { offeringId } of view.seats) {
+      counts.set(String(offeringId), (counts.get(String(offeringId)) ?? 0) + 1);
+    }
+    const [id] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
+    const offering = CAMP.offerings.find((one) => one.id === id);
+    assert.ok(offering, "some offering has campers");
+    const place =
+      CAMP.activities.find(({ id: one }) => one === offering.activity)
+        ?.location ?? null;
+    return { id: offering.id, activity: offering.activity, place };
+  };
+  const seatedIn = (view: View, offering: string): number =>
+    view.seats.filter((seat) => seat["offeringId"] === offering).length;
+
+  it("seats nobody in an offering whose activity is closed that week, and the others as before", async () => {
+    const top = await busiest();
+    await closeThe({ activity: top.activity });
+    const closed = await assign();
+    assert.equal(seatedIn(closed, top.id), 0);
+    assert.ok(closed.seats.length > 0, "the other offerings still seat");
+  });
+
+  it("closes an offering whose place is closed", async () => {
+    const top = await busiest();
+    assert.ok(top.place, "the offering has a place");
+    await closeThe({ location: top.place });
+    assert.equal(seatedIn(await assign(), top.id), 0);
+  });
+
+  it("takes no room at its place in Finalize's double-booked check", async () => {
+    await assign();
+    // Nature Walk there, once for each of the three divisions: over a place that fits one.
+    await edit(() => ({ groupsThatFit: 1 }), "locations", "loc2");
+    await refuses(
+      () => finalize(),
+      "Double-booked on the schedule (Nature Center, Day 3, Period 3). Fix it, then finalize."
+    );
+    await closeThe({ location: "loc2" });
+    await assign();
+    assert.equal((await finalize()).run["status"], "Final");
+  });
+
+  it("changes nothing when what is closed is none of the set's electives", async () => {
+    const before = await assign();
+    const other = CAMP.activities.find(
+      ({ id }) => !CAMP.offerings.some(({ activity }) => activity === id)
+    );
+    assert.ok(other);
+    await closeThe({ activity: other.id });
+    const after = await assign();
+    assert.deepEqual(after.seats, before.seats);
   });
 });
 

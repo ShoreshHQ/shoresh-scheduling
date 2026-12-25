@@ -16,11 +16,12 @@ import {
   fileOf,
   hereIn,
   OPEN_SEASON,
-  tab
+  tab,
+  withElectivesOpen
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
-const CAMP = campWithTimes("medium");
+const CAMP = withElectivesOpen(campWithTimes("medium"));
 const SEASON = CAMP.season.id;
 const SET = "a0K5g00000Chug1";
 const RUN = `run-${SET}`;

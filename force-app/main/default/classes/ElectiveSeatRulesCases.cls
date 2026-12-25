@@ -82,7 +82,10 @@ public class ElectiveSeatRulesCases {
       setIds.of(ask.get('electiveSet')),
       groups()
     );
-    times.offer(offerings(), new ElectiveOpenness(eligibility()));
+    times.offer(
+      offerings(),
+      new ElectiveOpenness(eligibility(), closedActivities())
+    );
     List<Object> answered = new List<Object>();
     for (ElectivePeriod each : times.periods) {
       answered.add(timeOf(each));
@@ -106,6 +109,11 @@ public class ElectiveSeatRulesCases {
     for (Map<String, Object> o : rowsOf('offerings')) {
       offeringIds.name(o.get('id'));
       activityIds.name(o.get('activity'));
+    }
+    if (ask.get('closed') != null) {
+      for (Object id : (List<Object>) ask.get('closed')) {
+        activityIds.name(id);
+      }
     }
     for (Map<String, Object> e : rowsOf('eligibility')) {
       activityIds.name(e.get('activity'));
@@ -193,6 +201,17 @@ public class ElectiveSeatRulesCases {
       grid.rows.add(RulebookCases.texts(row));
     }
     return grid;
+  }
+
+  /** The activities closed that week (ELECT-4.13), when the ask has any. */
+  private Set<Id> closedActivities() {
+    Set<Id> result = new Set<Id>();
+    if (ask.get('closed') != null) {
+      for (Object id : (List<Object>) ask.get('closed')) {
+        result.add(activityIds.of(id));
+      }
+    }
+    return result;
   }
 
   private List<Offering__c> offerings() {

@@ -3,7 +3,12 @@
  * refuses. What each group does then is gathered here; the core says which place holds too many.
  */
 import type { CampInTab } from "./camp.ts";
-import { answerOf, electiveTimes, type ElectiveTime } from "./elective-core.ts";
+import {
+  answerOf,
+  closedIn,
+  electiveTimes,
+  type ElectiveTime
+} from "./elective-core.ts";
 import type { RunNow } from "./elective-run.ts";
 import type { Built } from "./here.ts";
 import { heldBy, othersAt, otherProgramsUse } from "./other-programs.ts";
@@ -114,7 +119,7 @@ export async function clashesOf(
   now: RunNow,
   schedules: readonly Built[]
 ): Promise<string[]> {
-  const { setup, live } = now;
+  const { setup, live, run } = now;
   const doing = doingThen(now);
   const placeOf = new Map(
     [
@@ -152,6 +157,7 @@ export async function clashesOf(
     const offerings = offered(electiveSet);
     const { times } = await electiveTimes(camp, setup, {
       electiveSet,
+      closed: closedIn(setup, run.week),
       days: now.days,
       groups,
       offerings

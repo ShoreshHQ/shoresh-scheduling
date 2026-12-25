@@ -228,10 +228,12 @@ pub mod rules {
     /// everyone; open when a row names the time's division or one of its bunks.
     struct Openness {
         rows: HashMap<Option<String>, Vec<Row>>,
+        /// Activities closed in the run's week (ELECT-4.13): offered at no time.
+        closed: Vec<Option<String>>,
     }
 
     impl Openness {
-        fn read(rows: &[Value]) -> Result<Self, Failure> {
+        fn read(rows: &[Value], closed: Vec<Option<String>>) -> Result<Self, Failure> {
             let mut by_activity: HashMap<_, Vec<_>> = HashMap::new();
             for row in rows {
                 by_activity
@@ -242,10 +244,16 @@ pub mod rules {
                         opt_text(row.get("group"), "eligibility")?,
                     ));
             }
-            Ok(Self { rows: by_activity })
+            Ok(Self {
+                rows: by_activity,
+                closed,
+            })
         }
 
         fn open_at(&self, activity: &Option<String>, at: &Time) -> bool {
+            if self.closed.contains(activity) {
+                return false;
+            }
             let Some(rows) = self.rows.get(activity) else {
                 return true;
             };
@@ -385,7 +393,15 @@ pub mod rules {
         }
         times.sort_by(week_order);
         cells.sort_by(|a, b| compare_text(a, b));
-        let openness = Openness::read(list(request, "eligibility")?)?;
+        let closed = match request.get("closed") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(a)) => a
+                .iter()
+                .map(|id| opt_text(Some(id), "closed"))
+                .collect::<Result<Vec<_>, Failure>>()?,
+            Some(_) => return Err(missing("closed")),
+        };
+        let openness = Openness::read(list(request, "eligibility")?, closed)?;
         let mut offerings = Vec::new();
         for o in list(request, "offerings")? {
             offerings.push((

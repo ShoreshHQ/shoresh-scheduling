@@ -16,7 +16,8 @@ import {
   hereIn,
   rootsSeats,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withElectivesOpen
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import {
@@ -26,7 +27,7 @@ import {
   type TodaysSeats
 } from "./todays-seats.ts";
 
-const CAMP = campWithTimes("medium");
+const CAMP = withElectivesOpen(campWithTimes("medium"));
 const SEASON = CAMP.season.id;
 const SET = "a0K5g00000Chug1";
 const RUN = `run-${SET}`;

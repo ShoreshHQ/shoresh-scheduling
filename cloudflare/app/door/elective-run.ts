@@ -2,7 +2,11 @@
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CampInTab } from "./camp.ts";
-import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
+import {
+  closedIn,
+  electiveTimes,
+  type ElectiveTimes
+} from "./elective-core.ts";
 import type {
   CamperChoices,
   ElectiveRun,
@@ -144,6 +148,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const timesOf = ({ days }: Pick<Built, "days">): Promise<ElectiveTimes> =>
     electiveTimes(camp, setup, {
       electiveSet: run.electiveSet,
+      closed: closedIn(setup, run.week),
       days,
       groups,
       offerings

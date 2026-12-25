@@ -5,8 +5,18 @@
  */
 public with sharing class ElectiveOpenness {
   private Map<Id, List<ActivityEligibility__c>> rowsByActivity = new Map<Id, List<ActivityEligibility__c>>();
+  // The activities closed in the run's week (ELECT-4.13): offered at no time.
+  private Set<Id> closed = new Set<Id>();
 
   public ElectiveOpenness(List<ActivityEligibility__c> rows) {
+    this(rows, new Set<Id>());
+  }
+
+  public ElectiveOpenness(
+    List<ActivityEligibility__c> rows,
+    Set<Id> closedActivities
+  ) {
+    closed = closedActivities;
     for (ActivityEligibility__c row : rows) {
       if (!rowsByActivity.containsKey(row.Activity__c)) {
         rowsByActivity.put(row.Activity__c, new List<ActivityEligibility__c>());
@@ -16,6 +26,9 @@ public with sharing class ElectiveOpenness {
   }
 
   public Boolean openAt(Id activityId, ElectivePeriod at) {
+    if (closed.contains(activityId)) {
+      return false;
+    }
     List<ActivityEligibility__c> rows = rowsByActivity.get(activityId);
     if (rows == null) {
       return true;
