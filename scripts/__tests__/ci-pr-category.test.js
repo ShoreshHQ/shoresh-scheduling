@@ -68,11 +68,15 @@ describe("ci-pr-category", () => {
     ).toBe("full");
     // The org check's own workflow and scripts name nothing in skills/, so this stays true.
     const root = path.join(__dirname, "../..");
-    [".github/workflows/ci-org.yml", "scripts/run-apex-tests.mjs"].forEach(
-      (file) =>
-        expect(fs.readFileSync(path.join(root, file), "utf8")).not.toMatch(
-          /\bskills\//
-        )
+    [
+      ".github/workflows/ci-org.yml",
+      "scripts/run-apex-tests.mjs",
+      "scripts/ci-busy.js",
+      "scripts/apex-coverage-floors-guard.js"
+    ].forEach((file) =>
+      expect(fs.readFileSync(path.join(root, file), "utf8")).not.toMatch(
+        /\bskills\//
+      )
     );
   });
 
