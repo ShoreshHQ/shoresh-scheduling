@@ -863,6 +863,104 @@ describe("By camper", () => {
   });
 });
 
+describe("a camper's name, and what they asked for (ELECT-6.7)", () => {
+  const names = (element) => $$(element, ".name-button");
+  const panelOf = (element) => $(element, '[data-id="asked"]');
+  const inside = (element, selector) =>
+    panelOf(element).shadowRoot.querySelector(selector);
+  const rowsOf = (element) =>
+    [...panelOf(element).shadowRoot.querySelectorAll(".row")].map(text);
+  async function press(button) {
+    button.click();
+    await flush();
+  }
+  async function byCamper(view = assignedView()) {
+    const element = await render({ view });
+    await press($(element, 'button[data-view="camper"]'));
+    return element;
+  }
+
+  it("opens from the name in By camper, holds the cursor, and gives it back on Escape", async () => {
+    const element = await byCamper();
+    const [ari] = names(element);
+    expect(text(ari)).toBe("Ari Brookfield");
+    expect(ari.getAttribute("aria-expanded")).toBe("false");
+    await press(ari);
+    expect(names(element)[0].getAttribute("aria-expanded")).toBe("true");
+    expect(rowsOf(element)).toEqual([
+      "1stArchery, got it, Monday 12:30Mon 12:30",
+      "2ndPottery, got it, Tuesday 12:30Tue 12:30"
+    ]);
+    const panel = inside(element, '[data-id="panel"]');
+    expect(panel.getAttribute("aria-label")).toBe("Ari Brookfield");
+    expect(element.shadowRoot.activeElement).toBe(panelOf(element));
+    await expect(element).toBeAccessible();
+    panel.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await flush();
+    expect(panelOf(element)).toBeNull();
+    expect(element.shadowRoot.activeElement).toBe(names(element)[0]);
+  });
+
+  it("closes on its name again, on another name, and with a press anywhere else", async () => {
+    const element = await byCamper();
+    await press(names(element)[0]);
+    await press(names(element)[0]);
+    expect(panelOf(element)).toBeNull();
+    await press(names(element)[0]);
+    await press(names(element)[1]);
+    expect($$(element, '[data-id="asked"]').map((p) => p.name)).toEqual([
+      "Maya Fernwood"
+    ]);
+    await press(inside(element, ".row"));
+    expect(panelOf(element)).not.toBeNull();
+    await press(document.body);
+    expect(panelOf(element)).toBeNull();
+  });
+
+  it("opens from the names beside a cell too, and goes when the cell does", async () => {
+    const element = await render({ view: assignedView() });
+    await press($(element, "button[data-cell]:not([disabled])"));
+    await press(names(element)[0]);
+    expect(rowsOf(element)[0]).toMatch(/^1stArchery, got it/);
+    await press($(element, "button[data-cell]:not([disabled])"));
+    expect(panelOf(element)).toBeNull();
+  });
+
+  it.each([
+    ["", "No choices"],
+    ["not a list", "Choices couldn't be read"]
+  ])("says in one line when the saved choices are %j", async (saved, line) => {
+    const view = assignedView();
+    view.campers[1].choices = saved;
+    const element = await byCamper(view);
+    await press(names(element)[0]);
+    expect(text(inside(element, '[data-id="line"]'))).toBe(line);
+    expect(rowsOf(element)).toEqual([]);
+    await expect(element).toBeAccessible();
+  });
+});
+
+describe("the rail's dividers", () => {
+  it("never stand two side by side on a final run, where there is no Build", async () => {
+    const view = assignedView();
+    view.run = {
+      ...view.run,
+      status: "Final",
+      finalizedAt: "2027-06-21T14:00:00.000Z"
+    };
+    const element = await render({ view });
+    expect($(element, '[data-id="build-menu"]')).toBeNull();
+    const line = (node) => node.classList.contains("scheduler-rail-line");
+    const right = [...$(element, ".side_right").children];
+    expect(right.some(line)).toBe(true);
+    expect(
+      right.some((node, i) => i > 0 && line(node) && line(right[i - 1]))
+    ).toBe(false);
+  });
+});
+
 describe("Assign seats", () => {
   it("works the seats out here and sends them; the counter then shows how it went", async () => {
     const element = await render();

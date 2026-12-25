@@ -209,7 +209,9 @@
             </c-rail-pop>
           </template>
           <template lwc:if={showsBoard}>
-            <span class="scheduler-rail-line" role="presentation"></span>
+            <template lwc:if={showsBuildMenu}>
+              <span class="scheduler-rail-line" role="presentation"></span>
+            </template>
             <c-rail-pop
               data-id="state"
               label={stateLabel}
@@ -714,7 +716,26 @@
                           tabindex="-1"
                           data-camper-row={row.camperId}
                         >
-                          <span>{row.name}</span>
+                          <button
+                            type="button"
+                            class="name-button"
+                            aria-expanded={row.askedExpanded}
+                            aria-haspopup="dialog"
+                            data-camper={row.camperId}
+                            data-asks={row.camperId}
+                            onclick={handleName}
+                          >
+                            {row.name}
+                          </button>
+                          <template lwc:if={row.asked}>
+                            <c-asked-for
+                              data-id="asked"
+                              name={row.name}
+                              asked={row.asked}
+                              data-camper={row.camperId}
+                              onclose={handleAskedClose}
+                            ></c-asked-for>
+                          </template>
                           <template lwc:if={row.hasComment}>
                             <span
                               class="comment"
@@ -832,7 +853,28 @@
                   data-camper={person.camperId}
                   ondragstart={handleDragStart}
                 >
-                  <span class="person-name">{person.name}</span>
+                  <span class="person-name">
+                    <button
+                      type="button"
+                      class="name-button"
+                      aria-expanded={person.askedExpanded}
+                      aria-haspopup="dialog"
+                      data-camper={person.camperId}
+                      data-asks={person.camperId}
+                      onclick={handleName}
+                    >
+                      {person.name}
+                    </button>
+                    <template lwc:if={person.asked}>
+                      <c-asked-for
+                        data-id="asked"
+                        name={person.name}
+                        asked={person.asked}
+                        data-camper={person.camperId}
+                        onclose={handleAskedClose}
+                      ></c-asked-for>
+                    </template>
+                  </span>
                   <template lwc:if={changeable}>
                     <button
                       type="button"

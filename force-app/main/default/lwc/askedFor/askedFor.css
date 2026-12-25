@@ -1,0 +1,63 @@
+@import "c/tokens";
+
+/* Under the name, from its left edge (the name's own box places it). */
+.panel {
+  left: 0;
+  width: max-content;
+  max-width: min(calc(var(--scheduler-u) * 88), 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  hyphens: none;
+}
+
+.panel:focus {
+  outline: none;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list + .list {
+  margin-top: var(--scheduler-s1);
+  padding-top: var(--scheduler-s1);
+  border-top: 1px solid var(--scheduler-rule);
+}
+
+.row,
+.line,
+.scheduler-pop-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s3);
+  min-height: var(--scheduler-control-h);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+}
+
+/* What they got: the menus' own tone for a row, with the tick. */
+.row[data-got="true"] {
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  font-weight: 500;
+}
+
+.rank,
+.when {
+  flex: none;
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scheduler-glyph {
+  flex: none;
+  color: var(--scheduler-color-highlight);
+}

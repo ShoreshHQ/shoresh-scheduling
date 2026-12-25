@@ -298,7 +298,7 @@ export function rankWords(ranked) {
   return ordinal(ranked.rank);
 }
 
-function ordinal(n) {
+export function ordinal(n) {
   const tens = n % 100;
   const suffix =
     tens >= 11 && tens <= 13

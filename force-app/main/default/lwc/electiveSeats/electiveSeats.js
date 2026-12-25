@@ -37,6 +37,7 @@ import {
   problemSections,
   readRun
 } from "./seats";
+import { askedFor } from "./asked";
 import {
   camperScheduleSheets,
   campersSheets,
@@ -187,6 +188,8 @@ export default class ElectiveSeats extends LightningElement {
   // End-of-season Clear: open, its picture, which week (null: the whole season), why refused,
   // and where the cursor goes back to.
   clearing = false;
+  // The camper whose panel is open: what they asked for.
+  openAsked = null;
   clearData = null;
   clearWeekId = null;
   clearError = null;
@@ -367,6 +370,7 @@ export default class ElectiveSeats extends LightningElement {
   async loadRun() {
     const runId = this.runId;
     this.openCell = null;
+    this.openAsked = null;
     // Taken before "no run", so a slow read of a run already left never lands over this.
     const ticket = ++this.loadTicket;
     this.followWaiting = null;
@@ -701,6 +705,7 @@ export default class ElectiveSeats extends LightningElement {
   }
   handleView(event) {
     this.viewMode = event.currentTarget.dataset.view;
+    this.openAsked = null;
   }
 
   // ---------- the run's state ----------
@@ -1110,6 +1115,7 @@ export default class ElectiveSeats extends LightningElement {
         key: placed.seat.id,
         camperId: placed.camper.id,
         name: placed.camper.name,
+        ...this.askedOf(placed.camper.id),
         // DIV-1.5: a bunk sharing its name with another, with its division.
         group: placed.camper.group
           ? bunkName(run, placed.camper.group.name, placed.camper.groupId)
@@ -1143,6 +1149,7 @@ export default class ElectiveSeats extends LightningElement {
   handleCell(event) {
     const key = event.currentTarget.dataset.cell;
     this.openCell = this.openCell === key ? null : key;
+    this.openAsked = null;
     if (this.openCell) this.focusAfter = '[data-id="roster-heading"]';
   }
   handleCloseRoster() {
@@ -1345,6 +1352,7 @@ export default class ElectiveSeats extends LightningElement {
         key: row.key,
         camperId: row.camper.id,
         name: row.camper.name,
+        ...this.askedOf(row.camper.id),
         comment: row.camper.comment,
         hasComment: !!row.camper.comment,
         commentOpen: this.openComment === row.camper.id,
@@ -1362,6 +1370,35 @@ export default class ElectiveSeats extends LightningElement {
         }))
       }))
     }));
+  }
+
+  // ---------- What a camper asked for (their name, in both views) ----------
+
+  /** The panel's words, for the one camper whose panel is open. */
+  askedOf(camperId) {
+    const isOpen = this.openAsked === camperId;
+    return {
+      askedExpanded: String(isOpen),
+      asked: isOpen
+        ? askedFor(this.run, this.board.seatAt, camperId, this.t)
+        : null
+    };
+  }
+
+  handleName(event) {
+    const id = event.currentTarget.dataset.camper;
+    this.openAsked = this.openAsked === id ? null : id;
+    if (this.openAsked) this.focusAfter = '[data-id="asked"]';
+  }
+  /** Closed by a key, the cursor goes back to the name; by a press elsewhere, it stays there. */
+  handleAskedClose(event) {
+    const id = event.currentTarget.dataset.camper;
+    // The press that closes one camper's panel may just have opened another's.
+    if (this.openAsked !== id) return;
+    this.openAsked = null;
+    if (event.detail.back) {
+      this.focusAfter = `[data-asks="${cssEscape(id)}"]`;
+    }
   }
 
   handleComment(event) {

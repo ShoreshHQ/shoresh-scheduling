@@ -171,6 +171,14 @@ table {
   color: var(--scheduler-text-2);
 }
 
+/* The times stay in sight however far down the campers go. */
+.camper-table thead th {
+  position: sticky;
+  top: calc(-1 * var(--scheduler-space-pad));
+  z-index: 2;
+  background: var(--scheduler-surface-grid);
+}
+
 /* By offering: each offering's name and seats, then a cell per time. */
 .offer-head {
   text-align: left;
@@ -304,6 +312,30 @@ table {
   border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
 }
 
+/* A camper's name opens what they asked for (c/askedFor), in both views. */
+.name-button {
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.name-button:hover {
+  text-decoration: underline;
+}
+
+.name-button:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
 .rank {
   color: var(--scheduler-text-2);
 }
@@ -414,6 +446,7 @@ table {
 }
 
 .person-name {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
 }
