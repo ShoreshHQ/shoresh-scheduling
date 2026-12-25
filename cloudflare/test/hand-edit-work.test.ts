@@ -142,3 +142,27 @@ it("a Lock and its Unlock leave the day as it was: its cells name the same items
   assert.deepEqual(named(back), named(opened));
   assert.deepEqual(back.schedule.days[0]?.locks, []);
 });
+
+it("an activity placed but not listed by the change is called as in Setup, whatever else it lists", () => {
+  const opened = builtWeek(5);
+  const [archery] = opened.activities;
+  assert.ok(archery);
+  const activities = [
+    ...opened.activities,
+    { ...archery, id: "kites", name: "Kites" }
+  ];
+  const all = everyCellChanged(opened);
+  const [run] = all.runs;
+  assert.ok(run);
+  const { after } = rowsReadFor(
+    { ...opened, activities },
+    {
+      ...all,
+      runs: [{ ...run, after: run.after.map(() => "A:kites") }],
+      items: all.items.slice(0, 1)
+    }
+  );
+  const [day] = after.schedule.days;
+  const first = Number(day?.rows[0]?.split(",")[0]);
+  assert.equal(day?.items[first - 1]?.name, "Kites");
+});
