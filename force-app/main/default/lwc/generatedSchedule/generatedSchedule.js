@@ -51,10 +51,9 @@ function statementOf(message) {
     .trim();
 }
 
-// The rail's Build menu (Rebuild, Try another, Fill the open cells, the options, Start over):
-// focus goes back to it once one of them is done.
+// The rail's Build menu, which is the week editor's: focus goes back to it once a build is done.
 const BUILD_MENU = '[data-id="build-menu"]';
-const VERSIONS = '[data-id="versions"]';
+const PUBLISH_MENU = '[data-id="publish-menu"]';
 // While a week is built, the line saying what it is doing changes at most this often (ms), so it
 // can be read; and is said aloud to a screen reader at most this often.
 const LINE_MS = 300;
@@ -200,6 +199,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   weekSources = [];
   weekSourcesError = null;
   copying = null;
+  // What Print and Excel offer in the Publish menu (the week editor's outchange).
+  out = null;
   // The version just restored and the revision it was restored at: "on screen now" until the
   // week is saved again (an edit, a Lock, a build), as on the desktop.
   restored = null;
@@ -322,9 +323,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       editor.focusCell(cellKey);
       return;
     }
-    if (editor && editMenu) {
-      // Lock is in the Edit menu, held while it saved: focus goes back to Edit.
-      editor.focusEditMenu();
+    if (editor && (editMenu || selector === BUILD_MENU)) {
+      // Lock is in the Edit menu and the build actions in Build, held meanwhile: focus goes back to
+      // it, once the editor has drawn the week it was just told of.
+      Promise.resolve().then(() =>
+        editor[editMenu ? "focusEditMenu" : "focusBuildMenu"]()
+      );
       return;
     }
     const target = selector && this.template.querySelector(selector);
@@ -435,8 +439,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     // (as on Manual Build).
     const focused = this.template.activeElement;
     const focusedId = focused && focused.dataset ? focused.dataset.id : null;
-    if (focusedId === "publish" || focusedId === "unpublish") {
-      this.focusOn = focusedId;
+    if (focusedId === "publish-menu") {
+      this.focusOn = "publish";
     }
     this.reading = true;
     if (fresh) {
@@ -592,10 +596,18 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   get noDaysMessage() {
     return `${this.weekName} has no days ${this.programName} runs.`;
   }
+  /**
+   * What had no room: in a blank week as it starts, or in a week restored, until it is saved; and
+   * in a special day it shows, until that one is.
+   */
   get notPlaced() {
-    const lines =
-      (!this.isGenerated && this.loaded && this.loaded.notPlaced) || [];
-    return lines.length ? lines : null;
+    const { notPlaced, input } = this.loaded || {};
+    const specials = input && input.specials;
+    const lines = [
+      ...(notPlaced || []),
+      ...((specials && specials.notPlaced) || [])
+    ];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   /** The week's days a special day replaces ("YYYY-MM-DD"). */
@@ -764,9 +776,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.checked.openCells.length === 0
     );
   }
-  get optionLabel() {
-    return "Option";
-  }
   get optionValue() {
     return String(this.option);
   }
@@ -778,13 +787,39 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       value: String(i + 1)
     }));
   }
-  /** The options in the Build menu: "Option 2", the one shown checked. */
-  get optionRows() {
-    return this.optionChoices.map((choice) => ({
-      ...choice,
-      label: `${this.optionLabel} ${choice.label}`,
-      checked: String(choice.value === this.optionValue)
-    }));
+  /**
+   * What Shoresh builds, last in the Build menu (ADR 0010 §58): Rebuild and Try another, Fill the
+   * open cells, any option tried this visit brought back, then Start over.
+   */
+  get buildItems() {
+    const held = this.actionsDisabled;
+    const item = (action, label, disabled = held) => ({
+      value: `build:${action}`,
+      label,
+      dataId: `build-${action}`,
+      disabled
+    });
+    return [
+      item("Rebuild", "Rebuild"),
+      item("TryAnother", "Try Another"),
+      item("FillOpen", "Fill The Open Cells", this.cannotFill),
+      { divider: true },
+      ...this.optionChoices.map(({ label, value }) => ({
+        ...item(`Option:${value}`, `Option ${label}`),
+        checked: value === this.optionValue
+      })),
+      { divider: true },
+      item("StartOver", "Start Over")
+    ];
+  }
+  /** One of them chosen. */
+  handleBuildItem(value) {
+    const [action, option] = value.split(":");
+    if (action === "Option") {
+      this.handleOption({ detail: { value: option } });
+    } else {
+      this[`handle${action}`]();
+    }
   }
   get generateLabel() {
     return ACTION_LABEL[ACTION.GENERATE];
@@ -809,12 +844,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (chosen && chosen !== this.option) {
       this.run(ACTION.TRY_ANOTHER, chosen);
     }
-  }
-  /** An option chosen in the Build menu: brought back (Try another to that option). */
-  handleOptionRow(event) {
-    this.handleOption({
-      detail: { value: event.currentTarget.dataset.option }
-    });
   }
   handleFillOpen() {
     this.run(ACTION.FILL_OPEN, this.option);
@@ -1279,6 +1308,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     const value = String(event.detail.value);
     if (value.startsWith("lock:")) {
       this.handleLockSelect({ detail: { value: value.slice(5) } });
+    } else if (value.startsWith("build:")) {
+      this.handleBuildItem(value.slice(6));
     }
   }
 
@@ -1291,7 +1322,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.focusedSlot = event.detail.slot;
     const cell = this.focusedCell;
     if (cell && this.weekEditor) {
-      this.weekEditor.say(`${cell.where} is locked.`);
+      this.weekEditor.say(`Locked: ${cell.where}`);
     }
   }
 
@@ -1324,7 +1355,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           notPlaced: []
         };
         this.showInEditor("again");
-        // A line such as "<cell> is locked." is no longer true once the Lock or Unlock is saved.
+        // A line such as "Locked: <cell>" is no longer true once the Lock or Unlock is saved.
         if (this.weekEditor) {
           this.weekEditor.clearNotice();
         }
@@ -1762,16 +1793,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.resetChecks();
       this.showInEditor("rebuilt");
       this.focusAfterRender = {
-        selector: hadSchedule ? VERSIONS : BUILD_MENU
+        selector: hadSchedule ? PUBLISH_MENU : BUILD_MENU
       };
     }
   }
 
   /** Focus back where the dialog was opened from. */
   focusCopyStart(hadSchedule) {
-    const versions = this.template.querySelector(VERSIONS);
-    if (hadSchedule && versions) {
-      versions.focusButton();
+    if (hadSchedule && this.publishMenu) {
+      this.publishMenu.focus();
       return;
     }
     const start = this.template.querySelector('[data-id="start-from"]');
@@ -1795,7 +1825,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /**
-   * The week as a Restore left it, read again (the server says only that it was done). False when
+   * The week as a Restore left it, read again (the server says only that it was done, and what had no room). False when
    * it can't be read now: it is read again once the Restore is over, and shown then as the
    * restored week (its error goes once that read works). A Restore brings back the version's
    * cells, locks and option; after someone else's save since this screen read the week, nothing
@@ -1833,7 +1863,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /** The week a Restore made, as read: a whole new week (Undo starts over), on screen now. */
-  showRestored({ id, said }, week) {
+  showRestored({ id, said, notPlaced }, week) {
+    this.loaded = { ...week, notPlaced };
     this.resetChecks();
     // Undo starts over: its steps were made on the week it replaced. So does a Rebuild's Undo.
     this.startedOver = null;

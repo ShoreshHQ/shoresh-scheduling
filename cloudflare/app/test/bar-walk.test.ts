@@ -1,0 +1,312 @@
+/** The bar above a schedule in a real browser: one line, and what never moves (Greg 2026-12-25). */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Locator, Page } from "playwright-core";
+import { type Chrome, picture, startChrome } from "./chrome.ts";
+import { go, weekOn } from "./week-screens.ts";
+
+const DESK = { width: 1440, height: 900 };
+
+interface Part {
+  readonly left: number;
+  readonly right: number;
+  readonly middle: number;
+}
+/** Each part of the bar on screen, in order. A phone's message is at the window's foot, not on the bar. */
+const parts = (page: Page): Promise<Part[]> =>
+  page.locator(".bar:visible > *:not([hidden])").evaluateAll((all) =>
+    all
+      .filter((part) => getComputedStyle(part).position !== "fixed")
+      .map((part) => {
+        const box = part.getBoundingClientRect();
+        return {
+          left: Math.round(box.left),
+          right: Math.round(box.right),
+          middle: Math.round(box.top + box.height / 2)
+        };
+      })
+  );
+const lines = (all: readonly Part[]): number =>
+  new Set(all.map(({ middle }) => Math.round(middle / 10))).size;
+
+/** How far the bar's last part goes past the bar's own margin. */
+const pastMargin = (within: Locator): Promise<number> =>
+  within.locator('[data-id="rail"]').evaluate((rail) => {
+    const { right } = rail.getBoundingClientRect();
+    const margin = parseFloat(getComputedStyle(rail).paddingRight);
+    const last = rail.lastElementChild?.getBoundingClientRect();
+    return (last?.right ?? right) - (right - margin);
+  });
+
+/** A view by its button, or from the drop-down a narrow bar folds them into. */
+async function showView(within: Locator, name: string): Promise<void> {
+  const views = within.locator(".bar-views");
+  const button = views.locator("[data-view]:visible").getByText(name);
+  if (await button.isVisible()) {
+    await button.click();
+    return;
+  }
+  await views.locator('[data-id="view-picker"] [data-id="button"]').click();
+  await views.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+async function built(page: Page) {
+  await go(page, "generatedSchedule");
+  await page.locator('[data-id="generate"] button').click();
+  const week = weekOn(page, "generated-schedule");
+  await week.cells.first().waitFor();
+  await page.waitForTimeout(1200);
+  return week;
+}
+
+describe("the bar above a schedule, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  /** The bar as it is, then after a copy has put its message there. */
+  async function withAndWithout(page: Page, within: Locator) {
+    const before = await parts(page);
+    await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
+    await page.keyboard.press("ControlOrMeta+c");
+    await within
+      .getByText(/^Copied /)
+      .first()
+      .waitFor();
+    return { before, after: await parts(page) };
+  }
+
+  it("is one line at every width, and a message moves nothing", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const { before, after } = await withAndWithout(page, within);
+          assert.equal(lines(before), 1, String(width));
+          assert.deepEqual(after, before, String(width));
+          assert.ok(
+            before.every(({ left, right }) => left >= 0 && right <= width),
+            `${String(width)}: ${JSON.stringify(before)}`
+          );
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("keeps a mark wholly inside its button, level with the word and clear of it", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within, out, cells } = await built(page);
+        const bar = await parts(page);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await cells.nth(12).focus();
+        await page.keyboard.press("Delete");
+        const marks = within.locator(".bar .scheduler-item_marks > .mark");
+        await marks.nth(1).waitFor();
+        assert.deepEqual(await parts(page), bar, "the marks moved nothing");
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `marks-${String(width)}`);
+          // One at a time: read all at once, only one screen part's marks are found.
+          const gaps = await Promise.all(
+            (await marks.all()).map((mark) =>
+              mark.evaluate((dot) => {
+                const button = dot.parentElement;
+                const word = button?.querySelector(".label");
+                const [at, edge, text] = [dot, button, word].map(
+                  (each) => each?.getBoundingClientRect() ?? new DOMRect()
+                );
+                const middle = (box = new DOMRect()): number =>
+                  box.top + box.height / 2;
+                return {
+                  edge: (at?.left ?? 0) - (edge?.left ?? 0),
+                  word: (text?.left ?? 0) - (at?.right ?? 0),
+                  level: Math.abs(middle(at) - middle(text))
+                };
+              })
+            )
+          );
+          assert.equal(gaps.length, 2, String(width));
+          for (const { edge, word, level } of gaps) {
+            const said = `${String(width)}: ${JSON.stringify(gaps)}`;
+            assert.ok(edge >= 3 && word >= 3 && level <= 1, said);
+          }
+          const row = await parts(page);
+          assert.equal(lines(row), 1, String(width));
+          assert.ok(
+            row.every(({ left, right }) => left >= 0 && right <= width),
+            `${String(width)}: ${JSON.stringify(row)}`
+          );
+          const past = await pastMargin(within);
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("is one line inside its margin over a saved version too", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { out } = await built(page);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await go(page, "schedules");
+        const saved = page.locator("c-schedules");
+        await saved.locator("c-schedule-grid").first().waitFor();
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `saved-bar-${String(width)}`);
+          assert.equal(lines(await parts(page)), 1, String(width));
+          const past = await pastMargin(saved);
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("shows every menu's arrow and the week whole on a phone, and keeps focus as it folds", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        const bar = within.locator('[data-id="rail"]');
+        await bar.locator('[data-view="day"]').focus();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const at = String(width);
+          assert.equal(
+            await page.evaluate(() => {
+              let on = document.activeElement;
+              while (on?.shadowRoot?.activeElement) {
+                on = on.shadowRoot.activeElement;
+              }
+              return on?.textContent.trim();
+            }),
+            "Daily",
+            at
+          );
+          const menus = bar.locator('button[aria-haspopup="menu"]:visible');
+          assert.equal(await menus.count(), 6, at);
+          for (const menu of await menus.all()) {
+            const arrow = await menu
+              .locator(".scheduler-chevron")
+              .boundingBox();
+            assert.ok(arrow && arrow.width >= 10, `${at}: its arrow`);
+          }
+          assert.ok(
+            await within
+              .locator('[data-id="week"] .label')
+              .first()
+              .evaluate((word) => word.scrollWidth <= word.clientWidth),
+            `${at}: the week's name is whole`
+          );
+          await picture(page, `phone-${at}`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("never loses its last part to a long name on a phone: the name gives way", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await go(page, "specialEvents");
+        const rows = page.locator('[data-id="special-days"] tr[data-row]');
+        const name = rows.last().locator("input").first();
+        await name.fill("The Whole Camp's Color War Breakout");
+        await name.press("Enter");
+        await page
+          .getByRole("button", {
+            name: /Details.*Color War|Color War.*details/i
+          })
+          .first()
+          .click();
+        await page.locator('[data-id="open-schedule"]').first().click();
+        const plan = page.locator("c-special-schedule");
+        await plan.locator("c-schedule-grid").first().waitFor();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `special-bar-${String(width)}`);
+          const shown = await plan.locator(".plan-name").boundingBox();
+          assert.ok(shown && shown.width >= 48, "some of its name shows");
+          const past = await pastMargin(plan);
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("gives its place to the newest message, whole, and still has the older one read out", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const week = await built(page);
+        const { within } = week;
+        await week.choose("build-menu", '[data-id="rainy-day"]');
+        await within
+          .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
+          .first()
+          .click();
+        const older = within.locator('[data-id="tool-notice"]');
+        await older.waitFor();
+        await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
+        await page.keyboard.press("ControlOrMeta+c");
+        const newer = within.locator('[data-id="notice"]');
+        await newer.waitFor();
+        await page.waitForTimeout(200);
+        await picture(page, "two-messages");
+        const cut = (note: Locator): Promise<boolean> =>
+          note
+            .locator(".words")
+            .evaluate((words) => words.scrollWidth > words.clientWidth);
+        assert.equal(await cut(newer), false, "the newest is whole");
+        const box = await older.boundingBox();
+        assert.ok(box && box.width <= 1, "the older is only read out");
+        assert.equal(await older.locator("button").isVisible(), false);
+        await week.choose("edit-menu", '[data-id="undo"]');
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("moves nothing with the view", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        for (const width of [1440, 900, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const daily = await parts(page);
+          for (const view of ["Bunk", "Activity"]) {
+            await showView(within, view);
+            await page.waitForTimeout(400);
+            assert.deepEqual(await parts(page), daily, view);
+          }
+          await showView(within, "Daily");
+        }
+      },
+      { at: "try/medium/" }
+    ));
+});

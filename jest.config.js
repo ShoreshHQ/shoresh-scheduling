@@ -16,6 +16,8 @@ module.exports = {
     "<rootDir>/jest/sa11y-setup.js",
     // Room for every component's selectors in jsdom's selector cache (see the file).
     "<rootDir>/jest/selector-cache.js",
+    // A list with one key twice fails its test (see the file).
+    "<rootDir>/jest/repeated-keys.js",
     // An empty session storage for each test (see the file).
     "<rootDir>/jest/session-storage.js",
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
@@ -35,12 +37,13 @@ module.exports = {
   // CSS-only modules (shared colours) have no JavaScript for Jest to find.
   moduleNameMapper: {
     ...(jestConfig.moduleNameMapper || {}),
-    "^c/(tokens|scheduleScreen|clicks)$":
+    "^c/(tokens|scheduleScreen|scheduleBar|clicks)$":
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",
-    // Pages used only by tests (a parent that slots rows into a rail menu).
-    "^c/(railPopFixture|pageFixture)$": "<rootDir>/jest/fixtures/lwc/$1/$1.js"
+    // Pages used only by tests (a parent that slots rows into a rail menu, or a message).
+    "^c/(railPopFixture|pageFixture|barNoteFixture)$":
+      "<rootDir>/jest/fixtures/lwc/$1/$1.js"
   },
   // Branch coverage of the three engines, checked whenever a run measures coverage: CI's LWC Jest
   // job does (`npm run test:unit:coverage`; docs/ci-setup.md). Each folder is held as a whole. The

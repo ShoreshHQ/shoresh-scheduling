@@ -1,0 +1,37 @@
+@import "c/tokens";
+
+:host {
+  display: inline-grid;
+  justify-items: end;
+}
+
+:host > * {
+  grid-area: 1 / 1;
+}
+
+/* A kind's choices sit indented under it. */
+.options {
+  padding-left: var(--scheduler-space-control-x);
+}
+
+/* A kind's word, its chevron at the row's end; open, the chevron turns up. */
+.kind-word {
+  flex: 1 1 auto;
+}
+
+.chevron_open {
+  transform: rotate(180deg);
+}
+
+/* When the week was published: it may wrap. */
+.published {
+  max-width: calc(var(--scheduler-u) * 72);
+  padding-top: var(--scheduler-s2);
+  padding-bottom: var(--scheduler-s2);
+  white-space: normal;
+  color: var(--scheduler-text-2);
+}
+
+.changed-since {
+  margin-left: var(--scheduler-space-word);
+}

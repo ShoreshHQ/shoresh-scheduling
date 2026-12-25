@@ -21,6 +21,7 @@ import {
   withRaindrops,
   withSpecials
 } from "c/scheduleViews";
+import { BarFit } from "c/barFit";
 import { noScheduleYet } from "c/scheduleExport";
 
 // Activity View's picker: every activity's card, before one is chosen.
@@ -60,6 +61,7 @@ const sameVersion = (a, b) =>
  * setup: the season (SeasonSetupController.getSeasonSetup). terms: the camp's words.
  */
 export default class Schedules extends LightningElement {
+  barFit = new BarFit();
   @api terms;
   /** An archived season (WEEK-1.10): its versions are looked at and downloaded, not renamed. */
   @api readOnly = false;
@@ -175,10 +177,6 @@ export default class Schedules extends LightningElement {
     return this.terms.s("Week");
   }
   // No picker beside ‹ Roots: its own divider would stand doubled or alone.
-  get backStandsAlone() {
-    return !this.hasSeveralPrograms && !this.canChoose;
-  }
-
   get hasSeveralPrograms() {
     return this.programOptions.length > 1;
   }
@@ -331,6 +329,13 @@ export default class Schedules extends LightningElement {
     return this.opened && this.opened.days.length === 0;
   }
 
+  /** What its days, and its special days' and events' schedules, were saved with no room for. */
+  get notPlaced() {
+    const { notPlaced = [], specials } = this.opened;
+    const lines = [...notPlaced, ...((specials && specials.notPlaced) || [])];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
+  }
+
   get viewButtons() {
     return [
       ["day", "Daily"],
@@ -356,8 +361,17 @@ export default class Schedules extends LightningElement {
   get isActivity() {
     return this.view === "activity";
   }
+  get viewOptions() {
+    return this.viewButtons.map(({ key, label }) => ({ value: key, label }));
+  }
   handleView(event) {
-    this.view = event.currentTarget.dataset.view;
+    this.showView(event.currentTarget.dataset.view);
+  }
+  handleViewPicked(event) {
+    this.showView(event.detail.value);
+  }
+  showView(view) {
+    this.view = view;
     this.eventId = null;
     if (this.view !== "activity") {
       this.activityId = null;
@@ -415,10 +429,28 @@ export default class Schedules extends LightningElement {
   get dayWord() {
     return "Day";
   }
-  get showDayPills() {
-    return (
-      !!this.opened && !this.hasNoDays && this.isDaily && !this.openedEvent
-    );
+  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
+  get showChoice() {
+    return !!this.opened && !this.hasNoDays;
+  }
+  get daysClass() {
+    return this.isDaily && !this.openedEvent
+      ? "bar-group"
+      : "bar-group bar-choice_held";
+  }
+  get dayPickerClass() {
+    return this.isDaily && !this.openedEvent
+      ? "bar-folded"
+      : "bar-folded bar-choice_held";
+  }
+  get dayValue() {
+    return String(this.dayIndex);
+  }
+  get dayOptions() {
+    return this.dayPills.map((day) => ({
+      value: String(day.index),
+      label: `${day.short}${day.specialText}`
+    }));
   }
   get selectedDay() {
     return this.shown.days[this.dayIndex];
@@ -437,7 +469,13 @@ export default class Schedules extends LightningElement {
     return day ? `${day.label}${day.specialText}` : null;
   }
   handleDay(event) {
-    this.dayIndex = Number(event.currentTarget.dataset.index);
+    this.showDay(Number(event.currentTarget.dataset.index));
+  }
+  handleDayPicked(event) {
+    this.showDay(Number(event.detail.value));
+  }
+  showDay(index) {
+    this.dayIndex = index;
     this.eventId = null;
   }
 
@@ -514,7 +552,7 @@ export default class Schedules extends LightningElement {
     return this.t.s("Group");
   }
   get showGroupPicker() {
-    return !!this.opened && !this.hasNoDays && this.isGroup;
+    return this.isGroup;
   }
   /** A special day's block in a week grid: its own schedule, on the Special events screen. */
   handleOpenSpecial(event) {
@@ -629,7 +667,21 @@ export default class Schedules extends LightningElement {
     this.dispatchEvent(new CustomEvent("weekstate", { detail: place }));
   }
 
+  disconnectedCallback() {
+    this.barFit.stop();
+  }
+
   renderedCallback() {
+    const bar = this.template.querySelector('[data-id="rail"]');
+    this.barFit.watch(
+      bar,
+      [
+        this.showChoice && this.dayPills.map((day) => day.short),
+        this.viewButtons.map((button) => button.label),
+        this.versionLabel,
+        bar.childElementCount
+      ].join()
+    );
     this.tellWeekState();
     if (!this.focusAfter) {
       return;
@@ -775,11 +827,5 @@ export default class Schedules extends LightningElement {
         this.readAgain();
       }
     }
-  }
-
-  /** ‹ Roots on this screen's rail: said again to the page, which goes home (repo ADR 0020). */
-  handleBackToRoots(event) {
-    event.stopPropagation();
-    this.dispatchEvent(new CustomEvent("backtoroots", { bubbles: true }));
   }
 }

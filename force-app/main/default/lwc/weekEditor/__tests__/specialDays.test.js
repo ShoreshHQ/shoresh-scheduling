@@ -144,7 +144,6 @@ describe("c-week-editor: special days and events", () => {
     const { element } = await render();
     const opened = jest.fn();
     element.addEventListener("openspecial", opened);
-    expect(q(element, 'slot[name="checks"]')).not.toBeNull();
     await showTuesday(element);
     expect(grid(element)).toBeNull();
     const plan = q(element, '[data-id="special-day-grid"]');
@@ -160,7 +159,6 @@ describe("c-week-editor: special days and events", () => {
     );
     // No drawer and no counter on it (decision 47.4): the special day's line instead.
     expect(q(element, "c-build-palette")).toBeNull();
-    expect(q(element, 'slot[name="checks"]')).toBeNull();
     expect(q(element, '[data-id="special-notes"]').textContent.trim()).toBe(
       "Families 10:30 to 3:00"
     );
@@ -534,7 +532,7 @@ describe("c-week-editor: special days and events", () => {
   });
 
   // WEEK-6.4 (Greg 2026-11-12): a message never moves the screen.
-  it("keeps every message on the one message row, which is there with no message", async () => {
+  it("keeps every message in the bar's place for it, which is there with no message", async () => {
     const setUpWith = jest
       .fn()
       .mockResolvedValue('"Color War" is set up as a special event.');
@@ -558,7 +556,7 @@ describe("c-week-editor: special days and events", () => {
   });
 
   // WEEK-6.4
-  it("holds the message row one line high, its lines with no margin of their own", () => {
+  it("gives the messages no row of their own, their lines no margin", () => {
     const css = require("fs").readFileSync(
       require("path").join(__dirname, "..", "weekEditor.css"),
       "utf8"
@@ -567,7 +565,7 @@ describe("c-week-editor: special days and events", () => {
       css.match(
         new RegExp(`\\n${selector.replace(".", "\\.")} \\{([^}]*)\\}`)
       )[1];
-    expect(rule(".messages")).toMatch(/min-height: 32px;/);
+    expect(css).not.toMatch(/\n\.messages \{/);
     expect(rule(".notice")).toMatch(/margin: 0;/);
     // The hosts' own lines on the row (the status slot) have no margin either: both hosts take
     // .notice from the layout they share, and neither sets its own.
@@ -755,5 +753,59 @@ describe("c-week-editor: special days and events", () => {
     expect(q(element, '[data-id="notice"]').textContent).toBe(
       "Tuesday is Visiting Day: open it to change that day."
     );
+  });
+});
+
+// What needs a look is said by the Why list; the mark and its row are the bar's, and outlive it.
+describe("Build's mark goes with what it is about", () => {
+  const fixed = (id, name) => ({ kind: "F", id, name, gone: false });
+  const items = [
+    fixed("f1", "Flagpole"),
+    fixed("f2", "Songs"),
+    fixed("f3", "Lunch")
+  ];
+  const cleanWeek = () => {
+    const week = draft(items, ["1,2,3", "1,2,"]);
+    week.schedule.days[1] = {
+      ...week.schedule.days[1],
+      items,
+      rows: ["1,2,3", "1,2,"]
+    };
+    return { ...week, activities: [], specials: { days: [] } };
+  };
+  const bar = (element) => {
+    const build = q(element, '[data-id="build-menu"]');
+    const why = q(element, '[data-id="why"]');
+    return {
+      mark: build.mark,
+      name: build.alternativeText,
+      why: !!why && !why.hidden
+    };
+  };
+  const MARKED = {
+    mark: true,
+    name: expect.stringMatching(/^Build, needs a look: .*Open/),
+    why: true
+  };
+  const CLEAR = { mark: false, name: null, why: false };
+
+  it("a clean week after one with Open cells has none", async () => {
+    const { element } = await render();
+    expect(bar(element)).toEqual(MARKED);
+    element.clear();
+    await flush();
+    element.show(cleanWeek(), true);
+    await flush();
+    await flush();
+    expect(bar(element)).toEqual(CLEAR);
+  });
+
+  it("a special day's own schedule has none, and the day after it has the week's again", async () => {
+    const { element } = await render();
+    await showTuesday(element);
+    expect(bar(element)).toEqual(CLEAR);
+    q(element, '[data-id="day-pills"]').querySelector("button").click();
+    await flush();
+    expect(bar(element)).toEqual(MARKED);
   });
 });

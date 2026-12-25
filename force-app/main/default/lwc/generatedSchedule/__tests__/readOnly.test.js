@@ -5,7 +5,7 @@
  */
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
-import { find, findAll } from "test-support/week-editor";
+import { find, findAll, versionsOf } from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
@@ -74,9 +74,8 @@ async function render(inputs, readOnly) {
 const q = (element, selector) => find(element, selector);
 const EDIT_CONTROLS = [
   '[data-id="edit-menu"]',
-  '[data-id="build-menu"]',
   '[data-id="publish"]',
-  '[data-id="versions"]',
+  "c-publish-menu",
   '[data-id="generate"]',
   "c-build-palette"
 ];
@@ -100,9 +99,10 @@ describe("c-generated-schedule: an archived season (read-only)", () => {
     EDIT_CONTROLS.forEach((selector) =>
       expect(findAll(element, selector)).toHaveLength(0)
     );
-    // The views and the counter stay.
+    expect(q(element, '[data-id="build-Rebuild"]')).toBeNull();
+    // The views stay, and Build with only what there is to look at.
     expect(findAll(element, "[data-view]").length).toBeGreaterThan(0);
-    expect(q(element, '[data-id="counter"]')).not.toBeNull();
+    expect(q(element, "c-week-checks")).not.toBeNull();
     await expect(element).toBeAccessible();
   });
 
@@ -121,6 +121,6 @@ describe("c-generated-schedule: an archived season (read-only)", () => {
     expect(q(element, '[data-id="edit-menu"]')).not.toBeNull();
     expect(q(element, '[data-id="build-menu"]')).not.toBeNull();
     expect(q(element, '[data-id="publish"]')).not.toBeNull();
-    expect(q(element, '[data-id="versions"]')).not.toBeNull();
+    expect(versionsOf(element)).not.toBeNull();
   });
 });

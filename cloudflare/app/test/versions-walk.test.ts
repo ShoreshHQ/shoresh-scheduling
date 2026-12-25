@@ -3,37 +3,23 @@
  * replaced, compared, published, unpublished, restored, renamed, deleted, viewed, printed and downloaded.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { publishMenu } from "./week-screens.ts";
+import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
 const CELL = "c-schedule-grid [data-cell]";
-
-interface Sheets {
-  readonly read: (data: Uint8Array) => {
-    readonly SheetNames: string[];
-    readonly Sheets: Readonly<Record<string, object>>;
-  };
-  readonly utils: { readonly sheet_to_csv: (sheet: object) => string };
-}
-/** The app's own Excel library, here to read what it wrote. */
-const XLSX = createRequire(import.meta.url)(
-  path.resolve(
-    import.meta.dirname,
-    "../../../force-app/main/default/staticresources/SheetJS.js"
-  )
-) as Sheets;
 
 const on = (page: Page, screen: string) => {
   const within = page.locator(`[data-id="${screen}"]:visible`);
   const button = (name: string | RegExp, exact = true) =>
     within.getByRole("button", { name, exact });
   const panel = within.locator('[data-id="versions-panel"]');
+  const out = publishMenu(within);
   return {
+    out,
     within,
     button,
     panel,
@@ -42,7 +28,11 @@ const on = (page: Page, screen: string) => {
     /** The Versions list, opened if it isn't. */
     versions: async (): Promise<string[]> => {
       if (!(await panel.isVisible())) {
-        await within.locator('[data-id="versions-button"]').click();
+        if (await out.word.isVisible()) {
+          await out.versions();
+        } else {
+          await within.locator('[data-id="versions-button"]').click();
+        }
       }
       await panel.waitFor();
       return panel.locator(".version-name").allInnerTexts();
@@ -109,20 +99,6 @@ async function printed(page: Page, choose: () => Promise<void>) {
   };
 }
 
-async function downloaded(page: Page, choose: () => Promise<void>) {
-  const coming = page.waitForEvent("download");
-  await choose();
-  const file = await coming;
-  const book = XLSX.read(readFileSync(await file.path()));
-  return {
-    name: file.suggestedFilename(),
-    sheets: book.SheetNames,
-    words: Object.values(book.Sheets)
-      .map((sheet) => XLSX.utils.sheet_to_csv(sheet))
-      .join("\n")
-  };
-}
-
 describe("versions and publishing, walked", () => {
   let chrome: Chrome;
   before(async () => {
@@ -160,19 +136,18 @@ describe("versions and publishing, walked", () => {
           await page.keyboard.press("Escape");
 
           // Its first publish has nothing to compare; it asks only of what is open or marked.
-          const publish = screen.within.locator('[data-id="publish"]');
+          const green = screen.out;
           const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-          const menu = screen.within.locator('[data-id="published-menu"]');
-          await publish.click();
-          await ask.or(menu.locator('[data-id="button"]')).first().waitFor();
+          await green.publish();
+          await ask.or(green.published).first().waitFor();
           await shot("2-first-publish");
           if (await ask.isVisible()) {
             await ask.locator('[data-id="yes"]').click();
           }
-          await menu.locator('[data-id="button"]').waitFor();
-          await menu.locator('[data-id="button"]').click();
+          await green.published.waitFor();
+          await green.open();
           assert.match(
-            await menu.locator('[data-id="published"]').innerText(),
+            await green.row("published").innerText(),
             /^Published from Generated Schedule [A-Z][a-z]{2} \d/
           );
           await shot("3-published");
@@ -181,8 +156,8 @@ describe("versions and publishing, walked", () => {
           // Another week in its place, the first kept.
           const build = screen.within.locator('[data-id="build-menu"]');
           await changesTheWeek(page, async () => {
-            await build.locator('[data-id="button"]').click();
-            await build.locator('[data-action="TryAnother"]').click();
+            await build.locator('[data-id="button"]').first().click();
+            await build.locator('[data-id="build-TryAnother"]').click();
           });
           const second = await screen.cells();
           assert.notDeepEqual(second, first);
@@ -193,7 +168,7 @@ describe("versions and publishing, walked", () => {
           await page.keyboard.press("Escape");
 
           // What publishing it would change: Cancel changes nothing.
-          await publish.click();
+          await green.publish();
           await ask.waitFor();
           assert.match(await ask.innerText(), /Publish .* again\?/);
           assert.match(await ask.innerText(), /: .+ → .+/);
@@ -204,7 +179,7 @@ describe("versions and publishing, walked", () => {
             "First try"
           ]);
           await page.keyboard.press("Escape");
-          await publish.click();
+          await green.publish();
           await ask.locator('[data-id="yes"]').click();
           await page.waitForTimeout(900);
           // By when each was made: the published one before the one kept since.
@@ -247,10 +222,17 @@ describe("versions and publishing, walked", () => {
           // Out of Generated Schedule: Excel and Print.
           const out =
             (of: ReturnType<typeof on>, label: string) => async () => {
-              const pop = of.within.locator(
-                `[data-id="${label === "Print" ? "print" : "export"}"]:visible`
-              );
-              await pop.locator('[data-id="button"]').first().click();
+              const way = label === "Print" ? "print" : "export";
+              // In the Publish menu; on Saved versions, on the bar.
+              const inMenu = await of.out.word.isVisible();
+              const pop = inMenu
+                ? of.out.row(way)
+                : of.within.locator(`[data-id="${way}"]:visible`);
+              if (inMenu) {
+                await of.out.beside(way);
+              } else {
+                await pop.locator('[data-id="button"]').first().click();
+              }
               await pop.locator('[data-id="week"]').click();
             };
           const some = first.find((text) => /^[A-Z][a-z]+$/.test(text)) ?? "";
@@ -293,12 +275,12 @@ describe("versions and publishing, walked", () => {
 
           // Taken back: nothing is published, and it is kept as history.
           await go(page, "generatedSchedule");
-          await menu.locator('[data-id="button"]').click();
-          await menu.locator('[data-id="unpublish"]').click();
+          await green.open();
+          await green.row("unpublish").click();
           const sure = page.locator('[data-id="unpublish-ask"] [role=dialog]');
           await shot("8-unpublish");
           await sure.locator('[data-id="yes"]').click();
-          await menu.waitFor({ state: "detached" });
+          await green.published.waitFor({ state: "detached" });
           assert.equal(
             (await screen.versions()).filter((name) =>
               name.startsWith("Published ")
@@ -330,14 +312,10 @@ describe("versions and publishing, walked", () => {
         await changesTheWeek(page, () =>
           page.locator('[data-id="generate"] button').click()
         );
-        const publish = screen.within.locator('[data-id="publish"]');
         const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-        const menu = screen.within.locator(
-          '[data-id="published-menu"] [data-id="button"]'
-        );
-        await publish.click();
+        await screen.out.publish();
         await ask.locator('[data-id="yes"]').click();
-        await menu.waitFor();
+        await screen.out.published.waitFor();
         await go(page, "groups");
         const field = page
           .locator('[data-screen="groups"] lightning-input input')
@@ -351,7 +329,7 @@ describe("versions and publishing, walked", () => {
           )
         );
         await go(page, "generatedSchedule");
-        await publish.click();
+        await screen.out.publish();
         await ask.waitFor();
         assert.ok(
           (await ask.innerText()).includes(`Renamed: ${was} → Acorn Owls`)
@@ -388,10 +366,10 @@ describe("versions and publishing, walked", () => {
 
   it("saves and restores by keyboard alone", () =>
     chrome.walked(DESK, async (page) => {
-      const until = async (what: RegExp): Promise<void> => {
+      const until = async (what: RegExp, key = "Tab"): Promise<void> => {
         for (let n = 0; !what.test(await focused(page)); n++) {
-          assert.ok(n < 120, `Tab never reached ${String(what)}`);
-          await page.keyboard.press("Tab");
+          assert.ok(n < 120, `${key} never reached ${String(what)}`);
+          await page.keyboard.press(key);
         }
       };
       await page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -400,14 +378,18 @@ describe("versions and publishing, walked", () => {
       await changesTheWeek(page, () =>
         page.locator('[data-id="generate"] button').click()
       );
-      await until(/^BUTTON .*Versions/);
+      // Versions is a row of the green button's menu.
+      await until(/^BUTTON .*Publish/);
+      await page.keyboard.press("Enter");
+      await until(/^BUTTON .*Versions/, "ArrowDown");
       await page.keyboard.press("Enter");
       await until(/^INPUT Name current version/);
       await page.keyboard.type("By key");
       await page.keyboard.press("Enter");
       await screen.line("By key").waitFor();
       await page.waitForTimeout(500);
-      await until(/^BUTTON .*Restore/);
+      // The versions are above the box their name is typed in.
+      await until(/^BUTTON .*Restore/, "Shift+Tab");
       await changesTheWeek(page, () => page.keyboard.press("Enter"));
       assert.deepEqual(await screen.versions(), ["Before Restore", "By key"]);
     }));

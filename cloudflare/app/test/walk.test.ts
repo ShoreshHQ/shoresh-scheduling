@@ -460,7 +460,7 @@ describe("the app, walked", () => {
           });
           const padlock = page.locator("c-schedule-grid .cell-lock");
           assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
-          await week.choose("build-menu", '[data-action="StartOver"]');
+          await week.choose("build-menu", '[data-id="build-StartOver"]');
           await page.waitForTimeout(1500);
           await picture(page, "19-started-over-with-a-lock");
           assert.equal(

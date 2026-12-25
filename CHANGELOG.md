@@ -73,6 +73,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- When two time blocks or bunks in an imported week are kept as one, the week holds that block or
+  bunk once, and whatever had no room is listed instead of going missing, also when the week is
+  copied, restored or published (2026-12-25, #861).
 - Elective seats made against a published week stay with it: publish the week again and its
   choices, seats and final seats are on the new published schedule; unpublish it and they are on
   the schedule you build on. If that already has seats for the same electives, Unpublish says the
@@ -83,7 +86,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   own schedule does too, on both build screens (2026-12-11, #715).
 - Your AI no longer says Update to match setup replaces what you chose by hand unless you did; it
   still asks you first (2026-12-11, #715).
-- Publish's list of changes, Apply to other weeks and "is locked" messages all use setup's names
+- Publish's list of changes, Apply to other weeks and "Locked: …" messages all use setup's names
   now, and two bunks of one name are said with their division (2026-12-11, #715).
 - Update to match setup's list, and your AI's read of a week, name two bunks of one name with
   their division (2026-12-11, #715).

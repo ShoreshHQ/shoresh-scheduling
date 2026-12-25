@@ -84,8 +84,8 @@ public with sharing class AgentAskFirst {
    * at once, so whatever its yes would be refused for (an elective over its seats at Finalize,
    * seats still being worked on at Clear, a version kept as history) is refused now, in the same
    * words, and nobody is asked a question whose yes can't be done. Nothing it tried is kept: its
-   * rows are rolled back, no background save starts and nothing is sent (trying), and its Undo is
-   * not answered.
+   * rows are rolled back, no background save starts and nothing is sent (trying), and neither its
+   * Undo nor what its days had no room for is answered.
    */
   private static void refuseAsTheYesWould(
     AgentRequest.Change change,
@@ -99,6 +99,7 @@ public with sharing class AgentAskFirst {
       trying = false;
       Database.rollback(before);
       AgentUndoHeld.forget();
+      NotPlacedUnsaid.forget();
     }
   }
 

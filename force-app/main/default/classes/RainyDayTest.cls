@@ -447,11 +447,12 @@ private class RainyDayTest {
         new List<String>{ mark('Group A', 'Gym games') },
         ScheduleViews.open(rebuilt.versionId).days[0].rain
       );
-      Boolean undone = GeneratedUndoController.undoBuild(
-        draftId,
-        rebuilt.versionId,
-        WeekTickets.stamp(ScheduleDays.read(draftId))
-      );
+      Boolean undone =
+        GeneratedUndoController.undoBuild(
+          draftId,
+          rebuilt.versionId,
+          WeekTickets.stamp(ScheduleDays.read(draftId))
+        ) != null;
       Test.stopTest();
       Assert.isTrue(undone);
       Assert.areEqual(

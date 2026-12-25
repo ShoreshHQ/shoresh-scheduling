@@ -104,13 +104,13 @@ public with sharing class GeneratedDrafts {
    * Restore on a week not generated yet (Greg's decision 9: any version opens here): the version
    * becomes the week's Generated draft, as ManualVersions.restoreInto brings it into one (its
    * option, its locks, the placed cells of a version it didn't build locked). There is nothing to keep
-   * first. False, with nothing written, when the week got its Generated draft meanwhile; the
-   * screen then offers Reload.
+   * first. Returns restoreInto's lines, or null, with nothing written, when the week got its
+   * Generated draft meanwhile; the screen then offers Reload.
    */
-  public static Boolean startFrom(Id programId, Id weekId, Id versionId) {
+  public static List<String> startFrom(Id programId, Id weekId, Id versionId) {
     lockProgram(programId);
     if (find(programId, weekId) != null) {
-      return false;
+      return null;
     }
     Savepoint beforeStart = Database.setSavepoint();
     try {
@@ -124,8 +124,7 @@ public with sharing class GeneratedDrafts {
       );
       Database.insert(draft, AccessLevel.USER_MODE);
       // A new draft has no days, so the revision it was "seen" at is empty.
-      ManualVersions.restoreInto(lockedToEdit(draft.Id), versionId, '');
-      return true;
+      return ManualVersions.restoreInto(lockedToEdit(draft.Id), versionId, '');
     } catch (Exception e) {
       Database.rollback(beforeStart);
       throw e;

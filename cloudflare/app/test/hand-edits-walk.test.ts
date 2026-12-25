@@ -71,7 +71,7 @@ describe("a week changed by hand, walked", () => {
           await page.keyboard.press("Enter");
           const notice = week.within.locator('[data-id="notice"]');
           await notice.waitFor();
-          assert.match(await notice.innerText(), /is locked\./);
+          assert.match(await notice.innerText(), /^Locked: /);
           await picture(page, `21-${key}-locked-is-refused`);
           await page.keyboard.press("Delete");
           await page.waitForTimeout(500);
@@ -125,12 +125,11 @@ describe("a week changed by hand, walked", () => {
           await picture(page, `23-${key}-manual-schedule`);
 
           // A version, a change after it, and the version back.
-          const versions = week.within.locator('[data-id="versions-button"]');
           const panel = week.within.locator('[data-id="versions-panel"]');
           const line = panel.locator(".version").filter({
             has: page.locator(".version-name", { hasText: "First go" })
           });
-          await versions.click();
+          await week.out.versions();
           await panel.locator('[data-id="save-name"]').fill("First go");
           await panel.locator('[data-id="save-button"] button').click();
           await line.waitFor();
@@ -139,15 +138,15 @@ describe("a week changed by hand, walked", () => {
           await week.type(three, name);
           await week.shows(blank, { ...placed, [three]: name });
           if (!(await panel.isVisible())) {
-            await versions.click();
+            await week.out.versions();
           }
           await line.locator('[data-action="open"]').click();
           await week.shows(blank, placed);
 
           await page.keyboard.press("Escape");
-          await week.within.locator('[data-id="publish"]').click();
+          await week.out.publish();
           const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-          const published = week.within.locator('[data-id="published-menu"]');
+          const { published } = week.out;
           await ask.or(published).first().waitFor();
           if (await ask.isVisible()) {
             await ask.locator('[data-id="yes"]').click();
@@ -268,7 +267,7 @@ describe("a week changed by hand, walked", () => {
       await week.at(other).focus();
       await page.keyboard.press("Delete");
       await week.shows(built, { [one]: "Archery*", [other]: "Open" });
-      await week.choose("build-menu", '[data-action="FillOpen"]');
+      await week.choose("build-menu", '[data-id="build-FillOpen"]');
       for (let n = 0; (await week.all())[other] === "Open"; n++) {
         assert.ok(n < 100, "nothing filled it");
         await page.waitForTimeout(100);

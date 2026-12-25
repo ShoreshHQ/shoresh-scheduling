@@ -328,6 +328,24 @@ describe("the screens' files, made on this computer", () => {
       "Week 1 - Imported from sample-week.xlsx - Bunk 2.xlsx"
     ]);
 
+    // What had no room is in no cell of the file, so it is said beside it (INGEST-4.20).
+    const lines = ["Art · Bunk 3 · Monday", "Relay · Blue · Opening"];
+    const crowded = await make(
+      "download_schedule",
+      { week: "Week 1" },
+      {
+        ...read,
+        opened: {
+          ...opened(),
+          notPlaced: [lines[0]],
+          specials: { days: [], events: [], notPlaced: [lines[1]] }
+        }
+      }
+    );
+    expect(JSON.parse(crowded.done.text).not_placed).toEqual(lines);
+    const plainly = await make("download_schedule", { week: "Week 1" }, read);
+    expect(JSON.parse(plainly.done.text)).not.toHaveProperty("not_placed");
+
     const empty = await make(
       "download_schedule",
       { week: "Week 1" },

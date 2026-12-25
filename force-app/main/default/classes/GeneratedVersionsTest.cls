@@ -11,7 +11,7 @@
  */
 @IsTest
 private class GeneratedVersionsTest {
-  private static final String LOCKED_HERE = 'Group A · Monday · Period 2 is locked.';
+  private static final String LOCKED_HERE = 'Locked: Group A · Monday · Period 2';
 
   /** What the draft's days are saved at now, as a screen that just read them has it. */
   private static String revisionNow(Id draftId) {
@@ -159,11 +159,8 @@ private class GeneratedVersionsTest {
       );
       String seen = revisionNow(draftId);
       Integer before = Limits.getQueries();
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        mine,
-        seen
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(draftId, mine, seen) != null;
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
       Assert.isTrue(restored);
@@ -203,11 +200,12 @@ private class GeneratedVersionsTest {
       Test.startTest();
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
       tryAnother(3, 'Soccer');
-      Boolean undone = GeneratedUndoController.undoBuild(
-        draftId,
-        mine,
-        revisionNow(draftId)
-      );
+      Boolean undone =
+        GeneratedUndoController.undoBuild(
+          draftId,
+          mine,
+          revisionNow(draftId)
+        ) != null;
       Test.stopTest();
       Assert.isTrue(undone);
       Assert.areEqual(
@@ -236,11 +234,8 @@ private class GeneratedVersionsTest {
       tryAnother(2, 'Soccer');
       String now = revisionNow(draftId);
       Integer versions = GeneratedTestData.versions();
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        mine,
-        seen
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(draftId, mine, seen) != null;
       Test.stopTest();
       Assert.isFalse(restored);
       // Nothing changed: their week stays, and no Before Restore was kept.
@@ -260,11 +255,12 @@ private class GeneratedVersionsTest {
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
       Test.startTest();
       lockPeriod2(draftId, GeneratedWeek.UNLOCK);
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        mine,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          mine,
+          revisionNow(draftId)
+        ) != null;
       Boolean lockBack = period2Locked(draftId);
       String restoredAt = revisionNow(draftId);
       // A Rebuild on the restored week that changes the restored lock's cell: refused.
@@ -299,7 +295,7 @@ private class GeneratedVersionsTest {
           draftId,
           mine,
           beforeIt.revision
-        )
+        ) != null
       );
       String restoredAt = revisionNow(draftId);
       // A Rebuild from a screen that read the week before the Restore writes nothing.
@@ -332,11 +328,12 @@ private class GeneratedVersionsTest {
       Id manualVersion = manualVersionWithSwim(ids);
       Id manualId = version(manualVersion).SourceSchedule__c;
       String manualBefore = revisionNow(manualId);
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        manualVersion,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          manualVersion,
+          revisionNow(draftId)
+        ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
       GeneratedInputs.Inputs after = GeneratedTestData.inputs();
@@ -413,11 +410,12 @@ private class GeneratedVersionsTest {
       // Restoring it locks its placed cells (Greg, 2026-11-04); importing it does not.
       Id imported = manualVersionWithSwim(ids);
       update new Schedule__c(Id = imported, Origin__c = 'Imported');
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        imported,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          imported,
+          revisionNow(draftId)
+        ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
       // Its placed cell is a hand choice, so it comes in locked; its Open cell does not.
@@ -511,11 +509,12 @@ private class GeneratedVersionsTest {
           new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
         }
       );
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        manualVersion,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          manualVersion,
+          revisionNow(draftId)
+        ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
       // The placed cell comes in locked; the Open cell keeps its lock, so a Rebuild leaves it empty.
@@ -533,19 +532,21 @@ private class GeneratedVersionsTest {
       Id manualVersion = manualVersionWithSwim(ids);
       Test.startTest();
       Integer before = Limits.getQueries();
-      Boolean started = GeneratedScheduleController.restoreVersionAsNew(
-        ids.get('Main'),
-        ids.get('Week 1'),
-        manualVersion
-      );
+      Boolean started =
+        GeneratedScheduleController.restoreVersionAsNew(
+          ids.get('Main'),
+          ids.get('Week 1'),
+          manualVersion
+        ) != null;
       Integer used = Limits.getQueries() - before;
       // Once the week has its Generated Schedule, a second start is refused, nothing changed.
       String startedAt = GeneratedTestData.inputs().revision;
-      Boolean again = GeneratedScheduleController.restoreVersionAsNew(
-        ids.get('Main'),
-        ids.get('Week 1'),
-        manualVersion
-      );
+      Boolean again =
+        GeneratedScheduleController.restoreVersionAsNew(
+          ids.get('Main'),
+          ids.get('Week 1'),
+          manualVersion
+        ) != null;
       Assert.isTrue(started);
       Assert.isFalse(again);
       Assert.isTrue(used <= 18, 'Restore on a new week used ' + used);
@@ -667,11 +668,12 @@ private class GeneratedVersionsTest {
       tryAnother(3, 'Soccer');
       GeneratedScheduleController.unpublish(draftId, published.published.id);
       Id copyId = published.published.id;
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        copyId,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          copyId,
+          revisionNow(draftId)
+        ) != null;
       // Read before stopTest: publishing above (with the week's special days, ADR 0014 slice 5)
       // leaves the setup's own limits too little room.
       Decimal option = version(copyId).EngineOption__c;

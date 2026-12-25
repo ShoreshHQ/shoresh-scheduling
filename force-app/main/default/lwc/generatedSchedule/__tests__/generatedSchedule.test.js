@@ -1,11 +1,15 @@
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
 import {
-  counterText,
+  placedText,
+  whyWords,
   expectCleanGrid,
   find,
   findAll,
-  whyLines
+  whyLines,
+  editorRoot,
+  whyButton,
+  openVersions
 } from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
@@ -124,30 +128,31 @@ async function built(inputs, extra) {
 }
 
 const qa = (element, selector) => findAll(element, selector);
-const action = (element, name) => q(element, `[data-action="${name}"]`);
+const action = (element, name) => q(element, `[data-id="build-${name}"]`);
 const grid = (element) => q(element, '[data-id="edit-grid"]');
 const cells = (element) => [
   ...grid(element).shadowRoot.querySelectorAll("[data-cell]")
 ];
 const checks = (element) => q(element, "c-week-checks");
 const buildMenu = (element) => q(element, '[data-id="build-menu"]');
+const optionOf = (row) => row.dataset.id.slice("build-Option:".length);
 /** The options in the Build menu: each one's number, and the one checked. */
 const optionValues = (element) =>
-  qa(element, "[data-option]").map((row) => row.dataset.option);
+  qa(element, '[data-id^="build-Option:"]').map(optionOf);
 const optionShown = (element) => {
-  const row = qa(element, "[data-option]").find(
+  const row = qa(element, '[data-id^="build-Option:"]').find(
     (r) => r.getAttribute("aria-checked") === "true"
   );
-  return row ? row.dataset.option : null;
+  return row ? optionOf(row) : null;
 };
 const chooseOption = (element, value) =>
-  q(element, `[data-option="${value}"]`).click();
+  q(element, `[data-id="build-Option:${value}"]`).click();
 /** The counter's dropdown, opened: its rows (c-week-checks). */
 async function openCounter(element) {
-  const word = checks(element)
-    .shadowRoot.querySelector('[data-id="counter"]')
-    .shadowRoot.querySelector('[data-id="button"]');
+  const word = whyButton(element);
   if (word.getAttribute("aria-expanded") !== "true") {
+    buildMenu(element).shadowRoot.querySelector('[data-id="button"]').click();
+    await flush();
     word.click();
     await flush();
   }
@@ -168,26 +173,10 @@ describe("c-generated-schedule", () => {
     jest.resetAllMocks();
   });
 
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
+  // Greg 2026-12-25: Roots is in the side menu.
+  it("has no way back to Roots on its bar", async () => {
     const element = await render();
-    const back = element.shadowRoot.querySelector("c-roots-back");
-    expect(back.getAttribute("slot")).toBe("pickers");
-    expect(back.nextElementSibling.dataset.id).toBe("week");
-    // A picker follows: its own divider separates them.
-    expect(
-      back.shadowRoot.querySelector(".scheduler-rail-line")
-    ).not.toBeNull();
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
-  });
-
-  it("‹ Roots alone draws no divider of its own, so none is doubled before Edit", async () => {
-    const element = await render(camp(SMALL), { ...SETUP, weeks: [] });
-    const back = element.shadowRoot.querySelector("c-roots-back");
-    expect(back.lineless).toBe(true);
-    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).toBeNull();
+    expect(q(element, "c-roots-back")).toBeNull();
   });
 
   it("offers Generate a schedule for a week not generated yet, and nothing else", async () => {
@@ -238,11 +227,26 @@ describe("c-generated-schedule", () => {
 
   it("lists a blank week's fixed activities that couldn't be placed", async () => {
     const element = await render(
-      camp({ ...SMALL, notPlaced: ["Rest · Bunk 1 · Monday"] })
+      camp({
+        ...SMALL,
+        // Two bunks can share a name: both are listed.
+        notPlaced: ["Rest · Bunk 1 · Monday", "Rest · Bunk 1 · Monday"]
+      })
     );
-    expect(q(element, '[data-id="not-placed"]').textContent).toContain(
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([
+      "Rest · Bunk 1 · Monday",
       "Rest · Bunk 1 · Monday"
-    );
+    ]);
+  });
+
+  it("names what a special day it shows had no room for", async () => {
+    const line = "Sack race · Bunk 1 · Tuesday · Relays";
+    const loaded = camp({ ...SMALL });
+    loaded.specials = { days: [], notPlaced: [line] };
+    const element = await render(loaded);
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([line]);
   });
 
   describe("the same layout as Manual Build", () => {
@@ -261,32 +265,17 @@ describe("c-generated-schedule", () => {
       expect(after.assignedSlot.name).toBe("pickers");
     });
 
-    it("the counter sits on the rail's right (the editor's checks slot), as on Manual Build", async () => {
+    it("Build holds the build's own rows; Publish, with Versions in it, ends the bar", async () => {
       const element = await render();
       await generate(element);
-      expect(checks(element).assignedSlot.name).toBe("checks");
-    });
-
-    it("Build sits after Edit; Versions and Publish at the rail's right edge, after the counter", async () => {
-      const element = await render();
-      await generate(element);
-      expect(buildMenu(element).assignedSlot.name).toBe("tools");
-      expect(buildMenu(element).label).toBe("Build");
       expect(action(element, "StartOver").parentElement).toBe(
         buildMenu(element)
       );
-      expect(q(element, '[data-id="versions"]').assignedSlot.name).toBe("end");
-      expect(q(element, '[data-id="publish-area"]').assignedSlot.name).toBe(
+      expect(q(element, '[data-id="publish-menu"]').assignedSlot.name).toBe(
         "end"
       );
-      const follows = (a, b) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-      expect(
-        follows(
-          q(element, '[data-id="versions"]'),
-          q(element, '[data-id="publish"]')
-        )
-      ).toBeTruthy();
+      expect(element.shadowRoot.querySelector("c-versions")).toBeNull();
+      expect(await openVersions(element)).not.toBeNull();
     });
 
     it("another week not generated yet: the last week's grid goes, the pickers stay put", async () => {
@@ -322,13 +311,10 @@ describe("c-generated-schedule", () => {
     expect(request.days.map((d) => d.rows)).toEqual(
       expected.days.map((d) => d.rows)
     );
-    // Shown: the grid, the actions, the counter (as on Manual Build).
+    // Shown: the grid, the actions, and how much is placed, said.
     expect(q(element, '[data-id="start"]')).toBeNull();
     expect(grid(element)).not.toBeNull();
     expect(action(element, "Rebuild")).not.toBeNull();
-    expect(counterText(element)).toBe(
-      `${expected.cells.filled}of ${expected.cells.total} placed`
-    );
     expect(q(element, '[data-id="announce"]').textContent).toContain(
       `${expected.cells.filled} of ${expected.cells.total} placed.`
     );
@@ -759,7 +745,7 @@ describe("c-generated-schedule", () => {
       notes: lines(agent.notes)
     }).toEqual(screen);
     // The counter's number and its words, drawn side by side.
-    expect(agent.placed.replace(" ", "")).toBe(counterText(element));
+    expect(agent.placed.replace(" ", "")).toBe(placedText(element));
     // Every cell filled: the screen leaves out "0 still needed"; the agent's number is 0.
     const stillNeeded = root.querySelector('[data-id="still-needed"] b');
     expect(agent.still_needed).toBe(
@@ -1058,7 +1044,7 @@ describe("c-generated-schedule", () => {
     await settle(element);
     expect(sent(1).action).toBe("TryAnother");
     expect(sent(1).option).toBe(2);
-    expect(element.shadowRoot.activeElement).toBe(buildMenu(element));
+    expect(editorRoot(element).activeElement).toBe(buildMenu(element));
     const second = await built(inputs, { option: 2, mode: MODE.FULL });
     expect(sent(1).days.map((d) => d.rows)).toEqual(
       second.days.map((d) => d.rows)
@@ -1067,8 +1053,10 @@ describe("c-generated-schedule", () => {
     // Build lists the options tried, the one shown checked ("Option 2").
     expect(optionShown(element)).toBe("2");
     expect(optionValues(element)).toEqual(["1", "2"]);
-    expect(q(element, '[data-option="2"]').textContent.trim()).toBe("Option 2");
-    expect(q(element, '[data-option="2"]').getAttribute("role")).toBe(
+    expect(q(element, '[data-id="build-Option:2"]').textContent.trim()).toBe(
+      "Option 2"
+    );
+    expect(q(element, '[data-id="build-Option:2"]').getAttribute("role")).toBe(
       "menuitemradio"
     );
     saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer(3)));
@@ -1086,7 +1074,8 @@ describe("c-generated-schedule", () => {
     const element = await render(inputs);
     await generate(element);
     // The small week fills every cell.
-    expect(counterText(element)).toBe("10of 10 placed");
+    // Every cell filled: nothing to look at, so no Why row.
+    expect(whyWords(element)).toBeNull();
     expect(action(element, "FillOpen").disabled).toBe(true);
 
     // Start over leaves cells Open; then Fill the open cells fills them, in fill mode.
@@ -1137,7 +1126,7 @@ describe("c-generated-schedule", () => {
       day.rows.forEach((row) => expect(row).toBe("1,,,"));
     });
     // Bunk 1's three periods and Bunk 2's two morning ones, on two days.
-    expect(counterText(element)).toBe("0of 10 placed");
+    expect(placedText(element)).toBe("0of 10 placed");
   });
 
   it("someone else's save first: says so, writes nothing over it, and Reload shows theirs", async () => {
@@ -1151,7 +1140,7 @@ describe("c-generated-schedule", () => {
     const box = q(element, '[data-id="conflict"]');
     expect(box.getAttribute("role")).toBe("alert");
     // The statement only: the Reload button is the way to act on it.
-    expect(box.querySelector("p").textContent).toBe(
+    expect(box.querySelector("span").textContent).toBe(
       "Someone else changed this schedule since you opened it."
     );
     expect(box.textContent).not.toContain("Open it again");
@@ -1255,7 +1244,7 @@ describe("c-generated-schedule", () => {
     // One polite region on the screen: the editor's (Versions says things through it).
     expect(element.shadowRoot.querySelectorAll("[aria-live]")).toHaveLength(0);
     expect(findAll(element, "[aria-live]")).toHaveLength(1);
-    const versions = q(element, "c-versions");
+    const versions = await openVersions(element);
     expect(versions.shadowRoot.querySelector("[aria-live]")).toBeNull();
   });
 
@@ -1347,8 +1336,7 @@ describe("c-generated-schedule", () => {
     ["Rebuild", "TryAnother", "StartOver"].forEach((name) =>
       expect(action(element, name).disabled).toBe(true)
     );
-    expect(q(element, "[data-option]").disabled).toBe(true);
-    expect(buildMenu(element).disabled).toBe(true);
+    expect(q(element, '[data-id^="build-Option:"]').disabled).toBe(true);
     answerRead(camp({ ...SMALL, scheduleId: SCHEDULE, option: 2 }));
     await flush();
     expect(action(element, "TryAnother").disabled).toBe(false);
@@ -1392,7 +1380,7 @@ describe("c-generated-schedule", () => {
     inputs.groups = inputs.groups.slice(0, 1);
     const element = await render(inputs);
     // Placed: only Bunk 1's six cells (three periods on two days) are to fill.
-    expect(counterText(element)).toBe("0of 6 placed");
+    expect(placedText(element)).toBe("0of 6 placed");
     // Every Bunk 2 cell but Flagpole (fixed, it stays) is hatched, Not at camp (the second
     // column).
     const bunk2 = cells(element).filter(
@@ -1427,7 +1415,7 @@ describe("c-generated-schedule", () => {
       "Bunk 1 · Tuesday · Period 3: No activity fits here"
     ]);
     // Placed counts them as not filled.
-    expect(counterText(element)).not.toMatch(/^(\d+)of \1 placed$/);
+    expect(placedText(element)).not.toMatch(/^(\d+)of \1 placed$/);
   });
 
   it("the engine's notes with no cell are in the Why list for the week it just built", async () => {
@@ -1794,7 +1782,7 @@ describe("c-generated-schedule", () => {
       answerRead(camp({ ...SMALL, scheduleId: SCHEDULE, option: 3 }));
       await flush();
       expect(action(element, "TryAnother").disabled).toBe(false);
-      expect(element.shadowRoot.activeElement).toBe(buildMenu(element));
+      expect(editorRoot(element).activeElement).toBe(buildMenu(element));
       expect(q(element, '[data-id="announce"]').textContent).toContain(
         "Week 1 as saved now."
       );
@@ -2012,7 +2000,7 @@ describe("c-generated-schedule", () => {
     it("after the first Generate, focus is on Build; after one the engine can't build, on Generate", async () => {
       const element = await render();
       await generate(element);
-      expect(element.shadowRoot.activeElement).toBe(buildMenu(element));
+      expect(editorRoot(element).activeElement).toBe(buildMenu(element));
 
       document.body.removeChild(element);
       const none = await render(camp({ ...SMALL, activities: [] }));

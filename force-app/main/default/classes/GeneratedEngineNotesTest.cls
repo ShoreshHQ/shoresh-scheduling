@@ -212,11 +212,12 @@ private class GeneratedEngineNotesTest {
       Id draftId = generatedWith(notes(ids, 'full'));
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
       Test.startTest();
-      Boolean restored = GeneratedScheduleController.restoreVersion(
-        draftId,
-        mine,
-        revisionNow(draftId)
-      );
+      Boolean restored =
+        GeneratedScheduleController.restoreVersion(
+          draftId,
+          mine,
+          revisionNow(draftId)
+        ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
       Assert.isNull(stored(draftId));

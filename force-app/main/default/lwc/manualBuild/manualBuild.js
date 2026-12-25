@@ -61,6 +61,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   versionsWorking = false;
   // The version just restored, "on screen now" until the next edit (desktop VersionsDropdown).
   restoredId = null;
+  // What Print and Excel offer in the Publish menu (the week editor's outchange).
+  out = null;
   // A Restore refused because someone saved the week since this screen read it: offers Reload.
   restoreRefused = false;
   // A week shown before the editor was drawn: given to it as soon as it is.
@@ -321,8 +323,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     // Publish and Unpublish are disabled while the week is read: one focused gets focus back.
     const focused = this.template.activeElement;
     const focusedId = focused && focused.dataset ? focused.dataset.id : null;
-    if (focusedId === "publish" || focusedId === "unpublish") {
-      this.focusOn = focusedId;
+    if (focusedId === "publish-menu") {
+      this.focusOn = "publish";
     }
     this.reads += 1;
     try {
@@ -406,10 +408,14 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     return lines.length ? lines : null;
   }
 
-  /** Just after Start a blank week: fixed or recurring activities whose slot was taken. */
+  /** What had no room: as the week started, in a day saved so, or in a special day it shows. */
   get notPlaced() {
-    const lines = (this.draft && this.draft.notPlaced) || [];
-    return lines.length ? lines : null;
+    const { notPlaced = [], specials } = this.draft || {};
+    const lines = [
+      ...(notPlaced || []),
+      ...((specials && specials.notPlaced) || [])
+    ];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   get showStart() {
@@ -588,7 +594,9 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
    * it is.
    */
   get publishDisabled() {
-    return this.publishing || this.versionsBusy || this.reads > 0;
+    return (
+      !this.canPublish || this.publishing || this.versionsBusy || this.reads > 0
+    );
   }
 
   get leftOutLabel() {
@@ -692,7 +700,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.dayReadable) {
         items.push({
           value: "clear-day",
-          label: "Clear day",
+          label: "Clear Day",
           dataId: "clear-day",
           disabled: clearHeld
         });
@@ -700,7 +708,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.canCopyDay) {
         items.push({
           value: "copy-day",
-          label: "Copy day to…",
+          label: "Copy Day To…",
           dataId: "copy-day",
           disabled,
           children: this.copyTargets.map((target) => ({
@@ -714,7 +722,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     if (this.isGroup) {
       items.push({
         value: "clear-group-day",
-        label: "Clear day",
+        label: "Clear Day",
         dataId: "clear-group-day",
         disabled: clearHeld,
         children: this.clearDayTargets.map((target) => ({
@@ -755,7 +763,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   }
 
   get clearWeekLabel() {
-    return `Clear ${this.t.sIn("Week")}`;
+    return `Clear ${this.t.s("Week")}`;
   }
 
   /** The week Copy day to… can copy to: the week's other days, and all of them at once. */
@@ -764,7 +772,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       .filter((d) => d.index !== this.dayIndex)
       .map((d) => ({ value: String(d.index), label: d.label }));
     return others.length > 1
-      ? [...others, { value: "all", label: "All other days" }]
+      ? [...others, { value: "all", label: "All Other Days" }]
       : others;
   }
 

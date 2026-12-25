@@ -1,4 +1,5 @@
 @import "c/tokens";
+@import "c/scheduleBar";
 
 /* The editor sits in its host as a plain block. */
 :host {
@@ -10,112 +11,23 @@
   position: relative;
 }
 
-/*
- * The rail (docs/design/manual-build.html #b, spacing-spec.md part 2, layout B): one item tall
- * plus the zone's inset, three parts. Left and right share the free width, but the left starts
- * with a head start of the grid's time column and its gap, so the days in the middle sit over
- * the grid's cells, not the page's centre. Inside each part, the round 11 grammar: items 4
- * apart, a thin line with 8 each side between groups. It sits beside the menu, so how much room it
- * has isn't the window's width: when its parts don't fit on one line they wrap, in order.
- */
-.rail {
-  --offset: calc(var(--scheduler-head-w) + var(--scheduler-space-cell-gap));
-  box-sizing: border-box;
-  display: flex;
+/* Movement: a group and its total, its days beneath. */
+.moves {
   flex-wrap: wrap;
-  row-gap: var(--scheduler-s2);
-  align-items: center;
-  min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
-  padding: var(--scheduler-space-pad);
-  font-family: var(--scheduler-font-sans);
-  font-size: var(--scheduler-font-size);
-  line-height: 1.25;
-  color: var(--scheduler-text-1);
+  row-gap: 2px;
+  padding-top: var(--scheduler-s2);
+  padding-bottom: var(--scheduler-s2);
 }
 
-/* A part never gets narrower than what it holds: with too little room the days give a little
-   of their centring rather than slide under the views or the counter. */
-.side {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  min-width: max-content;
-}
-
-.side_left {
-  flex-basis: var(--offset);
-}
-
-.side_right {
-  justify-content: flex-end;
-}
-
-.mid {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-width: 0;
-}
-
-/* The views sit against the days, with the one group line either side. */
-.views {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-
-.group {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-}
-
-/* Many bunks in Group View: the row scrolls rather than pushing the rail apart. */
-.group_scroll {
-  max-width: 60vw;
-  overflow-x: auto;
-  padding: 2px;
-}
-
-.pill-sub {
-  font-weight: 400;
+.moves-days {
+  flex-basis: 100%;
   color: var(--scheduler-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* A menu row whose rows are open under it turns its chevron up. */
 .chevron_open {
   transform: rotate(180deg);
-}
-
-/* Narrow: a part takes its own line, and wraps inside itself if it's wider than the frame. */
-@media (max-width: 75em) {
-  .side,
-  .side_left,
-  .mid {
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .views {
-    margin-left: 0;
-  }
-}
-
-/* A phone: too narrow for a menu to open from its item, so the rail's open across it, under it
-   (c/railPop, c/versions, c/weekChecks). Only the rail's: a menu elsewhere
-   stays by its own item. */
-@media (max-width: 40em) {
-  .rail {
-    position: relative;
-    --scheduler-pop-host: static;
-    --scheduler-pop-across: none;
-    --scheduler-pop-left: 0;
-    --scheduler-pop-right: 0;
-    --scheduler-pop-width: auto;
-  }
 }
 
 /* The grid's zone and the drawer's: each with its zone's inset on every side, as wide as each
@@ -261,19 +173,7 @@
   font-weight: 600;
 }
 
-/* The message row under the rail (Greg 2026-11-12: a message never moves the screen): always
-   one line high, empty or not, so the grid under it stays put when a message comes or goes. Two
-   messages at once sit side by side. */
-.messages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--scheduler-s4, 16px);
-  min-height: 32px;
-  margin: 0 0 8px;
-}
-
-/* A refused move: a quiet line under the rail. */
+/* A quiet line in the bar: a refused move, a tool's Undo. */
 .notice {
   margin: 0;
   font-size: 13px;
@@ -294,20 +194,32 @@
   padding: 0 0.5rem;
 }
 
+/* The days are all as wide, so a short week's room is the same. */
+.pill {
+  justify-content: center;
+  min-width: calc(2rem + 2 * var(--scheduler-space-control-x));
+}
+
 /* A day a special day replaces: its name after the day on the pill, "Fri · Visiting Day"
-   (mockup design-research/special-r1 placed.html); quiet until the pill is the one shown. A long
-   name ends in "…" (the pill's own name says it whole), and on a phone the days wrap. */
+   (mockup design-research/special-r1 placed.html); quiet until the pill is the one shown. It takes
+   only the free width beside the days, never moving another group; what doesn't fit ends in "…"
+   (whole on hover, and read out). */
+.bar-choice > .bar-group {
+  justify-content: center;
+  width: 100%;
+}
+
+.pill_named {
+  flex: 0 1 auto;
+}
+
 .pill-special {
-  max-width: min(16em, calc(100vw - 14rem));
+  flex: 1 1 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
   color: var(--scheduler-text-2);
-}
-
-.group_days {
-  flex-wrap: wrap;
 }
 
 .pill_on .pill-special {

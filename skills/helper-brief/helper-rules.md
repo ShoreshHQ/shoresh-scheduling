@@ -7,7 +7,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Load the skills your brief names. Your report says what each one changed.
 - Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
-  changes no branch, pushes nothing and posts nothing.
+  changes no branch and posts nothing. It pushes nothing but a scratch branch for
+  `skills/walk-the-screens`, which it deletes after.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
   Helpers share the scratchpad and have overwritten each other's files.
 
@@ -17,14 +18,17 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
   There is no `timeout` command.
 - One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
-  work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
-  safety check can refuse it inside a script), and never remove one you didn't make.
-- When you take the lock, write who you are, what for and when into a file named like the lock
-  with `.owner` in place of `.lock` in `/tmp`, beside it (not inside it, or `rmdir` fails), and
-  remove that file when you let go. Hold the lock
-  for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
-  looked abandoned for 16 minutes while three helpers waited).
+  tests: `skills/helper-brief/heavy-lock.sh take <your worktree's name> "what for"`. If it fails,
+  someone has it: do other work and try again. Two jobs in one worktree need two names. After:
+  `skills/helper-brief/heavy-lock.sh release <the same name>`. Run nothing heavy until `take` has
+  succeeded, and never remove the lock by hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
+  and two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
+  after checking that the named helper and its job have ended.
+- Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
+  held lock looked abandoned for 16 minutes while three helpers waited).
+- Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
+  `rm -rf "${D:?}"` (2026-12-25: a clean-up line, stopped before it ran, would have deleted the home
+  folder had its temporary folder not been made).
 - Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
   could have hit another session's script).
 - The Salesforce test org only on a turn the coordinator gives you, and only as
@@ -36,8 +40,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
   the coordinator that folder and the command.
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
-  `skills/walk-the-screens` (2026-12-25: five helpers queued for the Mac's lock to run it). Under the
-  lock, run only the one walk you are writing.
+  `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
+  scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
+  day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
+  only the one walk you are writing.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.

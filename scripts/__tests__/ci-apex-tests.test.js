@@ -45,6 +45,7 @@ describe("ci-apex-tests", () => {
           `${DIR}/AgentCellTest.cls`,
           `${DIR}/AgentCellTest.cls-meta.xml`,
           "docs/ci-setup.md",
+          "skills/helper-brief/heavy-lock.sh",
           "force-app/main/default/lwc/campSetupGrid/campSetupGrid.js"
         ],
         CLASSES

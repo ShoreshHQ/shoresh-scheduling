@@ -1,25 +1,29 @@
 <template>
   <div class="versions" onkeydown={handleKeydown} onclick={handleInsideClick}>
-    <!-- A plain button, so aria-expanded is on the button itself (as the desktop's). -->
-    <button
-      type="button"
-      class={buttonClass}
-      aria-expanded={expanded}
-      aria-label={buttonName}
-      title={buttonName}
-      onclick={handleToggle}
-      data-id="versions-button"
-    >
-      <span class="button-text">{buttonText}</span>
-      <svg class="scheduler-chevron" viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M3 4.5 6 7.5l3-3"></path>
-      </svg>
-    </button>
-    <template lwc:if={isOpen}>
-      <div class="scheduler-pop panel" data-id="versions-panel">
-        <div class="panel-head">
-          <div class="panel-title">{title}</div>
-        </div>
+    <template lwc:if={hasButton}>
+      <!-- A plain button, so aria-expanded is on the button itself (as the desktop's). -->
+      <button
+        type="button"
+        class={buttonClass}
+        aria-expanded={expanded}
+        aria-label={buttonName}
+        title={buttonName}
+        onclick={handleToggle}
+        data-id="versions-button"
+      >
+        <span class="button-text">{buttonText}</span>
+        <svg class="scheduler-chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5 6 7.5l3-3"></path>
+        </svg>
+      </button>
+    </template>
+    <template lwc:if={showsList}>
+      <div class={panelClass} data-id="versions-panel">
+        <template lwc:if={hasButton}>
+          <div class="panel-head">
+            <div class="panel-title">{title}</div>
+          </div>
+        </template>
         <div class="panel-list">
           <template lwc:if={unread}>
             <div class="empty slds-text-color_error" data-id="unread">

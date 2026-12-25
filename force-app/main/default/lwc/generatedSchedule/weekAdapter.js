@@ -13,7 +13,7 @@ import keepGeneratedWeek from "@salesforce/apex/RainyDayController.keepGenerated
  * Where Generated Schedule's week is saved, beside c/generatedWeek (which reads and saves the
  * week itself): the calls to the server of this screen's own, and its side of c/buildWeek and
  * c/buildScreen. The week is loadWeek's answer (loaded), read again whole after an update or a
- * Restore (the server sends back only whether it was done).
+ * Restore (the server sends back only whether it was done, and what had no room).
  */
 export function generatedWeekAdapter(host) {
   return {
@@ -40,22 +40,30 @@ export function generatedWeekAdapter(host) {
     // A week not generated yet: the version becomes its Generated Schedule (decision 9). Undo
     // keeps the week first as "Before Undo", Restore as "Before Restore" (word walk W6).
     restoreVersion: async ({ scheduleId, versionId, seenRevisions, undo }) => {
-      let done;
+      // What had no room, a line each; nothing when it was refused.
+      let notPlaced;
       if (!scheduleId) {
-        done = await restoreVersionAsNew({
+        notPlaced = await restoreVersionAsNew({
           programId: host.programId,
           weekId: host.weekId,
           versionId
         });
       } else if (undo) {
-        done = await undoBuild({ scheduleId, versionId, seenRevisions });
+        notPlaced = await undoBuild({ scheduleId, versionId, seenRevisions });
       } else {
-        done = await restoreVersion({ scheduleId, versionId, seenRevisions });
+        notPlaced = await restoreVersion({
+          scheduleId,
+          versionId,
+          seenRevisions
+        });
       }
-      return { refused: !done };
+      return { refused: !notPlaced, notPlaced };
     },
     showRestored: (result, ticket, restored) =>
-      host.showRestoredWeek(ticket, restored),
+      host.showRestoredWeek(ticket, {
+        ...restored,
+        notPlaced: result.notPlaced
+      }),
     // Held as a save someone else's got in the way of is (Reload reads the week), on the quiet
     // line Manual Build shows for it, not the alert box.
     refuseRestore: (text) => {

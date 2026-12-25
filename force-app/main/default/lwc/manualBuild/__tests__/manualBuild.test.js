@@ -127,17 +127,11 @@ describe("c-manual-build", () => {
     jest.clearAllMocks();
   });
 
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
+  // Greg 2026-12-25: Roots is in the side menu.
+  it("has no way back to Roots on its bar", async () => {
     getDraft.mockResolvedValue(null);
     const element = await render(READY);
-    const back = element.shadowRoot.querySelector("c-roots-back");
-    // Slotted first into the editor's rail, before the week.
-    expect(back.getAttribute("slot")).toBe("pickers");
-    expect(back.nextElementSibling.dataset.id).toBe("week");
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(q(element, "c-roots-back")).toBeNull();
   });
 
   it("a week not started offers Start a blank week, which opens it", async () => {
@@ -262,16 +256,29 @@ describe("c-manual-build", () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockResolvedValue({
       ...draft(),
-      notPlaced: ["Rest · Bunk 2 · Monday"]
+      notPlaced: ["Rest · Bunk 2 · Monday", "Rest · Bunk 2 · Monday"]
     });
     const element = await render(READY);
     q(element, '[data-id="start-week"]').click();
     await flush();
     const note = q(element, '[data-id="not-placed"]');
     expect(note.textContent).toContain("Rest · Bunk 2 · Monday");
+    // Two bunks can share a name: both are listed.
+    expect(note.querySelectorAll("li")).toHaveLength(2);
     const dot = note.querySelector("c-dot");
     expect(dot.label).toBe("Not placed: the cell was taken");
     expect(dot.focusable).toBe(true);
+  });
+
+  it("names what a special day it shows had no room for", async () => {
+    const line = "Sack race · Bunk 1 · Tuesday · Relays";
+    getDraft.mockResolvedValue({
+      ...draft(),
+      specials: { days: [], notPlaced: [line] }
+    });
+    const element = await render(READY);
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([line]);
   });
 
   it("is a keyboard grid with one cell in the tab order; arrows move between cells", async () => {

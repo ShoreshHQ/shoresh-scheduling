@@ -98,6 +98,7 @@ public with sharing class ScheduleDaySaves {
       );
       for (DaySave save : savesBySchedule.get(scheduleId)) {
         batch.add(save);
+        NotPlacedUnsaid.isGone(scheduleId, save.day);
       }
       toSave.addAll(batch.toSave);
       toDelete.addAll(batch.toDelete);
@@ -146,6 +147,7 @@ public with sharing class ScheduleDaySaves {
         : new List<ScheduleDay__c>();
       Integer revision = nextRevision(before, save.expectedRevision);
       revisions.put(save.day, revision);
+      ScheduleGridJoins.check(save.grid);
       List<String> texts = ScheduleGridParts.split(save.grid);
       Integer first = toSave.size();
       for (Integer i = 0; i < texts.size(); i++) {

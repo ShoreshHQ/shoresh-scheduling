@@ -1,17 +1,13 @@
 <template>
   <div class="schedules" data-id="schedules">
-    <!-- The rail (design-research/screens-r1 schedules.html; ADR 0005 part 2 §14), in Manual
-         Build's grammar (ADR 0008 part 7): left, the program and the week, then how to look at
-         it; centre, the days (or the bunk, or the activity), over the grid's cells; right,
-         Versions, then Excel and Print, the main button. -->
-    <div class="rail" data-id="rail">
-      <div class="side side_left">
-        <c-roots-back
-          lineless={backStandsAlone}
-          onbacktoroots={handleBackToRoots}
-        ></c-roots-back>
+    <!-- The bar every schedule has (c/scheduleBar): the program and the week; the days, the bunks or
+         the activity; how to look at it; then Versions, where other screens have Build; and
+         Excel and Print. -->
+    <div class="bar" data-id="rail">
+      <div class="bar-part bar-group bar-week">
         <template lwc:if={hasSeveralPrograms}>
           <c-rail-picker
+            class="scheduler-first-pick"
             label={programLabel}
             value={programId}
             options={programOptions}
@@ -24,105 +20,119 @@
             label={weekLabel}
             value={weekId}
             options={weekOptions}
-            arrows
+            steady
             onchange={handleWeek}
             data-id="week"
           ></c-rail-picker>
         </template>
-        <template lwc:if={opened}>
-          <div class="views">
-            <span class="scheduler-rail-line" role="presentation"></span>
-            <div class="group" role="group" aria-label="View">
-              <template for:each={viewButtons} for:item="button">
+      </div>
+      <template lwc:if={showChoice}>
+        <div class="bar-part bar-part_choice">
+          <span class="scheduler-rail-line" role="presentation"></span>
+          <div class="bar-choice">
+            <div
+              class={daysClass}
+              role="group"
+              aria-label={dayWord}
+              data-id="day-pills"
+            >
+              <template for:each={dayPills} for:item="day">
                 <button
-                  key={button.key}
+                  key={day.key}
                   type="button"
-                  class={button.className}
-                  aria-pressed={button.pressed}
-                  data-view={button.key}
-                  onclick={handleView}
+                  class={day.className}
+                  aria-pressed={day.pressed}
+                  aria-label={day.name}
+                  title={day.name}
+                  data-index={day.index}
+                  onclick={handleDay}
                 >
-                  {button.label}
+                  {day.short}<template lwc:if={day.special}
+                    ><svg
+                      class="flag"
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                      focusable="false"
+                      data-id="special-flag"
+                    >
+                      <path d="M3 10.5V1.75"></path>
+                      <path d="M3 2h6l-1.5 2.25L9 6.5H3"></path></svg></template
+                  ><template lwc:if={day.rain}
+                    ><svg
+                      class="flag"
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                      focusable="false"
+                      data-id="rain-drop"
+                    >
+                      <path
+                        d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
+                      ></path></svg
+                  ></template>
                 </button>
               </template>
             </div>
-            <span class="scheduler-rail-line" role="presentation"></span>
+            <template lwc:if={showGroupPicker}>
+              <c-rail-picker
+                label={groupLabel}
+                value={groupKey}
+                options={groupOptions}
+                onchange={handleGroup}
+                data-id="group-picker"
+              ></c-rail-picker>
+            </template>
+            <template lwc:if={showActivityPicker}>
+              <c-rail-picker
+                label={activityLabel}
+                value={activityValue}
+                options={activityOptions}
+                onchange={handleActivityPick}
+                data-id="activity-picker"
+              ></c-rail-picker>
+            </template>
+            <c-rail-picker
+              class={dayPickerClass}
+              label={dayWord}
+              value={dayValue}
+              options={dayOptions}
+              onchange={handleDayPicked}
+              data-id="day-picker"
+            ></c-rail-picker>
           </div>
-        </template>
-      </div>
-      <div class="mid">
-        <template lwc:if={showDayPills}>
-          <div
-            class="group"
-            role="group"
-            aria-label={dayWord}
-            data-id="day-pills"
-          >
-            <template for:each={dayPills} for:item="day">
+        </div>
+      </template>
+      <template lwc:if={opened}>
+        <div class="bar-part bar-views">
+          <span class="scheduler-rail-line" role="presentation"></span>
+          <div class="bar-group" role="group" aria-label="View">
+            <template for:each={viewButtons} for:item="button">
               <button
-                key={day.key}
+                key={button.key}
                 type="button"
-                class={day.className}
-                aria-pressed={day.pressed}
-                aria-label={day.name}
-                title={day.name}
-                data-index={day.index}
-                onclick={handleDay}
+                class={button.className}
+                aria-pressed={button.pressed}
+                data-view={button.key}
+                data-word={button.label}
+                onclick={handleView}
               >
-                {day.short}<template lwc:if={day.special}
-                  ><svg
-                    class="flag"
-                    viewBox="0 0 12 12"
-                    aria-hidden="true"
-                    focusable="false"
-                    data-id="special-flag"
-                  >
-                    <path d="M3 10.5V1.75"></path>
-                    <path d="M3 2h6l-1.5 2.25L9 6.5H3"></path></svg></template
-                ><template lwc:if={day.rain}
-                  ><svg
-                    class="flag"
-                    viewBox="0 0 12 12"
-                    aria-hidden="true"
-                    focusable="false"
-                    data-id="rain-drop"
-                  >
-                    <path
-                      d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
-                    ></path></svg
-                ></template>
+                {button.label}
               </button>
             </template>
           </div>
-        </template>
-        <template lwc:if={showGroupPicker}>
           <c-rail-picker
-            label={groupLabel}
-            value={groupKey}
-            options={groupOptions}
-            arrows
-            onchange={handleGroup}
-            data-id="group-picker"
+            class="bar-folded"
+            label="View"
+            value={view}
+            options={viewOptions}
+            steady
+            onchange={handleViewPicked}
+            data-id="view-picker"
           ></c-rail-picker>
-        </template>
-        <template lwc:if={showActivityPicker}>
-          <c-rail-picker
-            label={activityLabel}
-            value={activityValue}
-            options={activityOptions}
-            arrows
-            onchange={handleActivityPick}
-            data-id="activity-picker"
-          ></c-rail-picker>
-        </template>
-      </div>
-      <!-- Getting the week out, as on the desktop: Versions, then the exports, set apart. -->
-      <div
-        class="side side_right"
-        role="group"
-        aria-label="Versions and export"
-      >
-        <template lwc:if={canChoose}>
+        </div>
+      </template>
+      <template lwc:if={canChoose}>
+        <div class="bar-part bar-gives">
+          <span class="scheduler-rail-line" role="presentation"></span>
           <c-versions
             read-only={readOnly}
             versions={versions}
@@ -133,8 +143,10 @@
             onopen={handleOpenVersion}
             onrename={handleRename}
           ></c-versions>
-          <template lwc:if={opened}>
-            <span class="scheduler-rail-line" role="presentation"></span>
+        </div>
+        <div class="bar-messages"></div>
+        <template lwc:if={opened}>
+          <div class="bar-part" role="group" aria-label="Excel and Print">
             <!-- Excel and Print, each a menu of what to take out (PUB-6.6). -->
             <c-schedule-out
               view={shown}
@@ -147,9 +159,9 @@
               onfailed={handleOutFailed}
               data-id="out"
             ></c-schedule-out>
-          </template>
+          </div>
         </template>
-      </div>
+      </template>
     </div>
     <div class="scheduler-hairline" role="presentation"></div>
 
@@ -178,6 +190,20 @@
         </template>
 
         <template lwc:if={opened}>
+          <template lwc:if={notPlaced}>
+            <div class="not-placed" role="status" data-id="not-placed">
+              <c-dot
+                label="Not placed: the cell was taken"
+                focusable
+                data-id="not-placed-dot"
+              ></c-dot>
+              <ul>
+                <template for:each={notPlaced} for:item="line">
+                  <li key={line.key}>{line.text}</li>
+                </template>
+              </ul>
+            </div>
+          </template>
           <template lwc:if={hasNoDays}>
             <c-empty-state
               title={noDaysMessage}

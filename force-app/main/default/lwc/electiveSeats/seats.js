@@ -435,8 +435,9 @@ export function assignRequest(run, result) {
 }
 
 /**
- * Assign seats, worked out: the run read, the engine run on it and what is saved. The one way the
- * screen and the connector (connect/electives.js) place seats.
+ * Assign seats, worked out at once, as the connector (connect/electives.js) does it: the run read,
+ * the engine run on it and what is saved. The screen takes the same steps, waiting for the engine
+ * (place.js).
  */
 export function planSeats(view, terms) {
   const run = readRun(view);

@@ -44,10 +44,14 @@ public with sharing class ManualVersions {
    * Restore: the version's days become the draft's, after the draft as it was is kept as an
    * automatic version. seenRevisions: the week's revisions as the screen showed them
    * (ScheduleView.revisions); if anyone has saved a day since, nothing is changed
-   * (ChangedSinceException), so a newer week is never replaced unseen. Returns the kept
-   * version's Id (null when the draft had no days to keep).
+   * (ChangedSinceException), so a newer week is never replaced unseen. Returns a line for each
+   * thing of the version's that had no room (ScheduleDays.notPlaced); almost always none.
    */
-  public static Id restore(Id draftId, Id versionId, String seenRevisions) {
+  public static List<String> restore(
+    Id draftId,
+    Id versionId,
+    String seenRevisions
+  ) {
     return restoreInto(ManualDrafts.locked(draftId), versionId, seenRevisions);
   }
 
@@ -58,7 +62,7 @@ public with sharing class ManualVersions {
    * Build's or an imported one) restored into a Generated draft comes in with its placed cells
    * locked: each was a hand choice, and a hand choice is a lock (Greg, 2026-10-19; ADR 0010 §50).
    */
-  public static Id restoreInto(
+  public static List<String> restoreInto(
     Schedule__c draft,
     Id versionId,
     String seenRevisions
@@ -70,7 +74,7 @@ public with sharing class ManualVersions {
    * Undo of a build (GeneratedUndoController): restoreInto, the week kept first named after what
    * was pressed, "Before Undo" (word walk W6).
    */
-  public static Id undoInto(
+  public static List<String> undoInto(
     Schedule__c draft,
     Id versionId,
     String seenRevisions
@@ -87,7 +91,7 @@ public with sharing class ManualVersions {
       this.keptAs = keptAs;
     }
 
-    Id into(Schedule__c draft, Id versionId, String seenRevisions) {
+    List<String> into(Schedule__c draft, Id versionId, String seenRevisions) {
       Id draftId = draft.Id;
       Schedule__c version = ManualVersions.versionOf(versionId, draft);
       List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
@@ -106,9 +110,8 @@ public with sharing class ManualVersions {
       ManualVersions.lockHandChoices(draft, version, restored);
       Savepoint beforeRestore = Database.setSavepoint();
       try {
-        Id kept = null;
         if (!current.isEmpty()) {
-          kept = ManualVersions.newVersion(
+          Id kept = ManualVersions.newVersion(
             draft,
             keptAs,
             ManualVersions.AUTO_SAVED
@@ -150,7 +153,7 @@ public with sharing class ManualVersions {
           AccessLevel.USER_MODE
         );
         ManualVersions.takeOption(draft, version);
-        return kept;
+        return ScheduleDays.notPlaced(restored);
       } catch (Exception e) {
         Database.rollback(beforeRestore);
         throw e;

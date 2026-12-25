@@ -11,7 +11,7 @@
     { "name": "a trip from a file", "slot": "T:Zoo", "owner": "T:Zoo", "carriesOn": false, "setTime": false, "startsActivity": false }
   ],
   "locked": [
-    { "group": "Bunk 1", "weekday": "Monday", "block": "Period 2", "words": "Bunk 1 · Monday · Period 2 is locked." },
-    { "group": "Gesher Girls", "weekday": "Friday", "block": "Lunch", "words": "Gesher Girls · Friday · Lunch is locked." }
+    { "group": "Bunk 1", "weekday": "Monday", "block": "Period 2", "words": "Locked: Bunk 1 · Monday · Period 2" },
+    { "group": "Gesher Girls", "weekday": "Friday", "block": "Lunch", "words": "Locked: Gesher Girls · Friday · Lunch" }
   ]
 }
