@@ -6,7 +6,10 @@
  * Today's copies: `c/newRows` partOfDay (minutes), Apex `TimeBlockTriggerHandler` (the range, the
  * part of day, and a name that follows the times) and the validation rule `TimeBlock__c.EndAfterStart`.
  */
+import { named, REQUIRED_BLANK } from "./names.ts";
 import type { TimeBlock } from "./setup.ts";
+
+export { REQUIRED_BLANK };
 
 export type PartOfDay = TimeBlock["partOfDay"];
 
@@ -41,10 +44,6 @@ export function rangeLabel(start: string, end: string): string {
 /** Why a block's times are refused: the validation rule `EndAfterStart`. */
 export const END_NOT_AFTER_START = "The end time must be after the start time.";
 
-/** Something required is left blank: the platform's plain words (ScreenErrors). */
-export const REQUIRED_BLANK =
-  "Something required is blank. Fill it in and save again.";
-
 export interface TimeBlockTyped {
   readonly name: string;
   readonly startTime: string;
@@ -53,13 +52,22 @@ export interface TimeBlockTyped {
   readonly partOfDay: PartOfDay | "";
 }
 
-/** Why a time block as typed is refused, or null. */
-export function timeBlockRefusal(typed: TimeBlockTyped): string | null {
+/**
+ * Why a time block as typed is refused, or null, said with the block's name as every screen save
+ * says it (ScreenErrors.withName). A block already saved is named by the name it has, so a refused
+ * rename takes `savedName`.
+ */
+export function timeBlockRefusal(
+  typed: TimeBlockTyped,
+  savedName?: string
+): string | null {
+  const says = (message: string): string =>
+    named(savedName ?? typed.name, message);
   if (typed.startTime === "" || typed.endTime === "") {
-    return REQUIRED_BLANK;
+    return says(REQUIRED_BLANK);
   }
   return minutesOf(typed.endTime) <= minutesOf(typed.startTime)
-    ? END_NOT_AFTER_START
+    ? says(END_NOT_AFTER_START)
     : null;
 }
 

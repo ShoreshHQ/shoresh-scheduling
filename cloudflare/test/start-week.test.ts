@@ -20,7 +20,6 @@ import {
 } from "../../screens/records/records.ts";
 import { readAs } from "../../screens/records/shape.ts";
 import {
-  CANNOT_PLACE_YET,
   startWeek,
   type StartedWeek,
   type StartFrom
@@ -261,26 +260,91 @@ describe("a week refused, in BlankWeek's words and order", () => {
 });
 
 describe("what is left out is refused, not left out unsaid", () => {
-  const before: [string, Partial<StartFrom>][] = [
-    ["a fixed activity", { fixedActivities: [{ id: "f1" }] }],
-    ["a recurring activity", { recurringActivities: [{ id: "r1" }] }],
-    ["an elective set", { electiveSets: [{ id: "e1" }] }],
-    ["a special day", { specialDays: [{ id: "x1" }] }]
+  const fixed = { program: "p1", timeBlock: "t1", weeksOff: [] };
+  const before: [string, Partial<StartFrom>, string][] = [
+    [
+      "a fixed activity",
+      { fixedActivities: [fixed] },
+      "Fixed activities would have to be placed in Main's week, which a new week can't do yet."
+    ],
+    [
+      "a recurring activity",
+      { recurringActivities: [fixed] },
+      "Recurring activities would have to be placed in Main's week, which a new week can't do yet."
+    ],
+    [
+      "an elective set",
+      { electiveSets: [{ program: "p1" }] },
+      "Elective sets would have to be placed in Main's week, which a new week can't do yet."
+    ],
+    [
+      "a special day on this week",
+      { specialDays: [{ week: "w1" }] },
+      "Special days would have to be placed in Main's week, which a new week can't do yet."
+    ],
+    [
+      "two kinds say both",
+      { fixedActivities: [fixed], specialDays: [{ week: "w1" }] },
+      "Fixed activities and special days would have to be placed in Main's week, which a new week can't do yet."
+    ]
   ];
-  for (const [what, change] of before) {
-    it(`${what} stops the start`, () => {
+  for (const [what, change, sentence] of before) {
+    it(`${what} stops the start (BlankWeek.runningIn)`, () => {
       assert.equal(
         says(startWeek(camp(change), "p1", "w1", standard)),
-        CANNOT_PLACE_YET
+        sentence
       );
     });
   }
+
+  it("says it in the camp's words", () => {
+    assert.equal(
+      says(
+        startWeek(
+          camp({ fixedActivities: [fixed] }),
+          "p1",
+          "w1",
+          wordsOf("sessions")
+        )
+      ),
+      "Fixed activities would have to be placed in Main's Session, which a new Session can't do yet."
+    );
+  });
+
+  it("only what would be in this program's week stops it (BlankWeek.runningIn: this program, this week, at a time block)", () => {
+    const fine: Partial<StartFrom>[] = [
+      { fixedActivities: [{ ...fixed, program: "p2" }] },
+      { recurringActivities: [{ ...fixed, program: "p2" }] },
+      { fixedActivities: [{ ...fixed, weeksOff: ["w1"] }] },
+      { recurringActivities: [{ ...fixed, weeksOff: ["w1"] }] },
+      { fixedActivities: [{ ...fixed, timeBlock: null }] },
+      { recurringActivities: [{ ...fixed, timeBlock: null }] },
+      { electiveSets: [{ program: "p2" }] },
+      { specialDays: [{ week: "w2" }] }
+    ];
+    for (const change of fine) {
+      assert.ok(
+        "answer" in startWeek(camp(change), "p1", "w1", standard),
+        JSON.stringify(change)
+      );
+    }
+    // Off another week, it is still there in this one.
+    assert.ok(
+      "failure" in
+        startWeek(
+          camp({ fixedActivities: [{ ...fixed, weeksOff: ["w2"] }] }),
+          "p1",
+          "w1",
+          standard
+        )
+    );
+  });
 
   it("Salesforce's own refusals come first, so setup can be mended in the order it says", () => {
     assert.equal(
       says(
         startWeek(
-          camp({ fixedActivities: [{ id: "f1" }], activities: [] }),
+          camp({ fixedActivities: [fixed], activities: [] }),
           "p1",
           "w1",
           standard
@@ -622,6 +686,133 @@ describe("what a started day holds (BlankWeek, BlankDay)", () => {
       campWeekOf(from, days(startWeek(from, "p1", "w1", standard)))
     );
     assert.ok("answer" in whole, JSON.stringify(whole));
+  });
+});
+
+describe("the order of a started day, where the sort has to choose (ProgramReads)", () => {
+  const block = (
+    id: string,
+    startTime: string,
+    sortOrder: number | null
+  ): StartFrom["timeBlocks"][number] => ({
+    id,
+    name: id,
+    startTime,
+    endTime: "23:00",
+    partOfDay: "Morning",
+    sortOrder,
+    program: "p1"
+  });
+  const group = (
+    id: string,
+    name: string,
+    division: string,
+    sortOrder: number | null
+  ): StartFrom["groups"][number] => ({
+    id,
+    name,
+    division,
+    availability: "AllDay",
+    sortOrder
+  });
+  const division = (
+    id: string,
+    name: string,
+    sortOrder: number | null
+  ): StartFrom["divisions"][number] => ({
+    id,
+    name,
+    noDivision: false,
+    sortOrder,
+    program: "p1"
+  });
+  const firstDay = (from: StartFrom): Day => {
+    const [one] = days(startWeek(from, "p1", "w1", standard));
+    assert.ok(one);
+    return one;
+  };
+
+  it("blocks starting together: one with no order comes before one with an order (SOQL, nulls first)", () => {
+    const from = camp({
+      timeBlocks: [
+        block("ordered", "09:00", 1),
+        block("unordered", "09:00", null)
+      ]
+    });
+    assert.deepEqual(
+      firstDay(from).blocks.map(({ id }) => id),
+      ["unordered", "ordered"]
+    );
+  });
+
+  it("blocks starting together are in their order, then by id", () => {
+    const from = camp({
+      timeBlocks: [
+        block("c", "09:00", 2),
+        block("b", "09:00", 1),
+        block("a", "09:00", 1)
+      ]
+    });
+    assert.deepEqual(
+      firstDay(from).blocks.map(({ id }) => id),
+      ["a", "b", "c"]
+    );
+  });
+
+  it("names are in order without regard to capitals", () => {
+    const from = camp({
+      groups: [
+        group("g1", "Banana", "d1", 1),
+        group("g2", "apple", "d1", 1),
+        group("g3", "Cherry", "d1", 1)
+      ]
+    });
+    assert.deepEqual(
+      firstDay(from).groups.map(({ name }) => name),
+      ["apple", "Banana", "Cherry"]
+    );
+  });
+
+  it("groups with one order and name come by id", () => {
+    const from = camp({
+      groups: [group("g2", "Same", "d1", 1), group("g1", "Same", "d1", 1)]
+    });
+    assert.deepEqual(
+      firstDay(from).groups.map(({ id }) => id),
+      ["g1", "g2"]
+    );
+  });
+
+  it("divisions of one order: the division's name decides, before the group's", () => {
+    const from = camp({
+      divisions: [division("dz", "Zebra", 1), division("da", "Alpha", 1)],
+      groups: [group("g1", "A", "dz", 1), group("g2", "B", "da", 1)]
+    });
+    assert.deepEqual(
+      firstDay(from).groups.map(({ id }) => id),
+      ["g2", "g1"]
+    );
+  });
+
+  it("divisions with no order come after those with one, whatever their names", () => {
+    const from = camp({
+      divisions: [division("da", "Alpha", null), division("dz", "Zebra", 5)],
+      groups: [group("g1", "A", "da", 1), group("g2", "B", "dz", 1)]
+    });
+    assert.deepEqual(
+      firstDay(from).groups.map(({ id }) => id),
+      ["g2", "g1"]
+    );
+  });
+
+  it("groups with no order come after those with one", () => {
+    const from = camp({
+      groups: [group("g1", "A", "d1", null), group("g2", "B", "d1", 3)]
+    });
+    assert.deepEqual(
+      firstDay(from).groups.map(({ id }) => id),
+      ["g2", "g1"]
+    );
   });
 });
 

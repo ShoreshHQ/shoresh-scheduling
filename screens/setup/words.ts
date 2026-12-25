@@ -13,7 +13,11 @@ export type SetupTerm =
   | "Division"
   | "Group"
   | "TimeBlock"
-  | "Activity";
+  | "Activity"
+  | "FixedActivity"
+  | "RecurringActivity"
+  | "ElectiveSet"
+  | "SpecialDay";
 
 export interface SetupWords {
   readonly s: (term: SetupTerm) => string;

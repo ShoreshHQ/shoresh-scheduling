@@ -9,6 +9,7 @@
 import {
   campFirstDay,
   firstDayOf,
+  looseKey,
   programDays,
   weeksOf,
   weeksToFill
@@ -247,6 +248,15 @@ describe("what a week still needs", () => {
           )
           .sort()
       );
+    }
+  );
+});
+
+describe("names loosened (c/importEngine looseKey)", () => {
+  it.each(load("names.json").loose.map((one) => [one.name, one]))(
+    "%s",
+    (_name, one) => {
+      expect(looseKey(one.from)).toBe(one.to);
     }
   );
 });

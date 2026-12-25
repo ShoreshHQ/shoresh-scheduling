@@ -2,7 +2,7 @@
  * Why an activity is refused: Salesforce's validation rules on `Activity__c`, said with the
  * activity's name (`"Art": Must be 1 or more.`). Camp Setup's table has no checks of its own for
  * these numbers; it sends the row and shows what the server says. None of today's JavaScript
- * holds them, so they are held to the recorded cases (`test/cases/activity-rules.json`).
+ * holds them, so they are held to the recorded cases (`test/cases/apex-recorded.json`, "activities").
  */
 import { named } from "./names.ts";
 import type { Activity } from "./setup.ts";
@@ -33,13 +33,17 @@ type Checked = Pick<
 const blank = (value: number | null): value is null => value === null;
 
 /**
- * Every rule an activity breaks, in the order of its fields. (Salesforce gives only the first it
- * meets, in no order a camp can rely on; the tests plant one at a time.)
+ * Every rule an activity breaks, in the order of its fields, each said with the activity's name. An
+ * activity already saved is named by the name it has, so a refused rename takes `savedName`.
+ * (Salesforce shows the first rule it meets, in no order a camp can rely on; this lists them all.)
  */
-export function activityRefusals(activity: Checked): ActivityRefusal[] {
+export function activityRefusals(
+  activity: Checked,
+  savedName?: string
+): ActivityRefusal[] {
   const found: ActivityRefusal[] = [];
   const add = (field: ActivityRefusal["field"], says: string): void => {
-    found.push({ field, says: named(activity.name, says) });
+    found.push({ field, says: named(savedName ?? activity.name, says) });
   };
   const { length, timesPerWeekMin: least, timesPerWeekMax: most } = activity;
   // LengthAtLeastOne: a placement takes at least one block.
@@ -50,8 +54,11 @@ export function activityRefusals(activity: Checked): ActivityRefusal[] {
   if (blank(least) || least < 0) {
     add("timesPerWeekMin", "Must be 0 or more.");
   }
-  // MaxAtLeastMin: unless there is no maximum.
-  if (!activity.noWeeklyMax && (blank(most) || blank(least) || most < least)) {
+  // MaxAtLeastMin: unless there is no maximum. A blank minimum is MinNotNegative's to say.
+  if (
+    !activity.noWeeklyMax &&
+    (blank(most) || (!blank(least) && most < least))
+  ) {
     add(
       "timesPerWeekMax",
       "Must be at least the minimum, or tick No weekly maximum."
@@ -71,7 +78,9 @@ export function activityRefusals(activity: Checked): ActivityRefusal[] {
       "earlyWeekCount",
       "Give both how many times and by which day, or leave both empty."
     );
-  } else if (!blank(count) && count < 1) {
+  }
+  // Independent of the rule above: a count of 0 with no day breaks both.
+  if (!blank(count) && count < 1) {
     add("earlyWeekCount", "Must be 1 or more.");
   }
   return found;
