@@ -454,7 +454,7 @@ export const setupCases: Readonly<
     assert.ok("failure" in backwards && backwards.failure.kind === "refused");
     assert.equal(
       backwards.failure.problem["words"],
-      "Last day is before First day."
+      '"Fall 2026": Last day is before First day.'
     );
     const weekend = newSeason(
       { ...typed, startDate: "2026-07-04", endDate: "2026-07-05" },
@@ -742,7 +742,7 @@ export const setupCases: Readonly<
           notAllowed(
             "seasons",
             SEASON,
-            "Last day is before First day.",
+            '"Summer 2026": Last day is before First day.',
             "endDate"
           )
         ],
@@ -756,7 +756,11 @@ export const setupCases: Readonly<
               sortOrder: 1
             })
           ],
-          notAllowed("programs", PROGRAM, "Choose at least one day it runs.")
+          notAllowed(
+            "programs",
+            PROGRAM,
+            '"Main": Choose at least one day it runs.'
+          )
         ],
         [
           "a week that starts on another's day, said in Shoresh's words",
@@ -774,11 +778,14 @@ export const setupCases: Readonly<
         ],
         [
           "a time block that ends before it starts",
-          [put("timeBlocks", { ...block, endTime: "08:00" })],
+          [
+            // A refused rename is said with the name it has.
+            put("timeBlocks", { ...block, name: "Early", endTime: "08:00" })
+          ],
           notAllowed(
             "timeBlocks",
             block.id,
-            "The end time must be after the start time."
+            '"First": The end time must be after the start time.'
           )
         ],
         [
@@ -1438,6 +1445,29 @@ export const setupCases: Readonly<
       }
     });
     assert.deepEqual(await camp.schedules(), []);
+    // What a new week can't place yet stops it, but not in a week it is off.
+    await saved(
+      camp,
+      await open(camp.setup),
+      ...EVERY_KIND.filter(
+        ({ kind }) => !/^(?:electiveSets|offerings|campWords)$/.test(kind)
+      )
+    );
+    const held = await start(camp, "week-1");
+    assert.ok("failure" in held && held.failure.kind === "refused");
+    assert.equal(
+      held.failure.problem["words"],
+      "Fixed activities and recurring activities would have to be placed in Main's week, which a new week can't do yet."
+    );
+    assert.deepEqual(answerOf(await start(camp, "week-2")), { started: true });
+    await saved(
+      camp,
+      await open(camp.setup),
+      add("electiveSets", { id: "chugim", name: "Chugim" })
+    );
+    const elective = await start(camp, "week-3");
+    assert.ok("failure" in elective && elective.failure.kind === "refused");
+    assert.match(elective.failure.problem["words"] ?? "", /elective sets/);
   },
 
   "what isn't a change is refused, saying which part": async (camp) => {

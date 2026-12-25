@@ -1,6 +1,7 @@
 /**
  * A program's own rules: the days it runs (WEEK-1.1, PROG-1.2, PROG-1.3).
  */
+import { named } from "./names.ts";
 import {
   MONDAY_TO_FRIDAY,
   programDays,
@@ -31,12 +32,20 @@ export function newProgramSortOrder(count: number): number {
 export const NO_DAY = "Choose at least one day it runs.";
 
 /**
- * Why a program's days are refused: none is ticked. Camp Setup does not say it: the row waits for a
+ * Why a program's days are refused, said with the program's name as every screen save says it
+ * (ScreenErrors.withName; a program already saved is named by the name it has: `savedName`): none
+ * is ticked. Camp Setup does not say it: the row waits for a
  * day (`columnKinds.js` `waitsForAdd`, word walk W4) instead, so only a program saved another way
  * (an import, an AI) meets this sentence.
  */
-export function daysRefusal(days: readonly Weekday[]): string | null {
-  return WEEKDAYS.some((day) => days.includes(day)) ? null : NO_DAY;
+export function daysRefusal(
+  days: readonly Weekday[],
+  name = "",
+  savedName?: string
+): string | null {
+  return WEEKDAYS.some((day) => days.includes(day))
+    ? null
+    : named(savedName ?? name, NO_DAY);
 }
 
 /** Whether the blank row's Add waits, with nothing said, for a day to be ticked. */

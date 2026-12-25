@@ -24,7 +24,7 @@ import {
   NEW_GROUP_AVAILABILITY,
   realDivisions
 } from "../../screens/setup/groups.ts";
-import { named } from "../../screens/setup/names.ts";
+import { looseName, named, sameNameIds } from "../../screens/setup/names.ts";
 import {
   menuMarks,
   stillNeeded,
@@ -37,7 +37,10 @@ import {
   newProgramDays,
   newProgramSortOrder
 } from "../../screens/setup/program.ts";
-import { seasonRefusals } from "../../screens/setup/season.ts";
+import {
+  seasonRefusals,
+  seasonSaveRefusal
+} from "../../screens/setup/season.ts";
 import type { Setup } from "../../screens/setup/setup.ts";
 import {
   clock12,
@@ -266,13 +269,14 @@ describe("a season's weeks, as filled, refused or added by hand", () => {
     typed: { name: string; startDate: string; endDate: string };
     others: { name: string; startDate: string }[];
     words: string;
+    savedName?: string;
     says: string | null;
     cite: string;
   }
   for (const one of cases<WeekCase>("apex-recorded.json", "weeks")) {
     it(`${one.name} (${one.cite})`, () => {
       assert.equal(
-        weekRefusal(one.typed, one.others, wordsOf(one.words)),
+        weekRefusal(one.typed, one.others, wordsOf(one.words), one.savedName),
         one.says
       );
     });
@@ -305,6 +309,29 @@ describe("a season as typed (WEEK-1.3, WEEK-1.8)", () => {
       );
     });
   }
+
+  interface SaveCase {
+    name: string;
+    typed: { name: string; startDate: string; endDate: string };
+    others: string[];
+    words: string;
+    savedName?: string;
+    refusal: unknown;
+    cite: string;
+  }
+  for (const one of cases<SaveCase>("apex-recorded.json", "seasonSaves")) {
+    it(`what Salesforce says: ${one.name} (${one.cite})`, () => {
+      assert.deepEqual(
+        seasonSaveRefusal(
+          one.typed,
+          one.others,
+          wordsOf(one.words),
+          one.savedName
+        ),
+        one.refusal
+      );
+    });
+  }
 });
 
 describe("a program's days (WEEK-1.1, PROG-1.2, PROG-1.3)", () => {
@@ -326,13 +353,18 @@ describe("a program's days (WEEK-1.1, PROG-1.2, PROG-1.3)", () => {
   interface RefusalCase {
     name: string;
     days: Weekday[];
+    programName?: string;
+    savedName?: string;
     says: string | null;
     waits: boolean;
     cite: string;
   }
   for (const one of cases<RefusalCase>("apex-recorded.json", "programs")) {
     it(`${one.name} (${one.cite})`, () => {
-      assert.equal(daysRefusal(one.days), one.says);
+      assert.equal(
+        daysRefusal(one.days, one.programName, one.savedName),
+        one.says
+      );
       assert.equal(addWaitsForADay(one.days), one.waits);
     });
   }
@@ -425,6 +457,7 @@ describe("time blocks (CORE-1.6, PROG-1.4)", () => {
   interface RefusalCase {
     name: string;
     typed: TimeBlockTyped;
+    savedName?: string;
     says: string | null;
     cite: string;
   }
@@ -433,7 +466,7 @@ describe("time blocks (CORE-1.6, PROG-1.4)", () => {
     "timeBlockRefusals"
   )) {
     it(`${one.name} (${one.cite})`, () => {
-      assert.equal(timeBlockRefusal(one.typed), one.says);
+      assert.equal(timeBlockRefusal(one.typed, one.savedName), one.says);
     });
   }
 
@@ -462,12 +495,16 @@ describe("activities, as Salesforce's validation rules refuse them", () => {
   interface ActivityCase {
     name: string;
     activity: Parameters<typeof activityRefusals>[0];
+    savedName?: string;
     refusals: unknown[];
     cite: string;
   }
   for (const one of cases<ActivityCase>("apex-recorded.json", "activities")) {
     it(`${one.name} (${one.cite})`, () => {
-      assert.deepEqual(activityRefusals(one.activity), one.refusals);
+      assert.deepEqual(
+        activityRefusals(one.activity, one.savedName),
+        one.refusals
+      );
     });
   }
 
@@ -654,3 +691,44 @@ export function setupOf(compact: {
     }))
   };
 }
+
+describe("names setup flags as the same (looseKey, sameNameKeys)", () => {
+  interface LooseCase {
+    name: string;
+    from: string;
+    to: string;
+  }
+  for (const one of cases<LooseCase>("names.json", "loose")) {
+    it(`a name loosened: ${one.name}`, () => {
+      assert.equal(looseName(one.from), one.to);
+    });
+  }
+
+  interface SameCase {
+    name: string;
+    rows: { id: string; name: string; scope: string }[];
+    flagged: string[];
+    cite: string;
+  }
+  for (const one of cases<SameCase>("names.json", "same")) {
+    it(`${one.name} (${one.cite})`, () => {
+      const scopes = new Map(one.rows.map(({ id, scope }) => [id, scope]));
+      assert.deepEqual(
+        [...sameNameIds(one.rows, (id) => scopes.get(id) ?? "")].sort(),
+        one.flagged
+      );
+    });
+  }
+
+  it("with no scope given, every row is in one", () => {
+    assert.deepEqual(
+      [
+        ...sameNameIds([
+          { id: "a", name: "Art" },
+          { id: "b", name: "art" }
+        ])
+      ].sort(),
+      ["a", "b"]
+    );
+  });
+});

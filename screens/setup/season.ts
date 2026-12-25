@@ -7,6 +7,7 @@
  * - Apex `SeasonNames`, which stops a name another season of the camp has.
  */
 import { date } from "../records/shape.ts";
+import { named, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 
 /** What a new season starts with besides what is typed (field metadata: both unticked). */
@@ -51,14 +52,52 @@ export function seasonNameTaken(name: string, words: SetupWords): string {
 }
 
 /**
+ * What Salesforce says of a season being saved, the first thing it meets and nothing more, in its
+ * own order (`ScreenSaves.refuseWhatCannotBeSaved`, then the write):
+ * 1. a name another season of the camp has: said alone, before anything is written, and not
+ *    named (`SeasonNames`);
+ * 2. something required left blank (the name or either day);
+ * 3. the last day before the first (validation rule `Season__c.EndOnOrAfterStart`).
+ * 2 and 3 are said with the season's name (ScreenErrors.withName); a season already saved is named
+ * by the name it has, so a refused rename takes `savedName`. `others`: the names the camp's other
+ * seasons have.
+ */
+export function seasonSaveRefusal(
+  typed: SeasonTyped,
+  others: readonly string[],
+  words: SetupWords,
+  savedName?: string
+): SeasonRefusal | null {
+  if (typed.name.trim() !== "" && nameTaken(typed.name, others)) {
+    return { field: "name", says: seasonNameTaken(typed.name, words) };
+  }
+  const says = (message: string): string =>
+    named(savedName ?? typed.name, message);
+  if (typed.name.trim() === "") {
+    return { field: "name", says: says(REQUIRED_BLANK) };
+  }
+  if (typed.startDate === "") {
+    return { field: "startDate", says: says(REQUIRED_BLANK) };
+  }
+  if (typed.endDate === "") {
+    return { field: "endDate", says: says(REQUIRED_BLANK) };
+  }
+  // ISO dates compare correctly as text.
+  return typed.endDate < typed.startDate
+    ? { field: "endDate", says: says("Last day is before First day.") }
+    : null;
+}
+
+/**
  * The refusals of a season as typed, in the order the box and then Salesforce give them. The box
- * says what is blank or not a date, and nothing is sent until none is left, so the server's two
- * come only after. `others`: the names the camp's other seasons have.
+ * says everything that is blank or not a date, and nothing is sent until none is left; only then
+ * does Salesforce speak, and it says one thing (`seasonSaveRefusal`).
  */
 export function seasonRefusals(
   typed: SeasonTyped,
   others: readonly string[],
-  words: SetupWords
+  words: SetupWords,
+  savedName?: string
 ): SeasonRefusal[] {
   const box: SeasonRefusal[] = [];
   if (typed.name.trim() === "") {
@@ -77,13 +116,6 @@ export function seasonRefusals(
   if (box.length > 0) {
     return box;
   }
-  const server: SeasonRefusal[] = [];
-  // ISO dates compare correctly as text.
-  if (typed.endDate < typed.startDate) {
-    server.push({ field: "endDate", says: "Last day is before First day." });
-  }
-  if (nameTaken(typed.name, others)) {
-    server.push({ field: "name", says: seasonNameTaken(typed.name, words) });
-  }
-  return server;
+  const server = seasonSaveRefusal(typed, others, words, savedName);
+  return server === null ? [] : [server];
 }

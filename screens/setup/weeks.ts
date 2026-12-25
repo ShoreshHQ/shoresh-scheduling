@@ -5,7 +5,7 @@
  * and `SeasonWeeks.toFill`, the validation rule `Week__c.EndOnOrAfterStart` and
  * `WeekTriggerHandler`.
  */
-import { named } from "./names.ts";
+import { named, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 import {
   dateOf,
@@ -111,25 +111,38 @@ export interface WeekTyped {
 }
 
 /**
- * Why a week is refused, in the words it is shown with its name (WEEK-1.3): it ends before it
- * starts (validation rule `Week__c.EndOnOrAfterStart`), or another week of the season starts on
- * its day (`WeekTriggerHandler`). A week one day long is a week. `others`: the season's other
- * weeks.
+ * Why a week is refused, in the words it is shown with its name (WEEK-1.3), the first thing
+ * Salesforce meets, in its own order of work:
+ * 1. no start day: required (a week saved has one, so no other week can share it);
+ * 2. another week of the season starts on its day (`WeekTriggerHandler`, a before-save trigger,
+ *    which runs before the required check);
+ * 3. no end day: required;
+ * 4. it ends before it starts (validation rule `Week__c.EndOnOrAfterStart`).
+ * A week one day long is a week, and no length is too long: nothing in today's app limits it.
+ * `others`: the season's other weeks. A week already saved is named by the name it has, so a
+ * refused rename takes `savedName`.
  */
 export function weekRefusal(
   typed: WeekTyped,
   others: readonly Pick<Week, "name" | "startDate">[],
-  words: SetupWords
+  words: SetupWords,
+  savedName?: string
 ): string | null {
-  if (typed.endDate < typed.startDate) {
-    return named(typed.name, "End date is before Start date.");
+  const says = (message: string): string =>
+    named(savedName ?? typed.name, message);
+  if (typed.startDate === "") {
+    return says(REQUIRED_BLANK);
   }
   const same = others.find(({ startDate }) => startDate === typed.startDate);
   if (same !== undefined) {
-    return named(
-      typed.name,
+    return says(
       `"${same.name}" already starts on ${dateInWords(typed.startDate)}. Each ${words.sIn("Week")} in a ${words.sIn("Season")} needs its own start date.`
     );
   }
-  return null;
+  if (typed.endDate === "") {
+    return says(REQUIRED_BLANK);
+  }
+  return typed.endDate < typed.startDate
+    ? says("End date is before Start date.")
+    : null;
 }

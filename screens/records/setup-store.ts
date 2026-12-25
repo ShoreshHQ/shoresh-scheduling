@@ -20,7 +20,7 @@ import {
 } from "./setup.ts";
 import { keyOf, planChange } from "./setup-plan.ts";
 import type { CampWordsNow } from "./setup-words.ts";
-import { startWeek } from "./start.ts";
+import { startWeek, type SetTimed } from "./start.ts";
 
 /** A started week as far as setup needs it: what its days name, by the names they were kept with. */
 export interface KeptSchedule {
@@ -260,12 +260,32 @@ export class SetupStore {
         return { answer: { started: false } };
       }
       const { setup } = now;
+      const setTimed = (
+        { id, program: its }: { readonly id: string; readonly program: string },
+        kind: "fixedActivity" | "recurringActivity"
+      ): SetTimed => ({
+        program: its,
+        // When it meets isn't kept yet, so it is taken to have a time.
+        timeBlock: "not kept yet",
+        weeksOff: setup.weekExceptions
+          .filter((mark) => mark[kind] === id)
+          .map(({ week: off }) => off)
+      });
       const started = startWeek(
         {
           ...setup,
           groupsAway: setup.weekExceptions.flatMap(({ week: off, group }) =>
             group === null ? [] : [{ week: off, group }]
           ),
+          fixedActivities: setup.fixedActivities.map((row) =>
+            setTimed(row, "fixedActivity")
+          ),
+          recurringActivities: setup.recurringActivities.map((row) =>
+            setTimed(row, "recurringActivity")
+          ),
+          // Which program a set is for isn't kept yet, so it may be this one.
+          electiveSets: setup.electiveSets.map(() => ({ program })),
+          // None are kept yet.
           specialDays: []
         },
         program,

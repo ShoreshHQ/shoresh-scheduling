@@ -2,6 +2,10 @@
  * Names in setup: how a refused row is named, and which rows are flagged as the same.
  */
 
+/** Something required is left blank: the platform's plain words (ScreenErrors, REQUIRED_FIELD_MISSING). */
+export const REQUIRED_BLANK =
+  "Something required is blank. Fill it in and save again.";
+
 /**
  * What a refused row is named in: `"Art": Must be 1 or more.`, unless the message already names it
  * (ScreenErrors.withName). A row with no name is not named.

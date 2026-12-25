@@ -20,7 +20,7 @@ import type { CampWordsNow } from "./setup-words.ts";
 import { activityRefusals } from "../setup/activities.ts";
 import { emptyHolders } from "../setup/groups.ts";
 import { daysRefusal } from "../setup/program.ts";
-import { seasonRefusals } from "../setup/season.ts";
+import { seasonSaveRefusal } from "../setup/season.ts";
 import {
   nameAfterTimesChange,
   newTimeBlock,
@@ -238,25 +238,36 @@ const one = (words: string | null): Refusal[] =>
  * - how a camp word may be written (`CampLabelSaves`; the core's `campWordsSave`).
  */
 const REFUSALS: {
-  readonly [K in Kind]?: (row: RowOf<K>, about: About) => Refusal[];
+  readonly [K in Kind]?: (
+    row: RowOf<K>,
+    about: About,
+    /** The name it is saved under now, which a refused rename is said with. */
+    savedName: string | undefined
+  ) => Refusal[];
 } = {
-  seasons: (row, { otherSeasons, words }) =>
-    seasonRefusals(row, otherSeasons, words().words).map(({ field, says }) => ({
-      about: field,
-      words: says
-    })),
-  programs: ({ days }) => one(daysRefusal(days)),
-  weeks: (row, { next, words }) =>
+  seasons: (row, { otherSeasons, words }, savedName) => {
+    const wrong = seasonSaveRefusal(
+      row,
+      otherSeasons,
+      words().words,
+      savedName
+    );
+    return wrong === null ? [] : [{ about: wrong.field, words: wrong.says }];
+  },
+  programs: ({ days, name }, _about, savedName) =>
+    one(daysRefusal(days, name, savedName)),
+  weeks: (row, { next, words }, savedName) =>
     one(
       weekRefusal(
         row,
         next.weeks.filter(({ id }) => id !== row.id),
-        words().words
+        words().words,
+        savedName
       )
     ),
-  timeBlocks: (row) => one(timeBlockRefusal(row)),
-  activities: (row) =>
-    activityRefusals(row).map(({ field, says }) => ({
+  timeBlocks: (row, _about, savedName) => one(timeBlockRefusal(row, savedName)),
+  activities: (row, _about, savedName) =>
+    activityRefusals(row, savedName).map(({ field, says }) => ({
       about: field,
       words: says
     }))
@@ -484,17 +495,25 @@ function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
 }
 
 /** Why one row sent is refused by its kind's own rules, in today's words. */
-function refusedByRule({ kind, row }: SentChange, about: About): Refused {
+function refusedByRule(
+  { kind, row }: SentChange,
+  was: Rows,
+  about: About
+): Refused {
   const id = keyOf(kind, row);
   if (kind === "campWords" && !about.words().isTerm(id)) {
     return refused("noSuchTerm", { kind, id });
   }
   const rule = REFUSALS[kind] as
-    ((row: object, about: About) => Refusal[]) | undefined;
+    ((row: object, about: About, savedName: unknown) => Refusal[]) | undefined;
   const kept: readonly object[] =
     kind === "seasons" ? [about.next.season] : about.next[kind];
   const [first] =
-    rule?.(kept.find((one) => keyOf(kind, one) === id) ?? row, about) ?? [];
+    rule?.(
+      kept.find((one) => keyOf(kind, one) === id) ?? row,
+      about,
+      anyRows(was, kind).get(id)?.["name"]
+    ) ?? [];
   return first === undefined
     ? null
     : refused("notAllowed", { kind, id, ...first });
@@ -532,7 +551,7 @@ export function planChange(
     firstOf(sent, (row) => misplaced(row, was, rows)) ??
     brokenLink(was, rows) ??
     wrongHolder(rows, groups) ??
-    firstOf(sent, (row) => refusedByRule(row, about));
+    firstOf(sent, (row) => refusedByRule(row, was, about));
   if (problem !== null) {
     return problem;
   }
