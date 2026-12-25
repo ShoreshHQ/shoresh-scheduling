@@ -165,8 +165,9 @@ public with sharing class ScheduleGridJoins {
         first.lost.add(second.item);
         return first;
       }
-      second.lost = first.lost;
+      // The first was unlocked, so it came before all it had already kept out.
       second.lost.add(first.item);
+      second.lost.addAll(first.lost);
       return second;
     }
 
