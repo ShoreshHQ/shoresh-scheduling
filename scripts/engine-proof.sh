@@ -13,7 +13,7 @@
 # Every setting arrives as an environment variable, never pasted into a command. A run that
 # checked no camp, or a test filter that matched no test, fails: silence is never a pass.
 # A run proves the committed HEAD of PROOF_CODE (default: this repository): commit first.
-# Shared Mac: take /tmp/shoresh-heavy.lock around each run (mkdir to take, rmdir to release);
+# Shared Mac: hold the heavy-job lock around each run (skills/helper-brief/heavy-lock.sh);
 # the default is 2 cargo jobs.
 set -euo pipefail
 set -m # background jobs get their own process group, so a time limit can stop cargo's children too

@@ -140,9 +140,8 @@ A run by hand proves the committed HEAD of the repository, not the files on disk
 the patch folder too. The script refuses a repository with uncommitted changes in `core/`,
 `rulebook/` or the patch folder.
 
-On the shared Mac, hold the heavy-job lock around each command: take it with
-`mkdir /tmp/shoresh-heavy.lock` (if that fails, someone else holds it: wait and retry), release it
-with `rmdir /tmp/shoresh-heavy.lock`, and never remove another session's. The script defaults to 2
+On the shared Mac, hold the heavy-job lock around each command (`skills/helper-brief/heavy-lock.sh`,
+which says how; if someone else holds it, wait and retry). The script defaults to 2
 cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 `core/rust-toolchain.toml`.
 

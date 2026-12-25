@@ -17,14 +17,13 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
   There is no `timeout` command.
 - One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
-  work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
-  safety check can refuse it inside a script), and never remove one you didn't make.
-- When you take the lock, write who you are, what for and when into a file named like the lock
-  with `.owner` in place of `.lock` in `/tmp`, beside it (not inside it, or `rmdir` fails), and
-  remove that file when you let go. Hold the lock
-  for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
-  looked abandoned for 16 minutes while three helpers waited).
+  tests: `skills/helper-brief/heavy-lock.sh take <your worktree's name> "what for"`. If it fails,
+  someone has it: do other work and try again. After: `skills/helper-brief/heavy-lock.sh release
+<your worktree's name>`. Run nothing heavy until `take` has succeeded, and never remove the lock by
+  hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
+  and two heavy runs overlapped).
+- Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
+  held lock looked abandoned for 16 minutes while three helpers waited).
 - Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
   could have hit another session's script).
 - The Salesforce test org only on a turn the coordinator gives you, and only as
