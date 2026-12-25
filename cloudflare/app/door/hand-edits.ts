@@ -3,6 +3,7 @@
  * What a change makes of a week is the camp's own shared rule (screens/records/edited.ts), and what is
  * locked stays by the core's one lock gate. Here: what a screen sends, and what it is told.
  */
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { savedByHand, setupNameIn } from "../../../screens/records/edited.ts";
 import type { Failure } from "../../../screens/records/failure.ts";
 import { namedApart } from "../../../screens/week/names.ts";
@@ -22,7 +23,6 @@ import type { Here, Row, Week } from "./here.ts";
 import { openSchedule } from "./open-schedule.ts";
 import { seenBy } from "./restore.ts";
 import { editOf, runsSent } from "./runs-sent.ts";
-import { dayWords } from "./start-week.ts";
 import { scheduleRowOf } from "./version-rows.ts";
 import { inSentence } from "./words.ts";
 
@@ -43,7 +43,7 @@ async function lockedWords(
   const group = day?.groups.find(({ id }) => id === at["group"])?.name ?? "";
   const block =
     day?.blocks.find(({ id }) => id === at["timeBlock"])?.name ?? "";
-  return `${group} · ${dayWords(await setup(week.week.id), at["day"] ?? "")} · ${block} is locked.`;
+  return `${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block} is locked.`;
 }
 
 /** Why a change by hand wasn't made, as Apex says it. */

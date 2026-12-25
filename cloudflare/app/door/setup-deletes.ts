@@ -4,6 +4,7 @@ import {
   archivedRefusal,
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
+import { sayWeekday } from "../../../screens/setup/day-words.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
@@ -101,6 +102,23 @@ function savedSchedules(words: Words, schedules: readonly Built[]): string {
   return parts.length === 0 ? "" : ` That includes ${andList(parts)}.`;
 }
 
+/** ' It takes "Field Day" off Tuesday.' (SetupDeleteContents.specialDaysTakenOff) */
+function takenOff(now: FullSetup, week: string): string {
+  const off = [...now.specialDays, ...now.specialEvents].flatMap(
+    ({ id, name }) => {
+      const days = now.specialDates
+        .filter(
+          (one) =>
+            one.week === week &&
+            (one.specialDay === id || one.specialEvent === id)
+        )
+        .map(({ day }) => sayWeekday(now, day));
+      return days.length === 0 ? [] : [`"${name}" off ${andList(days)}`];
+    }
+  );
+  return off.length === 0 ? "" : ` It takes ${andList(off)}.`;
+}
+
 /** What else goes, or stays without it. */
 function inside(
   now: FullSetup,
@@ -130,7 +148,7 @@ function inside(
     ? `Anything inside it is deleted too.${savedSchedules(
         words,
         schedulesOf(now, term, id, schedules)
-      )}`
+      )}${term === "Week" ? takenOff(now, id) : ""}`
     : "";
 }
 

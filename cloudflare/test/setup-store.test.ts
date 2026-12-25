@@ -28,6 +28,7 @@ import type {
 } from "../../screens/records/setup.ts";
 import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { clashCases } from "../../screens/records/test/clash-cases.ts";
+import { specialCases } from "../../screens/records/test/special-cases.ts";
 import {
   add,
   aSeason,
@@ -50,6 +51,7 @@ import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
 
+const EVERY_CASE = { ...setupCases, ...clashCases, ...specialCases };
 const { words } = setupWordsIn(
   [],
   answerTo(setupWordsRequest([])) as SetupWordsAnswer,
@@ -532,7 +534,7 @@ describe("setup kept in the browser", () => {
   it(`${AT_ONCE}, the core answering in its own time`, () =>
     savedAtOnce(inBrowser(inItsOwnTime)));
 
-  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
+  for (const [name, run] of Object.entries(EVERY_CASE)) {
     it(name, () => run(inBrowser()));
   }
 
@@ -668,7 +670,7 @@ describe("setup kept in the camp's own tables", () => {
   });
   after(() => place.stop());
 
-  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
+  for (const [name, run] of Object.entries(EVERY_CASE)) {
     it(name, () => run(setupUnderTest(place, words)));
   }
 
@@ -681,8 +683,8 @@ describe("setup kept in the camp's own tables", () => {
     ...["season", "program", "week", "division", "group", "timeBlock"],
     ...["location", "activity", "eligibility", "offTime", "staffMember"],
     ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
-    ...["offering", "whoRow", "weekException", "campWord", "schedule"],
-    "scheduleDay"
+    ...["offering", "whoRow", "weekException", "campWord", "specialDay"],
+    ...["specialEvent", "specialDate", "schedule", "scheduleDay"]
   ];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
@@ -740,7 +742,7 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 38);
+    assert.equal(cut, 44);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);

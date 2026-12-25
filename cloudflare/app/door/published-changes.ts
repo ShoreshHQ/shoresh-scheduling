@@ -6,6 +6,8 @@
 import type { Day, Item } from "../../../screens/records/records.ts";
 import { campDays } from "../../../screens/records/generate.ts";
 import type { Week } from "./here.ts";
+import { asDay, eventsOn, notReplaced, type Special } from "./week-specials.ts";
+import { setupWordsOf } from "./words.ts";
 
 type Block = Day["blocks"][number];
 type Group = Day["groups"][number];
@@ -20,10 +22,12 @@ export interface Changes {
   readonly moreCount: number;
   readonly renames: number;
   readonly retimes: number;
+  readonly specialDays: number;
+  readonly events: number;
 }
 
 interface Line {
-  readonly kind: "rename" | "retime" | "cells";
+  readonly kind: "rename" | "retime" | "cells" | "specialDay" | "event";
   readonly text: string;
   readonly covers: number;
 }
@@ -212,13 +216,94 @@ function dayNames({ season, program }: Week): (date: string) => string {
   };
 }
 
-/** From the published days to these, of this week. */
-export function changesFrom(
-  published: readonly Day[],
-  draft: readonly Day[],
-  week: Week
-): Changes {
-  const [was, now] = [inDateOrder(published), inDateOrder(draft)];
+const nothingIn = { blocks: [], groups: [] };
+/** All that is said of a time block or a group, in one order. */
+const allOf = (one: Block | Group): string[] =>
+  "startTime" in one
+    ? [one.id, one.name, one.startTime, one.endTime]
+    : [one.id, one.name];
+
+/** What changes in one special day's or event's own schedule, after what names it. */
+function planLines(
+  prefix: string,
+  before: Special,
+  after: Special,
+  { campWords }: Week,
+  sayGroup: (group: Group) => string
+): Line[] {
+  const { pIn } = setupWordsOf(campWords);
+  const [was, now] = [before.plan ?? nothingIn, after.plan ?? nothingIn];
+  const isEvent = after.kind === "S";
+  const kind = isEvent ? "event" : "specialDay";
+  const note = (term: string): Line => ({
+    kind,
+    text: `${prefix}: ${pIn(term)} changed`,
+    covers: 1
+  });
+  const isChanged = (one: "blocks" | "groups"): boolean =>
+    JSON.stringify(was[one].map(allOf)) !== JSON.stringify(now[one].map(allOf));
+  return [
+    ...(isChanged("blocks") ? [note("TimeBlock")] : []),
+    ...(isChanged("groups") ? [note(isEvent ? "Station" : "Group")] : []),
+    ...cellLines(asDay(before), asDay(after), prefix, sayGroup)
+  ];
+}
+
+/** A day a special day replaces on either side (SpecialChanges.addDay). */
+function specialDayLines(
+  before: Special | undefined,
+  after: Special | undefined,
+  dayName: string,
+  plan: (prefix: string, before: Special, after: Special) => Line[]
+): Line[] {
+  const line = (text: string): Line => ({
+    kind: "specialDay",
+    text,
+    covers: 1
+  });
+  const REGULAR = "the regular day";
+  if (before === undefined || before.id !== after?.id) {
+    return [
+      line(`${dayName}: ${before?.name ?? REGULAR} → ${after?.name ?? REGULAR}`)
+    ];
+  }
+  const prefix = `${dayName} · ${after.name}`;
+  return [
+    ...(after.name === before.name
+      ? []
+      : [line(`${dayName}: ${before.name} → ${after.name}`)]),
+    ...((before.notes ?? "") === (after.notes ?? "")
+      ? []
+      : [line(`${prefix}: notes changed`)]),
+    ...plan(prefix, before, after)
+  ];
+}
+
+/** A schedule's days, and the special days and events shown with them. */
+export interface Side {
+  readonly days: readonly Day[];
+  readonly specials: readonly Special[];
+}
+const eventsOf = ({ specials }: Side): Special[] =>
+  specials.filter(({ kind }) => kind === "S");
+/** Events still placed whose own schedule only one side has (EventScheduleChanges). */
+function onlyIn(side: Side, other: Side, what: "added" | "removed"): Line[] {
+  const placed = eventsOn(notReplaced(other.days, other.specials));
+  return eventsOf(side)
+    .filter(
+      ({ id }) =>
+        placed.has(id) && !eventsOf(other).some((one) => one.id === id)
+    )
+    .map(({ name }) => ({
+      kind: "event",
+      text: `${name}: schedule ${what}`,
+      covers: 1
+    }));
+}
+
+/** From the published schedule to this one of the week: its special days and events first. */
+export function changesFrom(published: Side, draft: Side, week: Week): Changes {
+  const [was, now] = [inDateOrder(published.days), inDateOrder(draft.days)];
   const sayWas = groupNames(was, week, (_id, saved) => saved);
   const sayNow = groupNames(
     [...was, ...now],
@@ -233,7 +318,31 @@ export function changesFrom(
   const nameOf = ({ name }: Block): string => name;
   const sayDay = dayNames(week);
   const dates = [...new Set([...was, ...now].map(({ date }) => date))].sort();
+  const on = ({ specials }: Side, date: string): Special | undefined =>
+    specials.find((one) => one.date === date);
+  // On either side: its own cells are out of sight, so they aren't compared.
+  const hidden = new Set(
+    [...published.specials, ...draft.specials].flatMap(({ date }) => date ?? [])
+  );
+  const plan = (prefix: string, before: Special, after: Special): Line[] =>
+    planLines(prefix, before, after, week, sayNow);
   const lines = [
+    ...[...hidden]
+      .sort()
+      .flatMap((date) =>
+        specialDayLines(
+          on(published, date),
+          on(draft, date),
+          sayDay(date),
+          plan
+        )
+      ),
+    ...eventsOf(draft).flatMap((after) => {
+      const before = eventsOf(published).find(({ id }) => id === after.id);
+      return before === undefined ? [] : plan(after.name, before, after);
+    }),
+    ...onlyIn(draft, published, "added"),
+    ...onlyIn(published, draft, "removed"),
     ...renameLines(groupsOf(was), groupsOf(now), sayWas, sayNow),
     ...renameLines(blocksWas, blocksNow, nameOf, nameOf),
     ...[...blocksNow.values()].flatMap(({ id, name }) => {
@@ -245,24 +354,30 @@ export function changesFrom(
         before === undefined || before === name ? null : name
       );
     }),
-    ...dates.flatMap((date) =>
-      cellLines(
-        was.find((day) => day.date === date),
-        now.find((day) => day.date === date),
-        sayDay(date),
-        sayNow
+    ...dates
+      .filter((date) => !hidden.has(date))
+      .flatMap((date) =>
+        cellLines(
+          was.find((day) => day.date === date),
+          now.find((day) => day.date === date),
+          sayDay(date),
+          sayNow
+        )
       )
-    )
   ];
   const covered = (some: readonly Line[]): number =>
     some.reduce((sum, { covers }) => sum + covers, 0);
   const rest = lines.slice(MOST_LINES);
+  const many = (kind: Line["kind"]): number =>
+    lines.filter((line) => line.kind === kind).length;
   return {
     lines: lines.slice(0, MOST_LINES).map(({ text }) => text),
     count: covered(lines),
     moreLines: rest.length,
     moreCount: covered(rest),
-    renames: lines.filter(({ kind }) => kind === "rename").length,
-    retimes: lines.filter(({ kind }) => kind === "retime").length
+    renames: many("rename"),
+    retimes: many("retime"),
+    specialDays: many("specialDay"),
+    events: many("event")
   };
 }

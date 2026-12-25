@@ -4,7 +4,10 @@
  * location, an activity and a person.
  */
 import { name, order } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import {
+  MOST_NOTES,
+  type SeasonSetup
+} from "../../../screens/records/setup.ts";
 import {
   id,
   orNull,
@@ -40,9 +43,6 @@ export async function copiedFromOf(
 
 const GONE_HOLDERS = "goneHolders";
 export const goneHolder = record({ id });
-
-/** The longest note Salesforce takes (Notes__c of each kind that has one; a test reads them). */
-export const MOST_NOTES = 32_768;
 
 /** What else is kept of a row of setup, under its own id. */
 const MORE = "setupMore";

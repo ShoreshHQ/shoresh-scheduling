@@ -16,6 +16,7 @@ import {
   locationType,
   more
 } from "./setup-rows.ts";
+import { carriedSpecials } from "./week-specials.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
@@ -24,6 +25,8 @@ export const KINDS = {
   scheduleFacts: facts,
   /** What a person said is fine in a schedule, under its id. */
   acceptedLines: accepted,
+  /** The special days and events one was published with. */
+  publishedSpecials: carriedSpecials,
   campNamed,
   archivedSeasons: archivedSeason,
   copiedFrom,

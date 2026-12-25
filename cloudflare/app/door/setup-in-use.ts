@@ -2,6 +2,7 @@
  * Why a row of setup can't be deleted yet, said with every place that still uses it and what to do
  * there first (Apex InUse, SetTimeInUse, ElectivesInUse).
  */
+import { specialItemInUse } from "../../../screens/setup/special-items.ts";
 import type { FullSetup } from "./setup-rows.ts";
 import type { Term } from "./fields.ts";
 import type { Words } from "./words.ts";
@@ -139,6 +140,7 @@ function happensHere(now: FullSetup, words: Words, id: string): string | null {
     rows: readonly (NamedRow & { readonly location: string | null })[]
   ): string[] => namesOf(rows.filter(({ location }) => location === id));
   const activities = at(now.activities);
+  const events = at(now.specialEvents);
   const setTimes = [...at(now.fixedActivities), ...at(now.recurringActivities)];
   const here = (names: readonly string[]): string =>
     `${quoted(names)}${oneOr(names, " happens", " happen")} here`;
@@ -157,6 +159,14 @@ function happensHere(now: FullSetup, words: Words, id: string): string | null {
           {
             part: here(setTimes),
             fix: `${another} ${oneOr(setTimes, "it", "them")} on the ${words.p("FixedActivity")} or ${words.p("RecurringActivity")} screen`
+          }
+        ]
+      : []),
+    ...(events.length > 0
+      ? [
+          {
+            part: here(events),
+            fix: `${another} ${thatOrThose(words, "SpecialEvent", events)}`
           }
         ]
       : [])
@@ -218,6 +228,9 @@ export function whyInUse(
     why.push(happensHere(now, words, id));
   } else if (term === "Activity") {
     why.push(isRainPlan(now, words, id), isOffered(now, words, id));
+  }
+  if (term === "SpecialDay" || term === "SpecialEvent") {
+    return specialItemInUse(term, id, now, words);
   }
   const [first, ...more] = why.filter((one) => one !== null);
   return first === undefined

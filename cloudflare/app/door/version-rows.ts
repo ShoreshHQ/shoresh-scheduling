@@ -9,6 +9,7 @@ import { refusalFromServer } from "./errors.ts";
 import type { Row, Week } from "./here.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
+import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
 import { inSentence } from "./words.ts";
 
 /** ManualVersions' names for a week kept before something replaces it, and GeneratedSaves'. */
@@ -122,10 +123,23 @@ export function newSchedule(
         savedAt: isPublished ? as.publishedAt : new Date().toISOString(),
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
-      })
+      }),
+      ...(isPublished
+        ? [
+            {
+              kind: CARRIED,
+              id: made,
+              row: { id: made, specials: specialsNow(draft.week) }
+            } as const
+          ]
+        : [])
     ]
   };
 }
+
+/** What it was published with. */
+export const carriedBy = (camp: CampInTab, published: string): Special[] =>
+  camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
 
 /** A version taken away, with all that is known of it. */
 export const withoutSchedule = (gone: string): KeptRow[] => [

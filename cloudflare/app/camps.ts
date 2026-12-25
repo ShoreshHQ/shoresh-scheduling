@@ -165,7 +165,10 @@ export function asKept(camp: Camp): KeptCamp {
           weekExceptions: camp.weekExceptions.map((one) => ({
             ...one,
             week: week.id
-          }))
+          })),
+          specialDays: [],
+          specialEvents: [],
+          specialDates: []
         }
       }
     ],

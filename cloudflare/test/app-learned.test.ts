@@ -959,7 +959,7 @@ describe("what an import guessed", () => {
   it("is the fields the core says can be guessed", async () => {
     const asked = async (kind: string, field: string): Promise<boolean> => {
       const reply = JSON.parse(
-        await camp.askCore(
+        await camp.askCoreRaw(
           JSON.stringify({
             call: "guessOf",
             question: `guessed|s|${kind}|p|n|${field}|r1`,

@@ -80,6 +80,9 @@ export async function mergeLocations(
       for (const row of atOthers(now.recurringActivities)) {
         edit.put("change", "RecurringActivity", { ...row, ...moved });
       }
+      for (const row of atOthers(now.specialEvents)) {
+        edit.put("change", "SpecialEvent", { ...row, ...moved });
+      }
       // Closed in a week when any of them was; one mark says so.
       const closed = new Set(
         now.weekExceptions

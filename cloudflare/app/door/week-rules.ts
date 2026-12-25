@@ -5,7 +5,7 @@
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { ownerOf } from "../../../screens/records/slots.ts";
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
-import { dayWords } from "./start-week.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 export interface WeekRules {
@@ -93,6 +93,6 @@ export function weekRules(
       }
       return closed.has(id) ? `not running this ${words.sIn("Week")}` : null;
     },
-    dayName: (date) => dayWords(setup, date)
+    dayName: (date) => sayDay(setup, date)
   };
 }

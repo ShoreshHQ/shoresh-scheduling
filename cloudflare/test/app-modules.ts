@@ -19,7 +19,10 @@ export interface AppModules {
   readonly stepsOf: (input: object) => Step[];
   /** Getting started's steps, by key, on a page that answers only these calls. */
   readonly stepsShown: (answered: readonly string[]) => string[];
-  /** Generate's whole input for this camp's week, read through the door as the screen reads it. */
+  /**
+   * Generate's whole input for this camp's week, read through the door as the screen reads it, with a
+   * special day put on each of its `replacedDates`.
+   */
   readonly inputOf: (
     camp: Camp,
     option: number
@@ -58,6 +61,12 @@ export async function inputOver(camp, file, askCore, option) {
   const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), tab, askCore);
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
+  for (const date of camp.replacedDates) {
+    const record = { sobjectType: "SpecialDay__c", Season__c: camp.season.id, Name: "Special " + date };
+    const { id } = await apexCall("SetupTablesController.saveRow")({ record });
+    const day = new Date(date).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    await apexCall("SpecialPlacingController.putOnDay")({ request: { specialDayId: id, weekId: camp.week.id, day } });
+  }
   const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));
   const setup = await apexCall("SeasonSetupController.getSeasonSetupInCamp")();
   const terms = buildTerms(await apexCall("SeasonSetupController.getLabels")());

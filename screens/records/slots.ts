@@ -94,3 +94,15 @@ export function placementAt(
   }
   return { first, length, slot };
 }
+
+/** A day's row in its own cells; a day with no time blocks has none. */
+export function cellsOf(row: string, blocks: number): string[] {
+  return blocks === 0 && row === "" ? [] : row.split(",");
+}
+
+/** Whether every cell names one of the day's items, or carries on from a cell that holds one. */
+export function readable(cells: readonly string[], items: number): boolean {
+  return cells.every((cell, b) =>
+    cell === "^" ? b > 0 && cells[b - 1] !== "" : Number(cell) <= items
+  );
+}

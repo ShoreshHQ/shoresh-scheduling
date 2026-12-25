@@ -506,6 +506,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       },
       goneHolders: { id: "v1" },
       copiedFrom: { id: "v1", season: "season" },
+      publishedSpecials: { id: "v1", specials: [] },
       setupMore: { id: "v1", locationType: null, notes: "Slippery" },
       learned: {
         id: "v1",
