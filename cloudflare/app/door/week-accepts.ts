@@ -3,35 +3,17 @@
  * whoever opens the week later, and gone once Generated Schedule builds it again. When a line comes back
  * because it got worse is the screen's to say; here they are only kept.
  */
-import {
-  id,
-  list,
-  orNull,
-  readAs,
-  record,
-  text,
-  whole
-} from "../../../screens/records/shape.ts";
+import { readAs } from "../../../screens/records/shape.ts";
+import { LONGEST_LINE, line, MOST_LINES, type Line } from "./accepted-lines.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import type { Sent } from "./calls.ts";
 import { NOT_FOUND } from "./drafts.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import type { Here } from "./here.ts";
 
-const MOST_LINES = 500;
-const LONGEST_LINE = 2000;
 /** Schedule__c.AcceptedLines__c. */
 const ROOM = 32_768;
-
 const KIND = "acceptedLines";
-/** Its key, what makes it the same line, and how far off it was. */
-const line = record({
-  k: text(LONGEST_LINE),
-  s: orNull(text(LONGEST_LINE)),
-  n: orNull(whole(0, 2_147_483_647))
-});
-const accepted = record({ id, lines: list(line, MOST_LINES) });
-type Line = ReturnType<typeof line>;
 
 /** The one line a screen sends, or null when it isn't one a week can keep. */
 function lineSent(sent: unknown): Line | null {
@@ -52,7 +34,7 @@ function lineSent(sent: unknown): Line | null {
 }
 
 const linesOf = (camp: CampInTab, scheduleId: unknown): readonly Line[] =>
-  camp.kept(KIND, accepted).find((one) => one.id === scheduleId)?.lines ?? [];
+  camp.kept(KIND).find((one) => one.id === scheduleId)?.lines ?? [];
 
 export const acceptedLines = ({ camp }: Here, { scheduleId }: Sent): string =>
   JSON.stringify(linesOf(camp, scheduleId));
