@@ -375,7 +375,7 @@ describe("with a newer season beside it, which the screens open on, a season", (
       },
       (said) =>
         said.startsWith("[[],[") &&
-        said.includes("Cabin Clean-Up: Deleted from setup")
+        said.includes("Cabin Clean-Up is no longer set up here")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
