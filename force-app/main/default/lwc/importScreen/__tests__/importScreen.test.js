@@ -216,6 +216,10 @@ describe("c-import-screen", () => {
     );
     expect(big.text).not.toHaveBeenCalled();
     expect(saveSetup).not.toHaveBeenCalled();
+    // The button went away while the file was read: the cursor is back on it (WCAG 2.4.3).
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
 
     const text =
       "Time,Bunk 1,Bunk 2\n9:00-10:00,Relay races,Tug of war\n10:00-11:00,Tug of war,Relay races\n";
@@ -281,6 +285,9 @@ describe("c-import-screen", () => {
     await choose(element, ["notes.csv"], { "notes.csv": "Bring a hat\n" });
     expect($(element, '[data-id="error"]').textContent).toBe(
       "notes.csv: no schedule Shoresh could read was found. Nothing was imported."
+    );
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
     );
   });
 

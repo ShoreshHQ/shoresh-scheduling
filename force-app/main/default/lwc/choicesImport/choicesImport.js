@@ -326,6 +326,7 @@ export default class ChoicesImport extends LightningElement {
       if (reading.campers.length === 0 && reading.cantTellApart.length === 0) {
         this.phase = "pick";
         this.status = "";
+        this.focusAfter = '[data-id="choose"]';
         this.error = `${chosen.name}: no campers with choices found. Nothing was imported.`;
         return;
       }
@@ -351,6 +352,7 @@ export default class ChoicesImport extends LightningElement {
     } catch (e) {
       this.phase = "pick";
       this.status = "";
+      this.focusAfter = '[data-id="choose"]';
       this.error =
         refusedFile(e, "Nothing was imported.") ||
         failed("That file could not be read.", e);

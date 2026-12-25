@@ -9,6 +9,9 @@ import { broken, FileNumbers, type Bytes } from "./file-numbers.ts";
 const STARTS = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 export const isOldOffice = (bytes: Uint8Array): boolean =>
   STARTS.every((byte, i) => bytes[i] === byte);
+/** What the workbook in one begins with, as does one saved alone; SheetJS opens anything else as what it is. */
+export const isOldWorkbook = ([kind, version]: Uint8Array): boolean =>
+  kind === 0x09 && version !== undefined && version <= 0x08;
 
 /** How the versions of these files cut them up. */
 const SECTOR_SIZES = new Map([

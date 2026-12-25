@@ -282,6 +282,7 @@ export default class ImportScreen extends LightningElement {
       this.stage = this.foundNothing ? "pick" : "review";
       if (this.foundNothing) {
         this.files = [];
+        this.focusNext = { selector: '[data-id="choose"]' };
         this.error = `${chosen.map((f) => f.name).join(", ")}: no schedule Shoresh could read was found. Nothing was imported.`;
       } else {
         // The page changed under the cursor: to its first question, else Add.
@@ -291,6 +292,8 @@ export default class ImportScreen extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.files = [];
+      // The button went away while the files were read (WCAG 2.4.3).
+      this.focusNext = { selector: '[data-id="choose"]' };
       this.error =
         e.said || refusedFile(e) || failed("That file could not be read.", e);
     }
