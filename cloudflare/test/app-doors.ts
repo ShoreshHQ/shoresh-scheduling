@@ -6,19 +6,28 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Camp } from "../app/door/set-times.ts";
+import { asKept, type Camp } from "../app/camps.ts";
+import { replyTo } from "./engine.ts";
 
-const SCHEMA = pathToFileURL(
-  path.resolve(
-    import.meta.dirname,
-    "../../force-app/main/default/lwc/schema/schema.js"
-  )
-).href;
+/** The app's own modules the door reads, by the name a screen gives them. */
+const MODULES = new Map(
+  ["schema", "setupKinds", "newRows"].map((name) => [
+    `c/${name}`,
+    pathToFileURL(
+      path.resolve(
+        import.meta.dirname,
+        `../../force-app/main/default/lwc/${name}/${name}.js`
+      )
+    ).href
+  ])
+);
+const URLS = new Set(MODULES.values());
 
 registerHooks({
   resolve(id, context, next) {
-    if (id === "c/schema") {
-      return { url: SCHEMA, format: "module", shortCircuit: true };
+    const url = MODULES.get(id);
+    if (url !== undefined) {
+      return { url, format: "module", shortCircuit: true };
     }
     if (id.startsWith("@salesforce/schema/")) {
       const [objectApiName, fieldApiName] =
@@ -31,7 +40,7 @@ registerHooks({
     return next(id, context);
   },
   load: (url, context, next) =>
-    url === SCHEMA
+    URLS.has(url)
       ? {
           format: "module",
           source: readFileSync(new URL(url), "utf8"),
@@ -41,11 +50,18 @@ registerHooks({
 });
 const { answerWith, apexCall, isAnswered } =
   await import("../app/door/calls.ts");
-const { campInThisTab } = await import("../app/door/camp.ts");
+const door = await import("../app/door/camp.ts");
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { FILES } = await import("../app/door/table.ts");
-export { answerWith, campInThisTab, doorOver, FAMILIES, FILES, hereIn };
+/** The camp in a tab, over the core itself unless the test gives another. */
+export const campInThisTab = (
+  file: string,
+  storage: Storage,
+  askCore = (request: string) => Promise.resolve(replyTo(request))
+): ReturnType<typeof door.campInThisTab> =>
+  door.campInThisTab(file, storage, askCore);
+export { answerWith, doorOver, FAMILIES, FILES, hereIn };
 
 type Call = (sent?: object) => Promise<unknown>;
 /** Asks the door, as a screen asks it. */
@@ -54,25 +70,30 @@ export const ask = (name: string, sent?: object): Promise<unknown> =>
 
 /** A camp as the address of its file. */
 export const fileOf = (camp: Camp): string =>
-  `data:application/json,${encodeURIComponent(JSON.stringify(camp))}`;
+  `data:application/json,${encodeURIComponent(JSON.stringify(asKept(camp)))}`;
 
 /**
  * One tab's keeping; opening again is a reload. What `isFull` says of a key, it can't keep; `already`
  * is what it held before, by the start of its key.
  */
 export function tab(
-  isFull: (key: string) => boolean = () => false,
+  isFull: (key: string, text: string) => boolean = () => false,
   already: Readonly<Record<string, string>> = {}
 ): Storage {
-  const kept = new Map<string, string>();
+  const kept = new Map<string, string | null>();
   return {
     getItem: (key: string) =>
-      kept.get(key) ?? already[key.split(" ")[0] ?? ""] ?? null,
+      kept.has(key)
+        ? (kept.get(key) ?? null)
+        : (already[key.split(" ")[0] ?? ""] ?? null),
     setItem: (key: string, text: string) => {
-      if (isFull(key)) {
+      if (isFull(key, text)) {
         throw new DOMException("Full", "QuotaExceededError");
       }
       kept.set(key, text);
+    },
+    removeItem: (key: string) => {
+      kept.set(key, null);
     }
   } as unknown as Storage;
 }

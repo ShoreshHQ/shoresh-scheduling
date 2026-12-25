@@ -37,11 +37,8 @@ function found(id: string): HTMLElement {
 const root = found("week");
 const status = found("said");
 const { records, what, files } = opening();
-const week = openWeek(
-  records,
-  coreInBackground(`${files}engine.wasm`, `${files}core-worker.js`),
-  what
-);
+const core = coreInBackground(`${files}engine.wasm`, `${files}core-worker.js`);
+const week = openWeek(records(core.forSaves), core.forBuilds, what);
 
 function button(
   action: Action,

@@ -64,10 +64,12 @@ pub enum Division {
 
 impl Division {
     fn read(value: &Value) -> Self {
-        match value {
-            v if !truthy(Some(v)) => Self::None,
-            Value::String(id) => Self::Id(id.clone()),
-            v => Self::Record(v.clone()),
+        if !truthy(Some(value)) {
+            Self::None
+        } else if let Value::String(id) = value {
+            Self::Id(id.clone())
+        } else {
+            Self::Record(value.clone())
         }
     }
 }

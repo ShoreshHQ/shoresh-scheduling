@@ -8,7 +8,7 @@ import {
   type Screen
 } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
-import { DRAFT, type Here, type Row, type Week } from "./here.ts";
+import type { Here, Row } from "./here.ts";
 import { CHANGED_SINCE, openManualDraft } from "./manual-draft.ts";
 import { openSchedule, versionRow } from "./open-schedule.ts";
 import { preview, publish, publishedState, unpublish } from "./publish.ts";
@@ -22,8 +22,8 @@ import {
 } from "./version-rows.ts";
 
 /** Roots' newest version or published schedule (RootsTable). */
-function latestOf({ camp }: Here, { program }: Week): Row | null {
-  const newest = listed(camp).find((one) => one.program === program.id);
+function latestOf({ camp }: Here): Row | null {
+  const [newest] = listed(camp);
   return newest === undefined
     ? null
     : {
@@ -69,13 +69,12 @@ function onDraft(here: Here, screen: Screen) {
 }
 
 async function rename(here: Here, { scheduleId, name }: Sent): Promise<null> {
-  const { camp, opened } = here;
+  const { camp, opened, schedules } = here;
   const found = keptSchedules(here).find(({ id }) => id === scheduleId);
   if (found === undefined) {
+    const isBuiltWeek = (await schedules()).some(({ id }) => id === scheduleId);
     throw refusalFromServer(
-      scheduleId === DRAFT
-        ? "This copy can't rename Generated Schedule."
-        : NOT_FOUND
+      isBuiltWeek ? "This copy can't rename Generated Schedule." : NOT_FOUND
     );
   }
   const named = checkedName(name, await opened(found.program, found.week));
@@ -129,7 +128,7 @@ export const versions = (here: Here): Family => {
     parts: {
       seasonSetup: () => ({ failedSends: [] }),
       weekInputs: (week) => ({ published: publishedState(here, week) }),
-      roots: (week) => ({ latestVersion: latestOf(here, week) })
+      roots: () => ({ latestVersion: latestOf(here) })
     }
   };
 };

@@ -17,12 +17,16 @@ What Salesforce would supply, and who does here:
 - **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
-- **The camp:** `door/camp.ts` keeps it in the tab: `camps.ts` puts the trial's camp and when its set times
-  meet (`camps/`) in one file.
+- **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
+  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
+  the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
+  time it is opened (`door/start-week.ts`), and what has no room is said.
+- **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
 - **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
-- **The week's builder:** `core/pieces.ts`, the Rust core in a background worker, in the place of
+- **The week's builder:** `core/pieces.ts`, the Rust core in a background worker (`core/core.ts`, which also
+  answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
@@ -45,20 +49,23 @@ files, and stops the build at a notice or a library it has no licence for.
 
 All of it goes in the family's own file in `door/`; no shared file changes.
 
-- **Keep what a save changes** with `camp.keep`: rows whole, all or none. A kind of setup (`groups`,
-  `fixedTimes`) is then in every read of the camp, in Salesforce's order; any other kind is yours, read back
-  with `camp.kept` and your own shape. A schedule is a row of the kind `schedules`, found by
-  `ofSchedule(id)`. Keep `startedFrom` with one that is started, so what changed in setup since can be said.
-  Keep all a call changes in one `camp.keep`: what the tab can't keep is refused whole, in plain words.
+- **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
+  rows to change, so nothing is saved over a change it didn't see.
+- **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept` and your
+  own shape. A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
+  that is started, so what changed in setup since can be said.
+- **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
+  rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
   schedule's id.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
-  saves it to; `schedules()` and `ofSchedule("generated-draft")` give it with the others.
+  saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
 - **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
-  in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. A week that gets its
-  own special days has them carried into a published copy by that family; until then Publish refuses such a week.
+  in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
+  has a `publishedAt` in `listed(camp)`. A week that gets its own special days has them carried into a published copy
+  by that family; until then Publish refuses such a week.
 - **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
 - **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
   into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
@@ -70,9 +77,8 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
 
-**First step after this merges, before setup's calls are answered:** move the camp's setup onto the store
-every camp uses (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `keep` is then
-for a family's own rows only. Until then the door saves a group's name and refuses any other setup.
+A season with more than one program opens in setup, but not its weeks: the store can't read the places another
+program fills yet, and would double-book them.
 
 Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
 what changed since the week was made and says the two can't be compared yet.

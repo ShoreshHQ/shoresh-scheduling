@@ -21,7 +21,7 @@ use crate::check_inputs::ElectivePlace;
 use crate::js::text;
 use crate::read::Model;
 
-pub use board::{Board, block_text};
+pub use board::Board;
 pub use ids::{
     Act, ActGroup, ActTime, Cell, CellAct, Day, Division, Group, GroupAct, GroupDayAct, Id, Period,
     Place, PlaceTime,
@@ -200,6 +200,14 @@ impl WeekState {
     /// Whether a group has the activity that day.
     pub fn on_day(&self, g: Group, d: Day, a: Act) -> bool {
         self.count_on(g, d, a) > 0
+    }
+
+    /// Adds a cell to the ones to fill, after step 2: only step 2's own cells are listed by group
+    /// and by period.
+    pub(crate) fn add_to_fill(&mut self, slot: Slot) {
+        self.open_slots.push(slot);
+        self.to_fill.insert(slot.cell);
+        self.empty_cells += 1;
     }
 
     /// Counts one more session of an activity for a group, that week and that day.

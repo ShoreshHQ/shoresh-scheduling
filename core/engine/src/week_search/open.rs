@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{DayWhy, overlaps_kept};
 use crate::week_options::{Shortfall, allowed, busy_at, runs_here};
 use crate::week_repair::Trade;
-use crate::week_rules::why::{FULL, LENGTH, NONE_FOR, OFF_TIME, OVERLAP, TRADE};
+use crate::week_rules::OpenWhy;
 use crate::week_state::{Board, Cell, Slot, WeekState};
 
 /// The group and activity a cell's reason names: who a fuller day would leave short (GEN-8.16),
@@ -40,8 +40,8 @@ impl Cost {
 pub struct OpenCell {
     /// The cell.
     pub cell: Cell,
-    /// Its reason's code.
-    pub why: &'static str,
+    /// Its reason.
+    pub why: OpenWhy,
     /// The group and activity the reason names, when it names one.
     pub cost: Option<Cost>,
 }
@@ -93,7 +93,7 @@ pub fn explain_open(st: &mut WeekState) {
 /// GEN-3.15, 7.5, 8.15 to 8.17, 8.31: why this cell is Open, in the order a director would look: a
 /// trade that still holds, busy at an overlapping time, nothing set up for the group, nothing runs
 /// then, no length fits, then what the search proved or that it ran out.
-fn reason(st: &mut WeekState, s: &Slot) -> (&'static str, Option<Cost>) {
+fn reason(st: &mut WeekState, s: &Slot) -> (OpenWhy, Option<Cost>) {
     let board = Rc::clone(&st.board);
     let trades = [
         st.search.trade_open.get(s.cell),
@@ -104,33 +104,37 @@ fn reason(st: &mut WeekState, s: &Slot) -> (&'static str, Option<Cost>) {
             group_id: board.group_id(t.group).clone(),
             activity_id: board.act(t.act).id.clone(),
         };
-        return (TRADE, Some(cost));
+        return (OpenWhy::Trade, Some(cost));
     }
     let found = st.search.day_why.get(s.day).clone();
     let found = found.unwrap_or(DayWhy::Unfinished);
     let proven = found == DayWhy::Proven;
     let own = board.eligible(s.group);
     if overlaps_kept(st, s.group, s.period) || (proven && busy_at(st, s.group, s.period)) {
-        return (OVERLAP, None);
+        return (OpenWhy::Overlap, None);
     }
     if own.is_empty() {
-        return (NONE_FOR, None);
+        return (OpenWhy::NoneFor, None);
     }
     if !own.iter().any(|&a| runs_here(st, a, s.period)) {
-        return (OFF_TIME, None);
+        return (OpenWhy::OffTime, None);
     }
     if !fits_alone(st, s) {
-        return (LENGTH, None);
+        return (OpenWhy::Length, None);
     }
-    let code = found.code();
     match found {
-        DayWhy::MinCost(cost) => (code, cost),
-        DayWhy::Unfinished => (code, None),
+        DayWhy::MinCost(cost) => (OpenWhy::MinCost, cost),
+        DayWhy::Unfinished => (OpenWhy::Budget, None),
         // Proven by searching the day, and nothing allowed fits it as the week stands.
         DayWhy::Proven => {
             let mut own = own.iter();
             let fits = own.any(|&a| allowed(st, a, s.group, s.period).is_some());
-            (if fits { code } else { FULL }, None)
+            let why = if fits {
+                OpenWhy::Searched
+            } else {
+                OpenWhy::Full
+            };
+            (why, None)
         }
     }
 }

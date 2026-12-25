@@ -4,7 +4,7 @@
  * week and setup differ, cell by cell (SetupMatch, about 2,000 lines), isn't here.
  */
 import { list, record, text } from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, ChangedRow, KeptRow } from "./camp.ts";
 
 /** Setup as it was at some moment: every row changed by then, as text. */
 export type SetupThen = ReadonlyMap<string, string>;
@@ -17,17 +17,29 @@ const said = (row: object | null, names: boolean): string =>
           .filter(([field]) => names || field !== "name")
           .sort(([a], [b]) => (a < b ? -1 : 1))
   );
-const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
+const keyOf = ({ kind, id }: ChangedRow): string => `${kind} ${id}`;
 
 export const setupNow = async (camp: CampInTab): Promise<SetupThen> =>
   new Map(
     (await camp.changes()).map((one) => [keyOf(one), JSON.stringify(one.row)])
   );
 
-/** The names of what changed since, each once: a row with none by what it is about. */
+/** Whether a row says something of another week alone, so nothing of this one. */
+function isOfAnotherWeek(kind: string, row: object, week: string): boolean {
+  if (kind === "weeks") {
+    return !("id" in row) || row.id !== week;
+  }
+  return "week" in row && row.week !== week;
+}
+
+/**
+ * The names of what changed since, each once: a row with none by what it is about. What only another
+ * week has, or a word of the camp's, is no change to this one.
+ */
 export async function changedSince(
   camp: CampInTab,
   then: SetupThen,
+  week: string,
   { names }: { readonly names: boolean }
 ): Promise<string[]> {
   const known = new Map(
@@ -50,6 +62,12 @@ export async function changedSince(
           .map((value) => known.get(String(value)))
           .find((name) => name !== undefined) ?? "Setup");
   const changed = (await camp.changes()).filter((one) => {
+    if (
+      one.kind === "campWords" ||
+      isOfAnotherWeek(one.kind, one.row ?? one.was ?? {}, week)
+    ) {
+      return false;
+    }
     const text = then.get(keyOf(one));
     const before =
       text === undefined ? one.was : (JSON.parse(text) as object | null);
@@ -95,9 +113,10 @@ export const startedAs = (
 /** What changed since that schedule was started or built, names aside. */
 export async function changedSinceStart(
   camp: CampInTab,
+  week: string,
   id: unknown
 ): Promise<string[]> {
   const from = camp.kept(STARTED, started).find((one) => one.id === id);
   const then = (from?.setup ?? []) as [string, string][];
-  return changedSince(camp, new Map(then), { names: false });
+  return changedSince(camp, new Map(then), week, { names: false });
 }

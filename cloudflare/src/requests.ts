@@ -132,7 +132,7 @@ async function respond<E extends Env>(
     console.warn("Refused: a sign-in setting is missing or wrong (README.md)");
     return refusalInWords(
       503,
-      "notSetUp",
+      "signInNotSetUp",
       `Shoresh isn't ready to use yet. ${ASK} to finish setting it up.`
     );
   }

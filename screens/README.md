@@ -7,27 +7,34 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 `records/` is the one doorway a screen reads and saves a camp's records through: `CampRecords` for a
 week, and `CampSetup` for a season's setup:
 
-| File                  | What it does                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `records.ts`          | `CampRecords`: `read(what)` and `save(change)`, what each takes and gives, and what they promise                                     |
-| `failure.ts`          | Why something wasn't answered or saved: refused, changed since, unexplained, no answer                                               |
-| `web.ts`              | Camp records behind a web address: what a browser uses to reach the camp's own Worker                                                |
-| `not-sent.ts`         | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)                                    |
-| `in-browser.ts`       | A week kept in the visitor's own browser tab, of a camp that comes from a file (the open trial): same answers, no locks or set times |
-| `camp-in-browser.ts`  | A whole camp kept in the tab: `CampSetup` and `CampRecords` from one place                                                           |
-| `generate.ts`         | A week opened from records as the core's `generate` request, and the week it builds as a save                                        |
-| `start.ts`            | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words                           |
-| `setup.ts`            | `CampSetup`: a season's whole setup read, a change to it saved, a week started, and what each promises                               |
-| `setup-plan.ts`       | What a change makes of the setup, or why it is refused: what is filled in, what goes with a delete, the order it is all asked in     |
-| `setup-links.ts`      | What each kind of record points at, and what a delete does to it: goes too, stops it, or is left blank                               |
-| `setup-refusals.ts`   | `REFUSALS`: each kind's rules from `setup/`, in today's order; the only caller of them in a save                                     |
-| `setup-store.ts`      | Reading and saving setup, once for every place; a place gives it where its rows are kept (`SetupKept`)                               |
-| `setup-in-memory.ts`  | Where a tab keeps a whole camp: in memory, and as text in whatever keeps it                                                          |
-| `setup-words.ts`      | The camp's words from the core, for the sentences, and a word being saved tidied or refused by it                                    |
-| `new-season.ts`       | A new season with its program and weeks, as one save                                                                                 |
-| `shape.ts`            | Reads what came from outside into those types, or says which field was wrong                                                         |
-| `test/cases.ts`       | What every place must do: saved, refused (locks, set times, another week's grid), changed since, no answer                           |
-| `test/setup-cases.ts` | The same for setup: all or none, twice, changed since, deletes, links, each kind's rules                                             |
+| File                    | What it does                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `records.ts`            | `CampRecords`: `read(what)` and `save(change)`, what each takes and gives, and what they promise                                                              |
+| `failure.ts`            | Why something wasn't answered or saved: refused, changed since, unexplained, no answer                                                                        |
+| `web.ts`                | Camp records behind a web address: what a browser uses to reach the camp's own Worker                                                                         |
+| `not-sent.ts`           | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)                                                             |
+| `in-browser.ts`         | A week kept in the visitor's own browser tab, of a camp that comes from a file (the open trial): same answers, changes by hand and locks too                  |
+| `camp-in-browser.ts`    | A whole camp kept in the tab: `CampSetup` and `CampRecords` from one place                                                                                    |
+| `one-at-a-time.ts`      | A tab's saves, of weeks and of setup, each waiting for the one before                                                                                         |
+| `slots.ts`              | What one cell holds, as a change by hand names it: an activity, a set time, one carrying on, Open. The one reader of a row's cells                            |
+| `week-checks.ts`        | What every place that keeps a built week checks of it: its cells can be read, set times stayed, its notes are about this week; and in what order that is said |
+| `edited.ts`             | What a change by hand or a lock makes of a week, and why it can't be made. The one copy: every place that keeps records and the screen itself use it          |
+| `generate.ts`           | A week opened from records as the core's `generate` request, and the week it builds as a save                                                                 |
+| `start.ts`              | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words                                                    |
+| `setup.ts`              | `CampSetup`: a season's whole setup read, a change to it saved, a week started, and what each promises                                                        |
+| `setup-plan.ts`         | What a change makes of the setup, or why it is refused: what is filled in, what goes with a delete, the order it is all asked in                              |
+| `setup-links.ts`        | What each kind of record points at, and what a delete does to it: goes too, stops it, or is left blank                                                        |
+| `setup-clash.ts`        | Whether a save would leave two fixed or recurring activities that can't both happen: when the core is asked, what it is sent, its answer as a refusal         |
+| `setup-refusals.ts`     | `REFUSALS`: each kind's rules from `setup/`, in today's order; the only caller of them in a save                                                              |
+| `setup-store.ts`        | Reading and saving setup, once for every place; a place gives it where its rows are kept (`SetupKept`)                                                        |
+| `setup-in-memory.ts`    | Where a tab keeps a whole camp: in memory, and as text in whatever keeps it                                                                                   |
+| `setup-words.ts`        | The camp's words from the core, for the sentences, and a word being saved tidied or refused by it                                                             |
+| `new-season.ts`         | A new season with its program and weeks, as one save                                                                                                          |
+| `shape.ts`              | Reads what came from outside into those types, or says which field was wrong                                                                                  |
+| `test/cases.ts`         | What every place must do: saved, refused (locks, set times, another week's grid), changed since, no answer                                                    |
+| `test/setup-cases.ts`   | The same for setup: all or none, twice, changed since, deletes, links, each kind's rules                                                                      |
+| `test/clash-cases.ts`   | Which setup saves are refused for a clash, from each side, and in what words                                                                                  |
+| `test/by-hand-cases.ts` | The same for changes by hand, Lock and Unlock                                                                                                                 |
 
 `setup/` is what setting a camp up knows, with no page and nothing saved: what a new row starts with, why
 a row is refused (in today's words), what a week still needs, and the weeks a season's dates make. A
@@ -54,6 +61,7 @@ camp's records are read and saved through `records/`; nothing here reads or save
 | `off-times.ts`       | When an activity doesn't run: the boxes that count, the boxes a save may send, another season's block        |
 | `staff.ts`           | A leader of another season's staff                                                                           |
 | `set-times.ts`       | Fixed and recurring activities: their time block's program and location's season, length, time block, days   |
+| `set-time-clash.ts`  | Two fixed or recurring activities that can't both happen, in words, and how to put it right                  |
 | `electives.ts`       | An elective set's name and time blocks (and a move), an offering's activity, minimum and seats               |
 | `who-rows.ts`        | Who a recurring activity or an elective set is for: its season and program, one owner, one target            |
 | `week-exceptions.ts` | What is off in a week: exactly one target, none of another season, one mark for a target and a week          |
@@ -73,29 +81,38 @@ season or program, its name taken), then the required fields, then the validatio
 that holds more than one of these gives them in that order and says which is first in its own header;
 where a kind has them in separate functions (a location's type season, then its groups that fit; an
 offering's activity, then its fields) the header says so too. A save that writes several kinds is
-checked by the clash rule of fixed and recurring activities once at its end (register 190).
+checked by the clash rule of fixed and recurring activities once at its end (`records/setup-clash.ts`).
 
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 
-| File               | What it does                                                                                                   |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `open-week.ts`     | `openWeek(...)`: its state, what can be done now, and doing it: open, Generate, cancel, save again. Start here |
-| `grid.ts`          | A day as the grid shows it: groups, time blocks, and each cell                                                 |
-| `checks.ts`        | "269 of 269 placed" and the lines under it                                                                     |
-| `setup-changed.ts` | What setup changed since the week was built, and why                                                           |
-| `cells.ts`         | What a week's cells hold, and which groups are away: what the three above share                                |
-| `names.ts`         | Groups, time blocks and placements by their names in setup now                                                 |
-| `progress.ts`      | What the core says while it builds, in words                                                                   |
-| `failures.ts`      | Why it wasn't opened or saved, in words                                                                        |
-| `camp-words.ts`    | The camp's own words (Bunk for Group)                                                                          |
-| `days.ts`          | Days' names, or Day 1, Day 2                                                                                   |
+| File               | What it does                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `open-week.ts`     | `openWeek(...)`: its state, what can be done now, and doing it: open, Generate, cancel, save again, change by hand. Start here |
+| `grid.ts`          | A day as the grid shows it: groups, time blocks, and each cell                                                                 |
+| `week.ts`          | A week that is open, with what its words need                                                                                  |
+| `offers.ts`        | What a cell offers: what can go in it, by what was typed, and its locks                                                        |
+| `by-hand.ts`       | Each change by hand, worked out: placed, moved, swapped, taken out, longer or shorter, and its words                           |
+| `runs.ts`          | The cells such a change touches, before and after                                                                              |
+| `save-queue.ts`    | Every change by hand on its way to be saved, in order; what is said when one can't be                                          |
+| `conflict.ts`      | "Keep theirs or use yours", when someone else changed the same cells                                                           |
+| `history.ts`       | Undo and Redo                                                                                                                  |
+| `news.ts`          | What a change did to the checks, in a line                                                                                     |
+| `checks.ts`        | "269 of 269 placed" and the lines under it                                                                                     |
+| `setup-changed.ts` | What setup changed since the week was built, and why                                                                           |
+| `cells.ts`         | What a week's cells hold, and which groups are away: what the three above share                                                |
+| `names.ts`         | Groups, time blocks and placements by their names in setup now                                                                 |
+| `progress.ts`      | What the core says while it builds, in words                                                                                   |
+| `failures.ts`      | Why it wasn't opened or saved, in words                                                                                        |
+| `camp-words.ts`    | The camp's own words (Bunk for Group)                                                                                          |
+| `days.ts`          | Days' names, or Day 1, Day 2                                                                                                   |
 
 A place gives it two things: its `CampRecords`, and the core at work (`CoreAtWork`). The page that
 draws it on Cloudflare is `cloudflare/page/`.
 
 **Another place** (a Salesforce adapter) writes its own `CampRecords`, makes a `CampUnderTest` from
-its test data, and runs `test/cases.ts` on it, as `cloudflare/test/records.test.ts` does. For setup it
-writes a `SetupKept` and runs `test/setup-cases.ts`, as `cloudflare/test/setup-store.test.ts` does.
+its test data, and runs `test/cases.ts` and `test/by-hand-cases.ts` on it, as
+`cloudflare/test/records.test.ts` and `by-hand-records.test.ts` do. For setup it writes a `SetupKept`
+and runs `test/setup-cases.ts` and `test/clash-cases.ts`, as `cloudflare/test/setup-store.test.ts` does.
 
 Checked with the Cloudflare part (`cloudflare/README.md`, "Check it"): strict types against only what
 browsers and servers share, strict lint, and its tests.

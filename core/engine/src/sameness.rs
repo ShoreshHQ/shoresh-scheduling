@@ -82,32 +82,53 @@ fn as_built(model: &Model, a: &Activity, at: At, areas: bool) -> Activity {
 
 /// An activity's settings, as text to order by.
 fn settings_key(model: &Model, a: &Activity, at: At) -> String {
-    let or_any = |n: Option<f64>| n.map_or_else(|| "any".to_owned(), js_number);
-    let set_up_for = model.eligibility.get(&a.id);
+    // Every setting by name, so a new one can't be left out unnoticed.
+    let Activity {
+        id,
+        location_id,
+        span,
+        min,
+        max,
+        at_once,
+        same_division,
+        priority,
+        early,
+        off,
+        area,
+        // Left out on purpose: the name only breaks a tie between twins, a short week's minimum is
+        // the one built with, a blank count is built as 1, and the build reads neither the sort
+        // order nor who leads it.
+        name: _,
+        full_min: _,
+        at_once_blank: _,
+        sort_order: _,
+        leaders: _,
+    } = a;
+    let or_any = |n: &Option<f64>| n.map_or_else(|| "any".to_owned(), js_number);
+    let set_up_for = model.eligibility.get(id);
     let groups = model.group_ids.iter();
     let groups = groups.filter(|g| set_up_for.is_some_and(|set| set.contains(g)));
     let groups: Vec<String> = groups.map(|g| text(Some(g))).collect();
     let mut parts = vec![
-        js_number(a.span),
-        js_number(a.min),
-        or_any(a.max),
-        or_any(a.at_once),
+        js_number(*span),
+        js_number(*min),
+        or_any(max),
+        or_any(at_once),
         match at {
-            At::Shared => format!("at:{}", text(Some(&a.location_id))),
+            At::Shared => format!("at:{}", text(Some(location_id))),
             At::NoPlace | At::Own(_) => String::new(),
         },
-        if a.same_division { "same" } else { "" }.to_owned(),
-        a.priority.to_owned(),
-        a.early
-            .map_or_else(String::new, |(n, by)| format!("{}by{by}", js_number(n))),
+        if *same_division { "same" } else { "" }.to_owned(),
+        (*priority).to_owned(),
+        early.map_or_else(String::new, |(n, by)| format!("{}by{by}", js_number(n))),
         groups.join(","),
     ];
-    if !a.off.is_empty() {
-        let mut off = a.off.clone();
+    if !off.is_empty() {
+        let mut off = off.clone();
         off.sort_by(|x, y| compare_text(x, y));
         parts.push(format!("off:{}", off.join(",")));
     }
-    if let Some(area) = &a.area {
+    if let Some(area) = area {
         parts.push(format!("area:{area}"));
     }
     parts.join("/")

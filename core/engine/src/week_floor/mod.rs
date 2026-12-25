@@ -16,8 +16,8 @@ use crate::checks::{Checked, ShownDay};
 use crate::js::truthy;
 use crate::read::Model;
 use crate::setup::{list, read_days};
-use crate::steps::{Built, Run};
 use crate::week_rules::rule;
+use crate::week_run::{Built, Run};
 use crate::week_written::write_days;
 
 /// Which build was kept, once the imported week was fuller than the first.
@@ -197,8 +197,8 @@ mod tests {
     use super::*;
     use crate::checks::Needed;
     use crate::read::read_setup;
-    use crate::steps::RUN_WORK;
-    use crate::week_differential::floors::floor_camp;
+    use crate::week_invariants::floors::floor_camp;
+    use crate::week_run::RUN_WORK;
 
     /// An empty week and the week as imported (its groups in another order): g3's swim at b0
     /// with the lake already full, two hikes one block long (hike runs two), an activity setup no

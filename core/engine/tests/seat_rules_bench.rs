@@ -94,7 +94,7 @@ fn requests(n: usize) -> Vec<(&'static str, Call, Value)> {
             json!({ "time": t["key"], "offering": ids("o", pick(&mut r, 20)) })
         })
         .collect();
-    let counts = json!({ "times": times, "seated": seated, "added": asked.clone(), "at": asked });
+    let counts = json!({ "times": times, "seated": seated, "added": asked, "at": asked });
     // seatChange: n seats there, n sent.
     let seat = |r: &mut Mulberry32| {
         json!({ "camper": ids("c", pick(r, n)), "day": day(pick(r, 5)),

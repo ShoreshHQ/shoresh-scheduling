@@ -1,23 +1,34 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
 import type { Day, OpenedWeek } from "../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
+import type { Row } from "./fields.ts";
+import { weekInOrder } from "./order.ts";
 import { schedule, SCHEDULES, type Schedule } from "./schedules.ts";
-import type { Camp } from "./set-times.ts";
+import { setupWordsOf } from "./words.ts";
 
-export type Row = Readonly<Record<string, unknown>>;
-export type Week = Camp & OpenedWeek;
+export type { Row };
+export type Week = OpenedWeek;
+/** A schedule there is, whichever family has it. */
+export type Built = Omit<Schedule, "revision" | "days"> & {
+  readonly days: readonly Schedule["days"][number][];
+};
 
 /**
- * The answers made of more than one family's facts. Each family gives its own part, in its own file
- * (`Family`), and door.ts puts them together: none knows another's.
+ * The answers made of more than one family's facts, and what each is about. Each family gives its own
+ * part, in its own file (`Family`), and door.ts puts them together: none knows another's.
  */
-export type Whole = "seasonSetup" | "weekInputs" | "roots";
+export interface Wholes {
+  readonly seasonSetup: SeasonSetup;
+  readonly weekInputs: Week;
+  readonly roots: SeasonSetup;
+}
+export type Whole = keyof Wholes;
 
-/** The one week the trial's records build, once it is built. */
-export const DRAFT = "generated-draft";
-export const draftOf = (week: OpenedWeek): string | null =>
-  week.schedule.option === null ? null : DRAFT;
+/** The id of a program's week as it is built here: there is one at most. */
+export const draftOf = (program: string, week: string): string =>
+  `generated-${program}-${week}`;
 
 export const textOr = (value: unknown, or: string): string =>
   typeof value === "string" ? value : or;
@@ -25,14 +36,14 @@ export const textOr = (value: unknown, or: string): string =>
 export interface Here {
   readonly camp: CampInTab;
   readonly setup: CampInTab["setup"];
-  /** A week by its program and week, or this camp's own when none are named. */
+  /** A week by its program and week, or the season's first when none are named. */
   readonly opened: (program?: unknown, week?: unknown) => Promise<Week>;
-  /** Every schedule there is: the built week, and those kept. */
-  readonly schedules: () => Promise<Omit<Schedule, "revision">[]>;
+  /** Every schedule there is: the built weeks, and those kept. */
+  readonly schedules: () => Promise<Built[]>;
   /** The week a schedule is of, with that schedule's days; one that isn't there is refused. */
   readonly ofSchedule: (scheduleId: unknown) => Promise<Week>;
   /** Every family's part of this answer, together. */
-  readonly whole: (which: Whole, week: Week) => Promise<Row>;
+  readonly whole: <W extends Whole>(which: W, about: Wholes[W]) => Promise<Row>;
 }
 
 /** A week says setup's names as they are now (WEEK-6.21). */
@@ -56,7 +67,7 @@ function namedNow(week: Week): Week {
       ...one,
       name: (one.id === null ? undefined : names.get(one.id)) ?? one.name
     }));
-  // One at other times than setup's keeps its saved name too, until the week is updated to match.
+  // One whose times changed in setup keeps its saved name too, until the week is updated to match.
   const isMoved = (block: Day["blocks"][number]): boolean =>
     week.timeBlocks.some(
       ({ id, startTime, endTime }) =>
@@ -83,48 +94,44 @@ export function hereIn(
   camp: CampInTab,
   whole: Here["whole"] = () => Promise.resolve({})
 ): Here {
-  const setup = async (): ReturnType<CampInTab["setup"]> => {
-    try {
-      return await camp.setup();
-    } catch {
-      throw thrown({ kind: "noAnswer" });
-    }
-  };
+  const { setup } = camp;
 
   const opened = async (program?: unknown, week?: unknown): Promise<Week> => {
-    const here = await setup();
+    const now = await setup();
+    const { season, programs, weeks, campWords } = now;
+    if (programs.length > 1) {
+      // The camp's store can't read another program's places yet, and would double-book them.
+      const { sIn } = setupWordsOf(campWords);
+      throw refusalFromServer(
+        `This copy can't open a ${sIn("Week")} yet when the ${sIn("Season")} has more than one ${sIn("Program")}.`
+      );
+    }
     const read = await camp.records.read({
       what: "week",
-      season: here.season.id,
-      program: textOr(program, here.program.id),
-      week: textOr(week, here.week.id)
+      season: season.id,
+      program: textOr(program, programs[0]?.id ?? "none"),
+      week: textOr(week, weeks[0]?.id ?? "none")
     });
     if ("failure" in read) {
       throw thrown(read.failure);
     }
-    return namedNow({ ...here, ...read.answer });
+    return namedNow(weekInOrder(read.answer, now));
   };
 
-  const schedules = async (): ReturnType<Here["schedules"]> => {
-    const week = await opened();
-    const draft = draftOf(week);
-    return [
-      ...(draft === null
-        ? []
-        : [
-            {
-              id: draft,
-              program: week.program.id,
-              week: week.week.id,
-              status: "Draft" as const,
-              origin: "Generated" as const,
-              name: null,
-              ...week.schedule
-            }
-          ]),
-      ...camp.kept(SCHEDULES, schedule)
-    ];
-  };
+  const schedules = async (): Promise<Built[]> => [
+    ...(await camp.weeks()).map(({ program, week, option, notes, days }) => ({
+      id: draftOf(program, week),
+      program,
+      week,
+      status: "Draft" as const,
+      origin: "Generated" as const,
+      name: null,
+      option,
+      notes,
+      days
+    })),
+    ...camp.kept(SCHEDULES, schedule)
+  ];
 
   const ofSchedule = async (scheduleId: unknown): Promise<Week> => {
     const kept = camp
@@ -139,11 +146,13 @@ export function hereIn(
         seen: String(revision)
       });
     }
-    const week = await opened();
-    if (draftOf(week) !== scheduleId) {
+    const built = (await camp.weeks()).find(
+      ({ program, week }) => draftOf(program, week) === scheduleId
+    );
+    if (built === undefined) {
       throw refusalFromServer("That schedule wasn't found. Reload the page.");
     }
-    return week;
+    return opened(built.program, built.week);
   };
 
   return { camp, setup, opened, schedules, ofSchedule, whole };

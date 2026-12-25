@@ -6,8 +6,8 @@ export const electives = (): Family => ({
   answers: {},
   parts: {
     // Nothing here can make a linked choice, or give seats, yet.
-    seasonSetup: (week) => ({
-      electives: { ...electiveRows(week), linkedChoices: [] }
+    seasonSetup: (setup) => ({
+      electives: { ...electiveRows(setup), linkedChoices: [] }
     }),
     roots: () => ({ seats: [], shortSeats: [] })
   }

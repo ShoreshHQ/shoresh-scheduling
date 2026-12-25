@@ -23,7 +23,8 @@ const TERMS = Object.keys({
   Location: true,
   LocationType: true,
   RainPlan: true,
-  StaffMember: true
+  StaffMember: true,
+  Length: true
 } satisfies Record<SetupTerm, true>);
 
 export type CampWord = RowOf<"campWords">;
@@ -55,6 +56,7 @@ export interface SetupWordsAnswer {
     readonly plural: string;
     readonly singularInSentence: string;
     readonly pluralInSentence: string;
+    readonly withArticle: string;
   }[];
   readonly all: readonly {
     readonly term: string;
@@ -141,7 +143,8 @@ export function setupWordsIn(
       s: (term) => row(term).singular,
       p: (term) => row(term).plural,
       sIn: (term) => row(term).singularInSentence,
-      pIn: (term) => row(term).pluralInSentence
+      pIn: (term) => row(term).pluralInSentence,
+      aIn: (term) => row(term).withArticle
     },
     isTerm: (term) => terms.has(term),
     asKept: (sent) =>

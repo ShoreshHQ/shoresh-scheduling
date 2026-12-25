@@ -475,7 +475,7 @@ fn reached(input: &Value, reply: &str) -> BTreeSet<String> {
     let (seats, dropped) = (rows(answer, "seats"), rows(answer, "dropped"));
     let (offerings, choices) = (rows(input, "offerings"), rows(input, "choices"));
     let listed: HashSet<&str> = rows(input, "campers").iter().map(|c| s(c, "id")).collect();
-    let run: HashSet<&str> = rows(input, "times").iter().map(|t| s(t, "id")).collect();
+    let run: BTreeSet<&str> = rows(input, "times").iter().map(|t| s(t, "id")).collect();
     let attends = |c: &str, t: &str| match input["attendance"].as_object() {
         None => true,
         Some(a) => a

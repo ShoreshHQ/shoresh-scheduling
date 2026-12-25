@@ -296,12 +296,16 @@ describe("what the engine builds from them", () => {
 
     it(`${key}: is kept by the trial's records, opened again whole, and its save is small enough`, async () => {
       let kept: string | null = null;
-      const records = recordsInThisBrowser(() => Promise.resolve(camp), {
-        read: () => kept,
-        write: (text) => {
-          kept = text;
-        }
-      });
+      const records = recordsInThisBrowser(
+        () => Promise.resolve(camp),
+        {
+          read: () => kept,
+          write: (text) => {
+            kept = text;
+          }
+        },
+        (request) => Promise.resolve(replyTo(request))
+      );
       const what = {
         what: "week" as const,
         season: camp.season.id,

@@ -66,9 +66,12 @@ async function changesTheWeek(
   const week = (): Promise<string | null> =>
     page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((one) =>
-        one.startsWith("app-week")
+        one.startsWith("app-kept")
       );
-      return key === undefined ? null : sessionStorage.getItem(key);
+      const { camp } = JSON.parse(
+        (key === undefined ? null : sessionStorage.getItem(key)) ?? "{}"
+      ) as { camp?: { schedules: object[] } | null };
+      return JSON.stringify(camp?.schedules ?? null);
     });
   const before = await week();
   await doing();

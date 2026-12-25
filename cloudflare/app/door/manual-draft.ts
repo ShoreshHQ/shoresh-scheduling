@@ -1,16 +1,13 @@
 /** Manual Build's week as its screen opens it (ManualBuildViews.DraftView). */
+import type { Day } from "../../../screens/records/records.ts";
+import type { FromServer } from "./errors.ts";
+import { asRecord } from "./fields.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { keptSchedules } from "./drafts.ts";
 import { dayViews, versionRow } from "./open-schedule.ts";
 import { publishedState } from "./publish.ts";
 import type { Schedule } from "./schedules.ts";
-import {
-  activityRows,
-  fixedRows,
-  groupRow,
-  locationRows,
-  recurringRows
-} from "./translate.ts";
+import { activityRows, fixedRows, recurringRows } from "./translate.ts";
 
 const NOTHING = {
   activities: [],
@@ -83,8 +80,8 @@ const away = (week: Week): Row[] =>
     .filter(({ blockIds }) => blockIds.length > 0);
 
 /** Where setup puts each fixed and recurring activity this week (ManualSetUpCells). */
-const setUpCells = ({ schedule }: Week): Row[] =>
-  schedule.days.flatMap((day) =>
+const setUpCells = (days: readonly Day[]): Row[] =>
+  days.flatMap((day) =>
     day.rows.flatMap((row, g) => {
       let held: (typeof day.items)[number] | undefined;
       return row.split(",").flatMap((cell, b) => {
@@ -123,6 +120,19 @@ export async function openManualDraft(
   const week = await here.ofSchedule(draft.id);
   // The week as its generated one is opened: what other families say of it.
   const { specials, otherPrograms } = await here.whole("weekInputs", week);
+  const setup = await here.setup();
+  // Setup that can't make a week yet puts nothing anywhere (ManualSetUpCells); no answer still is none.
+  const asSetUp = await here.camp
+    .asSetUp(draft.program, draft.week)
+    .catch((error: unknown) => {
+      if ((error as Partial<FromServer>).status !== 500) {
+        throw error;
+      }
+      return { days: [] };
+    });
+  const its = <T extends { readonly program: string }>(
+    rows: readonly T[]
+  ): T[] => rows.filter(({ program }) => program === draft.program);
   return {
     ...NOTHING,
     schedule: {
@@ -140,15 +150,18 @@ export async function openManualDraft(
     activities: options(week),
     away: away(week),
     activityRecords: activityRows(week),
-    locationRecords: locationRows(week),
-    groupRecords: groupsOf(week).map(groupRow),
-    fixedActivityRecords: fixedRows(week),
-    recurringActivityRecords: recurringRows(week),
+    locationRecords: week.locations.map((one) => asRecord("Location", one)),
+    groupRecords: groupsOf(week).map((one) => asRecord("Group", one)),
+    fixedActivityRecords: fixedRows(its(setup.fixedActivities)),
+    recurringActivityRecords: recurringRows(
+      setup,
+      its(setup.recurringActivities)
+    ),
     otherPrograms,
     closed: week.weekExceptions.flatMap(({ activity, location }) =>
       [activity, location].filter((id) => id !== null)
     ),
-    setUpCells: setUpCells({ ...week, ...(await here.setup()) }),
+    setUpCells: setUpCells(asSetUp.days),
     published: publishedState(here, week),
     specials,
     changedSince: false

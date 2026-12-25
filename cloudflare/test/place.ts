@@ -149,7 +149,7 @@ export async function campUnderTest(place: Place): Promise<CampUnderTest> {
     changeSetup: async () => {
       await local.run(
         {
-          query: `UPDATE "activity" SET "name" = "name" || '!' WHERE "season" = ?`,
+          query: `UPDATE "activity" SET "name" = "name" || ' <b>&amp;"' WHERE "season" = ?`,
           values: [camp.season.id]
         },
         {

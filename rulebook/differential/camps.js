@@ -5,7 +5,8 @@
  *   1: sharedCamp (the desktop differential's camps)
  *   2: sizedCamp "medium" (more groups and activities than the small generators)
  *   3: importedCamp (randomCamp with elective sets on the grid, some Salesforce-shaped so the
- *      platform marks them placed, and an imported week to compare with and build from)
+ *      platform marks them placed, and an imported week to compare with and build from, of each
+ *      shape in IMPORTS)
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
@@ -121,7 +122,76 @@ export function importedCamp(seed) {
       eligible: []
     }))
   };
+  if (importOf(seed) === "locks under it") {
+    return { ...withHistory(spec, seed), mode: "full", lifted };
+  }
   return { ...spec, cells, lifted };
+}
+
+/**
+ * What is odd about an imported week, by seed: nothing (the week as built); its groups in another
+ * order; cells left Open; an activity setup no longer has; what this camp has locked or placed by
+ * hand under it; and two weeks of another frame, never compared (GEN-8.20): a day short, and a day
+ * whose first and last blocks changed places.
+ */
+export const IMPORTS = [
+  "as built",
+  "groups turned round",
+  "part full",
+  "an activity gone",
+  "locks under it",
+  "a day short",
+  "blocks changed places"
+];
+
+export function importOf(seed) {
+  return IMPORTS[Math.floor(seed / KINDS.length) % IMPORTS.length];
+}
+
+/** The imported week's days, changed into this shape. */
+function reshaped(days, shape, seed) {
+  const r = mulberry32(seed * 7919 + 11);
+  const [first, ...rest] = days;
+  const turned = (list) => [...list].reverse();
+  const swapped = (list) => [
+    list[list.length - 1],
+    ...list.slice(1, -1),
+    list[0]
+  ];
+  switch (shape) {
+    case "groups turned round":
+      return days.map((day) => ({
+        ...day,
+        groups: turned(day.groups),
+        rows: turned(day.rows)
+      }));
+    case "part full":
+      // A cell the one before carries on into is blanked too, or reads as Open anyway.
+      return days.map((day) => ({
+        ...day,
+        rows: day.rows.map((row) =>
+          row
+            .split(",")
+            .map((cell) => (r() < 0.15 ? "" : cell))
+            .join(",")
+        )
+      }));
+    case "an activity gone":
+      return days.map((day) => ({
+        ...day,
+        items: day.items.map((item, i) =>
+          i === 0 && item.kind === "A" ? { ...item, id: "gone" } : item
+        )
+      }));
+    case "a day short":
+      return rest;
+    case "blocks changed places":
+      return first.blocks.length > 1
+        ? [{ ...first, blocks: swapped(first.blocks) }, ...rest]
+        : days;
+    default:
+      return days;
+  }
 }
 
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
@@ -138,7 +208,8 @@ export function seededCamp(seed) {
   const input = camp(spec);
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));
-    input.imported = week.ok ? week.days : camp(spec.lifted).days;
+    const days = week.ok ? week.days : camp(spec.lifted).days;
+    input.imported = reshaped(days, importOf(seed), seed);
     input.importedName = "Week 1 (imported)";
   }
   return { kind, spec, input };

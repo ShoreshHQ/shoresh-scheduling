@@ -1,6 +1,6 @@
 //! What the screen is told of a kept chain (GEN-8.28, 8.31): one of the cells it changed.
 
-use crate::progress::{Named, Now};
+use crate::progress::Now;
 use crate::week_search::SearchMove;
 use crate::week_state::{Act, Day, Group, WeekState};
 
@@ -35,7 +35,7 @@ fn change_to_say(
         let cut = board.cut(m.cell);
         Now {
             day: Some(m.day(board)),
-            group: Some(Named::Text(cut.group)),
+            group: Some(cut.group),
             block: Some(cut.period),
             ..Now::of(code, 8)
         }
@@ -62,7 +62,7 @@ fn change_to_say(
     Some(if let Some(m) = moved {
         Now {
             day: Some(day),
-            group: Some(Named::Id(group)),
+            group: Some(group),
             block: Some(board.cut(m.cell).period),
             activity: m.to,
             to_activity: Some(need),
@@ -101,10 +101,9 @@ mod tests {
         let (g, swim) = (st.group_id("g"), st.act_id("swim"));
         let now = change_to_say(&st, g, swim, &moves, last_resort).unwrap();
         let act = |a: Option<Act>| a.map_or("-", |a| st.board.act_text(a));
-        let group = match now.group {
-            None => "-".to_owned(),
-            Some(Named::Id(g) | Named::Text(g)) => st.board.group_text(g),
-        };
+        let group = now
+            .group
+            .map_or_else(|| "-".to_owned(), |g| st.board.group_text(g));
         let day = |d| st.board.day_number(d);
         let to_day = now
             .to_day

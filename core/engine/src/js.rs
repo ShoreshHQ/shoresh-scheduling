@@ -50,9 +50,12 @@ pub fn text(value: Option<&Value>) -> String {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Array(items)) => items
             .iter()
-            .map(|v| match v {
-                Value::Null => String::new(),
-                other => text(Some(other)),
+            .map(|v| {
+                if v.is_null() {
+                    String::new()
+                } else {
+                    text(Some(v))
+                }
             })
             .collect::<Vec<_>>()
             .join(","),
@@ -181,7 +184,7 @@ pub fn to_number(value: &Value) -> f64 {
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Null => 0.0,
         Value::String(s) => string_to_number(s),
-        _ => f64::NAN,
+        Value::Array(_) | Value::Object(_) => f64::NAN,
     }
 }
 
@@ -199,11 +202,9 @@ pub trait MapKey {
 
 impl MapKey for Value {
     fn lookup(&self) -> String {
-        match self {
-            // The common case, kept cheap: an id is text.
-            Value::String(s) => format!("\"{s}"),
-            other => crate::canonical::canonical(other),
-        }
+        // The common case, kept cheap: an id is text.
+        self.as_str()
+            .map_or_else(|| crate::canonical::canonical(self), |s| format!("\"{s}"))
     }
 }
 
@@ -222,16 +223,13 @@ impl MapKey for str {
 /// JavaScript's `Map`, the one map the engine keeps: entries in the order their keys first went
 /// in, setting a key it has keeps the key's place, and a key taken out and put back goes last
 /// (later steps walk the ledgers in that order). Quick to look up however large. Keyed by a
-/// record's id as read (`Value`, the default) or by a ledger's text key (`String`, [`Ledger`]).
+/// record's id as read (`Value`, the default) or by text (`String`).
 #[derive(Debug, Clone)]
 pub struct JsMap<V, K = Value> {
     next: u64,
     order: BTreeMap<u64, (K, V)>,
     at: HashMap<String, u64>,
 }
-
-/// A build's ledger (`weekState.js`): a [`JsMap`] keyed by text such as `group|day|block`.
-pub type Ledger<V> = JsMap<V, String>;
 
 impl<V, K> Default for JsMap<V, K> {
     fn default() -> Self {
@@ -326,11 +324,6 @@ impl<V, K> JsMap<V, K> {
         self.order.values().map(|(_, v)| v)
     }
 
-    /// How many keys.
-    pub fn len(&self) -> usize {
-        self.at.len()
-    }
-
     /// Whether it has no keys.
     pub fn is_empty(&self) -> bool {
         self.at.is_empty()
@@ -360,28 +353,6 @@ pub fn min(a: f64, b: f64) -> f64 {
     } else {
         a.min(b)
     }
-}
-
-/// JavaScript's `x || 0` for a number that may be missing: 0 for missing, 0 or NaN.
-pub fn or_zero(x: Option<f64>) -> f64 {
-    x.filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(0.0)
-}
-
-/// A sort comparator written `x || y || ...` in JavaScript, each term a difference: the first
-/// term that is neither 0 nor NaN decides; none, and the two are equal. Only the old week build, in
-/// tests, still sorts by it.
-#[cfg(test)]
-pub fn compare_by(terms: &[f64]) -> Ordering {
-    terms
-        .iter()
-        .find(|t| **t != 0.0 && !t.is_nan())
-        .map_or(Ordering::Equal, |t| {
-            if *t < 0.0 {
-                Ordering::Less
-            } else {
-                Ordering::Greater
-            }
-        })
 }
 
 #[cfg(test)]
@@ -468,11 +439,8 @@ mod tests {
         assert_eq!(to_number(&json!(null)), 0.0);
     }
 
-    /// JavaScript's `||` comparator: 0 and NaN pass to the next term.
     #[test]
-    fn compare_by_reads_like_javascript() {
-        assert_eq!(compare_by(&[0.0, f64::NAN, -2.0]), Ordering::Less);
-        assert_eq!(compare_by(&[f64::NAN]), Ordering::Equal);
+    fn max_keeps_nan_as_javascript() {
         assert!(max(0.0, f64::NAN).is_nan());
     }
 
@@ -517,7 +485,7 @@ mod tests {
     /// A key taken out and put back goes last; an id and a number of the same text differ.
     #[test]
     fn a_key_put_back_goes_last() {
-        let mut m: Ledger<u32> = Ledger::new();
+        let mut m: JsMap<u32, String> = JsMap::new();
         m.set("x".into(), 1);
         m.set("y".into(), 2);
         m.delete("x");
@@ -527,6 +495,6 @@ mod tests {
         let mut ids = JsMap::new();
         ids.set(json!("1"), 'a');
         ids.set(json!(1), 'b');
-        assert_eq!(ids.len(), 2);
+        assert_eq!(ids.keys().count(), 2);
     }
 }

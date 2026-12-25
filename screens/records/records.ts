@@ -5,10 +5,14 @@
  *
  * What every adapter keeps to, and `test/cases.ts` holds it to:
  * - A save is all or none.
- * - A save carries the `seen` of the read it was made from. If the week or the season's setup
- *   changed since, it is refused (`changedSince`) and nothing is written.
+ * - A save carries the `seen` of the read it was made from. A built week is refused
+ *   (`changedSince`), and nothing is written, if the week or the season's setup changed since; a
+ *   lock, if the week did.
+ * - A hand edit is refused so only if a cell it touches, or that cell's lock, isn't as its person
+ *   saw it: two people can change the same day at once. Setup never refuses one (GEN-9.9). What is
+ *   locked stays (LOCK-4.13).
  * - The same save sent again is answered `saved` again and changes nothing, so sending again after
- *   `noAnswer` is always safe.
+ *   `noAnswer` is always safe. It gets its own `seen` back, as others may have changed the week since.
  * - Nothing is thrown: what went wrong is a `Failure`.
  */
 import type { Answer } from "./failure.ts";
@@ -16,6 +20,7 @@ import {
   clock,
   date,
   id,
+  kindsOf,
   list,
   matching,
   nothing,
@@ -186,6 +191,9 @@ export const item = record({
 });
 export type Item = Of<typeof item>;
 
+/** What one cell holds, by itself (slots.ts): nothing, `A:swim`, or `^A:swim` carrying on. */
+const slot = matching(/^(?:\^?[AFREDST][:=][^]{1,255})?$/);
+
 /**
  * One group's cells in a day, by comma, one per time block: nothing is Open, `3` is the day's third
  * item, `^` carries on from the cell before.
@@ -212,7 +220,7 @@ export const day = record({
 });
 export type Day = Of<typeof day>;
 
-/** Every reason the core gives for a cell left Open (`open_why`, core/engine/src/words.rs). */
+/** Every reason the core gives for a cell left Open (`OpenWhy`, core/engine/src/week_rules.rs). */
 export const OPEN_REASONS = [
   "overlap",
   "length",
@@ -312,18 +320,67 @@ export const seen = text(200);
 export const openedWeek = record({ ...campWeekFields, seen });
 export type OpenedWeek = Of<typeof openedWeek>;
 
+const ofWeek = { season: id, program: id, week: id, seen };
+
 /** The week Generate built, whole. */
-export const change = record({
+export const builtWeek = record({
   what: oneOf("builtWeek"),
-  season: id,
-  program: id,
-  week: id,
-  seen,
+  ...ofWeek,
   option,
   days: list(dayCells, MOST_DAYS),
   notes: orNull(notes)
 });
+export type BuiltWeekSave = Of<typeof builtWeek>;
+
+/**
+ * Cells a person changed: some of one group's time blocks next to each other on one day, each by its
+ * id. A list has one entry for each. It covers whole placements, never part of one.
+ */
+const run = record({
+  date,
+  group: id,
+  timeBlocks: list(id, 1000),
+  /** What each cell held when the person saw it, and holds after (slots.ts). */
+  before: list(slot, 1000),
+  after: list(slot, 1000),
+  /** Whether each was locked when the person saw it. */
+  locked: list(yes, 1000),
+  /** For Undo and Redo: which it leaves locked. Otherwise null: what is placed is locked (LOCK-1.1). */
+  leaves: orNull(list(yes, 1000))
+});
+export type Run = Of<typeof run>;
+
+/** One change made by hand, or its Undo or Redo. */
+export const handEdit = record({
+  what: oneOf("handEdit"),
+  ...ofWeek,
+  runs: list(run, MANY),
+  /** Everything `after` places. */
+  items: list(item, MANY)
+});
+export type HandEdit = Of<typeof handEdit>;
+
+/** Lock or unlock a cell, a day, a group's week, or a group's day: null is all of them. */
+export const lockChange = record({
+  what: oneOf("locks"),
+  ...ofWeek,
+  lock: yes,
+  date: orNull(date),
+  group: orNull(id),
+  timeBlock: orNull(id)
+});
+export type LockChange = Of<typeof lockChange>;
+
+export const change = kindsOf("what", {
+  builtWeek,
+  handEdit,
+  locks: lockChange
+});
 export type Change = Of<typeof change>;
 
+/**
+ * `seen` is of the week as its sender now holds it. The very one that was sent back: the week or its
+ * setup has something else its sender hasn't read, so it is read again.
+ */
 export const saved = record({ seen });
 export type Saved = Of<typeof saved>;

@@ -5,6 +5,7 @@
  */
 import { changedSince, refused, type Answer } from "./failure.ts";
 import type { Day } from "./records.ts";
+import { clashQuestion, type ClashQuestion } from "./setup-clash.ts";
 import {
   LIST_KINDS,
   type ListKind,
@@ -63,6 +64,12 @@ export interface SetupWrite {
   /** What tells this save sent again from another one, and what it is answered then. */
   readonly print: string;
   readonly answer: SetupSaved;
+}
+
+/** A save worked out, and what the core must be asked before it is kept. */
+interface ToKeep {
+  readonly write: SetupWrite;
+  readonly clash: ClashQuestion | null;
 }
 
 /** Where one camp's setup is kept: nothing here decides anything. */
@@ -187,12 +194,53 @@ export class SetupStore {
     };
   }
 
-  /** `print` is `printOf` the request as it came. */
-  save(change: SetupChange, print: string): Answer<SetupSaved> {
-    return this.#kept.atOnce(() => this.#save(change, print));
+  /**
+   * `print` is `printOf` the request as it came; `ask` asks the core. The core is asked last, about
+   * the setup as the whole save leaves it (Apex `SetupWrite`, rule 1), and before anything is written:
+   * when it can't be, this throws and nothing is.
+   */
+  save(
+    change: SetupChange,
+    print: string,
+    ask: (request: string) => Answer<unknown>
+  ): Answer<SetupSaved> {
+    return this.#kept.atOnce(() => {
+      const planned = this.#plan(change, print);
+      return "write" in planned
+        ? this.#keep(planned, planned.clash && ask(planned.clash.request))
+        : planned;
+    });
   }
 
-  #save(change: SetupChange, print: string): Answer<SetupSaved> {
+  /**
+   * The same where the core answers in its own time. Whoever calls it keeps every other save of the
+   * camp waiting meanwhile (one-at-a-time.ts).
+   */
+  async saveInTurn(
+    change: SetupChange,
+    print: string,
+    ask: (request: string) => Promise<Answer<unknown>>
+  ): Promise<Answer<SetupSaved>> {
+    const planned = this.#plan(change, print);
+    return "write" in planned
+      ? this.#keep(planned, planned.clash && (await ask(planned.clash.request)))
+      : planned;
+  }
+
+  #keep(
+    { write, clash }: ToKeep,
+    reply: Answer<unknown> | null
+  ): Answer<SetupSaved> {
+    const refusal = clash && reply && clash.refusal(reply);
+    if (refusal) {
+      return refusal;
+    }
+    this.#kept.write(write);
+    return { answer: write.answer };
+  }
+
+  /** What a save comes to, with nothing written: its answer, or what is to be kept. */
+  #plan(change: SetupChange, print: string): Answer<SetupSaved> | ToKeep {
     const { season } = change;
     const from = change.seen ?? "";
     const already = this.#kept.savedFrom(season, from);
@@ -248,8 +296,18 @@ export class SetupStore {
     }
     const to = crypto.randomUUID();
     const answer = { seen: next === null ? null : to, weeksFollowed };
-    this.#kept.write({ season, next, written, from, to, print, answer });
-    return { answer };
+    return {
+      write: { season, next, written, from, to, print, answer },
+      clash:
+        next === null
+          ? null
+          : clashQuestion(
+              now?.setup ?? null,
+              next,
+              written,
+              () => words().words
+            )
+    };
   }
 
   /**

@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use super::chain::{Chain, May};
 use super::{Cells, Trade};
-use crate::progress::{Named, Now};
+use crate::progress::Now;
 use crate::week_state::{Act, Cell, Group, IdSet, WeekState};
 
 /// GEN-8.3: how deep a chain goes, and the work of its own a chain that lifts multi-block
@@ -37,7 +37,7 @@ pub(super) fn min_repair(st: &mut WeekState, cells: &Cells) {
                 return;
             }
             st.tell(Now {
-                group: Some(Named::Id(group)),
+                group: Some(group),
                 activity: Some(act),
                 ..Now::of("short", 8)
             });
@@ -131,6 +131,7 @@ mod tests {
         min_repair(&mut st, &cells);
         assert_eq!(st.repairs.work_left, work - 2);
         assert_eq!(st.repairs.min_budget, 1498);
+        assert_eq!(SPAN_LIFT_WORK, 5000);
     }
 
     /// GEN-8.31: of the cells a chain left, only another group's still empty is a trade.
@@ -144,5 +145,20 @@ mod tests {
             [("g1", "b0"), ("g2", "b0"), ("g2", "b1")].map(|(g, b)| st.cell_id(g, 0, b));
         remember_left(&mut st, &[own, empty, filled], swim, g1);
         assert_eq!(st.repairs.trade.keys().collect::<Vec<_>>(), [empty]);
+    }
+
+    /// GEN-8.31: whose cell it is, its key says: "a|0"'s cells read as "a"'s, so they are no trade
+    /// of "a"'s.
+    #[test]
+    fn gen_8_31_a_cell_is_the_group_its_key_names() {
+        let swim = json!([{ "id": "swim", "name": "Swim" }]);
+        let mut st = ready(&["a", "a|0"], 1, 1, &swim);
+        let (swim, a, cell) = (
+            st.act_id("swim"),
+            st.group_id("a"),
+            st.cell_id("a|0", 0, "b0"),
+        );
+        remember_left(&mut st, &[cell], swim, a);
+        assert_eq!(st.repairs.trade.keys().next(), None);
     }
 }

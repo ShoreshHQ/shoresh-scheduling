@@ -11,8 +11,10 @@ import { generateRequest, whyOfKept } from "../../screens/records/generate.ts";
 import type {
   CampWeek,
   Change,
-  OpenedWeek
+  OpenedWeek,
+  Run
 } from "../../screens/records/records.ts";
+import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { localCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { firstRequest, meanCpuMs } from "../local/processes.ts";
@@ -43,6 +45,77 @@ function halfLocked(camp: CampWeek): CampWeek {
       }))
     }
   };
+}
+
+/** One cell changed in every group's first day, as an elective set does, and its Undo: the most of it. */
+function byHandAndBack(opened: OpenedWeek): Change[] {
+  const { season, program, week, seen, activities, schedule } = opened;
+  const [day] = schedule.days;
+  if (day === undefined) {
+    throw new Error("the week has no days");
+  }
+  const there = day.groups.flatMap(({ id: group }, g): Run[] => {
+    const slots = slotsIn(day, g);
+    const locks = locksIn(day, g);
+    const b = slots.findIndex(
+      (slot, at) =>
+        !slot.startsWith("^") &&
+        slots[at + 1]?.startsWith("^") !== true &&
+        locks[at] === false
+    );
+    const [was, block] = [slots[b], day.blocks[b]];
+    const other = activities.find(({ id }) => `A:${id}` !== was);
+    return was === undefined || block === undefined || other === undefined
+      ? []
+      : [
+          {
+            date: day.date,
+            group,
+            timeBlocks: [block.id],
+            before: [was],
+            after: [`A:${other.id}`],
+            locked: [false],
+            leaves: null
+          }
+        ];
+  });
+  const back = there.map((run) => ({
+    ...run,
+    before: run.after,
+    after: run.before,
+    locked: [true],
+    leaves: [false]
+  }));
+  return [there, back].map((runs) => ({
+    what: "handEdit",
+    season: season.id,
+    program: program.id,
+    week: week.id,
+    seen,
+    runs,
+    items: activities.map(({ id, name }) => ({ kind: "A", id, name }))
+  }));
+}
+
+/** One group locked in all its days, and unlocked. */
+function lockedAndBack({
+  season,
+  program,
+  week,
+  seen,
+  groups
+}: OpenedWeek): Change[] {
+  return [true, false].map((lock) => ({
+    what: "locks",
+    season: season.id,
+    program: program.id,
+    week: week.id,
+    seen,
+    lock,
+    date: null,
+    group: groups[0]?.id ?? "",
+    timeBlock: null
+  }));
 }
 
 /** The middle time of a few goes, in ms, in this Node: a guide to size, not the Worker's own time. */
@@ -112,7 +185,7 @@ for (const size of ["small", "medium", "large"] as const) {
         return reply.answer;
       };
       const opened = await read();
-      const changes = [1, 2].map((option) => generated(opened, option));
+      let changes: Change[] = [1, 2].map((option) => generated(opened, option));
       let { seen } = opened;
       let turn = 0;
       const next = (): Change => {
@@ -149,7 +222,8 @@ for (const size of ["small", "medium", "large"] as const) {
       );
       const line = async (
         action: "read" | "save",
-        send: () => Promise<void>
+        send: () => Promise<void>,
+        what = action === "read" ? "Open" : "Save"
       ): Promise<void> => {
         const each = await meanCpuMs(pid, send);
         const starting = await meanCpuMs(pid, async () => {
@@ -160,11 +234,11 @@ for (const size of ["small", "medium", "large"] as const) {
         const cost = await local.count(action, body);
         seen = cost.reply.answer?.seen ?? seen;
         most = Math.max(most, cost.rowsWritten);
-        const name = `${action === "read" ? "Open" : "Save"}${locked ? ", half locked" : ""}`;
+        const name = `${what}${locked ? ", half locked" : ""}`;
         console.log(
           `| ${size} | ${String(cells)} | ${name} | ${String(cost.rowsRead)} | ${String(cost.rowsWritten)} | ${kb(body)} | ${kb(cost.reply)} | ${each.toFixed(1)} | ${starting.toFixed(1)} |`
         );
-        if (action === "save" && !locked) {
+        if (what === "Save" && !locked) {
           const now = await read();
           checks.push(
             `| ${size} | ${inNodeMs(whyOfKept(now))} | ${inNodeMs(generateRequest(now, 1))} | ${(cost.bytesKept / 1024).toFixed(0)} |`
@@ -177,6 +251,19 @@ for (const size of ["small", "medium", "large"] as const) {
         });
       }
       await line("save", save);
+      for (const [what, both] of [
+        ["Change by hand", byHandAndBack],
+        ["Lock or Unlock", lockedAndBack]
+      ] as const) {
+        const now = await read();
+        ({ seen } = now);
+        changes = both(now);
+        turn = 0;
+        await line("save", save, what);
+        if (turn % 2 === 1) {
+          await save(); // Put back.
+        }
+      }
     } finally {
       await server.stop();
       deleteFolder(recordsIn);

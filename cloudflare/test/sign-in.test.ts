@@ -28,7 +28,7 @@ const WORDS = {
   signInNeeded: "Sign in to use Shoresh. If you just did, reload the page.",
   cantCheckSignIn:
     "Shoresh can't check your sign-in right now. Try again in a minute.",
-  notSetUp:
+  signInNotSetUp:
     "Shoresh isn't ready to use yet. Ask whoever looks after Shoresh at your camp to finish setting it up.",
   notOnTheList:
     "You're signed in, but you don't have access to Shoresh. Ask whoever looks after Shoresh at your camp to add you.",
@@ -734,7 +734,7 @@ describe("missing or wrong settings let nobody in", () => {
       const server = await startLocal({ minutes: 2, settings });
       try {
         const got = await send(server, "/me", server.headers);
-        assert.equal(got.text, no("notSetUp"));
+        assert.equal(got.text, no("signInNotSetUp"));
         assert.equal(got.status, 503);
       } finally {
         await server.stop();
@@ -750,7 +750,7 @@ describe("missing or wrong settings let nobody in", () => {
           ACCESS_AUD: undefined,
           OWNER_EMAIL: undefined
         },
-        no("notSetUp")
+        no("signInNotSetUp")
       ],
       [{}, no("signInNeeded")]
     ] as const) {

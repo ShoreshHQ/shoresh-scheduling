@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import type { Camp } from "../app/door/set-times.ts";
+import type { Camp } from "../app/camps.ts";
 import {
   answerWith,
   ask,
@@ -254,6 +254,20 @@ const CAMP: Camp = {
   ]
 };
 
+/** A Manual Build draft, as its family keeps one. */
+const BY_HAND = {
+  id: "by-hand",
+  program: "p",
+  week: "w",
+  status: "Draft",
+  origin: "Manual",
+  name: "Manual Build",
+  revision: 7,
+  option: null,
+  notes: null,
+  days: [{ ...CAMP.schedule.days[0], locks: [",", ",", ","] }]
+};
+
 const NO_DAY = {
   Monday__c: false,
   Tuesday__c: false,
@@ -366,6 +380,26 @@ const ACTIVITIES = [
     Outdoor__c: false,
     SortOrder__c: 11
   }
+];
+const BLOCKS = [
+  {
+    id: "b1",
+    name: "Early",
+    startTime: "09:00",
+    endTime: "09:45",
+    gone: false
+  },
+  {
+    id: "b2",
+    name: "Late",
+    startTime: "13:05",
+    endTime: "14:00",
+    gone: false
+  }
+];
+const GROUPS = [
+  { id: "g1", name: "ants", gone: false },
+  { id: "g2", name: "Bears", gone: false }
 ];
 const WEEK_EXCEPTIONS = [
   { Id: "z1", Week__c: "w", Activity__c: "a2" },
@@ -528,7 +562,7 @@ describe("one camp, as today's screens are sent it", () => {
     assert.deepEqual(labels, await ask("SeasonSetupController.getLabels"));
   });
 
-  it("is its week, with its locks and without a group that is away", async () => {
+  it("is its week, with its locks, on each of its days, and without a group that is away", async () => {
     const { revision, ...week } = (await ask(
       "GeneratedScheduleController.getInputs",
       { programId: "p", weekId: "w" }
@@ -542,30 +576,20 @@ describe("one camp, as today's screens are sent it", () => {
       days: [
         {
           dateValue: "2026-07-06",
-          blocks: [
-            {
-              id: "b1",
-              name: "Early",
-              startTime: "09:00",
-              endTime: "09:45",
-              gone: false
-            },
-            {
-              id: "b2",
-              name: "Late",
-              startTime: "13:05",
-              endTime: "14:00",
-              gone: false
-            }
-          ],
-          groups: [
-            { id: "g1", name: "ants", gone: false },
-            { id: "g2", name: "Bears", gone: false },
-            { id: "g3", name: "Crows", gone: false }
-          ],
+          blocks: BLOCKS,
+          groups: GROUPS,
           items: [{ kind: "A", id: "a1", name: "Swim", gone: false }],
-          rows: ["1,", ",", ","],
-          locks: ["1,", ",", ","],
+          rows: ["1,", ","],
+          locks: ["1,", ","],
+          rain: []
+        },
+        {
+          dateValue: "2026-07-09",
+          blocks: BLOCKS,
+          groups: GROUPS,
+          items: [],
+          rows: [",", ","],
+          locks: [",", ","],
           rain: []
         }
       ],
@@ -590,40 +614,12 @@ describe("one camp, as today's screens are sent it", () => {
   });
 
   it("is Manual Build's week, with what each group and activity can do", async () => {
-    const own = campInThisTab(
-      fileOf({
-        ...CAMP,
-        schedule: {
-          ...CAMP.schedule,
-          days: CAMP.schedule.days.map((day) => ({
-            ...day,
-            items: [
-              { kind: "F" as const, id: "f1", name: "Lunch" },
-              { kind: "R" as const, id: "r1", name: "Clean-Up" }
-            ],
-            rows: ["1,^", ",", ",2"]
-          }))
-        }
-      }),
-      tab()
-    );
-    const [day] = CAMP.schedule.days;
+    const own = campInThisTab(fileOf(CAMP), tab());
     own.keep([
       {
         kind: "schedules",
         id: "by-hand",
-        row: {
-          id: "by-hand",
-          program: "p",
-          week: "w",
-          status: "Draft",
-          origin: "Manual",
-          name: "Manual Build",
-          revision: 7,
-          option: null,
-          notes: null,
-          days: [{ ...day, locks: [",", ",", ","] }]
-        }
+        row: BY_HAND
       }
     ]);
     answerWith(doorOver(own));
@@ -716,12 +712,59 @@ describe("one camp, as today's screens are sent it", () => {
       changedSince: false,
       published: null,
       specials: { days: [] },
-      setUpCells: [
-        { key: "2026-07-06|g1|b1", slot: "F:f1", name: "Lunch" },
-        { key: "2026-07-06|g1|b2", slot: "^F:f1", name: "Lunch" },
-        { key: "2026-07-06|g3|b2", slot: "R:r1", name: "Clean-Up" }
-      ]
+      // Lunch and Clean-Up are both off this week.
+      setUpCells: []
     });
+  });
+
+  it("says where setup puts what meets in Manual Build's week", async () => {
+    const cellsWith = async (more: Partial<Camp>): Promise<unknown> => {
+      const own = campInThisTab(fileOf({ ...CAMP, ...more }), tab());
+      own.keep([{ kind: "schedules", id: "by-hand", row: BY_HAND }]);
+      answerWith(doorOver(own));
+      const { setUpCells } = (await ask("ManualBuildController.getDraft", {
+        programId: "p",
+        weekId: "w"
+      })) as { setUpCells: unknown };
+      answerWith(doorOver(campInThisTab(fileOf(CAMP), tab())));
+      return setUpCells;
+    };
+    const on = (...kinds: ("fixedActivity" | "recurringActivity")[]) =>
+      CAMP.weekExceptions.filter(
+        (one) =>
+          one.location === null &&
+          one.group === null &&
+          kinds.every((kind) => one[kind] === null)
+      );
+    const lunch = { id: "f1", earlyDay: null, earlyBlocks: null };
+    // Lunch in the first time block, for those here in the morning; Clean-Up after it on Thursday.
+    assert.deepEqual(
+      await cellsWith({
+        weekExceptions: on("fixedActivity", "recurringActivity"),
+        fixedTimes: [
+          { ...lunch, timeBlock: "b1", lastTimeBlock: null, length: 1 }
+        ]
+      }),
+      [
+        { key: "2026-07-06|g1|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-06|g2|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g1|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g1|b2", slot: "R:r1", name: "Clean-Up" },
+        { key: "2026-07-09|g2|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g3|b2", slot: "R:r1", name: "Clean-Up" }
+      ]
+    );
+    // It carries on into the second.
+    const long = (await cellsWith({
+      weekExceptions: on("fixedActivity"),
+      fixedTimes: [
+        { ...lunch, timeBlock: "b1", lastTimeBlock: null, length: 2 }
+      ]
+    })) as object[];
+    assert.deepEqual(long.slice(0, 2), [
+      { key: "2026-07-06|g1|b1", slot: "F:f1", name: "Lunch" },
+      { key: "2026-07-06|g1|b2", slot: "^F:f1", name: "Lunch" }
+    ]);
   });
 
   it("is its own words, and Shoresh's for the rest", async () => {

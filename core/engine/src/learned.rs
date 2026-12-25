@@ -195,7 +195,7 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
                 _ => (None, None),
             },
             Value::Object(_) => (text(row, "question"), text(row, "answer")),
-            _ => (None, None),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => (None, None),
         };
         q.map(|q| (q.to_string(), a.map(str::to_string)))
             .ok_or_else(|| missing(field))

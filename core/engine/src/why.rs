@@ -13,7 +13,8 @@ use crate::notes::{notes_of, why_of};
 use crate::read::{Model, read_setup};
 use crate::setup::{list, read_parts_of_day};
 use crate::terms::Terms;
-use crate::words::{Named, blank_setup_note, floor_note, open_why, reason_for};
+use crate::week_rules::OpenWhy;
+use crate::words::{self, Named, blank_setup_note, floor_note};
 
 /// What the build hands step 9 beside the camp: the finished week (a week case's `week`: its
 /// days, Open cells with their codes and blank settings), the placements it kept as the
@@ -70,7 +71,7 @@ pub fn check_model<'a>(
 pub fn open_reason(
     model: &Model,
     t: &Terms,
-    why: &str,
+    why: OpenWhy,
     named: &Value,
     activity: Option<&Value>,
 ) -> String {
@@ -87,7 +88,7 @@ pub fn open_reason(
         activity,
         ..Named::default()
     };
-    reason_for(open_why(why).unwrap_or_default(), &n, t)
+    words::open_reason(why, &n, t)
 }
 
 /// The week's dots, one entry per cell of each dotted placement (`engine.js` flagCells).
@@ -143,7 +144,10 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
             let short = c.get("shortGroupId").filter(|v| truthy(Some(v)));
             let named = short.or(c.get("groupId")).cloned().unwrap_or_default();
             let activity = short.and(c.get("shortActivityId"));
-            open_reason(&model, &t, &text(c.get("why")), &named, activity)
+            let why = OpenWhy::read(&text(c.get("why")));
+            why.map_or_else(String::new, |why| {
+                open_reason(&model, &t, why, &named, activity)
+            })
         })
         .collect();
     let setup_notes: Vec<String> = model

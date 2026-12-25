@@ -5,14 +5,15 @@
  */
 import assert from "node:assert/strict";
 import type {
+  BuiltWeekSave,
   CampRecords,
-  Change,
   DayCells,
   Item,
   Notes,
   OpenedWeek,
   WhatToRead
 } from "../records.ts";
+import { slotsIn } from "../slots.ts";
 
 /** A made-up camp, new for each case, with one started week nobody has built yet. */
 export interface CampUnderTest {
@@ -23,7 +24,7 @@ export interface CampUnderTest {
   /** The same records down a line nothing gets through. */
   readonly unreachable: CampRecords;
   /** A week Generate could have built from it: `option` 1, 2 and 3 are different weeks. */
-  readonly built: (opened: OpenedWeek, option: number) => Change;
+  readonly built: (opened: OpenedWeek, option: number) => BuiltWeekSave;
   /** Locks a group's first cell on a day, each by where it is in the week, as a person does. */
   readonly lock: (day: number, group: number) => Promise<void>;
   /**
@@ -31,7 +32,7 @@ export interface CampUnderTest {
    * this many time blocks (one unless said).
    */
   readonly setLunch: (periods?: number) => Promise<void>;
-  /** Changes the season's setup, as another person at another screen does: every activity's name. */
+  /** Changes the season's setup, as another person at another screen does: every activity's name, to one with markup in it. */
   readonly changeSetup: () => Promise<void>;
 }
 
@@ -59,7 +60,7 @@ async function unchanged(
 /** Each of these saves is refused for this, and leaves the week as it was. */
 async function refusedEach(
   camp: CampUnderTest,
-  saves: readonly (readonly [string, Change, object])[]
+  saves: readonly (readonly [string, BuiltWeekSave, object])[]
 ): Promise<void> {
   await unchanged(camp, async () => {
     for (const [what, change, problem] of saves) {
@@ -74,9 +75,9 @@ async function refusedEach(
 
 /** The change with its first day's cells changed. */
 function firstDay(
-  change: Change,
+  change: BuiltWeekSave,
   spoil: (day: DayCells) => Partial<DayCells>
-): Change {
+): BuiltWeekSave {
   return {
     ...change,
     days: change.days.map((day, d) =>
@@ -187,7 +188,7 @@ export const cases: Readonly<
       group: day?.groups[0]?.id,
       timeBlock: day?.blocks[1]?.id
     };
-    const put = (one: Partial<Item>): Change =>
+    const put = (one: Partial<Item>): BuiltWeekSave =>
       firstDay(built, ({ items }) => ({
         items: items.map((item) =>
           item === lunch ? { ...item, ...one } : item
@@ -229,7 +230,7 @@ export const cases: Readonly<
     assert.ok(lunch > 0, "Generate keeps it");
     const cells = (built.days[0]?.rows[0] ?? "").split(",");
     assert.deepEqual(cells.slice(1, 3), [String(lunch), "^"]);
-    const change = (second: string): Change =>
+    const change = (second: string): BuiltWeekSave =>
       firstDay(built, ({ rows }) => ({
         rows: rows.map((row, g) =>
           g === 0
@@ -289,7 +290,7 @@ export const cases: Readonly<
     const wide = (days[0]?.rows[0] ?? "").split(",").length;
     const rowOf = (...cells: string[]): string =>
       Array.from({ length: wide }, (_, b) => cells[b] ?? "").join(",");
-    const rows = (spoil: (row: string) => string): Change =>
+    const rows = (spoil: (row: string) => string): BuiltWeekSave =>
       firstDay(built, (day) => ({ rows: day.rows.map(spoil) }));
     const whole = { says: "notThisWeek", field: "days" };
     const firstRow = { says: "notThisWeek", field: "days[0].rows[0]" };
@@ -328,13 +329,28 @@ export const cases: Readonly<
 
   "refused: an activity that isn't set up": async (camp) => {
     const built = camp.built(await open(camp), 1);
-    const adding = (id: string | null): Change =>
+    const adding = (id: string | null): BuiltWeekSave =>
       firstDay(built, ({ items }) => ({
         items: [...items, { kind: "A", id, name: "Nobody's" }]
       }));
     await refusedEach(camp, [
       ["by id", adding("nobody"), { says: "notSetUp", activity: "nobody" }],
       ["by name", adding(null), { says: "notSetUp", activity: "Nobody's" }]
+    ]);
+  },
+
+  'refused: an id with a "|" in it': async (camp) => {
+    const built = camp.built(await open(camp), 1);
+    const at = built.days[0]?.items.length ?? 0;
+    const change = firstDay(built, ({ items }) => ({
+      items: [...items, { kind: "A", id: "a|b", name: "Swim" }]
+    }));
+    await refusedEach(camp, [
+      [
+        "an activity's",
+        change,
+        { says: "requestMissing", field: `days[0].items[${String(at)}].id` }
+      ]
     ]);
   },
 
@@ -350,7 +366,7 @@ export const cases: Readonly<
       day?.blocks[0]?.id ?? "",
       "full"
     ];
-    const noting = (...row: string[]): Change => ({
+    const noting = (...row: string[]): BuiltWeekSave => ({
       ...built,
       notes: {
         v: 1,
@@ -384,6 +400,80 @@ export const cases: Readonly<
       ]
     ]);
   },
+
+  "refused, several things wrong: the days, each day's cells, the notes, then what stays, day by day":
+    async (camp) => {
+      const before = await open(camp);
+      const unlocked = camp.built(before, 1);
+      await camp.setLunch();
+      await camp.lock(1, 0);
+      const opened = await open(camp);
+      const { days } = opened.schedule;
+      const last = days.length - 1;
+      const shut = { seen: opened.seen, option: 1 };
+      const note = (group: string): Notes => ({
+        v: 1,
+        open: [
+          [days[0]?.date ?? "", group, days[0]?.blocks[0]?.id ?? "", "full"]
+        ],
+        blank: [],
+        floor: null,
+        cut: 0
+      });
+      // Made before Lunch and the lock were there: it moves both.
+      const moves = { ...unlocked, ...shut, notes: note("nobody") };
+      const short = {
+        ...moves,
+        days: moves.days.map((day, d) =>
+          d === last ? { ...day, rows: day.rows.slice(1) } : day
+        )
+      };
+      await refusedEach(camp, [
+        [
+          "all of it",
+          { ...short, days: short.days.toReversed() },
+          { says: "notThisWeek", field: "days" }
+        ],
+        [
+          "the last day's cells",
+          short,
+          { says: "notThisWeek", field: `days[${String(last)}].rows` }
+        ],
+        ["the notes", moves, { says: "notThisWeek", field: "notes.open[0]" }],
+        [
+          "the first day's set time, before the second's lock",
+          { ...moves, notes: null },
+          {
+            says: "staysWhereItIs",
+            day: days[0]?.date,
+            group: days[0]?.groups[0]?.id,
+            timeBlock: days[0]?.blocks[1]?.id
+          }
+        ]
+      ]);
+    },
+
+  "refused, a lock and a set time in one group's day: the lock is said (LOCK-4.13)":
+    async (camp) => {
+      const unlocked = camp.built(await open(camp), 1);
+      await camp.setLunch();
+      await camp.lock(0, 0);
+      const { seen, schedule } = await open(camp);
+      const [day] = schedule.days;
+      assert.ok(day && slotsIn(day, 0)[1] === "F:lunch");
+      await refusedEach(camp, [
+        [
+          "both moved",
+          { ...unlocked, seen },
+          {
+            says: "cellLocked",
+            day: day.date,
+            group: day.groups[0]?.id,
+            timeBlock: day.blocks[0]?.id
+          }
+        ]
+      ]);
+    },
 
   "refused: a week that isn't there": async (camp) => {
     const { program } = camp.week;
@@ -504,7 +594,8 @@ export const cases: Readonly<
     const once = await open(camp);
     assert.equal(once.schedule.option, 1);
     const again = await camp.records.save(change);
-    assert.deepEqual(again, { answer: { seen: once.seen } });
+    // Its own `seen` back: what is there now it hasn't read, whoever saved it.
+    assert.deepEqual(again, { answer: { seen: change.seen } });
     assert.deepEqual(await open(camp), once);
   },
 

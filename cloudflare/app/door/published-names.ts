@@ -6,9 +6,7 @@ import { labelsOf } from "./words.ts";
 /** The camp's own word for it. */
 export const publishedName = (week: Week): string =>
   String(
-    labelsOf(week).find(({ term }) => term === "PublishedSchedule")?.[
-      "singular"
-    ]
+    labelsOf(week).find(({ term }) => term === "PublishedSchedule")?.singular
   );
 
 /**
@@ -31,7 +29,10 @@ export function historyName(publishedAt: string): string {
 }
 
 /** Still named by when it was published, so the lists don't say it again. */
-export const namedByPublish = ({ name, publishedAt }: Listed): boolean =>
+export const namedByPublish = ({
+  name,
+  publishedAt
+}: Pick<Listed, "name" | "publishedAt">): boolean =>
   publishedAt !== null && name === historyName(publishedAt);
 
 /** The name it keeps once it is no longer the published schedule: its own, if someone gave it one. */

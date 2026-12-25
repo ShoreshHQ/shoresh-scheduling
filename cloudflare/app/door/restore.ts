@@ -1,9 +1,8 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
-import { cellsIn } from "../../../screens/records/in-browser.ts";
 import type { Day } from "../../../screens/records/records.ts";
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
-import { DRAFT, type Here, type Week } from "./here.ts";
+import { draftOf, type Here, type Week } from "./here.ts";
 import { startedAs } from "./since.ts";
 import {
   KEPT_FIRST,
@@ -113,11 +112,18 @@ async function intoGenerated(
       seen: week.seen,
       // A week not generated yet starts at 1 (GeneratedDrafts.startFrom).
       option: version.option ?? week.schedule.option ?? 1,
-      days: cellsIn(version.days),
+      days: version.days.map(({ date, items, rows }) => ({
+        date,
+        items,
+        rows
+      })),
       // The engine's notes were about the week it replaces.
       notes: null
     },
-    [...keptFirst, startedAs(camp, version.id, DRAFT)]
+    [
+      ...keptFirst,
+      startedAs(camp, version.id, draftOf(week.program.id, week.week.id))
+    ]
   );
   if (!("failure" in answer)) {
     return true;
@@ -165,7 +171,7 @@ export async function startFrom(
   week: Week,
   versionId: unknown
 ): Promise<boolean> {
-  return generatedDraft(week) === null
+  return (await generatedDraft(here, week)) === null
     ? intoGenerated(here, week, versionOf(here, week, versionId), [])
     : false;
 }

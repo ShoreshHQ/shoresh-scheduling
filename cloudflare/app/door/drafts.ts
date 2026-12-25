@@ -1,7 +1,7 @@
 /** A week's two drafts, each its own screen's: Generated Schedule's and Manual Build's. */
 import type { Day } from "../../../screens/records/records.ts";
 import { refusalFromServer } from "./errors.ts";
-import { DRAFT, draftOf, type Here, type Week } from "./here.ts";
+import { draftOf, type Here, type Week } from "./here.ts";
 import { schedule, SCHEDULES, type Schedule } from "./schedules.ts";
 import { inSentence } from "./words.ts";
 
@@ -25,16 +25,21 @@ export const NOT_FOUND =
   "That schedule was not found, or you do not have access to it.";
 
 /** The Generated Schedule draft this week was opened with, or null before it is built. */
-export const generatedDraft = (week: Week): Draft | null =>
-  draftOf(week) === null
-    ? null
-    : {
-        id: DRAFT,
+export async function generatedDraft(
+  { schedules }: Pick<Here, "schedules">,
+  week: Week
+): Promise<Draft | null> {
+  const id = draftOf(week.program.id, week.week.id);
+  return (await schedules()).some((one) => one.id === id)
+    ? {
+        id,
         origin: "Generated",
         option: week.schedule.option,
         week,
         days: week.schedule.days
-      };
+      }
+    : null;
+}
 
 /** Every schedule kept, whoever made it, first made first. */
 export const keptSchedules = ({ camp }: Pick<Here, "camp">): Schedule[] =>

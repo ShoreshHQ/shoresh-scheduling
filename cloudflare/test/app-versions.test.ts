@@ -6,9 +6,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Day } from "../../screens/records/records.ts";
-import { appCamp } from "../app/camps.ts";
+import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import type { Camp } from "../app/door/set-times.ts";
+import { LIST_KINDS, type RowChange } from "../../screens/records/setup.ts";
 import {
   answerWith,
   ask,
@@ -16,12 +16,13 @@ import {
   doorOver,
   FAMILIES,
   fileOf,
+  hereIn,
   tab
 } from "./app-doors.ts";
 
-const CAMP = appCamp("medium");
+const CAMP = campWithTimes("medium");
 const WEEK = { programId: "p2", weekId: "w2" };
-const DRAFT = "generated-draft";
+const DRAFT = "generated-p2-w2";
 const MONDAY = "2026-07-06";
 
 interface Row {
@@ -190,8 +191,12 @@ const change = async (
   id: string,
   to: object
 ): Promise<void> => {
-  const row = (await camp.setup())[kind].find((one) => one.id === id);
-  camp.keep([{ kind, id, row: { ...row, ...to } }]);
+  await camp.changeSetup((now) => {
+    const row = now[kind].find((one) => one.id === id);
+    return {
+      rows: [{ do: "change", kind, row: { ...row, ...to } } as RowChange]
+    };
+  });
 };
 
 const refused = (message: string) => (error: unknown) => {
@@ -204,8 +209,10 @@ const NOT_FOUND =
   "That schedule was not found, or you do not have access to it.";
 const GONE = "That version was not found. It may have been deleted.";
 
+/** The week's days before anyone builds it. */
+const blankDays = async (camp: CampInTab): Promise<readonly Day[]> =>
+  (await hereIn(camp).opened("p2", "w2")).schedule.days;
 const byHand = async (camp: CampInTab, more: object = {}): Promise<object> => {
-  const { schedule } = await camp.setup();
   return {
     id: "by-hand",
     program: "p2",
@@ -216,7 +223,7 @@ const byHand = async (camp: CampInTab, more: object = {}): Promise<object> => {
     revision: 3,
     option: null,
     notes: null,
-    days: schedule.days,
+    days: await blankDays(camp),
     ...more
   };
 };
@@ -270,7 +277,7 @@ describe("versions of the generated week", () => {
       );
     }
     // The draft is as it was.
-    assert.equal(mondays((await inputs()).days), "3,1,,,2,");
+    assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });
 
   it("need a name of 1 to 80 letters, asked after the schedule is found", async () => {
@@ -302,11 +309,19 @@ describe("versions of the generated week", () => {
     await build([0]);
     const id = await generated.save("First");
     await change(camp, "groups", "g00", { name: "Acorn Owls" });
-    camp.keep([
-      { kind: "activities", id: "a1", row: null },
-      { kind: "groups", id: "g01", row: null },
-      { kind: "timeBlocks", id: "b2", row: null }
-    ]);
+    await camp.changeSetup((now) => {
+      // Each with the rows that are about it.
+      const about = ["g01", "a1", "b2"];
+      const rows = LIST_KINDS.filter((kind) => kind !== "campWords").flatMap(
+        (kind) =>
+          now[kind]
+            .filter((row) =>
+              Object.values(row).some((value) => about.includes(String(value)))
+            )
+            .map(({ id }) => ({ do: "delete", kind, id }) as const)
+      );
+      return { rows };
+    });
     const { schedule, status, days, revisions, specials } = await view(id);
     assert.equal(schedule.name, "First");
     assert.equal(status, "Version");
@@ -342,7 +357,7 @@ describe("versions of the generated week", () => {
     assert.equal(await generated.restore(id, before.revision), true);
     open(storage);
     const after = await inputs();
-    assert.equal(mondays(after.days), "3,1,,,2,");
+    assert.equal(mondays(after.days), "3,2,,,1,");
     assert.equal(after.option, 2);
     assert.equal(after.engine.notes, null);
     assert.notEqual(after.revision, before.revision);
@@ -352,7 +367,7 @@ describe("versions of the generated week", () => {
       [kept.name, kept.reason, kept.origin],
       ["Before Restore", "AutoSaved", "Generated"]
     );
-    assert.equal(mondays((await view(kept.id)).days), ",1,3,3,2,");
+    assert.equal(mondays((await view(kept.id)).days), ",2,3,3,1,");
     // And back again, with the option it was built with.
     await generated.restore(kept.id, after.revision);
     assert.equal((await inputs()).option, 5);
@@ -367,7 +382,7 @@ describe("versions of the generated week", () => {
     for (const stale of [revision, null, undefined, ""]) {
       assert.equal(await generated.restore(id, stale), false);
     }
-    assert.equal(mondays((await inputs()).days), ",1,3,,2,");
+    assert.equal(mondays((await inputs()).days), ",2,3,,1,");
     assert.equal((await versions()).length, 1);
   });
 
@@ -381,10 +396,10 @@ describe("versions of the generated week", () => {
     await change(camp, "activities", "a1", { name: "Bows" });
     assert.equal(await generated.restore(id, revision), true);
     const { days } = await inputs();
-    assert.equal(mondays(days), "3,1,,,2,");
+    assert.equal(mondays(days), "3,2,,,1,");
     assert.deepEqual(
       days[0]?.items.map(({ name }) => name),
-      ["Swim", "Picnic", "Bows"]
+      ["Picnic", "Swim", "Bows"]
     );
     // Saved with the new names, it comes back too.
     const renamed = await generated.save("Renamed");
@@ -393,7 +408,7 @@ describe("versions of the generated week", () => {
       await generated.restore(renamed, (await inputs()).revision),
       true
     );
-    assert.equal(mondays((await inputs()).days), "3,1,,,2,");
+    assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });
 
   it("are this week's alone, and never the draft", async () => {
@@ -447,10 +462,10 @@ describe("versions of the generated week", () => {
     await generated.remove(id);
     // Nothing of it is left behind.
     const left = JSON.parse(
-      storage.getItem(`app-rows ${fileOf(CAMP)}`) ?? "[]"
-    ) as { id: string; row: object | null }[];
+      storage.getItem(`app-kept ${fileOf(CAMP)}`) ?? ""
+    ) as { rows: { id: string; row: object | null }[] };
     assert.deepEqual(
-      left.filter((one) => one.id === id && one.row !== null),
+      left.rows.filter((one) => one.id === id && one.row !== null),
       []
     );
     open(storage);
@@ -507,17 +522,98 @@ describe("versions of the generated week", () => {
         status: "Version",
         origin: "Generated",
         option: 4,
-        days: placed((await camp.setup()).schedule.days, "3,1,,,2,")
+        days: placed(await blankDays(camp), "3,2,,,1,")
       })
     );
     assert.equal(await start("earlier"), true);
     const now = await inputs();
     assert.equal(now.scheduleId, DRAFT);
     assert.equal(now.option, 4);
-    assert.equal(mondays(now.days), "3,1,,,2,");
+    assert.equal(mondays(now.days), "3,2,,,1,");
     // Nothing was there to keep first.
     assert.equal((await versions()).length, 1);
     assert.equal(await start("earlier"), false);
+  });
+
+  it("start a week though a set time was renamed since", async () => {
+    const camp = open();
+    const days = await blankDays(camp);
+    keep(
+      camp,
+      await byHand(camp, {
+        id: "earlier",
+        status: "Version",
+        origin: "Generated",
+        days: placed(days, "3,2,,,1,")
+      })
+    );
+    await change(camp, "fixedActivities", "fix1", { name: "Picnic" });
+    assert.equal(
+      await of("GeneratedScheduleController.restoreVersionAsNew")({
+        ...WEEK,
+        versionId: "earlier"
+      }),
+      true
+    );
+    const { days: now } = await inputs();
+    assert.equal(mondays(now), "3,2,,,1,");
+    assert.equal(now[0]?.items[0]?.name, "Picnic");
+  });
+
+  it("are each week's own, and so is what is published", async () => {
+    const camp = open();
+    await camp.changeSetup(({ weeks }) => ({
+      rows: weeks.map((one) => ({
+        do: "add",
+        kind: "weeks",
+        row: {
+          ...one,
+          id: "w3",
+          name: "Session 2",
+          startDate: "2026-07-13",
+          endDate: "2026-07-17"
+        }
+      }))
+    }));
+    await build([0]);
+    await generated.save("First");
+    const live = await publishNow();
+    const other = { programId: "p2", weekId: "w3" };
+    const theirs = async (): Promise<Inputs> =>
+      of<Inputs>("GeneratedScheduleController.getInputs")(other);
+    const now = await theirs();
+    assert.deepEqual([now.scheduleId, now.published], [null, null]);
+    await of("GeneratedScheduleController.saveWeek")({
+      request: {
+        ...other,
+        scheduleId: null,
+        revision: now.revision,
+        action: "Generate",
+        option: 1,
+        days: withArchery(now.days, []),
+        engineNotes: null
+      }
+    });
+    const second = screen("GeneratedScheduleController", "generated-p2-w3");
+    await second.save("Theirs");
+    const { revisions, published } = await second.preview();
+    assert.equal(published, null);
+    await second.publish(revisions, null);
+    assert.deepEqual(
+      (await of<Row[]>("SchedulesController.getVersions")(other)).map(
+        ({ name }) => name
+      ),
+      ["Theirs"]
+    );
+    assert.deepEqual(
+      (await versions()).map(({ name }) => name),
+      ["First"]
+    );
+    assert.equal((await inputs()).published?.id, live.id);
+    assert.equal(
+      (await view("generated-p2-w3")).days[0]?.dateValue,
+      "2026-07-13"
+    );
   });
 
   it("start at option 1 when none is known", async () => {
@@ -540,14 +636,14 @@ describe("versions of the generated week", () => {
   it("with choices made by hand are refused, for nothing here can lock them", async () => {
     const camp = open();
     await build([0]);
-    const { days } = (await camp.setup()).schedule;
+    const days = await blankDays(camp);
     keep(
       camp,
       await byHand(camp, {
         id: "hand",
         name: "By hand",
         status: "Version",
-        days: placed(days, "3,1,,,2,")
+        days: placed(days, "3,2,,,1,")
       })
     );
     keep(
@@ -577,9 +673,9 @@ describe("versions of the generated week", () => {
   });
 
   it("are both kept or neither when the tab is full", async () => {
-    for (const which of ["app-week", "app-rows"]) {
+    {
       let full = false;
-      const storage = tab((key) => full && key.startsWith(which));
+      const storage = tab(() => full);
       const camp = open(storage);
       await build([0]);
       const id = await generated.save("First");
@@ -592,18 +688,14 @@ describe("versions of the generated week", () => {
         build([2], { action: "TryAnother", option: 2 }),
         keepsNothing
       );
-      await build([2, 3], { action: "Rebuild" }).then(
-        () => assert.fail(which),
-        keepsNothing
-      );
+      await assert.rejects(build([2, 3], { action: "Rebuild" }), keepsNothing);
       full = false;
       for (const one of [camp, open(storage)]) {
         answerWith(doorOver(one));
-        assert.deepEqual(await inputs(), before, which);
+        assert.deepEqual(await inputs(), before);
         assert.deepEqual(
           (await versions()).map((row) => row.id),
-          [id],
-          which
+          [id]
         );
       }
     }
@@ -628,7 +720,7 @@ describe("a build that replaces the week", () => {
         [kept.id, kept.name, kept.reason],
         [versionId, name, "AutoSaved"]
       );
-      assert.equal(mondays((await view(versionId)).days), "3,1,,,2,");
+      assert.equal(mondays((await view(versionId)).days), "3,2,,,1,");
       const undo = (seenRevisions: string): Promise<boolean> =>
         of<boolean>("GeneratedUndoController.undoBuild")({
           scheduleId: DRAFT,
@@ -638,7 +730,7 @@ describe("a build that replaces the week", () => {
       assert.equal(await undo("0"), false);
       assert.equal(await undo(revision), true);
       const now = await inputs();
-      assert.equal(mondays(now.days), "3,1,,,2,");
+      assert.equal(mondays(now.days), "3,2,,,1,");
       assert.equal(now.option, 3);
       assert.deepEqual(
         (await versions()).map((one) => one.name),
@@ -759,7 +851,7 @@ describe("publishing the generated week", () => {
       events: [],
       asPublished: true
     });
-    assert.equal(mondays(shown.days), "3,1,,,2,");
+    assert.equal(mondays(shown.days), "3,2,,,1,");
     assert.equal(shown.days[0]?.locks[0], ",1,,,,");
   });
 
@@ -778,7 +870,7 @@ describe("publishing the generated week", () => {
     const changed = await build([2, 3], { action: "FillOpen" });
     assert.equal(changed.published?.changedSince, true);
     // The published copy is as it was.
-    assert.equal(mondays((await view(first.id)).days), "3,1,,,2,");
+    assert.equal(mondays((await view(first.id)).days), "3,2,,,1,");
     const preview = await generated.preview();
     assert.deepEqual(preview.changes, [
       "Acorns · Day 1 · Period 1: Archery → Open",
@@ -884,7 +976,7 @@ describe("publishing the generated week", () => {
       await generated.restore(first.id, (await inputs()).revision),
       true
     );
-    assert.equal(mondays((await inputs()).days), "3,1,,,2,");
+    assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });
 
   it("says setup's names as they are now, a rename being a change", async () => {
@@ -939,15 +1031,28 @@ describe("publishing the generated week", () => {
     ];
     assert.deepEqual((await generated.preview()).changes, expected);
     // One with no division of its own is said by its name alone.
-    camp.keep(
-      divisions
-        .filter(({ id }) => id === "div1")
-        .map((one) => ({
-          kind: "divisions",
-          id: one.id,
-          row: { ...one, noDivision: true }
-        }))
-    );
+    await camp.changeSetup(({ divisions, groups }) => ({
+      rows: [
+        ...divisions.slice(0, 1).map(
+          (one) =>
+            ({
+              do: "add",
+              kind: "divisions",
+              row: { ...one, id: "alone", name: "Alone", noDivision: true }
+            }) as const
+        ),
+        ...groups
+          .filter(({ id }) => id === "g00")
+          .map(
+            (one) =>
+              ({
+                do: "change",
+                kind: "groups",
+                row: { ...one, division: "alone" }
+              }) as const
+          )
+      ]
+    }));
     assert.equal(
       (await generated.preview()).changes[1],
       "Acorns · Day 1 · Period 1: Open → Archery"
@@ -1259,10 +1364,10 @@ describe("Manual Build's versions and publishing", () => {
     readonly published: Published | null;
     readonly [more: string]: unknown;
   }
-  const started = async (row = "3,1,,,2,") => {
+  const started = async (row = "3,2,,,1,") => {
     const storage = tab();
     const camp = open(storage);
-    const { days } = (await camp.setup()).schedule;
+    const days = await blankDays(camp);
     keep(camp, await byHand(camp, { days: placed(days, row) }));
     return { camp, storage, days };
   };
@@ -1318,7 +1423,7 @@ describe("Manual Build's versions and publishing", () => {
     assert.deepEqual(await draft(), back);
     const [kept] = await versions();
     assert.equal(kept?.name, "Before Restore");
-    assert.equal(mondays((await view(kept.id)).days), "3,1,,,2,");
+    assert.equal(mondays((await view(kept.id)).days), "3,2,,,1,");
     // Seen after its own change, it goes on.
     assert.equal(
       (await manual.restore<DraftView>(kept.id, "4")).schedule?.days.length,
