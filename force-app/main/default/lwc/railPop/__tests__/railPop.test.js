@@ -54,6 +54,34 @@ describe("c-rail-pop", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("says a cut word in full with focus or the pointer on it; Escape puts it away", async () => {
+    const element = createElement("c-rail-pop", { is: RailPop });
+    element.label = "Specialty Camps";
+    document.body.appendChild(element);
+    const button = element.shadowRoot.querySelector('[data-id="button"]');
+    const whole = () => element.shadowRoot.querySelector('[data-id="whole"]');
+    const drawn = { scrollWidth: 95, clientWidth: 95 };
+    const label = button.querySelector(".label");
+    ["scrollWidth", "clientWidth"].forEach((side) =>
+      Object.defineProperty(label, side, { get: () => drawn[side] })
+    );
+    button.focus();
+    await flush();
+    expect(whole()).toBeNull();
+    // On a phone only its arrow may be left.
+    drawn.clientWidth = 0;
+    button.dispatchEvent(new CustomEvent("mouseenter"));
+    await flush();
+    expect(whole().textContent).toBe("Specialty Camps");
+    key(button, "Escape");
+    await flush();
+    expect(whole()).toBeNull();
+    button.blur();
+    button.focus();
+    await flush();
+    expect(whole().textContent).toBe("Specialty Camps");
+  });
+
   // A long program, set or "Assign against" name ran past the rail and scrolled the page at
   // 1440, 768 and on a phone (UI pass, 2026-11-10): a picker's choice now stops at a limit.
   it("a picker's long choice ends in … at the picker's limit, so the rail keeps to the frame", async () => {

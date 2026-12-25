@@ -44,6 +44,8 @@ export default class RailPop extends LightningElement {
   @api primary = false;
 
   isOpen = false;
+  // The word in full, where the bar cuts it: seen under it with the keys or the pointer on it.
+  whole = null;
   // How far the dropdown is moved to stay on the page (style), once it is drawn open.
   moved = null;
   // Where focus goes once the rows are drawn: "first" or "last".
@@ -177,6 +179,11 @@ export default class RailPop extends LightningElement {
     }
   }
 
+  seeWhole() {
+    const word = this.template.querySelector(".label");
+    this.whole = word.scrollWidth > word.clientWidth ? this.label : null;
+  }
+
   handleButtonKey(event) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -190,6 +197,8 @@ export default class RailPop extends LightningElement {
       event.preventDefault();
       event.stopPropagation();
       this.close(true);
+    } else if (event.key === "Escape") {
+      this.whole = null;
     }
   }
 
