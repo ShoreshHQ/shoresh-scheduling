@@ -38,7 +38,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
   `skills/walk-the-screens` (2026-12-25: five helpers queued for the Mac's lock to run it). Under the
   lock, run only the one walk you are writing.
-- Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
+- Plant mistakes only in a clean copy, one at a time, never in working files. Make the
+  copy with `mktemp -d`, never in a folder with a fixed name: helpers share one scratch folder. Run the
+  tests on the unplanted copy first; until they pass there, a "caught" proves nothing (2026-12-25: a
+  helper overwrote another's copy, and both had to plant again). Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
 - Types, lint and the touched suites run on the committed tree, after the commit and before the

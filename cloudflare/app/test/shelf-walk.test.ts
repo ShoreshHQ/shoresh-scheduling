@@ -159,6 +159,25 @@ describe("where a camp is kept", () => {
       });
     }));
 
+  it("holds a whole summer, eight times what the tab's own store has room for, through a reload", () =>
+    alone(async (page) => {
+      await open(page);
+      const letters = await page.evaluate(async () => {
+        const words = Array.from(
+          { length: 40_000 },
+          (_, n) => [`r${String(n)}`, "n".repeat(1000)] as const
+        );
+        await (globalThis as unknown as Here).save(words);
+        return JSON.stringify(words).length;
+      });
+      assert.ok(letters > 8 * 5_000_000);
+      await save(page, ["one", "More"]);
+      await page.reload();
+      const { names } = await open(page);
+      assert.equal(Object.keys(names).length, 40_001);
+      assert.equal(names["r39999"]?.length, 1000);
+    }));
+
   it("is read by nobody without the tab's own key, and names nothing of the camp", () =>
     alone(async (page) => {
       await open(page);
