@@ -19,19 +19,7 @@ public with sharing class ElectiveSeatChange {
     public String blockId;
     public Id offeringId;
     public Boolean locked;
-    public PutBack putBack;
-  }
-
-  /**
-   * The seat as it was before a change by hand (Undo) or after it (Redo): no offering when the
-   * camper had none. Only the screen sends one, for its own person's last changes; an AI's move and
-   * lock have no such field.
-   */
-  public class PutBack {
-    public Id offeringId;
-    public Boolean locked;
-    public Boolean byHand;
-    public Id linkedChoiceId;
+    public ElectiveSeatPutBack putBack;
   }
 
   public static ElectiveSeats.RunView change(ChangeRequest request) {
@@ -60,20 +48,53 @@ public with sharing class ElectiveSeatChange {
       request.day,
       request.blockId
     );
-    Boolean isNew = seat == null;
-    Boolean goes = false;
-    if (request.putBack != null) {
-      goes = seat != null && request.putBack.offeringId == null;
-      seat = goes ? seat : asItWas(state, seat, request);
-    } else if (movesTo(seat, request)) {
-      seat = moved(state, seat, request);
-    } else if (seat != null && request.locked != null) {
-      seat.Locked__c = request.locked;
-      // Unlocked, a hand move is Assign's again (ElectiveSeatChecks.kept).
-      seat.ByHand__c = seat.ByHand__c == true && request.locked;
+    if (takesAway(seat, request)) {
+      save(state, seat, true);
     } else {
+      Assignment__c result = changed(state, seat, request);
+      save(state, result, false);
+      if (seat == null) {
+        run.added(result);
+      }
+    }
+    // The run, its day's seats and the change, held at once.
+    HeapPeak.note('one seat changed in a run read once');
+  }
+
+  /** Whether an Undo (or Redo) leaves the camper with no seat then, as before. */
+  private static Boolean takesAway(Assignment__c seat, ChangeRequest request) {
+    return seat != null &&
+      request.putBack != null &&
+      request.putBack.offeringId == null;
+  }
+
+  /** The seat as the request leaves it: as it was, moved, or locked or unlocked. */
+  private static Assignment__c changed(
+    ElectiveRunState state,
+    Assignment__c seat,
+    ChangeRequest request
+  ) {
+    if (request.putBack?.offeringId != null) {
+      return request.putBack.asItWas(state, seat, request);
+    }
+    if (movesTo(seat, request)) {
+      return moved(state, seat, request);
+    }
+    if (seat == null || request.locked == null) {
       throw new SchedulingException(nothingToChange(state, seat, request));
     }
+    seat.Locked__c = request.locked;
+    // Unlocked, a hand move is Assign's again (ElectiveSeatChecks.kept).
+    seat.ByHand__c = seat.ByHand__c == true && request.locked;
+    return seat;
+  }
+
+  /** The seat saved, or taken away, with the run's revision: both or neither. */
+  private static void save(
+    ElectiveRunState state,
+    Assignment__c seat,
+    Boolean goes
+  ) {
     Savepoint before = Database.setSavepoint();
     try {
       if (goes) {
@@ -86,11 +107,6 @@ public with sharing class ElectiveSeatChange {
       Database.rollback(before);
       throw e;
     }
-    if (isNew) {
-      run.added(seat);
-    }
-    // The run, its day's seats and the change, held at once.
-    HeapPeak.note('one seat changed in a run read once');
   }
 
   /** Why nothing changed: the camper already holds that offering then, or the seat is gone. */
@@ -155,39 +171,6 @@ public with sharing class ElectiveSeatChange {
         'ElectiveSeatChange: a request missing its run, camper, day or time'
       );
     }
-  }
-
-  /** The seat as it was, checked as any seat saved is where it goes to another offering. */
-  private static Assignment__c asItWas(
-    ElectiveRunState state,
-    Assignment__c seat,
-    ChangeRequest request
-  ) {
-    PutBack back = request.putBack;
-    if (back.offeringId == null) {
-      throw new SchedulingException(nothingToChange(state, seat, request));
-    }
-    Assignment__c result = seat;
-    if (seat == null || seat.Offering__c != back.offeringId) {
-      ElectiveSeatSaves.SeatIn wanted = new ElectiveSeatSaves.SeatIn();
-      wanted.camperId = request.camperId;
-      wanted.day = request.day;
-      wanted.blockId = request.blockId;
-      wanted.offeringId = back.offeringId;
-      wanted.linkedChoiceId = back.linkedChoiceId;
-      ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, wanted);
-      // Its other times may have been moved by hand since, so only this one is checked.
-      new ElectiveLinkedSeats(state).add(wanted, at);
-      if (seat == null) {
-        result = ElectiveSeatChecks.newSeat(state, wanted, at);
-      }
-      result.Offering__c = back.offeringId;
-      result.LinkedChoice__c = back.linkedChoiceId;
-    }
-    result.Locked__c = back.locked == true;
-    // Only a locked seat is by hand (the padlock, above).
-    result.ByHand__c = result.Locked__c && back.byHand == true;
-    return result;
   }
 
   private static Boolean movesTo(Assignment__c seat, ChangeRequest request) {

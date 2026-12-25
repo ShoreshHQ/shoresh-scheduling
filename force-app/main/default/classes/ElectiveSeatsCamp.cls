@@ -299,23 +299,6 @@ public class ElectiveSeatsCamp {
     return setLock(revision, camper, false);
   }
 
-  /** Undo (or Redo): a camper's Monday seat as it was, or none (before is null). */
-  public ElectiveSeats.RunView putBack(
-    Decimal revision,
-    Integer camper,
-    Assignment__c before
-  ) {
-    ElectiveSeatChange.ChangeRequest request = mondayChange(revision, camper);
-    request.putBack = new ElectiveSeatChange.PutBack();
-    if (before != null) {
-      request.putBack.offeringId = before.Offering__c;
-      request.putBack.locked = before.Locked__c;
-      request.putBack.byHand = before.ByHand__c;
-      request.putBack.linkedChoiceId = before.LinkedChoice__c;
-    }
-    return ElectiveSeatsController.changeSeat(JSON.serialize(request));
-  }
-
   private ElectiveSeats.RunView setLock(
     Decimal revision,
     Integer camper,
