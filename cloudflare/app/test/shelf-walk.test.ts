@@ -885,7 +885,7 @@ describe("where a camp is kept", () => {
       assert.ok(signed.includes(ids[6] ?? ""));
       for (const one of others) {
         await one.reload();
-        assert.deepEqual((await open(one)).names, { a: "Campers" });
+        assert.deepEqual((await open(one, false)).names, { a: "Campers" });
         await one.close();
       }
     }));

@@ -15,6 +15,7 @@ import {
   kept,
   MEDIUM,
   RealTabs,
+  signed,
   rename,
   SENTENCE,
   up
@@ -51,8 +52,8 @@ describe("how long a preview camp lives", () => {
       await isFresh(await real.camp());
     }));
 
-  /** From now on this tab's clock is this many hours on, through a reload too. */
-  async function later(page: Page, hours: number): Promise<void> {
+  /** From now on this tab's clock is this many hours on, through a reload too unless it is only `here`. */
+  async function later(page: Page, hours: number, here = false): Promise<void> {
     const turn = (ms: number): void => {
       const now = Date.now.bind(Date);
       Date.now = () => now() + ms;
@@ -63,7 +64,9 @@ describe("how long a preview camp lives", () => {
       });
     };
     const ms = hours * 3_600_000;
-    await page.addInitScript(turn, ms);
+    if (!here) {
+      await page.addInitScript(turn, ms);
+    }
     await page.evaluate(turn, ms);
   }
   const comesBackToIt = (page: Page): Promise<void> =>
@@ -146,9 +149,13 @@ describe("how long a preview camp lives", () => {
         const its = await kept(copy);
         assert.equal(its.filter((id) => ids.includes(id)).length, 1);
       }
+      const [oldOwn] = (await kept(old)).filter((id) => !ids.includes(id));
       const wakes = await real.sleeps(page);
+      // Left as any page is, for all it is told: it may be asleep all day.
+      assert.deepEqual(await signed(closed), []);
       const all = await camps(closed);
-      await later(old, 24);
+      // Its next page has the others' clock again, as it deletes what is a day old.
+      await later(old, 24, true);
       await comesBackToIt(old);
       await isFirst(old, true);
       // Its own is deleted, at once.
@@ -162,13 +169,11 @@ describe("how long a preview camp lives", () => {
       await rename(closed, "Copied Owls");
       const its = await kept(closed);
       assert.equal(its.length, 2);
+      await closed.bringToFront();
       await closed.close();
-      const signed = await old.evaluate(() =>
-        Object.keys(localStorage)
-          .filter((one) => one.startsWith("app-left "))
-          .map((one) => one.slice("app-left ".length))
-      );
-      assert.deepEqual(signed.sort(), its.sort(), "only the copy's own");
+      await old.waitForTimeout(500);
+      const left = (await signed(old)).filter((id) => id !== oldOwn);
+      assert.deepEqual(left, its.sort(), "only the copy's own");
       const woken = await wakes();
       assert.equal(await firstBunk(woken), "Oak Owls");
       await woken.goto(real.url("small"));
@@ -204,13 +209,10 @@ describe("how long a preview camp lives", () => {
           []
         );
         const other = await real.camp();
+        await copy.bringToFront();
         await copy.close();
-        const signed = await other.evaluate(() =>
-          Object.keys(localStorage)
-            .filter((one) => one.startsWith("app-left "))
-            .map((one) => one.slice("app-left ".length))
-        );
-        assert.deepEqual(signed.sort(), isSaid ? its.sort() : []);
+        await other.waitForTimeout(500);
+        assert.deepEqual(await signed(other), isSaid ? its.sort() : []);
         await other.close();
         const woken = await wakes();
         assert.equal(await firstBunk(woken), "Oak Owls");
@@ -238,6 +240,21 @@ describe("how long a preview camp lives", () => {
       await page.reload();
       assert.equal(await firstBunk(page), "Oak Owls");
       assert.deepEqual(await kept(page), ids, "the first tab keeps its own");
+    }));
+
+  it("signs for a camp whose tab is closed in front, and not when it is closed from another tab", () =>
+    RealTabs.walked(async (real) => {
+      const other = await real.camp();
+      const [front, back] = [await real.camp(), await real.camp()];
+      const ids = await kept(front);
+      await real.tabs.bringToFront();
+      await back.close();
+      await other.waitForTimeout(500);
+      assert.deepEqual(await signed(other), []);
+      await front.bringToFront();
+      await front.close();
+      await other.waitForTimeout(500);
+      assert.deepEqual(await signed(other), ids);
     }));
 
   it("a camp chosen later than one whose day is up stays", () =>

@@ -103,6 +103,15 @@ export const kept = (page: Page): Promise<string[]> =>
       )
   );
 
+/** The ids that may be deleted, their page having been left. */
+export const signed = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((one) => one.startsWith("app-left "))
+      .map((one) => one.slice("app-left ".length))
+      .sort()
+  );
+
 /** How many camps are on this computer. */
 export async function camps(page: Page): Promise<number> {
   await withShelves(page);

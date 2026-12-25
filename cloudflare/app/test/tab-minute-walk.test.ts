@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  camps,
   FIRST,
   firstBunk,
   isFirst,
@@ -29,6 +28,7 @@ describe(
         }
         await first.getByRole("link", { name: "All Camps" }).click();
         await first.waitForURL(FIRST);
+        await closed.bringToFront();
         await closed.close();
         const wakes = await real.sleeps(asleep);
         await real.tabs.waitForTimeout(PAST_A_MINUTE);
@@ -62,11 +62,6 @@ describe(
         for (const page of [one, other]) {
           await page.bringToFront();
           await isFirst(page);
-        }
-        // And none of it is on the disk, once a page of the app has looked: at once, and each minute.
-        for (let n = 0; (await camps(one)) > 0; n++) {
-          assert.ok(n < 80, "it was never deleted");
-          await one.waitForTimeout(1_000);
         }
       }));
 

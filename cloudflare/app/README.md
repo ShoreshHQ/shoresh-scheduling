@@ -160,9 +160,10 @@ program fills yet, and would double-book them.
 - **What repeats inside it isn't packed:** packing takes 16.0 million characters to 3.8, but opens them in 23 ms, not
   13, and holds the page 115 ms at each fold (2026-12-25, on a Mac). It would save only disk.
 - **What stays on the disk:** the sealed records, with a random id and when they were last written. In Chrome and Edge
-  any open page of the app deletes a closed tab's within three minutes or so. In Safari and Firefox a closed tab's
-  stay up to a day after their last save, as do those of a tab that slept or crashed in any browser. All stay longer,
-  sealed, if the app isn't opened there again.
+  any open page of the app deletes those of a tab closed while in front within three minutes or so. All others stay up
+  to a day after their last save: a tab closed from another one, or with the whole browser, can't be told from one put
+  to sleep, one that slept or crashed may come back, and Safari and Firefox say neither. All stay longer, sealed, if
+  the app isn't opened there again.
 - **A copied tab ends only what is its own:** a camp it came with and hasn't opened stays the first tab's. When a
   camp's day is up, every other in that tab whose day is up goes with it; one within its day stays.
 - **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it
