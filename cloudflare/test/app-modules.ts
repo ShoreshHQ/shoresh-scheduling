@@ -54,7 +54,7 @@ export function stepsShown(answered) {
 export async function inputOf(camp, option) {
   const kept = new Map();
   const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab);
+  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab, () => Promise.reject(new Error("nothing is saved here")));
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
   const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));

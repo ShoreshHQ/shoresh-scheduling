@@ -10,6 +10,8 @@ import type { DayName } from "./days.ts";
 import { twinName, twinsIn, type Twin } from "./names.ts";
 
 export interface ShownColumn {
+  /** The group's id. */
+  readonly id: string;
   /** "Bunk 1", or "Bunk 1 (Seniors)" where two groups share a name (DIV-1.4). */
   readonly label: string;
   /** Those two apart, for a narrow heading; null when the name says enough. */
@@ -19,6 +21,8 @@ export interface ShownColumn {
 }
 
 export interface ShownRow {
+  /** The time block's id. */
+  readonly id: string;
   /** "9:00–9:45" */
   readonly time: string;
   /** What a screen reader hears: "Period 1, 9:00 AM – 9:45 AM". */
@@ -97,6 +101,7 @@ function rowOf(block: Day["blocks"][number], removed: boolean): ShownRow {
   // A block saved without a name is named by its times: said once.
   const said = block.name === range ? range : `${block.name}, ${range}`;
   return {
+    id: block.id,
     time: `${from.short}–${to.short}`,
     said: removed ? `${said} (removed)` : said,
     removed,
@@ -110,7 +115,7 @@ type Look = Pick<
 >;
 
 /** An elective set as its cell names it: "Chugim (4)", with how many electives it has (CORE-6.13). */
-function setName(
+export function setName(
   { offerings }: CampWeek,
   { id, name }: { readonly id: string; readonly name: string }
 ): string {
@@ -295,6 +300,7 @@ export function shownDays(
       columns: day.groups.map(({ id, name }) => {
         const twin = twins.get(id) ?? null;
         return {
+          id,
           label: twin === null ? name : twinName(twin),
           twin,
           removed: !inSetup.groups.has(id)

@@ -158,7 +158,7 @@ fn parting(a: &str, b: &str) -> String {
         while !s.is_char_boundary(t) {
             t += 1;
         }
-        s[f..t].to_string()
+        s.get(f..t).unwrap().to_string()
     };
     format!("old …{}\nnew …{}", cut(a), cut(b))
 }
@@ -730,7 +730,11 @@ impl Reached {
                 let list: Vec<&Value> = match &v {
                     Value::Object(m) if call != "builtInSuggestion" => m.values().collect(),
                     Value::Null => Vec::new(),
-                    other => vec![other],
+                    Value::Bool(_)
+                    | Value::Number(_)
+                    | Value::String(_)
+                    | Value::Array(_)
+                    | Value::Object(_) => vec![&v],
                 };
                 for s in list {
                     hit(&format!("{call}: band {}", s["band"].as_str().unwrap()));

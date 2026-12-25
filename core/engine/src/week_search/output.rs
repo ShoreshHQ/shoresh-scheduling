@@ -16,7 +16,7 @@ pub fn state(st: &WeekState) -> (Value, Value) {
         .search
         .open_cells
         .iter()
-        .map(|c| json!({ "key": board.cell_text(c.cell), "why": c.why, "cost": cost(&c.cost) }))
+        .map(|c| json!({ "key": board.cell_text(c.cell), "why": c.why.code(), "cost": cost(&c.cost) }))
         .collect();
     let moves: Vec<Value> = st
         .search

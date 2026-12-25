@@ -6,7 +6,10 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import type { AskCore } from "../../screens/records/in-browser.ts";
+import type { CampInTab } from "../app/door/camp.ts";
 import type { Camp } from "../app/door/set-times.ts";
+import { replyTo } from "./engine.ts";
 
 const SCHEMA = pathToFileURL(
   path.resolve(
@@ -41,11 +44,18 @@ registerHooks({
 });
 const { answerWith, apexCall, isAnswered } =
   await import("../app/door/calls.ts");
-const { campInThisTab } = await import("../app/door/camp.ts");
+const door = await import("../app/door/camp.ts");
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { FILES } = await import("../app/door/table.ts");
-export { answerWith, campInThisTab, doorOver, FAMILIES, FILES, hereIn };
+export { answerWith, doorOver, FAMILIES, FILES, hereIn };
+
+/** A camp in a tab, with the core in Node unless another is given. */
+export const campInThisTab = (
+  file: string,
+  storage: Storage,
+  askCore: AskCore = (request) => Promise.resolve(replyTo(request))
+): CampInTab => door.campInThisTab(file, storage, askCore);
 
 type Call = (sent?: object) => Promise<unknown>;
 /** Asks the door, as a screen asks it. */

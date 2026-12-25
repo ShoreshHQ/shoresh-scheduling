@@ -12,12 +12,22 @@ import {
   setupWordsRequest,
   type SetupWordsAnswer
 } from "../../screens/records/setup-words.ts";
-import type { CampRecords } from "../../screens/records/records.ts";
+import type { Answer } from "../../screens/records/failure.ts";
+import type { AskCore } from "../../screens/records/in-browser.ts";
+import type {
+  CampRecords,
+  Change,
+  OpenedWeek,
+  Saved
+} from "../../screens/records/records.ts";
 import type {
   CampSetup,
   OpenedSetup,
-  SetupChange
+  SetupChange,
+  SetupSaved
 } from "../../screens/records/setup.ts";
+import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { clashCases } from "../../screens/records/test/clash-cases.ts";
 import {
   add,
   aSeason,
@@ -46,11 +56,12 @@ const { words } = setupWordsIn(
   () => assert.fail("no word is saved here")
 );
 
-const askCore = (request: string): Promise<string> =>
-  Promise.resolve(replyTo(request));
+const askCore: AskCore = (request) => Promise.resolve(replyTo(request));
 
 /** A tab's storage: text under one name. */
-function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
+function inBrowser(
+  core: AskCore = askCore
+): SetupUnderTest & { readonly records: CampRecords } {
   let text: string | null = null;
   const keeping = {
     read: () => text,
@@ -59,7 +70,7 @@ function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
     }
   };
   const opened = (): ReturnType<typeof campInThisBrowser> =>
-    campInThisBrowser(keeping, askCore);
+    campInThisBrowser(keeping, core);
   let camp = opened();
   const kept = (): KeptCamp => JSON.parse(text ?? "null") as KeptCamp;
   return {
@@ -98,6 +109,25 @@ function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
               }
             : one
         )
+      });
+      camp = opened();
+      return Promise.resolve();
+    },
+    moveUnchecked: (fixedActivity, timeBlock) => {
+      const now = kept();
+      text = JSON.stringify({
+        ...now,
+        seasons: now.seasons.map((season) => ({
+          ...season,
+          setup: {
+            ...season.setup,
+            fixedActivities: season.setup.fixedActivities.map((one) =>
+              one.id === fixedActivity
+                ? { ...one, timeBlock, lastTimeBlock: timeBlock }
+                : one
+            )
+          }
+        }))
       });
       camp = opened();
       return Promise.resolve();
@@ -196,12 +226,357 @@ async function startedWeek(camp: {
   );
 }
 
+const SECOND_PROGRAM =
+  "GEN-9.9, API-1.126: a second program stops a week being opened, not a save of it";
+
+/** A built week saved again, a change by hand and a lock, all sent once setup has another program. */
+async function savedWithASecondProgram(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  const about = { season: SEASON, program: "main", week: "week-1" };
+  const read = async (): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...about });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  const sends = (built: Change, { seen, schedule }: OpenedWeek): Change[] => {
+    const [day] = schedule.days;
+    const [group] = day?.groups ?? [];
+    assert.ok(day && group);
+    const before = slotsIn(day, 0);
+    return [
+      built,
+      {
+        what: "handEdit",
+        ...about,
+        seen,
+        runs: [
+          {
+            date: day.date,
+            group: group.id,
+            timeBlocks: day.blocks.map(({ id }) => id),
+            before,
+            after: before.map((_, b) =>
+              b === 0 && before[0] !== "A:art" ? "A:art" : ""
+            ),
+            locked: locksIn(day, 0),
+            leaves: null
+          }
+        ],
+        items: [{ kind: "A", id: "art", name: "Art" }]
+      },
+      {
+        what: "locks",
+        ...about,
+        seen,
+        lock: true,
+        date: day.date,
+        group: day.groups[1]?.id ?? "",
+        timeBlock: null
+      }
+    ];
+  };
+  await camp.setup.startWeek({ what: "startWeek", ...about });
+  const built = generated(await read(), 1);
+  // One that was never started is no week to save, whichever way it is sent.
+  for (const change of sends(built, await read())) {
+    assert.deepEqual(
+      await camp.records.save({ ...change, week: "week-2" }),
+      {
+        failure: {
+          kind: "refused",
+          problem: { program: "main", week: "week-2", says: "noSuchWeek" }
+        }
+      },
+      change.what
+    );
+  }
+  assert.ok("answer" in (await camp.records.save(built)));
+  const before = await read();
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      add("programs", {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday"],
+        sortOrder: 2
+      })
+    )
+  );
+  const [again, byHand, locks] = sends(built, before);
+  assert.ok(again && byHand && locks);
+  assert.deepEqual(await camp.records.save(again), {
+    answer: { seen: built.seen }
+  });
+  for (const change of [locks, byHand]) {
+    // The second time is the same save sent again, its answer lost.
+    for (const time of ["first", "again"]) {
+      const reply = await camp.records.save(change);
+      assert.ok(
+        "answer" in reply,
+        `${change.what}, ${time}: ${JSON.stringify(reply)}`
+      );
+    }
+  }
+  await camp.setup.save(
+    changeOf(await open(camp.setup), gone("programs", "teens"))
+  );
+  const [was] = before.schedule.days;
+  const [day] = (await read()).schedule.days;
+  assert.ok(was && day);
+  assert.notDeepEqual(slotsIn(day, 0), slotsIn(was, 0));
+  assert.ok(locksIn(day, 1).includes(true), "the lock is kept");
+}
+
+const AT_ONCE =
+  "a save of setup and a save of a week at the same moment: neither is made over the other";
+
+/** Setup and a week of one camp saved together, whichever is asked first and wherever they are kept. */
+async function savedAtOnce(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  const about = { season: SEASON, program: "main", week: "week-1" };
+  const read = async (): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...about });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  await camp.setup.startWeek({ what: "startWeek", ...about });
+  assert.ok("answer" in (await camp.records.save(generated(await read(), 1))));
+  /**
+   * Each group's first cell on Monday emptied, or filled. Its second is Open and locked, so the core is
+   * asked about each row. `lays`: the rest of the day made so.
+   */
+  const byHand = (
+    { seen, schedule: { days } }: OpenedWeek,
+    after: string,
+    lays = false
+  ): Change => ({
+    what: "handEdit",
+    ...about,
+    seen,
+    runs: (days[0]?.groups ?? []).flatMap(({ id: group }, g) =>
+      days.slice(0, 1).map((day) => ({
+        date: day.date,
+        group,
+        timeBlocks: day.blocks.map(({ id }) => id),
+        before: slotsIn(day, g),
+        after: day.blocks.map((_, b) => (b === 0 ? after : "")),
+        locked: locksIn(day, g),
+        leaves: lays ? day.blocks.map((_, b) => b === 1) : null
+      }))
+    ),
+    items: after === "" ? [] : [{ kind: "A", id: "art", name: "Art" }]
+  });
+  assert.ok(
+    "answer" in (await camp.records.save(byHand(await read(), "A:art", true)))
+  );
+  /** Both sent before either is answered, in this order. */
+  const together = async (
+    isSetupFirst: boolean,
+    setupChanges: SetupChange,
+    week: Change
+  ): Promise<{ setup: Answer<SetupSaved>; week: Answer<Saved> }> => {
+    if (isSetupFirst) {
+      const setup = camp.setup.save(setupChanges);
+      const saved = camp.records.save(week);
+      return { setup: await setup, week: await saved };
+    }
+    const saved = camp.records.save(week);
+    const setup = camp.setup.save(setupChanges);
+    return { setup: await setup, week: await saved };
+  };
+  let named = 0;
+  for (const isSetupFirst of [true, false]) {
+    const rename = async (): Promise<{ name: string; change: SetupChange }> => {
+      const now = await open(camp.setup);
+      const games = now.activities.find(({ id }) => id === "games");
+      assert.ok(games);
+      const name = `Games ${String(++named)}`;
+      return {
+        name,
+        change: changeOf(now, put("activities", { ...games, name }))
+      };
+    };
+    const nameNow = async (): Promise<string | undefined> =>
+      (await open(camp.setup)).activities.find(({ id }) => id === "games")
+        ?.name;
+    // By hand: both are kept, since a change to setup doesn't stop one (GEN-9.9).
+    for (const [first, after] of [
+      ["A:art", ""],
+      ["", "A:art"]
+    ] as const) {
+      // Placed by hand, a cell is locked (LOCK-1.1): only the second is to be.
+      await camp.records.save(byHand(await read(), first, true));
+      const { name, change } = await rename();
+      const replies = await together(
+        isSetupFirst,
+        change,
+        byHand(await read(), after)
+      );
+      assert.ok("answer" in replies.setup, JSON.stringify(replies));
+      assert.ok("answer" in replies.week, JSON.stringify(replies));
+      const now = await read();
+      const [day] = now.schedule.days;
+      assert.ok(day);
+      assert.equal(slotsIn(day, 0)[0], after);
+      assert.equal(await nameNow(), name);
+    }
+    // Built: kept with the setup it was made from, or refused because that changed first.
+    const before = await read();
+    const { name, change } = await rename();
+    const built = generated(before, before.schedule.option === 2 ? 3 : 2);
+    const replies = await together(isSetupFirst, change, built);
+    assert.ok("answer" in replies.setup, JSON.stringify(replies));
+    assert.equal(await nameNow(), name);
+    const now = await read();
+    if ("answer" in replies.week) {
+      assert.equal(now.schedule.option, built.option);
+      assert.notEqual(
+        now.seen,
+        replies.week.answer.seen,
+        "setup came after it"
+      );
+    } else {
+      assert.deepEqual(replies.week.failure, {
+        kind: "changedSince",
+        problem: {
+          program: "main",
+          week: "week-1",
+          says: "setupChangedSince"
+        }
+      });
+      assert.deepEqual(now.schedule, before.schedule);
+    }
+  }
+  // Two saves of setup made from the same one, each asking the core whether it clashes: one is kept.
+  const setup = await open(camp.setup);
+  const twice = await Promise.all(
+    EVERY_KIND.filter(({ kind }) => /^(?:fixed|recurring)/.test(kind)).map(
+      (row) => camp.setup.save(changeOf(setup, row))
+    )
+  );
+  assert.equal(twice.length, 2);
+  assert.deepEqual(
+    twice.flatMap((reply) => ("failure" in reply ? [reply.failure] : [])),
+    [
+      {
+        kind: "changedSince",
+        problem: { season: SEASON, says: "setupChangedSince" }
+      }
+    ]
+  );
+  const { fixedActivities, recurringActivities } = await open(camp.setup);
+  assert.equal(fixedActivities.length + recurringActivities.length, 1);
+  // The week deleted while it is saved: it is gone, and the save doesn't bring its schedule back.
+  await camp.records.save(byHand(await read(), "A:art", true));
+  const last = byHand(await read(), "");
+  const deleted = await together(
+    false,
+    changeOf(await open(camp.setup), gone("weeks", "week-1")),
+    last
+  );
+  assert.ok("answer" in deleted.setup, JSON.stringify(deleted));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      add("weeks", {
+        id: "week-1",
+        name: "Week 1",
+        startDate: "2026-06-29",
+        endDate: "2026-07-03",
+        sortOrder: 1
+      })
+    )
+  );
+  assert.deepEqual(await camp.records.read({ what: "week", ...about }), {
+    failure: {
+      kind: "refused",
+      problem: { program: "main", week: "week-1", says: "weekNotStarted" }
+    }
+  });
+}
+
+/** The core as a page has it, in a worker, slow to say whether a save may be kept. */
+const inItsOwnTime: AskCore = async (request) => {
+  const isSlow = /"call":"(?:lockGate|setTimeClash)"/.test(request);
+  await new Promise((resolve) => setTimeout(resolve, isSlow ? 20 : 0));
+  return replyTo(request);
+};
+
 describe("setup kept in the browser", () => {
   it(STARTED_WEEK, () => startedWeek(inBrowser()));
+  it(SECOND_PROGRAM, () => savedWithASecondProgram(inBrowser()));
+  it(AT_ONCE, () => savedAtOnce(inBrowser()));
+  it(`${AT_ONCE}, the core answering in its own time`, () =>
+    savedAtOnce(inBrowser(inItsOwnTime)));
 
-  for (const [name, run] of Object.entries(setupCases)) {
+  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
     it(name, () => run(inBrowser()));
   }
+
+  it("a week started while setup is being saved starts from what is saved", async () => {
+    /** The core takes its time over the next thing it is asked, and over nothing after it. */
+    let isSlow = false;
+    const reached = Promise.withResolvers<undefined>();
+    const { setup, schedules } = inBrowser(async (request) => {
+      if (isSlow) {
+        isSlow = false;
+        reached.resolve(undefined);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return replyTo(request);
+    });
+    await setup.save(aSeason(words));
+    await setup.save(
+      changeOf(
+        await open(setup),
+        ...EVERY_KIND.filter(({ kind }) =>
+          /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+        )
+      )
+    );
+    const now = await open(setup);
+    const [bunk] = now.groups;
+    assert.ok(bunk);
+    isSlow = true;
+    const saving = setup.save(
+      changeOf(now, add("groups", { ...bunk, id: "bunk-3", name: "Bunk 3" }))
+    );
+    // The save has been worked out and sent on: now it waits for the core.
+    await reached.promise;
+    const starting = setup.startWeek({
+      what: "startWeek",
+      season: SEASON,
+      program: "main",
+      week: "week-1"
+    });
+    assert.ok("answer" in (await saving));
+    assert.deepEqual(await starting, { answer: { started: true } });
+    const [week] = await schedules();
+    assert.ok(week?.days[0]?.groups.some(({ id }) => id === "bunk-3"));
+  });
 
   it("a tab that keeps nothing still works until it closes", async () => {
     const fails = (): never => {
@@ -293,7 +668,7 @@ describe("setup kept in the camp's own tables", () => {
   });
   after(() => place.stop());
 
-  for (const [name, run] of Object.entries(setupCases)) {
+  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
     it(name, () => run(setupUnderTest(place, words)));
   }
 
@@ -470,6 +845,8 @@ describe("setup kept in the camp's own tables", () => {
   });
 
   it(STARTED_WEEK, () => startedWeek(place.camp()));
+  it(SECOND_PROGRAM, () => savedWithASecondProgram(place.camp()));
+  it(AT_ONCE, () => savedAtOnce(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {
     const local = place.camp();

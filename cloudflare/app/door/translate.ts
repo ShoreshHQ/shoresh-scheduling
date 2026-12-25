@@ -4,7 +4,11 @@
  * Salesforce leaves it out; a time is milliseconds since midnight, as Salesforce sends it.
  */
 import { CHILDREN, FIELD, PARENT } from "c/schema";
-import type { Change, Day, Notes } from "../../../screens/records/records.ts";
+import type {
+  BuiltWeekSave,
+  Day,
+  Notes
+} from "../../../screens/records/records.ts";
 import { notes as notesShape } from "../../../screens/records/records.ts";
 import { orNull, readAs } from "../../../screens/records/shape.ts";
 import type { Row, Schedule, Week } from "./here.ts";
@@ -389,7 +393,7 @@ export function notesFrom(text: unknown): Notes | null {
 }
 
 /** A GeneratedWeekSave's days as the records take them. The records' door checks every part. */
-export function daysFrom(days: unknown): Change["days"] {
+export function daysFrom(days: unknown): BuiltWeekSave["days"] {
   return (Array.isArray(days) ? (days as Row[]) : []).map((day) => ({
     date: day["dateValue"],
     items: (day["items"] as Row[]).map(({ kind, id, name }) => ({
@@ -398,7 +402,7 @@ export function daysFrom(days: unknown): Change["days"] {
       name
     })),
     rows: day["rows"]
-  })) as unknown as Change["days"];
+  })) as unknown as BuiltWeekSave["days"];
 }
 
 /** RootsTable.Glimpse: the built week's first day, its first groups across, time blocks down. */

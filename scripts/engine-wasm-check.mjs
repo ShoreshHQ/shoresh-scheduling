@@ -3,7 +3,7 @@
  * Loads the Rust engine's WebAssembly the way a Salesforce screen and a Cloudflare Worker will:
  * the bare .wasm file, WebAssembly.instantiate with no imports, no generated JavaScript
  * (core/README.md, "WebAssembly"). Then sends the rulebook's cell and at-camp cases, every rules
- * area's case (camp words, locks, learned answers, seat rules, patterns: each reply, answer or
+ * area's case (camp words, locks, learned answers, seat rules, patterns, set times: each reply, answer or
  * failure, as it is),
  * every seat case (the elective seat solver) and one whole week case (a Generate from an
  * imported week, every protocol step) through its door and compares
@@ -82,7 +82,8 @@ const checks = [
     "learned",
     "seatRules",
     "patterns",
-    "learnedScreen"
+    "learnedScreen",
+    "setTimes"
   ].flatMap((area) =>
     read(`${area}/cases.json`).cases.map((c) => [c.ask, c.reply])
   ),

@@ -7,8 +7,8 @@
  * a before-save trigger: a time block of another program, then a location of another season), then
  * the validation rules; `setTimeRefusals` gives them in that order. After the save, the clash check
  * (`SetTimeGuard`) runs over the whole season and refuses a change that makes fixed or recurring
- * activities clash: that rule is the core's (`feat/set-times`), so a save of these must ask it,
- * once the whole save is written (not row by row), and say what it answers.
+ * activities clash: the core finds it, a save asks it once about all it would leave
+ * (`records/setup-clash.ts`), and `set-time-clash.ts` says it.
  */
 import { otherSeason, sameSeason } from "./links.ts";
 import { named, nameTooLong } from "./names.ts";

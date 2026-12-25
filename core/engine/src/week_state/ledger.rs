@@ -12,7 +12,6 @@ pub struct Ledger<K, V> {
     /// By id: when the key went in, and its value.
     rows: Vec<Option<(u64, V)>>,
     next: u64,
-    len: usize,
     key: PhantomData<K>,
 }
 
@@ -21,7 +20,6 @@ impl<K, V> Default for Ledger<K, V> {
         Self {
             rows: Vec::new(),
             next: 0,
-            len: 0,
             key: PhantomData,
         }
     }
@@ -38,7 +36,6 @@ impl<K: Id, V> Ledger<K, V> {
             Some(row) => {
                 *row = Some((self.next, value));
                 self.next += 1;
-                self.len += 1;
             }
             None => {}
         }
@@ -61,8 +58,8 @@ impl<K: Id, V> Ledger<K, V> {
 
     /// Takes the key out.
     pub fn delete(&mut self, key: K) {
-        if self.rows.get_mut(key.at()).and_then(Option::take).is_some() {
-            self.len -= 1;
+        if let Some(row) = self.rows.get_mut(key.at()) {
+            *row = None;
         }
     }
 
@@ -82,15 +79,19 @@ impl<K: Id, V> Ledger<K, V> {
     pub fn keys(&self) -> impl Iterator<Item = K> {
         self.iter().map(|(k, _)| k)
     }
+}
 
+/// What the tests ask of one.
+#[cfg(test)]
+impl<K: Id, V> Ledger<K, V> {
     /// How many keys.
     pub fn len(&self) -> usize {
-        self.len
+        self.iter().count()
     }
 
     /// Whether it has no keys.
     pub fn is_empty(&self) -> bool {
-        self.len == 0
+        self.len() == 0
     }
 }
 

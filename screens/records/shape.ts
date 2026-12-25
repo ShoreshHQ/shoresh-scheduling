@@ -56,8 +56,12 @@ export function orBlank<T>(shape: Shape<T>): Shape<T | ""> {
   return (value, at) => (value === "" ? "" : shape(value, at));
 }
 
-/** An id: opaque, compared exactly, never read for meaning. */
-export const id = text(100);
+/**
+ * An id: opaque, compared exactly, never read for meaning. None has a "|" in it: the core joins ids
+ * with one, so two cells could be taken for each other.
+ */
+export const id: Shape<string> = (value, at) =>
+  text(100)(value, at).includes("|") ? wrong(at) : (value as string);
 
 export function matching(pattern: RegExp): Shape<string> {
   return (value, at) =>
@@ -152,6 +156,23 @@ export function recordAnd<S extends Shapes, M extends Shapes>(
   more: M
 ): RecordShape<Omit<S, keyof M> & M> {
   return record({ ...base.shapes, ...more });
+}
+
+/** One of several records, told apart by the field `by`. */
+export function kindsOf<S extends Record<string, Shape<unknown>>>(
+  by: string,
+  shapes: S
+): Shape<Of<S[keyof S]>> {
+  return (value, at) => {
+    const kind = isFields(value) ? value[by] : undefined;
+    const shape =
+      typeof kind === "string" && Object.hasOwn(shapes, kind)
+        ? shapes[kind]
+        : undefined;
+    return shape === undefined
+      ? wrong(isFields(value) ? (at === "" ? by : `${at}.${by}`) : at)
+      : (shape(value, at) as Of<S[keyof S]>);
+  };
 }
 
 export function readAs<T>(

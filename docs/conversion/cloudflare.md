@@ -57,7 +57,7 @@ threats. What is only true there:
   | ----------------- | ------ | ----------------------------------------------------------- |
   | `signInNeeded`    | 403    | No token, or not a good one                                 |
   | `cantCheckSignIn` | 503    | Access's keys can't be reached                              |
-  | `notSetUp`        | 503    | A sign-in setting is missing or wrong                       |
+  | `signInNotSetUp`  | 503    | A sign-in setting is missing or wrong                       |
   | `notOnTheList`    | 403    | Signed in, but not a person Shoresh knows, or no known role |
   | `notAllowed`      | 403    | Their role doesn't allow it                                 |
   | `fromAnotherSite` | 403    | A change that didn't come from Shoresh's own page           |
@@ -71,7 +71,7 @@ threats. What is only true there:
 
 A screen reads and saves through one doorway, `CampRecords` (`screens/records/records.ts`, with its
 own `screens/README.md`): `read` opens one program's week with all of its season's setup, in one
-request; `save` keeps a built week, all of it or none. It lives in `screens/`, beside `core/` and
+request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
 outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
 the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
 (`src/camp.ts`, `src/camp-week.ts`) answers.
@@ -84,12 +84,31 @@ the browser it asks `POST /records/read` and `POST /records/save`; here the camp
 | Tables or stored documents?                    | **Tables for setup; one row a day for a week's grid**             | Setup records point at each other, so the database itself refuses a link to nothing, a value out of range or a link into another season. A day's grid is always read and written whole, and as one row a save writes 6 rows, not 840                                                                                      |
 | What is indexed?                               | **Nothing but the keys** (and the season's name, so no two match) | Every key starts with the season, so reading a season touches only its own rows. Each further index is another row written on every save, and the free plan counts them                                                                                                                                                   |
 | How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. A save of setup gives its season a new revision in the same transaction, and one of a camp word gives every season one                                          |
-| The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
+| The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26). It is answered with its own `seen`, so the screen reads the week again: a lock may have been put on it since (LOCK-4.4)                  |
 
-**A save after setup changed is refused**, whichever place keeps the records, and the week is built
+**A built week saved after setup changed is refused**, whichever place keeps the records, and the week is built
 again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
 own screens check such a save cell by cell today; how they come to this doorway is settled when that
-adapter is written. The first hand edit will want the finer answer.
+adapter is written.
+
+**A change by hand is judged cell by cell** (`screens/records/edited.ts`). It sends what its cells held
+and which were locked when the person made it, and what they hold after:
+
+- Those cells are still like that: it is made, whatever else changed in the week or in setup. If
+  something did, the answer's `seen` is the sender's own old one, so the screen reads the week again.
+- One of them isn't: `cellChangedSince`, naming the cell. The screen asks "keep theirs or use yours".
+- They already hold what it leaves: saved, nothing written, so sending it again after no answer is safe.
+- A cell that stays locked is refused by the core's lock gate (LOCK-4.13). Only Undo and Redo pass a
+  lock, as they put back the locks of their own step (LOCK-5.2).
+
+A Lock or Unlock is about everything in its day or group, so one from an older week is refused. One
+that waited behind other saves while someone else's change was read is as old, though it would go out
+with the newest `seen`: the screen doesn't send it, and says so (`screens/week/save-queue.ts`).
+
+**To settle before an AI connector reaches this store:** a change that names the locks it leaves passes
+the lock gate, and the store can't tell a real Undo from any other request that does so. Only the screen's
+Undo and Redo send one today. LOCK-4.13 says an AI's change is refused at a lock, so its door mustn't
+let it name them.
 
 ### A season's setup
 
@@ -115,7 +134,12 @@ to the same cases (`screens/records/test/setup-cases.ts`).
   name. `uses` says how many schedules it is in, so a screen can ask first (decision 15).
 - **Every rule of `screens/setup` is asked** of what the save leaves, in today's order and words
   (`setup-refusals.ts`). A second week-off mark is left out, and where a fixed or recurring activity
-  ends is worked out and kept, as today.
+  ends is worked out and kept, as today. So is a second row for the same division or group in who
+  something is for.
+- **Two fixed or recurring activities that can't both happen are refused**, whichever side the change
+  comes from (`setup-clash.ts`). The core finds the clash (`setTimeClash`), asked last, about the whole
+  season as the save would leave it, and only when the change could make one. If the core can't be
+  asked, nothing is saved: the answer is `unexplained`, in the camp's store and in the tab.
 - **The weeks follow a program's new days** in the same save (WEEK-2.7), or stay and why is said. If a
   week can't be saved with its new dates, nothing is.
 - **A new season** comes with its program and its weeks (`new-season.ts`).
@@ -124,7 +148,7 @@ to the same cases (`screens/records/test/setup-cases.ts`).
 Rows are written a kind at a time, each from one JSON text, so a season's worth is a few statements and
 never meets SQLite's limit on values. Each statement leaves every link whole.
 
-What today's app refuses or keeps and this doesn't yet is in the register (184, 190).
+What today's app refuses or keeps and this doesn't yet is in the register (184).
 
 ### When the tables change
 
@@ -177,8 +201,10 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 - **Starting a week** (its days, time blocks, groups and set times): Salesforce's `BlankWeek` does it.
   `screens/records/start.ts` does it for a program's week that holds no fixed or recurring activity (at a
   time block, not off that week), elective set or special day, and refuses one that does, saying so
-  in the camp's words. Placing those (`SetTimePlan`) is to move
-  into the core, as its own piece; until then a week with them has to be put in already started.
+  in the camp's words. The core now places those too (`startWeek`, `core/engine/src/set_times/`), and
+  setup's records now hold when each one meets, but the records' start doesn't ask the core yet, so it
+  still refuses them. Until it does, a week with set times has to be put in already started, as the
+  made-up camp is.
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.
@@ -190,13 +216,15 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 **Before a camp uses it:** building a week again replaces the one that was there. Salesforce keeps
 "Before Rebuild" first; versions are a later piece and must come before this is used for real.
 
-### What a save checks
+### What a save of a built week checks
 
 The browser built the week, so the Worker checks what the browser could get wrong or make up:
 that it is made from the camp's latest copy; that it is this week's days, groups and time blocks;
 that every activity is set up; that locked cells stay (the core's own lock gate, LOCK-4.13); that
 set times, electives, special events and trips stay, by the same name, with none added; and that the
 notes are about this week's cells, for a reason the core gives. An activity's name is always setup's.
+When several are wrong, the first is said, in one order wherever the week is kept: each day's cells, then
+the notes, then what must stay, day by day (`builtRows` and `staysIn` in `week-checks.ts`).
 
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
@@ -226,6 +254,14 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 | Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
 | Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
 
+- **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
+  (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
+  week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of
+  a group's week 2.7 (2.9). They write 2 rows for a change in one day, and up to 6 for a lock.
+- **Saving setup fits, with the clash check in it.** Measured on a Mac only so far (2026-12-25, a season of ten
+  weeks, asked by the owner, whom no list is read for). Large camp with 28 fixed and recurring activities:
+  3.3 ms for a save the core isn't asked about (an activity renamed), 3.8 to 4.0 when it checks the whole
+  season for a clash. Small and medium: 3.1 to 3.3 with the check.
 - **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
   of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved
@@ -240,16 +276,18 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 
 In the core's shape, as above. Read and save, 400 unless it says otherwise:
 
-| `says`                                             | When                                                                                    |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                    |
-| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                      |
-| `noSuchWeek`                                       | The season, program or week isn't there                                                 |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                        |
-| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell      |
-| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block of what was moved, renamed or taken away |
-| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
-| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
+| `says`                                             | When                                                                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                        |
+| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                                          |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                                     |
+| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                            |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                          |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                      |
+| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                   |
+| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                    |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                     |
 
 And of a season's setup, with the row's `kind` and `id`:
 
@@ -287,7 +325,7 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
 - **The page's copy of the core** is built with the `live` feature (`core/README.md`, "WebAssembly"), so
   it can say how far a Generate is while it runs. Cancel ends its background worker.
 - **What isn't there yet:** Generate again (Rebuild keeps the old week as a version, so it comes with
-  versions), hand edits, locks, the Group and Activity views, choosing another week.
+  versions), drawing changes by hand and locks (what they do is built and tested), the Group and Activity views, choosing another week.
 - **What setup changed since** is said with the checks, in "Update to match setup"'s words
   (`screens/week/setup-changed.ts`; protocol 9.9). Not said yet: a fixed or recurring activity, or an
   elective set, that setup moved or added, as camp records don't hold when those meet. It comes with
@@ -307,12 +345,12 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   and links nothing outside it. `/try` opens on a choice of camp; each camp has an address of its own
   (`/try/<camp>/`), so a reload stays there.
 - **The records are the browser's own:** `screens/records/in-browser.ts` answers the same questions as
-  the camp's store (what a save answers, the revision handed back, "changed since") and passes the same
-  shared tests (`screens/records/test/cases.ts`). A built week is kept in the tab (`sessionStorage`)
+  the camp's store (what a save answers, the revision handed back, "changed since", a change by hand, a
+  Lock) and passes all the same shared tests (`screens/records/test/`). A built week is kept in the tab (`sessionStorage`)
   through a reload, and is gone when the tab closes. Where the browser keeps nothing or is full, it
-  still works and forgets on a reload. A set time stays where it is, as in the camp's store. The one
-  shared case it skips is the lock gate (which cell a lock holds is the core's to say, and the camp's
-  Worker asks it): nothing here can make a save that breaks a lock, as hand edits don't exist yet.
+  still works and forgets on a reload. A set time and a locked cell stay where they are, as in the camp's
+  store: it asks the page's own core, in the background, which cell a lock holds (LOCK-4.13). If the core
+  can't be asked, nothing is saved and the page says it can't tell.
 - **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
   (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
   policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and
@@ -396,7 +434,7 @@ Gates, not advice: until each is true, no real camp's data goes in.
   (above).
 - **The open preview's screens** say so when the tab couldn't keep a save: `setup-in-memory.ts` still
   answers saved, and the camp then lasts only until the page is reloaded.
-- **The rest of the records:** setup's screens, hand edits, versions, publishing, imports, other
+- **The rest of the records:** setup's screens, versions, publishing, imports, other
   programs and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**

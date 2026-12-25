@@ -232,7 +232,7 @@ fn period_most(st: &WeekState, p: Period) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::super::start_search;
-    use super::super::tests::{camp, ready};
+    use super::super::tests::{camp, ready, two_blocks};
     use super::*;
     use crate::week_state::Id;
     use serde_json::{Value, json};
@@ -270,5 +270,17 @@ mod tests {
         assert_eq!(group_day_most(&mut st, g1, Day::new(0)), None);
         assert_eq!(work - st.search.work_left, GROUP_DAY_WORK + 1);
         assert_eq!(looks - st.search.looks_left, GROUP_DAY_WORK + 1);
+    }
+
+    /// GEN-8.17: measuring the time blocks is work too: a step each, and a look at every free cell.
+    #[test]
+    fn gen_8_17_measuring_the_time_blocks_is_charged() {
+        let acts = json!([{ "id": "swim", "name": "Swim" }, { "id": "art", "name": "Art" }]);
+        let mut st = ready(&camp(&two_blocks(), &acts, ",", &json!([])));
+        start_search(&mut st);
+        let (work, looks) = (st.search.work_left, st.search.looks_left);
+        assert_eq!(by_periods(&mut st, Day::new(0)), 2.0);
+        assert_eq!(work - st.search.work_left, 2);
+        assert_eq!(looks - st.search.looks_left, 4);
     }
 }

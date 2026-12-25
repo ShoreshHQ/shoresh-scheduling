@@ -198,22 +198,17 @@ describe("a save the camp's records never finished, told by the Worker", () => {
 
 describe("the reasons a cell is left Open", () => {
   it("are the core's own, every one", () => {
-    const source = (file: string): string =>
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../core/engine/src/${file}`),
-        "utf8"
-      );
-    const codes = new Map(
-      [
-        ...source("week_rules.rs").matchAll(/pub const (\w+): &str = "(\w+)"/g)
-      ].map(([, name, code]) => [name, code])
+    const source = readFileSync(
+      path.resolve(import.meta.dirname, "../../core/engine/src/week_rules.rs"),
+      "utf8"
     );
+    // `OpenWhy::code`, one arm a reason: the compiler holds each to its words (words.rs).
     const [, arms = ""] =
-      /pub fn open_why\(.*?match code \{(.*?)_ =>/s.exec(source("words.rs")) ??
+      /impl OpenWhy \{.*?pub fn code\(.*?match self \{(.*?)\}/s.exec(source) ??
       [];
     assert.deepEqual(
-      [...arms.matchAll(/why::(\w+) =>/g)]
-        .map(([, name]) => codes.get(name))
+      [...arms.matchAll(/Self::\w+ => "(\w+)"/g)]
+        .map(([, code]) => code)
         .sort(),
       [...OPEN_REASONS].sort()
     );

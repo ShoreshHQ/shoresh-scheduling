@@ -49,24 +49,26 @@ export function opening(): Opening {
       program: program ?? "",
       week: week ?? ""
     },
-    records: recordsInThisBrowser(
-      () => {
-        there ??= fetched(`${FILES}camps/${camp ?? ""}.json`).catch(
-          (error: unknown) => {
-            // Asked for again at the next read, not held to this failure.
-            there = undefined;
-            throw error;
+    records: (askCore) =>
+      recordsInThisBrowser(
+        () => {
+          there ??= fetched(`${FILES}camps/${camp ?? ""}.json`).catch(
+            (error: unknown) => {
+              // Asked for again at the next read, not held to this failure.
+              there = undefined;
+              throw error;
+            }
+          );
+          return there;
+        },
+        {
+          // Throws where a browser keeps nothing (a private window, a setting): the records go on.
+          read: () => sessionStorage.getItem(name),
+          write: (text) => {
+            sessionStorage.setItem(name, text);
           }
-        );
-        return there;
-      },
-      {
-        // Throws where a browser keeps nothing (a private window, a setting): the records go on.
-        read: () => sessionStorage.getItem(name),
-        write: (text) => {
-          sessionStorage.setItem(name, text);
-        }
-      }
-    )
+        },
+        askCore
+      )
   };
 }

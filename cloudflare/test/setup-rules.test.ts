@@ -88,7 +88,13 @@ function wordsOf(table: string): SetupWords {
     (i: 0 | 1 | 2 | 3) =>
     (term: SetupTerm): string =>
       words[term][i];
-  return { s: at(0), p: at(1), sIn: at(2), pIn: at(3) };
+  return {
+    s: at(0),
+    p: at(1),
+    sIn: at(2),
+    pIn: at(3),
+    aIn: () => assert.fail("none of these needs an article")
+  };
 }
 
 describe("weeks filled from a season's dates (WEEK-2.1, WEEK-2.2, WEEK-1.2)", () => {

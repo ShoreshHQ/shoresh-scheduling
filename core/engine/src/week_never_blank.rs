@@ -69,9 +69,7 @@ fn finish_open(st: &mut WeekState) {
         .collect();
     for s in &freed {
         st.busy_then.delete(s.cell);
-        st.open_slots.push(*s);
-        st.to_fill.insert(s.cell);
-        st.empty_cells += 1;
+        st.add_to_fill(*s);
     }
     never_blank(st, &freed);
 }

@@ -310,6 +310,23 @@ mod tests {
         }
     }
 
+    /// GEN-8.25: a chain that fills a cell but leaves as many sessions short is not kept.
+    #[test]
+    fn gen_8_25_as_many_short_is_not_enough() {
+        let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 },
+                          { "id": "games", "name": "Games" }]);
+        for (name, kept) in [("swim", true), ("games", false)] {
+            let mut st = week(1, &["g"], &acts, &json!([]));
+            let (board, group) = (Rc::clone(&st.board), st.group_id("g"));
+            let (swim, act) = (st.act_id("swim"), st.act_id(name));
+            let period = st.period_id(0, "b0");
+            let mut chain = Chain::new(&mut st, &board, (group, swim), 1, false);
+            chain.take(Step::Placed(Placement { act, group, period }));
+            chain.weigh();
+            assert_eq!(chain.best.is_some(), kept);
+        }
+    }
+
     /// Which of two chains (what each places for g, at these days and blocks) is kept, tried in
     /// this order. Three days, Swim twice a week, Crafts at most once.
     fn better(last_resort: bool, chains: [&[(&str, usize, &str)]; 2]) -> usize {

@@ -9,7 +9,7 @@ import {
   type WeekState
 } from "../../screens/week/open-week.ts";
 import { drawChecks } from "./checks-view.ts";
-import { coreInBackground } from "./core-in-background.ts";
+import { askForSave, coreInBackground } from "./core-in-background.ts";
 import { dotField } from "./dot-field.ts";
 import { make, tent } from "./dom.ts";
 import { fontFor, fontIn } from "./font.ts";
@@ -37,9 +37,10 @@ function found(id: string): HTMLElement {
 const root = found("week");
 const status = found("said");
 const { records, what, files } = opening();
+const core = coreInBackground(`${files}engine.wasm`, `${files}core-worker.js`);
 const week = openWeek(
-  records,
-  coreInBackground(`${files}engine.wasm`, `${files}core-worker.js`),
+  records((request) => askForSave(core, request)),
+  core,
   what
 );
 

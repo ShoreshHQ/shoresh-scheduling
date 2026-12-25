@@ -58,7 +58,32 @@ pub struct Model {
 
 /// Why a setup can't be built: no activity running (or none set up), no day to build (or every
 /// day a special day), or an option that can't be built.
-pub type Stop = &'static str;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// GEN-1.3: no activity runs this week.
+    NoneRunning,
+    /// GEN-1.3: no activity is set up.
+    NoneSetUp,
+    /// GEN-1.4: every day is a special day.
+    EveryDaySpecial,
+    /// GEN-1.4: the week has no days.
+    NoDays,
+    /// GEN-1.11: that option can't be built.
+    BadOption,
+}
+
+impl Stop {
+    /// Its code, as the step cases hold it.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NoneRunning => "noneRunning",
+            Self::NoneSetUp => "noneSetUp",
+            Self::EveryDaySpecial => "everyDaySpecial",
+            Self::NoDays => "noDays",
+            Self::BadOption => "badOption",
+        }
+    }
+}
 
 const LAST_OPTION: f64 = 9999.0;
 
@@ -230,9 +255,9 @@ pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
     let running = short_week_minimums(catalog.running, camp.get("shortWeek"), all_days.len());
     if running.is_empty() {
         return Err(if catalog.total > 0 {
-            "noneRunning"
+            Stop::NoneRunning
         } else {
-            "noneSetUp"
+            Stop::NoneSetUp
         });
     }
     let groups = read_groups(camp.get("groups"));
@@ -244,12 +269,12 @@ pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
     let days = read_days(&to_build, &read_parts_of_day(camp.get("timeBlocks")));
     if days.is_empty() {
         return Err(if replaced.is_empty() {
-            "noDays"
+            Stop::NoDays
         } else {
-            "everyDaySpecial"
+            Stop::EveryDaySpecial
         });
     }
-    let option = option_of(camp.get("option")).ok_or("badOption")?;
+    let option = option_of(camp.get("option")).ok_or(Stop::BadOption)?;
     let places = read_locations(camp.get("locations"));
     let mut setup_blank: Vec<(&'static str, Value, Value)> = running
         .iter()
@@ -349,7 +374,7 @@ fn activity(a: &Activity) -> Value {
 /// Step 1's state as the rulebook's step cases hold it (`rulebook/js/steps.js` readState).
 pub fn state(read: &Result<Model, Stop>) -> Value {
     let m = match read {
-        Err(says) => return json!({ "ok": false, "says": says }),
+        Err(says) => return json!({ "ok": false, "says": says.code() }),
         Ok(m) => m,
     };
     let days: Vec<Value> = m

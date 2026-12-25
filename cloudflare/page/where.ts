@@ -7,7 +7,10 @@ import type { CampRecords, WhatToRead } from "../../screens/records/records.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 
 export interface Opening {
-  readonly records: CampRecords;
+  /** The camp's records. The ones kept in a browser ask the page's own core what is locked. */
+  readonly records: (
+    askCore: (request: string) => Promise<string>
+  ) => CampRecords;
   readonly what: WhatToRead;
   /** Where the page's own files are, from the page: its core, and the worker that runs it. */
   readonly files: string;
@@ -20,7 +23,8 @@ export function opening(): Opening {
   const asked = new URLSearchParams(location.search);
   return {
     // The page is at the base path, with a / at its end (src/page.ts).
-    records: recordsOnTheWeb(new URL(".", location.href).href.slice(0, -1)),
+    records: () =>
+      recordsOnTheWeb(new URL(".", location.href).href.slice(0, -1)),
     files: "",
     what: {
       what: "week",

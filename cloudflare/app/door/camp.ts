@@ -6,7 +6,10 @@
  * Whatever a call saves is a row of some kind, kept with `keep`. A kind of setup is then in what
  * `setup` answers; any other kind is a family's own, read back with `kept`.
  */
-import { recordsInThisBrowser } from "../../../screens/records/in-browser.ts";
+import {
+  recordsInThisBrowser,
+  type AskCore
+} from "../../../screens/records/in-browser.ts";
 import {
   campWeek,
   type CampRecords
@@ -94,7 +97,12 @@ function campFrom(file: unknown): Camp | null {
       };
 }
 
-export function campInThisTab(file: string, tab: Storage): CampInTab {
+/** `askCore`: the core, which says whether a save of the week leaves what is locked. */
+export function campInThisTab(
+  file: string,
+  tab: Storage,
+  askCore: AskCore
+): CampInTab {
   let there: Promise<Camp> | undefined;
   const [weekKept, rowsAt] = [`${WEEK} ${file}`, `${ROWS} ${file}`];
   let rows = rowsKept(tab, rowsAt);
@@ -148,12 +156,16 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
   };
   return {
     setup,
-    records: recordsInThisBrowser(setup, {
-      read: () => tab.getItem(weekKept),
-      write: (text) => {
-        tab.setItem(weekKept, text);
-      }
-    }),
+    records: recordsInThisBrowser(
+      setup,
+      {
+        read: () => tab.getItem(weekKept),
+        write: (text) => {
+          tab.setItem(weekKept, text);
+        }
+      },
+      askCore
+    ),
     keep(changed) {
       const wrong = changed.find((one) => !canBeKept(one));
       if (wrong !== undefined) {

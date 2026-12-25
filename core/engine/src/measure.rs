@@ -257,6 +257,6 @@ fn js_to_number(v: &Value) -> f64 {
                 f64::NAN
             }
         }
-        _ => f64::NAN,
+        Value::Array(_) | Value::Object(_) => f64::NAN,
     }
 }

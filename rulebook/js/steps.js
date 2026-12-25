@@ -235,15 +235,16 @@ export function whyState({ built, check, checked, floor, result }, input) {
 }
 
 /**
- * A camp's build watched: { steps, why }. steps: every step up to the floor, in the order the
+ * A camp's build watched: { steps, why, result }. steps: every step up to the floor, in the order the
  * engine ran them: [{ step, build, state }]. build counts the builds of one Generate from 1 (a
  * second build without the minimum repair's leniency, GEN-8.4, or from the imported week,
  * GEN-8.21); step 1 and the floor have none. only: the steps to keep (all by
  * default); each state is copied to plain JSON the moment it is reported, since the engine
  * hands the watcher its live state, which later steps go on changing. why: step 9 on the week kept (whyState), or null
- * when setup stopped the build at step 1.
+ * when setup stopped the build at step 1. result: the whole answer. runWork: the most work the run
+ * may do (GEN-8.8), the engine's own when left out.
  */
-export function watchedBuild(camp, only = STEPS) {
+export function watchedBuild(camp, only = STEPS, runWork = undefined) {
   const out = [];
   let why = null;
   let build = 0;
@@ -271,13 +272,16 @@ export function watchedBuild(camp, only = STEPS) {
       }
     }
   };
-  inSeason(camp, () => {
-    const steps = generateWeekSteps(input, watch);
-    for (let s = steps.next(); !s.done; s = steps.next()) {
+  const result = inSeason(camp, () => {
+    const steps = generateWeekSteps(input, watch, runWork);
+    let s = steps.next();
+    while (!s.done) {
       // Run to the end; the watcher writes the steps down.
+      s = steps.next();
     }
+    return s.value;
   });
-  return { steps: out, why };
+  return { steps: out, why, result };
 }
 
 /** The steps of a camp's build up to the floor (watchedBuild's steps); only: those to keep. */

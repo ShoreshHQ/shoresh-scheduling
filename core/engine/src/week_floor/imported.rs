@@ -170,4 +170,22 @@ mod tests {
         assert_eq!(filled(&cx, &days, &one_group(&[&missing, &null])), 2);
         assert_eq!(filled(&cx, &days, &one_group(&[&null, &missing])), 0);
     }
+
+    /// GEN-8.20: a frame's ids are read with a "|" between them, blocks and groups alike, so an id
+    /// that holds one reads as two ids.
+    #[test]
+    fn gen_8_20_a_bar_in_a_frames_id() {
+        let week = |of: &str, ids: &[&str]| {
+            let ids: Vec<Value> = ids.iter().map(|id| json!({ "id": id })).collect();
+            let mut day = json!({ "dateValue": "2026-07-06", "blocks": [], "groups": [],
+                                  "items": [], "rows": [] });
+            day[of] = ids.into();
+            vec![ShownDay::read(&day)]
+        };
+        for of in ["blocks", "groups"] {
+            let one = week(of, &["a|b"]);
+            assert!(same_frame(&one, &week(of, &["a", "b"])), "{of}");
+            assert!(!same_frame(&one, &week(of, &["a"])), "{of}");
+        }
+    }
 }

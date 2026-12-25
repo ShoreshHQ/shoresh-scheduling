@@ -1,6 +1,7 @@
 /**
- * When a camp's fixed and recurring activities and elective sets meet, and who they are for. The
- * camp's records (screens/records/records.ts) don't hold these yet; the fields are the ones they will
+ * When a camp's fixed and recurring activities and elective sets meet, and who they are for. A
+ * camp's saved setup holds these (screens/setup/), but the camp a week is opened with
+ * (screens/records/records.ts) doesn't yet; the fields are the ones it will have
  * (docs/conversion/core-shape.md, section 4). A made-up camp's are in app/camps/.
  */
 import { setupKinds, type CampWeek } from "../../../screens/records/records.ts";

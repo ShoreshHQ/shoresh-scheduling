@@ -31,7 +31,6 @@ mod proofs;
 mod solver;
 
 use crate::week_repair::Trade;
-use crate::week_rules::why::{BUDGET, MIN_COST, SEARCHED};
 use crate::week_state::{Cell, Day, Group, Ledger, Period, Slot, Table, WeekState};
 
 pub use days::{SearchMove, search_week};
@@ -52,17 +51,6 @@ pub enum DayWhy {
     MinCost(Option<Cost>),
     /// The work ran out first: never a proof (GEN-8.17).
     Unfinished,
-}
-
-impl DayWhy {
-    /// Its code, as a cell's reason (GEN-9.6).
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Proven => SEARCHED,
-            Self::MinCost(_) => MIN_COST,
-            Self::Unfinished => BUDGET,
-        }
-    }
 }
 
 /// The search's bookkeeping (`weekSearch.js` startSearch).
@@ -123,9 +111,7 @@ pub(crate) fn start_search(st: &mut WeekState) {
     let busy = std::mem::take(&mut st.busy_then);
     for (cell, s) in busy.iter() {
         if !st.to_fill.has(cell) {
-            st.open_slots.push(*s);
-            st.to_fill.insert(cell);
-            st.empty_cells += 1;
+            st.add_to_fill(*s);
         }
     }
     let days = st.board.week_days().count();
@@ -176,7 +162,7 @@ mod tests {
     use crate::read::read_setup;
     use crate::week_fixed::read_grid;
     use crate::week_options::draw_tie_keys;
-    use crate::week_rules::why::OVERLAP;
+    use crate::week_rules::OpenWhy;
     use crate::week_state::Id;
     use serde_json::{Value, json};
 
@@ -234,8 +220,8 @@ mod tests {
         // Two time blocks, each looking at the day's two free cells.
         assert_eq!(st.looks_used, 4);
         explain_open(&mut st);
-        let why: Vec<&str> = st.search.open_cells.iter().map(|c| c.why).collect();
-        assert_eq!(why, [BUDGET, BUDGET]);
+        let why: Vec<_> = st.search.open_cells.iter().map(|c| c.why).collect();
+        assert_eq!(why, [OpenWhy::Budget; 2]);
     }
 
     /// GEN-9.6, 7.5: a cell kept time overlaps says so first, even on a day the search couldn't
@@ -253,8 +239,8 @@ mod tests {
         search_week(&mut st);
         explain_open(&mut st);
         let open = st.search.open_cells.iter();
-        let got: Vec<(Cell, &str)> = open.map(|c| (c.cell, c.why)).collect();
+        let got: Vec<_> = open.map(|c| (c.cell, c.why)).collect();
         let [b1, b2] = ["b1", "b2"].map(|b| st.cell_id("g1", 0, b));
-        assert_eq!(got, [(b1, OVERLAP), (b2, BUDGET)]);
+        assert_eq!(got, [(b1, OpenWhy::Overlap), (b2, OpenWhy::Budget)]);
     }
 }
