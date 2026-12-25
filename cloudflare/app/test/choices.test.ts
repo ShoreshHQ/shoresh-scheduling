@@ -154,11 +154,24 @@ describe("a choices sheet imported in Chrome", () => {
 
           await part(page, "to-seats").click();
           const seats = page.locator("c-elective-seats");
-          await seats.locator('[data-view="camper"]').click();
-          const campers = seats.locator(id("by-camper"));
-          await campers.waitFor();
-          const names = campers.locator(".camper-name");
-          assert.equal(await names.count(), already + 3);
+          // The small camp's electives have no time in the week yet, and the seats screen says so.
+          const seated = async (): Promise<void> => {
+            if (set === undefined) {
+              await seats
+                .getByText(`Chugim isn't on ${camp.week.name}'s `)
+                .first()
+                .waitFor();
+              return;
+            }
+            await seats.locator('[data-view="camper"]').click();
+            const campers = seats.locator(id("by-camper"));
+            await campers.waitFor();
+            assert.equal(
+              await campers.locator(".camper-name").count(),
+              already + 3
+            );
+          };
+          await seated();
           await picture(page, `choices-${key}-5-seats`);
 
           // After a reload, the next sheet: one camper changed their mind, and one Omi is on it.
@@ -190,7 +203,7 @@ describe("a choices sheet imported in Chrome", () => {
           await next(page);
           const which = page.locator("c-choices-import [data-which]:visible");
           await which.waitFor();
-          assert.ok(await part(page, "primary").isDisabled());
+          assert.equal(await part(page, "primary").count(), 0);
           await picture(page, `choices-${key}-6-which-camper`);
           await which.getByRole("combobox").click();
           await page
@@ -201,9 +214,7 @@ describe("a choices sheet imported in Chrome", () => {
             .waitFor();
           await bring(page);
           await part(page, "to-seats").click();
-          await seats.locator('[data-view="camper"]').click();
-          await campers.waitFor();
-          assert.equal(await names.count(), already + 3);
+          await seated();
         },
         { at: `try/${key}/` }
       ));
