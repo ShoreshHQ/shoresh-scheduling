@@ -33,6 +33,14 @@
   color: var(--scheduler-text-2);
 }
 
+/* On a phone the place and the change would share a line only when they happen to fit: the place
+   always gets its own, so every row reads the same. */
+@media (max-width: 480px) {
+  .place {
+    flex-basis: 100%;
+  }
+}
+
 .from-to {
   font-weight: 500;
 }
