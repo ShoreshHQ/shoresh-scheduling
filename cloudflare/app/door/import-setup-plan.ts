@@ -80,6 +80,15 @@ export class Item {
   }
 }
 
+/** A day of the week, as the screen names it. */
+export function dayIn(sent: unknown): Weekday {
+  const day = WEEKDAYS.find((one) => one === sent);
+  if (day === undefined) {
+    throw unreadable();
+  }
+  return day;
+}
+
 /** The whole numbers a row may carry, each from its least to the most its field holds. */
 const RANGE = {
   length: [1, 99],

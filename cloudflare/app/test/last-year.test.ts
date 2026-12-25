@@ -87,6 +87,34 @@ const setupNow = (page: Page) =>
     };
   });
 
+/** The special days, the days they are on, and the linked choices kept in this tab. */
+const keptOf = (page: Page) =>
+  page.evaluate(() => {
+    const { camp, rows } = JSON.parse(
+      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
+    ) as {
+      camp?: {
+        seasons: {
+          setup: {
+            specialDays: { name: string }[];
+            specialDates: { day: string }[];
+          };
+        }[];
+      };
+      rows?: { kind: string; row: { name: string } | null }[];
+    };
+    const setup = camp?.seasons[0]?.setup;
+    return {
+      specialDays: setup?.specialDays.map(({ name }) => name) ?? [],
+      dates: setup?.specialDates.map(({ day }) => day) ?? [],
+      linked: (rows ?? [])
+        .flatMap(({ kind, row }) =>
+          kind === "linkedChoices" && row !== null ? [row.name] : []
+        )
+        .sort()
+    };
+  });
+
 /** Each season kept in this tab, and what a sample camp should bring into one. */
 const seasonsNow = (page: Page) =>
   page.evaluate(() => {
@@ -184,6 +212,56 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(sorted(undone.activities), sorted(answered.activities));
       assert.deepEqual(sorted(undone.groups), sorted(answered.groups));
       assert.equal(undone.versions, 2);
+    }));
+
+  it("bring in a short Friday as a special day, double periods as linked choices, and a trip to set up", () =>
+    chrome.walked(DESK, async (page) => {
+      // One more period, five minutes before Period 1: the two are a double period.
+      const times = ["7:10-7:55", ...TIMES];
+      const short = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];
+      const cell = (g: number, t: number, d: number): string => {
+        if (d === 1 && t < 2) {
+          return "Hiking, Fishing, Kayaking";
+        }
+        return d === 2 && t === 4 ? "Zoo Trip" : cellAt(g, t, d);
+      };
+      const sheet = (day: string, d: number): Cells => [
+        ["Time", "Acorns", "Badgers"],
+        ...(day === "Friday" ? short : times).map((time, t) => [
+          time,
+          cell(0, t, d),
+          cell(1, t, d)
+        ])
+      ];
+      await openLastYear(page);
+      await give(
+        page,
+        workbook(Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)])))
+      );
+      await picture(page, "special-1-review");
+      await screen(page).getByText("Just this once", { exact: true }).click();
+      await picture(page, "special-2-answered");
+      const nothing = { specialDays: [], dates: [], linked: [] };
+      assert.deepEqual(await keptOf(page), nothing);
+      await save(page, "Add");
+      await picture(page, "special-3-saved");
+      assert.deepEqual(await keptOf(page), {
+        specialDays: ["Week 1 Friday"],
+        dates: ["Friday"],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      });
+      await part(page, "continue").click();
+      const offered = page.locator("c-roots").getByText("Zoo Trip").first();
+      await offered.waitFor();
+      await picture(page, "special-4-trip-on-roots");
+      await page.locator('c-roots [data-id="undo-import"]').click();
+      await page
+        .locator("c-ask")
+        .getByRole("button", { name: /^Undo/ })
+        .click();
+      await offered.waitFor({ state: "detached" });
+      await picture(page, "special-5-undone");
+      assert.deepEqual(await keptOf(page), nothing);
     }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>

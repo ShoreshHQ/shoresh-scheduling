@@ -615,16 +615,6 @@ describe("a setup that isn't what the screen sends", () => {
     );
   });
 
-  it("names the special days and linked choices to leave out", () =>
-    refused(
-      {
-        ...WHOLE,
-        specialDays: [{ key: "D", name: "Color War" }],
-        linkedChoices: [{ key: "C", name: "Double Swim" }]
-      },
-      "This copy can't keep special days or linked choices yet. Leave out “Color War”, “Double Swim”, and save again."
-    ));
-
   it("saves nothing when a rule of the camp's refuses one row", () =>
     refused(
       {

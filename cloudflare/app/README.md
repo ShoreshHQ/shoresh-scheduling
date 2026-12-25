@@ -121,18 +121,22 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Imports** (`door/import*.ts`): a list a setup screen read is saved whole or not at all, with what Undo needs
   and the answers given, in one `changeSetup`. A save and its Undo each work on a `Draft` of setup
   (`setup-draft.ts`) and hand over what differs. **A new kind of row** is an entry in `import-kinds.ts` (its fields
-  and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
-  has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Where the
+  and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`. A list's
+  special days start from the regular day, as one added by hand (`special-start.ts`). Where the
   weeks go when a program's days change is decided here, saved versions counted (`import-weeks.ts`); a `Draft`
   then sends a week with the days, so the store moves none. Undo sends a row as `putBack` (`bringBack` for one it took out), so where a
   set time ended comes back with it, and a rain plan made outdoors since. Each season has a last import of its
-  own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed.
+  own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed. Undo keeps
+  a special day a person saved the schedule of, and names what it uses ("Swim (Week 1 Friday uses it)").
 - **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
   was is the core's to say, and saved only if the camp is still exactly what the review read. Each list of the
-  plan is an entry in `SAVED`; `NOT_KEPT_LISTS` are the ones this page has no rows for yet. Last year's weeks are
+  plan is an entry in `SAVED`; a week's day with its own time blocks is a special day (`import-special-days.ts`),
+  and Roots offers to set up what a week names and the season hasn't (`import-noted.ts`). Last year's weeks are
   saved versions with the origin `Imported` (`import-versions.ts`). What an import leaves of each item is kept
   with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
+  **Not yet:** a build isn't compared with the imported week, and nothing says so (`weekInputs` in `imports.ts`
+  answers none); on Salesforce a build emptier than last year's says it is.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
 - **Files** (`page/file-bytes.ts`): SheetJS unpacks a whole workbook before today's limits on sheets, rows and
   cells can look, so a small file made to unpack to gigabytes would hang the page. It never gets the file: each

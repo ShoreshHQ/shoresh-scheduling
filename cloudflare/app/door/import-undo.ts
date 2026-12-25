@@ -3,6 +3,7 @@
  * back as it was, and what it made goes, all in one step. What a person changed since, or something
  * else uses, stays, and is named.
  */
+import type { Plan } from "../../../screens/records/plan.ts";
 import { LINKS } from "../../../screens/records/setup-links.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
@@ -245,32 +246,28 @@ const hasMore = (now: unknown, wrote: unknown): boolean => {
 class TakingAway {
   readonly #draft: Draft;
   readonly #undone: Undone;
-  readonly #used: ReadonlySet<string>;
+  #used: ReturnType<typeof usedBy> = new Map();
   readonly #made: ReadonlyMap<ImportTerm, readonly Made[]>;
   /** What is still the import's: a row kept is the camp's own from then on. */
   readonly #its: Set<string>;
   readonly #kept = new Set<string>();
 
-  constructor(
-    draft: Draft,
-    made: readonly Made[],
-    used: ReadonlySet<string>,
-    undone: Undone
-  ) {
+  constructor(draft: Draft, made: readonly Made[], undone: Undone) {
     this.#draft = draft;
     this.#undone = undone;
-    this.#used = used;
     this.#made = Map.groupBy(made, ({ term }) => term);
     this.#its = new Set(made.map(({ id }) => id));
   }
 
-  run(): void {
+  /** Takes these kinds away, but for what is used by now. */
+  run(terms: readonly ImportTerm[], used: ReturnType<typeof usedBy>): void {
+    this.#used = used;
     const items = new Map(
-      UNDO_ORDER.filter((term) => kindOf(term).undo.as === "item").map(
-        (term) => [term, this.#decided(term)]
-      )
+      terms
+        .filter((term) => kindOf(term).undo.as === "item")
+        .map((term) => [term, this.#decided(term)])
     );
-    for (const term of UNDO_ORDER) {
+    for (const term of terms) {
       const { as } = kindOf(term).undo;
       if (as === "withParent") {
         continue;
@@ -302,17 +299,33 @@ class TakingAway {
       );
       if (!holds(row, Object.fromEntries(values))) {
         this.#keep(row);
-        this.#undone.keptEdited.push(nameOf(this.#draft, term, row));
+        this.#undone.keptEdited.push(this.#said(term, row));
         return [];
       }
       const isMore = inside.some((list) => hasMore(row[list], wrote[list]));
-      if (isMore || this.#isHeld(term, id)) {
+      if (isMore || this.#isPlanned(term, row) || this.#isHeld(term, id)) {
         this.#keep(row);
-        this.#undone.keptInUse.push(nameOf(this.#draft, term, row));
+        this.#undone.keptInUse.push(this.#said(term, row));
         return [];
       }
       return [row];
     });
+  }
+
+  /** Its name, and the special day or event that uses it, if one does. */
+  #said(term: ImportTerm, row: Whole): string {
+    const by = this.#used.get(row.id) ?? null;
+    const name = nameOf(this.#draft, term, row);
+    return by === null ? name : `${name} (${by} uses it)`;
+  }
+
+  /** Whether a person has saved a schedule of its own for it. */
+  #isPlanned(term: ImportTerm, { plan }: Row): boolean {
+    const { ownSaves } = kindOf(term).undo;
+    return (
+      ownSaves !== undefined &&
+      ((plan as Plan | null)?.revision ?? 0) > ownSaves
+    );
   }
 
   /** Whether a schedule uses it, or a row that isn't the import's is in it or names it. */
@@ -366,7 +379,7 @@ class TakingAway {
     }
     for (const row of named) {
       this.#keep(row);
-      this.#undone.keptInUse.push(nameOf(this.#draft, term, row));
+      this.#undone.keptInUse.push(this.#said(term, row));
     }
     return this.#unused(
       term,
@@ -404,6 +417,12 @@ class TakingAway {
     );
   }
 }
+
+const SPECIAL: readonly ImportTerm[] = [
+  "SpecialDate",
+  "SpecialDay",
+  "SpecialEvent"
+];
 
 const NOT_THERE = refusalFromServer(
   "That import was already undone, or it was not found."
@@ -465,11 +484,17 @@ export async function undoImport(
           putBackOut(draft, one, undone);
         });
         takeOutVersions(versions, done.versions, undone);
-        const used = usedBy(camp, built, versions.all(), draft);
-        if (isCopied(camp, season)) {
-          used.add(season);
-        }
-        new TakingAway(draft, done.made, used, undone).run();
+        const usedNow = (): ReturnType<typeof usedBy> => {
+          const used = usedBy(camp, built, versions.all(), draft);
+          return isCopied(camp, season) ? used.set(season, null) : used;
+        };
+        const taking = new TakingAway(draft, done.made, undone);
+        // A special day that goes uses nothing; what one that stays uses, stays.
+        taking.run(SPECIAL, usedNow());
+        taking.run(
+          UNDO_ORDER.filter((term) => !SPECIAL.includes(term)),
+          usedNow()
+        );
         if (draft.row("Season", season) === undefined) {
           isPlanned = true;
           // Everything of it goes with it, what is kept of its imports too.

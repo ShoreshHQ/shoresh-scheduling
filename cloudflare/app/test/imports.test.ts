@@ -272,22 +272,29 @@ describe("a list imported in Chrome", () => {
       await picture(page, "questions-5-learned");
     }));
 
-  it("refuses a list with a special day, naming it, and saves none of it", () =>
+  it("adds special days, started from the regular day, and special events, and undoes them", () =>
     chrome.walked(DESK, async (page) => {
       await openImport(page, "specialEvents");
       await give(page, "csv", [
-        ["Special event", "Kind"],
-        ["Color War", "Special day"]
+        ["Special event", "Kind", "Notes"],
+        ["Color War", "Special day", "Wear <b>white</b>"],
+        ["Talent Show", "Special event", ""]
       ]);
-      await saveButton(page).click();
-      const said = page.locator('[data-id="error"]:visible').first();
-      await said.waitFor();
+      await picture(page, "special-events-1-review");
+      assert.deepEqual((await save(page)).split("\n"), [
+        "Added 1 special day",
+        "Added 1 special event",
+        "Not copied, since they don't run every day: Cabin Clean-Up and Cabin Visit.",
+        "Not copied, since they don't run every week: Flag Raising."
+      ]);
+      await picture(page, "special-events-2-saved");
+      assert.ok((await keptText(page)).includes('"Color War"'));
       assert.equal(
-        await said.innerText(),
-        "Nothing was saved. This copy can't keep special days yet. Leave out “Color War”, and save again."
+        await undo(page),
+        "Import undone. Removed 1 special day and 1 special event it added."
       );
-      await picture(page, "refused-special-day");
-      assert.equal(await keptText(page), "");
+      await picture(page, "special-events-3-undone");
+      assert.ok(!(await keptText(page)).includes('"name":"Color War"'));
     }));
 
   it("imports a camp worksheet on Roots, and undoes it there", () =>

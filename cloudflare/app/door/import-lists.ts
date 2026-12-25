@@ -12,12 +12,7 @@ import {
   rowsOfKind,
   type Planned
 } from "./import-entry.ts";
-import {
-  LIST_ORDER,
-  WORKSHEET_ORDER,
-  NOT_KEPT_YET,
-  type SavedTerm
-} from "./import-kinds.ts";
+import { LIST_ORDER, WORKSHEET_ORDER, type SavedTerm } from "./import-kinds.ts";
 import {
   importsOf,
   keptImport,
@@ -46,10 +41,10 @@ import {
 import { Writer, type Saving } from "./import-writer.ts";
 import { changing, newId, type Whole } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
+import { specialDayStart, type Seeded } from "./special-start.ts";
 import { fullSetup, type FullSetup } from "./setup-rows.ts";
 import { printOf } from "../../../screens/records/setup-store.ts";
 import { schedulesIn } from "./import-versions.ts";
-import type { Words } from "./words.ts";
 
 /** ImportSetupSaves.Result: what the screen says was done. */
 export interface ImportSaved {
@@ -60,7 +55,8 @@ export interface ImportSaved {
   readonly openNotKept: number;
   readonly importId: string;
   readonly weeksFollowed: string | null;
-  readonly seeded: null;
+  /** What new special days started from; none when it added none. */
+  readonly seeded: Seeded | null;
 }
 
 const NO_WORDS: Saves = { added: [], changed: [], removed: [] };
@@ -106,34 +102,6 @@ export const stampLastYear = async (
       fullSetup(await camp.setup(season), camp),
       await weeksIn(camp, season)
     )
-  );
-
-const quoted = (name: unknown): string => `“${String(name)}”`;
-const MOST_NAMES = 6;
-interface NotKept {
-  readonly term: string;
-  readonly name: string;
-}
-/** Refuses an import with a kind of row this copy can't keep yet, naming each, so it can be left out. */
-export function refuseNotKept(rows: readonly NotKept[], words: Words): void {
-  if (rows.length === 0) {
-    return;
-  }
-  const kinds = [...new Set(rows.map(({ term }) => term))];
-  const names = rows.map(({ name }) => quoted(name));
-  const more = names.length - MOST_NAMES;
-  throw refusalFromServer(
-    `This copy can't keep ${kinds.map((term) => words.pIn(term)).join(" or ")} yet. Leave out ${names.slice(0, MOST_NAMES).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}, and save again.`
-  );
-}
-const notKeptIn = ({ records }: ImportPlan): NotKept[] =>
-  NOT_KEPT_YET.flatMap((term) =>
-    records
-      .filter(({ kind }) => kind === term)
-      .map(({ fields }) => ({
-        term,
-        name: typeof fields["Name"] === "string" ? fields["Name"] : ""
-      }))
   );
 
 /** An import is into the season this copy holds, and no other. */
@@ -310,22 +278,48 @@ const parted = (entries: readonly Entry[]): [back: Entry[], off: Entry[]] => [
   entries.filter(({ isRemoved }) => !isRemoved)
 ];
 
-function saveRecords(
+/** Special days: each new one starts from the regular day, as one added by hand (SPECIAL-2.6). */
+async function saveSpecialDays(
+  camp: CampInTab,
+  { draft, keys, writer }: Saving,
+  entries: readonly Entry[]
+): Promise<Seeded | null> {
+  const start = entries.some(({ id }) => id === null)
+    ? await specialDayStart(camp, draft.asSetup())
+    : null;
+  for (const one of rowsOfKind("SpecialDay", entries, draft, keys)) {
+    if (one.entry.id === null) {
+      const plan = start?.plan ?? null;
+      writer.add("SpecialDay", { ...one.was, plan }, one.wrote);
+    } else {
+      writer.change("SpecialDay", one.was, one.wrote);
+    }
+  }
+  return start?.seeded ?? null;
+}
+
+/** Saves them, and says what new special days started from. */
+async function saveRecords(
+  camp: CampInTab,
   saving: Saving,
   records: readonly Entry[],
   order: readonly SavedTerm[]
-): void {
+): Promise<Seeded | null> {
   const kinds = byKind(records, order);
+  let seeded: Seeded | null = null;
   for (const term of order) {
     const entries = kinds.get(term) ?? [];
     if (term === "WeekException") {
       saveWeeksOff(saving, entries);
     } else if (term === "ActivityOffTime") {
       saveOffTimes(saving, entries);
+    } else if (term === "SpecialDay") {
+      seeded = await saveSpecialDays(camp, saving, entries);
     } else {
       saveRows(saving, term, entries);
     }
   }
+  return seeded;
 }
 
 const HOW = {
@@ -361,8 +355,7 @@ export async function saveList(
   const { answer } = await changing(
     camp,
     about,
-    ({ now, built, words, edit }) => {
-      refuseNotKept(notKeptIn(plan), words);
+    async ({ now, built, words, edit }) => {
       // As the review read it, and nothing changed while this waited its turn.
       if (!isAsSeen || reviewed(camp, now) !== read) {
         throw changedSince();
@@ -374,7 +367,7 @@ export async function saveList(
       if (which === "worksheet") {
         fillWeeks(saving, plan.fillWeeks, words);
       }
-      saveRecords(saving, plan.records, order);
+      const seeded = await saveRecords(camp, saving, plan.records, order);
       writer.saveWords(campWords, now.campWords);
       const weeksFollowed = followDays(
         writer,
@@ -404,7 +397,7 @@ export async function saveList(
         openNotKept: 0,
         importId: record.id,
         weeksFollowed,
-        seeded: null
+        seeded
       };
     }
   );

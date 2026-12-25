@@ -425,6 +425,9 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **An old .xls can't use up the tab's memory.** One can name the same bytes many times over, and the reader
+  (SheetJS) copies them each time: 4 MB made 244 MB. It harms only the tab of the person who opens it, as in
+  today's app. An .xlsx is held to 100 MB already (`cloudflare/app/README.md`, "Files").
 
 ## Planned
 

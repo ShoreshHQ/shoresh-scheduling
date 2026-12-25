@@ -17,7 +17,7 @@ interface CoreStart {
 }
 
 /** What it started from, by name, for the screen to say (SpecialDaySeed.Seed). */
-interface Seeded {
+export interface Seeded {
   readonly program: string | null;
   readonly timeBlocks: number;
   readonly broughtIn: readonly string[];

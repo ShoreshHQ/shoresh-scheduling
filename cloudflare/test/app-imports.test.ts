@@ -794,17 +794,6 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     assert.equal((await review()).lastImport?.["Id"], importId);
   });
 
-  it("when it holds what this copy can't keep yet, naming each", async () => {
-    await refused(
-      save([
-        good,
-        { kind: "SpecialDay", key: "d", fields: { Name: "Color War" } },
-        { kind: "SpecialEvent", key: "e", fields: { Name: "Carnival <b>" } }
-      ]),
-      "This copy can't keep special days or special events yet. Leave out “Color War”, “Carnival <b>”, and save again."
-    );
-  });
-
   it("when it is too long to be undone later", async () => {
     const many = Array.from({ length: 9000 }, (_, i) =>
       place(`Brand New ${String(i)}`)

@@ -46,14 +46,16 @@ const TERM_OF: Readonly<Record<string, Parameters<Keys["of"]>[1]>> = {
   E: "ElectiveSet"
 };
 
-/** One day as the screen read it, each key in it now the id of its row. */
-function dayIn(sent: Row, keys: Keys): Day {
-  const grid = rowIn(sent["grid"]);
-  const rows: unknown = grid["r"];
-  const read = readAs(dayShape, {
-    date: sent["date"],
+/** A day's cells as the screen read them, each key now the id of its row; `block` says a time block's. */
+export function cellsIn(
+  sent: unknown,
+  keys: Keys,
+  block: (key: string | undefined) => string | null | undefined
+): Row {
+  const grid = rowIn(sent);
+  return {
     blocks: tuples(grid["b"]).map(([key, name, startTime, endTime]) => ({
-      id: keys.of(key, "TimeBlock"),
+      id: block(key),
       name,
       startTime,
       endTime
@@ -70,7 +72,14 @@ function dayIn(sent: Row, keys: Keys): Day {
         name
       };
     }),
-    rows,
+    rows: grid["r"]
+  };
+}
+
+function dayIn(sent: Row, keys: Keys): Day {
+  const read = readAs(dayShape, {
+    date: sent["date"],
+    ...cellsIn(sent["grid"], keys, (key) => keys.of(key, "TimeBlock")),
     locks: []
   });
   if ("failure" in read) {
@@ -198,7 +207,7 @@ export class Versions {
 }
 
 /** A week of the season by its id, or one this import fills in, by its key. */
-function weekOf(one: Item, keys: Keys): string {
+export function weekOf(one: Item, keys: Keys): string {
   const key = one.text("weekKey") ?? "";
   if (key.trim() === "") {
     return keys.must(one.text("weekId"), "Week");
