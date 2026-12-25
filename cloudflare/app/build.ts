@@ -37,16 +37,30 @@ import {
   headersFor,
   VARIANT
 } from "../build/trial.ts";
-import { appCamps } from "./camps.ts";
+import { appCamps, testCamps, type AppCamp } from "./camps.ts";
 import { asText, partsOf } from "./licences.ts";
 
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
-const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
-const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
+/** The one place where a screen's own file gives way to this page's, which asks the Rust core. */
+const GIVE_WAY = [
+  // The week's builder, in place of c/engine.
+  { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
+  // Its elective seats, in place of c/electiveEngine.
+  { screen: "electiveSeats", file: "place", here: "core/place.ts" },
+  // Roots, which shows its table before the core has counted its seats.
+  { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
+].map(({ screen, file, here }) => ({
+  asks: path.join(LWC, screen, `${screen}.js`),
+  as: `./${file}`,
+  todays: path.join(LWC, screen, `${file}.js`),
+  here: path.join(HERE, here)
+}));
 export const BUILT = path.join(HERE, "built");
+/** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
+export const BUILT_FOR_WALKS = path.join(HERE, "built-for-walks");
 /** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
 const APP = path.join(BUILT, DEFAULT_BASE);
 
@@ -198,11 +212,43 @@ const noSupportCode: Plugin = {
   }
 };
 
+/**
+ * An Excel file is read in a worker (page/read-workbook.ts), which today's reader does on the page. The
+ * worker reads it as today's does, but the file's size is looked at once, as it was chosen.
+ */
+const READS_A_WORKBOOK = `workbookFile(
+    await loadSheetJs(),
+    file.name,
+    new Uint8Array(await file.arrayBuffer())
+  )`;
+const LOOKS_AGAIN = "checkFileSize(data.byteLength ?? data.length ?? 0);";
+const filesInAWorker: Plugin = {
+  name: "files in a worker",
+  transform(code, id) {
+    if (id.split("?")[0] !== path.join(LWC, "importEngine/importEngine.js")) {
+      return null;
+    }
+    if (
+      [READS_A_WORKBOOK, LOOKS_AGAIN].some(
+        (todays) => code.split(todays).length !== 2
+      )
+    ) {
+      this.error("c/importEngine no longer reads a workbook as it did.");
+    }
+    return `import { readWorkbook } from "app/read-workbook";\n${code
+      .replace(READS_A_WORKBOOK, "readWorkbook(file)")
+      .replace(LOOKS_AGAIN, "")}`;
+  }
+};
+
 const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
       return path.join(HERE, "door/calls.ts");
+    }
+    if (id === "app/read-workbook") {
+      return path.join(HERE, "page/read-workbook.ts");
     }
     // Today's own words, for the ones here that begin from them.
     if (id.startsWith("todays/")) {
@@ -214,9 +260,11 @@ const typescript: Plugin = {
     if (instead !== undefined) {
       return path.join(HERE, "words", instead);
     }
-    // The one place the week's builder is chosen: the Rust core, in place of c/engine.
-    if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
-      return path.join(HERE, "core/pieces.ts");
+    const given = GIVE_WAY.find(
+      ({ asks, as }) => as === id && asks === from?.split("?")[0]
+    );
+    if (given !== undefined) {
+      return given.here;
     }
     return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
       ? path.resolve(path.dirname(from), id)
@@ -245,11 +293,10 @@ interface Script {
   readonly whole: string;
 }
 
-/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
-export async function script(
+async function bundled(
   input: string,
   more: string[] = []
-): Promise<Script> {
+): Promise<{ readonly code: string; readonly from: string[] }> {
   const bundle = await rollup({
     input,
     plugins: [
@@ -257,6 +304,7 @@ export async function script(
       salesforce,
       stylesByScript,
       noSupportCode,
+      filesInAWorker,
       lwc({
         rootDir: REPO,
         exclude: ["**/*.ts", "**/not-made/*"],
@@ -277,23 +325,36 @@ export async function script(
     }
   });
   const { output } = await bundle.generate({ format: "iife" });
-  const from = output[0].moduleIds;
-  if (from.some((id) => id.startsWith(TODAYS_BUILDER))) {
-    throw new Error("Generated Schedule still builds with today's engine.");
+  return { code: output[0].code, from: output[0].moduleIds };
+}
+const small = async (code: string): Promise<string> =>
+  (
+    await transform(code, {
+      minify: true,
+      legalComments: "none",
+      target: "es2024"
+    })
+  ).code;
+
+/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
+export async function script(
+  input: string,
+  more: string[] = []
+): Promise<Script> {
+  const { code: ours, from } = await bundled(input, more);
+  for (const { todays } of GIVE_WAY) {
+    if (from.some((id) => id.startsWith(todays))) {
+      throw new Error(`This page still has today's ${todays}.`);
+    }
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");
   const first = readFileSync(imitation, "utf8")
     .replace(/process\.env\.NODE_ENV/g, '"production"')
     .replace(/^export .*$/gm, "");
-  const whole = `(()=>{${first}})();\n${output[0].code}`;
-  const { code } = await transform(whole, {
-    minify: true,
-    legalComments: "none",
-    target: "es2024"
-  });
+  const whole = `(()=>{${first}})();\n${ours}`;
   return {
-    code: `/*! Others' work in this file, and its licences: licences.txt */\n${code}`,
+    code: `/*! Others' work in this file, and its licences: licences.txt */\n${await small(whole)}`,
     from: [...from, imitation],
     whole
   };
@@ -309,6 +370,32 @@ const WITH_KEPT: Variant = {
 };
 
 const text = (file: string): string => readFileSync(file, "utf8");
+
+/** Puts these camps in a built app: a page and a file each, the choice of them, and the pages' headers. */
+function putCamps(built: string, camps: readonly AppCamp[]): void {
+  const page = text(path.join(HERE, "page/index.html"));
+  const put = (name: string, content: string): void => {
+    const file = path.join(built, DEFAULT_BASE, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  };
+  for (const { key, name, file } of camps) {
+    put(
+      `${key}/index.html`,
+      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
+    );
+    put(`camps/${key}.json`, JSON.stringify(file));
+  }
+  // The choice of camp is the trial's own page, with its own files.
+  put("index.html", choicePage(camps));
+  writeFileSync(
+    path.join(built, "_headers"),
+    headersFor(
+      DEFAULT_BASE,
+      camps.map(({ key }) => key)
+    )
+  );
+}
 
 export async function buildApp(): Promise<void> {
   rmSync(BUILT, { recursive: true, force: true });
@@ -343,17 +430,6 @@ export async function buildApp(): Promise<void> {
   });
   put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
-  const page = text(path.join(HERE, "page/index.html"));
-  const camps = appCamps();
-  for (const { key, name, file } of camps) {
-    put(
-      `${key}/index.html`,
-      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
-    );
-    put(`camps/${key}.json`, JSON.stringify(file));
-  }
-  // The choice of camp is the trial's own page, with its own files.
-  put("index.html", choicePage(camps));
   put("choice.js", await pageScript(CHOICE, WITH_KEPT));
   put(
     "page.css",
@@ -370,6 +446,10 @@ export async function buildApp(): Promise<void> {
   }
   put("engine.wasm", core);
   put("core-worker.js", await pageScript('import "./core-worker.ts";'));
+  const { code: reader } = await bundled(
+    path.join(HERE, "page/file-worker.ts")
+  );
+  put("file-worker.js", await small(reader));
   for (const [name, as] of Object.entries(RESOURCES)) {
     if (name === "License") {
       continue;
@@ -378,13 +458,11 @@ export async function buildApp(): Promise<void> {
       recursive: true
     });
   }
-  writeFileSync(
-    path.join(BUILT, "_headers"),
-    headersFor(
-      DEFAULT_BASE,
-      camps.map(({ key }) => key)
-    )
-  );
+  // Everything but the camps is the same file in both.
+  rmSync(BUILT_FOR_WALKS, { recursive: true, force: true });
+  cpSync(BUILT, BUILT_FOR_WALKS, { recursive: true });
+  putCamps(BUILT, appCamps());
+  putCamps(BUILT_FOR_WALKS, testCamps());
   console.log(
     `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
   );

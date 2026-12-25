@@ -13,7 +13,7 @@
 # Every setting arrives as an environment variable, never pasted into a command. A run that
 # checked no camp, or a test filter that matched no test, fails: silence is never a pass.
 # A run proves the committed HEAD of PROOF_CODE (default: this repository): commit first.
-# Shared Mac: take /tmp/shoresh-heavy.lock around each run (mkdir to take, rmdir to release);
+# Shared Mac: hold the heavy-job lock around each run (skills/helper-brief/heavy-lock.sh);
 # the default is 2 cargo jobs.
 set -euo pipefail
 set -m # background jobs get their own process group, so a time limit can stop cargo's children too
@@ -408,14 +408,15 @@ cmd_mutants() {
   export CARGO_TARGET_DIR="$WORK/mistakes-target"
   rm -rf "$CARGO_TARGET_DIR" # a build from an earlier run is never reused
 
-  # The patch files: every .patch or .diff, each with a plain name and a real file.
+  # The patch files: all there is in the folder but changes-nothing.txt, each with a plain name and
+  # a real file. A file named another way would be a mistake nobody tried.
   local patches=() f name
   while IFS= read -r -d '' f; do
     name=$(basename "$f")
     [[ $name =~ $SAFE_NAME ]] || fail "patch file name '$name' is not plain: use letters, digits, . _ - only, start with a letter or digit, end in .patch or .diff"
     [ -f "$f" ] && [ ! -L "$f" ] || fail "patch '$name' is not a regular file"
     patches+=("$patch_dir/$name")
-  done < <(find "$CODE/$patch_dir" -mindepth 1 -maxdepth 1 \( -name '*.patch' -o -name '*.diff' \) -print0 | LC_ALL=C sort -z)
+  done < <(find "$CODE/$patch_dir" -mindepth 1 -maxdepth 1 ! -name "$CHANGES_NOTHING" -print0 | LC_ALL=C sort -z)
   [ "${#patches[@]}" -gt 0 ] || fail "no .patch or .diff file in $patch_dir: zero mistakes tried"
 
   # The mistakes that change no answer, so no test can catch them: "NAME: why", a line each.
@@ -562,6 +563,7 @@ cmd_mutants() {
   say ""
   if [ "$other" -gt 0 ]; then
     if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::engine-proof: $other patch(es) could not be tried; see the table in the job summary"; fi
+    [ "$other" -lt "$total" ] || fail "none of the $total patches could be tried, so nothing was proved"
     if [ "$allow" = 0 ]; then
       fail "$other patch(es) did not apply, did not compile or got no verdict (set ALLOW_UNTRIED=1 to allow this)"
     fi

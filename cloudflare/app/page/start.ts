@@ -5,6 +5,7 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
+import { rootsSeats } from "../door/seat-counts.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
@@ -20,6 +21,7 @@ import {
 } from "../door/tab.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
+import { rootsSeatsFrom } from "./roots-seats.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
 import { showToasts } from "./toast.ts";
 import { dragByTouch } from "./touch-drag.ts";
@@ -72,7 +74,9 @@ const opening = opened.then(async (kept) => {
   answerWith(doorOver(camp));
   // Only once the door says what it answers.
   leaveOutWhatIsntSo(document);
-  buildsFrom(hereIn(camp).opened);
+  const here = hereIn(camp);
+  buildsFrom(here.opened);
+  rootsSeatsFrom(async (season) => rootsSeats(here, await here.setup(season)));
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
   tidiesUp();

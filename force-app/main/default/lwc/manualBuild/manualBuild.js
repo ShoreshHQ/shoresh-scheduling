@@ -406,10 +406,14 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     return lines.length ? lines : null;
   }
 
-  /** Just after Start a blank week: fixed or recurring activities whose slot was taken. */
+  /** What had no room: as the week started, in a day saved so, or in a special day it shows. */
   get notPlaced() {
-    const lines = (this.draft && this.draft.notPlaced) || [];
-    return lines.length ? lines : null;
+    const { notPlaced = [], specials } = this.draft || {};
+    const lines = [
+      ...(notPlaced || []),
+      ...((specials && specials.notPlaced) || [])
+    ];
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   get showStart() {

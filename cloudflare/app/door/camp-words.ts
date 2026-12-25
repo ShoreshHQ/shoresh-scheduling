@@ -4,7 +4,7 @@
  * the core's (`campWordsSave`); this keeps what it says, in the camp's setup with every other rule of
  * saving it, and says a refusal in Salesforce's sentence.
  */
-import type { RowChange } from "../../../screens/records/setup.ts";
+import type { RowChange, SeasonSetup } from "../../../screens/records/setup.ts";
 import { OPEN_SEASON, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { askerOf, type Ask } from "./learned-core.ts";
@@ -18,15 +18,15 @@ type Failure = Extract<
   { failure: unknown }
 >["failure"];
 
-interface Kept {
+export interface Word {
   readonly term: string;
   readonly singular: string;
   readonly plural: string;
 }
-interface Saves {
-  readonly added: readonly Kept[];
-  readonly changed: readonly Kept[];
-  readonly removed: readonly Kept[];
+export interface Saves {
+  readonly added: readonly Word[];
+  readonly changed: readonly Word[];
+  readonly removed: readonly Word[];
 }
 interface Moved {
   readonly term: string;
@@ -62,7 +62,7 @@ function refusal(failure: Failure): never {
   throw thrown({ kind: "unexplained" });
 }
 
-const asRows = ({ added, changed, removed }: Saves): RowChange[] => [
+export const wordRows = ({ added, changed, removed }: Saves): RowChange[] => [
   ...added.map((row): RowChange => ({ do: "add", kind: "campWords", row })),
   ...changed.map((row): RowChange => ({
     do: "change",
@@ -79,13 +79,14 @@ const asRows = ({ added, changed, removed }: Saves): RowChange[] => [
 const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
-export async function saveCampLabels(
-  camp: CampInTab,
+/** What saving these words adds, changes and takes away, or the refusal thrown. */
+export async function wordsSaved(
   ask: Ask,
-  sent: unknown
-): Promise<ReturnType<typeof labelsOf>> {
-  const rows = Array.isArray(sent) ? (sent as Record<string, unknown>[]) : [];
-  const campWords = await camp.campWords();
+  campWords: SeasonSetup["campWords"],
+  rows: readonly Readonly<
+    Partial<Record<"term" | "singular" | "plural" | "seen", unknown>>
+  >[]
+): Promise<Saves> {
   const reply = await ask("campWordsSave", {
     words: campWords,
     sent: rows.map(({ term, singular, plural, seen }) => ({
@@ -98,7 +99,17 @@ export async function saveCampLabels(
   if ("failure" in reply) {
     refusal(reply.failure);
   }
-  const saves = reply.answer as Saves;
+  return reply.answer as Saves;
+}
+
+export async function saveCampLabels(
+  camp: CampInTab,
+  ask: Ask,
+  sent: unknown
+): Promise<ReturnType<typeof labelsOf>> {
+  const rows = Array.isArray(sent) ? (sent as Record<string, unknown>[]) : [];
+  const campWords = await camp.campWords();
+  const saves = await wordsSaved(ask, campWords, rows);
   // Camp-wide: the words are the camp's, so the season the screens open on carries the change.
   await camp.changeSetup(
     (now) => {
@@ -109,7 +120,7 @@ export async function saveCampLabels(
           problem: { says: "changedSince" }
         });
       }
-      return { rows: asRows(saves) };
+      return { rows: wordRows(saves) };
     },
     { of: OPEN_SEASON, ofCamp: true }
   );

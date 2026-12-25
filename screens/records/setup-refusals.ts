@@ -58,8 +58,8 @@ export interface About {
   readonly next: SeasonSetup;
   /** The ids of the who rows added or changed. */
   readonly whoSent: ReadonlySet<string>;
-  /** The ids of the activities a season being made has as a copy of another's. */
-  readonly copied: ReadonlySet<string>;
+  /** The ids of the activities that keep the rain plan sent, a copy's or an Undo's (setup.ts). */
+  readonly keepRainPlans: ReadonlySet<string>;
   readonly words: () => CampWordsNow;
 }
 
@@ -240,7 +240,7 @@ const REFUSALS: {
     ],
     then: one(groupsThatFitRefusal(name, groupsThatFit, savedName))
   }),
-  activities: (row, { was, next, words, copied }, savedName) => {
+  activities: (row, { was, next, words, keepRainPlans }, savedName) => {
     const season = next.season.id;
     const before = byId(was?.activities, row.id);
     const links = activityLinkRefusal(
@@ -254,7 +254,7 @@ const REFUSALS: {
       {
         ...(savedName !== undefined && { savedName }),
         editing: before === undefined || !isSame(before, row),
-        keepsRainPlans: copied.has(row.id)
+        keepsRainPlans: keepRainPlans.has(row.id)
       }
     );
     return {

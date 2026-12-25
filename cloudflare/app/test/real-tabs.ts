@@ -21,6 +21,7 @@ import {
   temporaryFolder,
   type Program
 } from "../../local/program.ts";
+import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
 import { withShelves, type WithShelves } from "./kept-in-tab.ts";
 
@@ -155,7 +156,7 @@ export class RealTabs {
   }
   /** Does `walk` with one, and leaves nothing of it. */
   static async walked(walk: (real: RealTabs) => Promise<void>): Promise<void> {
-    const real = new RealTabs(await serveApp(0));
+    const real = new RealTabs(await serveApp(0, BUILT_FOR_WALKS));
     try {
       const extension = path.join(real.#folder, "tabs");
       mkdirSync(extension);

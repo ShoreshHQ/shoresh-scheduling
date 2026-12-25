@@ -1140,7 +1140,9 @@ describe("a season deleted", () => {
     assert.deepEqual(await camp.weeks(), []);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"
-    ) as { rows: { id: string; kind: string; row: object | null }[] };
+    ) as {
+      rows: { id: string; kind: string; row: { season?: string } | null }[];
+    };
     const theirs = new Set(
       Object.values(other)
         .filter(Array.isArray)
@@ -1149,7 +1151,10 @@ describe("a season deleted", () => {
         .concat(id)
     );
     assert.deepEqual(
-      rows.filter(({ id: of, row }) => row !== null && !theirs.has(of)),
+      rows.filter(
+        ({ id: of, row }) =>
+          row !== null && row.season !== id && !theirs.has(of)
+      ),
       []
     );
     // The camp is still there, under the same name, with one season less.

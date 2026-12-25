@@ -213,11 +213,8 @@ private class AgentArchivedSeasonTest {
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
       String now = WeekTickets.stamp(ScheduleDays.read(draftId));
       Test.startTest();
-      Boolean undone = GeneratedUndoController.undoBuild(
-        draftId,
-        mine,
-        now + 'x'
-      );
+      Boolean undone =
+        GeneratedUndoController.undoBuild(draftId, mine, now + 'x') != null;
       Test.stopTest();
       Assert.isFalse(undone, 'A week changed since it was seen is not undone');
       Assert.areEqual(now, WeekTickets.stamp(ScheduleDays.read(draftId)));

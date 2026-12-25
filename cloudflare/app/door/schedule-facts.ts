@@ -14,7 +14,7 @@ export const FACTS = "scheduleFacts";
 export const facts = record({
   id,
   savedAt: orNull(moment),
-  reason: orNull(oneOf("SavedByHand", "AutoSaved")),
+  reason: orNull(oneOf("SavedByHand", "AutoSaved", "ElectivesFinalized")),
   /** When it was the week's published schedule; kept once it no longer is (PUB-6.1). */
   publishedAt: orNull(moment)
 });

@@ -13,6 +13,10 @@ public with sharing class WeekSpecials {
     // The week's days a special day replaces, in date order.
     @AuraEnabled
     public List<ReplacedDay> days = new List<ReplacedDay>();
+    // What the schedules shown on them had no room for (ScheduleDays.notPlaced); almost always
+    // nothing.
+    @AuraEnabled
+    public List<String> notPlaced = new List<String>();
   }
 
   /** One day of the week a special day replaces, for the whole camp. */
@@ -126,16 +130,20 @@ public with sharing class WeekSpecials {
       replaced.notes = row.SpecialDay__r.Notes__c;
       result.days.add(replaced);
     }
-    addPlans(result.days, SpecialPlans.readAll(dayIds), groups);
     sortByDate(result.days);
+    result.notPlaced = addPlans(
+      result.days,
+      SpecialPlans.readAll(dayIds),
+      groups
+    );
     return result;
   }
 
   /**
    * Each day's plan, with only the program's groups, and whole when it has others; one look-up of
-   * the groups and items for all of them.
+   * the groups and items for all of them. Returns what the plans shown had no room for.
    */
-  private static void addPlans(
+  private static List<String> addPlans(
     List<ReplacedDay> days,
     Map<Id, SpecialPlans.Plan> plans,
     List<Group__c> groups
@@ -144,6 +152,7 @@ public with sharing class WeekSpecials {
     List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
     List<ScheduleDays.DayGrid> shown = new List<ScheduleDays.DayGrid>();
     List<Boolean> notEvents = new List<Boolean>();
+    List<String> notPlaced = new List<String>();
     // Two for each day: what is shown, then all of it.
     for (ReplacedDay replaced : days) {
       SpecialPlans.Plan plan = plans.get(replaced.specialDayId);
@@ -153,6 +162,7 @@ public with sharing class WeekSpecials {
         plan.grid == null ? null : onlyGroups(plan.grid, groupIds)
       );
       shown.add(own);
+      notPlaced.addAll(noRoomSaid(own.grid, plan, replaced.dateValue));
       grids.add(own);
       grids.add(dayOf(replaced, plan, plan.grid));
       notEvents.add(false);
@@ -173,6 +183,7 @@ public with sharing class WeekSpecials {
         days[i].whole = whole;
       }
     }
+    return notPlaced;
   }
 
   private static ScheduleDays.DayGrid dayOf(
@@ -228,6 +239,21 @@ public with sharing class WeekSpecials {
       }
     }
     return shown.groups.isEmpty() ? grid : shown;
+  }
+
+  /** What the special day's plan had no room for on this day, of the groups shown (onlyGroups). */
+  public static List<String> noRoomSaid(
+    ScheduleGrid shown,
+    SpecialPlans.Plan plan,
+    Date day
+  ) {
+    List<ScheduleGridJoins.LeftOut> theirs = new List<ScheduleGridJoins.LeftOut>();
+    for (ScheduleGridJoins.LeftOut each : plan.leftOut) {
+      if (shown.groupIds().contains(each.groupId)) {
+        theirs.add(each);
+      }
+    }
+    return ScheduleGridJoins.said(theirs, day);
   }
 
   private static Boolean isOneOf(String text, Set<Id> ids) {

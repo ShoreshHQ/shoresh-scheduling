@@ -18,13 +18,18 @@ What Salesforce would supply, and who does here:
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
 - **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
-  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
-  the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
+  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
+  real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
+  `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
+  camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
+  times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
+  addresses with the tests' camps, which every walk opens unless it asks for `BUILT`. A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
   below.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
-  (what deleting one takes with it). Undo last import, which undoes a copy on Roots, comes with the imports. An archived season takes no change, whoever asks: `camp.ts` refuses it.
+  (what deleting one takes with it). An archived season takes no
+  change, whoever asks: `camp.ts` refuses it.
 - **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
@@ -33,6 +38,10 @@ What Salesforce would supply, and who does here:
   answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
+- **A core that never answers:** a save, a seat or Roots' seats wait for it a minute in all (`forSaves`,
+  `../page/core-in-background.ts`), then it is stopped, and the next question gets a fresh one.
+- **Roots** shows its table at once and its elective seats when the core has counted them, or says on their card
+  that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
   either way with `test/gestures.ts`.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
@@ -70,11 +79,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
 - **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
-  rows there (`camps.ts`), beneath whatever the tab has kept since.
+  rows there (`camps/made-up.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
-  anything was kept meanwhile (`door/linked-choices.ts`).
+  anything was kept meanwhile (`door/linked-choices.ts`, `saveRun` in `door/seat-checks.ts`).
 - **Asking the core:** `camp.askCore(request)` gives its answer and throws what it refused, in its words;
   `camp.askCoreRaw(text)` gives the reply as it came, for a family that reads a refusal itself.
 - **Along with a save of setup:** `camp.alongSetup(name, fn)` is asked for every save of setup, whoever makes it, and
@@ -106,8 +115,18 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
-  `elective-core.ts`. A made-up camp's seats wait for its week to be built: until its schedule is there, a run
-  isn't shown and keeps nothing from being deleted.
+  `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
+  `lwc/electiveSeats/place.js`). Every save of a run goes
+  through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
+  wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
+  deleted.
+  Finalize keeps a version of the schedule (`elective-finish.ts`), which a final run is shown from and its
+  downloads are made of. It counts what other programs do at the same place then
+  (`other-programs.ts`). Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
+  removes only what the picture it was asked from showed (`elective-clear.ts`). A day a special day replaces is read from
+  the special day's own schedule, as Salesforce does (ELECT-4.8; `withSpecialDays` in `elective-run.ts`): its own time
+  blocks (named as its own, `special-b1`, so none can read as a regular block of the same id, ELECT-6.4) are the set's times, the regular cells under it are not, and one with no schedule yet holds no time. On such a
+  day only its own schedule counts at a place: no other program's regular day is, as Salesforce does (ELECT-5.13).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
   `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
@@ -120,6 +139,42 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Camp words** (`door/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
   the core (`campWordsSave`) saying what each word becomes and refusing in Salesforce's sentences. Every screen
   and every sentence reads them at once, and they stay across a reload.
+- **Imports** (`door/import*.ts`): a list a setup screen read is saved whole or not at all, with what Undo needs
+  and the answers given, in one `changeSetup`. A save and its Undo each work on a `Draft` of setup
+  (`setup-draft.ts`) and hand over what differs. **A new kind of row** is an entry in `import-kinds.ts` (its fields
+  and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
+  has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Where the
+  weeks go when a program's days change is decided here, saved versions counted (`import-weeks.ts`); a `Draft`
+  then sends a week with the days, so the store moves none. Undo sends a row as `putBack` (`bringBack` for one it took out), so where a
+  set time ended comes back with it, and a rain plan made outdoors since. Each season has a last import of its
+  own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed.
+- **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
+  was is the core's to say, and saved only if the camp is still exactly what the review read. Each list of the
+  plan is an entry in `SAVED`; `NOT_KEPT_LISTS` are the ones this page has no rows for yet. Last year's weeks are
+  saved versions with the origin `Imported` (`import-versions.ts`). What an import leaves of each item is kept
+  with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
+  value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
+  Questions left for later keep the files as read, for the last import only (`import-files.ts`).
+  **Not yet, so last year's import isn't offered to visitors:** a build isn't compared with the imported week, so
+  one emptier than last year's doesn't say so (`weekInputs` in `door/imports.ts` hands over none); and Roots
+  doesn't offer to set up the special days, events and trips that last year's weeks name.
+- **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
+  one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
+  told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
+  slowed computer. SheetJS never gets the file itself. Each part of an .xlsx is unpacked by the browser, no further
+  than the zip says of it, its checksum compared, and SheetJS gets a plain zip of what came out
+  (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share
+  bytes are a broken file. A tab dies with a worker that runs out of memory, so files are limited to 100 MB
+  unpacked and 5,000 parts, and SheetJS to what it may make (`page/held-sheetjs.ts`): it gets each part as it asks
+  for it, and every time that is counted, against 5,000,000 tags (a million plain cells have 2,100,000), with the
+  cells a link is on and the letters of number formats counted in: a million cells in a long date or money format
+  are too many, 300,000 are not. What it read may be 2,000,000 cells, 200,000
+  merged ones and 100,000,000 letters over all sheets, for the page to take over. A file that isn't Excel's or a
+  .csv is refused, saying to save it as Excel; so is an .xlsb, which today's app opens when it is named .xlsx.
+  **Limit:** a file made to use up memory in a way not counted here still takes down its own tab, that of the
+  person who chose it, with nothing saved. `build.ts` puts this into `c/importEngine`. Unpacking
+  takes Chrome or Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv.
+  **Not tried:** an .xls that Excel itself saved; those tested are SheetJS's and our own.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

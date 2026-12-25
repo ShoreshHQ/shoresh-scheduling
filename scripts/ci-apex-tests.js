@@ -34,6 +34,7 @@ const NO_APEX_EFFECT = [
   /^\.claude\//,
   /^prototypes\//,
   /^jest\//,
+  /^skills\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/,
@@ -58,6 +59,7 @@ const MIRRORED_SCREENS = {
 const EXAMPLES_READ_BY = {
   CellExamples: ["CellExamplesTest"],
   FixedOverExamples: ["FixedOverExamplesTest"],
+  JoinExamples: ["ScheduleGridJoinsTest"],
   NewRowExamples: ["NewRowExamplesTest"],
   RuleExamples: [
     "RuleExamplesTest",

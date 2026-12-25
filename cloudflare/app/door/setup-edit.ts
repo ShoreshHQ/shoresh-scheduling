@@ -3,8 +3,7 @@ import {
   MOST_NOTES,
   rowKinds,
   type Kind,
-  type RowChange,
-  type SeasonSetup
+  type RowChange
 } from "../../../screens/records/setup.ts";
 import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
@@ -13,6 +12,7 @@ import {
   type About,
   type CampInTab,
   type KeptRow,
+  type KeptWeek,
   type Picked,
   type SetupEdit
 } from "./camp.ts";
@@ -162,8 +162,12 @@ export class Edit implements SetupEdit {
   readonly beside: KeptRow[] = [];
   readonly picked: Picked[] = [];
 
-  /** Adds the row, or changes the one with its id. */
-  put(how: "add" | "change", term: Term, row: Whole): void {
+  /** Adds the row, or changes the one with its id; the others: as an Undo does (setup.ts). */
+  put(
+    how: "add" | "change" | "putBack" | "bringBack",
+    term: Term,
+    row: Whole
+  ): void {
     if (term === "LocationType") {
       const { id, season, name, sortOrder } = row as unknown as LocationType;
       this.beside.push(typeRow(id, { id, season, name, sortOrder }));
@@ -243,6 +247,8 @@ export class Edit implements SetupEdit {
 export interface Now {
   readonly now: FullSetup;
   readonly words: Words;
+  /** Every week of the season that is built or changed by hand by then. */
+  readonly weeks: readonly KeptWeek[];
   readonly edit: Edit;
 }
 
@@ -260,13 +266,14 @@ export async function changing<T>(
 }> {
   let made: { readonly answer: T } | undefined;
   const weeksFollowed = await camp.changeSetup(
-    async (setup: SeasonSetup) => {
+    async (setup, weeks) => {
       const edit = new Edit();
       const now = fullSetup(setup, camp);
       made = {
         answer: await plan({
           now,
           words: setupWordsOf(setup.campWords),
+          weeks,
           edit
         })
       };
