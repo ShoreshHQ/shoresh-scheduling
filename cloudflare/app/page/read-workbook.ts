@@ -8,7 +8,7 @@
 import { refusal, takesTooMuch } from "./file-bytes.ts";
 import type { FileRead, FromFileWorker } from "./file-messages.ts";
 
-/** Measured (README.md, "Files"): the largest honest file takes a fifth of it on a slow computer. */
+/** Measured (README.md, "Files"): the largest honest file takes a quarter of it on a slow computer. */
 const LONGEST_MS = 30_000;
 /** For the worker's own files to come, over a slow line. */
 const LONGEST_TO_COME_MS = 60_000;

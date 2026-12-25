@@ -90,7 +90,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   refused whole, saying why; in Salesforce it puts it back.
 - **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
   one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
-  told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 6 on a
+  told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
   slowed computer. SheetJS never gets the file itself. Each part of an .xlsx is unpacked by the browser, no further
   than the zip says of it, its checksum compared, and SheetJS gets a plain zip of what came out
   (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share

@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
+import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 
@@ -28,7 +29,11 @@ const workbook = (rows: Cells): Buffer => {
     utils.aoa_to_sheet(rows.map((row) => [...row])),
     "List"
   );
-  return write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return write(book, {
+    type: "buffer",
+    bookType: "xlsx",
+    compression: true
+  }) as Buffer;
 };
 const csv = (rows: Cells): string =>
   rows
@@ -40,10 +45,12 @@ const TOO_MUCH =
   "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
 /** A workbook whose one sheet is this, however odd. */
 const withSheet = (sheet: string): Buffer =>
-  workbookWith(
+  zipOf(
     Object.entries({
+      "[Content_Types].xml":
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
       "xl/workbook.xml":
-        '<workbook><sheets><sheet name="List" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="List" sheetId="1" r:id="rId1"/></sheets></workbook>',
       "xl/_rels/workbook.xml.rels":
         '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
       "xl/worksheets/sheet1.xml": sheet
@@ -387,10 +394,7 @@ describe("a list imported in Chrome", () => {
           ]),
           notExcel
         ],
-        [
-          workbookWith([{ name: "Index.zip", holds: workbookWith([]) }]),
-          notExcel
-        ],
+        [zipOf([{ name: "Index.zip", holds: workbookWith([]) }]), notExcel],
         [
           workbookWith(
             Array.from({ length: 60_000 }, (_, i) => ({
@@ -452,7 +456,8 @@ describe("a list imported in Chrome", () => {
         row("Chess", ""),
         ...Array.from({ length: 15_000 }, () => row("", "As last year"))
       ]);
-      assert.ok(file.length < 10 * MB);
+      const opened = await bytesOf(new Blob([Uint8Array.from(file)]));
+      assert.ok(opened.length > 20 * MB);
       await openImport(page, "activities");
       await giveFile(page, file);
       await saveButton(page).waitFor();

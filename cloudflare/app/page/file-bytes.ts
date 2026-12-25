@@ -21,7 +21,7 @@ export const MOST_PARTS = 5000;
 
 /**
  * SheetJS makes something of every tag, and a tab whose worker runs out of memory is gone. This many of
- * the costliest take about 1 GB; the largest honest file, a million cells, has 2,100,000.
+ * the costliest take 1.7 GB; the largest honest file, a million cells, has 2,100,000.
  */
 const MOST_TAGS = 5_000_000;
 /** Excel's own binary kind has records for tags, a cell's no shorter than this. */
