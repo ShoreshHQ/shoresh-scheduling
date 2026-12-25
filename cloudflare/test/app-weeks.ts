@@ -59,6 +59,18 @@ export interface Weeks {
   readonly reload: () => void;
   readonly draft: (screen: Screen, week: WeekId) => string;
   readonly start: (screen: Screen, week: WeekId) => Promise<void>;
+  /** The generated week sent to be saved, as it is now but for what `more` says. */
+  readonly build: (
+    week: WeekId,
+    more?: {
+      readonly action?: string;
+      readonly revision?: string;
+      readonly notes?: object;
+      /** What a build puts in one time block of a group's day: an activity's id, or null for Open. */
+      readonly at?: readonly [number, string, number];
+      readonly holds?: string | null;
+    }
+  ) => Promise<{ readonly conflict: boolean; readonly message?: string }>;
   readonly days: (
     screen: Screen,
     week: WeekId
@@ -137,6 +149,16 @@ export async function changedMeanwhile<T>(
     await check(answer, weeks);
   }
 }
+
+/** The engine's notes of a week, as a build sends them. */
+export const NOTES = { v: 1, open: [], blank: [], floor: null, cut: 3 };
+
+/** Archives the weeks' season; what any change to it is then refused with. */
+export const archived = async ({ camp }: Weeks): Promise<string> => {
+  const { season } = await camp.setup(ONE);
+  await ask("SeasonArchive.archive", { seasonId: season.id });
+  return `"${season.name}" is archived, so it can't be changed. Bring it back first.`;
+};
 
 /** A season after this one, a copy of it, which the screens then open on. */
 export const nextSeason = async ({ camp }: Weeks): Promise<void> => {
@@ -245,22 +267,7 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
         await ask("ManualBuildController.startBlankWeek", about(week));
         return;
       }
-      const { revision, days: blank } = await inputs(week);
-      const built = (await ask("GeneratedScheduleController.saveWeek", {
-        request: {
-          ...about(week),
-          scheduleId: null,
-          revision,
-          action: "Generate",
-          option: 1,
-          days: blank.map(({ dateValue, items, rows }) => ({
-            dateValue,
-            items: items.map(({ kind, id, name }) => ({ kind, id, name })),
-            rows
-          })),
-          engineNotes: null
-        }
-      })) as { conflict: boolean };
+      const built = await weeks.build(week, { action: "Generate" });
       assert.equal(built.conflict, false);
       if (week === ONE) {
         // The camp's own file has three placements locked here: taken out, so a test has only its own.
@@ -269,6 +276,37 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
           await weeks.put("Generated", ONE, [d, group, block], [""]);
         }
       }
+    },
+    async build(week, { action = "Rebuild", at: cell, holds, ...more } = {}) {
+      const { revision, days: now } = await inputs(week);
+      const generated = draft("Generated", week);
+      const isBuilt = (await camp.weeks()).some((one) => one.week === week);
+      const sent = now.map(({ dateValue, items, rows, groups }, d) => {
+        const its = items.map(({ kind, id, name }) => ({ kind, id, name }));
+        if (cell?.[0] !== d) {
+          return { dateValue, items: its, rows };
+        }
+        const [, group, block] = cell;
+        const g = groups.findIndex(({ id }) => id === group);
+        const made = (rows[g] ?? "").split(",");
+        made[block] =
+          holds === null || holds === undefined
+            ? ""
+            : String(its.push({ kind: "A", id: holds, name: holds }));
+        return { dateValue, items: its, rows: rows.with(g, made.join(",")) };
+      });
+      return (await ask("GeneratedScheduleController.saveWeek", {
+        request: {
+          ...about(week),
+          scheduleId: isBuilt ? generated : null,
+          revision: more.revision ?? revision,
+          action,
+          option: 1,
+          days: sent,
+          engineNotes:
+            more.notes === undefined ? null : JSON.stringify(more.notes)
+        }
+      })) as { conflict: boolean; message?: string };
     },
     async row(screen, week, d, group) {
       const { day, g } = await at(screen, week, d, group);

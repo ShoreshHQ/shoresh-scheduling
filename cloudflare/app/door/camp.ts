@@ -427,11 +427,18 @@ export function campInThisTab(
       refuseArchived(setupOf(await campNow(), season), about);
     }
   };
-  /** Refuses any change to a schedule of an archived season, or to what is known of one (WEEK-1.10). */
+  /**
+   * Refuses any change to a schedule of an archived season, a built week too, or to what is known of
+   * one (WEEK-1.10).
+   */
   const refuseTheirSchedules = (rows: readonly KeptRow[]): void => {
     const ids = new Set(rows.map(({ id }) => id));
+    const built = (kept.camp?.schedules ?? []).map(({ program, week }) => ({
+      id: draftOf(program, week),
+      program
+    }));
     const programs = new Set(
-      [...keptOf(SCHEDULES), ...rowsOf(rows, SCHEDULES)]
+      [...built, ...keptOf(SCHEDULES), ...rowsOf(rows, SCHEDULES)]
         .filter(({ id }) => ids.has(id))
         .map(({ program }) => program)
     );
