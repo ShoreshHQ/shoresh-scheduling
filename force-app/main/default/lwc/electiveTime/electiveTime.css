@@ -341,7 +341,17 @@ ul {
     margin-left: auto;
   }
 
-  /* The name, on two lines when it is long, then its seats. */
+  /* Each as wide as its words, on as many rows as they need. */
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .tiles li {
+    max-width: 100%;
+  }
+
+  /* The name, on two lines when it is wider than the screen, then its seats. */
   .tile {
     flex-direction: row;
     align-items: center;

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -305,6 +306,41 @@ describe("electives, walked", () => {
           )
           .waitFor();
         assert.equal(await page.locator(id("tiles")).count(), 0);
+        if (size === PHONE) {
+          // Along the bottom, a name that has room is on one line.
+          await page.locator(id("close")).tap();
+          await page
+            .locator('tr[data-offering="of1"] button[data-cell]')
+            .last()
+            .tap();
+          const names = page.locator(`${id("tile")} .tile-name`);
+          await names.first().waitFor();
+          await picture(page, "9-tiles-phone");
+          const heights = await names.evaluateAll((all) =>
+            all.map((one) => one.getBoundingClientRect().height)
+          );
+          assert.ok(
+            heights.every((height) => height < 30),
+            String(heights)
+          );
+          return;
+        }
+        // High contrast, which draws no fill: what is typed in and pressed has an edge.
+        await page.locator(id("close")).click();
+        await page.emulateMedia({ forcedColors: "active" });
+        await page
+          .locator('tr[data-offering="of1"] button[data-cell]')
+          .last()
+          .click();
+        for (const part of ["search", "tile"]) {
+          const at = page.locator(id(part)).first();
+          await at.waitFor();
+          const edge = await at.evaluate(
+            (one) => getComputedStyle(one).borderTopWidth
+          );
+          assert.equal(edge, "1px", part);
+        }
+        await picture(page, "9-high-contrast");
       }));
   }
 
@@ -350,7 +386,7 @@ describe("electives, walked", () => {
           // The schedule's name gives way only once the bar has begun to fold.
           const schedule = page.locator(`${id("schedule")} c-rail-pop .label`);
           if (
-            what === "two-schedules" &&
+            (what === "two-schedules" || what === "longest") &&
             (await bar.getAttribute("data-fold")) === "0"
           ) {
             const isWhole = await schedule.evaluate(
@@ -390,6 +426,31 @@ describe("electives, walked", () => {
       await go(page, "electiveSeats");
       await page.locator(id("schedule")).waitFor();
       await measured("two-schedules");
+
+      // The longest a schedule's name gets: with its program, and published.
+      await go(page, "generatedSchedule");
+      const { out } = weekOn(page, "generated-schedule");
+      const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
+      await out.publish();
+      await ask.or(out.published).first().waitFor();
+      if (await ask.isVisible()) {
+        await ask.locator('[data-id="yes"]').click();
+      }
+      await out.published.waitFor();
+      await go(page, "programs");
+      const program = page
+        .locator(
+          '[data-id="programs"] lightning-input[data-field="Name"] input'
+        )
+        .last();
+      await program.fill("Afternoon Enrichment");
+      await program.press("Enter");
+      await go(page, "electiveSeats");
+      await page
+        .locator(`${id("schedule")} c-rail-pop .label`)
+        .getByText(/^.+ · Generated Schedule · Published$/)
+        .waitFor();
+      await measured("longest");
     }));
 
   it("finalizes, downloads every list, starts a new version, and clears the season", () =>
