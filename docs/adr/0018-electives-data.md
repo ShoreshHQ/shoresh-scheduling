@@ -444,6 +444,13 @@ at a place.
     one save (`ElectiveSeatSaves.change`), checked as Assign's are, with the run's revision. A refused
     change puts the cursor back on what asked (the padlock, Move to…, the notice's Unlock), or the
     roster heading when that is gone or the change was a drag, never on the page (WCAG 2.4.3).
+    _Amended 2026-12-25 (Greg): the roster beside is replaced by the activity opened over the whole
+    screen, a row the padlock and the name alone (ELECT-6.8); a locked seat isn't moved until it is
+    unlocked (ELECT-5.2); and a move or lock by hand has Undo and Redo (ELECT-5.16). Undo is the
+    screen's own list of this visit (`c/undo`, shared with Generated Schedule) and one field of the same
+    save (`ElectiveSeatChange.PutBack`: the seat as it was), not a second save with rules of its own;
+    the run's revision decides whether there is still something to undo, so nothing is compared seat by
+    seat and nobody else's change is ever taken back._
 33. **Finalize** (`ElectiveFinalize`; desktop `finalizeElectiveRun.js`), in one transaction, is
     refused with the reason when: there are no seats ("Assign seats first."); where the set sits
     changed since seats were assigned ("Schedule changed. Assign again first.", with **Assign

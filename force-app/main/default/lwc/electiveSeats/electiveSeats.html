@@ -287,10 +287,14 @@
           <span class="primary-room">
             <template for:each={primaryWords} for:item="word">
               <span
-                key={word}
+                key={word.word}
                 class="scheduler-item scheduler-item_primary scheduler-steady-room"
                 aria-hidden="true"
-                ><span>{word}</span></span
+                ><span
+                  >{word.word}<span class="assigns-what"
+                    >{word.more}</span
+                  ></span
+                ></span
               >
             </template>
             <template lwc:if={showsAssign}>
@@ -301,7 +305,12 @@
                 disabled={busy}
                 data-id="primary"
               >
-                {primaryLabel}
+                <template lwc:if={assignsWhat}
+                  >Assign<span class="assigns-what"
+                    >{assignsWhat}</span
+                  ></template
+                >
+                <template lwc:else>{primaryLabel}</template>
               </button>
             </template>
             <template lwc:elseif={showsMenu}>

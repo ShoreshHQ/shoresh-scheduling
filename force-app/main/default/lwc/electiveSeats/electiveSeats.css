@@ -556,9 +556,18 @@ table {
   display: none;
 }
 
-/* The view's words stay whole there. */
+/* The view's words stay whole there, and the week and the set share what every other word leaves,
+   so a long name can't push the green button off. */
+.bar[data-fold="3"] {
+  --scheduler-bar-label-max: calc((100vw - 19.5rem) / 2);
+}
+
 .bar[data-fold="3"] .bar-views {
   --scheduler-bar-label-max: 5rem;
+}
+
+.bar[data-fold="3"] .assigns-what {
+  display: none;
 }
 
 /* A phone: every time keeps a width its words fit in, and the board goes by sideways under its

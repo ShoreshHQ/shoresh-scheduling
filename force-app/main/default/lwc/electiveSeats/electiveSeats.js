@@ -842,9 +842,17 @@ export default class ElectiveSeats extends LightningElement {
     if (this.hasNoTimes) return "Versions";
     return this.isAssigned ? "Finalize" : `Assign ${this.t.p("Seats")}`;
   }
+  /** What Assign assigns: a phone's bar has room for Assign alone. */
+  get assignsWhat() {
+    return this.saveProgress ? null : ` ${this.t.p("Seats")}`;
+  }
   /** Every word the green button may show, but the counting as seats are saved. */
   get primaryWords() {
-    return [`Assign ${this.t.p("Seats")}`, "Finalize", FINAL];
+    return [
+      { word: "Assign", more: ` ${this.t.p("Seats")}` },
+      { word: "Finalize" },
+      { word: FINAL }
+    ];
   }
   /** Nobody seated yet: the green button seats them; then it is Finalize's menu. */
   get showsAssign() {

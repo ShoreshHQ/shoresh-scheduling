@@ -413,6 +413,22 @@ describe("the keyboard", () => {
     expect(view.sent.slice(-1)[0][0]).toBe("close");
   });
 
+  it("the search keeps its own Undo: from outside, the key would not look typed", async () => {
+    const view = await open();
+    const heard = [];
+    const hear = (event) => heard.push(event.key);
+    document.body.addEventListener("keydown", hear);
+    const [box] = view.all('[data-id="search"]');
+    const undo = await press(box, "z", { metaKey: true });
+    await press(box, "z", { metaKey: true, shiftKey: true });
+    expect(undo.defaultPrevented).toBe(false);
+    expect(heard).toEqual([]);
+    await press(box, "a", { metaKey: true });
+    await press(view.name("c1"), "z", { metaKey: true });
+    document.body.removeEventListener("keydown", hear);
+    expect(heard).toEqual(["a", "z"]);
+  });
+
   it("Tab goes round this screen, both ways", async () => {
     const view = await open();
     const [box] = view.all('[data-id="search"]');

@@ -1,7 +1,7 @@
 /**
  * Electives in a real Chrome, in the medium made-up camp: a linked choice made, changed and deleted, and
- * the seats screen with the campers who chose: seated, locked, moved, finalized, downloaded, changed again,
- * cleared, and when the core never answers.
+ * the seats screen with the campers who chose: seated, locked, moved, undone, finalized, downloaded, changed
+ * again, cleared, and when the core never answers.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -14,6 +14,26 @@ const DESK = { width: 1440, height: 900 };
 const go = (page: Page, screen: string): Promise<void> =>
   page.locator(`c-menu [data-screen="${screen}"]`).click();
 const id = (name: string): string => `[data-id="${name}"]:visible`;
+
+/** A menu on the bar opened, then the row at the end of `rows`, through the one it is under. */
+async function choose(
+  page: Page,
+  menu: string,
+  ...rows: string[]
+): Promise<void> {
+  const row = rows.pop() ?? "";
+  for (const over of [menu, ...rows]) {
+    await page
+      .locator(`${id(over)} button`)
+      .first()
+      .click();
+  }
+  await page.locator(id(row)).click();
+}
+
+/** The campers placed in the elective that is open, by their names, and its padlocks. */
+const placed = (page: Page, what: "name" | "lock"): Locator =>
+  page.locator(`[data-group="here"] [data-id="${what}"]:visible`);
 
 async function buildTheWeek(page: Page): Promise<void> {
   await go(page, "generatedSchedule");
@@ -157,42 +177,65 @@ describe("electives, walked", () => {
       await picture(page, "7-assigned");
       const cell = (offering: string): Locator =>
         page.locator(`tr[data-offering="${offering}"] button[data-cell]`);
-      const people = page.locator(`${id("people")} .person`);
       // Nature Walk's ten seats are all taken in Lower Camp, and two campers are left without.
       await cell("of3").first().click();
-      await people.first().waitFor();
-      assert.equal(await people.count(), 10);
-      await page
-        .locator(`${id("counter")} button`)
-        .first()
-        .click();
-      const problems = page.locator(id("problems"));
-      await problems.waitFor();
-      assert.ok((await problems.locator(".problem-row").count()) >= 2);
+      await placed(page, "name").first().waitFor();
+      assert.equal(await placed(page, "name").count(), 10);
+      await page.locator(id("close")).click();
+      const buttonOf = (name: string): Locator =>
+        page.locator(`${id(name)} button`).first();
+      await buttonOf("build-menu").click();
+      await buttonOf("not-placed").click();
+      const left = page.locator(".not-placed:visible");
+      await left.first().waitFor();
+      assert.equal(await left.count(), 2);
       await picture(page, "8-who-is-left");
-      await page.keyboard.press("Escape");
+      // One of them opens on that camper, in the first list.
+      const who = (await left.first().innerText()).trim();
+      await left.first().click();
+      const none = page.locator('[data-group="none"] [data-id="name"]:visible');
+      await none.getByText(who).waitFor();
+      await page.locator(id("close")).click();
 
       // The last division's Archery: one locked where they are, another moved to Nature Walk.
       await cell("of1").last().click();
-      const first = people.first();
-      const lock = first.locator(".lock-button");
-      await lock.waitFor();
+      const lock = placed(page, "lock").first();
       await lock.click();
       await page
-        .locator(`${id("people")} .lock-button[aria-pressed="true"]`)
+        .locator('[data-group="here"] [data-id="lock"][aria-pressed="true"]')
         .waitFor();
-      const before = await people.count();
-      const mover = people.nth(before - 1);
-      const name = await mover.locator(".person-name").innerText();
-      await mover.locator("c-rail-pop.move button").first().click();
-      await mover.getByRole("menuitem", { name: "Nature Walk" }).click();
-      await says.getByText(`Moved ${name} to Nature Walk, locked.`).waitFor();
-      assert.equal(await people.count(), before - 1);
+      const before = await placed(page, "name").count();
+      const mover = placed(page, "name").nth(before - 1);
+      const name = (await mover.innerText()).trim();
+      const said = `Moved ${name} to Nature Walk`;
+      await mover.click();
+      await page.locator(id("move")).click();
+      await page.locator(id("tile")).filter({ hasText: "Nature Walk" }).click();
+      await says.getByText(`${said}, locked.`).waitFor();
+      assert.equal(await placed(page, "name").count(), before - 1);
+
+      // Undo from the menu, Redo and Undo by key with nothing focused, and Redo.
+      await page.locator(id("close")).click();
+      const were = await cell("of3").last().innerText();
+      await choose(page, "edit-menu", "undo");
+      await says.getByText(`Undone: ${said}`).waitFor();
+      assert.notEqual(await cell("of3").last().innerText(), were);
+      await page.mouse.click(2, 2);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await says.getByText(`Redone: ${said}`).waitFor();
+      assert.equal(await cell("of3").last().innerText(), were);
+      await page.keyboard.press("ControlOrMeta+z");
+      await says.getByText(`Undone: ${said}`).waitFor();
+      await choose(page, "edit-menu", "redo");
+      await says.getByText(`Redone: ${said}`).waitFor();
+
       await cell("of3").last().click();
-      const moved = page.locator(`${id("people")} .person`, { hasText: name });
+      const moved = page
+        .locator('[data-group="here"] .person')
+        .filter({ hasText: name });
       await moved.waitFor();
       assert.equal(
-        await moved.locator(".lock-button").getAttribute("aria-pressed"),
+        await moved.locator('[data-id="lock"]').getAttribute("aria-pressed"),
         "true"
       );
       await picture(page, "9-moved-and-locked");
@@ -206,6 +249,53 @@ describe("electives, walked", () => {
       await picture(page, "10-roots-seats");
     }));
 
+  it("keeps the seats' bar on one line at every width, with two elective sets", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electives");
+      const name = page.locator(`${id("elective-sets")} input`).last();
+      await name.fill("Afternoon Clubs");
+      await name.press("Enter");
+      await go(page, "electiveSeats");
+      const bar = page.locator(id("rail"));
+      await page.locator(id("set")).waitFor();
+      /** How far the bar's last part goes past its margin, and how many lines it is on. */
+      const measured = async (what: string): Promise<void> => {
+        for (const width of [1920, 1440, 1100, 900, 390, 375, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `bar-${what}-${String(width)}`);
+          const { past, lines } = await bar.evaluate((rail) => {
+            const { right } = rail.getBoundingClientRect();
+            const margin = parseFloat(getComputedStyle(rail).paddingRight);
+            const parts = [...rail.children]
+              .filter((part) => getComputedStyle(part).position !== "fixed")
+              .map((part) => part.getBoundingClientRect())
+              .filter((box) => box.width > 0);
+            return {
+              past: (parts.at(-1)?.right ?? right) - (right - margin),
+              lines: new Set(
+                parts.map(({ top, height }) =>
+                  Math.round((top + height / 2) / 10)
+                )
+              ).size
+            };
+          });
+          const said = `${what}, ${String(width)}: ${String(past)} past, ${String(lines)} lines`;
+          assert.ok(past <= 0.5 && lines === 1, said);
+        }
+        await page.setViewportSize(DESK);
+      };
+      await measured("before");
+      await page.locator(id("primary")).click();
+      await page
+        .locator(id("status"))
+        .getByText(/^\d+ of 37 placed\.$/)
+        .waitFor();
+      await measured("assigned");
+    }));
+
   it("finalizes, downloads every list, starts a new version, and clears the season", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -213,18 +303,15 @@ describe("electives, walked", () => {
       await go(page, "electiveSeats");
       const says = page.locator(id("status"));
       const primary = page.locator(id("primary"));
-      const state = page.locator(`${id("state")} button`).first();
       await primary.click();
       await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
-      await primary.click();
+      await choose(page, "primary", "finalize");
       await says.getByText(/^Finalized: Final/).waitFor();
       await picture(page, "12-final");
 
-      const menu = page.locator(`${id("download")} button`).first();
       const book = async (which: string) => {
-        await menu.click();
         const file = await downloaded(page, () =>
-          page.locator(id(`download-${which}`)).click()
+          choose(page, "primary", "download", `download-${which}`)
         );
         assert.match(file.name, /^Chugim.*\.xlsx$/);
         return file;
@@ -243,11 +330,9 @@ describe("electives, walked", () => {
         assert.ok((await book(list)).words.includes("Pickle Moonbeam"), list);
       }
 
-      await state.click();
-      await page.locator(id("new-version")).click();
+      await choose(page, "primary", "new-version");
       await says.getByText(/^A new draft of these seats/).waitFor();
-      await state.click();
-      await page.locator(id("clear-open")).click();
+      await choose(page, "build-menu", "clear-open");
       const why = page.locator(id("clear-why"));
       await why.waitFor();
       assert.match(await why.innerText(), /still being worked on/);
@@ -255,11 +340,10 @@ describe("electives, walked", () => {
       await page.locator(id("clear-cancel")).click();
       await primary.click();
       await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
-      await primary.click();
+      await choose(page, "primary", "finalize");
       await says.getByText(/^Finalized: Final/).waitFor();
 
-      await menu.click();
-      await page.locator(id("clear-open")).click();
+      await choose(page, "build-menu", "clear-open");
       await page.locator(id("clear-table")).waitFor();
       await picture(page, "14-clear");
       await page.locator(id("clear-go")).click();
@@ -327,7 +411,7 @@ describe("electives, walked", () => {
           .locator('tr[data-offering="of1"] button[data-cell]')
           .last();
         await cell.click();
-        const lock = page.locator(`${id("people")} .lock-button`).first();
+        const lock = placed(page, "lock").first();
         await lock.waitFor();
         await deaf(page, true);
         await lock.click();
@@ -355,7 +439,7 @@ describe("electives, walked", () => {
         await cell.click();
         await lock.click();
         await page
-          .locator(`${id("people")} .lock-button[aria-pressed="true"]`)
+          .locator('[data-group="here"] [data-id="lock"][aria-pressed="true"]')
           .waitFor();
         await go(page, "roots");
         await cardSays(page, "electiveSeats").getByText("Archery").waitFor();

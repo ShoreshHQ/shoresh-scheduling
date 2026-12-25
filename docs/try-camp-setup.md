@@ -1226,10 +1226,13 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
 6. **Seats.** Back on **Elective seats** (the menu), the main button reads **Assign seats**.
    Click it: _Seats assigned: 6 of 6 placed._ The counter on the rail says how it went, and
    **By offering** shows each offering at each time with how full it is (Archery _3 of 3_).
-   Click a cell to see who is there. **By camper** shows each camper's seat; the speech bubble
-   beside Eli is the parent's comment.
-7. **By hand.** In a roster, **Move to…** moves a camper to another offering: the move is
-   locked (the padlock). **Assign again** (in the **Build** menu) keeps every lock.
+   Click a cell to open it over the whole screen: **Not Placed** on the left, then who is placed
+   there. **By camper** shows each camper's seat. Click a name, on either, for what that camper
+   asked for; Eli's has the parent's comment.
+7. **By hand.** With an activity open, drag a camper onto another one along the bottom (or click
+   their name, then **Move**): the move is locked (the padlock). A locked camper isn't moved until
+   you unlock them. Close it; **Undo** in the **Edit** menu puts the camper back where they were,
+   and **Redo** moves them again. **Assign again** (in the **Build** menu) keeps every lock.
 8. **Finalize.** The main button now reads **Finalize**. Click it: the week's seats are fixed,
    the state reads _Final ·_ with the date and your name, and the main button becomes
    **Download**. (If the
