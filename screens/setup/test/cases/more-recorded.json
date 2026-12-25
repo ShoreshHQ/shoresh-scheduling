@@ -961,7 +961,7 @@
       "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls"
     },
     {
-      "name": "a leader row with no staff member is not refused here (it is required, and Salesforce says so)",
+      "name": "a leader row with no staff member is not refused by the trigger (the platform's required check says it)",
       "row": {
         "staffMember": null
       },
@@ -2406,6 +2406,39 @@
         }
       ],
       "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "a saved set renamed and moved: named by the name it has, refused by the new one",
+      "set": {
+        "name": "Chugim",
+        "savedName": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": ["chu gim"],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p1"]
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": Choose Who for Teens in the same change."
+        },
+        {
+          "field": "name",
+          "says": "\"Evening\": Another elective set in this season is called \"Chugim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving; UserModeWrites.cls nameOf (API-1.105)"
     }
   ],
   "offeringLinks": [
@@ -3066,6 +3099,54 @@
       ],
       "kept": [],
       "cite": "force-app/main/default/classes/WeekExceptions.cls targetOf"
+    },
+    {
+      "name": "one save marking a group off in two weeks adds both",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w2",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0, 1],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks (the key is the week and the target)"
+    },
+    {
+      "name": "one save marking two groups off in a week adds both",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g2",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0, 1],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks"
     }
   ],
   "whoRows": [
@@ -3590,7 +3671,7 @@
       "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; a trigger runs before the validation rules"
     },
     {
-      "name": "a recurring activity that is not known is not checked by the trigger",
+      "name": "a recurring activity whose season is not known is not checked by the trigger, whatever else is wrong",
       "row": {
         "season": "s2",
         "recurringActivity": "r1",
@@ -3603,11 +3684,11 @@
         "ownerSeason": null,
         "ownerProgram": null,
         "targetSeason": "s1",
-        "targetProgram": "p1"
+        "targetProgram": "p2"
       },
       "words": "standard",
-      "says": "This row belongs to a different season than its recurring activity.",
-      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; (owners.get null: skipped)"
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls beforeSave (owners.get null: skipped)"
     },
     {
       "name": "a linked choice's row of another season is the linked choice's own rules, not a recurring activity's",
@@ -3648,6 +3729,203 @@
       "words": "standard",
       "says": "Choose what this row is for.",
       "cite": "objects/Coverage__c/validationRules/ExactlyOneOwner; CoverageTriggerHandler.cls beforeSave (no owner found)"
+    },
+    {
+      "name": "an elective set whose season is not known: not checked, only the validation rules say a row names both",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": null,
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose one division or one group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls check (seasonId != null); objects/Coverage__c/validationRules/ExactlyOneTarget"
+    },
+    {
+      "name": "an elective set whose season is not known and a good row",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": null,
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls check (seasonId != null)"
+    },
+    {
+      "name": "a recurring activity's row naming a division and a group: the program check says the division first",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different program than the recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check (row.Division__c != null ? Division : Group)"
+    }
+  ],
+  "archived": [
+    {
+      "name": "a refused rename is named by the name the row has, then the screen's advice",
+      "season": "Summer 2026",
+      "savedName": "Pool",
+      "screen": true,
+      "says": "\"Pool\": \"Summer 2026\" is archived, so it can't be changed. Bring it back first.",
+      "cite": "force-app/main/default/classes/RowSavesTest.cls aRefusedRenameNamesTheRowByTheNameItHas; ArchivedSeasons.cls refusal"
+    },
+    {
+      "name": "a row named by a number is not named",
+      "season": "Summer 2026",
+      "screen": false,
+      "says": "\"Summer 2026\" is archived, so it can't be changed.",
+      "cite": "force-app/main/default/classes/ArchivedSeasons.cls refusal; UserModeWrites.cls nameOf (numbered kinds)"
+    },
+    {
+      "name": "a row whose name is the season's is not named twice",
+      "season": "Summer 2026",
+      "savedName": "Summer 2026",
+      "screen": false,
+      "says": "\"Summer 2026\" is archived, so it can't be changed.",
+      "cite": "force-app/main/default/classes/ScreenErrors.cls withName"
+    }
+  ],
+  "groupMoves": [
+    {
+      "name": "to another division of its own program",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "to a division of another program",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Groups can move only to another division of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "the same, in the camp's words",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "camp",
+      "says": "\"Bunk 3\": Bunks can move only to another Edah of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot (labels.plural, singularInSentence)"
+    },
+    {
+      "name": "to no division that is found",
+      "name_": "Bunk 3",
+      "target": null,
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot (target == null)"
+    },
+    {
+      "name": "to another group's holding record",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": true,
+        "holdsAnotherGroup": true
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls joinable, heldByAnother (DIV-1.1)"
+    },
+    {
+      "name": "to an empty holding record, or its own: allowed",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": true,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls heldByAnother"
+    },
+    {
+      "name": "to a holding record of another program: the program is said, not 'Pick'",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": true,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Groups can move only to another division of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "a division that is not a holding record, though it holds another group",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": false,
+        "holdsAnotherGroup": true
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls heldByAnother (NoDivision__c only)"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "name_": "Typed",
+      "savedName": "Bunk 3",
+      "target": null,
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
     }
   ]
 }

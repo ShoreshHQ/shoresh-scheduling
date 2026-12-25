@@ -52,13 +52,14 @@ TypeScript (`cloudflare/test/setup-rules.test.ts`) and the JavaScript
 `apex-recorded.json` and `more-recorded.json`, each case citing the Apex test or rule it was drawn from; nothing
 here ran Apex.
 
-The order of a save, as Salesforce meets it, is the order a caller asks these in: first anything archived
-(`archivedRefusal`), then the record's before-save triggers (its links to another season or program, its
-name taken), then the required fields, then the validation rules. A function that holds more than one of
-these gives them in that order and says which is first in its own header; where a kind has them in
-separate functions (a location's type season, then its groups that fit; an offering's activity, then its
-fields) the header says so too. A save that writes several kinds is checked by the clash rule of
-fixed and recurring activities once at its end (register 190).
+The order of a save, as Salesforce meets it: first the two refusals made before anything is written
+(an activity that is its own rain plan, and a season's name another season has: `ScreenSaves`), then
+anything archived (`archivedRefusal`), then the record's before-save triggers (its links to another
+season or program, its name taken), then the required fields, then the validation rules. A function
+that holds more than one of these gives them in that order and says which is first in its own header;
+where a kind has them in separate functions (a location's type season, then its groups that fit; an
+offering's activity, then its fields) the header says so too. A save that writes several kinds is
+checked by the clash rule of fixed and recurring activities once at its end (register 190).
 
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 

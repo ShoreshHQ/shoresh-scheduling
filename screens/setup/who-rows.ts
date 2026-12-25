@@ -56,6 +56,10 @@ function ownerCheck(
   words: SetupWords
 ): string | null {
   const target = row.division !== null ? "Division" : "Group";
+  if (facts.ownerSeason === null) {
+    // The owner is not found (or not readable): the trigger has nothing to check it against.
+    return null;
+  }
   if (row.electiveSet !== null) {
     // ElectiveSetWhoRows.refuse
     const oneOfEach =
@@ -91,7 +95,8 @@ function ownerCheck(
 /**
  * Why a who row is refused, or null: its owner's checks, then `ExactlyOneOwner` (exactly one of a
  * recurring activity, a linked choice and an elective set), then `ExactlyOneTarget` (one division
- * or one group). A row whose owner is not known is not checked by the trigger.
+ * or one group). A row whose owner's season is not known (`ownerSeason` null) is not checked by
+ * the trigger, only by the validation rules.
  */
 export function whoRowRefusal(
   row: WhoRow,

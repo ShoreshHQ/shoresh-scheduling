@@ -87,6 +87,16 @@ function byOrder(a: Order, b: Order, nullsLast: boolean): number {
   return a - b;
 }
 
+/**
+ * A name in SOQL's order (`ProgramReads.groupsOf`: `ORDER BY ... Name, Id`): without regard to
+ * capitals, and two names that differ only by them are equal, so the next key (the id) decides, as
+ * the core does (register 171, 172). Ids are compared exactly (`byText`).
+ */
+function byName(a: string, b: string): number {
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
 /** Text in order without regard to capitals, then exactly. */
 function byText(a: string, b: string): number {
   const [x, y] = [a.toLowerCase(), b.toLowerCase()];
@@ -130,9 +140,9 @@ function groupsAtCamp(
       const [x, y] = [divisions.get(a.division), divisions.get(b.division)];
       return (
         byOrder(x?.sortOrder ?? null, y?.sortOrder ?? null, true) ||
-        byText(x?.name ?? "", y?.name ?? "") ||
+        byName(x?.name ?? "", y?.name ?? "") ||
         byOrder(a.sortOrder, b.sortOrder, true) ||
-        byText(a.name, b.name) ||
+        byName(a.name, b.name) ||
         byText(a.id, b.id)
       );
     });

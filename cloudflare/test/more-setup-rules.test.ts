@@ -27,7 +27,12 @@ import {
   type ElectiveSetSave,
   type OfferingLinks
 } from "../../screens/setup/electives.ts";
+import {
+  groupMoveRefusal,
+  type MoveTarget
+} from "../../screens/setup/groups.ts";
 import { sameSeason } from "../../screens/setup/links.ts";
+import { archivedRefusal, BRING_IT_BACK } from "../../screens/setup/season.ts";
 import {
   groupsThatFitRefusal,
   locationTypeRefusal,
@@ -584,6 +589,50 @@ describe("who a recurring activity or an elective set is for (CoverageTriggerHan
     it(`${one.name} (${one.cite})`, () => {
       assert.equal(
         whoRowRefusal(one.row, one.facts, wordsOf(one.words)),
+        one.says
+      );
+    });
+  }
+});
+
+describe("an archived season (ArchivedSeasons.refusal)", () => {
+  interface ArchivedCase {
+    name: string;
+    season: string;
+    savedName?: string;
+    screen: boolean;
+    says: string;
+    cite: string;
+  }
+  for (const one of more<ArchivedCase>("archived")) {
+    it(`${one.name} (${one.cite})`, () => {
+      const says = archivedRefusal(one.season, one.savedName);
+      assert.equal(one.screen ? `${says} ${BRING_IT_BACK}` : says, one.says);
+    });
+  }
+});
+
+describe("a group moves to another division (GroupMoves)", () => {
+  interface MoveCase {
+    name: string;
+    name_: string;
+    savedName?: string;
+    target: MoveTarget | null;
+    origin: string;
+    words: string;
+    says: string | null;
+    cite: string;
+  }
+  for (const one of more<MoveCase>("groupMoves")) {
+    it(`${one.name} (${one.cite})`, () => {
+      assert.equal(
+        groupMoveRefusal(
+          one.name_,
+          one.target,
+          one.origin,
+          wordsOf(one.words),
+          one.savedName
+        ),
         one.says
       );
     });

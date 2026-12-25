@@ -7,7 +7,9 @@
  * Today's copies: `c/importEngine` noDivision.js, Apex `NoDivisions`, and Camp Setup's Program
  * screen (program.js `divisions`: a new group starts "AllDay").
  */
+import { named } from "./names.ts";
 import type { Division, Group } from "./setup.ts";
+import type { SetupWords } from "./words.ts";
 
 /** What a new group starts with besides its name and division (program.js `divisions`). */
 export const NEW_GROUP_AVAILABILITY: Group["availability"] = "AllDay";
@@ -82,4 +84,39 @@ export function emptyHolders(
       holdsNoDivision(division) &&
       !groups.some(({ division: held }) => held === division.id)
   );
+}
+
+/** What a group's new division is, as `GroupMoves` reads it. */
+export interface MoveTarget {
+  readonly program: string;
+  /** The division's record holds a group that has no division. */
+  readonly noDivision: boolean;
+  /** Whether it holds a group other than the one moving. */
+  readonly holdsAnotherGroup: boolean;
+}
+
+/**
+ * Why a group cannot move to this division (`GroupMoves.refuseOtherPrograms`, a before-save trigger on
+ * a group whose division changed), said with the group's name, or the name it has saved: no division
+ * to join (none found, or another group's holding record, DIV-1.1) is "Pick its division.", and a
+ * division of another program than the group's own is "Groups can move only to another division of
+ * their own program." `target`: the division, or null when it is not found. `origin`: the program
+ * the group is in now.
+ */
+export function groupMoveRefusal(
+  name: string,
+  target: MoveTarget | null,
+  origin: string,
+  words: SetupWords,
+  savedName?: string
+): string | null {
+  const says = (message: string): string => named(savedName ?? name, message);
+  if (target === null || (target.noDivision && target.holdsAnotherGroup)) {
+    return says(`Pick its ${words.sIn("Division")}.`);
+  }
+  return target.program === origin
+    ? null
+    : says(
+        `${words.p("Group")} can move only to another ${words.sIn("Division")} of their own ${words.sIn("Program")}.`
+      );
 }

@@ -337,6 +337,20 @@ describe("the order of a started day's blocks and groups (ProgramReads: SOQL's o
     }
   });
 
+  it("two names that differ only by capitals are equal: the id decides, whichever way they are given (ProgramReads.groupsOf: ORDER BY ... Name, Id)", () => {
+    const given = [
+      group("g1", "bunk a", "d1", null),
+      group("g2", "Bunk A", "d1", null)
+    ];
+    for (const groups of [given, given.toReversed()]) {
+      const [day] = days(startWeek(camp({ groups }), "p1", "w1", standard));
+      assert.deepEqual(
+        day?.groups.map(({ id }) => id),
+        ["g1", "g2"]
+      );
+    }
+  });
+
   it("groups with everything else the same are ordered by id", () => {
     const from = camp({
       groups: [group("gb", "Same", "d1", 1), group("ga", "Same", "d1", 1)]

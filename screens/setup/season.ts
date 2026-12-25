@@ -120,12 +120,24 @@ export function seasonRefusals(
   return server === null ? [] : [server];
 }
 
+/** What a screen adds to the sentence above, which an AI is not told but is given as a fix. */
+export const BRING_IT_BACK = "Bring it back first.";
+
 /**
  * Why nothing in an archived season can be changed (`ArchivedSeasons.refusal`, WEEK-1.10): every
- * insert, change or delete of a record in it is refused first, before any other check of its kind,
- * whoever makes it. A screen adds what to do ("Bring it back first."). The records do not say a
- * season is archived yet, so a caller that knows says it with the season's name.
+ * insert, change or delete of a record in it is refused first, before any other check of its kind
+ * that is made by a trigger, whoever makes it. A row that has a name is named by the name it has
+ * saved (`savedName`; none for kinds named by a number, `UserModeWrites.nameOf`):
+ * `"Pool": "Summer 2026" is archived, so it can't be changed.` A screen adds `BRING_IT_BACK`
+ * (RowSavesTest.aRefusedRenameNamesTheRowByTheNameItHas). Two refusals are made before the write
+ * and so before this one: an activity that is its own rain plan, and a season's name another
+ * has (`ScreenSaves.refuseWhatCannotBeSaved`). The records do not say a season is archived yet, so
+ * a caller that knows says it with the season's name.
  */
-export function archivedRefusal(seasonName: string): string {
-  return `"${seasonName}" is archived, so it can't be changed.`;
+export function archivedRefusal(
+  seasonName: string,
+  savedName?: string
+): string {
+  const says = `"${seasonName}" is archived, so it can't be changed.`;
+  return savedName === undefined ? says : named(savedName, says);
 }
