@@ -8,16 +8,17 @@
  * week. It places the program's fixed and recurring activities that have a time block and are not
  * off that week (`SetTimePlan`, `BlankWeek.runningIn`), and reads the program's elective sets'
  * times (`ElectiveSetTimes`); that rule is to move into the core, as its own piece. Another
- * program's, and one off this week, change nothing here and do not stop a start. `BlankWeek` does
+ * program's, one off this week, and one ticked only for days the week doesn't run on, change nothing
+ * here and do not stop a start. `BlankWeek` does
  * not place special days at all; one on this week is refused here all the same, because a week with
  * one is not a plain week, until its own piece decides how it starts.
  *
  * Every refusal is `BlankWeek`'s or `ProgramReads`'s, in its words, in its order.
  */
 import { refused, type Answer } from "./failure.ts";
-import type { Day } from "./records.ts";
+import { MOST_DAYS, type Day } from "./records.ts";
 import type { Setup } from "../setup/setup.ts";
-import { addDays, weekdayOf } from "../setup/weekdays.ts";
+import { addDays, weekdayOf, type Weekday } from "../setup/weekdays.ts";
 import type { SetupTerm, SetupWords } from "../setup/words.ts";
 
 /** What a week is started from: the season's setup, and what the week may not place yet. */
@@ -30,15 +31,26 @@ export interface StartFrom extends Setup {
   /** What this version cannot place: any that would be in this program's week stops the start. */
   readonly fixedActivities: readonly SetTimed[];
   readonly recurringActivities: readonly SetTimed[];
-  readonly electiveSets: readonly { readonly program: string }[];
+  readonly electiveSets: readonly ElectiveSetAt[];
   readonly specialDays: readonly { readonly week: string }[];
 }
 
-/** A fixed or recurring activity: placed only with a time block, and not in the weeks it is off. */
+/**
+ * A fixed or recurring activity: placed only with a time block, in the weeks it is not off, and on
+ * the days it is ticked for (a recurring activity's own days; null for a fixed one, which runs on
+ * the program's days).
+ */
 export interface SetTimed {
   readonly program: string;
   readonly timeBlock: string | null;
   readonly weeksOff: readonly string[];
+  readonly days: readonly Weekday[] | null;
+}
+
+/** An elective set meets at a time block, on its ticked days; its program is its time block's. */
+export interface ElectiveSetAt {
+  readonly timeBlock: string | null;
+  readonly days: readonly Weekday[];
 }
 
 export interface StartedWeek {
@@ -57,28 +69,6 @@ export function cannotPlaceYet(
       ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`
       : (names[0] ?? "");
   return `${list} would have to be placed in ${program}'s ${words.sIn("Week")}, which a new ${words.sIn("Week")} can't do yet.`;
-}
-
-/** What in this program's week a start cannot place yet: each kind, its capitalised and plain plural. */
-function unplaced(
-  from: StartFrom,
-  program: string,
-  week: string,
-  words: SetupWords
-): (readonly [string, string])[] {
-  const placed = (item: SetTimed): boolean =>
-    item.program === program &&
-    item.timeBlock !== null &&
-    !item.weeksOff.includes(week);
-  const kinds: [boolean, SetupTerm][] = [
-    [from.fixedActivities.some(placed), "FixedActivity"],
-    [from.recurringActivities.some(placed), "RecurringActivity"],
-    [from.electiveSets.some((set) => set.program === program), "ElectiveSet"],
-    [from.specialDays.some((day) => day.week === week), "SpecialDay"]
-  ];
-  return kinds
-    .filter(([present]) => present)
-    .map(([, term]) => [words.p(term), words.pIn(term)] as const);
 }
 
 type Order = number | null;
@@ -148,6 +138,45 @@ function groupsAtCamp(
     });
 }
 
+/**
+ * What in this program's week a start cannot place yet: each kind, its capitalised and plain plural.
+ * `dates` are the days of the week the program runs. An item counts only when `BlankWeek` would put
+ * it somewhere: this program's, at a time block, not off this week, on a day of the week it is
+ * ticked for.
+ */
+function unplaced(
+  from: StartFrom,
+  program: string,
+  week: string,
+  dates: readonly string[],
+  words: SetupWords
+): (readonly [string, string])[] {
+  const weekdays = new Set(dates.map(weekdayOf));
+  const meets = (days: readonly Weekday[] | null): boolean =>
+    days === null || days.some((day) => weekdays.has(day));
+  const placed = (item: SetTimed): boolean =>
+    item.program === program &&
+    item.timeBlock !== null &&
+    !item.weeksOff.includes(week) &&
+    meets(item.days);
+  const ofProgram = (block: string | null): boolean =>
+    from.timeBlocks.some((one) => one.id === block && one.program === program);
+  const kinds: [boolean, SetupTerm][] = [
+    [from.fixedActivities.some(placed), "FixedActivity"],
+    [from.recurringActivities.some(placed), "RecurringActivity"],
+    [
+      from.electiveSets.some(
+        (set) => ofProgram(set.timeBlock) && meets(set.days)
+      ),
+      "ElectiveSet"
+    ],
+    [from.specialDays.some((day) => day.week === week), "SpecialDay"]
+  ];
+  return kinds
+    .filter(([present]) => present)
+    .map(([, term]) => [words.p(term), words.pIn(term)] as const);
+}
+
 /** Each date of the week, the first to the last. */
 function datesOf(start: string, end: string): string[] {
   const dates: string[] = [];
@@ -199,7 +228,12 @@ export function startWeek(
   if (dates.length === 0) {
     return refused(`${program.name} does not run on any day of ${week.name}.`);
   }
-  const cannot = unplaced(from, program.id, week.id, words);
+  if (dates.length > MOST_DAYS) {
+    return refused(
+      `${week.name} has ${String(dates.length)} days ${program.name} runs on, and a ${words.sIn("Week")} holds at most ${String(MOST_DAYS)}.`
+    );
+  }
+  const cannot = unplaced(from, program.id, week.id, dates, words);
   if (cannot.length > 0) {
     return refused(cannotPlaceYet(cannot, program.name, words));
   }

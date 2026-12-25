@@ -49,6 +49,12 @@ const WEEKDAYS = [
 const OWN = {
   standard: [],
   sessions: [{ term: "Week", singular: "Session", plural: "Sessions" }],
+  setwords: [
+    { term: "FixedActivity", singular: "Standing", plural: "Standings" },
+    { term: "RecurringActivity", singular: "Daily", plural: "Dailies" },
+    { term: "ElectiveSet", singular: "Choice", plural: "Choices" },
+    { term: "SpecialDay", singular: "Event day", plural: "Event days" }
+  ],
   camp: [
     { term: "Season", singular: "Session", plural: "Sessions" },
     { term: "Division", singular: "Edah", plural: "Edot" },
@@ -60,7 +66,7 @@ const termsOf = (table) =>
   buildTerms(OWN[table].map((row) => ({ ...row, isCustom: true })));
 
 describe("the words the shared cases use are today's c/terms", () => {
-  it.each(["standard", "sessions", "camp"])("%s", (table) => {
+  it.each(["standard", "sessions", "camp", "setwords"])("%s", (table) => {
     const t = termsOf(table);
     Object.entries(words[table]).forEach(([term, [s, p, sIn, pIn]]) => {
       expect([t.s(term), t.p(term), t.sIn(term), t.pIn(term)]).toEqual([

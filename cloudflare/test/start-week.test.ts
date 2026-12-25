@@ -260,7 +260,7 @@ describe("a week refused, in BlankWeek's words and order", () => {
 });
 
 describe("what is left out is refused, not left out unsaid", () => {
-  const fixed = { program: "p1", timeBlock: "t1", weeksOff: [] };
+  const fixed = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };
   const before: [string, Partial<StartFrom>, string][] = [
     [
       "a fixed activity",
@@ -274,7 +274,7 @@ describe("what is left out is refused, not left out unsaid", () => {
     ],
     [
       "an elective set",
-      { electiveSets: [{ program: "p1" }] },
+      { electiveSets: [{ timeBlock: "t1", days: MF }] },
       "Elective sets would have to be placed in Main's week, which a new week can't do yet."
     ],
     [
@@ -319,7 +319,10 @@ describe("what is left out is refused, not left out unsaid", () => {
       { recurringActivities: [{ ...fixed, weeksOff: ["w1"] }] },
       { fixedActivities: [{ ...fixed, timeBlock: null }] },
       { recurringActivities: [{ ...fixed, timeBlock: null }] },
-      { electiveSets: [{ program: "p2" }] },
+      { electiveSets: [{ timeBlock: "t2", days: MF }] },
+      { electiveSets: [{ timeBlock: null, days: MF }] },
+      { electiveSets: [{ timeBlock: "t1", days: ["Saturday"] }] },
+      { recurringActivities: [{ ...fixed, days: ["Saturday"] }] },
       { specialDays: [{ week: "w2" }] }
     ];
     for (const change of fine) {
@@ -686,6 +689,132 @@ describe("what a started day holds (BlankWeek, BlankDay)", () => {
       campWeekOf(from, days(startWeek(from, "p1", "w1", standard)))
     );
     assert.ok("answer" in whole, JSON.stringify(whole));
+  });
+});
+
+describe("only the days an item is ticked for count (BlankWeek.runningIn, runDays)", () => {
+  const wedToFri = [
+    {
+      id: "w1",
+      name: "Week 1",
+      startDate: "2026-07-01",
+      endDate: "2026-07-03",
+      sortOrder: 1
+    }
+  ];
+  const recurring = (days: Weekday[]) => ({
+    program: "p1",
+    timeBlock: "t1",
+    weeksOff: [],
+    days
+  });
+
+  it("a Monday-only recurring activity does not stop a Wednesday to Friday week", () => {
+    const from = camp({
+      weeks: wedToFri,
+      recurringActivities: [recurring(["Monday"])]
+    });
+    assert.ok("answer" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("one ticked for a day of the week does", () => {
+    const from = camp({
+      weeks: wedToFri,
+      recurringActivities: [recurring(["Monday", "Friday"])]
+    });
+    assert.ok("failure" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("an elective set meets on its ticked days only", () => {
+    const monday = camp({
+      weeks: wedToFri,
+      electiveSets: [{ timeBlock: "t1", days: ["Monday"] }]
+    });
+    assert.ok("answer" in startWeek(monday, "p1", "w1", standard));
+    const wednesday = camp({
+      weeks: wedToFri,
+      electiveSets: [{ timeBlock: "t1", days: ["Wednesday"] }]
+    });
+    assert.ok("failure" in startWeek(wednesday, "p1", "w1", standard));
+  });
+
+  it("a fixed activity runs on the program's days, so any day of the week", () => {
+    const from = camp({
+      weeks: wedToFri,
+      fixedActivities: [{ ...recurring(["Monday"]), days: null }]
+    });
+    assert.ok("failure" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("each kind is said in the camp's own word for it", () => {
+    const own = wordsOf("setwords");
+    const base = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };
+    const say = (change: Partial<StartFrom>): string =>
+      says(startWeek(camp(change), "p1", "w1", own));
+    assert.match(say({ fixedActivities: [base] }), /^Standings would/);
+    assert.match(say({ recurringActivities: [base] }), /^Dailies would/);
+    assert.match(
+      say({ electiveSets: [{ timeBlock: "t1", days: MF }] }),
+      /^Choices would/
+    );
+    assert.match(say({ specialDays: [{ week: "w1" }] }), /^Event days would/);
+  });
+});
+
+describe("how long a week can be (records.ts MOST_DAYS)", () => {
+  /** A program that runs every day, and a week of this many days. */
+  function longWeek(count: number): StartFrom {
+    return camp({
+      programs: [
+        {
+          id: "p1",
+          name: "Main",
+          days: [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+          ],
+          sortOrder: 1
+        }
+      ],
+      weeks: [
+        {
+          id: "w1",
+          name: "Week 1",
+          startDate: "2026-01-01",
+          endDate: dateOf(timeOf("2026-01-01") + (count - 1) * 86_400_000),
+          sortOrder: 1
+        }
+      ]
+    });
+  }
+
+  for (const count of [31, 32, 40, 366]) {
+    it(`a week of ${String(count)} running days is started, and the records open it`, () => {
+      const from = longWeek(count);
+      const started = days(startWeek(from, "p1", "w1", standard));
+      assert.equal(started.length, count);
+      const opened = readAs(campWeek, campWeekOf(from, started));
+      assert.ok("answer" in opened, JSON.stringify(opened).slice(0, 300));
+    });
+  }
+
+  it("the core builds a week of forty days", () => {
+    const from = longWeek(40);
+    const week = campWeekOf(from, days(startWeek(from, "p1", "w1", standard)));
+    const made = generated({ ...week, seen: "1" }, 1);
+    assert.equal(made.days.length, 40);
+  });
+
+  it("more than a year's days is refused in plain words", () => {
+    assert.equal(
+      says(startWeek(longWeek(367), "p1", "w1", standard)),
+      "Week 1 has 367 days Main runs on, and a week holds at most 366."
+    );
   });
 });
 

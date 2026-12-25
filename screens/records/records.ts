@@ -52,6 +52,9 @@ const weekday = oneOf(
  */
 const MANY = 100_000;
 
+/** The most days one week holds: a year. The core has no limit of its own; a request's bytes stop it sooner. */
+export const MOST_DAYS = 366;
+
 /** One program's week, with everything Generate needs. */
 export const whatToRead = record({
   what: oneOf("week"),
@@ -280,7 +283,7 @@ const campWeekFields = {
   schedule: record({
     /** The option the week was built with; null until it is built. */
     option: orNull(option),
-    days: list(day, 31),
+    days: list(day, MOST_DAYS),
     notes: orNull(notes)
   })
 };
@@ -303,7 +306,7 @@ export const change = record({
   week: id,
   seen,
   option,
-  days: list(dayCells, 31),
+  days: list(dayCells, MOST_DAYS),
   notes: orNull(notes)
 });
 export type Change = Of<typeof change>;

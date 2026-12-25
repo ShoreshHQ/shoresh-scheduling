@@ -111,6 +111,15 @@ export interface WeekTyped {
 }
 
 /**
+ * Whether a new week's Add waits, saying nothing, for a name: every required column is filled
+ * before the blank row is sent (editableTable `complete`), so a week with no name never reaches
+ * the server's refusals.
+ */
+export function weekWaitsForAName(name: string): boolean {
+  return name.trim() === "";
+}
+
+/**
  * Why a week is refused, in the words it is shown with its name (WEEK-1.3), the first thing
  * Salesforce meets, in its own order of work:
  * 1. no start day: required (a week saved has one, so no other week can share it);
@@ -118,7 +127,9 @@ export interface WeekTyped {
  *    which runs before the required check);
  * 3. no end day: required;
  * 4. it ends before it starts (validation rule `Week__c.EndOnOrAfterStart`).
- * A week one day long is a week, and no length is too long: nothing in today's app limits it.
+ * A week one day long is a week, and none is too long here: nothing in today's app limits it
+ * (`startWeek` refuses one holding more days than a week record can, `MOST_DAYS`). A week with no
+ * name waits: the table's Add does not send it (`weekWaitsForAName`), so nothing is said.
  * `others`: the season's other weeks. A week already saved is named by the name it has, so a
  * refused rename takes `savedName`.
  */
@@ -128,6 +139,9 @@ export function weekRefusal(
   words: SetupWords,
   savedName?: string
 ): string | null {
+  if (weekWaitsForAName(typed.name)) {
+    return null;
+  }
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
   if (typed.startDate === "") {

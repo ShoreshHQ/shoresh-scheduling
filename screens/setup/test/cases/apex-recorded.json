@@ -358,6 +358,19 @@
       "words": "standard",
       "says": null,
       "cite": "no validation rule or trigger on Week__c checks its length (WeekTriggerHandler.cls, Week__c validationRules/EndOnOrAfterStart only)"
+    },
+    {
+      "name": "a week with no name waits: nothing is said",
+      "typed": {
+        "name": " ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "waits": true,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete (a required column left blank keeps Add waiting)"
     }
   ],
   "fill": [
@@ -1257,7 +1270,7 @@
         "field": "name",
         "says": "Something required is blank. Fill it in and save again."
       },
-      "cite": "ScreenErrors.cls withName (a blank name is not named)"
+      "cite": "our own rule, not shown by any Apex test or rule: the box stops a blank name before anything is sent, so the server's answer for one is the plain required-field sentence, unnamed because there is no name"
     },
     {
       "name": "a refused rename is named by the name the season has",

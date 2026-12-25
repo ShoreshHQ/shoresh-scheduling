@@ -83,5 +83,18 @@
       "elective sets"
     ],
     "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+  },
+  "setwords": {
+    "Season": ["Season", "Seasons", "season", "seasons"],
+    "Week": ["Week", "Weeks", "week", "weeks"],
+    "Program": ["Program", "Programs", "program", "programs"],
+    "Division": ["Division", "Divisions", "division", "divisions"],
+    "Group": ["Group", "Groups", "group", "groups"],
+    "TimeBlock": ["Time block", "Time blocks", "time block", "time blocks"],
+    "Activity": ["Activity", "Activities", "activity", "activities"],
+    "FixedActivity": ["Standing", "Standings", "Standing", "Standings"],
+    "RecurringActivity": ["Daily", "Dailies", "Daily", "Dailies"],
+    "ElectiveSet": ["Choice", "Choices", "Choice", "Choices"],
+    "SpecialDay": ["Event day", "Event days", "Event day", "Event days"]
   }
 }

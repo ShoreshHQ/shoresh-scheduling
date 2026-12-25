@@ -62,6 +62,7 @@ import {
 } from "../../screens/setup/weekdays.ts";
 import {
   weekRefusal,
+  weekWaitsForAName,
   weeksOf,
   weeksToFill
 } from "../../screens/setup/weeks.ts";
@@ -271,6 +272,7 @@ describe("a season's weeks, as filled, refused or added by hand", () => {
     words: string;
     savedName?: string;
     says: string | null;
+    waits?: boolean;
     cite: string;
   }
   for (const one of cases<WeekCase>("apex-recorded.json", "weeks")) {
@@ -281,6 +283,19 @@ describe("a season's weeks, as filled, refused or added by hand", () => {
       );
     });
   }
+
+  it("a week with no name waits for one, as the table does", () => {
+    assert.equal(weekWaitsForAName(""), true);
+    assert.equal(weekWaitsForAName("  "), true);
+    assert.equal(weekWaitsForAName("Week 1"), false);
+    for (const one of cases<WeekCase>("apex-recorded.json", "weeks")) {
+      assert.equal(
+        weekWaitsForAName(one.typed.name),
+        one.waits ?? false,
+        one.name
+      );
+    }
+  });
 
   it("a refusal that names the row, once (ScreenErrors.withName)", () => {
     assert.equal(
@@ -309,6 +324,26 @@ describe("a season as typed (WEEK-1.3, WEEK-1.8)", () => {
       );
     });
   }
+
+  it("a refused rename of a season, past the box, is named by the saved name", () => {
+    const typed = {
+      name: "Summer 2027",
+      startDate: "2026-06-29",
+      endDate: "2026-06-28"
+    };
+    assert.deepEqual(
+      seasonRefusals(typed, [], wordsOf("standard"), "Summer 2026"),
+      [
+        {
+          field: "endDate",
+          says: '"Summer 2026": Last day is before First day.'
+        }
+      ]
+    );
+    assert.deepEqual(seasonRefusals(typed, [], wordsOf("standard")), [
+      { field: "endDate", says: '"Summer 2027": Last day is before First day.' }
+    ]);
+  });
 
   interface SaveCase {
     name: string;
