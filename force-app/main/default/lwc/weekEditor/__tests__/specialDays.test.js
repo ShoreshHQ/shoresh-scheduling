@@ -532,7 +532,7 @@ describe("c-week-editor: special days and events", () => {
   });
 
   // WEEK-6.4 (Greg 2026-11-12): a message never moves the screen.
-  it("keeps every message in the bar's free room, which is there with no message", async () => {
+  it("keeps every message in the bar's place for it, which is there with no message", async () => {
     const setUpWith = jest
       .fn()
       .mockResolvedValue('"Color War" is set up as a special event.');
