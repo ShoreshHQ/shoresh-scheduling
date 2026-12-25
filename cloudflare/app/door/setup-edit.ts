@@ -5,6 +5,7 @@ import {
   type RowChange,
   type SeasonSetup
 } from "../../../screens/records/setup.ts";
+import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
 import {
   notFound,
@@ -19,6 +20,7 @@ import {
   fullSetup,
   knownToCamp,
   goneHolderRow,
+  MOST_NOTES,
   moreRow,
   typeRow,
   type FullSetup,
@@ -168,6 +170,9 @@ export class Edit implements SetupEdit {
     } as unknown as RowChange);
     if ("notes" in row) {
       const { id, notes } = row as unknown as More;
+      if (notes !== null && notes.length > MOST_NOTES) {
+        throw refusalFromServer(named(String(row["name"]), TOO_LONG));
+      }
       const locationType = (row["locationType"] ?? null) as string | null;
       this.beside.push(moreRow(id, { id, locationType, notes }));
     }

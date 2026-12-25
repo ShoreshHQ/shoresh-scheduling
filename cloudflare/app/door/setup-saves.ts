@@ -2,7 +2,7 @@
  * A setup table's row, saved: added, or changed only where it is still as the person saw it (Apex
  * RowSaves, SeenSaves, ScreenSaves), with what a screen sends beside it (ScreenSaveExtras).
  */
-import { OBJECT } from "c/schema";
+import { FIELD, OBJECT } from "c/schema";
 import { setupKind } from "c/setupKinds";
 import { locationTypeRefusal } from "../../../screens/setup/locations.ts";
 import type { Sent } from "./calls.ts";
@@ -13,10 +13,13 @@ import {
   asRecord,
   changesIn,
   comparable,
+  keptFields,
+  named,
   termOf,
   type Row,
   type Term
 } from "./fields.ts";
+import { SEASON_STATUS } from "./translate.ts";
 import {
   blankRow,
   cantSave,
@@ -67,6 +70,12 @@ function recordIn(sent: unknown): Record_ {
   if (Object.keys(fields).some((name) => !shown.has(name))) {
     throw refusalFromServer("These screens can't change that.");
   }
+  const status = named(FIELD, "Season", "Status");
+  refuseTheRest(fields, [
+    kind.parent ?? "",
+    ...keptFields(term),
+    ...(fields[status] === SEASON_STATUS ? [status] : [])
+  ]);
   return { term, id: typeof id === "string" ? id : null, fields };
 }
 

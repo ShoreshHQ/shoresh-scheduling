@@ -15,18 +15,26 @@ import {
 import type { CampInTab, KeptRow } from "./camp.ts";
 
 export const LOCATION_TYPES = "locationTypes";
-const locationType = record({ id, season: id, name, sortOrder: order });
+export const locationType = record({ id, season: id, name, sortOrder: order });
 export type LocationType = Of<typeof locationType>;
 
+/** What a person calls a camp they begin here (seasons.ts): a camp's file has no name of its own. */
+export const campNamed = record({ id, name });
+/** A season that takes no change until it is brought back (camp.ts), under its own id. */
+export const archivedSeason = record({ id });
+
 const GONE_HOLDERS = "goneHolders";
-const goneHolder = record({ id });
+export const goneHolder = record({ id });
+
+/** The longest note Salesforce takes (Notes__c of each kind that has one; a test reads them). */
+export const MOST_NOTES = 32_768;
 
 /** What else is kept of a row of setup, under its own id. */
 const MORE = "setupMore";
-const more = record({
+export const more = record({
   id,
   locationType: orNull(id),
-  notes: orNull(text(100_000))
+  notes: orNull(text(MOST_NOTES))
 });
 export type More = Of<typeof more>;
 const none = (of: string): More => ({
@@ -53,7 +61,7 @@ export interface FullSetup extends Omit<
 export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   const last = (sortOrder: number | null): number => sortOrder ?? Infinity;
   const locationTypes = camp
-    .kept(LOCATION_TYPES, locationType)
+    .kept(LOCATION_TYPES)
     .filter(({ season }) => season === setup.season.id)
     .sort(
       (a, b) =>
@@ -61,7 +69,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
         a.name.localeCompare(b.name) ||
         (a.id < b.id ? -1 : 1)
     );
-  const known = new Map(camp.kept(MORE, more).map((one) => [one.id, one]));
+  const known = new Map(camp.kept(MORE).map((one) => [one.id, one]));
   const withMore = <T extends { readonly id: string }>(
     rows: readonly T[]
   ): (T & More)[] =>
@@ -73,9 +81,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   return {
     ...setup,
     locationTypes,
-    goneHolders: new Set(
-      camp.kept(GONE_HOLDERS, goneHolder).map((one) => one.id)
-    ),
+    goneHolders: new Set(camp.kept(GONE_HOLDERS).map((one) => one.id)),
     // Each type's together, those with none last (SeasonSetupReader).
     locations: withMore(setup.locations).sort((a, b) => typeAt(a) - typeAt(b)),
     activities: withMore(setup.activities),
@@ -85,8 +91,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
 
 /** This id, or the season's of a location type: the camp knows every other row of setup itself. */
 export const knownToCamp = (camp: CampInTab, of: unknown): unknown =>
-  camp.kept(LOCATION_TYPES, locationType).find(({ id }) => id === of)?.season ??
-  of;
+  camp.kept(LOCATION_TYPES).find(({ id }) => id === of)?.season ?? of;
 
 export const typeRow = (id: string, row: LocationType | null): KeptRow => ({
   kind: LOCATION_TYPES,

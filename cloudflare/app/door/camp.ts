@@ -18,15 +18,16 @@ import {
   type SetupSaved
 } from "../../../screens/records/setup.ts";
 import { keyOf } from "../../../screens/records/setup-plan.ts";
-import { readAs, type Shape } from "../../../screens/records/shape.ts";
+import { readAs } from "../../../screens/records/shape.ts";
 import {
   archivedRefusal,
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
+import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
-import { draftOf, schedule, SCHEDULES } from "./schedules.ts";
+import { draftOf, SCHEDULES } from "./schedules.ts";
 import { startedWeek, type Started } from "./start-week.ts";
 
 export type { KeptRow };
@@ -114,12 +115,12 @@ export interface CampInTab {
   readonly weeks: () => Promise<readonly KeptWeek[]>;
   /**
    * Keeps these rows of a family's own, all or none, added, changed or deleted. When the tab can't
-   * keep them, or a schedule isn't one a screen could open, it refuses as Apex would and nothing has
+   * keep them, or one isn't of its kind's shape (kept-kinds.ts), it refuses as Apex would and nothing has
    * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
-  readonly kept: <T>(kind: string, shape: Shape<T>) => T[];
+  readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
   /** Every row of the season `of` is that isn't as the file has it. */
   readonly changes: (of?: unknown) => Promise<readonly ChangedRow[]>;
 }
@@ -175,16 +176,6 @@ function differences(
   });
 }
 
-/** Setup's rows are the camp's own to check, so no family keeps one as its own. */
-function refuseSetups(rows: readonly KeptRow[]): void {
-  const ofSetup = rows.find(({ kind }) =>
-    LIST_KINDS.some((one) => one === kind)
-  );
-  if (ofSetup !== undefined) {
-    throw new Error(`${ofSetup.kind} is changed with changeSetup`);
-  }
-}
-
 /**
  * A build with every fixed and recurring activity by the name this week was kept with: one renamed
  * in setup since is still the one that was there, and the store would take it for another.
@@ -219,16 +210,11 @@ export function campInThisTab(
   askCore: (request: string) => Promise<string>
 ): CampInTab {
   const kept = new KeptInTab(tab, `${KEPT} ${file}`);
-  const keptOf = <T>(kind: string, shape: Shape<T>): T[] =>
-    kept.rows
-      .filter((one) => one.kind === kind && one.row !== null)
-      .map(({ row }) => {
-        const read = readAs(shape, row);
-        if ("failure" in read) {
-          throw new Error(`Not kept as ${kind}: ${JSON.stringify(read)}`);
-        }
-        return read.answer;
-      });
+  // Each was held to its kind's shape as it was kept, or as this page opened.
+  const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
+    kept.rows.flatMap((one) =>
+      one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
+    );
 
   let there: Promise<KeptCamp> | undefined;
   const got = async (): Promise<KeptCamp> => {
@@ -422,7 +408,7 @@ export function campInThisTab(
       ...camp.schedules
         .filter(goes)
         .map(({ program, week }) => draftOf(program, week)),
-      ...keptOf(SCHEDULES, schedule)
+      ...keptOf(SCHEDULES)
         .filter((one) =>
           goes({ ...one, season: seasonOf.get(one.program) ?? "" })
         )
@@ -505,7 +491,6 @@ export function campInThisTab(
         }),
       save: (change, rows = []) =>
         inTurn(async () => {
-          refuseSetups(rows);
           if (isArchived(change.season)) {
             const about = { of: change.season };
             refuseArchived(setupOf(await campNow(), about.of), about);
@@ -525,7 +510,6 @@ export function campInThisTab(
       )?.notPlaced ?? [],
     weeks: async () => touched(await campNow()),
     keep(rows) {
-      refuseSetups(rows);
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,

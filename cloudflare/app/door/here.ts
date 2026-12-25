@@ -5,7 +5,7 @@ import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
-import { draftOf, schedule, SCHEDULES, type Schedule } from "./schedules.ts";
+import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
 export type { Row };
@@ -132,13 +132,11 @@ export function hereIn(
       notes,
       days
     })),
-    ...camp.kept(SCHEDULES, schedule)
+    ...camp.kept(SCHEDULES)
   ];
 
   const ofSchedule = async (scheduleId: unknown): Promise<Week> => {
-    const kept = camp
-      .kept(SCHEDULES, schedule)
-      .find((one) => one.id === scheduleId);
+    const kept = camp.kept(SCHEDULES).find((one) => one.id === scheduleId);
     if (kept !== undefined) {
       const { option, notes, days, revision } = kept;
       const week = await opened(kept.program, kept.week);

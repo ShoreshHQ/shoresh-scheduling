@@ -19,6 +19,9 @@ import type { FullSetup } from "./setup-rows.ts";
 /** The records keep no camp of their own: a season's camp is this one. */
 export const CAMP = "camp";
 
+/** The status every season is in: what one starts with. No screen shows it, or sends another. */
+export const SEASON_STATUS = "Planning";
+
 export const seasonRow = (
   { season }: Pick<SeasonSetup, "season">,
   isArchived: boolean
@@ -26,6 +29,7 @@ export const seasonRow = (
   ...asRecord("Season", season),
   ...record("Season", season.id, season.name, {
     Camp: CAMP,
+    Status: SEASON_STATUS,
     Archived: isArchived
   }),
   [named(PARENT, "Season", "Camp")]: { Id: CAMP }

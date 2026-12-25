@@ -3,9 +3,12 @@
  * the medium made-up camp. The sentences are the ones Salesforce says, stated here by hand.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import { MOST_NOTES } from "../app/door/setup-rows.ts";
 import {
   answerWith,
   ask,
@@ -16,6 +19,10 @@ import {
   tab
 } from "./app-doors.ts";
 
+const OBJECTS = path.resolve(
+  import.meta.dirname,
+  "../../force-app/main/default/objects"
+);
 const CAMP = campWithTimes("medium");
 const MEDIUM = fileOf(CAMP);
 let camp: CampInTab;
@@ -317,6 +324,97 @@ describe("a row of a setup table", () => {
       says(CANT)
     );
     assert.deepEqual(await camp.setup(), before);
+  });
+
+  it("takes the longest text Salesforce does, and refuses any longer in today's words", async () => {
+    const season = { Season__c: "season" };
+    const tooLong = (name: string): string =>
+      `"${name}": Something typed is too long. Shorten it and save again.`;
+    for (const object of ["Location", "Activity", "StaffMember"]) {
+      const field = readFileSync(
+        path.join(OBJECTS, `${object}__c/fields/Notes__c.field-meta.xml`),
+        "utf8"
+      );
+      const most = Number(/<length>(\d+)</.exec(field)?.[1]);
+      assert.ok(most > 0);
+      if (object === "Activity") {
+        // Its notes are saved in its details.
+        assert.equal(most, MOST_NOTES);
+        continue;
+      }
+      const before = await camp.setup();
+      const notes = (length: number): object => ({
+        ...season,
+        Name: "Kites",
+        Notes__c: "x".repeat(length)
+      });
+      await assert.rejects(
+        added(object, notes(most + 1)),
+        says(tooLong("Kites"))
+      );
+      assert.deepEqual(await camp.setup(), before);
+      await removed(await added(object, notes(most)));
+    }
+    const long = "x".repeat(81);
+    for (const [object, fields] of [
+      ["LocationType", { Name: long }],
+      ["Location", { Name: long }],
+      ["Location", { Name: "Dock", Area__c: long }]
+    ] as const) {
+      await assert.rejects(
+        added(object, { ...season, ...fields }),
+        says(tooLong(fields.Name)),
+        object
+      );
+    }
+  });
+
+  it("never answers as saved a field it doesn't keep", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    await assert.rejects(
+      saveRow(
+        "Season",
+        { Id: "season", Status__c: "Active" },
+        { seen: { Status__c: "Planning" } }
+      ),
+      says("Nothing was saved: this copy can't keep all of that yet.")
+    );
+  });
+
+  it("has a season in the status one starts in", async () => {
+    const [season] = (await ask("SeasonSetupController.getSeasons")) as {
+      Status__c: string;
+    }[];
+    assert.equal(season?.Status__c, "Planning");
+  });
+
+  it("shows locations by their type, and types in their own order", async () => {
+    const season = { Season__c: "season" };
+    const type = (Name: string, SortOrder__c?: number): Promise<string> =>
+      added("LocationType", { ...season, Name, SortOrder__c });
+    const [last, second, first] = [
+      await type("Attic"),
+      await type("Field", 2),
+      await type("Water", 1)
+    ];
+    const at = (Name: string, LocationType__c: string): Promise<string> =>
+      added("Location", { ...season, Name, LocationType__c });
+    const placed = [
+      await at("Loft", last),
+      await at("Diamond", second),
+      await at("Dock", first)
+    ];
+    const setup = (await ask("SeasonSetupController.getSeasonSetupInCamp")) as {
+      locationTypes: { Id: string }[];
+      locations: { Id: string }[];
+    };
+    assert.deepEqual(
+      setup.locationTypes.map(({ Id }) => Id),
+      [first, second, last]
+    );
+    const ids = setup.locations.map(({ Id }) => Id);
+    assert.deepEqual(ids.slice(0, 3), placed.toReversed());
+    assert.ok(ids.length > 3, "those with no type come last");
   });
 
   it("is saved with its weeks off and back on", async () => {
@@ -641,6 +739,10 @@ describe("an activity's details", () => {
   });
 
   it("are refused in today's words", async () => {
+    await assert.rejects(
+      details({ rules: { Id: "a0", Notes__c: "x".repeat(32_769) } }),
+      says('"Swim": Something typed is too long. Shorten it and save again.')
+    );
     const reload = "wasn't saved: reload the page and change it again.";
     for (const [sentence, more] of [
       ["Save the new row in the table first.", { rules: {} }],
@@ -880,10 +982,63 @@ describe("a delete", () => {
     );
   });
 
+  it("counts a schedule a group is in with nothing in it", async () => {
+    const { seen, schedule } = await hereIn(camp).opened();
+    const g = schedule.days[0]?.groups.findIndex(({ id }) => id === "g10");
+    assert.ok(g !== undefined && g >= 0);
+    const saved = await camp.records.save({
+      what: "builtWeek",
+      season: "season",
+      program: "p2",
+      week: "w2",
+      seen,
+      option: 1,
+      notes: null,
+      days: schedule.days.map(({ date, items, rows }) => ({
+        date,
+        items,
+        rows
+      }))
+    });
+    assert.ok("answer" in saved);
+    const now = await hereIn(camp).opened();
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "v1",
+        row: {
+          id: "v1",
+          program: "p2",
+          week: "w2",
+          status: "Version",
+          origin: "Generated",
+          name: null,
+          revision: 1,
+          option: 1,
+          notes: null,
+          days: now.schedule.days.map((day) => ({
+            ...day,
+            rows: day.rows.map((row, i) =>
+              i === g ? row.replace(/[^,]+/g, "") : row
+            )
+          }))
+        }
+      }
+    ]);
+    assert.match(
+      String((await asked("g10"))["message"]),
+      /is in 2 schedules\. Delete anyway\?$/
+    );
+  });
+
   it("says a built week goes too, and how many schedules an activity is in", async () => {
     const here = hereIn(camp);
     const { schedule } = await here.opened();
     await built();
+    const week = byId(
+      (await here.schedules()).map((one) => ({ ...one })),
+      "generated-p2-w2"
+    );
     assert.equal(
       (await asked("w2"))["message"],
       "Delete Week 1? Anything inside it is deleted too. That includes its Generated Schedule."
@@ -916,6 +1071,66 @@ describe("a delete", () => {
       }),
       [{ target: "fix1", week: "w2", cells: lunches }]
     );
+    // Every placement at a location, fixed, recurring and of an activity.
+    const setup = await camp.setup();
+    const at = byId(setup.activities, "a0").location;
+    assert.ok(at);
+    const those = new Set(
+      [
+        ...setup.activities,
+        ...setup.fixedActivities,
+        ...setup.recurringActivities
+      ]
+        .filter(({ location }) => location === at)
+        .map(({ id }) => id)
+    );
+    const cells = week.days
+      .flatMap(({ items, rows }) =>
+        rows.flatMap((row) => {
+          let last: string | null | undefined;
+          return row.split(",").map((cell) => {
+            last = cell === "^" ? last : items[Number(cell) - 1]?.id;
+            return last;
+          });
+        })
+      )
+      .filter((id) => those.has(id ?? "")).length;
+    assert.ok(cells >= 3);
+    const inDrafts = (): Promise<unknown> =>
+      ask("RunsInController.placedInWeeks", {
+        weeksOff: [{ target: at, week: "w2" }]
+      });
+    assert.deepEqual(await inDrafts(), [{ target: at, week: "w2", cells }]);
+    // A saved version isn't the draft: it counts in neither, only as a schedule it is in.
+    const placed = await ask("SetupTablesController.groupPlacements", {
+      groupId: "g00"
+    });
+    const { days, notes, option } = week;
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "v1",
+        row: {
+          id: "v1",
+          program: "p2",
+          week: "w2",
+          status: "Version",
+          origin: "Generated",
+          name: "First try",
+          revision: 1,
+          option,
+          notes,
+          days
+        }
+      }
+    ]);
+    assert.deepEqual(await inDrafts(), [{ target: at, week: "w2", cells }]);
+    assert.deepEqual(
+      await ask("SetupTablesController.groupPlacements", { groupId: "g00" }),
+      placed
+    );
+    assert.match(String((await asked("a0"))["message"]), /in 2 schedules/);
+    camp.keep([{ kind: "schedules", id: "v1", row: null }]);
     await removed("w2");
     assert.deepEqual(await here.schedules(), []);
     await assert.rejects(here.opened("p2", "w2"));
@@ -969,6 +1184,18 @@ describe("a season's weeks and locations", () => {
       Name: "Kites",
       Location__c: other
     });
+    const inProgram = { Program__c: "p2", Location__c: other };
+    const fixed = await added("FixedActivity", {
+      ...inProgram,
+      Name: "Flag",
+      TimeBlock__c: "b1"
+    });
+    const recurring = await added("RecurringActivity", {
+      ...inProgram,
+      Name: "Song",
+      TimeBlock__c: "b3",
+      Tuesday__c: true
+    });
     const merge = (name: string): Promise<unknown> =>
       ask("SetupTablesController.mergeLocations", {
         keepId: keep,
@@ -985,7 +1212,15 @@ describe("a season's weeks and locations", () => {
       )
     );
     await merge("dock");
-    const { locations, activities, weekExceptions } = await camp.setup();
+    const {
+      locations,
+      activities,
+      fixedActivities,
+      recurringActivities,
+      weekExceptions
+    } = await camp.setup();
+    assert.equal(byId(fixedActivities, fixed).location, keep);
+    assert.equal(byId(recurringActivities, recurring).location, keep);
     assert.equal(byId(locations, keep).groupsThatFit, 2);
     assert.ok(locations.every(({ id }) => id !== other));
     assert.equal(byId(activities, activity).location, keep);

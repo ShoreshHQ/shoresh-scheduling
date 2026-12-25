@@ -1,7 +1,5 @@
 /** The camp and its seasons: which there are, and a new one of either (Apex SeasonSetupController). */
-import { name } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { id, record } from "../../../screens/records/shape.ts";
 import { REQUIRED_BLANK } from "../../../screens/setup/names.ts";
 import { NEW_SEASON } from "../../../screens/setup/season.ts";
 import type { Sent } from "./calls.ts";
@@ -14,12 +12,10 @@ import { setupWordsOf } from "./words.ts";
 
 /** What a person calls a camp they begin here: a camp's file has no name of its own. */
 const NAMED = "campNamed";
-const campNamed = record({ id, name });
 
 /** The one camp here, or none until it is begun. */
 export async function campRows(camp: CampInTab): Promise<Row[]> {
-  const Name =
-    camp.kept(NAMED, campNamed)[0]?.name ?? (await camp.nameInFile());
+  const Name = camp.kept(NAMED)[0]?.name ?? (await camp.nameInFile());
   return Name === null ? [] : [{ Id: CAMP, Name }];
 }
 
@@ -29,7 +25,7 @@ export function nameCamp(camp: CampInTab, sent: unknown): string {
   if (typed === "") {
     throw refusalFromServer(REQUIRED_BLANK);
   }
-  if (camp.kept(NAMED, campNamed).length > 0) {
+  if (camp.kept(NAMED).length > 0) {
     throw cantSave();
   }
   camp.keep([{ kind: NAMED, id: CAMP, row: { id: CAMP, name: typed } }]);

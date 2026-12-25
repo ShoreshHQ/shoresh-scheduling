@@ -38,11 +38,13 @@ const tally = (ids: Iterable<string | null>): Map<string, number> => {
   return counts;
 };
 
-/** How many times a group, or an activity, is in these days. */
-export const countIn = (days: Days, id: string): number =>
-  [...placements(days)].filter(
-    (one) => one.group === id || (one.kind === "A" && one.id === id)
-  ).length;
+/**
+ * Whether a schedule of these days names a group, or an activity (Apex ScheduleUses): a group has a
+ * row in it even when all of it is open.
+ */
+export const isNamedIn = (days: Days, id: string): boolean =>
+  days.some(({ groups }) => groups.some((one) => one.id === id)) ||
+  [...placements(days)].some((one) => one.kind === "A" && one.id === id);
 
 const isDraft = ({ status }: Built): boolean => status === "Draft";
 

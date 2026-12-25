@@ -18,7 +18,7 @@ import {
   type FullSetup
 } from "./setup-rows.ts";
 import { inSeason } from "./season-contents.ts";
-import { countIn } from "./setup-placed.ts";
+import { isNamedIn } from "./setup-placed.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 interface Preview {
@@ -220,7 +220,7 @@ export async function deletePreview(
   );
   const isIn =
     term === "Group" || term === "Activity"
-      ? all.filter(({ days }) => countIn(days, row.id) > 0).length
+      ? all.filter(({ days }) => isNamedIn(days, row.id)).length
       : 0;
   if (isIn === 0) {
     return question;
