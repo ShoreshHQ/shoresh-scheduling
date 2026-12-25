@@ -217,6 +217,26 @@ describe("how long a preview camp lives", () => {
       }));
   }
 
+  it("a copy made as the first tab was between two pages has a camp of its own, in a browser that says less", () =>
+    RealTabs.walked(async (real) => {
+      await real.context.addInitScript(() => {
+        delete (globalThis as { navigation?: unknown }).navigation;
+      });
+      const page = await real.camp();
+      await rename(page, "Oak Owls");
+      const ids = await kept(page);
+      await page.evaluate(() => {
+        // What a page leaves as it goes, which the copy then has too.
+        sessionStorage.setItem("app-went", "1");
+      });
+      const copy = await real.copyOf(page);
+      assert.equal(await firstBunk(copy), "Oak Owls");
+      assert.notDeepEqual(await kept(copy), ids);
+      await page.reload();
+      assert.equal(await firstBunk(page), "Oak Owls");
+      assert.deepEqual(await kept(page), ids, "the first tab keeps its own");
+    }));
+
   it("a camp chosen later than one whose day is up stays", () =>
     RealTabs.walked(async (real) => {
       const page = await real.camp("small");
