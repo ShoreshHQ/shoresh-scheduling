@@ -169,6 +169,15 @@ mod tests {
             open_reason(OpenWhy::Trade, &Named::default(), &t),
             "Open, so a group gets a weekly minimum"
         );
+        let nobody = |why| open_reason(why, &Named::default(), &t);
+        assert_eq!(
+            nobody(OpenWhy::Searched),
+            "Everything that fits this day is already placed"
+        );
+        assert_eq!(
+            nobody(OpenWhy::MinCost),
+            "Filling it would leave a group short of a weekly minimum"
+        );
         assert_eq!(
             floor_note("emptier", "Week 1", Some(&1.into()), Some(&3.into()), &t),
             "This week has 1 cell filled; the imported week (\"Week 1\") has 3."
