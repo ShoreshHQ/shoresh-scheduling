@@ -263,7 +263,8 @@ describe("c-manual-build: rainy day", () => {
     expect(error).toBe(
       "The rainy day could not be applied. The name is too long."
     );
-    // Tried again: what stopped it last time goes.
+    // Tried again: what stopped it last time goes at once, before the new try is done.
+    saveRainyVersion.mockReturnValueOnce(new Promise(() => {}));
     await rainy(element);
     expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
