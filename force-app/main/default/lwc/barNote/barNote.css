@@ -6,6 +6,11 @@
   flex: 0 1 auto;
   align-items: center;
   min-width: 0;
+  box-sizing: border-box;
+  padding: var(--scheduler-note-inset, 0);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-note-plate, none);
+  box-shadow: var(--scheduler-note-shadow, none);
   font-size: var(--scheduler-font-size);
 }
 

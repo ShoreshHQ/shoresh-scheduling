@@ -14,7 +14,7 @@ interface Part {
 }
 /** Each part of the bar on screen, in order. A phone's message is at the window's foot, not on the bar. */
 const parts = (page: Page): Promise<Part[]> =>
-  page.locator(".bar:visible > *:visible").evaluateAll((all) =>
+  page.locator(".bar:visible > *:not([hidden])").evaluateAll((all) =>
     all
       .filter((part) => getComputedStyle(part).position !== "fixed")
       .map((part) => {
@@ -29,11 +29,17 @@ const parts = (page: Page): Promise<Part[]> =>
 const lines = (all: readonly Part[]): number =>
   new Set(all.map(({ middle }) => Math.round(middle / 10))).size;
 
-const showView = (within: Locator, name: string): Promise<void> =>
-  within
-    .locator(".bar-views:visible")
-    .getByRole("button", { name, exact: true })
-    .click();
+/** A view by its button, or from the drop-down a narrow bar folds them into. */
+async function showView(within: Locator, name: string): Promise<void> {
+  const views = within.locator(".bar-views");
+  const button = views.locator("[data-view]:visible").getByText(name);
+  if (await button.isVisible()) {
+    await button.click();
+    return;
+  }
+  await views.locator('[data-id="view-picker"] [data-id="button"]').click();
+  await views.getByRole("menuitemradio", { name, exact: true }).click();
+}
 
 async function built(page: Page) {
   await go(page, "generatedSchedule");
@@ -68,7 +74,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1920, 1440, 1100, 900, 390]) {
+        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const { before, after } = await withAndWithout(page, within);
@@ -88,7 +94,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1440, 900]) {
+        for (const width of [1440, 900, 390]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const daily = await parts(page);
