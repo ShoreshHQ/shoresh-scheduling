@@ -63,6 +63,14 @@ export function setupUnderTest(
         week,
         day?.["date"] ?? null
       );
+    },
+    moveUnchecked: async (fixedActivity, timeBlock) => {
+      await query(
+        `UPDATE "fixedActivity" SET "timeBlock" = ?, "lastTimeBlock" = ? WHERE "id" = ?`,
+        timeBlock,
+        timeBlock,
+        fixedActivity
+      );
     }
   };
 }

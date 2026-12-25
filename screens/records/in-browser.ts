@@ -110,6 +110,9 @@ const frame = ({ date, blocks, groups }: Day): object => ({
 const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
+/** What a week is looked for: to be opened, or to be saved over. */
+export type LookFor = "read" | "save";
+
 export type WhichWeek = Pick<WhatToRead, "season" | "program" | "week">;
 
 /** A week the tab has: its camp as it is now, the week as it is kept, and where a newer one is put. */
@@ -213,12 +216,12 @@ async function saveBuilt(
  * camp waiting until it is done.
  */
 export function weekRecords(
-  ready: () => Promise<(which: WhichWeek) => Answer<FoundWeek>>,
+  ready: () => Promise<(which: WhichWeek, to: LookFor) => Answer<FoundWeek>>,
   askCore: AskCore,
   inTurn: InTurn
 ): CampRecords {
   async function saveNow(change: Change): Promise<Answer<Saved>> {
-    const found = (await ready())(change);
+    const found = (await ready())(change, "save");
     if ("failure" in found) {
       return found;
     }
@@ -234,7 +237,7 @@ export function weekRecords(
 
   return {
     async read(what): Promise<Answer<OpenedWeek>> {
-      const found = (await ready())(what);
+      const found = (await ready())(what, "read");
       if ("failure" in found) {
         return found;
       }
