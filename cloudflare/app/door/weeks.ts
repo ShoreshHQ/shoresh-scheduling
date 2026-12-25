@@ -210,7 +210,10 @@ export function weeks(here: Here): Family {
               locks: []
             };
           }
-          if (answer.failure.problem.says === "cellLocked") {
+          if (
+            answer.failure.kind === "refused" &&
+            answer.failure.problem.says === "cellLocked"
+          ) {
             // A build that would move a locked cell says so as a change by hand does.
             throw refusalFromServer(
               await lockedWords(
