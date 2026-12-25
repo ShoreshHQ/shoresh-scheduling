@@ -60,11 +60,12 @@
       </div>
     </template>
     <template lwc:else>
-      <div class="rail" data-id="rail">
+      <div class="bar" data-id="rail">
         <h2 class="slds-assistive-text" tabindex="-1" data-heading>
           {screenTitle}
         </h2>
         <template lwc:if={showsPickers}>
+          <div class="bar-part">
           <c-rail-picker
             data-id="week"
             label={weekWord}
@@ -73,6 +74,8 @@
             disabled={busy}
             onchange={handleWeek}
           ></c-rail-picker>
+          </div>
+          <div class="bar-part">
           <span class="scheduler-rail-line" role="presentation"></span>
           <template lwc:if={asksSet}>
             <c-rail-picker
@@ -99,10 +102,12 @@
               onchange={handleSchedule}
             ></c-rail-picker>
           </template>
+          </div>
         </template>
         <template lwc:if={showsBoard}>
+          <div class="bar-part">
           <span class="scheduler-rail-line" role="presentation"></span>
-          <div class="views" role="group" aria-label="View">
+          <div class="bar-group" role="group" aria-label="View">
             <template for:each={viewButtons} for:item="button">
               <button
                 key={button.key}
@@ -116,8 +121,11 @@
               </button>
             </template>
           </div>
+          </div>
         </template>
           <template lwc:if={showsBuildMenu}>
+          <div class="bar-part">
+          <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               label="Build"
               mark={buildMark}
@@ -221,8 +229,10 @@
                 </button>
               </template>
             </c-rail-pop>
+          </div>
           </template>
-        <div class="ends">
+        <div class="bar-messages"></div>
+        <div class="bar-part">
           <template lwc:if={showsAssign}>
             <button
               type="button"

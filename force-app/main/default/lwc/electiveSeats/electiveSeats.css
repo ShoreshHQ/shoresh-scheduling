@@ -1,4 +1,5 @@
 @import "c/tokens";
+@import "c/scheduleBar";
 
 /*
  * Elective seats, as Greg's approved mock-ups draw it (design-research/electives-r1: seats-offering-a,
@@ -19,63 +20,7 @@
   min-height: 100%;
 }
 
-/* ---------- the rail ---------- */
-
-.rail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  row-gap: var(--scheduler-s2);
-  min-height: var(--scheduler-control-h);
-  padding: var(--scheduler-space-pad);
-}
-
-/* A part never gets narrower than what it holds: when they don't all fit, the rail wraps. */
-.side {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  min-width: max-content;
-}
-
-.side_left {
-  flex: 1 1 0;
-}
-
-.side_middle {
-  flex: none;
-}
-
-.side_right {
-  flex: 1 1 0;
-  justify-content: flex-end;
-}
-
-/* Narrow: a part takes its own line, and wraps inside itself if it's wider than the frame. */
-@media (max-width: 75em) {
-  .side,
-  .side_left,
-  .side_right {
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
-}
-
-/* Too narrow for a menu to open from its item, so the rail's open across it, under it
-   (c/railPop). Wider than the other rails' rule: "Assign against" names a whole schedule. */
-@media (max-width: 57em) {
-  .rail {
-    position: relative;
-    --scheduler-pop-host: static;
-    --scheduler-pop-across: none;
-    --scheduler-pop-left: 0;
-    --scheduler-pop-right: 0;
-    --scheduler-pop-width: auto;
-  }
-}
+/* ---------- the bar's menus ---------- */
 
 .problems {
   max-height: calc(var(--scheduler-u) * 110);
@@ -731,18 +676,6 @@ table {
   width: 12px;
   height: 12px;
   flex: none;
-}
-
-/* The bar on one line: the week, the set, the views; Build and the green button at its end. */
-.views,
-.ends {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-}
-
-.ends {
-  margin-left: auto;
 }
 
 .not-placed {
