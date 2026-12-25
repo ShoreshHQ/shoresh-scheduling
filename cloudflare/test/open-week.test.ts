@@ -359,6 +359,36 @@ describe("a built week whose setup changed since", () => {
     );
   });
 
+  it("what setup calls something now is what the week calls it (WEEK-6.21)", async () => {
+    const { after } = await builtThen(({ activities, groups, timeBlocks }) => ({
+      activities: activities.map((one) => ({ ...one, name: `New ${one.id}` })),
+      groups: groups.slice(1).map((one) => ({ ...one, name: `New ${one.id}` })),
+      timeBlocks: timeBlocks.map((one, i) => ({
+        ...one,
+        name: `New ${one.id}`,
+        // At another time now, its new name isn't this row's.
+        ...(i === 0 && { startTime: "07:00" })
+      }))
+    }));
+    const [day] = after.days;
+    assert.deepEqual(
+      day?.columns.map(({ label, removed }) => [label, removed]),
+      [
+        ["Bunk g00", true],
+        ["New g01", false],
+        ["New g02", false],
+        ["New g03", false]
+      ]
+    );
+    assert.deepEqual(
+      day.rows.map(({ said }) => said.split(",")[0]),
+      ["Period 1", "New b1", "New b2", "New b3", "New b4"]
+    );
+    for (const { kind, text } of day.cells) {
+      assert.ok(kind !== "activity" || /^New a\d$/.test(text), text);
+    }
+  });
+
   it("each change is said with its place", async () => {
     const { before, after } = await builtThen(({ activities }) => ({
       weekExceptions: [{ ...OFF, id: "off", activity: activities[0]?.id ?? "" }]
