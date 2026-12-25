@@ -1,9 +1,9 @@
 # Cloudflare part: what is only true there
 
-Citations: see `README.md`. **Three pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
-builds one week with the Rust core; sign-in with roles in front of it; and the camp's records, which
-open a week and save a built one for the people the camp let in. All run on a developer's own computer
-only. No camp can use them yet: there are no screens, and it can't be put online. The rest of this page
+Citations: see `README.md`. **Four pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
+builds one week with the Rust core; sign-in with roles in front of it; the camp's records, which
+open a week and save a built one for the people the camp let in; and the first page, one week with
+Generate. All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
 is the plan (P, "The shape" and step 6), not drawn from built code.
 
 ## Built: one call, build a week
@@ -24,7 +24,7 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   | --------------- | ------ | -------------------------------------------------------------------- |
   | `unknownCall`   | 400    | The request names a call other than `generate`                       |
   | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address but the five it has, inside the base path                |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                    |
   | `wrongMethod`   | 405    | Another method than the address takes                                |
   | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
 
@@ -50,7 +50,7 @@ threats. What is only true there:
 - **Two addresses about people:** `GET /me` (who is asking, their role, what it allows) and
   `GET /people` (the camp's list, admins only). Answers are `{"answer":...}`.
 - **A change** (any POST) must send `Origin` as Shoresh's own site and `Content-Type: application/json`.
-- **These refusals carry their sentence** (`words`, beside `problem`), since no screen words them yet:
+- **These refusals carry their sentence** (`words`, beside `problem`), and a browser opening a page gets it as a plain page:
 
   | `says`            | Status | When                                                        |
   | ----------------- | ------ | ----------------------------------------------------------- |
@@ -126,14 +126,14 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **353 of the rulebook's 434 week cases are stored and opened the same.**
+- **353 of the rulebook's 435 week cases are stored and opened the same.**
 - **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
 - **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
   build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
 - Only one case has an elective set in it, so electives are the least proven part.
 
-The other 81 are listed in the test, with why: 61 need what isn't kept yet (other programs 43, imported weeks 13, special days 5) and 20
+The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
 hold setup no camp can have, or a deleted group's row.
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
@@ -218,6 +218,38 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 `src/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
+
+## Built: the first page, one week
+
+`GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
+to run it and what is tested; `screens/README.md`, "`week/`", what decides what it shows.
+
+- **The look is today's:** the grid, rail, checks and progress bar use the Salesforce screens' own
+  style files and tokens, read when the page is built, so the two can't drift apart.
+- **The words are today's:** `as-today.test.ts` runs today's own code beside the new for every rulebook
+  week records can hold.
+- **Drawn with no framework:** plain TypeScript. One read-only screen doesn't need one; the choice for
+  editing screens is still open (below).
+- **The page's copy of the core** is built with the `live` feature (`core/README.md`, "WebAssembly"), so
+  it can say how far a Generate is while it runs. Cancel ends its background worker.
+- **What isn't there yet:** Generate again (Rebuild keeps the old week as a version, so it comes with
+  versions), hand edits, locks, the Group and Activity views, choosing another week.
+- **What setup changed since** is said with the checks, in "Update to match setup"'s words
+  (`screens/week/setup-changed.ts`; protocol 9.9). Not said yet: a fixed or recurring activity, or an
+  elective set, that setup moved or added, as camp records don't hold when those meet. It comes with
+  setup's own records. The core takes this over when it gets "Update to match setup" (`core.md`).
+
+## Before a real camp uses it
+
+Gates, not advice: until each is true, no real camp's data goes in.
+
+- **A hostname of its own** (`camp.example`, or a name under it that nothing else uses). Never a path
+  on a domain shared with another site: any page on the same hostname can read what this one can, and
+  act as the person signed in. `BASE_PATH` is for the rehearsal with made-up camps.
+- **Always Use HTTPS is on** for it (Cloudflare dashboard, the domain, **SSL/TLS**, **Edge
+  Certificates**), so nothing is ever asked for or answered in the open.
+- **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
+  would bind every other page on a shared hostname too.
 
 ## Planned
 

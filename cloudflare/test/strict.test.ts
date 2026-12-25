@@ -16,8 +16,10 @@ const FILE = path.join(FOLDER, "src/worker.ts");
 const ONE_EACH = [
   "src/worker.ts",
   "test/strict.test.ts",
-  "local/server.ts",
-  "bench/measure.ts"
+  "local/camp.ts",
+  "bench/measure.ts",
+  "build/page.ts",
+  "page/page.ts"
 ];
 
 const LINT: [string, string][] = [
@@ -171,6 +173,36 @@ describe("each lint rule catches its mistake", () => {
     });
   }
 
+  it("no other file starts a program", async () => {
+    const starts = [
+      'import { spawn } from "node:child_process";\nexport const a = spawn;',
+      'import { fork } from "child_process";\nexport const a = fork;',
+      'export * from "node:child_process";',
+      'import { Miniflare } from "miniflare";\nexport const a = Miniflare;',
+      'import { unstable_startWorker } from "wrangler";\nexport const a = unstable_startWorker;',
+      'import { startProgram } from "../local/program.ts";\nexport const a = startProgram;',
+      'export const a = await import("node:child_process");',
+      'export const a = await import("../local/program.ts");'
+    ];
+    for (const file of [
+      "test/page.test.ts",
+      "test/place.ts",
+      "bench/page.ts"
+    ]) {
+      for (const code of starts) {
+        const rules = await rulesFor(code, path.join(FOLDER, file));
+        assert.ok(
+          rules.some((rule) => rule?.startsWith("no-restricted-")),
+          `${file}: ${code}`
+        );
+      }
+    }
+    // Those that may are only let do their own.
+    const own = path.join(FOLDER, "local/server.ts");
+    const [spawns = ""] = starts;
+    assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
+  });
+
   it("the same rules hold in ../screens/", async () => {
     for (const [rule, code] of LINT) {
       assert.ok(
@@ -194,10 +226,10 @@ describe("each lint rule catches its mistake", () => {
     );
     assert.equal(
       scripts["types"],
-      "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json"
+      "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json"
     );
     const compiled = new Set(
-      ["tsconfig.json", "tsconfig.node.json"].flatMap(
+      ["tsconfig.json", "tsconfig.node.json", "tsconfig.page.json"].flatMap(
         (name) => settings(name).fileNames
       )
     );
@@ -257,8 +289,12 @@ describe("each compiler setting catches its mistake", () => {
 
   for (const [setting, error, code] of TYPES) {
     it(`${setting}: ${code}`, () => {
-      // The Worker's settings, and the tests' and tools'.
-      for (const name of ["tsconfig.json", "tsconfig.node.json"]) {
+      // The Worker's settings, the tests' and tools', and the page's.
+      for (const name of [
+        "tsconfig.json",
+        "tsconfig.node.json",
+        "tsconfig.page.json"
+      ]) {
         assert.deepEqual(errorsIn(code, name), [error], name);
       }
     });

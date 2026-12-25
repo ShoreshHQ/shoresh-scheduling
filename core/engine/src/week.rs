@@ -7,6 +7,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::{compare_values, num, text};
+use crate::progress::{Listener, Points};
 use crate::read::{Model, Stop, read_setup, split_replaced};
 use crate::terms::{Terms, article};
 use crate::week_floor::floor;
@@ -43,8 +44,17 @@ pub fn generate(camp: &Value) -> Value {
     generate_within(camp, RUN_WORK)
 }
 
+/// [`generate`], heard as it goes. The week is the same.
+pub fn generate_heard(camp: &Value, listener: Listener) -> Value {
+    run_generate(camp, RUN_WORK, Some(Points::heard_by(listener)))
+}
+
 /// [`generate`] with the most work the run may do (GEN-8.8; `generateWeekSteps`' runWork).
 pub fn generate_within(camp: &Value, run_work: u64) -> Value {
+    run_generate(camp, run_work, None)
+}
+
+fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) -> Value {
     let model = match read_setup(camp) {
         Ok(model) => model,
         Err(says) => {
@@ -52,6 +62,7 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
         }
     };
     let mut run = Run::new(camp, run_work);
+    run.points = points;
     let (found, chosen) = floor(&mut run, &model);
     let t = &run.terms;
 

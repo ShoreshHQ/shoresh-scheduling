@@ -8,10 +8,17 @@
 //!    answer's length;
 //! 3. `output()` gives where the answer's bytes are.
 //!
+//! Built with the `live` feature, for a browser's background worker, it imports two functions from
+//! `screen` and a Generate tells them how it is going (`progress.rs`, `Listener`): `at(part)` at
+//! every pause, answering 1 to hear what the build is doing now, which `now(where, length)` then
+//! gives as JSON, there until it returns. The answers are the same.
+//!
 //! Every failure comes back as an answer (`{"failure":...}`), never a trap.
 
 // `no_mangle` is the only unsafe here: it is unsafe only because two exports of one name would
-// clash, and these three names are unique to this module. No unsafe code runs.
+// clash, and these three names are unique to this module; and `extern`, for the two functions a
+// `live` build imports, which take plain numbers and touch none of the module's memory. No unsafe
+// code runs.
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;
@@ -19,6 +26,30 @@ use std::cell::RefCell;
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(feature = "live")]
+mod live {
+    use crate::progress::Listener;
+
+    #[link(wasm_import_module = "screen")]
+    unsafe extern "C" {
+        safe fn at(part: f64) -> i32;
+        safe fn now(place: *const u8, length: usize);
+    }
+
+    pub const LISTENER: Listener = Listener {
+        at: |part| at(part) != 0,
+        now: |text| now(text.as_ptr(), text.len()),
+    };
+}
+
+fn reply_to(request: &str) -> String {
+    #[cfg(feature = "live")]
+    let listener = Some(live::LISTENER);
+    #[cfg(not(feature = "live"))]
+    let listener = None;
+    crate::answer_heard(request, listener)
 }
 
 /// Room for a request of `len` bytes; gives where to write it (0 if the room is in use).
@@ -39,10 +70,10 @@ pub extern "C" fn input(len: usize) -> *mut u8 {
 pub extern "C" fn answer(len: usize) -> usize {
     let reply = INPUT.with(|cell| match cell.try_borrow() {
         Ok(buf) => match buf.get(..len).map(std::str::from_utf8) {
-            Some(Ok(request)) => crate::answer(request),
-            _ => crate::answer(""),
+            Some(Ok(request)) => reply_to(request),
+            _ => reply_to(""),
         },
-        Err(_) => crate::answer(""),
+        Err(_) => reply_to(""),
     });
     OUTPUT.with(|cell| match cell.try_borrow_mut() {
         Ok(mut out) => {

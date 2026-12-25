@@ -125,7 +125,7 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
         note("6 groups, 8 activities".into());
     }
     let model = read_setup(camp).unwrap();
-    week_run::build(&model, work, false, false, &mut |_, st| {
+    week_run::build(&model, work, false, None, &mut |_, st| {
         match steps::state(st, Through::Fixed)["keptCells"].as_array() {
             Some(kept) if st.rule_checks == 0 => {
                 for k in kept {
@@ -329,7 +329,7 @@ fn running_out_of_work_anywhere_keeps_the_rules() {
             &read_setup(&camp).unwrap(),
             RUN_WORK,
             false,
-            false,
+            None,
             &mut |_, st| used = st.rule_checks + st.looks_used,
         );
         assert_eq!(used, needs, "seed {seed}");
@@ -361,7 +361,7 @@ fn unplacing_undoes_placing() {
         let Ok(model) = read_setup(&camp) else {
             continue;
         };
-        week_run::build(&model, RUN_WORK, false, false, &mut |step, st| {
+        week_run::build(&model, RUN_WORK, false, None, &mut |step, st| {
             if !matches!(step, Through::Options | Through::Place) {
                 return;
             }

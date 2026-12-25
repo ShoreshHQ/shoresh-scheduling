@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::checks::{CheckModel, Checked, ShownDay, check_week};
 use crate::js::JsMap;
-use crate::progress::{Bar, Points, share};
+use crate::progress::{Bar, Points, Watch, share};
 use crate::read::Model;
 use crate::setup::read_parts_of_day;
 use crate::terms::Terms;
@@ -45,21 +45,19 @@ pub const RUN_WORK: u64 = 40_000_000;
 /// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
 /// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
 /// leniency (GEN-8.4).
-/// watched: each pause written down for the screen (`progress.rs`); the build is the same either
+/// watch: hears each pause, for the screen (`progress.rs`); the build is the same either
 /// way. The bar's parts are `week.js`'s (`share`), worked out as it works them.
 pub fn build(
     model: &Model,
     run_work_left: u64,
     strict: bool,
-    watched: bool,
+    watch: Option<Watch>,
     told: &mut dyn FnMut(Through, &WeekState),
 ) -> WeekState {
     let mut st = WeekState::new(model);
     st.lenient_repair = !strict;
     st.run_work_left = Some(run_work_left);
-    if watched {
-        st.watch = Some(Box::default());
-    }
+    st.watch = watch.map(Box::new);
 
     st.pause();
     read_grid(&mut st);
@@ -168,24 +166,29 @@ impl<'a> Run<'a> {
         bar: Bar,
         again: Option<&'static str>,
     ) -> Built {
-        if let (Some(p), Some(code)) = (self.points.as_mut(), again) {
-            p.again(code, bar.from);
-        }
+        let watch = self.points.take().map(|mut p| {
+            if let Some(code) = again {
+                p.again(code, bar.from);
+            }
+            p.start(bar);
+            Watch::after(p)
+        });
         self.builds += 1;
         let n = self.builds;
         let told = &mut self.told;
         // JS may give a negative limit; every limit is read as `work >= limit` with work never
         // negative, so 0 stops at the same place.
         let left = self.run_work.saturating_sub(self.work_used);
-        let watched = self.points.is_some();
-        let mut st = build(model, left, strict, watched, &mut |step, st| {
+        let mut st = build(model, left, strict, watch, &mut |step, st| {
             if let Some(told) = told {
                 told(n, step, st);
             }
         });
-        if let Some(p) = self.points.as_mut() {
-            p.build(&st.take_pauses(), &st.board, bar, st.left_for_never_blank);
-        }
+        self.points = st.watch.take().map(|w| {
+            let mut p = w.into_points();
+            p.done(st.left_for_never_blank);
+            p
+        });
         self.charge(st.rule_checks);
         self.work_used += st.looks_used;
         let days = write_days(model, &st);

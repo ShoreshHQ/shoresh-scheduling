@@ -58,6 +58,10 @@ async function ask(
   const text = await response.text();
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(
+    response.headers.get("cross-origin-resource-policy"),
+    "same-origin"
+  );
   return {
     status: response.status,
     says: /"says":"(\w+)"/.exec(text)?.[1] ?? "",
@@ -250,6 +254,21 @@ describe("every address there is", () => {
     const local = place.camp();
     const response = await local.send(`${place.server().url}/local/routes`, {});
     assert.deepEqual(await response.json(), [
+      ["/", "GET", "seeCamp"],
+      ["/page.css", "GET", "seeCamp"],
+      ["/page.js", "GET", "seeCamp"],
+      ["/core-worker.js", "GET", "seeCamp"],
+      ["/engine.wasm", "GET", "seeCamp"],
+      ["/files/inter-latin-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-600-normal.woff2", "GET", "seeCamp"],
+      ["/files/inter-latin-ext-600-normal.woff2", "GET", "seeCamp"],
+      ["/files/jetbrains-mono-latin-400-normal.woff2", "GET", "seeCamp"],
+      ["/files/jetbrains-mono-latin-500-normal.woff2", "GET", "seeCamp"],
+      ["/files/OFL-Inter.txt", "GET", "seeCamp"],
+      ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
       ["/records/read", "POST", "seeCamp"],
       ["/records/save", "POST", "changeCamp"],
       ["/week", "POST", "changeCamp"],

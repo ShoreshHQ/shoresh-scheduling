@@ -1,7 +1,4 @@
 /** Made-up camps in the real Worker and Durable Object, each test with its own. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import type {
   CampWeek,
   Day,
@@ -11,25 +8,28 @@ import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
+import { deleteFolder, temporaryFolder } from "../local/program.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { generated } from "./engine.ts";
 
 export interface Place {
   readonly server: () => LocalServer;
   readonly camp: () => LocalCamp;
+  readonly campNamed: (name: string) => LocalCamp;
   /** Kills workerd outright, as a crash does, and starts it again on the same records. */
   readonly crash: (kill: () => void) => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
 /** The Worker, keeping its records in a folder of its own that goes when it stops. */
-export async function startPlace(): Promise<Place> {
-  const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-records-"));
+export async function startPlace(basePath?: string): Promise<Place> {
+  const recordsIn = temporaryFolder("camp-records");
   const start = (port?: number): Promise<LocalServer> =>
     startLocal({
       minutes: 15,
       recordsIn,
       settings: { LOCAL_PEOPLE: undefined },
+      ...(basePath !== undefined && { basePath }),
       ...(port !== undefined && { port })
     });
   let server = await start();
@@ -44,7 +44,8 @@ export async function startPlace(): Promise<Place> {
   };
   return {
     server: () => server,
-    camp: () => localCamp(now, `camp-${String(++made)}`),
+    camp: () => localCamp(now, `camp-${String(++made)}`, basePath),
+    campNamed: (name) => localCamp(now, name, basePath),
     crash: async (kill) => {
       const port = Number(new URL(server.url).port);
       kill();
@@ -53,7 +54,7 @@ export async function startPlace(): Promise<Place> {
     },
     stop: async () => {
       await server.stop();
-      rmSync(recordsIn, { recursive: true, force: true });
+      deleteFolder(recordsIn);
     }
   };
 }

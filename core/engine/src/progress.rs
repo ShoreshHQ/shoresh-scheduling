@@ -4,12 +4,15 @@
 //! JavaScript builds a week as a generator: at each pause it yields how far the bar is (0 to 1)
 //! and the screen reads what the build said it is doing then (`watch.now`). The Rust engine runs
 //! straight through, so a watched build writes each pause down instead ([`Watch`]), at the same
-//! places, with the same numbers and the same `now`; [`points`] turns a Generate's pauses into
-//! the points the screen would have been told. Nothing here is read by the build: a build with
-//! no watch does nothing at a pause, so a week is the same watched or not.
+//! places, with the same numbers and the same `now` ([`Points`]). With a [`Listener`] the same
+//! points are said as they come instead of kept, for a screen that is waiting. Nothing here is read
+//! by the build: a build with no watch does nothing at a pause, so a week is the same watched or not.
+
+use std::rc::Rc;
 
 use serde_json::{Value, json};
 
+use crate::canonical::canonical;
 use crate::js::num;
 use crate::read::Model;
 use crate::week_state::{Act, Board, Day, Group, Period, Slot, WeekState};
@@ -115,17 +118,18 @@ impl Now {
     }
 }
 
-/// One pause of a build: how far the build is (0 to 1), what it said it is doing, and whether the
-/// minimum repair had settled the build by then, with whether it left a cell for never-blank.
-#[derive(Debug, Clone)]
-pub struct Pause {
-    at: f64,
-    now: Now,
-    settled: Option<bool>,
+/// Who hears a Generate as it goes: the browser's background worker (`wasm.rs`).
+#[derive(Debug, Clone, Copy)]
+pub struct Listener {
+    /// Told how far the bar is (0 to 1) at every pause; answers whether to say what the build is
+    /// doing now too. A big week pauses often, so the listener chooses how often it reads that.
+    pub at: fn(f64) -> bool,
+    /// What the build is doing now, as JSON (`watch.now`).
+    pub now: fn(&str),
 }
 
 /// A build's watcher (`week.js` scheduleWeekSteps' notes): what the build says it is doing now,
-/// where on the bar its pass is, and every pause so far.
+/// where on the bar its pass is, and the points told so far.
 #[derive(Debug, Clone)]
 pub struct Watch {
     now: Now,
@@ -134,27 +138,34 @@ pub struct Watch {
     /// The pass's part of the bar: where it starts and how much it is.
     from: f64,
     share: f64,
+    /// Whether the minimum repair has settled the build, with whether it left a cell for
+    /// never-blank.
     settled: Option<bool>,
-    pauses: Vec<Pause>,
+    points: Points,
 }
 
 impl Watch {
-    /// A watcher with nothing told yet.
-    pub fn new() -> Self {
+    /// A watcher with nothing told yet of this build, after the `points` told before it.
+    pub(crate) fn after(points: Points) -> Self {
         Self {
             now: Now::of("fixed", 2),
             at: 0.0,
             from: 0.0,
             share: 0.0,
             settled: None,
-            pauses: Vec::new(),
+            points,
         }
+    }
+
+    /// The points told, this build's among them.
+    pub(crate) fn into_points(self) -> Points {
+        self.points
     }
 }
 
 impl Default for Watch {
     fn default() -> Self {
-        Self::new()
+        Self::after(Points::default())
     }
 }
 
@@ -174,11 +185,7 @@ impl WeekState {
     /// A pause (`yield at`): the bar where the pass has it, and what the build said last.
     pub fn pause(&mut self) {
         if let Some(w) = self.watch.as_mut() {
-            w.pauses.push(Pause {
-                at: w.at,
-                now: w.now,
-                settled: w.settled,
-            });
+            w.points.pause(w.at, w.now, w.settled, &self.board);
         }
     }
 
@@ -215,17 +222,15 @@ impl WeekState {
         }
     }
 
-    /// The pauses so far, taken from the watcher.
-    pub(crate) fn take_pauses(&mut self) -> Vec<Pause> {
-        self.watch
-            .as_mut()
-            .map(|w| std::mem::take(&mut w.pauses))
-            .unwrap_or_default()
+    /// How many points were told so far.
+    #[cfg(test)]
+    pub(crate) fn told(&self) -> usize {
+        self.watch.as_ref().map_or(0, |w| w.points.out.len())
     }
 }
 
 /// A build's part of the screen's bar.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Bar {
     /// Where it starts.
     pub(crate) from: f64,
@@ -237,58 +242,88 @@ pub(crate) struct Bar {
 }
 
 /// The points a Generate tells the screen (`engine.js` generateWeekSteps' yields, each with
-/// `watch.now`), written as the rulebook's progress cases hold them: `[at, now]`.
-#[derive(Debug, Default)]
+/// `watch.now`): kept as the rulebook's progress cases hold them, `[at, now]`, or said to a
+/// listener as they come.
+#[derive(Debug, Clone, Default)]
 pub struct Points {
     pub(crate) out: Vec<Value>,
-    /// What the screen was told last (`watch.now`).
-    last: Value,
+    listener: Option<Listener>,
+    /// What the screen was told last (`watch.now`), with the board of the build that said it; none
+    /// for one said between builds.
+    last: Option<(Now, Option<Rc<Board>>)>,
     /// The week's days' dates (the first build's days).
     dates: Vec<Value>,
+    /// The part of the bar the build under way fills.
+    bar: Bar,
+    /// Where the build and the bar were, and where the bar runs on to, from when it became known
+    /// that this is the only build, if it is.
+    alone: Option<(f64, f64, f64)>,
 }
 
 impl Points {
+    /// Points said to this listener as they come, and not kept.
+    pub(crate) fn heard_by(listener: Listener) -> Self {
+        Self {
+            listener: Some(listener),
+            ..Self::default()
+        }
+    }
+
     /// Step 1 read the setup: the Generate's first pause (`yield 0`, `NOW.READ`).
     pub(crate) fn read(&mut self, model: &Model) {
         self.dates = model.days.iter().map(|d| d.date.clone()).collect();
-        self.last = Now::of("read", 1).json(None);
+        self.last = Some((Now::of("read", 1), None));
         self.push(0.0);
     }
 
     /// A pause with what the screen was told last.
     pub(crate) fn push(&mut self, at: f64) {
-        self.out.push(json!([num(at), self.last]));
+        let last = || {
+            self.last.as_ref().map_or(Value::Null, |(now, board)| {
+                now.json(board.as_deref().map(|b| (b, self.dates.as_slice())))
+            })
+        };
+        if let Some(l) = self.listener {
+            if (l.at)(at) {
+                (l.now)(&canonical(&last()));
+            }
+        } else {
+            let point = json!([num(at), last()]);
+            self.out.push(point);
+        }
     }
 
     /// A second build (the stricter one, or from the imported week) is said first.
     pub(crate) fn again(&mut self, code: &'static str, from: f64) {
-        self.last = Now::of(code, 8).json(None);
+        self.last = Some((Now::of(code, 8), None));
         self.push(from);
     }
 
-    /// One build's pauses on its part of the bar (`engine.js` build), and its last, when it is
-    /// done. From the pause after the one where it became known that this is the only build, the
-    /// rest of it runs on to `alone_to`. `board`: the build's; `left`: whether it left a cell for
-    /// never-blank, so a stricter one follows.
-    pub(crate) fn build(&mut self, pauses: &[Pause], board: &Board, bar: Bar, left: bool) {
-        // Where the build, and the bar, were when it became known, if it is.
-        let mut alone: Option<(f64, f64, f64)> = None;
-        for p in pauses {
-            let own = bar.from + bar.share * p.at;
-            if alone.is_none() && p.settled == Some(false) {
-                alone = bar.alone_to.map(|end| (p.at, own, end));
-            }
-            self.last = p.now.json(Some((board, &self.dates)));
-            self.push(match alone {
-                Some((then, at, end)) if then < 1.0 => {
-                    at + ((p.at - then) / (1.0 - then)) * (end - at)
-                }
-                _ => own,
-            });
+    /// A build starts, with this part of the bar.
+    pub(crate) fn start(&mut self, bar: Bar) {
+        self.bar = bar;
+        self.alone = None;
+    }
+
+    /// A build's pause (`engine.js` build), `f` of the way through it. From the pause after the one
+    /// where it became known that this is the only build, the rest of it runs on to `alone_to`.
+    fn pause(&mut self, f: f64, now: Now, settled: Option<bool>, board: &Rc<Board>) {
+        let own = self.bar.from + self.bar.share * f;
+        if self.alone.is_none() && settled == Some(false) {
+            self.alone = self.bar.alone_to.map(|end| (f, own, end));
         }
-        self.push(match bar.alone_to {
+        self.last = Some((now, Some(Rc::clone(board))));
+        self.push(match self.alone {
+            Some((then, at, end)) if then < 1.0 => at + ((f - then) / (1.0 - then)) * (end - at),
+            _ => own,
+        });
+    }
+
+    /// The build is done. `left`: whether it left a cell for never-blank, so a stricter one follows.
+    pub(crate) fn done(&mut self, left: bool) {
+        self.push(match self.bar.alone_to {
             Some(end) if !left => end,
-            _ => bar.from + bar.share,
+            _ => self.bar.from + self.bar.share,
         });
     }
 }
@@ -298,12 +333,18 @@ mod tests {
     use super::*;
     use crate::read::read_setup;
 
-    fn pause(at: f64, settled: Option<bool>) -> Pause {
-        Pause {
-            at,
-            now: Now::of("fill", 8),
-            settled,
+    /// The points of one build with these pauses.
+    fn built(bar: Bar, pauses: &[(f64, Option<bool>)], left: bool) -> Points {
+        let camp =
+            json!({ "activities": [{ "id": "a" }], "days": [{ "dateValue": "2026-07-06" }] });
+        let board = Rc::new(Board::new(&read_setup(&camp).unwrap()));
+        let mut p = Points::default();
+        p.start(bar);
+        for (at, settled) in pauses {
+            p.pause(*at, Now::of("fill", 8), *settled, &board);
         }
+        p.done(left);
+        p
     }
 
     fn bars(p: &Points) -> Vec<f64> {
@@ -322,25 +363,12 @@ mod tests {
             share: 0.5,
             alone_to: Some(1.0),
         };
-        let camp =
-            json!({ "activities": [{ "id": "a" }], "days": [{ "dateValue": "2026-07-06" }] });
-        let model = read_setup(&camp).unwrap();
-        let mut p = Points::default();
-        let pauses = [
-            pause(0.0, None),
-            pause(0.5, Some(false)),
-            pause(0.75, Some(false)),
-        ];
-        p.build(&pauses, &Board::new(&model), bar, false);
+        let settled = Some(false);
+        let p = built(bar, &[(0.0, None), (0.5, settled), (0.75, settled)], false);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.625, 1.0]);
         // Left a cell for never-blank: the build keeps its half, and so does its last pause.
-        let mut p = Points::default();
-        let pauses = [
-            pause(0.0, None),
-            pause(0.5, Some(true)),
-            pause(0.75, Some(true)),
-        ];
-        p.build(&pauses, &Board::new(&model), bar, true);
+        let settled = Some(true);
+        let p = built(bar, &[(0.0, None), (0.5, settled), (0.75, settled)], true);
         assert_eq!(bars(&p), vec![0.0, 0.25, 0.375, 0.5]);
     }
 
