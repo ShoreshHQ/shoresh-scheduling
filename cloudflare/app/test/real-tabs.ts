@@ -4,16 +4,23 @@
  */
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
-import os from "node:os";
 import path from "node:path";
+import type { Writable } from "node:stream";
 import type { BrowserContext, Page } from "playwright-core";
+import { CHROMES } from "../../local/browser.ts";
+import {
+  deleteFolder,
+  startProgram,
+  temporaryFolder,
+  type Program
+} from "../../local/program.ts";
 import { serveApp } from "../serve.ts";
 import { withShelves, type WithShelves } from "./kept-in-tab.ts";
 
@@ -24,9 +31,12 @@ const { chromium } = createRequire(
 /** What only an extension may ask of Chrome's tabs. */
 declare const chrome: {
   tabs: {
-    query: (all: object) => Promise<{ id: number; url: string }[]>;
+    query: (
+      all: object
+    ) => Promise<{ id: number; url: string; discarded: boolean }[]>;
     discard: (id: number) => Promise<unknown>;
     duplicate: (id: number) => Promise<unknown>;
+    reload: (id: number) => Promise<unknown>;
     update: (id: number, to: object) => Promise<unknown>;
     remove: (id: number) => Promise<unknown>;
   };
@@ -47,6 +57,7 @@ export const up = (page: Page): Promise<void> =>
 
 /** Renames the first bunk, and waits until it is saved. */
 export async function rename(page: Page, name: string): Promise<void> {
+  await page.bringToFront();
   await page.locator('c-menu [data-screen="groups"]').click();
   const field = page
     .locator('[data-screen="groups"] lightning-input input')
@@ -60,6 +71,7 @@ export async function rename(page: Page, name: string): Promise<void> {
 }
 /** The first bunk, on the screen the tab was on or once it is opened. */
 export async function firstBunk(page: Page): Promise<string> {
+  await page.bringToFront();
   const field = page
     .locator('[data-screen="groups"] lightning-input input')
     .first();
@@ -79,6 +91,7 @@ const said = (page: Page): Promise<string> =>
   page.evaluate(() => document.body.innerText);
 /** It is on the first page, with nothing kept in the tab. */
 export async function isFirst(page: Page, isDay = false): Promise<void> {
+  await page.bringToFront();
   await page.waitForURL(FIRST);
   await page.getByRole("heading", { name: "Choose a Camp" }).waitFor();
   assert.deepEqual(
@@ -130,8 +143,9 @@ export async function camps(page: Page): Promise<number> {
 }
 /** One Chrome of its own, with a profile of its own. */
 export class RealTabs {
-  readonly #folder = mkdtempSync(path.join(os.tmpdir(), "tab-walk-"));
+  readonly #folder = temporaryFolder("real-tabs");
   readonly #server: Awaited<ReturnType<typeof serveApp>>;
+  #program!: Program;
   context!: BrowserContext;
   /** The extension's page. */
   tabs!: Page;
@@ -158,34 +172,90 @@ export class RealTabs {
       await real.#start();
       await walk(real);
     } finally {
-      await real.context.close();
+      await real.#program.stop();
       await real.#server.stop();
-      rmSync(real.#folder, { recursive: true, force: true, maxRetries: 5 });
+      deleteFolder(real.#folder);
     }
   }
 
-  async #start(args: string[] = []): Promise<void> {
-    this.context = await chromium.launchPersistentContext(
-      path.join(this.#folder, "profile"),
-      {
-        channel: "chrome",
-        args: ["--enable-unsafe-extension-debugging", ...args],
-        ignoreDefaultArgs: [
-          "--disable-back-forward-cache",
-          "--disable-extensions"
-        ]
-      }
+  /**
+   * Started here and not by Playwright, which tells every page it is in front: what a page is told as it is
+   * put to sleep, or closed, is what these walks are about.
+   */
+  async #start(args: readonly string[] = []): Promise<void> {
+    const profile = path.join(this.#folder, "profile");
+    const said = path.join(profile, "DevToolsActivePort");
+    rmSync(said, { force: true });
+    const chrome = CHROMES.find((one) => one !== undefined && existsSync(one));
+    assert.ok(chrome, "no Chrome here");
+    this.#program = startProgram(
+      chrome,
+      [
+        "--headless=new",
+        "--window-size=1280,900",
+        "--remote-debugging-port=0",
+        // Only over this may an extension be loaded.
+        "--remote-debugging-pipe",
+        "--enable-unsafe-extension-debugging",
+        `--user-data-dir=${profile}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--password-store=basic",
+        "--use-mock-keychain",
+        ...args
+      ],
+      { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },
+      "SIGKILL"
     );
-    this.context.setDefaultTimeout(20_000);
-    const session = await this.context.browser()?.newBrowserCDPSession();
-    // Not in Playwright's list of what a session takes.
-    const send = session?.send.bind(session) as unknown as (
-      what: string,
-      asked: object
-    ) => Promise<{ id: string }>;
-    const { id } = await send("Extensions.loadUnpacked", {
-      path: path.join(this.#folder, "tabs")
+    const [, , , asks, answers] = this.#program.child.stdio;
+    const loaded = new Promise<string>((resolve, reject) => {
+      let all = "";
+      answers?.on("data", (part: Buffer) => {
+        all += part.toString();
+        const [first, rest] = all.split("\0");
+        if (rest !== undefined) {
+          const { result } = JSON.parse(first ?? "") as {
+            result?: { id: string };
+          };
+          if (result === undefined) {
+            reject(new Error(first));
+          } else {
+            resolve(result.id);
+          }
+        }
+      });
+      void this.#program.ended.then(() => {
+        reject(new Error("Chrome ended"));
+      });
     });
+    (asks as Writable).write(
+      `${JSON.stringify({
+        id: 1,
+        method: "Extensions.loadUnpacked",
+        params: { path: path.join(this.#folder, "tabs") }
+      })}\0`
+    );
+    const id = await loaded;
+    for (
+      let n = 0;
+      !existsSync(said) || readFileSync(said, "utf8") === "";
+      n++
+    ) {
+      assert.ok(n < 600, "Chrome says no port");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const [port] = readFileSync(said, "utf8").split("\n");
+    const browser = await chromium.connectOverCDP(
+      `http://127.0.0.1:${String(port)}`,
+      { noDefaults: true }
+    );
+    const [context] = browser.contexts();
+    assert.ok(context);
+    this.context = context;
+    this.context.setDefaultTimeout(20_000);
     this.tabs = await this.context.newPage();
     await this.tabs.goto(`chrome-extension://${id}/tabs.html`);
   }
@@ -227,15 +297,27 @@ export class RealTabs {
           if (tab === undefined) {
             throw new Error(`no tab at ${at}`);
           }
-          await (how === "wake"
-            ? chrome.tabs.update(tab.id, { active: true })
-            : chrome.tabs.discard(tab.id));
+          if (how === "discard") {
+            await chrome.tabs.discard(tab.id);
+            return;
+          }
+          await chrome.tabs.update(tab.id, { active: true });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const [now] = (await chrome.tabs.query({})).filter(
+            ({ id }) => id === tab.id
+          );
+          if (now?.discarded === true) {
+            // With no screen, Chrome may leave it asleep in front once a copy had a window of its own.
+            await chrome.tabs.reload(tab.id);
+          }
         },
         [url, what] as const
       );
+    const others = this.context.pages().filter((one) => one !== page);
     await doing("discard");
     return async () => {
-      const others = this.context.pages().filter((one) => one !== page);
+      // Another first: the one in front closed may have left it in front, still asleep.
+      await this.tabs.bringToFront();
       await doing("wake");
       return this.pageAt(others);
     };
@@ -267,16 +349,12 @@ export class RealTabs {
 
   /** Chrome is closed, or goes with no word to its pages, and after this long opens again with all it had. */
   async restarts(how: "closed" | "crashed", wait: number): Promise<void> {
-    if (how === "closed") {
-      await this.context.close();
-    } else {
-      const gone = new Promise((resolve) => {
-        this.context.on("close", resolve);
-      });
-      const session = await this.context.browser()?.newBrowserCDPSession();
-      session?.send("Browser.crash").catch(() => undefined);
-      await gone;
-    }
+    const session = await this.context.browser()?.newBrowserCDPSession();
+    session
+      ?.send(how === "closed" ? "Browser.close" : "Browser.crash")
+      .catch(() => undefined);
+    await this.#program.ended;
+    await this.#program.stop();
     await new Promise((resolve) => setTimeout(resolve, wait));
     if (how === "crashed") {
       // After a crash Chrome asks first, where no test can press: this is Restore pressed.
@@ -299,7 +377,9 @@ export class RealTabs {
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    throw new Error("no such page");
+    const tabs = await this.tabs.evaluate(() => chrome.tabs.query({}));
+    const pages = this.context.pages().map((one) => one.url());
+    throw new Error(`no such page: ${JSON.stringify({ tabs, pages })}`);
   }
   readonly appPages = (): Page[] =>
     this.context.pages().filter((one) => one.url().includes("/try/"));

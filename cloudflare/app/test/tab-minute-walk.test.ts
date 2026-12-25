@@ -26,6 +26,7 @@ describe(
           await one.bringToFront();
           await rename(one, "Acorn Owls");
         }
+        await first.bringToFront();
         await first.getByRole("link", { name: "All Camps" }).click();
         await first.waitForURL(FIRST);
         await closed.bringToFront();

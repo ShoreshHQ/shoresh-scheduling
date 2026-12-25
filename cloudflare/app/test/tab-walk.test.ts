@@ -69,10 +69,12 @@ describe("how long a preview camp lives", () => {
     }
     await page.evaluate(turn, ms);
   }
-  const comesBackToIt = (page: Page): Promise<void> =>
-    page.evaluate(() => {
+  const comesBackToIt = async (page: Page): Promise<void> => {
+    await page.bringToFront();
+    await page.evaluate(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
+  };
 
   it("starts over a day after it was chosen, however much it is used, and says so once", () =>
     RealTabs.walked(async (real) => {
@@ -172,8 +174,16 @@ describe("how long a preview camp lives", () => {
       await closed.bringToFront();
       await closed.close();
       await old.waitForTimeout(500);
-      const left = (await signed(old)).filter((id) => id !== oldOwn);
-      assert.deepEqual(left, its.sort(), "only the copy's own");
+      const whose = new Map([
+        ...ids.map((id) => [id, "the first tab's"] as const),
+        ...its.map((id) => [id, "the closed copy's"] as const),
+        [oldOwn, "the other copy's"] as const
+      ]);
+      const left = (await signed(old)).map((id) => whose.get(id) ?? "whose?");
+      assert.deepEqual(
+        left.filter((one) => one !== "the other copy's"),
+        ["the closed copy's", "the closed copy's"]
+      );
       const woken = await wakes();
       assert.equal(await firstBunk(woken), "Oak Owls");
       await woken.goto(real.url("small"));

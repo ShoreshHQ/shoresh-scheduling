@@ -776,6 +776,24 @@ describe("where a camp is kept", () => {
       });
     }));
 
+  it("folds with the last of two saves asked for together", () =>
+    alone(async (page) => {
+      await open(page);
+      await page.evaluate(async () => {
+        const { save } = globalThis as unknown as Here;
+        for (let n = 0; n < 6; n++) {
+          await save([[`r${String(n)}`, String(n).repeat(1_000_000)]]);
+        }
+        await Promise.all([save([["a", "First"]]), save([["b", "Last"]])]);
+      });
+      await folded(page);
+      // Were there a fold for each, the second would find the first at work, and leave it at that.
+      await page.waitForTimeout(FOLDS);
+      await page.reload();
+      const { names } = await open(page);
+      assert.deepEqual([names["a"], names["b"]], ["First", "Last"]);
+    }));
+
   it("counts how long the log is on through a reload, and from nothing after a fold", () =>
     alone(async (page) => {
       const big = (n: number): Promise<void> =>
@@ -862,24 +880,34 @@ describe("where a camp is kept", () => {
         }
       }
       await withShelves(page);
-      const [left, signed] = await page.evaluate(async () => {
+      const [left, signed, records] = await page.evaluate(async () => {
         const { opened, signs, tidy } = (globalThis as unknown as Here).shelves;
         await tidy();
         await tidy();
         const db = await opened();
-        const asked = db.transaction("heads").objectStore("heads").getAllKeys();
-        const keys = await new Promise<IDBValidKey[]>((resolve) => {
-          asked.onsuccess = () => {
-            resolve(asked.result);
-          };
-        });
+        const keysOf = (store: string): Promise<IDBValidKey[]> =>
+          new Promise((resolve) => {
+            const asked = db.transaction(store).objectStore(store).getAllKeys();
+            asked.onsuccess = () => {
+              resolve(asked.result);
+            };
+          });
+        const heads = (await keysOf("heads")) as string[];
+        const whose = (await keysOf("records")).map(
+          (key) => (key as string[])[0] ?? ""
+        );
         db.close();
-        return [keys as string[], [...signs().keys()]] as const;
+        return [heads, [...signs().keys()], [...new Set(whose)]] as const;
       });
       // The closed ones a day old, and signed for a minute ago, are gone.
       assert.deepEqual(
         ids.map((id) => left.includes(id)),
         [true, true, false, true, false, true, true, true]
+      );
+      assert.deepEqual(
+        [...records].sort(),
+        [...left].sort(),
+        "and all of each"
       );
       assert.ok(!signed.includes(ids[4] ?? ""), "its sign goes too");
       assert.ok(signed.includes(ids[6] ?? ""));
