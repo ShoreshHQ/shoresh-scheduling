@@ -700,6 +700,10 @@ export default class ElectiveSeats extends LightningElement {
   get isByOffering() {
     return this.viewMode === "offering";
   }
+  get workClass() {
+    return this.isByCamper ? "work work_campers" : "work";
+  }
+
   get isByCamper() {
     return this.viewMode === "camper";
   }

@@ -51,6 +51,11 @@ ul {
   font-weight: 400;
 }
 
+/* The names line up under each other. */
+.rank {
+  min-width: 2.25em;
+}
+
 .name {
   flex: 1 1 auto;
   min-width: 0;

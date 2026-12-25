@@ -515,7 +515,7 @@
     </template>
     <template lwc:else>
       <div class="below">
-        <div class="work">
+        <div class={workClass} data-id="work">
           <template lwc:if={error}>
             <!-- Floats at the foot of the window, never moving the grid (word walk W4). -->
             <div class="scheduler-refusal_float" role="alert">

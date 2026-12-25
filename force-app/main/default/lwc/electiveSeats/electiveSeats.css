@@ -171,12 +171,21 @@ table {
   color: var(--scheduler-text-2);
 }
 
-/* The times stay in sight however far down the campers go. */
+/* By camper: the campers go by under the rail and the times, which stay in sight. */
+.work_campers {
+  max-height: max(20rem, calc(100vh - 12rem));
+  padding-top: 0;
+}
+
 .camper-table thead th {
   position: sticky;
-  top: calc(-1 * var(--scheduler-space-pad));
+  top: 0;
   z-index: 2;
-  background: var(--scheduler-surface-grid);
+  padding-top: var(--scheduler-space-pad);
+  background: var(--scheduler-surface-shelf);
+  /* Over the gaps between the headings too. */
+  box-shadow: 0 0 0 var(--scheduler-space-cell-gap)
+    var(--scheduler-surface-shelf);
 }
 
 /* By offering: each offering's name and seats, then a cell per time. */
