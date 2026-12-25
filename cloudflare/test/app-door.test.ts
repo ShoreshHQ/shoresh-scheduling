@@ -396,7 +396,34 @@ describe("today's screens' door, over the camp in this tab", () => {
       startedFrom: { id: "v1", setup },
       locationTypes: { id: "v1", name: "Water", sortOrder: null },
       goneHolders: { id: "v1" },
-      setupMore: { id: "v1", locationType: null, notes: "Slippery" }
+      setupMore: { id: "v1", locationType: null, notes: "Slippery" },
+      learned: {
+        id: "v1",
+        question: "kind|Lunch",
+        answer: "fixed",
+        shape: null,
+        fromSuggestion: false,
+        fromLearned: false,
+        guess: null,
+        savedAt: "2026-07-03T12:00:00.000Z",
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null,
+        inBin: false
+      },
+      learnedEvents: {
+        id: "v1",
+        what: "forgotten",
+        question: "kind|Lunch",
+        answer: null,
+        shape: null,
+        fromSuggestion: false,
+        answerId: null,
+        savedAt: "2026-07-03T12:00:00.000Z",
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null
+      }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
       ["schedules", { ...VERSION, days: null }],
@@ -404,6 +431,8 @@ describe("today's screens' door, over the camp in this tab", () => {
       ["locationTypes", { id: "v1", name: "Water" }],
       ["goneHolders", { id: 1 }],
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
+      ["learned", { ...good.learned, inBin: "no" }],
+      ["learnedEvents", { ...good.learnedEvents, what: "invented" }],
       ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
         [kind, { ...row, more: 1 }],
         [kind, { ...row, id: "another" }]

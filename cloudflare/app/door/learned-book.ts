@@ -144,6 +144,6 @@ export interface Book {
   readonly events: () => Event[];
 }
 export const bookOf = (camp: CampInTab): Book => ({
-  answers: () => camp.kept(ANSWERS, answer),
-  events: () => camp.kept(EVENTS, event)
+  answers: () => camp.kept(ANSWERS),
+  events: () => camp.kept(EVENTS)
 });
