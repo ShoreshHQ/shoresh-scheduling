@@ -9,6 +9,7 @@ import { schedule } from "./schedules.ts";
 import {
   archivedSeason,
   campNamed,
+  copiedFrom,
   goneHolder,
   locationType,
   more
@@ -27,6 +28,7 @@ export const KINDS = {
   startedFrom: started,
   campNamed,
   archivedSeasons: archivedSeason,
+  copiedFrom,
   locationTypes: locationType,
   goneHolders: goneHolder,
   /** What else is known of a location, an activity or a person. */

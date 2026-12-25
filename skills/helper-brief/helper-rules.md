@@ -25,7 +25,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   remove that file when you let go. Hold the lock
   for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
   looked abandoned for 16 minutes while three helpers waited).
-- Stop every program you started.
+- Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
+  could have hit another session's script).
 - The Salesforce test org only on a turn the coordinator gives you, and only as
   `.claude/rules/apex.md` says.
 
@@ -34,6 +35,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Long random-camp runs and batches of planted mistakes in the Rust core run once, on the final
   code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
   the coordinator that folder and the command.
+- The full browser walk of the real screens runs on GitHub too, from the pushed branch:
+  `skills/walk-the-screens` (2026-12-25: five helpers queued for the Mac's lock to run it). Under the
+  lock, run only the one walk you are writing.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.

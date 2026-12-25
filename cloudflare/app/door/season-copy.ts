@@ -17,7 +17,7 @@ import type { CampInTab, KeptRow, NewSeason } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { newId, notFound, type Whole } from "./setup-edit.ts";
-import { fullSetup, moreRow, typeRow } from "./setup-rows.ts";
+import { copiedFromRow, fullSetup, moreRow, typeRow } from "./setup-rows.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 const DAY = 86_400_000;
@@ -110,7 +110,8 @@ function copyOf(
         const to = copy[field];
         copy[field] = typeof to === "string" ? copied(to) : to;
       }
-      rows.push({ do: "add", kind, row: copy } as unknown as RowChange);
+      const how = kind === "activities" ? "copy" : "add";
+      rows.push({ do: how, kind, row: copy } as unknown as RowChange);
     }
   }
   // What the camp's store has no place for.
@@ -131,6 +132,7 @@ function copyOf(
       }
     )
   ];
+  beside.push(copiedFromRow(season, source.season.id));
   return { season, rows, beside };
 }
 
