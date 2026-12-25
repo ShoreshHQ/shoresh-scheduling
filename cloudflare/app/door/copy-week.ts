@@ -161,10 +161,7 @@ export function copyInto(
     const group = day.groups[g]?.id ?? "";
     const locks = locksIn(day, g);
     for (let b = first; b < first + placement.length; b += 1) {
-      if (
-        rules.away.has(group) ||
-        !rules.atCamp(group, day.blocks[b]?.id ?? "")
-      ) {
+      if (!rules.atCamp(group, day.blocks[b]?.id ?? "")) {
         return "not at camp then";
       }
       const there = slots[g]?.[b] ?? OPEN;

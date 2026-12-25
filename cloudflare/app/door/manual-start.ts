@@ -97,10 +97,8 @@ export const startBlankWeek = (here: Here, sent: Sent): Promise<Row> =>
 /** From another week's Manual Build, a published schedule or a version of the program. */
 export async function startFromWeek(here: Here, sent: Sent): Promise<Row> {
   const source = keptSchedules(here).find(
-    ({ id, program, status, origin }) =>
-      id === sent["sourceId"] &&
-      program === sent["programId"] &&
-      (status !== "Draft" || origin === "Manual")
+    ({ id, program }) =>
+      id === sent["sourceId"] && program === sent["programId"]
   );
   if (source === undefined) {
     throw refusalFromServer(NOT_FOUND);
