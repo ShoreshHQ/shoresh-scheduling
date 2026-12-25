@@ -3,6 +3,7 @@
  * place. The rules of a setup save are the same as in the camp's own tables (`setup-store.ts`), and a
  * week's as in `in-browser.ts`. Both save in one line, one at a time: neither is made over the other.
  */
+import { replacedIn } from "../setup/special-items.ts";
 import { refused, type Answer } from "./failure.ts";
 import {
   weekRecords,
@@ -98,9 +99,16 @@ function weekIn(
         week: { id, name, startDate, endDate },
         campWords: kept.setup.campWords,
         ...rowsForWeek(kept.setup, week),
+        replacedDates: replacedIn(itsWeek, kept.setup.specialDates).map(
+          ({ date }) => date
+        ),
         schedule: { option, notes, days }
       } as CampWeek,
       setup: kept.revision,
+      events: kept.setup.specialEvents.map(({ id: event, name: called }) => ({
+        id: event,
+        name: called
+      })),
       now: { rev, option, notes, days },
       keep: (next) => {
         camp.keepWeek({ ...schedule, ...next });

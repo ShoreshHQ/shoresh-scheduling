@@ -355,9 +355,7 @@ export class SetupStore {
               weeksOff: weeksOff("recurringActivity", id),
               days
             })
-          ),
-          // None are kept yet.
-          specialDays: []
+          )
         },
         program,
         week,

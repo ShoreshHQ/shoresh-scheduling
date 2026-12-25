@@ -3,6 +3,13 @@ import type { CampInTab } from "./camp.ts";
 import type { FullSetup } from "./setup-rows.ts";
 import type { Words } from "./words.ts";
 
+/** No term of the camp's: each is one special day or event on one day. */
+const PLACED = "SpecialDate";
+const placed = (words: Words, count: number): string =>
+  count === 1
+    ? `${words.s("SpecialDay")} or ${words.sIn("SpecialEvent")} placed on a day`
+    : `${words.p("SpecialDay")} and ${words.pIn("SpecialEvent")} placed on days`;
+
 /**
  * Its campers, how many of them there are choices of, and its seats: a final run's once, not again in
  * the new version started from it.
@@ -54,6 +61,9 @@ export function inSeason(
     ["Activity", now.activities.length],
     ["FixedActivity", now.fixedActivities.length],
     ["RecurringActivity", now.recurringActivities.length],
+    ["SpecialDay", now.specialDays.length],
+    ["SpecialEvent", now.specialEvents.length],
+    [PLACED, now.specialDates.length],
     ["ElectiveSet", now.electiveSets.length],
     // Every screen says the camp's word for an elective of an offering.
     ["Elective", now.offerings.length],
@@ -61,7 +71,7 @@ export function inSeason(
     ["Camper", seats.campers]
   ];
   const line = (term: string, count: number): string =>
-    `${String(count)} ${count === 1 ? words.s(term) : words.p(term)}`;
+    `${String(count)} ${term === PLACED ? placed(words, count) : count === 1 ? words.s(term) : words.p(term)}`;
   const lines = counts
     .filter(([, count]) => count > 0)
     .map(([term, count]) => line(term, count));

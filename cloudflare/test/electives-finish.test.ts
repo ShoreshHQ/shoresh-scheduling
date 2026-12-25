@@ -9,6 +9,7 @@ import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { ElectiveRun } from "../app/door/elective-rows.ts";
+import { laidDown } from "../app/door/start-week.ts";
 import {
   answerWith,
   ask,
@@ -17,7 +18,8 @@ import {
   fileOf,
   hereIn,
   rootsSeats,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { todaysSeats, type TodaysSeats } from "./todays-seats.ts";
@@ -109,19 +111,44 @@ const setRun = (more: Partial<ElectiveRun>, id = RUN): void => {
 };
 const edit = (
   change: (row: Row) => object,
-  kind: "activities" | "locations" | "offerings" | "programs",
+  kind: "activities" | "locations" | "offerings" | "programs" | "timeBlocks",
   id: string
 ) =>
-  camp.changeSetup((setup) => {
-    const row = (setup[kind] as readonly (Row & { id: string })[]).find(
-      (one) => one.id === id
-    );
-    assert.ok(row);
-    return {
-      rows: [{ do: "change", kind, row: { ...row, ...change(row) } }],
-      beside: []
-    } as never;
-  });
+  camp.changeSetup(
+    (setup) => {
+      const row = (setup[kind] as readonly (Row & { id: string })[]).find(
+        (one) => one.id === id
+      );
+      assert.ok(row);
+      return {
+        rows: [{ do: "change", kind, row: { ...row, ...change(row) } }],
+        beside: []
+      } as never;
+    },
+    { of: OPEN_SEASON }
+  );
+/** A second week, w3. */
+const addWeek = (): Promise<unknown> =>
+  camp.changeSetup(
+    (setup) =>
+      ({
+        rows: [
+          {
+            do: "add",
+            kind: "weeks",
+            row: {
+              ...setup.weeks[0],
+              id: "w3",
+              name: "Week 2",
+              startDate: "2026-07-13",
+              endDate: "2026-07-17"
+            }
+          }
+        ],
+        beside: []
+      }) as never,
+    { of: OPEN_SEASON }
+  );
 const everything = (): string =>
   JSON.stringify([
     camp.kept("electiveRuns"),
@@ -156,7 +183,7 @@ describe("Finalize", () => {
         groupName: null
       }));
     assert.deepEqual(nameless(view.seats), assigned.seats);
-    const setup = await camp.setup();
+    const setup = await camp.setup(OPEN_SEASON);
     for (const seat of view.seats) {
       const offering = setup.offerings.find(
         ({ id }) => id === seat["offeringId"]
@@ -228,7 +255,7 @@ describe("Finalize", () => {
     assert.ok(first);
     const nameOf = (id: unknown) =>
       camp.kept("campers").find((one) => one.id === id)?.name ?? "";
-    const setup = await camp.setup();
+    const setup = await camp.setup(OPEN_SEASON);
     const offering = setup.offerings.find(
       ({ id }) => id === first["offeringId"]
     );
@@ -373,25 +400,218 @@ describe("Finalize", () => {
     assert.equal((await finalize()).run["status"], "Final");
   });
 
-  it("says it can't where another program may be at the same place", async () => {
-    await assign();
-    await camp.changeSetup(
-      (setup) =>
-        ({
-          rows: [
-            {
-              do: "add",
-              kind: "programs",
-              row: { ...setup.programs[0], id: "teens", name: "Teens" }
-            }
-          ],
-          beside: []
-        }) as never
-    );
-    await refuses(
-      () => finalize(),
-      "This copy can't finalize seats yet when the season has more than one program."
-    );
+  describe("with another program that shares a place (ELECT-5.13)", () => {
+    const IN_USE =
+      "Double-booked on the schedule (Archery Field, Day 3, Period 3, in use by Teen Archery). Fix it, then finalize.";
+    const FIELD = "teens-field";
+    const added = (kind: string, row: object) => ({ do: "add", kind, row });
+    const setUp = (rows: readonly object[]) =>
+      camp.changeSetup(() => ({ rows, beside: [] }) as never, {
+        of: OPEN_SEASON
+      });
+    const marked = (target: object) =>
+      added("weekExceptions", {
+        id: "teen-off",
+        week: "w2",
+        group: null,
+        activity: null,
+        location: null,
+        fixedActivity: null,
+        recurringActivity: null,
+        ...target
+      });
+
+    /** Archery on a field that holds what this program puts there, and Teens there from 10:30 on Wednesday. */
+    beforeEach(async () => {
+      const setup = await camp.setup(OPEN_SEASON);
+      const [program] = setup.programs;
+      const block = setup.timeBlocks.find(({ id }) => id === "b2");
+      const archery = setup.activities.find(({ name }) => name === "Archery");
+      assert.ok(program && block && archery);
+      await setUp([
+        added("locations", {
+          ...setup.locations[0],
+          id: FIELD,
+          name: "Archery Field",
+          // Two divisions have Archery then.
+          groupsThatFit: 2
+        }),
+        {
+          do: "change",
+          kind: "activities",
+          row: { ...archery, location: FIELD }
+        },
+        added("programs", { ...program, id: "teens", name: "Teens" }),
+        added("divisions", {
+          ...setup.divisions[0],
+          id: "teen-div",
+          program: "teens",
+          name: "Seniors"
+        }),
+        added("groups", {
+          ...setup.groups[0],
+          id: "teen-group",
+          division: "teen-div",
+          name: "Teen 1"
+        }),
+        added("timeBlocks", {
+          ...block,
+          id: "teen-block",
+          program: "teens",
+          startTime: "10:30",
+          endTime: "11:30"
+        }),
+        added("fixedActivities", {
+          ...setup.fixedActivities[0],
+          id: "teen-archery",
+          program: "teens",
+          name: "Teen Archery",
+          location: FIELD,
+          timeBlock: "teen-block",
+          lastTimeBlock: "teen-block",
+          length: 1,
+          earlyDay: null,
+          earlyBlocks: 0
+        })
+      ]);
+      await assign();
+    });
+
+    /** The Teens' week with its fixed activity, or with every cell open. */
+    const teensWeek = async (
+      status: "Draft" | "Published",
+      isOpen: boolean,
+      week = "w2"
+    ): Promise<void> => {
+      const days = await laidDown(
+        await camp.setup(OPEN_SEASON),
+        { season: SEASON, program: "teens", week },
+        (request) => Promise.resolve(replyTo(request))
+      );
+      assert.equal(days.length, 5);
+      camp.keep([
+        {
+          kind: "schedules",
+          id: "teens-week",
+          row: {
+            id: "teens-week",
+            program: "teens",
+            week,
+            status,
+            origin: "Manual",
+            name: null,
+            revision: 1,
+            option: null,
+            notes: null,
+            days: days.map((day) => {
+              const open = day.rows.map((cells) => cells.replace(/[^,]/g, ""));
+              return { ...day, rows: isOpen ? open : day.rows, locks: open };
+            })
+          }
+        }
+      ]);
+    };
+
+    it("counts what it does there then, for any part of the time, and says so", async () => {
+      await refuses(() => finalize(), IN_USE);
+      await edit(() => ({ groupsThatFit: 3 }), "locations", FIELD);
+      assert.equal((await finalize()).run["status"], "Final");
+    });
+
+    it("counts its published week in place of its set times, and never a draft", async () => {
+      await teensWeek("Draft", true);
+      await refuses(() => finalize(), IN_USE);
+      await teensWeek("Published", true);
+      assert.equal((await finalize()).run["status"], "Final");
+    });
+
+    it("counts what is on its published week", async () => {
+      await teensWeek("Published", false);
+      await refuses(() => finalize(), IN_USE);
+    });
+
+    it("goes by this week alone, whatever is published or off in another", async () => {
+      await addWeek();
+      await teensWeek("Published", true, "w3");
+      await setUp([marked({ week: "w3", location: FIELD })]);
+      await refuses(() => finalize(), IN_USE);
+    });
+
+    it("counts no other time", async () => {
+      await camp.changeSetup(
+        (setup) =>
+          ({
+            rows: [
+              {
+                do: "change",
+                kind: "timeBlocks",
+                row: {
+                  ...setup.timeBlocks.find(({ id }) => id === "teen-block"),
+                  startTime: "10:45"
+                }
+              }
+            ],
+            beside: []
+          }) as never,
+        { of: OPEN_SEASON }
+      );
+      assert.equal((await finalize()).run["status"], "Final");
+    });
+
+    for (const [what, target] of [
+      ["its group is away", { group: "teen-group" }],
+      ["it is off", { fixedActivity: "teen-archery" }],
+      ["the place is closed", { location: FIELD }]
+    ] as const) {
+      it(`counts nothing in a week ${what}, published or not`, async () => {
+        // Published first: what is off since is still on it.
+        await teensWeek("Published", false);
+        await setUp([marked(target)]);
+        assert.equal((await finalize()).run["status"], "Final");
+        const { schedule, timesFingerprint } = keptRun();
+        setRun({ status: "Committed", schedule, timesFingerprint });
+        camp.keep([{ kind: "schedules", id: "teens-week", row: null }]);
+        assert.equal((await finalize()).run["status"], "Final");
+      });
+    }
+
+    it("never counts this program's own published week as another's", async () => {
+      await edit(() => ({ groupsThatFit: 3 }), "locations", FIELD);
+      const [built] = await camp.weeks();
+      assert.ok(built);
+      const archery = (await camp.setup(OPEN_SEASON)).activities.find(
+        ({ location }) => location === FIELD
+      );
+      assert.ok(archery);
+      const days = built.days.map((day) => ({
+        ...day,
+        items: [
+          { ...day.items[0], kind: "A", id: archery.id, name: "Archery" }
+        ],
+        rows: day.rows.map((_, g) =>
+          day.blocks.map(() => (g === 0 ? "1" : "")).join(",")
+        )
+      })) as typeof built.days;
+      camp.keep([
+        {
+          kind: "schedules",
+          id: "own-week",
+          row: {
+            id: "own-week",
+            program: "p2",
+            week: "w2",
+            status: "Published",
+            origin: "Manual",
+            name: null,
+            revision: 1,
+            option: null,
+            notes: null,
+            days
+          }
+        }
+      ]);
+      assert.equal((await finalize()).run["status"], "Final");
+    });
   });
 
   it("looks again when a seat changed while the core was asked", async () => {
@@ -424,6 +644,81 @@ describe("Finalize", () => {
   });
 });
 
+describe("on a day with a special day (ELECT-4.8)", () => {
+  /** On Tuesday or Wednesday, with a schedule of its own the elective set is in, or none. */
+  const putOn = async (
+    day: "Tuesday" | "Wednesday",
+    withSet = false
+  ): Promise<void> => {
+    const { days } = (await camp.weeks())[0] ?? { days: [] };
+    const from = days.find(({ date }) => date === WEDNESDAY);
+    assert.ok(from);
+    const { blocks, groups, items, rows } = from;
+    await camp.changeSetup(
+      () =>
+        ({
+          rows: [
+            {
+              do: "add",
+              kind: "specialDays",
+              row: {
+                id: "color-war",
+                name: "Color War",
+                notes: null,
+                sortOrder: 1,
+                plan: withSet
+                  ? { revision: 1, blocks, groups, items, rows }
+                  : null
+              }
+            },
+            {
+              do: "add",
+              kind: "specialDates",
+              row: {
+                id: "on-it",
+                week: "w2",
+                day,
+                specialDay: "color-war",
+                specialEvent: null
+              }
+            }
+          ]
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+  };
+  const notYet = (day: string): string =>
+    `This copy can't show these seats yet: ${day} has a special day.`;
+
+  it("refuses the seats, never showing or keeping those of the day under it", async () => {
+    const { revision } = await assign();
+    await putOn("Wednesday");
+    await refuses(openRun, notYet("Day 3"));
+    await refuses(() => finalize(RUN, revision), notYet("Day 3"));
+  });
+
+  it("refuses them when the special day itself has the set", async () => {
+    await assign();
+    await putOn("Tuesday", true);
+    await refuses(openRun, notYet("Day 2"));
+  });
+
+  it("changes nothing where neither day has the set", async () => {
+    const before = await assign();
+    await putOn("Tuesday");
+    assert.deepEqual(await openRun(), before);
+    assert.equal((await finalize()).run["status"], "Final");
+  });
+
+  it("shows a final run as it was finalized, says the schedule changed, and starts no new version", async () => {
+    await assign();
+    const before = await finalize();
+    await putOn("Wednesday");
+    assert.deepEqual(await openRun(), { ...before, scheduleChanged: true });
+    await refuses(newVersion, notYet("Day 3"));
+  });
+});
+
 describe("a final run", () => {
   beforeEach(async () => {
     await assign();
@@ -436,6 +731,8 @@ describe("a final run", () => {
       runId: RUN
     });
     await edit(() => ({ name: "Bows" }), "activities", "a1");
+    // A time block is named by its times.
+    await edit(() => ({ startTime: "10:05" }), "timeBlocks", "b2");
     const after = await openRun();
     assert.deepEqual(after.seats, before.seats);
     assert.deepEqual(after.times, before.times);
@@ -447,6 +744,58 @@ describe("a final run", () => {
       )["days"],
       (download as Row)["days"]
     );
+  });
+
+  it("starts a new version with a locked seat's linked choice, and choices as a person and the sheet left them", async () => {
+    const [seat] = camp.kept("seats");
+    const [chosen] = camp.kept("camperChoices");
+    assert.ok(seat && chosen);
+    const imported = chosen.choices.slice(0, 1);
+    camp.keep([
+      {
+        kind: "seats",
+        id: seat.id,
+        row: { ...seat, locked: true, linkedChoice: "linked" }
+      },
+      {
+        kind: "camperChoices",
+        id: chosen.id,
+        row: { ...chosen, manualChange: true, importedChoices: imported }
+      }
+    ]);
+    const { id } = (await newVersion()).run;
+    assert.deepEqual(
+      camp
+        .kept("seats")
+        .filter(({ run }) => run === id)
+        .map(({ camper, linkedChoice }) => [camper, linkedChoice]),
+      [[seat.camper, "linked"]]
+    );
+    const copied = camp
+      .kept("camperChoices")
+      .find(({ run, camper }) => run === id && camper === chosen.camper);
+    assert.deepEqual(
+      { ...copied, id: "", run: "" },
+      {
+        ...chosen,
+        manualChange: true,
+        importedChoices: imported,
+        id: "",
+        run: ""
+      }
+    );
+  });
+
+  it("can be changed while the set's seats on another schedule of that week are worked on", async () => {
+    const other = { ...keptRun(), id: "other", status: "Committed" as const };
+    camp.keep([
+      {
+        kind: "electiveRuns",
+        id: other.id,
+        row: { ...other, schedule: "another-schedule" }
+      }
+    ]);
+    assert.equal((await newVersion()).run["newVersionOf"], RUN);
   });
 
   it("keeps the version it is shown from", async () => {
@@ -521,7 +870,7 @@ describe("a final run", () => {
       }[];
     };
     assert.deepEqual(view, await openRun());
-    const setup = await camp.setup();
+    const setup = await camp.setup(OPEN_SEASON);
     assert.equal(weekName, setup.weeks[0]?.name);
     const [built] = await camp.weeks();
     assert.ok(built);
@@ -562,6 +911,39 @@ describe("a final run", () => {
       [...new Set(electives.map((one) => one.join(" ")))],
       [`${WEDNESDAY} b2 Chugim E`]
     );
+  });
+
+  it("downloads another set's time as that set's, not as where these seats go", async () => {
+    const version = camp
+      .kept("schedules")
+      .find(({ id }) => id === keptRun().finalSchedule);
+    assert.ok(version);
+    const [monday, ...others] = version.days;
+    assert.ok(monday);
+    const sports = {
+      ...monday.items[0],
+      kind: "E",
+      id: "sports",
+      name: "Sports"
+    };
+    const items = [...monday.items, sports] as typeof monday.items;
+    const [first = "", ...rows] = monday.rows;
+    const cells = [String(items.length), ...first.split(",").slice(1)];
+    if (cells[1] === "^") {
+      cells[1] = "";
+    }
+    const days = [
+      { ...monday, items, rows: [cells.join(","), ...rows] },
+      ...others
+    ];
+    camp.keep([
+      { kind: "schedules", id: version.id, row: { ...version, days } }
+    ]);
+    const { days: made } = (await ask("ElectiveSeatsController.runDownload", {
+      runId: RUN
+    })) as { days: { bunks: { cells: Row[] }[] }[] };
+    const [cell] = made[0]?.bunks[0]?.cells ?? [];
+    assert.deepEqual([cell?.["name"], cell?.["thisSet"]], ["Sports", false]);
   });
 
   it("alone can be downloaded", async () => {
@@ -624,6 +1006,31 @@ const changeTheWeek = async (): Promise<void> => {
 };
 
 describe("a week's seats and its published schedule", () => {
+  it("stay when another program's schedule of the week is published", async () => {
+    await publish();
+    const was = published();
+    const found = camp.kept("schedules").find(({ id }) => id === was);
+    assert.ok(found);
+    setRun({ schedule: was });
+    // The same published week, for a program that isn't this one's.
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "teens-published",
+        row: { ...found, id: "teens-published", program: "teens" }
+      },
+      {
+        kind: "electiveRuns",
+        id: "teens-run",
+        row: { ...keptRun(), id: "teens-run", schedule: "teens-published" }
+      }
+    ]);
+    await changeTheWeek();
+    await publish();
+    assert.equal(keptRun("teens-run").schedule, "teens-published");
+    assert.notEqual(keptRun().schedule, was);
+  });
+
   it("stay on the draft when it is first published, and a published run goes back to it", async () => {
     await publish();
     assert.equal(keptRun().schedule, DRAFT);
@@ -832,7 +1239,131 @@ describe("Clear at season end", () => {
     assert.equal(camp.kept("schedules").length, kept);
     await refuses(() => clear(), "Nothing to clear.");
     await ask("SeasonSetupController.deleteRecord", { recordId: SET });
-    assert.deepEqual((await camp.setup()).electiveSets, []);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).electiveSets, []);
+  });
+
+  it("goes ahead only while the season has the campers it was drawn with", async () => {
+    await assign();
+    await finalize();
+    const { stamp } = await picture();
+    const [someone] = camp.kept("campers");
+    assert.ok(someone);
+    camp.keep([{ kind: "campers", id: "new", row: { ...someone, id: "new" } }]);
+    await refuses(
+      () => clear({ stamp }),
+      "Something changed since this was drawn. Look again, then clear."
+    );
+  });
+
+  describe("with choices waiting for a week to be built", () => {
+    /** Two more campers chose for a schedule of `week` there is none of yet; one of them for the built one too. */
+    const waitingIn = async (week: string): Promise<void> => {
+      await assign();
+      await finalize();
+      const run = { ...keptRun(), id: "waiting", name: "Waiting", week };
+      const [chosen] = camp.kept("camperChoices");
+      const [someone] = camp.kept("campers");
+      assert.ok(chosen && someone);
+      const [one] = chosen.choices;
+      assert.ok(one);
+      const choices = [
+        { ...one, a: "a1" },
+        { ...one, a: "a2" }
+      ];
+      const chose = (camper: string) => ({
+        kind: "camperChoices" as const,
+        id: `waiting ${camper}`,
+        row: {
+          ...chosen,
+          id: `waiting ${camper}`,
+          run: run.id,
+          camper,
+          choices
+        }
+      });
+      camp.keep([
+        {
+          kind: "electiveRuns",
+          id: run.id,
+          row: {
+            ...run,
+            schedule: "not-built",
+            status: "Committed",
+            finalSchedule: null
+          }
+        },
+        { kind: "campers", id: "new", row: { ...someone, id: "new" } },
+        chose("new"),
+        chose(someone.id)
+      ]);
+    };
+    const weekNow = async (id: string): Promise<Row | undefined> =>
+      (await picture()).weeks.find(({ weekId }) => weekId === id);
+
+    it("counts them in the week they are for, and clears what it counted", async () => {
+      await addWeek();
+      await waitingIn("w3");
+      const week = await weekNow("w3");
+      assert.deepEqual(
+        ["campers", "campersOnlyHere", "choices", "runs", "working"].map(
+          (count) => week?.[count]
+        ),
+        [2, 1, 4, 0, []]
+      );
+      const { campers } = await clear({ weekId: "w3" });
+      assert.equal(campers, 1);
+      assert.equal(camp.kept("campers").length, 37);
+      assert.ok(!camp.kept("electiveRuns").some(({ id }) => id === "waiting"));
+      assert.ok(
+        !camp.kept("camperChoices").some(({ run }) => run === "waiting")
+      );
+      assert.equal(keptRun().status, "Final");
+      await refuses(() => clear({ weekId: "w3" }), "Nothing to clear.");
+    });
+
+    it("counts them beside the seats of a schedule that is built", async () => {
+      const before = (await weekNow("w2")) ?? {};
+      await waitingIn("w2");
+      const week = await weekNow("w2");
+      assert.equal(week?.["campers"], 38);
+      assert.equal(week["runs"], 1);
+      // The same set's, so the camper in both counts once, as in Salesforce.
+      const [someone] = camp.kept("campers");
+      const own = camp
+        .kept("camperChoices")
+        .find(
+          ({ id, camper }) =>
+            camper === someone?.id && !id.startsWith("waiting")
+        );
+      assert.equal(
+        week["choices"],
+        Number(before["choices"]) +
+          2 +
+          Math.max(0, 2 - (own?.choices.length ?? 0))
+      );
+      await clear({ weekId: "w2" });
+      for (const kind of [
+        "electiveRuns",
+        "camperChoices",
+        "campers"
+      ] as const) {
+        assert.deepEqual(camp.kept(kind), [], kind);
+      }
+    });
+
+    it("has them all go with the season, and refuses once one of them changed", async () => {
+      await addWeek();
+      await waitingIn("w3");
+      const { stamp } = await picture();
+      setRun({ revision: 7 }, "waiting");
+      await refuses(
+        () => clear({ stamp }),
+        "Something changed since this was drawn. Look again, then clear."
+      );
+      await clear();
+      assert.deepEqual(camp.kept("electiveRuns"), []);
+      assert.deepEqual(camp.kept("camperChoices"), []);
+    });
   });
 
   it("says how to reach seats left on an earlier published schedule", async () => {

@@ -15,7 +15,8 @@ import {
   doorOver,
   hereIn,
   rootsSeats,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
@@ -828,13 +829,16 @@ describe("with two of everything, a delete", () => {
       "Sports has seats in Week 1. Clear them first."
     );
     // Two weeks may have one name.
-    await camp.changeSetup(({ weeks }) => ({
-      rows: weeks.map((row) => ({
-        do: "change",
-        kind: "weeks",
-        row: { ...row, name: "Week 1" }
-      }))
-    }));
+    await camp.changeSetup(
+      ({ weeks }) => ({
+        rows: weeks.map((row) => ({
+          do: "change",
+          kind: "weeks",
+          row: { ...row, name: "Week 1" }
+        }))
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.equal(
       await why(CHUGIM),
       "Chugim has seats in Week 1. Clear them first."

@@ -67,6 +67,8 @@ export const setTimes = record({
   ),
   /** How many fit where a set time meets, when the trial's file leaves it blank: that is one (docs/engine/protocol.md 1.6). */
   places: list(record({ id, groupsThatFit: whole(1, 1000) }), MANY),
+  /** Activities the trial's file leaves out: one never built (0 times a week), for a rainy day to switch to. */
+  activities: list(rowKinds.activities, MANY),
   /** Who one is for: a division or a group. None: everyone. */
   coverages: list(rowKinds.whoRows, MANY),
   /** Its campers, none a real one, and the activities each chose in an elective set, best first. */
@@ -87,7 +89,8 @@ export const setTimes = record({
 });
 
 /** One week of a camp, with when its set times meet: what this page's two files say of it. */
-export type Camp = CampWeek & Omit<Of<typeof setTimes>, "places">;
+export type Camp = CampWeek &
+  Omit<Of<typeof setTimes>, "places" | "activities">;
 
 /** The names of those the camp has and no row says the time of: a screen would call them unset. */
 export function withNoTimes(camp: Camp): string[] {
@@ -112,10 +115,11 @@ export function campWithTimes(key: string): Camp {
   if (trial === undefined || "failure" in times) {
     throw new Error(`${file} doesn't give a trial camp's set times.`);
   }
-  const { places, ...meet } = times.answer;
+  const { places, activities, ...meet } = times.answer;
   const camp = {
     ...trial.camp,
     ...meet,
+    activities: [...trial.camp.activities, ...activities],
     locations: trial.camp.locations.map((one) => ({
       ...one,
       ...places.find(({ id }) => id === one.id)
@@ -190,7 +194,10 @@ export function asKept(camp: Camp): KeptCamp {
           weekExceptions: camp.weekExceptions.map((one) => ({
             ...one,
             week: week.id
-          }))
+          })),
+          specialDays: [],
+          specialEvents: [],
+          specialDates: []
         }
       }
     ],

@@ -7,7 +7,6 @@ import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { startedFrom } from "../app/door/since.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   answerWith,
@@ -17,6 +16,7 @@ import {
   fileOf,
   hereIn,
   tab,
+  OPEN_SEASON,
   withoutSeats
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
@@ -101,10 +101,10 @@ const says = (sentence: string) => (error: unknown) => {
 const build = async (): Promise<string> => {
   const week = await hereIn(camp).opened(CAMP.program.id, CAMP.week.id);
   const id = `generated-${week.program.id}-${week.week.id}`;
-  const saved = await camp.records.save(
-    { ...generated(week, 1), season: SEASON.id },
-    [await startedFrom(camp, id, week.week.id)]
-  );
+  const saved = await camp.records.save({
+    ...generated(week, 1),
+    season: SEASON.id
+  });
   assert.ok("answer" in saved);
   return id;
 };
@@ -327,12 +327,20 @@ describe("with a newer season beside it, which the screens open on, a season", (
       }
     })) as Row;
   };
-  const setupChanges = async (scheduleId: string): Promise<unknown> =>
-    (
-      (await ask("SetupMatchController.getSetupChanges", {
-        scheduleId
-      })) as Row
-    )["problem"];
+  /** Each difference as the preview says it. */
+  const setupChanges = async (scheduleId: string): Promise<string[]> => {
+    const { problem, changes } = (await ask(
+      "SetupMatchController.getSetupChanges",
+      { scheduleId }
+    )) as {
+      problem: string | null;
+      changes: { lines: { before: string; reason: string | null }[] }[];
+    };
+    assert.equal(problem, null);
+    return changes.flatMap(({ lines }) =>
+      lines.map(({ before, reason }) => `${before}: ${reason ?? ""}`)
+    );
+  };
   const sources = async (call: string, weekId: string): Promise<unknown> =>
     (
       (await ask(`${call}.getWeekSources`, {
@@ -363,26 +371,31 @@ describe("with a newer season beside it, which the screens open on, a season", (
         await outOfRain();
         const id = await build();
         const none = await setupChanges(id);
-        // It has no name of its own, so it is said by its activity's.
-        const { offTimes } = await camp.setup(SEASON.id);
-        await ask("ActivitiesController.saveWhenItRuns", {
-          activityId: "a2",
-          offTimes: ["b0|Monday"],
-          seen: offTimes
-            .filter(({ activity }) => activity === "a2")
-            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
-        });
+        await camp.changeSetup(
+          () => ({
+            rows: [{ do: "delete", kind: "recurringActivities", id: "rec1" }]
+          }),
+          { of: SEASON.id }
+        );
         return [none, await setupChanges(id)];
       },
-      (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
+      (said) =>
+        said.startsWith("[[],[") &&
+        said.includes("Cabin Clean-Up is no longer set up here")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
-        const seen = await opened();
+        // Changed before it was opened, Swim is no news.
         await outOfRain();
+        const seen = await opened();
+        await change(
+          "Activity",
+          { Id: "a3", Outdoor__c: true },
+          { Outdoor__c: false }
+        );
         return save(seen);
       },
-      (said) => said.includes("Swim changed since you opened this Session")
+      (said) => said.includes('"Dance changed since you opened this Session')
     ],
     "saves a week": [
       async () => {
@@ -514,7 +527,7 @@ describe("with a newer season beside it, which the screens open on, a season", (
       storage = tab();
       open(MEDIUM);
       const newer = await copy(SEASON.id, "2031-07-07", "Next Summer");
-      assert.equal((await camp.setup()).season.id, newer);
+      assert.equal((await camp.setup(OPEN_SEASON)).season.id, newer);
       const before = await camp.setup(newer);
       assert.equal(JSON.stringify(await call()), alone);
       assert.deepEqual(await camp.setup(newer), before);
@@ -663,7 +676,7 @@ describe("a season copied", () => {
   for (const { key } of trialCamps()) {
     it(`is made of the ${key} camp, whose every activity can be changed`, async () => {
       open(fileOf(campWithTimes(key)));
-      const { season, activities } = await camp.setup();
+      const { season, activities } = await camp.setup(OPEN_SEASON);
       const id = await copy(season.id, "2031-06-23", "Again");
       assert.equal((await camp.setup(id)).activities.length, activities.length);
       for (const one of activities) {
@@ -780,7 +793,7 @@ describe("a season copied", () => {
   });
 
   it("shows its dates before it is made, and they are the ones it gets", async () => {
-    const [week] = (await camp.setup()).weeks;
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
     assert.ok(week);
     const later = (date: string, days: number): string =>
       new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
@@ -943,6 +956,43 @@ describe("an archived season", () => {
     assert.equal((await seasons())[0]?.["Archived__c"], false);
   });
 
+  it("takes no change by hand, no week put in place of another, and none started", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    const about = { programId: CAMP.program.id, weekId: CAMP.week.id };
+    const built = await build();
+    await ask("ManualBuildController.startBlankWeek", about);
+    const which = {
+      season: SEASON.id,
+      program: CAMP.program.id,
+      week: CAMP.week.id
+    };
+    const manual = `manual-${CAMP.program.id}-${CAMP.week.id}`;
+    const now = await camp.weeks();
+    await ask("SeasonArchive.archive", { seasonId: SEASON.id });
+    await assert.rejects(
+      camp.records.replace(which, (week) => ({ week })),
+      says(ARCHIVED)
+    );
+    for (const [screen, scheduleId] of [
+      ["GeneratedScheduleController", built],
+      ["ManualBuildController", manual]
+    ] as const) {
+      await assert.rejects(
+        ask(`${screen}.addActivity`, { scheduleId, name: "Kites" }),
+        says(ARCHIVED)
+      );
+    }
+    await assert.rejects(
+      ask("GeneratedScheduleController.setLocks", {
+        scheduleId: built,
+        changes: [{ action: "Lock", dateValue: CAMP.week.startDate }],
+        revision: (await hereIn(camp).ofSchedule(built)).seen
+      }),
+      says(ARCHIVED)
+    );
+    assert.deepEqual(await camp.weeks(), now);
+  });
+
   it("keeps its versions and what is published as they are", async () => {
     await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
     const draft = await build();
@@ -1006,7 +1056,7 @@ describe("an archived season", () => {
 
   it("is not the one the screens open on while there is another, and can be copied", async () => {
     const id = await copy(SEASON.id, "2020-06-01", "Long ago");
-    assert.equal((await camp.setup()).season.id, id);
+    assert.equal((await camp.setup(OPEN_SEASON)).season.id, id);
     assert.deepEqual(
       (await seasons()).map((one) => [one["Id"], one["Archived__c"]]),
       [
@@ -1084,7 +1134,7 @@ describe("a season deleted", () => {
     const other = await camp.setup(id);
     await remove(SEASON.id);
     open(MEDIUM);
-    assert.deepEqual(await camp.setup(), other);
+    assert.deepEqual(await camp.setup(OPEN_SEASON), other);
     assert.deepEqual(await camp.weeks(), []);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"

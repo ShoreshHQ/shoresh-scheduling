@@ -8,4 +8,4 @@ import { core } from "./core.ts";
 
 /** Who sits where, and what did not run, for a run's input (seats.js engineInput). */
 export const placeSeats = (input: object): Promise<object> =>
-  answerOf({ askCore: core.forSaves }, { call: "assignSeats", input });
+  answerOf({ askCoreRaw: core.forSaves }, { call: "assignSeats", input });

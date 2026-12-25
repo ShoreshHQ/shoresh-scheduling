@@ -21,7 +21,7 @@ import type { Here, Row } from "./here.ts";
 import { notSent, refuseArchived } from "./seat-checks.ts";
 import { newId } from "./setup-edit.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
-import { dayWords } from "./start-week.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 interface Cell {
@@ -274,7 +274,7 @@ function sentence(
 const A_MONDAY = "2024-01-01";
 /** "Friday", or "Day 5" where the season numbers its days (DayWords.sayWeekday). */
 const weekdaySaid = (setup: SeasonSetup, weekday: Weekday): string =>
-  dayWords(
+  sayDay(
     setup,
     dateOf(timeOf(A_MONDAY) + WEEKDAYS.indexOf(weekday) * 86_400_000)
   );
@@ -416,7 +416,21 @@ export async function saveLinkedChoice(
     }
     refuseArchived(camp, about.setup);
     const row = changed(camp, edit, about);
-    camp.keep([{ kind: "linkedChoices", id: row.id, row }]);
+    // A guess about its periods is forgotten in the same step when they change (SetupGuessTriggers).
+    const before = linkedChoicesOf(camp, about.setup.electiveSets);
+    camp.keep([
+      { kind: "linkedChoices", id: row.id, row },
+      ...camp.alongside({
+        before: about.setup,
+        after: about.setup,
+        rows: [],
+        picked: [],
+        linked: {
+          before,
+          after: [...before.filter(({ id }) => id !== row.id), row]
+        }
+      })
+    ]);
     return row.id;
   }
 }

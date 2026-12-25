@@ -9,8 +9,9 @@
 import assert from "node:assert/strict";
 import type { Answer, Failure } from "../failure.ts";
 import { newSeason } from "../new-season.ts";
-import type { Day } from "../records.ts";
+import type { CampRecords, Day } from "../records.ts";
 import {
+  setupChange,
   LIST_KINDS,
   type CampSetup,
   type Kind,
@@ -20,11 +21,14 @@ import {
   type SetupChange,
   type SetupSaved
 } from "../setup.ts";
+import { readAs } from "../shape.ts";
 import type { SetupWords } from "../../setup/words.ts";
 
 /** A camp with nothing in it, new for each case. */
 export interface SetupUnderTest {
   readonly setup: CampSetup;
+  /** Its weeks, read as a page reads one. */
+  readonly records: Pick<CampRecords, "read">;
   /** The same camp opened afresh: after a reload, or a restart. */
   readonly again: () => Promise<CampSetup>;
   /** Shoresh's own words for things, from the core. */
@@ -143,9 +147,56 @@ const CHUGIM: SentRow<"electiveSets"> = {
 /** An elective set with no time is never placed by a new week. */
 const NO_TIME = { timeBlock: null, lastTimeBlock: null, days: [] };
 
+/** A special day's own schedule: Swim over both its time blocks, for one of its two groups. */
+export const PLAN: NonNullable<SentRow<"specialDays">["plan"]> = {
+  revision: 1,
+  blocks: [
+    { id: "b1", name: "First", startTime: "09:00", endTime: "09:45" },
+    { id: "b2", name: "Lunch", startTime: "12:00", endTime: "12:30" }
+  ],
+  groups: [
+    { id: "bunk-1", name: "Bunk 1" },
+    { id: "bunk-2", name: "Bunk 2" }
+  ],
+  items: [{ kind: "A", id: "swim", name: "Swim" }],
+  rows: ["1,^", ","]
+};
+
+export const COLOR_WAR: SentRow<"specialDays"> = {
+  id: "color-war",
+  name: "Color War",
+  notes: "Two teams",
+  plan: PLAN,
+  sortOrder: 1
+};
+export const CARNIVAL: SentRow<"specialEvents"> = {
+  id: "carnival",
+  name: "Carnival",
+  notes: null,
+  plan: null,
+  sortOrder: null,
+  location: "hall"
+};
+
 /** At least one row of every kind, pointing at each other every way they can. */
 export const EVERY_KIND: readonly RowChange[] = [
   // Last to first, on purpose: the order rows are sent in makes no difference.
+  add("specialDates", {
+    id: "war-on-tuesday",
+    week: "week-4",
+    day: "Tuesday",
+    specialDay: "color-war",
+    specialEvent: null
+  }),
+  add("specialDates", {
+    id: "carnival-on-tuesday",
+    week: "week-4",
+    day: "Tuesday",
+    specialDay: null,
+    specialEvent: "carnival"
+  }),
+  add("specialEvents", CARNIVAL),
+  add("specialDays", COLOR_WAR),
   add("weekExceptions", {
     ...NO_MARK,
     id: "off-group",
@@ -885,7 +936,7 @@ export const setupCases: Readonly<
         )
       ];
       // Every kind Salesforce gives a name of its own but the camp's words.
-      assert.equal(rows.length, 12);
+      assert.equal(rows.length, 14);
       const longest = "x".repeat(80);
       const change = (kind: Kind, row: object): RowChange =>
         ({ do: "change", kind, row }) as unknown as RowChange;
@@ -1048,6 +1099,27 @@ export const setupCases: Readonly<
         ),
         refusal("late", "Late")
       );
+      // Over one that is there it is refused, and so is a copy of any other kind of row.
+      await refusedEach(camp, [
+        [
+          "there already",
+          [{ do: "copy", kind: "activities", row: { ...pool, name: "Lake" } }],
+          { kind: "activities", id: "pool", says: "alreadyThere" }
+        ]
+      ]);
+      const dock = { id: "dock", name: "Dock", groupsThatFit: 1 };
+      const sent = (how: string): object => ({
+        ...changeOf(before),
+        rows: [
+          {
+            do: how,
+            kind: "locations",
+            row: { ...dock, area: null, sortOrder: null }
+          }
+        ]
+      });
+      assert.ok("answer" in readAs(setupChange, sent("add")));
+      assert.ok("failure" in readAs(setupChange, sent("copy")));
       assert.deepEqual(await open(camp.setup), before);
     },
 
@@ -2694,6 +2766,26 @@ export const setupCases: Readonly<
       elective.failure.problem["words"],
       "Elective sets would have to be placed in Main's week, which a new week can't do yet."
     );
+    // A special day is on its Tuesday: that day starts as any other, and comes back so (SPECIAL-1.1).
+    await saved(camp, await open(camp.setup), gone("electiveSets", "chugim"));
+    assert.deepEqual(answerOf(await start(camp, "week-4")), { started: true });
+    // The week read says which date it replaces, and an event replaces none.
+    const replaced = async (): Promise<readonly string[]> =>
+      answerOf(
+        await camp.records.read({
+          what: "week",
+          season: SEASON,
+          program: PROGRAM,
+          week: "week-4"
+        })
+      ).replacedDates;
+    assert.deepEqual(await replaced(), ["2026-07-21"]);
+    await saved(
+      camp,
+      await open(camp.setup),
+      gone("specialDates", "war-on-tuesday")
+    );
+    assert.deepEqual(await replaced(), []);
   },
 
   "what isn't a change is refused, saying which part": async (camp) => {

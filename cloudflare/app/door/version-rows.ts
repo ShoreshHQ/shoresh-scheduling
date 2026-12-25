@@ -7,9 +7,10 @@ import type { CampInTab, KeptRow } from "./camp.ts";
 import { keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Row, Week } from "./here.ts";
+import { rainRow, type RainDays } from "./rain-marks.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
-import { startedAs } from "./since.ts";
+import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
 import { inSentence } from "./words.ts";
 
 /** ManualVersions' names for a week kept before something replaces it, and GeneratedSaves'. */
@@ -31,7 +32,7 @@ export interface Listed extends Schedule {
 }
 
 /** SchedulesController.NAME_LIMIT; and ScheduleViews lists no more than this many. */
-const NAME_LIMIT = 80;
+export const NAME_LIMIT = 80;
 const MOST_LISTED = 1000;
 
 /** The name without spaces around it; refused if blank or too long (SchedulesController.checkedName). */
@@ -95,6 +96,9 @@ export function changed(one: Listed): KeptRow[] {
 /** A schedule to make another of, its days as they are kept in one. */
 type From = Pick<Schedule, "id" | "origin" | "option" | "program" | "week"> & {
   readonly days: readonly Schedule["days"][number][];
+  readonly rain: RainDays;
+  /** The special days and events it keeps as they are now; null keeps none. */
+  readonly specials: Special[] | null;
 };
 /** The same of a draft: a published one's days are as its screen shows them. */
 const fromDraft = (
@@ -106,12 +110,13 @@ const fromDraft = (
   option,
   program: week.program.id,
   week: week.week.id,
-  days: isPublished ? week.schedule.days : days
+  days: isPublished ? week.schedule.days : days,
+  rain: week.rain,
+  specials: isPublished ? specialsNow(week) : null
 });
 
 /** A draft's or a schedule's days as one of its own: a version, for a reason, or the published schedule. */
 export function newSchedule(
-  camp: CampInTab,
   from: Draft | From,
   as: { readonly name: string } & (
     { readonly reason: NonNullable<Reason> } | { readonly publishedAt: string }
@@ -142,14 +147,26 @@ export function newSchedule(
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
       }),
-      startedAs(camp, its.id, made)
+      ...(its.rain.length === 0 ? [] : [rainRow(made, its.rain)]),
+      ...(its.specials === null
+        ? []
+        : [
+            {
+              kind: CARRIED,
+              id: made,
+              row: { id: made, specials: its.specials }
+            } as const
+          ])
     ]
   };
 }
 
+/** What it was published with. */
+export const carriedBy = (camp: CampInTab, published: string): Special[] =>
+  camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
+
 /** A version taken away, with all that is known of it. */
-export const withoutSchedule = (camp: CampInTab, gone: string): KeptRow[] => [
+export const withoutSchedule = (gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
-  { kind: FACTS, id: gone, row: null },
-  startedAs(camp, null, gone)
+  { kind: FACTS, id: gone, row: null }
 ];

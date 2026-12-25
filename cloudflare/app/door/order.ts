@@ -1,5 +1,6 @@
 /** The camp's rows in the order Salesforce gives them to a screen (SeasonSetupReader, ElectiveMenus). */
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import { inDayOrder } from "../../../screens/setup/special-items.ts";
 import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
 
 type Key = string | number;
@@ -100,6 +101,9 @@ export function inOrder(camp: SeasonSetup): SeasonSetup {
       id
     ]),
     whoRows: by(camp.whoRows, ({ id }) => [id]),
-    weekExceptions: by(camp.weekExceptions, ({ id }) => [id])
+    weekExceptions: by(camp.weekExceptions, ({ id }) => [id]),
+    specialDays: nameOrder(camp.specialDays),
+    specialEvents: nameOrder(camp.specialEvents),
+    specialDates: inDayOrder(camp.specialDates, camp.weeks)
   };
 }

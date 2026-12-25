@@ -35,14 +35,15 @@ What Salesforce would supply, and who does here:
   `../page/core-in-background.ts`), then it is stopped, and the next question gets a fresh one.
 - **Roots** shows its table at once and its elective seats when the core has counted them, or says on their card
   that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
-- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
+- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
+  either way with `test/gestures.ts`.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
 - **Headers:** the trial's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
   every other file; `serve.ts` does the same here.
 - **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
-  leaves out the terms and "What Shoresh has learned", because today's are about the app in Salesforce. A
+  leaves out the terms, because today's are about the app in Salesforce. A
   step of Getting started, and what is learned, come by themselves once every call they need is answered.
   The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
 
@@ -64,7 +65,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Say which season.** A camp may have several: `camp.setup(of)` and `camp.changeSetup(plan, { of })` take a season's
   id or any row's of it, and refuse one that is gone. With none, it is the season the screens open on. The camp's
   words are `camp.campWords()`. `camp.keep` refuses any row of an
-  archived season's schedules.
+  archived season's schedules, its built weeks too.
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
@@ -74,10 +75,14 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   rows there (`camps.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
-- **A save that waits for the core** (`camp.askCore`) looks at `camp.saves()` before and after, and starts again if
+- **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
   anything was kept meanwhile (`door/linked-choices.ts`, `saveRun` in `door/seat-checks.ts`).
-- **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one that is
-  started, so what changed in setup since can be said.
+- **Asking the core:** `camp.askCore(request)` gives its answer and throws what it refused, in its words;
+  `camp.askCoreRaw(text)` gives the reply as it came, for a family that reads a refusal itself.
+- **Along with a save of setup:** `camp.alongSetup(name, fn)` is asked for every save of setup, whoever makes it, and
+  answers the rows to keep in the same step (what Shoresh learned forgets guesses there). What changes beside setup
+  (a linked choice) asks `camp.alongside(save)` itself.
+- **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
@@ -85,15 +90,20 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
+  What a build newly places is held to setup as it is in the save's own turn (`built-by-setup.ts`).
 - **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
   has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
-  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
-  by that family; until then Publish refuses such a week.
-- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
-- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
-  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
+  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that has special days has them carried into a published copy (`publish.ts`).
+- **Manual Build's week** is a kept schedule, opened by `openManualDraft` (`manual-draft.ts`) and started blank or
+  as another week by `manual-start.ts`, over `copy-week.ts` and `week-rules.ts` (why something can't go in a week).
+- **Changes made by hand** are `hand-edits.ts` on both screens. The generated week's go through `camp.records`, whose
+  rules decide them, locks included. To put whole days in its place use `camp.records.replace`, which is given the
+  week as it is when its turn comes and refuses it all when that isn't the week that was seen.
+- **Setup and a week, cell by cell,** is `setup-match.ts`, over `match-day.ts` (one day's changes), `match-carry.ts`
+  (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
+  over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
   `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
   `lwc/electiveSeats/place.js`). Every save of a run goes
@@ -101,11 +111,12 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
   deleted.
   Finalize keeps a version of the schedule (`elective-finish.ts`), which a final run is shown from and its
-  downloads are made of. It can't yet where a season has more than one program: another may be at the same place
-  then. Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
-  removes only what the picture it was asked from showed (`elective-clear.ts`).
-- **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
-  which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
+  downloads are made of. It counts what other programs do at the same place then
+  (`other-programs.ts`). Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
+  removes only what the picture it was asked from showed (`elective-clear.ts`). Seats aren't read from a special
+  day's own schedule yet: a run whose set is on such a day is refused (`refuseReplaced` in `elective-run.ts`).
+- **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
+  `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
   `setup-merge.ts` (what happens at a merged location).
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
@@ -113,12 +124,20 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
+- **Camp words** (`door/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
+  the core (`campWordsSave`) saying what each word becomes and refusing in Salesforce's sentences. Every screen
+  and every sentence reads them at once, and they stay across a reload.
+- **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
+  `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
+  answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
+  only guessed has `guess` set to `"<record id>|<field>"` and its answer is the value it kept (`SetupGuessValues`).
+  Forgotten answers stay in the rows with `inBin`, so Undo brings them back as they were. What may be changed to,
+  a forgotten pattern's marker, a guess's values and the names in its question are the core's
+  (`learned-core.ts` asks it), and a guess whose field is no longer what was guessed is forgotten the next time
+  anything reads guesses (`learned-guesses.ts`), where Salesforce does it in the record's own trigger.
 
 A season with more than one program opens in setup, but not its weeks: the store can't read the places another
 program fills yet, and would double-book them.
-
-Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
-what changed since the week was made and says the two can't be compared yet.
 
 ## Before this goes online for people to use
 

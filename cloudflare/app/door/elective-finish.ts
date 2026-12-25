@@ -1,11 +1,19 @@
 /** Finalize, and Start a new version of a final run (Apex ElectiveFinalize). */
 import { orNull, readAs, whole } from "../../../screens/records/shape.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { clashesOf } from "./elective-clashes.ts";
-import { fingerprint, FINAL, runNow, type RunNow } from "./elective-run.ts";
+import {
+  FINAL,
+  type RunNow,
+  fingerprint,
+  refuseReplaced,
+  runNow
+} from "./elective-run.ts";
 import type { Seat } from "./elective-rows.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Built, Here } from "./here.ts";
+import { rainOf } from "./rain-marks.ts";
 import {
   activityOf,
   groupOf,
@@ -19,7 +27,6 @@ import {
 } from "./seat-checks.ts";
 import { countsOf, limitOf, seatedBy } from "./seat-counts.ts";
 import { newId } from "./setup-edit.ts";
-import { dayWords } from "./start-week.ts";
 import { newSchedule } from "./version-rows.ts";
 import type { Words } from "./words.ts";
 
@@ -40,7 +47,7 @@ function notFitting(now: RunNow, words: Words, seat: Seat): string | null {
   const [when, why] =
     at === undefined
       ? [
-          dayWords(setup, seat.date),
+          sayDay(setup, seat.date),
           `their ${words.sIn("Group")} has no ${words.sIn("Elective")} time then now.`
         ]
       : [
@@ -101,20 +108,13 @@ async function refuseOver(
 }
 
 async function refuseClashes(
-  camp: CampInTab,
-  now: RunNow,
-  words: Words
+  { camp, schedules }: Here,
+  now: RunNow
 ): Promise<void> {
-  const clashes = await clashesOf(camp, now);
+  const clashes = await clashesOf(camp, now, await schedules());
   if (clashes.length > 0) {
     throw refusalFromServer(
       `Double-booked on the schedule (${clashes.join("; ")}). Fix it, then finalize.`
-    );
-  }
-  if (now.setup.programs.length > 1) {
-    // Another program may be at the same place then (ELECT-5.13), which this copy can't read yet.
-    throw refusalFromServer(
-      `This copy can't finalize ${words.pIn("Seats")} yet when the ${words.sIn("Season")} has more than one ${words.sIn("Program")}.`
     );
   }
 }
@@ -152,8 +152,8 @@ export async function finalizeRun(
       const { run } = now;
       await refuseUnready(here, now, words);
       await refuseOver(camp, now, words);
-      await refuseClashes(camp, now, words);
-      const kept = newSchedule(camp, asStored(await here.schedules(), run), {
+      await refuseClashes(here, now);
+      const kept = newSchedule(asStored(camp, await here.schedules(), run), {
         name: `${words.p("Elective")} finalized: ${run.name}`.slice(0, LONGEST),
         reason: "ElectivesFinalized"
       });
@@ -173,15 +173,25 @@ export async function finalizeRun(
 
 /** The run's schedule as it was saved. */
 function asStored(
+  camp: CampInTab,
   schedules: readonly Built[],
   { schedule }: RunNow["run"]
-): Parameters<typeof newSchedule>[1] {
+): Parameters<typeof newSchedule>[0] {
   const found = schedules.find(({ id }) => id === schedule);
   if (found === undefined) {
     throw new Error("a run was read without its schedule");
   }
   const { id, origin, option, days, program, week } = found;
-  return { id, origin, option, days, program, week };
+  return {
+    id,
+    origin,
+    option,
+    days,
+    program,
+    week,
+    rain: rainOf(camp, id),
+    specials: null
+  };
 }
 
 /** A copy of a final run to go on with: its choices, and the seats a person locked. Its id. */
@@ -214,6 +224,7 @@ export async function startNewVersion(
       );
     }
     refuseArchived(camp, now.setup);
+    refuseReplaced(now);
     return [
       {
         kind: "electiveRuns",

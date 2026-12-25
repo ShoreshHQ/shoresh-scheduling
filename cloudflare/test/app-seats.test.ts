@@ -15,7 +15,8 @@ import {
   fileOf,
   hereIn,
   rootsSeats,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import {
@@ -181,15 +182,18 @@ const changeRow = (
   id: string,
   more: object
 ): Promise<unknown> =>
-  camp.changeSetup((setup) => ({
-    rows: [
-      {
-        do: "change",
-        kind,
-        row: { ...setup[kind].find((one) => one.id === id), ...more }
-      } as never
-    ]
-  }));
+  camp.changeSetup(
+    (setup) => ({
+      rows: [
+        {
+          do: "change",
+          kind,
+          row: { ...setup[kind].find((one) => one.id === id), ...more }
+        } as never
+      ]
+    }),
+    { of: OPEN_SEASON }
+  );
 const withWords = async (
   ...campWords: Camp["campWords"][number][]
 ): Promise<void> => {
@@ -466,15 +470,18 @@ describe("Assign seats", () => {
       { seats: 0 },
       { seats: 1, noSeatLimit: true }
     ]) {
-      await camp.changeSetup(() => ({
-        rows: [
-          {
-            do: "change",
-            kind: "offerings",
-            row: { ...ropes, ...more }
-          } as never
-        ]
-      }));
+      await camp.changeSetup(
+        () => ({
+          rows: [
+            {
+              do: "change",
+              kind: "offerings",
+              row: { ...ropes, ...more }
+            } as never
+          ]
+        }),
+        { of: OPEN_SEASON }
+      );
       const view = await send({ ...all, revision });
       assert.equal(view.seats.length, upper.length);
       ({ revision } = view);
@@ -878,15 +885,18 @@ describe("Roots' elective seats", () => {
         !CAMP.offerings.some(({ activity }) => activity === id)
     );
     assert.ok(another);
-    await camp.changeSetup(({ offerings }) => ({
-      rows: [
-        {
-          do: "add",
-          kind: "offerings",
-          row: { ...offerings[0], id: "fifth", activity: another.id }
-        } as never
-      ]
-    }));
+    await camp.changeSetup(
+      ({ offerings }) => ({
+        rows: [
+          {
+            do: "add",
+            kind: "offerings",
+            row: { ...offerings[0], id: "fifth", activity: another.id }
+          } as never
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     await changeRow("offerings", ROPES, { minimumToRun: 2 });
     await change({ camperId: oneIn(...UPPER), offeringId: ROPES });
     const { seats, shortSeats } = await roots();

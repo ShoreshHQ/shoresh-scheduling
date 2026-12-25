@@ -19,6 +19,7 @@ export type SetupTerm =
   | "RecurringActivity"
   | "ElectiveSet"
   | "SpecialDay"
+  | "SpecialEvent"
   | "Location"
   | "LocationType"
   | "RainPlan"

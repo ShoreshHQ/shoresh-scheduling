@@ -34,6 +34,9 @@ const CARRIED = new Set([
   "recurringActivities",
   "weekExceptions",
   "electiveOfferings",
+  "replacedDates",
+  // Their own schedules, which only the screen's check of the finished week reads (GEN-9.12).
+  "specials",
   "programs",
   "firstDay",
   "shortWeek"

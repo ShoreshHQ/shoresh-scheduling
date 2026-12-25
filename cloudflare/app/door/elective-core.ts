@@ -8,11 +8,11 @@ import { thrown } from "./errors.ts";
 
 /** The core's answer, or why it refused. */
 export async function asked<T>(
-  { askCore }: Pick<CampInTab, "askCore">,
+  { askCoreRaw }: Pick<CampInTab, "askCoreRaw">,
   request: object
 ): Promise<Answer<T>> {
   try {
-    return JSON.parse(await askCore(JSON.stringify(request))) as Answer<T>;
+    return JSON.parse(await askCoreRaw(JSON.stringify(request))) as Answer<T>;
   } catch (error) {
     throw thrown(
       error instanceof CoreNotStarted ? error.failure : { kind: "noAnswer" }
@@ -22,7 +22,7 @@ export async function asked<T>(
 
 /** The core's answer to what it never refuses. */
 export async function answerOf<T>(
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   request: object
 ): Promise<T> {
   const reply = await asked<T>(camp, request);
@@ -53,7 +53,7 @@ export interface ElectiveTimes {
 
 /** Where a set sits on these days, and which of its offerings each time offers. */
 export const electiveTimes = (
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   setup: Pick<SeasonSetup, "divisions" | "eligibilities">,
   about: {
     readonly electiveSet: string;

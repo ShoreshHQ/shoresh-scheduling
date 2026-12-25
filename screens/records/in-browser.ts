@@ -122,6 +122,8 @@ export interface FoundWeek {
   readonly setup: string;
   readonly now: State;
   readonly keep: (week: State) => void;
+  /** The season's special events, which a cell may be given by hand though a week holds none. */
+  readonly events?: readonly { readonly id: string; readonly name: string }[];
 }
 
 const seenOf = ({ setup, now }: FoundWeek): string =>
@@ -129,7 +131,7 @@ const seenOf = ({ setup, now }: FoundWeek): string =>
 
 /** Someone's own change to the week as it is now (edited.ts says what it makes). */
 async function saveByHand(
-  { from, setup, now, keep }: FoundWeek,
+  { from, setup, now, keep, events }: FoundWeek,
   change: HandEdit | LockChange,
   askCore: AskCore
 ): Promise<Answer<Saved>> {
@@ -137,7 +139,7 @@ async function saveByHand(
     ...now,
     setup,
     revision: String(now.rev),
-    setupName: setupNameIn(from)
+    setupName: setupNameIn(from, events)
   };
   const made = savedByHand(was, change);
   if ("failure" in made) {
