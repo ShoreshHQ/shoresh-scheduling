@@ -4,7 +4,7 @@
 .panel {
   left: 0;
   width: max-content;
-  max-width: min(calc(var(--scheduler-u) * 88), 90vw);
+  max-width: var(--scheduler-pop-max, min(calc(var(--scheduler-u) * 88), 80vw));
   max-height: 60vh;
   overflow-y: auto;
   hyphens: none;

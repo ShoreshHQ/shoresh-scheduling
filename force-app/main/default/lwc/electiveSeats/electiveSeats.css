@@ -447,6 +447,8 @@ table {
 
 .person-name {
   position: relative;
+  /* What a camper asked for stays inside the roster. */
+  --scheduler-pop-max: calc(var(--scheduler-u) * 72);
   flex: 1 1 auto;
   min-width: 0;
 }
