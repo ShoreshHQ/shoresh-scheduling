@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { asKept, type Camp } from "../app/camps.ts";
+import { asFile, type Camp } from "../app/camps.ts";
 import { replyTo } from "./engine.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
@@ -125,7 +125,7 @@ export async function appModules(): Promise<AppModules> {
       inputOf: (camp, option) =>
         loaded.inputOver(
           camp,
-          asKept(camp),
+          asFile(camp),
           (request) => Promise.resolve(replyTo(request)),
           option
         )

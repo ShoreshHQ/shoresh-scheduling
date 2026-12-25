@@ -41,7 +41,12 @@
       "days": ["Wednesday"]
     }
   ],
-  "places": [{ "id": "loc5", "groupsThatFit": 12 }],
+  "places": [
+    {
+      "id": "loc5",
+      "groupsThatFit": 12
+    }
+  ],
   "coverages": [
     {
       "id": "cov1",
@@ -91,6 +96,341 @@
       "electiveSet": "a0K5g00000Chug1",
       "division": null,
       "group": "g10"
+    }
+  ],
+  "campers": [
+    {
+      "id": "camper01",
+      "name": "Pickle Moonbeam",
+      "camperNumber": "101",
+      "comment": null,
+      "group": "g00",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper02",
+      "name": "Biscuit Whirligig",
+      "camperNumber": "102",
+      "comment": null,
+      "group": "g00",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper03",
+      "name": "Noodle Tumbleweed",
+      "camperNumber": "103",
+      "comment": null,
+      "group": "g00",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper04",
+      "name": "Waffle Thistledown",
+      "camperNumber": "104",
+      "comment": null,
+      "group": "g01",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper05",
+      "name": "Pepper Dandelion",
+      "camperNumber": "105",
+      "comment": "Would love to be with Waffle.",
+      "group": "g01",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper06",
+      "name": "Sprout Wigglesworth",
+      "camperNumber": "106",
+      "comment": null,
+      "group": "g01",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper07",
+      "name": "Button Snickerdoodle",
+      "camperNumber": "107",
+      "comment": null,
+      "group": "g02",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper08",
+      "name": "Maple Gumdrop",
+      "camperNumber": "108",
+      "comment": null,
+      "group": "g02",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper09",
+      "name": "Clover Puddlejump",
+      "camperNumber": "109",
+      "comment": null,
+      "group": "g02",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper10",
+      "name": "Ziggy Butterscotch",
+      "camperNumber": "110",
+      "comment": null,
+      "group": "g03",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper11",
+      "name": "Bingo Lollipop",
+      "camperNumber": "111",
+      "comment": null,
+      "group": "g03",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper12",
+      "name": "Tofu Marshmallow",
+      "camperNumber": "112",
+      "comment": null,
+      "group": "g03",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8"]
+    },
+    {
+      "id": "camper13",
+      "name": "Marble Fiddlestick",
+      "camperNumber": "113",
+      "comment": null,
+      "group": "g04",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper14",
+      "name": "Pebble Moonbeam",
+      "camperNumber": "114",
+      "comment": null,
+      "group": "g04",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper15",
+      "name": "Comet Whirligig",
+      "camperNumber": "115",
+      "comment": null,
+      "group": "g04",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8", "a1"]
+    },
+    {
+      "id": "camper16",
+      "name": "Fennel Tumbleweed",
+      "camperNumber": "116",
+      "comment": null,
+      "group": "g04",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1"]
+    },
+    {
+      "id": "camper17",
+      "name": "Radish Thistledown",
+      "camperNumber": "117",
+      "comment": null,
+      "group": "g04",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper18",
+      "name": "Muffin Dandelion",
+      "camperNumber": "118",
+      "comment": null,
+      "group": "g05",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": []
+    },
+    {
+      "id": "camper19",
+      "name": "Juniper Wigglesworth",
+      "camperNumber": "119",
+      "comment": null,
+      "group": "g05",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper20",
+      "name": "Twig Snickerdoodle",
+      "camperNumber": "120",
+      "comment": null,
+      "group": "g05",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8", "a1"]
+    },
+    {
+      "id": "camper21",
+      "name": "Acorn Gumdrop",
+      "camperNumber": "121",
+      "comment": null,
+      "group": "g05",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1"]
+    },
+    {
+      "id": "camper22",
+      "name": "Mango Puddlejump",
+      "camperNumber": "122",
+      "comment": null,
+      "group": "g05",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper23",
+      "name": "Pistachio Butterscotch",
+      "camperNumber": "123",
+      "comment": null,
+      "group": "g07",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper24",
+      "name": "Turnip Lollipop",
+      "camperNumber": "124",
+      "comment": null,
+      "group": "g07",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper25",
+      "name": "Domino Marshmallow",
+      "camperNumber": "125",
+      "comment": null,
+      "group": "g07",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a8", "a1"]
+    },
+    {
+      "id": "camper26",
+      "name": "Sorrel Fiddlestick",
+      "camperNumber": "126",
+      "comment": null,
+      "group": "g07",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1"]
+    },
+    {
+      "id": "camper27",
+      "name": "Figgy Moonbeam",
+      "camperNumber": "127",
+      "comment": null,
+      "group": "g07",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a8"]
+    },
+    {
+      "id": "camper28",
+      "name": "Rocket Whirligig",
+      "camperNumber": "128",
+      "comment": null,
+      "group": "g08",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1", "a8"]
+    },
+    {
+      "id": "camper29",
+      "name": "Olive Tumbleweed",
+      "camperNumber": "129",
+      "comment": null,
+      "group": "g08",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a8", "a1"]
+    },
+    {
+      "id": "camper30",
+      "name": "Truffle Thistledown",
+      "camperNumber": "130",
+      "comment": null,
+      "group": "g08",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a6"]
+    },
+    {
+      "id": "camper31",
+      "name": "Bramble Dandelion",
+      "camperNumber": "131",
+      "comment": "Nervous about heights, but wants to try.",
+      "group": "g08",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1"]
+    },
+    {
+      "id": "camper32",
+      "name": "Cricket Wigglesworth",
+      "camperNumber": "132",
+      "comment": null,
+      "group": "g08",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1", "a8"]
+    },
+    {
+      "id": "camper33",
+      "name": "Saffron Snickerdoodle",
+      "camperNumber": "133",
+      "comment": null,
+      "group": "g10",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1", "a8"]
+    },
+    {
+      "id": "camper34",
+      "name": "Parsnip Gumdrop",
+      "camperNumber": "134",
+      "comment": null,
+      "group": "g10",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a8", "a1"]
+    },
+    {
+      "id": "camper35",
+      "name": "Gizmo Puddlejump",
+      "camperNumber": "135",
+      "comment": null,
+      "group": "g10",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a1", "a6"]
+    },
+    {
+      "id": "camper36",
+      "name": "Lentil Butterscotch",
+      "camperNumber": "136",
+      "comment": null,
+      "group": "g10",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1"]
+    },
+    {
+      "id": "camper37",
+      "name": "Dumpling Lollipop",
+      "camperNumber": "137",
+      "comment": null,
+      "group": "g10",
+      "electiveSet": "a0K5g00000Chug1",
+      "choices": ["a6", "a1", "a8"]
     }
   ]
 }

@@ -13,6 +13,7 @@ import { notes as notesShape } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { orNull, readAs } from "../../../screens/records/shape.ts";
 import { asRecord, named, record, type Row } from "./fields.ts";
+import type { LinkedChoice } from "./elective-rows.ts";
 import type { Built, Week } from "./here.ts";
 import type { FullSetup } from "./setup-rows.ts";
 
@@ -85,6 +86,24 @@ export const electiveRows = (camp: SeasonSetup): Row => ({
   ),
   offerings: camp.offerings.map((one) => asRecord("Offering", one))
 });
+
+export const linkedChoiceRows = (rows: readonly LinkedChoice[]): Row[] =>
+  rows.map((one) =>
+    asRecord("LinkedChoice", one, {
+      // Salesforce gives each a record of its own; here each is known by what it says.
+      Times: one.periods.map(({ weekday, timeBlock }) =>
+        record("LinkedChoiceTime", `${one.id}-${weekday}-${timeBlock}`, null, {
+          Weekday: weekday,
+          TimeBlock: timeBlock
+        })
+      ),
+      Coverages: one.divisions.map((division) =>
+        record("Coverage", `${one.id}-${division}`, null, {
+          Division: division
+        })
+      )
+    })
+  );
 
 export const scheduleRow = (one: Built): Row =>
   record("Schedule", one.id, null, {

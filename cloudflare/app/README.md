@@ -67,6 +67,12 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
+- **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
+  rows there (`camps.ts`), beneath whatever the tab has kept since.
+- **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
+  `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
+- **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
+  anything was kept meanwhile (`door/linked-choices.ts`).
 - **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
@@ -89,6 +95,10 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Setup and a week, cell by cell,** is `setup-match.ts`, over `match-day.ts` (one day's changes), `match-carry.ts`
   (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
+- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
+- **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
+  `elective-core.ts`. A made-up camp's seats wait for its week to be built: until its schedule is there, a run
+  isn't shown and keeps nothing from being deleted.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and

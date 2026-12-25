@@ -10,7 +10,7 @@ import type { Sent } from "./calls.ts";
 import { draftToEdit, keptSchedules } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import { textOr, type Here, type Row } from "./here.ts";
-import { andList } from "./setup-deletes.ts";
+import { andList } from "./words.ts";
 import {
   blankRow,
   changing,

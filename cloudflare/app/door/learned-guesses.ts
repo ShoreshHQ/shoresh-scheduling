@@ -13,6 +13,7 @@ import { refusalFromServer } from "./errors.ts";
 import type { Answer } from "./learned-book.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { SetupDone } from "./camp.ts";
+import type { LinkedChoice } from "./elective-rows.ts";
 
 export const NOT_LOOKED_AT = "That can't be marked as looked at.";
 export const NOT_FOUND = "That was not found. It may have been deleted.";
@@ -36,7 +37,8 @@ export type Setup = Pick<
   | "divisions"
   | "programs"
   | "eligibilities"
->;
+  | "electiveSets"
+> & { readonly linkedChoices: readonly LinkedChoice[] };
 
 /** One record as a guess names it. */
 export interface Now {
@@ -75,6 +77,17 @@ export function recordOf(setup: Setup, id: string): Now | undefined {
       name: group.name
     };
   }
+  const choice = setup.linkedChoices.find((one) => one.id === id);
+  if (choice !== undefined) {
+    return {
+      id,
+      kind: "LinkedChoice",
+      place:
+        setup.electiveSets.find((one) => one.id === choice.electiveSet)?.name ??
+        null,
+      name: choice.name
+    };
+  }
   return undefined;
 }
 
@@ -96,12 +109,18 @@ export function standingOf(
 const oftenOf = (row: Setup["activities"][number]): string =>
   `${String(row.timesPerWeekMin ?? "")}-${row.noWeeklyMax ? "none" : String(row.timesPerWeekMax ?? "")}`;
 
+/** A linked choice's periods, as a value that doesn't depend on their order. */
+const periodsOf = ({ periods }: LinkedChoice): string =>
+  JSON.stringify(
+    periods.map(({ weekday, timeBlock }) => `${weekday}/${timeBlock}`).sort()
+  );
+
 /** What a save of setup did, as far as guesses can tell. */
 export type Saved = SetupDone;
 
 /** Whether this save changed what a guess is about (SetupGuessTriggers). */
 function changesField(
-  { before, after, rows, picked }: Saved,
+  { before, after, rows, picked, linked }: Saved,
   id: string,
   field: string
 ): boolean {
@@ -130,6 +149,15 @@ function changesField(
       const now = after.groups.find((one) => one.id === id);
       return (
         was !== undefined && now !== undefined && was.division !== now.division
+      );
+    }
+    case "periods": {
+      const was = linked.before.find((one) => one.id === id);
+      const now = linked.after.find((one) => one.id === id);
+      return (
+        was !== undefined &&
+        now !== undefined &&
+        periodsOf(was) !== periodsOf(now)
       );
     }
     case "who":
@@ -211,7 +239,8 @@ export function inSetupOrder(
         )
     ),
     ...setup.locations.map(({ id }) => id),
-    ...setup.activities.map(({ id }) => id)
+    ...setup.activities.map(({ id }) => id),
+    ...setup.linkedChoices.map(({ id }) => id)
   ];
   return [...standing]
     .sort(

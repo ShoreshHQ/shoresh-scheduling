@@ -31,8 +31,9 @@ import {
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
-import type { KeptAs, KeptKind } from "./kept-kinds.ts";
-import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
+import type { LinkedChoice } from "./elective-rows.ts";
+import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
+import { campFile, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
 import { askedOf, startedWeek, type Started } from "./start-week.ts";
@@ -70,6 +71,11 @@ export interface SetupDone {
   readonly after: SeasonSetup;
   readonly rows: readonly RowChange[];
   readonly picked: readonly Picked[];
+  /** The season's linked choices (they are kept beside setup, not in it), before and after. */
+  readonly linked: {
+    readonly before: readonly LinkedChoice[];
+    readonly after: readonly LinkedChoice[];
+  };
 }
 
 /** A new season: its own row, and whatever else it starts with. */
@@ -185,8 +191,12 @@ export interface CampInTab {
     name: string,
     along: (save: SetupDone) => readonly KeptRow[]
   ) => void;
+  /** What the families keep along with a change to setup that isn't a save of it (a linked choice's). */
+  readonly alongside: (save: SetupDone) => readonly KeptRow[];
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
+  /** How many times anything of this camp was kept: the same after a wait, and nothing changed in it. */
+  readonly saves: () => number;
   /** Every row of the season `of` is that isn't as the file has it. */
   readonly changes: (of: unknown) => Promise<readonly ChangedRow[]>;
 }
@@ -200,6 +210,17 @@ type Store = ReturnType<typeof campInThisBrowser>;
 /** A week no one has built or changed: it is worked out again from setup, never kept. */
 const touched = ({ schedules }: KeptCamp): KeptWeek[] =>
   schedules.filter(({ rev, option }) => rev > 0 || option !== null);
+
+/** Every id a camp has in its setup. */
+const idsIn = (camp: KeptCamp): Set<string> =>
+  new Set(
+    camp.seasons.flatMap(({ setup }) => [
+      setup.season.id,
+      ...LIST_KINDS.flatMap((kind): readonly object[] => setup[kind]).flatMap(
+        (row) => ("id" in row ? [row.id as string] : [])
+      )
+    ])
+  );
 
 const isSameRow = (one: object, other: object): boolean => {
   const said = (row: object): string =>
@@ -313,11 +334,12 @@ export function campInThisTab(
       credentials: "omit",
       signal: AbortSignal.timeout(LONGEST_WAIT)
     });
-    const camp = reply.ok ? readAs(keptCamp, await reply.json()) : null;
-    if (camp === null || "failure" in camp) {
+    const read = reply.ok ? readAs(campFile, await reply.json()) : null;
+    if (read === null || "failure" in read) {
       throw new Error("the camp didn't come");
     }
-    return camp.answer;
+    kept.startFrom(read.answer.rows);
+    return read.answer.camp;
   };
   const asItCame = (): Promise<KeptCamp> =>
     (there ??= got().catch((error: unknown) => {
@@ -352,18 +374,38 @@ export function campInThisTab(
   const alongOf = (camp: KeptCamp): KeptRow[] => {
     const now = saving;
     // A season that is gone has no guesses left to forget.
-    return now === null ||
+    if (
+      now === null ||
       !camp.seasons.some(({ setup }) => setup.season.id === now.season)
-      ? []
-      : [...alongs.values()].flatMap((one) =>
-          one({
-            before: now.before,
-            after: setupOf(camp, now.season),
-            rows: changes,
-            picked: picks
-          })
-        );
+    ) {
+      return [];
+    }
+    const sets = new Set(now.before.electiveSets.map(({ id }) => id));
+    const linkedBefore = keptOf("linkedChoices").filter(({ electiveSet }) =>
+      sets.has(electiveSet)
+    );
+    // What the save keeps beside setup, as it will be once kept.
+    const linkedAfter = [
+      ...linkedBefore.filter(
+        ({ id }) =>
+          !beside.some((one) => one.kind === "linkedChoices" && one.id === id)
+      ),
+      ...beside.flatMap((one) =>
+        one.kind === "linkedChoices" && one.row !== null
+          ? [one.row as LinkedChoice]
+          : []
+      )
+    ];
+    return alongside({
+      before: now.before,
+      after: setupOf(camp, now.season),
+      rows: changes,
+      picked: picks,
+      linked: { before: linkedBefore, after: linkedAfter }
+    });
   };
+  const alongside = (save: SetupDone): KeptRow[] =>
+    [...alongs.values()].flatMap((one) => one(save));
   const storeOver = (camp: KeptCamp): Store =>
     campInThisBrowser(
       {
@@ -374,10 +416,13 @@ export function campInThisTab(
           }),
         write: (text) => {
           const next = JSON.parse(text) as KeptCamp;
+          const there = idsIn(next);
+          const gone = [...idsIn(camp)].filter((id) => !there.has(id));
           try {
             kept.keep({ ...next, schedules: touched(next) }, [
               ...beside,
-              ...alongOf(next)
+              ...alongOf(next),
+              ...goingWith(gone, kept.rows)
             ]);
             outcome = {};
           } catch (error) {
@@ -614,6 +659,7 @@ export function campInThisTab(
     isLost: kept.isLost,
     askCore: (request) => askedOf(askCore, request),
     askCoreRaw: askCore,
+    alongside,
     alongSetup: (name, along) => {
       alongs.set(name, along);
     },
@@ -734,6 +780,7 @@ export function campInThisTab(
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,
+    saves: () => kept.saves,
     changes: async (of) => {
       const now = setupOf(await campNow(), of);
       const was = seasonsOf(await asItCame(), []).find(

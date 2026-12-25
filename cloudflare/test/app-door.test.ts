@@ -487,6 +487,16 @@ describe("today's screens' door, over the camp in this tab", () => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
+    const choice = {
+      n: "Archery",
+      a: "a1",
+      l: null,
+      add: null,
+      r: 1,
+      k: "ranked",
+      d: null,
+      p: null
+    };
     const good = {
       schedules: VERSION,
       scheduleFacts: {
@@ -534,6 +544,66 @@ describe("today's screens' door, over the camp in this tab", () => {
         answeredOn: "2026-07-03",
         byYou: true,
         byName: null
+      },
+      campers: {
+        id: "v1",
+        season: "season",
+        name: "Pickle Moonbeam",
+        camperNumber: "101",
+        comment: null,
+        withdrawn: false
+      },
+      electiveRuns: {
+        id: "v1",
+        season: "season",
+        name: "Chugim · Week 1",
+        electiveSet: "set",
+        week: "w2",
+        schedule: "generated-p2-w2",
+        status: "Committed",
+        revision: 1,
+        createdAt: "2026-07-01T14:05:09.120Z",
+        sourceFile: "choices.csv",
+        sourceFingerprint: "f1",
+        timesFingerprint: "f2",
+        dropped: [{ t: "2026-07-08|b2|div1", a: "a1", h: 2, m: 4 }],
+        finalSchedule: null,
+        finalizedAt: null,
+        newVersionOf: null
+      },
+      camperChoices: {
+        id: "v1",
+        run: "r1",
+        camper: "c1",
+        group: null,
+        choices: [choice],
+        importedChoices: null,
+        manualChange: false
+      },
+      seats: {
+        id: "v1",
+        run: "r1",
+        camper: "c1",
+        group: "g01",
+        date: "2026-07-08",
+        timeBlock: "b2",
+        offering: "of1",
+        linkedChoice: null,
+        locked: false,
+        byHand: true,
+        activityName: null,
+        locationName: null,
+        groupName: null
+      },
+      linkedChoices: {
+        id: "v1",
+        name: "Archery all week",
+        electiveSet: "set",
+        offering: "of1",
+        appliesTo: "OnlyThese",
+        sortOrder: 1,
+        divisions: ["div1"],
+        periods: [{ weekday: "Wednesday", timeBlock: "b2" }]
       }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
@@ -552,6 +622,18 @@ describe("today's screens' door, over the camp in this tab", () => {
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
       ["learned", { ...good.learned, inBin: "no" }],
       ["learnedEvents", { ...good.learnedEvents, what: "invented" }],
+      [
+        "camperChoices",
+        { ...good.camperChoices, choices: [{ ...choice, k: "maybe" }] }
+      ],
+      ["seats", { ...good.seats, date: "Wednesday" }],
+      [
+        "linkedChoices",
+        {
+          ...good.linkedChoices,
+          periods: [{ weekday: "Wed", timeBlock: "b2" }]
+        }
+      ],
       ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
         [kind, { ...row, more: 1 }],
         [kind, { ...row, id: "another" }]
@@ -963,6 +1045,16 @@ describe("today's screens' door, over the camp in this tab", () => {
         );
         assert.equal((await inputs()).option, null);
         assert.deepEqual(await hereIn(camp).schedules(), []);
+        // Full of another camp opened in it, it isn't a private window's doing.
+        full = false;
+        storage.setItem("app-kept another", "much");
+        full = true;
+        await assert.rejects(
+          save(camp, revision),
+          refused(
+            /^This browser didn't keep it\. Another camp fills this tab\. Open this one in a new tab\.$/
+          )
+        );
         full = false;
         await save(camp, revision);
         const built = await inputs();

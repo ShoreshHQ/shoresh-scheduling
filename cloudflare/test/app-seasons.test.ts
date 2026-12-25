@@ -16,7 +16,8 @@ import {
   fileOf,
   hereIn,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 
@@ -127,7 +128,9 @@ beforeEach(() => {
 
 describe("a camp begun from blank", () => {
   beforeEach(() => {
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
   });
 
   it("has no camp until one is named, then no season until one is made", async () => {
@@ -181,7 +184,9 @@ describe("a camp begun from blank", () => {
     await ask("SeasonSetupController.addWeeksFromSeasonDates", {
       seasonId: season
     });
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
     const week = await hereIn(camp).opened();
     assert.equal(week.season.id, season);
     const built = await camp.records.save(generated(week, 1));
@@ -1178,6 +1183,14 @@ describe("a season deleted", () => {
     const asked = await question(SEASON.id);
     assert.deepEqual([asked["refusal"], asked["archivable"]], [why, true]);
     await assert.rejects(remove(SEASON.id), says(why));
+    // What uses the week is said before its history.
+    await assert.rejects(
+      remove(week.id),
+      says(
+        'This can\'t be deleted yet: it has seats in "Chugim · Week 1". First clear them, then delete it.'
+      )
+    );
+    await withoutSeats(camp);
     await assert.rejects(remove(week.id), says(kept(week.name, "Session")));
     assert.equal((await seasons()).length, 1);
     assert.ok((await hereIn(camp).schedules()).some((one) => one.id === id));
@@ -1185,6 +1198,7 @@ describe("a season deleted", () => {
 
   it("and a week deleted takes what was kept of its schedules", async () => {
     const id = await build();
+    await withoutSeats(camp);
     await remove(CAMP.week.id);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"

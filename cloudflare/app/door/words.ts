@@ -155,6 +155,12 @@ export function setupWordsOf(campWords: CampWeek["campWords"]): Words {
   };
 }
 
+/** "Week 1, Week 2 and Week 3". */
+export const andList = (parts: readonly string[]): string =>
+  parts.length < 2
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`;
+
 /** A term in the middle of a sentence. */
 export const inSentence = (camp: Worded, term: string): string =>
   setupWordsOf(camp.campWords).sIn(term);
