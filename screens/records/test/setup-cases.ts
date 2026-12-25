@@ -1230,6 +1230,60 @@ export const setupCases: Readonly<
             link: "lastTimeBlock",
             says: "linkToNothing"
           }
+        ],
+        [
+          "before it starts",
+          [
+            {
+              do: "putBack",
+              kind: "fixedActivities",
+              row: { ...flag, timeBlock: "half", lastTimeBlock: "zero" }
+            }
+          ],
+          {
+            kind: "fixedActivities",
+            id: "flag",
+            link: "lastTimeBlock",
+            says: "endsNowhere"
+          }
+        ],
+        [
+          "in another program",
+          [
+            add("programs", {
+              id: "teens",
+              name: "Teens",
+              days: ["Monday"],
+              sortOrder: 2
+            }),
+            add("timeBlocks", {
+              id: "teens-late",
+              program: "teens",
+              name: "Late",
+              startTime: "20:00",
+              endTime: "20:45",
+              partOfDay: "Afternoon",
+              sortOrder: 1
+            }),
+            putBack("teens-late")
+          ],
+          {
+            kind: "fixedActivities",
+            id: "flag",
+            link: "lastTimeBlock",
+            says: "endsNowhere"
+          }
+        ],
+        [
+          "of a row that isn't there",
+          [
+            {
+              do: "putBack",
+              kind: "fixedActivities",
+              row: { ...flag, id: "never", name: "Never" }
+            }
+          ],
+          { kind: "fixedActivities", id: "never", says: "noSuchRow" }
         ]
       ]);
     },

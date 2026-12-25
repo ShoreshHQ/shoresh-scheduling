@@ -1473,6 +1473,72 @@ describe("Undo", () => {
     assert.deepEqual(await lunch(), noted);
   });
 
+  it("leaves the time a person changed since, when the import never touched it", async () => {
+    const lunch = async () =>
+      named((await camp.setup()).fixedActivities, "Lunch");
+    const { id, earlyDay, length } = await lunch();
+    await ask("SeasonSetupController.deleteRecord", { recordId: "rec1" });
+    const { importId } = await save([
+      {
+        kind: "FixedActivity",
+        id,
+        fields: { EarlyDay__c: "Friday" },
+        seen: { fields: { EarlyDay__c: earlyDay } }
+      }
+    ]);
+    await byHand("FixedActivity", id, { Length__c: length }, { Length__c: 2 });
+    undid(await undo(importId), { restored: 1 });
+    const now = await lunch();
+    assert.deepEqual(
+      [now.earlyDay, now.length, now.lastTimeBlock],
+      [earlyDay, 2, "b5"]
+    );
+  });
+
+  it("works out again where it ends, when its time blocks changed places since", async () => {
+    const lunch = async () =>
+      named((await camp.setup()).fixedActivities, "Lunch");
+    const { id, length } = await lunch();
+    await ask("SeasonSetupController.deleteRecord", { recordId: "rec1" });
+    await byHand("FixedActivity", id, { Length__c: length }, { Length__c: 2 });
+    const { importId } = await save([
+      {
+        kind: "FixedActivity",
+        id,
+        fields: { Length__c: 1 },
+        seen: { fields: { Length__c: 2 } }
+      }
+    ]);
+    // Where it ended is the first thing of the day now, and another comes after it.
+    await ask("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "TimeBlock__c",
+        Program__c: "p2",
+        Name: "Snack",
+        StartTime__c: "17:00:00.000Z",
+        EndTime__c: "17:30:00.000Z"
+      }
+    });
+    const block = (await camp.setup()).timeBlocks.find(
+      (one) => one.id === "b5"
+    );
+    assert.ok(block);
+    const { startTime, endTime } = block;
+    await byHand(
+      "TimeBlock",
+      "b5",
+      {
+        StartTime__c: `${startTime}:00.000Z`,
+        EndTime__c: `${endTime}:00.000Z`
+      },
+      { StartTime__c: "06:00:00.000Z", EndTime__c: "06:45:00.000Z" }
+    );
+    undid(await undo(importId), { restored: 1 });
+    const now = await lunch();
+    assert.equal(now.length, 2);
+    assert.notEqual(now.lastTimeBlock, "b5");
+  });
+
   it("offers no earlier import once the last is undone (INGEST-5.10)", async () => {
     await save([place("One")]);
     const { importId } = await save([place("Two")]);
