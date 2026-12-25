@@ -35,7 +35,7 @@ describe("CI-11: the Mac checks' own workflow", () => {
     expect(MAC.on).toEqual(CI.on);
   });
 
-  it("holds every Mac job, under the names the merge guard looks for", () => {
+  it("holds every Mac job, under the names main's ruleset P2 requires", () => {
     expect(JSON.stringify(CI.jobs)).not.toContain("macos");
     expect(MAC.jobs.connector.strategy.matrix.os).toEqual(["macos-15"]);
     expect(MAC.jobs.connector.name).toBe("Connector on ${{ matrix.os }}");

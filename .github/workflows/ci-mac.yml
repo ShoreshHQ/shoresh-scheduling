@@ -98,7 +98,7 @@ jobs:
 
   core-engine:
     # As "Core engine on ..." in ci.yml, on a Mac. The name is written out so that a skipped job
-    # still reports it: the merge guard looks for it.
+    # still reports it: main's ruleset P2 requires it by name (docs/ci-setup.md).
     name: Core engine on macos-15
     needs: core-changes
     if: ${{ needs.core-changes.outputs.run != 'no' }}

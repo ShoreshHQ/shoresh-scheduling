@@ -25,8 +25,8 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   `c/tokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
 - No namespace, package, or package version without Greg's go-ahead.
 - **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after every check passes
-  on its latest commit and an independent review is done. GitHub auto-merge stays off: `main`
-  requires no checks, so auto-merge would not wait for the tests.
+  on its latest commit and an independent review is done. GitHub auto-merge stays off: it
+  would not wait for the review.
 - **Batches are for Salesforce changes, or for several ready changes at once** (Greg, 2026-11-24,
   2026-12-24): in CI, only a `batch/` pull request uses the test org. A change whose org check says `docs`
   merges by itself once it contains current `main`, every check has passed on that commit, and its

@@ -38,8 +38,14 @@ others back for another (2026-11-23: three tracks, most org time spent re-testin
 passed). Never merge a `later` pull request on its own.
 
 A merge needs current `main` in the branch because GitHub tests a pull request against `main` as
-it was when the run started, and a re-run uses that same copy. The merge guard refuses a branch
-that is behind (2026-12-24: batch #829 was green, but not with #818, and broke `main`).
+it was when the run started, and a re-run uses that same copy (2026-12-24: batch #829 was green,
+but not with #818, and broke `main`). GitHub itself holds this: a second ruleset on main, P2, has
+no bypass list, so `--admin` can't skip it. It refuses a merge while the branch is behind `main`
+or while any of these four hasn't passed on its latest commit: "LWC Jest and Code Analyzer", "Connector on
+macos-15", "Core engine on macos-15" (skipped counts as passed) and "Scratch org deploy and Apex
+tests". Rename one of those jobs and P2 must change with it, or nothing can merge. P2 is added right
+after #831, which settles those names; until it is, check by hand that this prints 0:
+`gh api repos/ShoreshHQ/shoresh-scheduling/compare/main...<branch> --jq .behind_by`.
 
 How the coordinator puts a batch in:
 
@@ -56,8 +62,8 @@ How the coordinator puts a batch in:
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
    ordinary merge; only someone on its bypass list going around it can update main, so the
    coordinator merges a green batch with `--admin` (Greg, 2026-12-16: "Yes to you doing it"). That
-   skips no check: P1 requires none, and the merge guard still refuses a batch until every check
-   has reported and passed, and while it is behind `main`: merge `main` in and let the checks run again. Each pull request in it shows as
+   skips no check: P1 requires none, P2 can't be skipped, and the merge guard on Greg's Mac still refuses a batch until every check
+   has reported and passed. If it is behind `main`, merge `main` in and let the checks run again. Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
 5. Red: find which change broke it, remake the batch without it, and send it back to its track.
    A change pushed again after joining a batch also means remaking the batch.
