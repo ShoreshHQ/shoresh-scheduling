@@ -258,6 +258,10 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
   (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
   week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of
   a group's week 2.7 (2.9). They write 2 rows for a change in one day, and up to 6 for a lock.
+- **Saving setup fits, with the clash check in it.** Measured on a Mac only so far (2026-12-25, a season of ten
+  weeks, asked by the owner, whom no list is read for). Large camp with 28 fixed and recurring activities:
+  3.3 ms for a save the core isn't asked about (an activity renamed), 3.8 to 4.0 when it checks the whole
+  season for a clash. Small and medium: 3.1 to 3.3 with the check.
 - **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
   of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved

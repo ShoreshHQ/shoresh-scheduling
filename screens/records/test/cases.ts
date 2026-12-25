@@ -32,7 +32,7 @@ export interface CampUnderTest {
    * this many time blocks (one unless said).
    */
   readonly setLunch: (periods?: number) => Promise<void>;
-  /** Changes the season's setup, as another person at another screen does: every activity's name. */
+  /** Changes the season's setup, as another person at another screen does: every activity's name, to one with markup in it. */
   readonly changeSetup: () => Promise<void>;
 }
 

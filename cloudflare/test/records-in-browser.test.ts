@@ -148,7 +148,7 @@ function made(
         ...setup,
         activities: setup.activities.map((one) => ({
           ...one,
-          name: `${one.name}!`
+          name: `${one.name} <b>&amp;"`
         }))
       };
       return Promise.resolve();
@@ -303,7 +303,7 @@ function madeWhole(askCore: AskCore = inNode): CampUnderTest {
           ...setup,
           activities: setup.activities.map((one) => ({
             ...one,
-            name: `${one.name}!`
+            name: `${one.name} <b>&amp;"`
           }))
         }
       }))

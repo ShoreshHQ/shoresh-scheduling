@@ -369,7 +369,7 @@ export function standInUnderTest(records: HandRecords): CampUnderTest {
       records.changeSetup({
         activities: records.week.activities.map((one) => ({
           ...one,
-          name: `${one.name}!`
+          name: `${one.name} <b>&amp;"`
         }))
       });
       return Promise.resolve();
