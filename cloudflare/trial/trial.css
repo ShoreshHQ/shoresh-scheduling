@@ -48,6 +48,18 @@ main {
   padding: var(--scheduler-s5) var(--scheduler-space-page-margin);
 }
 
+/* The cards wait for the page's font (choice.ts), or three seconds, so they never move under a finger. */
+.choosing:not(.ready) .choices {
+  visibility: hidden;
+  animation: reveal 0s 3s forwards;
+}
+
+@keyframes reveal {
+  to {
+    visibility: visible;
+  }
+}
+
 .choices {
   display: grid;
   grid-template-columns: repeat(

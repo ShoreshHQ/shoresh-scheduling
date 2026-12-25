@@ -365,9 +365,50 @@ describe("the dot field", () => {
     await page.prefers("prefers-reduced-motion", "reduce");
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(await strongest(page), rest, "at rest at once");
-    await page.mouseTo(240, 230);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    for (const [x, y] of [
+      [300, 300],
+      [315, 310],
+      [330, 320]
+    ] as const) {
+      await page.mouseTo(x, y);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 120));
     assert.equal(await strongest(page), rest, "and stay so");
+    await page.close();
+  });
+
+  it("is hidden from screen readers, on the choice and on a camp's blank state", async () => {
+    for (const where of ["", "small/"]) {
+      const page = await visit(where);
+      await page.until("document.querySelector('canvas.dots') !== null");
+      assert.deepEqual(
+        await page.run(
+          `[...document.querySelectorAll("canvas")].map((one) => [one.getAttribute("aria-hidden"), one.getAttribute("aria-label"), one.getAttribute("role"), one.textContent])`
+        ),
+        [["true", null, null, ""]],
+        where
+      );
+      await page.close();
+    }
+  });
+
+  it("is still drawn, and never moves, when reduced motion is on from the start", async () => {
+    const page = await browser.page();
+    await page.prefers("prefers-reduced-motion", "reduce");
+    await page.goto(address(""));
+    await page.size(1280, 800);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const rest = Number(await strongest(page));
+    assert.ok(rest > 0, "the dots are there");
+    for (const [x, y] of [
+      [200, 200],
+      [215, 210],
+      [230, 220]
+    ] as const) {
+      await page.mouseTo(x, y);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await strongest(page), rest);
     await page.close();
   });
 
@@ -513,65 +554,98 @@ describe("a file that doesn't come", () => {
 });
 
 describe("a slow font", () => {
-  /** Where everything pressable is, as the page shows it now. */
-  const where = (page: Page): Promise<unknown> =>
-    page.run(`JSON.stringify([...document.querySelectorAll("a[href], button")]
-      .filter((one) => one.checkVisibility())
-      .map((one) => { const r = one.getBoundingClientRect(); return [one.textContent.trim().slice(0, 20), r.x, r.y, r.width, r.height]; }))`);
-
   for (const [name, at, pressable] of [
     ["the choice", "", "a.choice"],
     ...CAMPS.map(({ name, key }) => [name, `${key}/`, GENERATE] as const)
   ]) {
-    it(`${name}: nothing pressable moves when the font arrives, at 320 wide`, async () => {
+    it(`${name}: a font that arrives after the wait is over moves nothing, and the page has the system's by then`, async () => {
       const page = await browser.page();
       await page.size(320, 640);
-      await page.late(".woff2", 1500);
-      // Not `goto`, which waits for the page to be loaded: that waits for the font too.
+      await page.first(`window.boxes = [];
+        setInterval(() => {
+          const one = document.querySelector("${pressable}");
+          const styled = [...document.querySelectorAll("link[rel=stylesheet]")].every((link) => link.sheet !== null);
+          if (!styled || !one?.checkVisibility() || getComputedStyle(one).visibility !== "visible") return;
+          const { left, width } = one.getBoundingClientRect();
+          const place = (e) => (e ? e.offsetTop + place(e.offsetParent) : 0);
+          const box = [place(one), left, width].join("|");
+          if (box !== boxes.at(-1)) boxes.push(box);
+        }, 5);`);
+      // Longer than the 3 seconds it is waited for.
+      await page.late(".woff2", 4500);
       await page.run(`location.href = ${JSON.stringify(address(at))}`);
+      await page.until("boxes.length > 0", 10);
       await page.until(
-        `document.querySelector("${pressable}")?.checkVisibility() === true && [...document.fonts].some((font) => font.status === "loading")`
+        "[...document.fonts].some((font) => font.status === 'loaded')",
+        10
       );
-      // The blank state's own 220 ms fade-lift is over (it is not the font arriving).
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      const first = await where(page);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      assert.equal(
+        ((await page.run("boxes")) as string[]).length,
+        1,
+        String(await page.run("JSON.stringify(boxes)"))
+      );
       assert.equal(
         await page.run(
-          `[...document.fonts].some((font) => font.status === "loaded")`
+          "getComputedStyle(document.documentElement).getPropertyValue('--scheduler-font-sans').includes('Inter')"
         ),
-        false,
-        "the font is still on its way when it is first shown"
-      );
-      await page.until(
-        `[...document.fonts].some((font) => font.status === "loaded")`
-      );
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      // As far as a finger can tell: a font's own widths change a button's edges by a pixel or so.
-      type Boxes = [string, number, number, number, number][];
-      const moved = (before: Boxes, after: Boxes): number[] =>
-        before.flatMap(([, ...box], one) =>
-          box.map((value, at) =>
-            Math.abs(
-              value -
-                ((after[one]?.slice(1)[at] as number | undefined) ??
-                  Number.POSITIVE_INFINITY)
-            )
-          )
-        );
-      const later = await where(page);
-      assert.equal(
-        (JSON.parse(String(later)) as unknown[]).length,
-        (JSON.parse(String(first)) as unknown[]).length
-      );
-      assert.ok(
-        moved(
-          JSON.parse(String(first)) as Boxes,
-          JSON.parse(String(later)) as Boxes
-        ).every((by) => by <= 2),
-        `${String(first)} then ${String(later)}`
+        false
       );
       await page.close();
     });
+  }
+
+  // As the real page's own tests have it (page.test.ts): nothing pressable is shown before the
+  // page's font is in, or three seconds are up, so nothing moves under a finger.
+  for (const [name, at, pressable] of [
+    ["the choice", "", "a.choice"],
+    ...CAMPS.map(({ name, key }) => [name, `${key}/`, GENERATE] as const)
+  ]) {
+    for (const [when, trouble] of [
+      ["comes late", "comes late"],
+      ["never comes", "waits for ever"],
+      ["fails outright", "never gets there"]
+    ] as const) {
+      it(`${name}: nothing to press moves under a finger when the page's font ${when}, at 320 wide`, async () => {
+        const page = await browser.page();
+        await page.size(320, 640);
+        // A stand-in so wide that a heading wraps in it, and not in the page's own.
+        await page.first(`window.tops = [];
+          addEventListener("DOMContentLoaded", () => {
+            const wide = new CSSStyleSheet();
+            wide.replaceSync("body, button, a { font-family: Inter, 'Courier New', monospace }");
+            document.adoptedStyleSheets = [wide];
+          });
+          // Not by frames: a tab that Chrome takes for hidden draws none.
+          setInterval(() => {
+            const one = document.querySelector("${pressable}");
+            // Where it is laid out, not where a fade-lift's transform has it for 220 ms.
+            const place = (e) => (e ? e.offsetTop + place(e.offsetParent) : 0);
+            // Nothing is painted before the styles are in, so nothing before is a place to press.
+            const styled = [...document.querySelectorAll("link[rel=stylesheet]")].every((link) => link.sheet !== null);
+            const top = styled && one?.checkVisibility() && getComputedStyle(one).visibility === "visible" ? place(one) : undefined;
+            if (top !== undefined && top !== tops.at(-1)) tops.push(top);
+          }, 5);`);
+        for (let i = 0; i < 3; i++) {
+          await page.trouble(".woff2", trouble);
+        }
+        await page.run(`location.href = ${JSON.stringify(address(at))}`);
+        await page.until("tops.length > 0", 10);
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        assert.equal(
+          ((await page.run("tops")) as number[]).length,
+          1,
+          `it moved after it was shown: ${JSON.stringify(await page.run("tops"))}`
+        );
+        if (pressable === GENERATE) {
+          const isTwoLines = await page.run(
+            "document.querySelector('.blank .empty-title').getBoundingClientRect().height > 30"
+          );
+          assert.equal(isTwoLines, trouble !== "comes late");
+        }
+        await page.close();
+      });
+    }
   }
 });
 
@@ -611,8 +685,21 @@ describe(
         await page.click(`a[href='${LAST}/']`);
         await waitForGenerate(page);
         await shot("4-another-camp-chosen");
-        // The core takes its time arriving, so what is on screen is the building, not a finished week.
-        await page.late("/engine.wasm", 6000);
+        // What is asked of the background worker is held, so what is on screen is the building, not a
+        // finished week (a Generate here takes under 100 ms).
+        await page.run(`(() => {
+          const real = Worker.prototype.postMessage;
+          window.held = [];
+          window.hold = true;
+          Worker.prototype.postMessage = function (...all) {
+            if (window.hold) window.held.push([this, all]);
+            else real.apply(this, all);
+          };
+          window.release = () => {
+            window.hold = false;
+            window.held.forEach(([worker, all]) => real.apply(worker, all));
+          };
+        })()`);
         await page.click(GENERATE);
         await page.until(
           "document.querySelector('.busy')?.checkVisibility() === true"
@@ -623,6 +710,13 @@ describe(
           "not finished when it is shown"
         );
         await shot("5-building");
+        assert.equal(
+          await isBuilt(page),
+          false,
+          "still building after the picture"
+        );
+        // Let it through.
+        await page.run("window.release()");
         await page.until("document.querySelector('.notice') !== null");
         await waitForWeek(page);
         // The day the elective set is on.

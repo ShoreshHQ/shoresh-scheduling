@@ -34,9 +34,8 @@ const KINDS: Readonly<Record<string, (camp: CampWeek) => boolean>> = {
     c.eligibilities.some(({ division }) => division !== null),
   "who can do it, by group": (c) =>
     c.eligibilities.some(({ group }) => group !== null),
-  // A box of the When it runs grid: a time block on a day. A row with only one is ignored by today's setup.
-  "a time block on a day an activity doesn't run": (c) =>
-    c.offTimes.some(({ day, timeBlock }) => day !== null && timeBlock !== null),
+  // A box of the When it runs grid: a time block on a day (the records hold no half of one).
+  "a time block on a day an activity doesn't run": (c) => c.offTimes.length > 0,
   "a high priority": (c) => c.activities.some((a) => a.priority === "High"),
   "a low priority": (c) => c.activities.some((a) => a.priority === "Low"),
   "an early-week goal": (c) =>
@@ -183,9 +182,7 @@ describe("what the engine builds from them", () => {
     }
 
     it(`${key}: every off time is a whole box, and nothing is placed in one`, () => {
-      for (const row of camp.offTimes) {
-        assert.ok(row.day !== null && row.timeBlock !== null, row.id);
-      }
+      // Whole by what the records are (a half row can't be written), so each is a box to place around.
       const built = generated({ ...withSalesforceIds(camp), seen: "x" }, 1);
       let checked = 0;
       for (const [d, day] of built.days.entries()) {

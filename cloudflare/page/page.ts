@@ -12,13 +12,14 @@ import { drawChecks } from "./checks-view.ts";
 import { coreInBackground } from "./core-in-background.ts";
 import { dotField } from "./dot-field.ts";
 import { make, tent } from "./dom.ts";
+import { fontFor, fontIn } from "./font.ts";
 import { drawDay } from "./grid-view.ts";
 import { opening } from "./where.ts";
 
 const NAMES: Readonly<Record<Action, string>> = {
-  generate: "Generate a schedule",
+  generate: "Generate a Schedule",
   cancel: "Cancel",
-  saveAgain: "Save again",
+  saveAgain: "Save Again",
   reload: "Reload"
 };
 const BUSY = { building: "Generating…", saving: "Saving…" };
@@ -154,7 +155,7 @@ function weekFrame() {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
-  const notices = make("div", { class: "standing" });
+  const notice = make("div", { class: "standing" });
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
@@ -170,7 +171,7 @@ function weekFrame() {
     ),
     make("div", { class: "scheduler-hairline" }),
     messages,
-    notices,
+    notice,
     work
   );
   return {
@@ -181,7 +182,7 @@ function weekFrame() {
     days,
     counter,
     messages,
-    notices,
+    notice,
     work
   };
 }
@@ -195,7 +196,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     days,
     counter,
     messages,
-    notices,
+    notice,
     work
   } = weekFrame();
 
@@ -242,11 +243,9 @@ function openedView(): (state: OpenedState) => HTMLElement {
       return isBuilt && one !== undefined ? drawDay(one) : null;
     }
   );
-  const standing = redrawn((shown: OpenedState["notices"]) => {
-    const all = document.createDocumentFragment();
-    all.append(...shown.map((one) => make("p", { class: "notice" }, one)));
-    return all;
-  });
+  const standing = redrawn((shown: OpenedState["notice"]) =>
+    shown === null ? null : make("p", { class: "notice" }, shown)
+  );
   const { field: start, slot: startSlot } = blank(false, null);
   const generate = button("generate", "scheduler-item_primary");
   let fielded = false;
@@ -333,7 +332,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     pills(days, state.days, day);
     checks(counter, state.checks);
     drawMessages();
-    standing(notices, state.notices);
+    standing(notice, state.notice);
     grid(work, state.days, day, isBuilt);
     const blankNow =
       !isBuilt && (state.can.includes("generate") || state.busy !== null);
@@ -419,10 +418,11 @@ let loading: HTMLElement | undefined;
 
 /** While the week is read: its frame and the blank state, with the bar where Generate will be. */
 function loadingView(): HTMLElement {
-  const { whole, work, season, name } = weekFrame();
+  const { whole, work, season, name, days } = weekFrame();
   // No heading with nothing in it: the week's own come when it is read.
   season.hidden = true;
   name.hidden = true;
+  days.hidden = true;
   const { field } = blank(
     true,
     make("div", { class: "opening" }, progress(null, "Loading"))
@@ -435,8 +435,28 @@ function loadingView(): HTMLElement {
   return whole;
 }
 
+let font: "not asked" | "asked" | "settled" = "not asked";
+
+async function settleFont(words: string): Promise<void> {
+  font = "asked";
+  await fontIn(words);
+  font = "settled";
+  draw();
+}
+
 function draw(): void {
   const { state } = week;
+  if (state.is !== "opening" && font !== "settled") {
+    if (font === "not asked") {
+      // A camp's own names can need letters of their own.
+      void settleFont(
+        state.is === "open"
+          ? `${state.season} ${state.program} ${state.week}`
+          : state.words
+      );
+    }
+    return;
+  }
   const hadFocus = root.contains(document.activeElement);
   if (state.is === "open") {
     view ??= openedView();
@@ -481,3 +501,5 @@ addEventListener("pageshow", ({ persisted }) => {
 });
 week.onChange(draw);
 draw();
+// Fetched while the week is read, so it is seldom waited for.
+void fontFor("Week");

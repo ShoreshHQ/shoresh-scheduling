@@ -255,3 +255,69 @@ it("what can't be deleted keeps no program running, nor any other folder", () =>
     rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   }
 });
+
+it("a program that closes when asked leaves none of its own running", async () => {
+  const folder = temporaryFolder("closes-politely");
+  const started = path.join(folder, "started");
+  const polite = `
+    const { spawn } = require("node:child_process");
+    const { renameSync, writeFileSync } = require("node:fs");
+    const { pid } = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    process.on("SIGUSR2", () => process.exit(0));
+    writeFileSync(${JSON.stringify(`${started}-`)}, String(pid));
+    renameSync(${JSON.stringify(`${started}-`)}, ${JSON.stringify(started)});
+    setInterval(() => {}, 1000);`;
+  const { child, stop } = startProgram(
+    process.execPath,
+    ["-e", polite],
+    { stdio: "ignore" },
+    "SIGTERM",
+    folder
+  );
+  while (!existsSync(started)) {
+    await wait(20);
+  }
+  const helper = Number(readFileSync(started, "utf8"));
+  await stop(() => Promise.resolve(child.kill("SIGUSR2")));
+  assert.equal(child.exitCode, 0, "it closed by itself");
+  for (let i = 0; i < 20 && runs(helper); i++) {
+    await wait(50);
+  }
+  assert.equal(runs(helper), false);
+});
+
+it("when the system can't list what runs, a program is still ended", async () => {
+  const forever = ["-e", "setInterval(() => {}, 1000)"];
+  const { PATH } = process.env;
+  const { child, stop } = startProgram(
+    process.execPath,
+    forever,
+    { stdio: "ignore" },
+    "SIGTERM"
+  );
+  // Nowhere to find `ps`.
+  process.env["PATH"] = "/nowhere";
+  try {
+    await stop();
+  } finally {
+    process.env["PATH"] = PATH;
+  }
+  assert.equal(child.signalCode, "SIGTERM");
+  // And at the end of whoever started it.
+  const { stdout } = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { startProgram } from ${at("local/program.ts")};
+      const { child } = startProgram(process.execPath, ${JSON.stringify(forever)}, { stdio: "ignore" }, "SIGTERM");
+      console.log(child.pid);
+      process.env.PATH = "/nowhere";
+      process.exit(0);`
+    ],
+    { encoding: "utf8", timeout: 60_000 }
+  );
+  const pid = Number(stdout);
+  assert.ok(pid > 0, stdout);
+  assert.equal(runs(pid), false);
+});

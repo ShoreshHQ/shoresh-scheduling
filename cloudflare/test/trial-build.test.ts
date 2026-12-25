@@ -148,7 +148,8 @@ describe("the trial's files", () => {
     assert.deepEqual(
       pages,
       ["/try/", ...keys.map((key) => `/try/${key}/`)].map(
-        (page) => `${page}\n  cache-control: no-transform`
+        (page) =>
+          `${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform`
       ),
       "no-transform on each page, and on nothing else"
     );

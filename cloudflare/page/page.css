@@ -160,18 +160,6 @@ main {
   width: min(100%, calc(var(--scheduler-s6) * 14));
 }
 
-.blank {
-  container-type: inline-size;
-}
-
-/* Narrow, the title may wrap in one font and not in another: it always has room for two lines, so
-   nothing under it moves when the font arrives. */
-@container (max-width: 24rem) {
-  .blank .empty-title {
-    min-height: 2lh;
-  }
-}
-
 .empty-title_waiting {
   visibility: hidden;
 }

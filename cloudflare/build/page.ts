@@ -22,6 +22,17 @@ export const LIVE_CORE = path.join(
   REPO,
   "core/target/live/wasm32-unknown-unknown/release/engine.wasm"
 );
+
+/** The core, refused if it names a folder of whoever built it (it is public, and so is this page). */
+export function coreForPage(): Buffer {
+  const core = readFileSync(LIVE_CORE);
+  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
+    throw new Error(
+      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
+    );
+  }
+  return core;
+}
 export const BUILT = path.join(PAGE, "built/page.bin");
 
 /** Today's styles the page takes, and what stands for each component's own element. */
@@ -175,7 +186,7 @@ export async function buildPage(): Promise<void> {
         SCRIPT,
         await pageScript('import "./core-worker.ts";')
       ),
-      file("/engine.wasm", "application/wasm", readFileSync(LIVE_CORE)),
+      file("/engine.wasm", "application/wasm", coreForPage()),
       ...fonts().files.map((name) =>
         file(`/${name}`, "font/woff2", contents(name))
       ),

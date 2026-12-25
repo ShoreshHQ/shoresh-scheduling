@@ -282,6 +282,19 @@ CREATE TABLE "person" (
 `;
 
 /**
+ * An early-week count is 1 or more, as Salesforce has it (EarlyWeekCountAtLeastOne). A column's
+ * check can't be changed in place, so a new column takes over its name; making the table again would
+ * delete what hangs on its activities. A 0 becomes empty, which says the same: no early-week goal.
+ * It rewrites activities alone, a few hundred rows at most.
+ */
+const EARLY_WEEK_COUNT = `
+ALTER TABLE "activity" ADD COLUMN "atLeastOne" INTEGER CHECK ("atLeastOne" >= 1);
+UPDATE "activity" SET "atLeastOne" = "earlyWeekCount" WHERE "earlyWeekCount" >= 1;
+ALTER TABLE "activity" DROP COLUMN "earlyWeekCount";
+ALTER TABLE "activity" RENAME COLUMN "atLeastOne" TO "earlyWeekCount";
+`;
+
+/**
  * An off time is one box of the When it runs grid, a time block on a day: today's setup can't make a
  * row with only one (ActivityOffTimes.of ignores it), so none may be kept. A row with only one, which
  * nothing here could have written, is left behind: it never made an activity not run.
@@ -306,7 +319,13 @@ DROP TABLE "offTime";
 ALTER TABLE "offTimeWhole" RENAME TO "offTime";
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE, WHOLE_OFF_TIMES];
+const STEPS: readonly string[] = [
+  SETUP,
+  SCHEDULE,
+  PEOPLE,
+  EARLY_WEEK_COUNT,
+  WHOLE_OFF_TIMES
+];
 
 export const LATEST = STEPS.length;
 

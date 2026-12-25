@@ -21,7 +21,7 @@ import {
   contents,
   fonts,
   LICENCES,
-  LIVE_CORE,
+  coreForPage,
   pageScript,
   pageStyles,
   type Variant
@@ -153,7 +153,7 @@ export function headersFor(base: string, camps: readonly string[]): string {
   // The pages only, one rule each: Cloudflare must add no script to a page. Not on every file, which
   // would stop it compressing the core.
   const pages = [`${base}/`, ...camps.map((key) => `${base}/${key}/`)];
-  return `${every}${pages.map((page) => `\n${page}\n  cache-control: no-transform\n`).join("")}`;
+  return `${every}${pages.map((page) => `\n${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform\n`).join("")}`;
 }
 
 export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
@@ -182,13 +182,7 @@ export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
     "core-worker.js",
     await pageScript('import "./core-worker.ts";', VARIANT)
   );
-  const core = readFileSync(LIVE_CORE);
-  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
-    throw new Error(
-      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
-    );
-  }
-  put("engine.wasm", core);
+  put("engine.wasm", coreForPage());
   for (const name of fonts().files) {
     put(name, contents(name));
   }

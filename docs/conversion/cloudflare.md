@@ -262,7 +262,7 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 - **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
   (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
   policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and
-  only a page, also has `cache-control: no-transform` (one rule per page), so Cloudflare adds no script
+  only a page, also has `cache-control: public, max-age=0, must-revalidate, no-transform` (one rule per page), so Cloudflare adds no script
   to it; on every file it would stop the core being compressed. `test/trial-page.test.ts` reads the
   headers of each kind of file as really served.
 - **It looks like the app:** the choice is today's blank state (`emptyState`) on today's dot field
@@ -276,7 +276,7 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   offers Reload; it never waits for ever (30 seconds for the camp's file, 60 for the core) and never
   says to sign in, since there is none (`HAS_SIGN_IN` in `where.ts`).
 - **The core's file names no one's computer:** it is built with `core/build-wasm.sh`, which writes the
-  builder's folders as `/core`, `/cargo` and `/rustc`; the trial's build refuses one that doesn't, and
+  builder's folders as `/core`, `/cargo` and `/rustc`; the page's and the trial's builds refuse one that doesn't, and
   a test reads every published file for `/Users/` and `/home/`.
 - **The camps are plain data files** (`cloudflare/trial/camps/*.json`, a week as camp records hold
   it), separate from the code: a file put in is offered, a file taken out is not, and a replacement set
@@ -284,9 +284,17 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   engine (the Rust core and today's JavaScript engine build the same week from each, byte for byte, as
   `as-today.test.ts` also checks their grid and checks) and to every kind of setup the records hold.
   The choice shows each camp's true numbers, counted from the file.
-- **What it costs (measured on this computer, 2026-12-24):** 19 files, 2.0 MB in all (738 KB if each is
+- **What it costs (measured on this computer, 2026-12-24):** 20 files, 2.0 MB in all (745 KB if each is
   compressed), most of it the core's WebAssembly (1.66 MB). A camp's own data is 11 KB (Small) and
-  25 KB (Medium). Generate takes about 40 ms for Small and 1.1 s for Medium, in Chrome.
+  26 KB (Medium). Generate takes about 60 ms for Small and 80 ms for Medium (the press to the grid
+  drawn), in Chrome, three runs each.
+- **What in the made-up camps changes the week, and what is only there:** each piece of setup that can
+  change the week does, and a test takes each out and sees the week change (`trial-camps.test.ts`):
+  off times, exceptions on ordinary activities, the places of Lunch (fixed) and Cabin Clean-Up
+  (recurring) and a place with no limit. Two things are only present, not tested to change anything: the
+  off exceptions on a fixed or recurring activity (Flag Raising, Cabin Visit), which only decide what a
+  blank week places, and this page doesn't run a blank week; and "Lunch is no longer set up here", which
+  the real screens show after setup changes, and this page never shows, since its setup never changes.
 - **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
   imported weeks. They are left out, not faked; they come when the records hold them.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
@@ -300,6 +308,14 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   - The upload guard is lifted for this settings file only, not for the Worker's.
   - For that path: Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email Obfuscation off;
     HTTPS redirect on; no Access application over it; no HSTS on a hostname another site shares.
+  - `workers_dev` and `preview_urls` stay off, so the Worker has no address of its own to find.
+  - Share the address with its last slash (`<host>/try/`).
+  - The real app is never put on this hostname, not even to rehearse it (it needs a hostname of its own,
+    below).
+  - Bot Fight Mode can't be turned off for one path: check that no `cf_clearance` cookie is set.
+  - Network Error Logging is a whole-site setting, and Greg's call.
+  - Publish only a core built with `core/build-wasm.sh` (both builds refuse one that isn't).
+  - After it is live, also check a page that is not there, and where `/try` and `/try/small` redirect.
   - After it is live, check: the headers on each kind of file (page, script, style, core, camp data,
     font); no `set-cookie`, `report-to` or `nel`; no script injected into a page; and that `/tryouts`
     is still the other site's.
@@ -313,7 +329,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
 
 - **A hostname of its own** (`camp.example`, or a name under it that nothing else uses). Never a path
   on a domain shared with another site: any page on the same hostname can read what this one can, and
-  act as the person signed in. `BASE_PATH` is for the rehearsal with made-up camps.
+  act as the person signed in. `BASE_PATH` is for the open trial's made-up camps only, never for the real
+  app, not even to rehearse it.
 - **Always Use HTTPS is on** for it (Cloudflare dashboard, the domain, **SSL/TLS**, **Edge
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
