@@ -345,8 +345,43 @@ function keepFocus(hadFocus: boolean): void {
 
 let view: ((state: OpenedState) => HTMLElement) | undefined;
 
+/**
+ * Nothing that can be pressed is shown before the page's own font is in, or it would move under a
+ * finger: a line above it wraps in one font and not in the other. A font slower than this, or one
+ * that never comes, is not waited for: the system's shows, as on today's screens (ADR 0015).
+ */
+const FONT_MS = 3000;
+const fontFor = (words: string): Promise<unknown> =>
+  Promise.allSettled(
+    [400, 500, 600].map((weight) =>
+      document.fonts.load(`${String(weight)} 1em Inter`, words)
+    )
+  );
+let font: "not asked" | "asked" | "settled" = "not asked";
+
+async function settleFont(words: string): Promise<void> {
+  font = "asked";
+  await Promise.race([
+    fontFor(words),
+    new Promise((resolve) => setTimeout(resolve, FONT_MS))
+  ]);
+  font = "settled";
+  draw();
+}
+
 function draw(): void {
   const { state } = week;
+  if (state.is !== "opening" && font !== "settled") {
+    if (font === "not asked") {
+      // A camp's own names can need letters of their own.
+      void settleFont(
+        state.is === "open"
+          ? `Shoresh ${state.season} ${state.program} ${state.week}`
+          : state.words
+      );
+    }
+    return;
+  }
   const hadFocus = root.contains(document.activeElement);
   if (state.is === "open") {
     view ??= openedView();
@@ -387,3 +422,5 @@ addEventListener("pageshow", ({ persisted }) => {
 });
 week.onChange(draw);
 draw();
+// Fetched while the week is read, so it is seldom waited for.
+void fontFor("Shoresh");

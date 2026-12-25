@@ -24,8 +24,9 @@ interface Message {
   readonly error?: { readonly message: string };
 }
 
-/** What a request meets on its way: nothing gets there, the reply is lost, or it waits for ever. */
-export type Trouble = "never gets there" | "reply lost" | "waits for ever";
+/** What a request meets on its way: nothing gets there, the reply is lost, it waits for ever, or 300 ms. */
+export type Trouble =
+  "never gets there" | "reply lost" | "waits for ever" | "comes late";
 
 const KEYS: Readonly<Record<string, { code: string; windows: number }>> = {
   Tab: { code: "Tab", windows: 9 },
@@ -73,6 +74,13 @@ export class Page {
       if (met.trouble === "waits for ever") {
         return;
       }
+      if (met.trouble === "comes late") {
+        await wait(300);
+        await this.#send("Fetch.continueRequest", { requestId }).catch(
+          () => undefined
+        );
+        return;
+      }
     }
     await this.#send(stops ? "Fetch.failRequest" : "Fetch.continueRequest", {
       requestId,
@@ -103,6 +111,10 @@ export class Page {
       deviceScaleFactor: 2,
       mobile: false
     });
+  }
+
+  async slow(rate: number): Promise<void> {
+    await this.#send("Emulation.setCPUThrottlingRate", { rate });
   }
 
   /** Runs in every page opened from here on, before anything of the page's own. */
@@ -171,37 +183,32 @@ export class Page {
   }
 
   /**
-   * Clicks the middle of it with the mouse once the pointer is over it, as a person does: a line above it can wrap or unwrap
-   * as the page's fonts arrive, and move it from where it was measured.
+   * Clicks the middle of it with the mouse, as a person does, and fails if the press lands on
+   * something else: it moved, or something covers it.
    */
   async click(selector: string): Promise<void> {
-    const at = JSON.stringify(selector);
-    let place = await this.point(selector);
-    for (
-      let i = 0;
-      !(await this.run(
-        `document.querySelector(${at})?.matches(":hover") ?? false`
-      ));
-      i++
-    ) {
-      if (i === 20) {
-        const there = await this.run(
-          `(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200))(${JSON.stringify(place)})`
-        );
-        throw new Error(
-          `${selector} can't be pressed: ${String(there)} is there`
-        );
-      }
-      await wait(50);
-      place = await this.point(selector);
-    }
+    const at = await this.point(selector);
+    await this.run(`(() => {
+      window.pressed = null;
+      addEventListener("click", ({ target }) => {
+        window.pressed = target.closest(${JSON.stringify(selector)}) !== null
+          ? "it" : target.outerHTML.slice(0, 200);
+      }, { capture: true, once: true });
+    })()`);
     for (const type of ["mousePressed", "mouseReleased"]) {
       await this.#send("Input.dispatchMouseEvent", {
         type,
-        ...place,
+        ...at,
         button: "left",
         clickCount: 1
       });
+    }
+    // Gone with the page, when the press loads another.
+    const pressed = await this.run("window.pressed").catch(() => undefined);
+    if (pressed !== "it" && pressed !== undefined) {
+      throw new Error(
+        `the press on ${selector} landed on ${JSON.stringify(pressed)}`
+      );
     }
   }
 

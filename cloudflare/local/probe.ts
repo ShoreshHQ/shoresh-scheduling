@@ -17,38 +17,42 @@ const TRACE = `window.ev=[];{
  let last;const f=()=>{const now=top();if(now!==last){ev.push([t(),"top is",now]);last=now}requestAnimationFrame(f)};requestAnimationFrame(f);
  addEventListener("DOMContentLoaded",()=>new MutationObserver(()=>ev.push([t(),"page says",document.body.innerText.replace(/\\s+/g," ").slice(0,160)])).observe(document.body,{childList:true,subtree:true,characterData:true}));
 }`;
-async function one(label, { size = [320, 640], check = true, settle = 0, raw = false, css = "" }) {
-  const camp = benchCamp("small");
+const tally = {};
+async function one(label, { names = false, throttle = 1, settle = 0, turn = false, oldHeading = false }) {
+  let camp = benchCamp("small");
+  if (names) camp = { ...camp, season: { ...camp.season, name: "S".repeat(255) }, program: { ...camp.program, name: "P".repeat(255) }, week: { ...camp.week, name: "W".repeat(255) } };
   const name = `p-${n++}`;
   await place.campNamed(name).put(camp);
   const page = await browser.page();
   await page.headers({ "x-local-camp": name, "cf-access-jwt-assertion": place.server().access.signIn("owner@camp.example") });
-  await page.first(TRACE + (css && `;addEventListener("DOMContentLoaded",()=>{const s=new CSSStyleSheet();s.replaceSync(${JSON.stringify(css)});document.adoptedStyleSheets=[s]})`));
+  await page.first(TRACE);
+  if (throttle > 1) await page.slow(throttle);
   const { season, program, week } = weekOf(camp);
   await page.goto(`${place.server().url}/?${new URLSearchParams({ season, program, week })}`);
-  await page.size(...size);
+  await page.size(320, 640);
   await page.until(`document.querySelector("${G}") !== null`);
-  if (check) await page.run("[...document.querySelectorAll('*')].map((e) => getComputedStyle(e).color + e.getBoundingClientRect().x).length");
+  if (oldHeading) await page.run(`document.querySelector(".start-title").textContent = "Let Shoresh propose one"`);
   if (settle) await wait(settle);
-  const before = await page.run(box);
-  await page.run(`ev.push([performance.now(), "PRESSING"])`);
-  if (raw) await page.press("Tab"), await page.run(`document.querySelector("${G}").focus()`), await page.press("Enter");
-  else await page.click(G);
-  const after = await page.run(box);
-  let ok = true;
-  try { await page.until("document.querySelector('.notice') !== null", 6); } catch { ok = false; }
-  console.log(ok ? "HIT " : "MISS", label);
-  if (!ok || label.endsWith("#0")) console.log(JSON.stringify({ before, after, end: await page.run(box) }), "\n  " + (await page.run("ev")).slice(-45).map((e) => JSON.stringify(e)).join("\n  "));
+  if (turn) { await page.size(640, 320); await page.size(320, 640); }
+  let how = "hit";
+  try { await page.click(G); } catch (error) { how = "landed elsewhere"; }
+  if (how === "hit") try { await page.until("document.querySelector('.notice') !== null", 10); } catch { how = "PRESSED BUT NOTHING"; }
+  tally[label] ??= {}; tally[label][how] = (tally[label][how] ?? 0) + 1;
+  if (how !== "hit") {
+    const ev = await page.run("ev");
+    const down = ev.findLastIndex((e) => e[1] === "pointerdown");
+    const since = ev.slice(0, down).findLast((e) => e[1] === "top is" || e[1] === "fonts done" || e[1] === "resize");
+    console.log(label, how, "last before the press:", JSON.stringify(since), "press:", JSON.stringify(ev[down]));
+  }
   await page.close();
 }
 try {
-  for (const [label, how] of [
-    ["as the test does", {}],
-    ["settled 1.5 s first", { settle: 1500 }],
-    ["heading kept on one line", { css: ".start-title{white-space:nowrap}" }],
-    ["heading always two lines", { css: ".start-title{width:150px;text-align:center}" }],
-    ["375 wide", { size: [375, 640] }],
-    ["340 wide", { size: [340, 640] }],
-    ["by keyboard", { raw: true }]
-  ]) for (let i = 0; i < 5; i++) await one(`${label} #${i}`, how);
+  for (let i = 0; i < 25; i++)
+    for (const throttle of [1, 4]) {
+      await one(`phone, x${throttle}`, { throttle });
+      await one(`phone, earlier heading, x${throttle}`, { throttle, oldHeading: true });
+      await one(`longest names, x${throttle}`, { throttle, names: true });
+      await one(`font in, turned just before the press, x${throttle}`, { throttle, settle: 700, turn: true });
+    }
 } finally { await browser.stop(); await place.stop(); }
+console.log("TALLY", JSON.stringify(tally, null, 1));
