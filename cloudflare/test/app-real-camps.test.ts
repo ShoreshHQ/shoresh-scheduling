@@ -35,7 +35,8 @@ it("a visitor and the walks choose from the same addresses", () => {
   );
   assert.deepEqual(
     testCamps().map(({ key }) => key),
-    keys
+    // Its second program is only for the walks.
+    [...keys, "two-programs"]
   );
 });
 

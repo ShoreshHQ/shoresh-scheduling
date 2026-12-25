@@ -158,61 +158,6 @@ export async function changedMeanwhile<T>(
 /** The engine's notes of a week, as a build sends them. */
 export const NOTES = { v: 1, open: [], blank: [], floor: null, cut: 3 };
 
-export const TEENS = "teens";
-const row = (kind: string, its: object): object => ({
-  do: "add",
-  kind,
-  row: { sortOrder: 1, ...its }
-});
-/**
- * A second program with a day of its own, whose three groups swim on Mondays from 8:30 to 9:15: over the
- * end of Period 1 and the start of Period 2, filling the Lake Dock.
- */
-export const TEEN_ROWS: readonly object[] = [
-  row("programs", { id: TEENS, name: "Teens", days: ["Monday", "Tuesday"] }),
-  row("divisions", {
-    id: "teen-division",
-    program: TEENS,
-    name: "Teen division",
-    noDivision: false
-  }),
-  ...["teen-1", "teen-2", "teen-3"].map((id, at) =>
-    row("groups", {
-      id,
-      name: `Teen ${String(at + 1)}`,
-      division: "teen-division",
-      availability: "AllDay",
-      sortOrder: at
-    })
-  ),
-  ...(
-    [
-      ["teen-b0", "Teen morning", "08:30", "09:15", "Morning"],
-      ["teen-b1", "Teen noon", "12:15", "13:15", "Afternoon"]
-    ] as const
-  ).map(([id, name, startTime, endTime, partOfDay], at) =>
-    row("timeBlocks", {
-      id,
-      program: TEENS,
-      name,
-      startTime,
-      endTime,
-      partOfDay,
-      sortOrder: at
-    })
-  ),
-  row("recurringActivities", {
-    id: "teen-swim",
-    program: TEENS,
-    name: "Teen Swim",
-    location: "loc3",
-    timeBlock: "teen-b0",
-    lastTimeBlock: "teen-b0",
-    length: 1,
-    days: ["Monday"]
-  })
-];
-
 /** Archives the weeks' season; what any change to it is then refused with. */
 export const archived = async ({ camp }: Weeks): Promise<string> => {
   const { season } = await camp.setup(ONE);

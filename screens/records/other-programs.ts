@@ -40,11 +40,7 @@ export function otherProgramsRequest(
     program,
     week,
     setup: {
-      // One with no place fills none.
-      ...setTimesForCore(
-        setup,
-        (one) => one.program !== program && one.location !== null
-      ),
+      ...setTimesForCore(setup),
       activities: setup.activities.map(({ id, name, location }) => ({
         id,
         name,

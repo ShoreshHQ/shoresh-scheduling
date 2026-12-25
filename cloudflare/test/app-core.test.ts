@@ -6,12 +6,12 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import type { ListKind } from "../../screens/records/setup.ts";
 import { asFile, campWithTimes, type Camp } from "../app/camps.ts";
+import { TEEN_ROWS, withRows } from "../app/camps/two-programs.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { replyTo } from "./engine.ts";
 import { withSalesforceIds } from "./sf-ids.ts";
-import { TEEN_ROWS, type DayView } from "./app-weeks.ts";
+import type { DayView } from "./app-weeks.ts";
 import { appModules, type AppModules } from "./app-modules.ts";
 import { todays, type Todays } from "./todays.ts";
 
@@ -120,23 +120,9 @@ describe("the app's weeks, built by the Rust core", () => {
   it("keep out of a place another program fills, as today's do", async () => {
     const camp = numbered(campWithTimes("medium"), false);
     const file = asFile(camp);
-    const [season] = file.camp.seasons;
-    assert.ok(season);
-    const teens = TEEN_ROWS as { kind: ListKind; row: object }[];
-    const setup = Object.fromEntries(
-      Object.entries(season.setup).map(([kind, rows]) => [
-        kind,
-        Array.isArray(rows)
-          ? [
-              ...(rows as object[]),
-              ...teens.flatMap((one) => (one.kind === kind ? [one.row] : []))
-            ]
-          : rows
-      ])
-    );
     const input = await app.inputOver(
       camp,
-      { ...file, camp: { ...file.camp, seasons: [{ ...season, setup }] } },
+      { ...file, camp: withRows(file.camp, TEEN_ROWS) },
       (request) => Promise.resolve(replyTo(request)),
       1
     );

@@ -21,20 +21,18 @@ type SetTime =
   | SeasonSetup["recurringActivities"][number];
 
 /**
- * Only the fixed and recurring activities wanted, with their own rows: the core refuses a row about one
- * it wasn't sent. One kept before the records held times has none until someone chooses it
- * (migrations.ts, step 7): it never happens, so it is never among them. Nothing here is about an
- * activity, an elective set or a special day.
+ * A fixed or recurring activity kept before the records held times has none until someone chooses it
+ * (migrations.ts, step 7): it never happens, so it is left out with its rows, which the core would
+ * refuse without it. Nothing here is about an activity, an elective set or a special day.
  */
 export function setTimesForCore(
-  setup: SetTimesOf,
-  isWanted: (one: SetTime) => boolean = () => true
+  setup: SetTimesOf
 ): Readonly<Record<string, unknown>> {
   const { programs, weeks, divisions, groups, timeBlocks, locations } = setup;
-  const wanted = <T extends SetTime>(rows: readonly T[]): T[] =>
-    rows.filter((one) => one.timeBlock !== null && isWanted(one));
-  const fixedActivities = wanted(setup.fixedActivities);
-  const recurringActivities = wanted(setup.recurringActivities);
+  const timed = <T extends SetTime>(rows: readonly T[]): T[] =>
+    rows.filter(({ timeBlock }) => timeBlock !== null);
+  const fixedActivities = timed(setup.fixedActivities);
+  const recurringActivities = timed(setup.recurringActivities);
   const idsOf = (rows: readonly SetTime[]): ReadonlySet<string | null> =>
     new Set<string | null>([null, ...rows.map(({ id }) => id)]);
   const [fixed, recurring] = [
@@ -49,11 +47,7 @@ export function setTimesForCore(
     timeBlocks,
     locations,
     activities: [],
-    fixedActivities: fixedActivities.map((one) => ({
-      ...one,
-      // None, said as a number; the core reads only 1 or more.
-      earlyBlocks: one.earlyBlocks === 0 ? null : one.earlyBlocks
-    })),
+    fixedActivities,
     recurringActivities,
     electiveSets: [],
     coverages: setup.whoRows.filter(

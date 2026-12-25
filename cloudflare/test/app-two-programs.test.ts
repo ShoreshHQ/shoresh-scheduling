@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { TEEN_ROWS, TEENS } from "../app/camps/two-programs.ts";
 import { ask } from "./app-doors.ts";
 import {
   CANOE,
@@ -14,8 +15,6 @@ import {
   openWeeks,
   PROGRAM,
   SWIM,
-  TEEN_ROWS,
-  TEENS,
   TWO,
   type Screen,
   type Weeks
