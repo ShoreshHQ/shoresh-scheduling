@@ -23,11 +23,23 @@
   gap: var(--scheduler-space-cell-gap);
 }
 
-/* "7 under", set like a rail total, and the Filter box: in the time column. */
+/* The time column: it stays in view as the week scrolls sideways, as the times over it do, the
+   tiles passing under it (c/scheduleGrid's row-head). */
 .head {
-  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 1;
   flex: none;
+  align-self: stretch;
   width: var(--scheduler-head-w);
+  background: var(--scheduler-surface-shelf);
+  box-shadow: 0 0 0 calc(var(--scheduler-space-cell-gap) / 2)
+    var(--scheduler-surface-shelf);
+}
+
+/* "7 under", set like a rail total, and the Filter box; or the events' word, quiet as a heading. */
+.head-in {
+  box-sizing: border-box;
   min-height: var(--scheduler-tile-h);
   display: flex;
   flex-direction: column;
@@ -169,11 +181,6 @@
   margin: 0;
   align-self: center;
   color: var(--scheduler-text-2);
-}
-
-/* "Events": the section's word in the time column, quiet as a heading there. */
-.events-head {
-  justify-content: center;
 }
 
 /* An event's quiet flag before its name (decision 47.3), as on its cells. */

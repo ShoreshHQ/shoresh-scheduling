@@ -272,6 +272,35 @@ describe("names, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("of the activities pass by Filter, which stays in the times' column as they do", () =>
+    chrome.walked(
+      { width: 900, height: 900 },
+      async (page) => {
+        const { within } = await built(page);
+        const filter = within.locator('[data-id="palette-filter"]');
+        const lefts = async () => ({
+          zone: (await within.locator(".below").boundingBox())?.x ?? 0,
+          filter: (await filter.boundingBox())?.x ?? 0,
+          time: (await within.locator(".row-head").nth(1).boundingBox())?.x ?? 0
+        });
+        const before = await lefts();
+        const moved = await within.locator(".below").evaluate((below) => {
+          below.scrollLeft = 300;
+          return below.scrollLeft;
+        });
+        await picture(page, "filter-scrolled");
+        assert.ok(moved > 100, "it scrolls");
+        const { zone, filter: at, time } = await lefts();
+        assert.equal(at - time, before.filter - before.time);
+        // As the times: to the edge of what shows (its inset scrolls by), and no further.
+        assert.ok(at >= zone && before.filter - at <= 20, String(at));
+        await filter.click();
+        await filter.fill("swim");
+        await within.locator(".drawer .tile").first().waitFor();
+      },
+      { at: "try/medium/" }
+    ));
+
   it("of the season has the room there is, and is whole once pressed", () =>
     chrome.walked(
       { width: 1440, height: 900 },

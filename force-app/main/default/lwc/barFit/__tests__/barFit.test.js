@@ -135,6 +135,36 @@ describe("c/barFit", () => {
     expect(bar.dataset.measured).toBeUndefined();
   });
 
+  // On the narrowest phones the bar still says which week: the view's word gives way before it.
+  it.each([
+    ["the week is whole beside a program: the view is too", [200, 42], 45, 0],
+    ["the week wouldn't be: the view's room is less", [200, 42], 30, 1],
+    ["the week alone would be its arrow only: the same", [60], 40, 1],
+    ["the week alone shows a few letters: the view is whole", [60], 50, 0]
+  ])("%s", (_, [name, ...weeks], left, short) => {
+    const bar = barOf(200, NEEDS);
+    const max = (names) =>
+      parseFloat(bar.style.getPropertyValue(names) || "1024");
+    bar.lastElementChild.getBoundingClientRect = () => {
+      // The view's word gives 15 when it is short.
+      const others = 188 - left - ("short" in bar.dataset ? 15 : 0);
+      const shown =
+        Math.min(name, max("--scheduler-bar-gives")) +
+        weeks.reduce(
+          (sum, one) => sum + Math.min(one, max("--scheduler-bar-label-two")),
+          0
+        );
+      return { right: bar.dataset.fold === "3" ? others + shown : 999 };
+    };
+    const fit = new BarFit();
+    fit.watch(bar, "same");
+    expect(bar.hasAttribute("data-short")).toBe(!!short);
+    expect(bar.style.getPropertyValue("--scheduler-bar-label-two")).toBe("");
+    bar.wide = 1440;
+    fit.fit();
+    expect(bar.hasAttribute("data-short")).toBe(false);
+  });
+
   it("gives every name its width back on a wide window", () => {
     const bar = barOf(200, NEEDS);
     const fit = new BarFit();

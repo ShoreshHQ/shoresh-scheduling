@@ -290,6 +290,8 @@
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   position: var(--scheduler-bar-item, static);
   height: var(--scheduler-control-h);
+  /* Its arrow's width, where its name has given way to the arrow alone. */
+  min-width: var(--scheduler-bar-item-min, 0);
   margin: 0;
   /* A schedule's bar on a phone sets its items closer, over their arrows (c/scheduleBar). */
   padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x))
@@ -354,6 +356,14 @@
    c/scheduleBar). */
 .scheduler-item_marks {
   padding-left: var(--scheduler-bar-mark-x, max(var(--scheduler-s4), 16px));
+}
+
+/* The green one keeps as much after its word (to half a pixel), so the word is in the middle of
+   the green. */
+.scheduler-item_primary.scheduler-item_marks {
+  padding-right: calc(
+    var(--scheduler-bar-mark-x, var(--scheduler-s4) + 1px) - 1px
+  );
 }
 
 .scheduler-item_primary:hover:not(:disabled) {
@@ -446,6 +456,10 @@
 
 .scheduler-item_marks > .scheduler-chevron {
   left: var(--scheduler-bar-mark-x, 0);
+}
+
+.scheduler-item_primary > .scheduler-chevron {
+  left: 0;
 }
 
 /* A camp with several programs: on a phone the program's name gives way, not the week's. */
