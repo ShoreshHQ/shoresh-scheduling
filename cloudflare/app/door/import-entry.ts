@@ -15,7 +15,12 @@ import {
   type Row,
   type Term
 } from "./fields.ts";
-import { kindOf, type Holds, type SavedTerm } from "./import-kinds.ts";
+import {
+  kindOf,
+  type Holds,
+  type ImportTerm,
+  type SavedTerm
+} from "./import-kinds.ts";
 import { unreadable, type Entry } from "./import-plan.ts";
 import { blankRow, cantSave, newId, type Whole } from "./setup-edit.ts";
 import type { Draft } from "./setup-draft.ts";
@@ -31,7 +36,7 @@ export const changedSince = (): FromServer =>
 export class Keys {
   readonly #draft: Draft;
   readonly #words: Words;
-  readonly #added = new Map<string, { term: SavedTerm; id: string }>();
+  readonly #added = new Map<string, { term: ImportTerm; id: string }>();
 
   constructor(draft: Draft, words: Words) {
     this.#draft = draft;
@@ -44,7 +49,7 @@ export class Keys {
     );
   }
 
-  add(key: string | null, term: SavedTerm, id: string): void {
+  add(key: string | null, term: ImportTerm, id: string): void {
     if (key !== null) {
       this.#added.set(key, { term, id });
     }

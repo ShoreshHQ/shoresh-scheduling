@@ -8,30 +8,32 @@
  */
 import { printOf } from "../../../screens/records/setup-store.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
+import { refusalFromServer } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { answersKept } from "./import-answers.ts";
 import { changedSince, Keys } from "./import-entry.ts";
 import { filesKept, openThatFit } from "./import-files.ts";
 import { guessesOf, guessRows } from "./import-guesses.ts";
-import { kindOf, type SavedTerm } from "./import-kinds.ts";
+import { kindOf, type ImportTerm } from "./import-kinds.ts";
 import {
   recorded,
-  refuseNotKept,
   seasonOf,
   weeksIn,
   reviewedLastYear,
   type ImportSaved
 } from "./import-lists.ts";
 import { keptImport } from "./import-log.ts";
-import { unreadable } from "./import-plan.ts";
+import { unreadable, wordIn } from "./import-plan.ts";
 import { takeOutRemoved } from "./import-removals.ts";
 import {
+  dayIn,
   setupPlanIn,
   withoutStale,
   type Item,
   type ListName,
   type SetupPlan
 } from "./import-setup-plan.ts";
+import { saveSpecialDays } from "./import-special-days.ts";
 import { plansIn } from "./import-uses.ts";
 import { untouchedIn } from "./import-standing.ts";
 import { Versions } from "./import-versions.ts";
@@ -42,7 +44,7 @@ import { askerOf } from "./learned-core.ts";
 import { blankRow, changing, newId } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
 import { fullSetup } from "./setup-rows.ts";
-import { setupWordsOf } from "./words.ts";
+import { setupWordsOf, type Words } from "./words.ts";
 
 const TOO_BIG =
   "This import is too big to be undone later, so nothing was saved. Import its weeks a few at a time.";
@@ -50,7 +52,7 @@ const TOO_BIG =
 /** One list of the plan, as rows of one kind. */
 interface Listed {
   readonly list: ListName;
-  readonly term: SavedTerm;
+  readonly term: ImportTerm;
   /** What it says of a row: a new one, or the few things of one that is there. */
   readonly added: (one: Item, keys: Keys) => Row;
   readonly changed?: (one: Item, keys: Keys) => Row;
@@ -184,8 +186,39 @@ const SAVED: readonly Listed[] = [
       activity: keys.must(one.text("activityKey"), "Activity"),
       proposed: true
     })
+  },
+  {
+    list: "linkedChoices",
+    term: "LinkedChoice",
+    added: (one, keys) => ({
+      name: wordIn(one.value("name")),
+      electiveSet: keys.must(one.text("setKey"), "ElectiveSet"),
+      offering: keys.must(one.text("offeringKey"), "Offering"),
+      appliesTo: "All",
+      sortOrder: one.whole("sortOrder"),
+      divisions: [],
+      periods: one.rows("times").map((time) => ({
+        weekday: dayIn(time["weekday"]),
+        timeBlock: keys.must(time["blockKey"], "TimeBlock")
+      }))
+    })
   }
 ];
+
+/** What a linked choice links is offered in its own set (LinkedChoiceTriggers). */
+function refuseOtherSets({ draft }: Saving, words: Words): void {
+  const isApart = draft
+    .rows("LinkedChoice")
+    .some(
+      ({ electiveSet, offering }) =>
+        draft.row("Offering", offering)?.["electiveSet"] !== electiveSet
+    );
+  if (isApart) {
+    throw refusalFromServer(
+      `This ${words.sIn("Offering")} is in a different ${words.sIn("ElectiveSet")} than the ${words.sIn("LinkedChoice")}.`
+    );
+  }
+}
 const hasTime = (one: Item): boolean =>
   (one.text("blockKey") ?? "").trim() !== "";
 
@@ -220,7 +253,7 @@ function saveWeeksOff({ keys, writer }: Saving, id: string, one: Item): void {
 /** What belongs to a new row, saved after the rows it names. */
 function saveParts(
   saving: Saving,
-  term: SavedTerm,
+  term: ImportTerm,
   rows: readonly { readonly id: string; readonly one: Item }[]
 ): void {
   for (const { id, one } of rows) {
@@ -245,7 +278,7 @@ function saveListed(
   const fresh: { readonly id: string; readonly one: Item }[] = [];
   for (const one of items) {
     if (one.id === null) {
-      const row = blankRow(term);
+      const row = term === "LinkedChoice" ? { id: newId() } : blankRow(term);
       writer.add(term, row, added(one, keys));
       keys.add(one.key, term, row.id);
       fresh.push({ id: row.id, one });
@@ -278,11 +311,6 @@ function saveAll(saving: Saving, plan: SetupPlan): void {
   }
 }
 
-const NOT_KEPT_LISTS = [
-  ["specialDays", "SpecialDay"],
-  ["linkedChoices", "LinkedChoice"]
-] as const satisfies readonly (readonly [ListName, string])[];
-
 export async function saveSetup(
   camp: CampInTab,
   clock: () => Date,
@@ -294,12 +322,6 @@ export async function saveSetup(
   const built = await weeksIn(camp, setup.season.id);
   const now = fullSetup(setup, camp);
   const words = setupWordsOf(setup.campWords);
-  refuseNotKept(
-    NOT_KEPT_LISTS.flatMap(([list, term]) =>
-      asked.lists[list].map((one) => ({ term, name: one.name() }))
-    ),
-    words
-  );
   const read = reviewedLastYear(camp, now, built);
   if ((await printOf(read)) !== asked.seen) {
     throw changedSince();
@@ -313,8 +335,10 @@ export async function saveSetup(
   const versions = new Versions(camp, now);
   fillWeeks(saving, plan.fillWeeks, words);
   saveAll(saving, plan);
+  refuseOtherSets(saving, words);
   const fresh = versions.bringIn(plan.lists.versions, saving.keys);
   writer.countVersions(fresh.length);
+  saveSpecialDays(saving, plan.lists.specialDays);
   takeOutRemoved(plan, {
     writer,
     versions,

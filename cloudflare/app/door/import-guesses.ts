@@ -79,6 +79,17 @@ async function heldIn(
         ? whoOf(ask, setup, id)
         : undefined;
   }
+  const linked = setup.linkedChoices.find((one) => one.id === id);
+  if (linked !== undefined) {
+    return field === "periods"
+      ? valueOf(ask, "guessPeriods", {
+          times: linked.periods.map(({ weekday, timeBlock }) => ({
+            weekday,
+            block: setup.timeBlocks.find((one) => one.id === timeBlock)?.name
+          }))
+        })
+      : undefined;
+  }
   const location = setup.locations.find((one) => one.id === id);
   if (location !== undefined) {
     return field === "fits" ? String(location.groupsThatFit ?? "") : undefined;
@@ -103,7 +114,7 @@ export async function guessesOf(
   const setup = draft.asSetup();
   const guesses: Guess[] = [];
   for (const { key, fields } of guessed) {
-    const id = keys.of(key, "Activity", "Location", "Group");
+    const id = keys.of(key, "Activity", "Location", "Group", "LinkedChoice");
     const about = id === null ? undefined : recordOf(setup, id);
     if (about === undefined || !made.has(about.id)) {
       continue;

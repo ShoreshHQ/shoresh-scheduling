@@ -47,21 +47,16 @@ const TERM_OF: Readonly<Record<string, Parameters<Keys["of"]>[1]>> = {
   E: "ElectiveSet"
 };
 
-const isTwice = (all: readonly { readonly id: string }[]): boolean =>
-  new Set(all.map(({ id }) => id)).size < all.length;
-
-/**
- * One day as the screen read it, each key in it now the id of its row. The screen's import joins the
- * file's time blocks and groups that the camp keeps as one, and lists what lost its place once it is
- * saved, so no day of its has one twice (INGEST-4.20, ScheduleGridJoins.check).
- */
-function dayIn(sent: Row, keys: Keys): Day {
-  const grid = rowIn(sent["grid"]);
-  const rows: unknown = grid["r"];
-  const read = readAs(dayShape, {
-    date: sent["date"],
+/** A day's cells as the screen read them, each key now the id of its row; `block` says a time block's. */
+export function cellsIn(
+  sent: unknown,
+  keys: Keys,
+  block: (key: string | undefined) => string | null | undefined
+): Row {
+  const grid = rowIn(sent);
+  return {
     blocks: tuples(grid["b"]).map(([key, name, startTime, endTime]) => ({
-      id: keys.of(key, "TimeBlock"),
+      id: block(key),
       name,
       startTime,
       endTime
@@ -78,18 +73,40 @@ function dayIn(sent: Row, keys: Keys): Day {
         name
       };
     }),
-    rows,
+    rows: grid["r"]
+  };
+}
+
+const isTwice = (all: readonly { readonly id: string }[]): boolean =>
+  new Set(all.map(({ id }) => id)).size < all.length;
+
+/**
+ * The day, or refused with a time block or a group in it twice. The screen's import joins the file's
+ * that the camp keeps as one, and lists what lost its place once it is saved, so no day of its has one
+ * twice (INGEST-4.20, ScheduleGridJoins.check).
+ */
+export function unrepeated<Its extends Pick<Day, "blocks" | "groups">>(
+  its: Its
+): Its {
+  if (isTwice(its.blocks) || isTwice(its.groups)) {
+    throw refusalFromServer(
+      "This schedule can't be saved as it is here. Reload the page."
+    );
+  }
+  return its;
+}
+
+/** One day as the screen read it, each key in it now the id of its row. */
+function dayIn(sent: Row, keys: Keys): Day {
+  const read = readAs(dayShape, {
+    date: sent["date"],
+    ...cellsIn(sent["grid"], keys, (key) => keys.of(key, "TimeBlock")),
     locks: []
   });
   if ("failure" in read) {
     throw unreadable();
   }
-  if (isTwice(read.answer.blocks) || isTwice(read.answer.groups)) {
-    throw refusalFromServer(
-      "This schedule can't be saved as it is here. Reload the page."
-    );
-  }
-  return read.answer;
+  return unrepeated(read.answer);
 }
 
 /** The same program, week, name and cells: the same week read again. */
@@ -211,7 +228,7 @@ export class Versions {
 }
 
 /** A week of the season by its id, or one this import fills in, by its key. */
-function weekOf(one: Item, keys: Keys): string {
+export function weekOf(one: Item, keys: Keys): string {
   const key = one.text("weekKey") ?? "";
   if (key.trim() === "") {
     return keys.must(one.text("weekId"), "Week");

@@ -40,6 +40,7 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
+  refuseFile,
   reasonOf,
   saidWithCode,
   saveFailed
@@ -383,7 +384,10 @@ export default class ListImport extends LightningElement {
       return;
     }
     if (!isReadable(chosen.name)) {
-      this.error = `${chosen.name}: Shoresh reads Excel (.xlsx, .xls) and CSV files.`;
+      refuseFile(
+        this,
+        `${chosen.name}: Shoresh reads Excel (.xlsx, .xls) and CSV files.`
+      );
       return;
     }
     await this.read(chosen.name, "choose", () =>
@@ -454,9 +458,12 @@ export default class ListImport extends LightningElement {
         // A read, not the file: said as what couldn't be read.
         this.stage = "pick";
         this.focusNext = { selector: `[data-id="${button}"]` };
-        this.error = failed(
-          `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
-          e
+        refuseFile(
+          this,
+          failed(
+            `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
+            e
+          )
         );
         return;
       }
@@ -467,7 +474,7 @@ export default class ListImport extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.focusNext = { selector: `[data-id="${button}"]` };
-      this.error = refusedFile(e) || failed(unread, e);
+      refuseFile(this, refusedFile(e) || failed(unread, e));
     }
   }
 
