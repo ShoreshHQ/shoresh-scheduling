@@ -2,7 +2,7 @@
 import type { Day } from "../../../screens/records/records.ts";
 import { refusalFromServer } from "./errors.ts";
 import { draftOf, type Here, type Week } from "./here.ts";
-import { schedule, SCHEDULES, type Schedule } from "./schedules.ts";
+import { SCHEDULES, type Schedule } from "./schedules.ts";
 import { inSentence } from "./words.ts";
 
 export type Screen = "Generated" | "Manual";
@@ -43,7 +43,7 @@ export async function generatedDraft(
 
 /** Every schedule kept, whoever made it, first made first. */
 export const keptSchedules = ({ camp }: Pick<Here, "camp">): Schedule[] =>
-  camp.kept(SCHEDULES, schedule);
+  camp.kept(SCHEDULES);
 
 /** The draft this screen may change, or refused (GeneratedDrafts.lockedToEdit, ManualDrafts.locked). */
 export async function draftToEdit(

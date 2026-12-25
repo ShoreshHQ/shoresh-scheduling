@@ -11,6 +11,7 @@ import {
   asRecord,
   changesIn,
   comparable,
+  keptFields,
   termOf,
   type Row,
   type Term
@@ -65,6 +66,8 @@ function recordIn(sent: unknown): Record_ {
   if (Object.keys(fields).some((name) => !shown.has(name))) {
     throw refusalFromServer("These screens can't change that.");
   }
+  // What it belongs to is the season these screens are open on.
+  refuseTheRest(fields, [kind.parent ?? "", ...keptFields(term)]);
   return { term, id: typeof id === "string" ? id : null, fields };
 }
 

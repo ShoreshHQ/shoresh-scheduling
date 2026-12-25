@@ -78,7 +78,7 @@ export async function changedSince(
 
 const STARTED = "startedFrom";
 const anyText = text(10_000_000);
-const started = record({
+export const started = record({
   id: anyText,
   setup: list(list(anyText, 2), 100_000)
 });
@@ -102,7 +102,7 @@ export const startedAs = (
   from: string | null,
   id: string
 ): KeptRow => {
-  const row = camp.kept(STARTED, started).find((one) => one.id === from);
+  const row = camp.kept(STARTED).find((one) => one.id === from);
   return {
     kind: STARTED,
     id,
@@ -116,7 +116,7 @@ export async function changedSinceStart(
   week: string,
   id: unknown
 ): Promise<string[]> {
-  const from = camp.kept(STARTED, started).find((one) => one.id === id);
+  const from = camp.kept(STARTED).find((one) => one.id === id);
   const then = (from?.setup ?? []) as [string, string][];
   return changedSince(camp, new Map(then), week, { names: false });
 }

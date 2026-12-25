@@ -25,8 +25,9 @@ import {
   type SetupSaved
 } from "../../../screens/records/setup.ts";
 import { keyOf } from "../../../screens/records/setup-plan.ts";
-import { list, readAs, type Shape } from "../../../screens/records/shape.ts";
+import { list, readAs } from "../../../screens/records/shape.ts";
 import { thrown } from "./errors.ts";
+import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
 import { startedWeek, type Started } from "./start-week.ts";
@@ -98,12 +99,12 @@ export interface CampInTab {
   readonly weeks: () => Promise<readonly KeptWeek[]>;
   /**
    * Keeps these rows of a family's own, all or none, added, changed or deleted. When the tab can't
-   * keep them, or a schedule isn't one a screen could open, it refuses as Apex would and nothing has
+   * keep them, or one isn't of its kind's shape (kept-kinds.ts), it refuses as Apex would and nothing has
    * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
-  readonly kept: <T>(kind: string, shape: Shape<T>) => T[];
+  readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
   /** Every row of setup that isn't as the file has it. */
   readonly changes: () => Promise<readonly ChangedRow[]>;
 }
@@ -144,16 +145,6 @@ function differences(was: SeasonSetup, now: SeasonSetup): ChangedRow[] {
         : [{ kind, id, row: other, was: one }];
     });
   });
-}
-
-/** Setup's rows are the camp's own to check, so no family keeps one as its own. */
-function refuseSetups(rows: readonly KeptRow[]): void {
-  const ofSetup = rows.find(({ kind }) =>
-    LIST_KINDS.some((one) => one === kind)
-  );
-  if (ofSetup !== undefined) {
-    throw new Error(`${ofSetup.kind} is changed with changeSetup`);
-  }
 }
 
 /**
@@ -367,7 +358,6 @@ export function campInThisTab(
         }),
       save: (change, rows = []) =>
         inTurn(async () => {
-          refuseSetups(rows);
           await startIfNew(change);
           const there = weekThere(await campNow(), change);
           const named =
@@ -394,7 +384,6 @@ export function campInThisTab(
             return null;
           }
           const { week, beside: rows = [] } = planned;
-          refuseSetups(rows);
           const days = readAs(
             list(day, MOST_DAYS),
             asNamedThere(week.days, now.days)
@@ -435,19 +424,13 @@ export function campInThisTab(
       )?.notPlaced ?? [],
     weeks: async () => touched(await campNow()),
     keep(rows) {
-      refuseSetups(rows);
       kept.keep(kept.camp, rows);
     },
-    kept: (kind, shape) =>
-      kept.rows
-        .filter((one) => one.kind === kind && one.row !== null)
-        .map(({ row }) => {
-          const read = readAs(shape, row);
-          if ("failure" in read) {
-            throw new Error(`Not kept as ${kind}: ${JSON.stringify(read)}`);
-          }
-          return read.answer;
-        }),
+    // Each was held to its kind's shape as it was kept, or as this page opened.
+    kept: <K extends KeptKind>(kind: K) =>
+      kept.rows.flatMap((one) =>
+        one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
+      ),
     changes: async () =>
       differences(setupOf(await asItCame()), setupOf(await campNow()))
   };
