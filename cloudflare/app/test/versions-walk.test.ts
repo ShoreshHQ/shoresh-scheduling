@@ -259,7 +259,7 @@ describe("versions and publishing, walked", () => {
           // A page for each day; two where its groups are too many for one.
           assert.equal(paper.pages, sheets);
 
-          // Saved versions: what is published first, then each version, to view.
+          // Saved versions: every one of the week, newest first, each to view.
           await go(page, "schedules");
           const all = on(page, "schedules");
           await all.within.locator(CELL).first().waitFor();
