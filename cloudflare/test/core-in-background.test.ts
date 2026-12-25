@@ -56,7 +56,9 @@ class MadeUpWorker extends EventTarget {
 }
 
 const until = async (isSo: () => boolean): Promise<void> => {
+  const last = Date.now() + 5_000;
   while (!isSo()) {
+    assert.ok(Date.now() < last, "it never came");
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
 };
