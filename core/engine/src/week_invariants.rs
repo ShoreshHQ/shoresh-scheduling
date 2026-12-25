@@ -1,8 +1,9 @@
 //! What must hold of every week built, checked on camps nobody chose: every recorded week case, the
 //! seeded random camps ([`camps`]), camps whose keys tangle ([`tangled`]), camps with a week
-//! imported over them ([`floors`]) and camps with room to trade ([`roomy`]), many with little work to spend. The rules are [`rules`]'s: the
-//! director's cells stay, no limit is broken, every Open cell says why, the ledgers agree with the
-//! cells, the floor and the screen's bar say what is so, and the same camp gives the same week.
+//! imported over them ([`floors`]) and camps with room to trade ([`roomy`]), many with little work
+//! to spend. The rules are [`rules`]'s: the director's cells stay, no limit is broken, every Open
+//! cell says why, the ledgers agree with the cells, the floor and the screen's bar say what is so,
+//! and the same camp gives the same week.
 //! These prove rules, not that a week is the one it was: which week a camp gets is held by the
 //! rulebook (`tests/rulebook.rs`), its run cases among it. The tests fail unless the random camps
 //! reach every odd thing they are for.

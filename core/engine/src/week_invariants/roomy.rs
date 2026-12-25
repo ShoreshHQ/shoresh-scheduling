@@ -1,6 +1,7 @@
 //! Camps with room to trade: what the last tie-breaks (GEN-8.33, 8.34) are for, and what the random
 //! camps seldom leave. Each is one of theirs with five days, activities mostly one block long that a
-//! group has two or three times, and staff leading them.
+//! group has two or three times, and staff leading them, in places
+//! that have areas of camp.
 
 use serde_json::{Value, json};
 
@@ -16,6 +17,18 @@ const DAYS: usize = 5;
 fn roomy_camp(seed: u32) -> Value {
     let (mut camp, _) = odd_camp(seed);
     let mut d = Dice(Mulberry32::new(seed ^ 0x5eed));
+    if d.chance(0.7) {
+        camp["mode"] = json!("full");
+        camp["eligibilities"] = json!([]);
+    }
+    // Every place in an area of its own, or none, with room for most groups.
+    let areas = [json!("North"), json!("South"), json!("East"), Value::Null];
+    let places = camp["locations"].as_array_mut().unwrap();
+    for (i, place) in places.iter_mut().enumerate() {
+        place["area"] = areas[(i + d.below(2)) % areas.len()].clone();
+        place["groupsThatFit"] = json!(2 + d.below(4));
+    }
+    let places: Vec<Value> = places.iter().map(|p| p["id"].clone()).collect();
     for a in camp["activities"].as_array_mut().unwrap() {
         if d.chance(0.8) {
             a["length"] = json!(1);
@@ -23,7 +36,10 @@ fn roomy_camp(seed: u32) -> Value {
         let min = 1 + d.below(2);
         a["timesPerWeekMin"] = json!(min);
         a["timesPerWeekMax"] = json!(min + d.below(2));
-        a["noGroupLimit"] = json!(d.chance(0.6));
+        a["noGroupLimit"] = json!(d.chance(0.8));
+        if d.chance(0.8) {
+            a["location"] = d.pick(&places);
+        }
         let staff = |n: usize| json!({ "staffMember": { "id": format!("s{n}"), "name": format!("Staff {n}") } });
         let leaders: Vec<Value> = (0..d.below(3)).map(|_| staff(d.below(4))).collect();
         a["leaders"] = Value::Array(leaders);
