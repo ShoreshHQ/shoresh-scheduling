@@ -16,7 +16,8 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 
@@ -509,7 +510,7 @@ describe("with a newer season beside it, which the screens open on, a season", (
       storage = tab();
       open(MEDIUM);
       const newer = await copy(SEASON.id, "2031-07-07", "Next Summer");
-      assert.equal((await camp.setup()).season.id, newer);
+      assert.equal((await camp.setup(OPEN_SEASON)).season.id, newer);
       const before = await camp.setup(newer);
       assert.equal(JSON.stringify(await call()), alone);
       assert.deepEqual(await camp.setup(newer), before);
@@ -658,7 +659,7 @@ describe("a season copied", () => {
   for (const { key } of trialCamps()) {
     it(`is made of the ${key} camp, whose every activity can be changed`, async () => {
       open(fileOf(campWithTimes(key)));
-      const { season, activities } = await camp.setup();
+      const { season, activities } = await camp.setup(OPEN_SEASON);
       const id = await copy(season.id, "2031-06-23", "Again");
       assert.equal((await camp.setup(id)).activities.length, activities.length);
       for (const one of activities) {
@@ -775,7 +776,7 @@ describe("a season copied", () => {
   });
 
   it("shows its dates before it is made, and they are the ones it gets", async () => {
-    const [week] = (await camp.setup()).weeks;
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
     assert.ok(week);
     const later = (date: string, days: number): string =>
       new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
@@ -1001,7 +1002,7 @@ describe("an archived season", () => {
 
   it("is not the one the screens open on while there is another, and can be copied", async () => {
     const id = await copy(SEASON.id, "2020-06-01", "Long ago");
-    assert.equal((await camp.setup()).season.id, id);
+    assert.equal((await camp.setup(OPEN_SEASON)).season.id, id);
     assert.deepEqual(
       (await seasons()).map((one) => [one["Id"], one["Archived__c"]]),
       [
@@ -1079,7 +1080,7 @@ describe("a season deleted", () => {
     const other = await camp.setup(id);
     await remove(SEASON.id);
     open(MEDIUM);
-    assert.deepEqual(await camp.setup(), other);
+    assert.deepEqual(await camp.setup(OPEN_SEASON), other);
     assert.deepEqual(await camp.weeks(), []);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"

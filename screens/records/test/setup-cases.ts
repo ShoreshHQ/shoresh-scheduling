@@ -1084,19 +1084,33 @@ export const setupCases: Readonly<
       );
     },
 
-  "an Undo brings back a row that was taken out as it was, and one that is there (Apex `SetupWrite`, rule 3)":
+  "an Undo brings back a row that was taken out, and puts one back that is there, and never takes one for the other (Apex `SetupWrite`, rule 3)":
     async (camp) => {
       const before = await full(camp);
       const art = activity("yak", "Yak");
-      const putBack = (row: typeof art): RowChange => ({
-        do: "putBack",
-        kind: "activities",
+      const sent = (how: "putBack" | "bringBack", row: typeof art) => ({
+        do: how,
+        kind: "activities" as const,
         row
       });
-      await saved(camp, before, putBack(art));
+      const refusal = (says: string): object => ({
+        failure: {
+          kind: "refused",
+          problem: { kind: "activities", id: "yak", says }
+        }
+      });
+      assert.deepEqual(
+        await camp.setup.save(changeOf(before, sent("putBack", art))),
+        refusal("noSuchRow")
+      );
+      await saved(camp, before, sent("bringBack", art));
       const there = await open(camp.setup);
       assert.ok(there.activities.some(({ id }) => id === "yak"));
-      await saved(camp, there, putBack({ ...art, name: "Clay" }));
+      assert.deepEqual(
+        await camp.setup.save(changeOf(there, sent("bringBack", art))),
+        refusal("alreadyThere")
+      );
+      await saved(camp, there, sent("putBack", { ...art, name: "Clay" }));
       assert.equal(
         (await open(camp.setup)).activities.find(({ id }) => id === "yak")
           ?.name,

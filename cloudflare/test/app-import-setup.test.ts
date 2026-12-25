@@ -10,6 +10,7 @@ import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
+  OPEN_SEASON,
   answerWith,
   ask,
   campInThisTab,
@@ -273,7 +274,7 @@ describe("a whole setup saved", () => {
     const { added, changed, importId } = await save(WHOLE);
     assert.deepEqual(added, EVERYTHING);
     assert.deepEqual(changed, {});
-    const now = await camp.setup();
+    const now = await camp.setup(OPEN_SEASON);
     const program = named(now.programs, "Evening Camp");
     assert.deepEqual(program.days, ["Monday", "Wednesday"]);
     const [late1, late2, late3] = now.timeBlocks.filter(
@@ -377,7 +378,7 @@ describe("a whole setup saved", () => {
       FixedActivity: 1,
       Week: 1
     });
-    const now = await camp.setup();
+    const now = await camp.setup(OPEN_SEASON);
     const [program] = now.programs;
     assert.deepEqual([program?.name, program?.days], ["Day Camp", FOUR_DAYS]);
     const moved = now.timeBlocks.find(({ id }) => id === "b5");
@@ -403,7 +404,7 @@ describe("a whole setup saved", () => {
     await save({ fixedActivities: [change] });
     const lunch = async (): Promise<unknown[]> => {
       const { earlyDay, earlyBlocks } = named(
-        (await camp.setup()).fixedActivities,
+        (await camp.setup(OPEN_SEASON)).fixedActivities,
         "Lunch"
       );
       return [earlyDay, earlyBlocks];
@@ -420,7 +421,7 @@ describe("a whole setup saved", () => {
       all.season.numberedDays = false;
     });
     const numbered = async (): Promise<boolean> =>
-      (await camp.setup()).season.numberedDays;
+      (await camp.setup(OPEN_SEASON)).season.numberedDays;
     await save({ numberDays: false });
     assert.equal(await numbered(), false);
     const { changed, importId } = await save({ numberDays: true });
@@ -446,11 +447,11 @@ describe("a whole setup saved", () => {
       WeekException: 1,
       Version: 1
     });
-    const [week] = (await camp.setup()).weeks;
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
     assert.equal(schedules()[0]?.week, week?.id);
     undid(await undo(importId), { removed: 3 });
     assert.deepEqual(schedules(), []);
-    assert.deepEqual((await camp.setup()).weeks, []);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).weeks, []);
   });
 
   it("keeps a week it filled in that a schedule made since is of", async () => {
@@ -461,7 +462,7 @@ describe("a whole setup saved", () => {
     const { importId } = await save({
       fillWeeks: [{ start: "2026-07-06", name: "Opening", days: "" }]
     });
-    const [week] = (await camp.setup()).weeks;
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
     assert.ok(week);
     camp.keep([
       {
@@ -497,17 +498,19 @@ describe("a whole setup saved", () => {
       ],
       groups: [{ key: "G|L", id: null, divisionKey: "D|Loner", name: "Loner" }]
     });
-    const { groups, divisions } = await camp.setup();
+    const { groups, divisions } = await camp.setup(OPEN_SEASON);
     const { division } = named(groups, "Loner");
     assert.equal(divisions.find(({ id }) => id === division)?.noDivision, true);
     await undo(importId);
     assert.ok(
-      !(await camp.setup()).divisions.some(({ id }) => id === division)
+      !(await camp.setup(OPEN_SEASON)).divisions.some(
+        ({ id }) => id === division
+      )
     );
   });
 
   it("leaves the weeks when a week it brings in has a day they would lose", async () => {
-    const { weeks } = await camp.setup();
+    const { weeks } = await camp.setup(OPEN_SEASON);
     const { weeksFollowed } = await save({
       programs: [{ id: "p2", days: FOUR_DAYS }],
       ...lastWeek(grid([["A", "a0", "Swim"]], ["1,", ","]))
@@ -516,7 +519,7 @@ describe("a whole setup saved", () => {
       weeksFollowed,
       "The Sessions were left as they are: Week 1 has a schedule on a day it would no longer have. Change them on Sessions."
     );
-    assert.deepEqual((await camp.setup()).weeks, weeks);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).weeks, weeks);
   });
 
   it("lets the weeks follow a program's new days", async () => {
@@ -524,9 +527,15 @@ describe("a whole setup saved", () => {
       programs: [{ key: "p2", id: "p2", days: FOUR_DAYS }]
     });
     assert.match(String(weeksFollowed), /Week 1/);
-    assert.equal((await camp.setup()).weeks[0]?.startDate, "2026-07-07");
+    assert.equal(
+      (await camp.setup(OPEN_SEASON)).weeks[0]?.startDate,
+      "2026-07-07"
+    );
     await undo(importId);
-    assert.equal((await camp.setup()).weeks[0]?.startDate, "2026-07-06");
+    assert.equal(
+      (await camp.setup(OPEN_SEASON)).weeks[0]?.startDate,
+      "2026-07-06"
+    );
   });
 });
 
@@ -663,7 +672,9 @@ describe("a setup that isn't what the screen sends", () => {
       { Name: "Big Gym" }
     );
     const [saved] = await Promise.allSettled([saving, change]);
-    const names = (await camp.setup()).locations.map(({ name }) => name);
+    const names = (await camp.setup(OPEN_SEASON)).locations.map(
+      ({ name }) => name
+    );
     assert.ok(names.includes("Big Gym"));
     assert.equal(names.includes("Yak Yard"), saved.status === "fulfilled");
   });
@@ -684,7 +695,7 @@ describe("a setup that isn't what the screen sends", () => {
       }
     );
     await assert.rejects(send({ ...WHOLE, seen }), says(CHANGED));
-    const { locations } = await camp.setup();
+    const { locations } = await camp.setup(OPEN_SEASON);
     assert.ok(!locations.some(({ name }) => name === "Yak Yard"));
   });
 
@@ -707,7 +718,7 @@ describe("last year's week", () => {
     assert.deepEqual(added, { Activity: 1, Version: 1 });
     const [version, ...more] = schedules();
     assert.equal(more.length, 0);
-    const yaks = named((await camp.setup()).activities, OLD);
+    const yaks = named((await camp.setup(OPEN_SEASON)).activities, OLD);
     assert.deepEqual(
       [version?.program, version?.week, version?.status, version?.origin],
       ["p2", "w2", "Version", "Imported"]
@@ -810,7 +821,7 @@ describe("the same camp's files a second time", () => {
       ],
       ...more
     });
-    return named((await camp.setup()).activities, OLD).id;
+    return named((await camp.setup(OPEN_SEASON)).activities, OLD).id;
   };
 
   it("knows what earlier imports brought in and no one has changed", async () => {
@@ -820,7 +831,10 @@ describe("the same camp's files a second time", () => {
       versionUses: {}
     });
     const id = await first();
-    const snack = named((await camp.setup()).fixedActivities, "Snack").id;
+    const snack = named(
+      (await camp.setup(OPEN_SEASON)).fixedActivities,
+      "Snack"
+    ).id;
     const ids = async (): Promise<string[]> =>
       [...(await standing()).untouched].sort();
     assert.deepEqual(await ids(), [id, snack].sort());
@@ -853,12 +867,15 @@ describe("the same camp's files a second time", () => {
 
   it("counts who it is for as the person's own, once changed", async () => {
     const id = await first();
-    const now = await camp.setup();
+    const now = await camp.setup(OPEN_SEASON);
     const [row] = now.eligibilities.filter((one) => one.activity === id);
     assert.ok(row);
-    await camp.changeSetup(() => ({
-      rows: [{ do: "delete", kind: "eligibilities", id: row.id }]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [{ do: "delete", kind: "eligibilities", id: row.id }]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.equal((await standing()).untouched.includes(id), false);
   });
 
@@ -867,23 +884,26 @@ describe("the same camp's files a second time", () => {
     const reason = async (): Promise<string | undefined> =>
       (await standing()).inUse[id];
     assert.equal(await reason(), undefined);
-    await camp.changeSetup(() => ({
-      rows: [
-        {
-          do: "add",
-          kind: "offerings",
-          row: {
-            id: "of9",
-            electiveSet: "a0K5g00000Chug1",
-            activity: id,
-            seats: null,
-            noSeatLimit: false,
-            minimumToRun: null,
-            proposed: true
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "add",
+            kind: "offerings",
+            row: {
+              id: "of9",
+              electiveSet: "a0K5g00000Chug1",
+              activity: id,
+              seats: null,
+              noSeatLimit: false,
+              minimumToRun: null,
+              proposed: true
+            }
           }
-        }
-      ]
-    }));
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.equal(await reason(), "Yaks is in Chugim's choices");
     await byHand("Activity", "a3", { RainPlan__c: null }, { RainPlan__c: id });
     assert.equal(await reason(), "Yaks is Dance's rain plan");
@@ -949,7 +969,7 @@ describe("the same camp's files a second time", () => {
       ...lastWeek(grid([["A", "a0", "Swim"]], ["1,", ","]))
     });
     assert.deepEqual(removed, { Activity: 1 });
-    const now = await camp.setup();
+    const now = await camp.setup(OPEN_SEASON);
     assert.ok(!now.activities.some((one) => one.id === id));
     assert.ok(!now.eligibilities.some((one) => one.activity === id));
     const [old] = schedules();
@@ -993,7 +1013,10 @@ describe("the same camp's files a second time", () => {
     await byHand("Activity", "a3", { Outdoor__c: false }, { Outdoor__c: true });
     const { gone } = await undo(importId);
     assert.deepEqual(gone, []);
-    assert.equal(named((await camp.setup()).activities, OLD).rainPlan, "a3");
+    assert.equal(
+      named((await camp.setup(OPEN_SEASON)).activities, OLD).rainPlan,
+      "a3"
+    );
   });
 
   it("leaves a week as it is, and names it, when it was changed or deleted since", async () => {
@@ -1066,7 +1089,7 @@ describe("the same camp's files a second time", () => {
     await save({
       activities: [activity("Kites", { offWeeks: ["w2"] }), activity("Chess")]
     });
-    const { activities } = await camp.setup();
+    const { activities } = await camp.setup(OPEN_SEASON);
     const { id: kites } = named(activities, "Kites");
     await refused(
       { removals: [{ id: kites, name: "Kites" }] },
@@ -1090,7 +1113,7 @@ describe("the same camp's files a second time", () => {
       ],
       activities: [activity(OLD, { who: ["D|Owls", "D|Elks"] })]
     });
-    const { activities, divisions } = await camp.setup();
+    const { activities, divisions } = await camp.setup(OPEN_SEASON);
     const { id } = named(activities, OLD);
     const { importId } = await save({ removals: [{ id, name: OLD }] });
     await ask("SeasonSetupController.deleteRecord", {
@@ -1098,7 +1121,7 @@ describe("the same camp's files a second time", () => {
     });
     undid(await undo(importId), { restored: 1 });
     assert.deepEqual(
-      (await camp.setup()).eligibilities
+      (await camp.setup(OPEN_SEASON)).eligibilities
         .filter((one) => one.activity === id)
         .map(({ division }) => division),
       [named(divisions, "Elks").id]
@@ -1239,7 +1262,7 @@ describe("what is left for later", () => {
         { key: null, fields: ["often"] }
       ]
     });
-    const now = await camp.setup();
+    const now = await camp.setup(OPEN_SEASON);
     const ride = named(now.activities, "Yak Ride").id;
     const yard = named(now.locations, "Yak Yard").id;
     const barn = named(now.groups, "Barn Owls").id;

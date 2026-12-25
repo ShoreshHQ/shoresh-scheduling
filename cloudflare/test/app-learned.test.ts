@@ -12,10 +12,14 @@ import {
   doorOver,
   FAMILIES,
   fileOf,
+  hereIn,
   learned,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { FIELDS } from "../app/door/learned-guesses.ts";
+import { generated } from "./engine.ts";
+import { startedFrom } from "../app/door/since.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
@@ -322,13 +326,13 @@ describe("changing an answer", () => {
   });
 
   it("changes a pair of similar names for the season that is open, by what the camp calls its own", async () => {
-    const [group] = (await camp.setup()).groups;
+    const [group] = (await camp.setup(OPEN_SEASON)).groups;
     assert.ok(group);
     plant(
       learnedAt(1, "a1", `similar|group|x|y|${group.name}|Zebra Unit`, "a"),
       learnedAt(2, "a2", "similar|group|x|y|Zeppo|Zebra", "a")
     );
-    const { season } = await camp.setup();
+    const { season } = await camp.setup(OPEN_SEASON);
     const changeIn = (answerId: string, answer: string, seasonId = season.id) =>
       ask("LearnedController.changeLearnedIn", { seasonId, answerId, answer });
     // One name is the camp's: the same it has now, and different; never the other spelling.
@@ -615,32 +619,32 @@ const guessedAt = (
     ...more
   });
 
-describe("what an import guessed", () => {
-  /** One record of each kind a guess can be about, as the camp's setup has them. */
-  const records = async () => {
-    const setup = await camp.setup();
-    const [activity] = setup.activities;
-    const [location] = setup.locations;
-    const [group] = setup.groups;
-    assert.ok(activity && location && group);
-    const division = setup.divisions.find(({ id }) => id === group.division);
-    const program = setup.programs.find(({ id }) => id === division?.program);
-    assert.ok(division && program);
-    return { setup, activity, location, group, division, program };
-  };
-  const guessesOf = async (): Promise<
-    { recordId: string; field: string; value: string | null }[]
-  > =>
-    (
-      (await ask("SeasonSetupController.getSeasonSetupInCamp", {
-        campId: CAMP
-      })) as {
-        guesses: { recordId: string; field: string; value: string | null }[];
-      }
-    ).guesses;
-  const looksRight = (recordId: unknown, field: unknown) =>
-    ask("SetupGuessesController.confirmGuess", { recordId, field });
+/** One record of each kind a guess can be about, as the camp's setup has them. */
+const records = async () => {
+  const setup = await camp.setup(OPEN_SEASON);
+  const [activity] = setup.activities;
+  const [location] = setup.locations;
+  const [group] = setup.groups;
+  assert.ok(activity && location && group);
+  const division = setup.divisions.find(({ id }) => id === group.division);
+  const program = setup.programs.find(({ id }) => id === division?.program);
+  assert.ok(division && program);
+  return { setup, activity, location, group, division, program };
+};
+const guessesOf = async (): Promise<
+  { recordId: string; field: string; value: string | null }[]
+> =>
+  (
+    (await ask("SeasonSetupController.getSeasonSetupInCamp", {
+      campId: CAMP
+    })) as {
+      guesses: { recordId: string; field: string; value: string | null }[];
+    }
+  ).guesses;
+const looksRight = (recordId: unknown, field: unknown) =>
+  ask("SetupGuessesController.confirmGuess", { recordId, field });
 
+describe("what an import guessed", () => {
   it("is nothing marked, and nothing listed, while no import guessed", async () => {
     assert.deepEqual(await guessesOf(), []);
     assert.deepEqual(await getLearned(), []);
@@ -704,25 +708,28 @@ describe("what an import guessed", () => {
       guessedAt(1, "g1", group.id, "division", division.name),
       guessedAt(2, "g2", location.id, "fits", "any")
     );
-    await camp.changeSetup(() => ({
-      rows: [
-        {
-          do: "change",
-          kind: "divisions",
-          row: { ...division, name: "Juniors" }
-        },
-        {
-          do: "change",
-          kind: "programs",
-          row: { ...program, name: "Day Camp 2" }
-        },
-        {
-          do: "change",
-          kind: "locations",
-          row: { ...location, name: "The Big Field" }
-        }
-      ]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "change",
+            kind: "divisions",
+            row: { ...division, name: "Juniors" }
+          },
+          {
+            do: "change",
+            kind: "programs",
+            row: { ...program, name: "Day Camp 2" }
+          },
+          {
+            do: "change",
+            kind: "locations",
+            row: { ...location, name: "The Big Field" }
+          }
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.deepEqual(
       (await guessesOf()).map(({ recordId, field, value }) => [
         recordId,
@@ -761,19 +768,22 @@ describe("what an import guessed", () => {
     plant(guessedAt(1, "g1", location.id, "fits", "any"));
     full = true;
     await assert.rejects(
-      camp.changeSetup(({ locations }) => {
-        const row = locations.find(({ id }) => id === location.id);
-        assert.ok(row);
-        return {
-          rows: [
-            {
-              do: "change",
-              kind: "locations",
-              row: { ...row, groupsThatFit: 9 }
-            }
-          ]
-        };
-      }),
+      camp.changeSetup(
+        ({ locations }) => {
+          const row = locations.find(({ id }) => id === location.id);
+          assert.ok(row);
+          return {
+            rows: [
+              {
+                do: "change",
+                kind: "locations",
+                row: { ...row, groupsThatFit: 9 }
+              }
+            ]
+          };
+        },
+        { of: OPEN_SEASON }
+      ),
       says(/didn't keep it/)
     );
     full = false;
@@ -783,25 +793,28 @@ describe("what an import guessed", () => {
 
   it("forgets the kept place's guess when places are merged, even to the same count", async () => {
     const { location } = await records();
-    const [other] = (await camp.setup()).locations.filter(
+    const [other] = (await camp.setup(OPEN_SEASON)).locations.filter(
       ({ id }) => id !== location.id
     );
     assert.ok(other);
     plant(guessedAt(1, "g1", location.id, "fits", "any"));
-    await camp.changeSetup(({ locations }) => {
-      const keep = locations.find(({ id }) => id === location.id);
-      assert.ok(keep);
-      return {
-        rows: [
-          {
-            do: "change",
-            kind: "locations",
-            row: { ...keep, groupsThatFit: keep.groupsThatFit }
-          }
-        ],
-        picked: [{ id: location.id, field: "fits" }]
-      };
-    });
+    await camp.changeSetup(
+      ({ locations }) => {
+        const keep = locations.find(({ id }) => id === location.id);
+        assert.ok(keep);
+        return {
+          rows: [
+            {
+              do: "change",
+              kind: "locations",
+              row: { ...keep, groupsThatFit: keep.groupsThatFit }
+            }
+          ],
+          picked: [{ id: location.id, field: "fits" }]
+        };
+      },
+      { of: OPEN_SEASON }
+    );
     assert.deepEqual(await guessesOf(), []);
   });
 
@@ -811,7 +824,9 @@ describe("what an import guessed", () => {
       kind: "locations" as const,
       row: { id, name: "Dock", groupsThatFit: 3, area: null, sortOrder: null }
     });
-    await camp.changeSetup(() => ({ rows: [place("dockA"), place("dockB")] }));
+    await camp.changeSetup(() => ({ rows: [place("dockA"), place("dockB")] }), {
+      of: OPEN_SEASON
+    });
     plant(
       guessedAt(1, "g1", "dockA", "fits", "any"),
       guessedAt(2, "g2", "dockB", "fits", "any")
@@ -843,29 +858,38 @@ describe("what an import guessed", () => {
     assert.ok(row);
     plant(guessedAt(1, "g1", withWho.id, "who", "any"));
     // Saved as it was: it was still had a say on.
-    await camp.changeSetup(() => ({
-      rows: [{ do: "change", kind: "eligibilities", row }]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [{ do: "change", kind: "eligibilities", row }]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.deepEqual(await guessesOf(), []);
     plant(guessedAt(2, "g2", withWho.id, "who", "any"));
-    await camp.changeSetup(() => ({
-      rows: [{ do: "delete", kind: "eligibilities", id: row.id }]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [{ do: "delete", kind: "eligibilities", id: row.id }]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.deepEqual(await guessesOf(), []);
   });
 
   it("leaves times a week alone while only the maximum moves under no weekly maximum", async () => {
     const { activity } = await records();
     const edit = (patch: object) =>
-      camp.changeSetup(({ activities }) => {
-        const row = activities.find(({ id }) => id === activity.id);
-        assert.ok(row);
-        return {
-          rows: [
-            { do: "change", kind: "activities", row: { ...row, ...patch } }
-          ]
-        };
-      });
+      camp.changeSetup(
+        ({ activities }) => {
+          const row = activities.find(({ id }) => id === activity.id);
+          assert.ok(row);
+          return {
+            rows: [
+              { do: "change", kind: "activities", row: { ...row, ...patch } }
+            ]
+          };
+        },
+        { of: OPEN_SEASON }
+      );
     await edit({ noWeeklyMax: true, timesPerWeekMin: 2, timesPerWeekMax: 3 });
     plant(guessedAt(1, "g1", activity.id, "often", "2-none"));
     await edit({ timesPerWeekMax: 8 });
@@ -881,30 +905,33 @@ describe("what an import guessed", () => {
       guessedAt(1, "g1", location.id, "fits", "any"),
       guessedAt(2, "g2", activity.id, "often", "any")
     );
-    await camp.changeSetup(({ locations, activities }) => {
-      const place = locations.find(({ id }) => id === location.id);
-      const act = activities.find(({ id }) => id === activity.id);
-      assert.ok(place && act);
-      return {
-        rows: [
-          {
-            do: "change",
-            kind: "locations",
-            row: { ...place, groupsThatFit: (place.groupsThatFit ?? 0) + 1 }
-          },
-          {
-            do: "change",
-            kind: "activities",
-            row: {
-              ...act,
-              timesPerWeekMin: ((act.timesPerWeekMin ?? 0) % 50) + 5,
-              timesPerWeekMax: 99,
-              noWeeklyMax: false
+    await camp.changeSetup(
+      ({ locations, activities }) => {
+        const place = locations.find(({ id }) => id === location.id);
+        const act = activities.find(({ id }) => id === activity.id);
+        assert.ok(place && act);
+        return {
+          rows: [
+            {
+              do: "change",
+              kind: "locations",
+              row: { ...place, groupsThatFit: (place.groupsThatFit ?? 0) + 1 }
+            },
+            {
+              do: "change",
+              kind: "activities",
+              row: {
+                ...act,
+                timesPerWeekMin: ((act.timesPerWeekMin ?? 0) % 50) + 5,
+                timesPerWeekMax: 99,
+                noWeeklyMax: false
+              }
             }
-          }
-        ]
-      };
-    });
+          ]
+        };
+      },
+      { of: OPEN_SEASON }
+    );
     const made = await events();
     assert.equal(made.length, 2);
     assert.equal(new Set(made.map(({ id }) => id)).size, 2);
@@ -968,32 +995,35 @@ describe("what an import guessed", () => {
 
   it("says a group in a holding record is in no division", async () => {
     const { program } = await records();
-    await camp.changeSetup(() => ({
-      rows: [
-        {
-          do: "add",
-          kind: "divisions",
-          row: {
-            id: "dHold",
-            name: "Holder",
-            noDivision: true,
-            sortOrder: null,
-            program: program.id
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "add",
+            kind: "divisions",
+            row: {
+              id: "dHold",
+              name: "Holder",
+              noDivision: true,
+              sortOrder: null,
+              program: program.id
+            }
+          },
+          {
+            do: "add",
+            kind: "groups",
+            row: {
+              id: "gHold",
+              name: "Solo",
+              division: "dHold",
+              availability: "AllDay",
+              sortOrder: null
+            }
           }
-        },
-        {
-          do: "add",
-          kind: "groups",
-          row: {
-            id: "gHold",
-            name: "Solo",
-            division: "dHold",
-            availability: "AllDay",
-            sortOrder: null
-          }
-        }
-      ]
-    }));
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     plant(guessedAt(1, "g1", "gHold", "division", ""));
     assert.deepEqual(await guessesOf(), [
       { recordId: "gHold", field: "division", value: "" }
@@ -1007,11 +1037,18 @@ describe("what an import guessed", () => {
     );
     assert.ok(other);
     plant(guessedAt(1, "g1", group.id, "division", division.name));
-    await camp.changeSetup(() => ({
-      rows: [
-        { do: "change", kind: "groups", row: { ...group, division: other.id } }
-      ]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "change",
+            kind: "groups",
+            row: { ...group, division: other.id }
+          }
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.deepEqual(await guessesOf(), []);
     assert.equal((await events())[0]?.answerId, "g1");
   });
@@ -1058,11 +1095,14 @@ describe("what an import guessed", () => {
 
   it("writes a name with a bar or a backslash whole in the guess's question", async () => {
     const { setup, group, division, program } = await records();
-    await camp.changeSetup(() => ({
-      rows: [
-        { do: "change", kind: "groups", row: { ...group, name: "A|B\\C" } }
-      ]
-    }));
+    await camp.changeSetup(
+      () => ({
+        rows: [
+          { do: "change", kind: "groups", row: { ...group, name: "A|B\\C" } }
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     plant(guessedAt(2, "g1", group.id, "division", division.name));
     assert.equal(
       (await getLearned())[0]?.question,
@@ -1163,15 +1203,22 @@ describe("what an import guessed", () => {
     );
     assert.equal((await guessesOf()).length, 1);
     const fit = (groupsThatFit: number | null) =>
-      camp.changeSetup(({ locations }) => {
-        const row = locations.find(({ id }) => id === location.id);
-        assert.ok(row);
-        return {
-          rows: [
-            { do: "change", kind: "locations", row: { ...row, groupsThatFit } }
-          ]
-        };
-      });
+      camp.changeSetup(
+        ({ locations }) => {
+          const row = locations.find(({ id }) => id === location.id);
+          assert.ok(row);
+          return {
+            rows: [
+              {
+                do: "change",
+                kind: "locations",
+                row: { ...row, groupsThatFit }
+              }
+            ]
+          };
+        },
+        { of: OPEN_SEASON }
+      );
     await fit((location.groupsThatFit ?? 0) + 1);
     assert.deepEqual(await guessesOf(), []);
     assert.deepEqual(await getLearned(), []);
@@ -1183,10 +1230,247 @@ describe("what an import guessed", () => {
 
 /** What an activity's times a week read as, "2-3": what the core says of its row now. */
 async function oftenOf(activityId: string): Promise<string> {
-  const row = (await camp.setup()).activities.find(
+  const row = (await camp.setup(OPEN_SEASON)).activities.find(
     ({ id }) => id === activityId
   );
   assert.ok(row);
   const whole = (n: number | null): string => (n === null ? "" : String(n));
   return `${whole(row.timesPerWeekMin)}-${row.noWeeklyMax ? "none" : whole(row.timesPerWeekMax)}`;
 }
+
+describe("in a camp of two seasons, working in the older one", () => {
+  let older: string;
+  let newer: string;
+  beforeEach(async () => {
+    older = (await camp.setup(OPEN_SEASON)).season.id;
+    newer = (await ask("SeasonSetupController.copySeason", {
+      seasonId: older,
+      newName: "Summer 2027",
+      newStartDate: "2027-07-05"
+    })) as string;
+    // The season the screens open on is not the older one: that is what these tests are about.
+    assert.notEqual((await camp.setup(OPEN_SEASON)).season.id, older);
+  });
+  const olderGroup = async () => {
+    const [group] = (await camp.setup(older)).groups;
+    assert.ok(group);
+    return group;
+  };
+  const guessesIn = async (seasonId: string) =>
+    (
+      (await ask("SeasonSetupController.getSeasonSetupInCamp", {
+        campId: CAMP,
+        seasonId
+      })) as { guesses: { recordId: string; field: string }[] }
+    ).guesses.map(({ recordId, field }) => `${recordId}|${field}`);
+
+  it("says Looks right to a guess about a record of the older season", async () => {
+    const group = await olderGroup();
+    plant(guessedAt(1, "g1", group.id, "division", "any"));
+    assert.equal(await looksRight(group.id, "division"), null);
+    assert.deepEqual(await guessesIn(older), []);
+    assert.equal((await events())[0]?.answerId, "g1");
+    await assert.rejects(
+      looksRight("no-such-record", "division"),
+      says("That was not found. It may have been deleted.")
+    );
+  });
+
+  it("lists the guesses of every season, each named by its own season", async () => {
+    const group = await olderGroup();
+    const [copied] = (await camp.setup(newer)).groups;
+    assert.ok(copied);
+    plant(
+      guessedAt(1, "g1", group.id, "division", "any"),
+      guessedAt(2, "g2", copied.id, "division", "any")
+    );
+    const asked = (await getLearned()).map(({ id, question }) => [
+      id,
+      question.split("|")[1]
+    ]);
+    assert.deepEqual(asked, [
+      ["g2", newer],
+      ["g1", older]
+    ]);
+    assert.deepEqual(await guessesIn(older), [`${group.id}|division`]);
+    assert.deepEqual(await guessesIn(newer), [`${copied.id}|division`]);
+  });
+
+  it("changes an answer for the older season, by that season's own names", async () => {
+    const group = await olderGroup();
+    await camp.changeSetup(
+      ({ groups }) => {
+        const row = groups.find(({ id }) => id === group.id);
+        assert.ok(row);
+        return {
+          rows: [
+            { do: "change", kind: "groups", row: { ...row, name: "Oldname" } }
+          ]
+        };
+      },
+      { of: older }
+    );
+    plant(learnedAt(1, "a1", "similar|group|x|y|Oldname|Zebra Unit", "a"));
+    const changeIn = (seasonId: string, answer: string, answerId = "a1") =>
+      ask("LearnedController.changeLearnedIn", { seasonId, answerId, answer });
+    // Oldname is the older season's camp name, so there "b" is no choice; in the newer, nobody's.
+    await assert.rejects(changeIn(older, "b"), says(CANNOT));
+    assert.equal(typeof (await changeIn(older, "different")), "string");
+    assert.equal(
+      typeof (await changeIn(newer, "b", (await getLearned())[0]?.id ?? "")),
+      "string"
+    );
+  });
+
+  it("refuses a season that is none, and a record that is no season", async () => {
+    const group = await olderGroup();
+    plant(learnedAt(1, "a1", "kind|Lunch", "activity"));
+    for (const seasonId of ["nope", group.id, null]) {
+      await assert.rejects(
+        ask("LearnedController.changeLearnedIn", {
+          seasonId,
+          answerId: "a1",
+          answer: "fixed"
+        }),
+        says(CANNOT)
+      );
+    }
+    assert.equal((await getLearned())[0]?.answer, "activity");
+  });
+
+  it("forgets, restores, undoes and forgets a pattern with the older season there", async () => {
+    plant(
+      learnedAt(1, "a1", "kind|Lunch", "activity"),
+      learnedAt(2, "a2", "kind|Swim", "activity")
+    );
+    const changed = (await change("a1", "fixed")) as string;
+    assert.equal(await undoChange(changed, "a1"), true);
+    assert.equal(await forget("a2"), true);
+    assert.equal(await restore("a2"), true);
+    assert.equal((await getLearned()).length, 2);
+    assert.equal(
+      ((await forgetPattern("numbered", "lunch")) as string[]).length,
+      1
+    );
+  });
+});
+
+describe("a failed setup save", () => {
+  it("leaves nothing of itself for the next save: no pick, no rows", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { setup, location } = await records();
+    const withWho = setup.activities.find(({ id }) =>
+      setup.eligibilities.some((one) => one.activity === id)
+    );
+    assert.ok(withWho);
+    const [who] = setup.eligibilities.filter(
+      (one) => one.activity === withWho.id
+    );
+    assert.ok(who);
+    plant(
+      guessedAt(1, "g1", location.id, "fits", "any"),
+      guessedAt(2, "g2", withWho.id, "who", "any")
+    );
+    full = true;
+    await assert.rejects(
+      camp.changeSetup(
+        () => ({
+          rows: [{ do: "change", kind: "eligibilities", row: who }],
+          picked: [{ id: location.id, field: "fits" }]
+        }),
+        { of: OPEN_SEASON }
+      ),
+      says(/didn't keep it/)
+    );
+    full = false;
+    // An unrelated save now forgets neither.
+    await camp.changeSetup(
+      ({ locations }) => {
+        const row = locations.find(({ id }) => id !== location.id);
+        assert.ok(row);
+        return {
+          rows: [
+            {
+              do: "change",
+              kind: "locations",
+              row: { ...row, area: "Elsewhere" }
+            }
+          ]
+        };
+      },
+      { of: OPEN_SEASON }
+    );
+    assert.deepEqual((await guessesOf()).map(({ field }) => field).sort(), [
+      "fits",
+      "who"
+    ]);
+    assert.deepEqual(await events(), []);
+  });
+
+  it("leaves nothing of itself for a week saved next", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { setup, location } = await records();
+    plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    full = true;
+    await assert.rejects(
+      camp.changeSetup(
+        ({ locations }) => {
+          const row = locations.find(({ id }) => id === location.id);
+          assert.ok(row);
+          return {
+            rows: [
+              {
+                do: "change",
+                kind: "locations",
+                row: { ...row, groupsThatFit: 77 }
+              }
+            ],
+            picked: [{ id: location.id, field: "fits" }]
+          };
+        },
+        { of: OPEN_SEASON }
+      ),
+      says(/didn't keep it/)
+    );
+    full = false;
+    const [program] = setup.programs;
+    const [week] = setup.weeks;
+    assert.ok(program && week);
+    const opened = await hereIn(camp).opened(program.id, week.id);
+    const id = `generated-${program.id}-${week.id}`;
+    const saved = await camp.records.save(
+      { ...generated(opened, 1), season: setup.season.id },
+      [await startedFrom(camp, id, week.id)]
+    );
+    assert.ok("answer" in saved);
+    assert.equal((await guessesOf()).length, 1);
+    assert.deepEqual(await events(), []);
+  });
+
+  it("forgets a guess already forgotten no more than once", async () => {
+    const { location } = await records();
+    plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    const fit = (groupsThatFit: number) =>
+      camp.changeSetup(
+        ({ locations }) => {
+          const row = locations.find(({ id }) => id === location.id);
+          assert.ok(row);
+          return {
+            rows: [
+              {
+                do: "change",
+                kind: "locations",
+                row: { ...row, groupsThatFit }
+              }
+            ]
+          };
+        },
+        { of: OPEN_SEASON }
+      );
+    await fit(41);
+    await fit(42);
+    assert.equal((await events()).length, 1);
+    assert.equal(await looksRight(location.id, "fits"), null);
+    assert.equal((await events()).length, 1);
+  });
+});

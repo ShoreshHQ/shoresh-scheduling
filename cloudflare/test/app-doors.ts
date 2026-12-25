@@ -51,6 +51,8 @@ registerHooks({
 const { answerWith, apexCall, isAnswered } =
   await import("../app/door/calls.ts");
 const door = await import("../app/door/camp.ts");
+/** Said where a test means the season the screens open on. */
+export const OPEN_SEASON = door.OPEN_SEASON;
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { learned } = await import("../app/door/learned.ts");

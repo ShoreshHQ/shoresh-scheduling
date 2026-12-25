@@ -164,10 +164,11 @@ function fillInLastBlocks(
   was: Rows,
   rows: Rows
 ): void {
-  for (const { do: how, kind, row } of sent) {
+  for (const one of sent) {
+    const { kind, row } = one;
     if (
       (kind !== "fixedActivities" && kind !== "recurringActivities") ||
-      how === "putBack"
+      isUndone(one)
     ) {
       continue;
     }
@@ -296,6 +297,17 @@ export function campWordsSent({ rows }: SetupChange): CampWord[] {
   );
 }
 
+const NEEDS_IT_THERE: Readonly<Record<SentChange["do"], boolean>> = {
+  add: false,
+  copy: false,
+  bringBack: false,
+  change: true,
+  putBack: true
+};
+/** Whether an Undo sent it: what a person's own change would redo is kept as sent. */
+const isUndone = ({ do: how }: SentChange): boolean =>
+  how === "putBack" || how === "bringBack";
+
 /** Puts the rows sent in `rows` and takes the deleted out, or says which can't be. */
 function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
   const named = new Set<string>();
@@ -321,11 +333,8 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
       continue;
     }
     const isThere = held.has(id);
-    if (change.do === "change" && !isThere) {
-      return refused("noSuchRow", about);
-    }
-    if ((change.do === "add" || change.do === "copy") && isThere) {
-      return refused("alreadyThere", about);
+    if (NEEDS_IT_THERE[change.do] !== isThere) {
+      return refused(isThere ? "alreadyThere" : "noSuchRow", about);
     }
     held.set(id, { ...filledIn(change, rows) });
   }
@@ -413,7 +422,7 @@ function takeEmptyHolders(rows: Rows): void {
  */
 function endsNowhere(change: SentChange, rows: Rows): boolean {
   if (
-    change.do !== "putBack" ||
+    !isUndone(change) ||
     (change.kind !== "fixedActivities" &&
       change.kind !== "recurringActivities") ||
     change.row.lastTimeBlock === null
@@ -546,7 +555,7 @@ export function planChange(
         keepRainPlans: new Set(
           sent.flatMap((one) =>
             (one.do === "copy" && from.now === null) ||
-            (one.do === "putBack" && one.kind === "activities")
+            (isUndone(one) && one.kind === "activities")
               ? [one.row.id]
               : []
           )

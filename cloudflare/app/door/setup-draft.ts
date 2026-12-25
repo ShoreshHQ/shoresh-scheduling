@@ -142,11 +142,26 @@ export class Draft {
     this.#letHoldersGo(edit);
   }
 
-  #how(before: Whole | undefined, { id }: Whole): "add" | "change" | "putBack" {
-    if (this.#asItWas.has(id)) {
-      return "putBack";
+  #how(
+    before: Whole | undefined,
+    row: Whole
+  ): "add" | "change" | "putBack" | "bringBack" {
+    const isNew = before === undefined;
+    if (this.#asItWas.has(row.id) && this.#isEndStillAfterStart(row)) {
+      return isNew ? "bringBack" : "putBack";
     }
-    return before === undefined ? "add" : "change";
+    return isNew ? "add" : "change";
+  }
+
+  /** Where one ended is worked out again when its time blocks were changed about since. */
+  #isEndStillAfterStart(row: Whole): boolean {
+    const first = this.row("TimeBlock", row["timeBlock"]);
+    const last = this.row("TimeBlock", row["lastTimeBlock"]);
+    return (
+      last === undefined ||
+      first === undefined ||
+      String(first["startTime"]) <= String(last["startTime"])
+    );
   }
 
   /**

@@ -11,7 +11,8 @@ import {
   campInThisTab,
   doorOver,
   fileOf,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -135,7 +136,7 @@ describe("the camp's words", () => {
       replyTo(
         JSON.stringify({
           call: "campWords",
-          words: (await camp.setup()).campWords,
+          words: (await camp.setup(OPEN_SEASON)).campWords,
           terms: [],
           all: true
         })
@@ -264,15 +265,18 @@ describe("the camp's words", () => {
       const reply = replyTo(request);
       if (!meanwhile && request.includes('"campWordsSave"')) {
         meanwhile = true;
-        await camp.changeSetup(() => ({
-          rows: [
-            {
-              do: "add",
-              kind: "campWords",
-              row: { term: "Location", singular: "Spot", plural: "Spots" }
-            }
-          ]
-        }));
+        await camp.changeSetup(
+          () => ({
+            rows: [
+              {
+                do: "add",
+                kind: "campWords",
+                row: { term: "Location", singular: "Spot", plural: "Spots" }
+              }
+            ]
+          }),
+          { of: OPEN_SEASON }
+        );
       }
       return reply;
     });
