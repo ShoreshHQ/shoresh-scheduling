@@ -82,7 +82,7 @@ private class ElectiveClosedElectivesTest {
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
       Integer seated = view.seats.size();
-      Assert.areEqual(4, seated);
+      Assert.areEqual(8, seated, 'four campers, two days');
 
       close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
       ElectiveSeats.RunView later = ElectiveSeatsController.openRun(camp.runId);
