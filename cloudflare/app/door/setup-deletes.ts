@@ -1,5 +1,9 @@
 /** Deleting a row of setup: what to ask first, or why it can't be yet, and the delete (Apex SetupDelete). */
 import { setupKind } from "c/setupKinds";
+import {
+  archivedRefusal,
+  BRING_IT_BACK
+} from "../../../screens/setup/season.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
@@ -8,26 +12,33 @@ import type { Built, Here } from "./here.ts";
 import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { whyInUse } from "./setup-in-use.ts";
-import { fullSetup, type FullSetup } from "./setup-rows.ts";
+import {
+  fullSetup,
+  knownToCamp,
+  moreRow,
+  typeRow,
+  type FullSetup
+} from "./setup-rows.ts";
+import { inSeason } from "./season-contents.ts";
 import { isNamedIn } from "./setup-placed.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 interface Preview {
   readonly refusal: string | null;
   readonly label: string;
-  readonly confirmLabel: string;
-  readonly message: string;
-  readonly lines: readonly string[];
+  readonly confirmLabel: string | null;
+  readonly message: string | null;
+  readonly lines: readonly string[] | null;
   readonly archivable: boolean;
 }
+
+const gone = (): ReturnType<typeof refusalFromServer> =>
+  refusalFromServer("That is no longer there. Reload the page.");
 
 function toDelete(now: FullSetup, id: unknown): { term: Term; row: Whole } {
   const there = found(now, id);
   if (there === null) {
-    throw refusalFromServer("That is no longer there. Reload the page.");
-  }
-  if (there.term === "Season") {
-    throw refusalFromServer("This copy can't delete a season yet.");
+    throw gone();
   }
   if (setupKind(there.term) === undefined) {
     throw refusalFromServer("These screens can't delete that.");
@@ -157,11 +168,14 @@ export async function deletePreview(
   sent: Sent
 ): Promise<Preview> {
   refuseTheRest(sent, ["recordId"]);
-  const setup = await camp.setup();
+  const setup = await camp.setup(knownToCamp(camp, sent["recordId"]), gone());
   const now = fullSetup(setup, camp);
   const words = setupWordsOf(setup.campWords);
   const { term, row } = toDelete(now, sent["recordId"]);
-  const refusal = whyInUse(now, words, term, row.id);
+  const all = await schedules();
+  const refusal = camp.isArchived(now.season.id)
+    ? `${archivedRefusal(now.season.name)} ${BRING_IT_BACK}`
+    : whyInUse(now, words, term, row.id);
   const asked = (label: string, confirmLabel: string, happens: string) => ({
     refusal,
     label,
@@ -170,6 +184,28 @@ export async function deletePreview(
     lines: happens === "" ? [] : [happens],
     archivable: false
   });
+  if (term === "Season") {
+    const its = schedulesOf(now, term, row.id, all);
+    const history = schedulesOf(now, term, row.id, listed(camp));
+    const kept = refusal === null ? whyKept(words, term, row, history) : null;
+    if (refusal !== null || kept !== null) {
+      return {
+        refusal: refusal ?? kept,
+        label: "Delete",
+        confirmLabel: null,
+        message: null,
+        lines: null,
+        archivable: kept !== null
+      };
+    }
+    const lines = inSeason(now, words, its.length);
+    const label = `Delete ${now.season.name}?`;
+    return {
+      ...asked(label, `Delete ${now.season.name}`, ""),
+      message: `${label} ${lines.join(", ")}.`,
+      lines
+    };
+  }
   if (term === "Offering") {
     const activity =
       now.activities.find(({ id }) => id === row["activity"])?.name ?? "";
@@ -182,7 +218,6 @@ export async function deletePreview(
     };
   }
   const name = shown(now, term, row);
-  const all = await schedules();
   const question = asked(
     `Delete ${name}?`,
     `Delete ${name}`,
@@ -201,7 +236,8 @@ export async function deletePreview(
 
 export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
-  await changing(camp, ({ now, words, edit }) => {
+  const about = { of: sent["recordId"], gone: gone(), named: "" };
+  await changing(camp, about, ({ now, words, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
     // Asked in the change's own turn, so nothing is published in between. The question before it
     // doesn't say so of a program or a week: today only the delete does.
@@ -212,6 +248,19 @@ export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
       throw refusalFromServer(why);
     }
     edit.delete(term, row.id);
+    if (term === "Season") {
+      // Its rows go with it in the camp's own store; these are this family's.
+      for (const { id } of now.locationTypes) {
+        edit.beside.push(typeRow(id, null));
+      }
+      for (const { id } of [
+        ...now.locations,
+        ...now.activities,
+        ...now.staffMembers
+      ]) {
+        edit.beside.push(moreRow(id, null));
+      }
+    }
     if (term === "LocationType") {
       for (const place of now.locations.filter(
         ({ locationType }) => locationType === row.id

@@ -34,7 +34,7 @@ export const textOr = (value: unknown, or: string): string =>
 export interface Here {
   readonly camp: CampInTab;
   readonly setup: CampInTab["setup"];
-  /** A week by its program and week, or the season's first when none are named. */
+  /** A week by its program and week, or the first of the season the screens open on. */
   readonly opened: (program?: unknown, week?: unknown) => Promise<Week>;
   /** Every schedule there is: the built weeks, and those kept. */
   readonly schedules: () => Promise<Built[]>;
@@ -95,7 +95,11 @@ export function hereIn(
   const { setup } = camp;
 
   const opened = async (program?: unknown, week?: unknown): Promise<Week> => {
-    const now = await setup();
+    const { sIn: word } = setupWordsOf(await camp.campWords());
+    const now = await setup(
+      week ?? program,
+      refusalFromServer(`That ${word("Week")} wasn't found. Reload the page.`)
+    );
     const { season, programs, weeks, campWords } = now;
     if (programs.length > 1) {
       // The camp's store can't read another program's places yet, and would double-book them.

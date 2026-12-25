@@ -64,7 +64,7 @@ async function start(
 ): Promise<Row> {
   const { camp } = here;
   const week = await here.opened(programId, weekId);
-  const setup = await here.setup();
+  const setup = await here.setup(week.week.id);
   const blank = await camp.asSetUp(week.program.id, week.week.id);
   const [from = [], into = []] = namedTogether(week, source ?? [], blank.days);
   const { runs, leftOut } = copyInto(
@@ -76,7 +76,7 @@ async function start(
     week,
     withRuns(blank.days, runs, itemsNow(setup))
   );
-  const started = await startedFrom(camp, draft.id);
+  const started = await startedFrom(camp, draft.id, week.week.id);
   // Looked for and kept with nothing waited for between, so a week is only ever started once.
   const there = manualDraftOf(here, programId, weekId);
   if (there !== undefined) {

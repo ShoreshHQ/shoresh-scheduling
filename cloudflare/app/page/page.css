@@ -14,6 +14,8 @@ html {
 }
 
 body {
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 12px;
   background: #f3f5f2;
@@ -93,6 +95,57 @@ abbr[title] {
 
 .slds-hide {
   display: none !important;
+}
+
+/* ---------- before the app is up, and around it ---------- */
+#opening h4,
+#opening p {
+  margin: 1em 0;
+}
+
+#opening h4 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#opening [data-part="reload"] a {
+  display: inline-block;
+  padding: 6px 16px;
+  border: 1px solid #1f6651;
+  border-radius: 8px;
+  background: #1f6651;
+  color: #f6f8f5;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.way-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #26231b;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.way-back a:hover {
+  background: #eff1ee;
+}
+
+.way-back a:focus-visible,
+#opening a:focus-visible {
+  outline: 2px solid #1f6651;
+  outline-offset: 2px;
+}
+
+/* At the foot of the page, and of the window when the page is shorter. */
+.preview {
+  position: sticky;
+  top: 100vh;
+  padding: 12px;
+  color: #504f47;
 }
 
 /* ---------- buttons ---------- */
@@ -182,12 +235,13 @@ abbr[title] {
   position: relative;
 }
 
+/* An empty box is known by its edge alone, so that is 3:1 or more on every surface it is on. */
 .slds-input,
 .slds-input_faux {
   width: 100%;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--scheduler-edge);
+  border: 1px solid var(--scheduler-color-primary-700);
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
   color: var(--slds-c-input-text-color, var(--scheduler-text-1));
@@ -205,7 +259,7 @@ abbr[title] {
   width: 100%;
   min-height: 72px;
   padding: 8px 12px;
-  border: 1px solid var(--scheduler-edge);
+  border: 1px solid var(--scheduler-color-primary-700);
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
   color: var(--scheduler-text-1);
@@ -230,6 +284,11 @@ abbr[title] {
 .slds-has-error .slds-input,
 .slds-has-error .slds-input_faux {
   border-color: var(--scheduler-danger);
+}
+
+c-activity-details .chip-box:not(:checked) + .chip-face,
+c-editable-table .chip-box:not(:checked) + .chip-face {
+  box-shadow: inset 0 0 0 1px var(--scheduler-color-primary-700);
 }
 
 .slds-required {
@@ -413,6 +472,54 @@ input[type="radio"] {
   background: rgba(38, 35, 27, 0.35);
 }
 
+/* ---------- fields side by side: a new camp's name, a new season ---------- */
+.slds-grid {
+  display: flex;
+}
+
+.slds-wrap {
+  flex-wrap: wrap;
+}
+
+.slds-grid_vertical-align-end {
+  align-items: flex-end;
+}
+
+.slds-gutters_small {
+  margin: 0 -6px;
+}
+
+.slds-gutters_small > .slds-col {
+  padding: 0 6px;
+}
+
+.slds-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.slds-grow-none {
+  flex-grow: 0;
+  flex-basis: auto;
+}
+
+.slds-size_1-of-1 {
+  flex: none;
+  width: 100%;
+}
+
+.slds-size_1-of-2 {
+  flex: none;
+  width: 50%;
+}
+
+@media (min-width: 48em) {
+  .slds-medium-size_1-of-3 {
+    flex: none;
+    width: 33.333%;
+  }
+}
+
 /* ---------- space and lines ---------- */
 .slds-p-around_medium {
   padding: 16px;
@@ -457,9 +564,11 @@ input[type="radio"] {
     /* Over the app, whose own surface starts at the row's edge. */
     position: relative;
     display: flex;
+    float: right;
     align-items: center;
     gap: 8px;
-    width: calc(100% - 6 * var(--u));
+    /* Beside the way back, so the screen starts as high as it can. */
+    width: calc(100% - 6 * var(--u) - 96px);
     min-height: 44px;
     margin: calc(3 * var(--u)) calc(3 * var(--u)) 0;
     padding: 0 16px;
@@ -470,6 +579,20 @@ input[type="radio"] {
     font-weight: 500;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  body:has(c-menu) .way-back {
+    float: left;
+    padding-top: 12px;
+  }
+
+  body:has(c-menu) .way-back a {
+    min-height: 44px;
+  }
+
+  body:has(c-menu) c-app {
+    display: block;
+    clear: both;
   }
 
   .menu-row:focus-visible {

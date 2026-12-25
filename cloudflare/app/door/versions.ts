@@ -1,4 +1,5 @@
 /** Versions, publishing and My Schedules. */
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
 import {
@@ -22,8 +23,10 @@ import {
 } from "./version-rows.ts";
 
 /** Roots' newest version or published schedule (RootsTable). */
-function latestOf({ camp }: Here): Row | null {
-  const [newest] = listed(camp);
+function latestOf({ camp }: Here, { programs }: SeasonSetup): Row | null {
+  const newest = listed(camp).find((one) =>
+    programs.some(({ id }) => id === one.program)
+  );
   return newest === undefined
     ? null
     : {
@@ -128,7 +131,7 @@ export const versions = (here: Here): Family => {
     parts: {
       seasonSetup: () => ({ failedSends: [] }),
       weekInputs: (week) => ({ published: publishedState(here, week) }),
-      roots: () => ({ latestVersion: latestOf(here) })
+      roots: (setup) => ({ latestVersion: latestOf(here, setup) })
     }
   };
 };

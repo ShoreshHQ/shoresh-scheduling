@@ -120,7 +120,7 @@ export async function openManualDraft(
   const week = await here.ofSchedule(draft.id);
   // The week as its generated one is opened: what other families say of it.
   const { specials, otherPrograms } = await here.whole("weekInputs", week);
-  const setup = await here.setup();
+  const setup = await here.setup(draft.program);
   // Setup that can't make a week yet puts nothing anywhere (ManualSetUpCells); no answer still is none.
   const asSetUp = await here.camp
     .asSetUp(draft.program, draft.week)

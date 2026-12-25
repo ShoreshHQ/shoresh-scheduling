@@ -107,7 +107,7 @@ export function weeks(here: Here): Family {
       then === undefined
         ? []
         : await changedSince(camp, then, week, { names: true });
-    return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence(await setup(), "Week")}. Open it again, then generate.`;
+    return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence({ campWords: await camp.campWords() }, "Week")}. Open it again, then generate.`;
   };
 
   /** What replaces the whole week keeps it first, as a version (GeneratedSaves.VERSION_FIRST). */
@@ -147,8 +147,10 @@ export function weeks(here: Here): Family {
 
   return {
     parts: {
-      seasonSetup: async () => ({
-        schedules: (await schedules()).map(scheduleRow)
+      seasonSetup: async ({ programs }) => ({
+        schedules: (await schedules())
+          .filter(({ program }) => programs.some(({ id }) => id === program))
+          .map(scheduleRow)
       }),
       weekInputs: async (week) => {
         const draft = (await generatedDraft(here, week))?.id ?? null;
@@ -161,20 +163,21 @@ export function weeks(here: Here): Family {
       roots: (setup) => rootsPart(setup, schedules)
     },
     answers: {
-      "RootsController.getTable": async () => whole("roots", await setup()),
+      "RootsController.getTable": async ({ seasonId }) =>
+        whole("roots", await setup(seasonId)),
       "GeneratedScheduleController.getInputs": async ({
         programId,
         weekId
       }) => {
         const week = await opened(programId, weekId);
-        openings.set(week.seen, await setupNow(camp));
+        openings.set(week.seen, await setupNow(camp, week.week.id));
         return whole("weekInputs", week);
       },
       "GeneratedScheduleController.saveWeek": async (sent: Sent) => {
         refuseTheRest(sent, ["request"]);
         const asked = sent["request"] as Sent;
         refuseTheRest(asked, REQUEST);
-        const { season } = await setup();
+        const { season } = await setup(asked["weekId"]);
         const [program, weekId] = [
           textOr(asked["programId"], ""),
           textOr(asked["weekId"], "")
@@ -182,7 +185,10 @@ export function weeks(here: Here): Family {
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
         const kept = await keptFirst(asked);
-        const beside = [...(kept?.rows ?? []), await startedFrom(camp, draft)];
+        const beside = [
+          ...(kept?.rows ?? []),
+          await startedFrom(camp, draft, weekId)
+        ];
         const change = {
           what: "builtWeek" as const,
           season: season.id,

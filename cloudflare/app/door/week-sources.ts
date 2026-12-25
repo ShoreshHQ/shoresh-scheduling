@@ -24,7 +24,7 @@ export async function weekSources(
         ? one.origin === screen && one.week !== weekId
         : screen === "Manual" || one.week !== weekId)
   );
-  return (await setup()).weeks.flatMap((week) =>
+  return (await setup(programId)).weeks.flatMap((week) =>
     all
       .filter((one) => one.week === week.id)
       .sort(

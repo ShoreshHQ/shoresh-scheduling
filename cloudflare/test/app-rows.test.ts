@@ -428,6 +428,7 @@ describe("one camp, as today's screens are sent it", () => {
         EndDate__c: "2026-08-14",
         NumberedDays__c: true,
         ShrinkShortWeek__c: true,
+        Status__c: "Planning",
         Archived__c: false
       },
       weeks: [

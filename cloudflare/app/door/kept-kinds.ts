@@ -6,7 +6,13 @@
 import type { Shape } from "../../../screens/records/shape.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
-import { goneHolder, locationType, more } from "./setup-rows.ts";
+import {
+  archivedSeason,
+  campNamed,
+  goneHolder,
+  locationType,
+  more
+} from "./setup-rows.ts";
 import { started } from "./since.ts";
 
 export const KINDS = {
@@ -16,6 +22,8 @@ export const KINDS = {
   scheduleFacts: facts,
   /** Setup as it was when a schedule was started or built. */
   startedFrom: started,
+  campNamed,
+  archivedSeasons: archivedSeason,
   locationTypes: locationType,
   goneHolders: goneHolder,
   /** What else is known of a location, an activity or a person. */

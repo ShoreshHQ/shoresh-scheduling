@@ -486,7 +486,14 @@ describe("today's screens' door, over the camp in this tab", () => {
         publishedAt: null
       },
       startedFrom: { id: "v1", setup },
-      locationTypes: { id: "v1", name: "Water", sortOrder: null },
+      campNamed: { id: "v1", name: "Maple Grove" },
+      archivedSeasons: { id: "v1" },
+      locationTypes: {
+        id: "v1",
+        season: "season",
+        name: "Water",
+        sortOrder: null
+      },
       goneHolders: { id: "v1" },
       setupMore: { id: "v1", locationType: null, notes: "Slippery" }
     } satisfies Record<KeptKind, object>;

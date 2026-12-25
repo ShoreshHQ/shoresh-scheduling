@@ -43,7 +43,7 @@ async function lockedWords(
   const group = day?.groups.find(({ id }) => id === at["group"])?.name ?? "";
   const block =
     day?.blocks.find(({ id }) => id === at["timeBlock"])?.name ?? "";
-  return `${group} · ${dayWords(await setup(), at["day"] ?? "")} · ${block} is locked.`;
+  return `${group} · ${dayWords(await setup(week.week.id), at["day"] ?? "")} · ${block} is locked.`;
 }
 
 /** Why a change by hand wasn't made, as Apex says it. */
