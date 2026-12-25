@@ -3,17 +3,20 @@
  * screens (force-app/main/default/lwc/errors, generatedSchedule, and the server's own refusals).
  */
 import type { Failure, Problem } from "../records/failure.ts";
-import type { CampWeek } from "../records/records.ts";
+import type { CampWeek, Item } from "../records/records.ts";
 import type { CampWords } from "./camp-words.ts";
+import type { LockChoice } from "./offers.ts";
 
 const TRY_AGAIN = "Try again.";
+export const CHANGED_SINCE =
+  "Someone else changed this schedule since you opened it.";
 
 /** Why, when it is about the person or the camp's Shoresh and not this week. */
 const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
   signInNeeded: "Sign in to use Shoresh. If you just did, reload the page.",
   cantCheckSignIn:
     "Shoresh can't check your sign-in right now. Try again in a minute.",
-  notSetUp:
+  signInNotSetUp:
     "Shoresh isn't ready to use yet. Ask whoever looks after Shoresh at your camp to finish setting it up.",
   notOnTheList:
     "You're signed in, but you don't have access to Shoresh. Ask whoever looks after Shoresh at your camp to add you.",
@@ -102,7 +105,7 @@ export function notSaved(
   if (failure.kind === "changedSince") {
     return failure.problem.says === "setupChangedSince"
       ? `Setup changed since you opened this ${words.oneIn("Week")}.`
-      : "Someone else changed this schedule since you opened it.";
+      : CHANGED_SINCE;
   }
   if (failure.kind === "refused") {
     const cell = cellIn(failure.problem, week, dayName);
@@ -114,4 +117,67 @@ export function notSaved(
     }
   }
   return `${name} isn't saved. ${whyOf(failure)}`;
+}
+
+/** How a change's own words begin, and the same while it was being made. */
+const DOING = [
+  ["Placed ", "placing "],
+  ["Moved ", "moving "],
+  ["Swapped ", "swapping "],
+  ["Cleared ", "clearing "]
+] as const;
+
+/** "Placed Swim · Bunk 1 · Monday · Period 2" as "placing Swim for Bunk 1, Monday, Period 2". */
+function doing(label: string): string {
+  const parts = label.split(" · ");
+  const [did, now] =
+    DOING.find(([start]) => label.startsWith(start)) ?? ([] as const);
+  if (did === undefined) {
+    return `your change (${parts.join(", ")})`;
+  }
+  const [what = "", ...where] = parts;
+  const thing = `${now}${what.slice(did.length)}`;
+  return did === "Placed " && where.length > 0
+    ? `${thing} for ${where.join(", ")}`
+    : [thing, ...where].join(", ");
+}
+
+const READ_AGAIN =
+  "The week is read again: check it before making the change again.";
+
+function whyNotChanged(
+  failure: Exclude<Failure, { kind: "noAnswer" }>
+): string {
+  return failure.kind === "changedSince" ? CHANGED_SINCE : whyOf(failure);
+}
+
+/**
+ * A change made by hand that wasn't saved, or may not have been. `label`: its own words; `items`:
+ * what it would have put in the week.
+ */
+export function notChanged(
+  label: string,
+  failure: Failure,
+  items: readonly Item[]
+): string {
+  if (failure.kind === "noAnswer") {
+    return `Shoresh can't tell whether ${doing(label)} was saved. ${READ_AGAIN}`;
+  }
+  const gone =
+    failure.kind === "refused" && failure.problem.says === "notSetUp"
+      ? items.find(({ id }) => id === failure.problem["activity"])
+      : undefined;
+  const why =
+    gone === undefined
+      ? whyNotChanged(failure)
+      : `${gone.name} was not found. It may have been deleted.`;
+  return `Your change wasn't saved: ${label}. ${why}`;
+}
+
+/** A Lock or Unlock that wasn't made, or may not have been. */
+export function notLocked(choice: LockChoice, failure: Failure): string {
+  const done = choice.change.lock ? "locked" : "unlocked";
+  return failure.kind === "noAnswer"
+    ? `Shoresh can't tell whether ${choice.name} was ${done}. ${READ_AGAIN}`
+    : `${choice.name} wasn't ${done}. ${whyNotChanged(failure)}`;
 }

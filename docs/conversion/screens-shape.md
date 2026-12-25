@@ -13,14 +13,14 @@ recognised by its English sentence. Moving the screens file by file would carry 
 **The shape.** A few deep modules in strict TypeScript, with no framework and no platform. Each
 place a camp can keep its records brings its own adapter; each drawing layer only asks and draws.
 
-| Module | Doorway | What it hides |
-|---|---|---|
-| Camp records | `read(what)`, `save(change)`: an answer or a `Failure` (`core-shape.md`) | Where records live, field names, error shapes |
-| Open season | `openSeason(id)`: `state`, `change(edit)`, `onChange` | Row order, what was seen, refreshing, late answers |
-| Open week | `openWeek(program, week, mode)`: `state`, `do(action)`, `onChange` | Generate, edits, locks, undo, the save queue, conflicts, checks, versions, publishing. Manual and Generated are two modes of one thing (register 72) |
-| Import | `startImport(kind, files)`: `review`, `answer(...)`, `save()` | Reading files, questions, the plan (register 83) |
-| Elective seats | `openRun(...)`: `state`, `do(action)` | Runs, seats, long saves, late answers |
-| Camp words | `say(thing, words)` | Camp terms, days, lists, failure sentences (register 84) |
+| Module         | Doorway                                                                  | What it hides                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camp records   | `read(what)`, `save(change)`: an answer or a `Failure` (`core-shape.md`) | Where records live, field names, error shapes                                                                                                        |
+| Open season    | `openSeason(id)`: `state`, `change(edit)`, `onChange`                    | Row order, what was seen, refreshing, late answers                                                                                                   |
+| Open week      | `openWeek(program, week, mode)`: `state`, `do(action)`, `onChange`       | Generate, edits, locks, undo, the save queue, conflicts, checks, versions, publishing. Manual and Generated are two modes of one thing (register 72) |
+| Import         | `startImport(kind, files)`: `review`, `answer(...)`, `save()`            | Reading files, questions, the plan (register 83)                                                                                                     |
+| Elective seats | `openRun(...)`: `state`, `do(action)`                                    | Runs, seats, long saves, late answers                                                                                                                |
+| Camp words     | `say(thing, words)`                                                      | Camp terms, days, lists, failure sentences (register 84)                                                                                             |
 
 The Rust core sits beneath them and stays the one home of the engine's rules. Focus, dragging,
 animation and the Roots pictures stay in each drawing layer. Kept as they are, but typed: the build
@@ -44,4 +44,5 @@ one edit cost up to 8 calls.
    background worker, so the page stays responsive), save it all or none, reload, and see the same week. A second
    tab's older save is refused. Needs camp records and sign-in.
 2. **Hand edits:** move, lock and undo. The save queue is the hardest part, so it comes early.
+   What happens beneath the drawing is built (`screens/README.md`, "`week/`"); the page doesn't draw it yet.
 3. Then open season, versions and publishing, imports, elective seats, one at a time.

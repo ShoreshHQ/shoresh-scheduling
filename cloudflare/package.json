@@ -18,7 +18,7 @@
     "types": "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json",
     "lint": "eslint --max-warnings 0 . && cd .. && cloudflare/node_modules/.bin/eslint --max-warnings 0 -c cloudflare/eslint.config.mjs screens",
     "test": "node --test --import ./test/limit.ts --test-concurrency=1 \"test/*.test.ts\"",
-    "measure": "node bench/measure.ts && node bench/records.ts && node bench/page.ts"
+    "measure": "node bench/measure.ts && node bench/records.ts && node bench/setup.ts && node bench/page.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",

@@ -47,7 +47,13 @@ function wordsOf(table: string): SetupWords {
     (i: 0 | 1 | 2 | 3) =>
     (term: SetupTerm): string =>
       words[term][i];
-  return { s: at(0), p: at(1), sIn: at(2), pIn: at(3) };
+  return {
+    s: at(0),
+    p: at(1),
+    sIn: at(2),
+    pIn: at(3),
+    aIn: () => assert.fail("none of these needs an article")
+  };
 }
 const standard = wordsOf("standard");
 
@@ -210,7 +216,7 @@ describe("a week refused, in BlankWeek's words and order", () => {
     );
   });
 
-  it("the first problem is the one said, in the order Salesforce looks: activities (ManualDrafts.startWith), then time blocks, then groups", () => {
+  it("the first problem is the one said, in the order Start a blank week looks (ManualDrafts.startWith)", () => {
     const nothing = camp({ timeBlocks: [], activities: [], groups: [] });
     assert.equal(
       says(startWeek(nothing, "p1", "w1", standard)),

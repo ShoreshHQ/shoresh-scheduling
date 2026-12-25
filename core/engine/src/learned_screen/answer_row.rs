@@ -109,7 +109,12 @@ pub(crate) fn learned_row(row: &Answer, t: &Terms, spell: &Spell) -> LearnedRow 
     let who_line = match kind.group {
         Group::Deleted => format!("Deleted by {who} on {on}"),
         Group::Guessed => format!("Guessed in an import on {on}"),
-        _ => format!("Answered by {who} on {on}"),
+        Group::Classify
+        | Group::Split
+        | Group::Value
+        | Group::Other
+        | Group::PrefColumns
+        | Group::PrefLabel => format!("Answered by {who} on {on}"),
     };
     let answered_on = row
         .answered_on

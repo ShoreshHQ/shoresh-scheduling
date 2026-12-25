@@ -8,7 +8,7 @@ import {
   type BuiltWeek
 } from "../../screens/records/generate.ts";
 import type {
-  Change,
+  BuiltWeekSave,
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
@@ -18,9 +18,9 @@ const WASM = path.resolve(
   import.meta.dirname,
   "../../core/target/wasm32-unknown-unknown/release/engine.wasm"
 );
-const core = new Core(() =>
-  startEngine(new WebAssembly.Module(readFileSync(WASM)))
-);
+export const wasm = (): WebAssembly.Module =>
+  new WebAssembly.Module(readFileSync(WASM));
+const core = new Core(() => startEngine(wasm()));
 
 /** The core's reply, whole. */
 export function replyTo(ask: string): string {
@@ -37,7 +37,7 @@ export function answerTo(ask: string): unknown {
 }
 
 /** What a browser does: builds the week it opened, asks why, and makes the save of it. */
-export function generated(opened: OpenedWeek, option: number): Change {
+export function generated(opened: OpenedWeek, option: number): BuiltWeekSave {
   const built = answerTo(generateRequest(opened, option)) as BuiltWeek;
   const { notes } = answerTo(whyOfBuilt(opened, option, built)) as {
     notes: Notes | null;

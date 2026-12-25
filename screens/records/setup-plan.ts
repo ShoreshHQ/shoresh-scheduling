@@ -206,6 +206,46 @@ function withoutSecondMarks(change: SetupChange, was: Rows): SetupChange {
 }
 
 /**
+ * One row for each division or group a recurring activity or an elective set is for: a second is
+ * left out, unsaid, as today (Apex `SetTimeWho.rowsFor`).
+ */
+function withoutSecondWho(change: SetupChange, was: Rows): SetupChange {
+  const nameOf = (row: RowOf<"whoRows">): string =>
+    JSON.stringify([
+      row.recurringActivity,
+      row.electiveSet,
+      row.division,
+      row.group
+    ]);
+  const touched = new Set(
+    change.rows.flatMap((one) =>
+      one.kind !== "whoRows" ? [] : [one.do === "delete" ? one.id : one.row.id]
+    )
+  );
+  const first = new Map(
+    [...was.whoRows.values()]
+      .filter(({ id }) => !touched.has(id))
+      .map((row) => [nameOf(row), row.id])
+  );
+  return {
+    ...change,
+    rows: change.rows.flatMap((one): RowChange[] => {
+      if (one.do === "delete" || one.kind !== "whoRows") {
+        return [one];
+      }
+      const { id } = one.row;
+      const name = nameOf(one.row);
+      const same = first.get(name) ?? id;
+      first.set(name, same);
+      if (same === id) {
+        return [one];
+      }
+      return one.do === "add" ? [] : [{ do: "delete", kind: "whoRows", id }];
+    })
+  };
+}
+
+/**
  * Camp words as the core would keep them: tidied, or taken away where what was typed is Shoresh's
  * own word (CORE-1.34 to 1.37).
  */
@@ -435,7 +475,10 @@ export function planChange(
   if (first !== null) {
     return refused("notAllowed", { ...first });
   }
-  const worded = withWordsAsKept(withoutSecondMarks(asked, was), from.words);
+  const worded = withWordsAsKept(
+    withoutSecondWho(withoutSecondMarks(asked, was), was),
+    from.words
+  );
   if ("failure" in worded) {
     return worded;
   }

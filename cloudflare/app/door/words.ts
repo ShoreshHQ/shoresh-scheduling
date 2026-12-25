@@ -116,12 +116,23 @@ export function labelsOf(camp: Worded): TermLabel[] {
   });
 }
 
-/** The camp's words in the four ways a sentence uses them, as `c/terms` gives them (setup/words.ts). */
+/** The camp's words in the ways a sentence uses them, as `c/terms` gives them (setup/words.ts). */
 export interface Words {
   readonly s: (term: string) => string;
   readonly p: (term: string) => string;
   readonly sIn: (term: string) => string;
   readonly pIn: (term: string) => string;
+  /** `sIn` with its article: "a time block", "an activity". */
+  readonly aIn: (term: string) => string;
+}
+
+/** CampWordRules.withArticle. */
+function withArticle(word: string): string {
+  const isVowelSound =
+    /^(?:hour|honest|hono|heir)/i.test(word) ||
+    (/^[aeiou]/i.test(word) &&
+      !/^(?:uni|use|usu|uti|ure|one|once|eu|ewe)/i.test(word));
+  return `${isVowelSound ? "an" : "a"} ${word}`;
 }
 
 /** A standard word is in lower case inside a sentence; the camp's own is always as it wrote it. */
@@ -139,7 +150,8 @@ export function setupWordsOf(campWords: CampWeek["campWords"]): Words {
     s: (term) => word(term, "singular", false),
     p: (term) => word(term, "plural", false),
     sIn: (term) => word(term, "singular", true),
-    pIn: (term) => word(term, "plural", true)
+    pIn: (term) => word(term, "plural", true),
+    aIn: (term) => withArticle(word(term, "singular", true))
   };
 }
 

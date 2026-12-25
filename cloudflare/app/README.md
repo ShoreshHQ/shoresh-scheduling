@@ -22,7 +22,8 @@ What Salesforce would supply, and who does here:
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
 - **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
-- **The week's builder:** `core/pieces.ts`, the Rust core in a background worker, in the place of
+- **The week's builder:** `core/pieces.ts`, the Rust core in a background worker (`core/core.ts`, which also
+  answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.

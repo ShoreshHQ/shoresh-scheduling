@@ -373,6 +373,16 @@ describe("a row of a setup table", () => {
       "g02"
     ]);
     assert.deepEqual(await who(), ["g00", "g01", "g02"]);
+    // The camp's own rule, asked after who was seen: the dock fits three.
+    await assert.rejects(
+      save(["div2", "g00"], ["g00", "g01", "g02"]),
+      says(/^"Lake Dock" fits 3 Bunks at once, but "Cabin Clean-Up" would have/)
+    );
+    await saveRow(
+      "Location",
+      { Id: "loc3", GroupsThatFit__c: 9 },
+      { seen: { GroupsThatFit__c: 3 } }
+    );
     const kept = (await camp.setup()).whoRows.find(
       ({ group }) => group === "g00"
     );
@@ -496,6 +506,20 @@ describe("a row of a setup table", () => {
 
   it("says what the weeks did when a program's days change, and puts them back", async () => {
     const { weeks } = await camp.setup();
+    // Nothing may still meet on the day the program stops running.
+    await assert.rejects(
+      saveRow(
+        "Program",
+        { Id: "p2", Friday__c: false },
+        { seen: { Friday__c: true } }
+      ),
+      says(/^"Cabin Clean-Up" is ticked for Friday, but Day Camp does not run/)
+    );
+    await saveRow(
+      "RecurringActivity",
+      { Id: "rec1", Friday__c: false, Thursday__c: true },
+      { seen: { Friday__c: true, Thursday__c: false } }
+    );
     const { weeksFollowed } = (await saveRow(
       "Program",
       { Id: "p2", Friday__c: false },
@@ -767,7 +791,11 @@ describe("a delete", () => {
       added(object, { ...fields }, extras);
     const season = { Season__c: "season" };
     const program = { Program__c: "p2" };
-    const place = await own("Location", { ...season, Name: "Dock" });
+    const place = await own("Location", {
+      ...season,
+      Name: "Dock",
+      GroupsThatFit__c: 20
+    });
     const plan = await own("Activity", { ...season, Name: "Cards" });
     const kites = await own("Activity", {
       ...season,

@@ -51,8 +51,8 @@ How cleanly each can be lifted out of Apex today (A:22-71):
 | Learned answers | Fairly clean | `LearnedAnswers`, `LearnedChoices`, `LearnedUndo`, `ImportAnswers`, `SetupGuess*`, `SetupDeletions`; patterns are JS (`c/patterns`, `c/learned`) (A:61-66) |
 | Camp words | Clean | `CampWordRules`, `CampLabels`, `CampWordsSeen` (A:68-71) |
 
-Also needed in the core (A:76-86): set times, the week-build re-check, update to match setup,
-apply/copy weeks, specials (about 40 classes), seasons, name lookup, "seen" saves.
+Also needed in the core (A:76-86): set times (now there, `core/engine/src/set_times/`), the
+week-build re-check, update to match setup, apply/copy weeks, specials (about 40 classes), seasons, name lookup, "seen" saves.
 
 **The core gets one shape** before step 3: one way to read and save records, one way to refuse,
 one way to say a problem in the camp's words (P, "Simpler as we go").

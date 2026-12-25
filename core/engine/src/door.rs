@@ -38,6 +38,9 @@
 //! - `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`,
 //!   `learnedIsAnswer` and `learnedHistory` answer "What Shoresh has learned" in camp words
 //!   (`learned_screen/`; the rulebook's `learnedScreen/` cases)
+//! - `startWeek`, `startSpecialDay` and `setTimeClash` answer what setup puts in a new week or
+//!   special day, and which set times can't both happen (`set_times/`; the rulebook's
+//!   `setTimes/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -110,7 +113,7 @@ fn ids_as_text(value: &Value) -> Result<(), Failure> {
                 (None, _) => ids_as_text(v),
             }
         }),
-        _ => Ok(()),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
     }
 }
 
@@ -253,6 +256,12 @@ fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
         "placeClashes" => crate::seat_rules::place_clashes(&request),
         "clearEarlier" => crate::seat_rules::clear_earlier(&request),
         "linkedChoiceEdit" => crate::seat_rules::linked_choice_edit(&request),
+        // What setup puts in a week before it is built (CORE-3.7, ELECT-7.1 to 7.5, CLOSE-4.1 to
+        // 4.4): a new week with its set times, a new special day's first plan (SPECIAL-2.1), and
+        // the first set times that can't both happen (INGEST-3.16).
+        "startWeek" => crate::set_times::start_week(&request),
+        "startSpecialDay" => crate::set_times::start_special_day(&request),
+        "setTimeClash" => crate::set_times::set_time_clash(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }

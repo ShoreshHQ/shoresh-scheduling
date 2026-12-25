@@ -41,6 +41,7 @@
       "days": ["Wednesday"]
     }
   ],
+  "places": [{ "id": "loc5", "groupsThatFit": 12 }],
   "coverages": [
     {
       "id": "cov1",

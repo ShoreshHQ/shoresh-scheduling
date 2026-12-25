@@ -1,45 +1,18 @@
-//! The build's protocol steps as the rulebook's step cases hold them (`rulebook/js/steps.js`
-//! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, steps 4 to 6,
-//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, step 7,
-//! never blank, and step 8's second part (8.10-8.18, with the moves between days, 8.24-8.32), the
-//! search, each answered with the build's ledgers as they stand after it.
+//! What a Generate went through, written down as the rulebook's cases hold it: each protocol step
+//! with the build's ledgers as they stand after it ([`steps_of`], `rulebook/js/steps.js`
+//! ledgerState), and what the screen is told ([`progress_of`]). The run itself is
+//! [`crate::week_run`]'s.
 
 use serde_json::{Map, Value, json};
 
-use crate::checks::{CheckModel, Checked, ShownDay, check_week};
 use crate::grid::identity;
-use crate::js::{JsMap, num};
-use crate::progress::{Bar, Points, Watch, share};
-use crate::read::{Model, read_setup};
-use crate::setup::read_parts_of_day;
-use crate::terms::Terms;
-use crate::week_fixed::read_grid;
+use crate::js::num;
+use crate::progress::Points;
+use crate::read::read_setup;
 use crate::week_floor::{Reason, floor};
-use crate::week_never_blank::run_never_blank;
-use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
-use crate::week_place::place_by_priority;
-use crate::week_repair::{run_repairs, start_repairs};
-use crate::week_search::{explain_open, search_week};
+use crate::week_options::tie_of;
+use crate::week_run::{RUN_WORK, Run, Through};
 use crate::week_state::{Board, Cell, Id, Kept, Ledger, Occupant, Slot, User, WeekState};
-use crate::week_written::{locked_placements, write_days};
-use crate::why::check_model;
-
-/// A protocol step of a build, in the order a build runs them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Through {
-    /// Step 2, lay down what's fixed.
-    Fixed,
-    /// Step 3, each cell's options.
-    Options,
-    /// Steps 4 to 6, place by priority, then top up.
-    Place,
-    /// Step 8, part 1 (8.1-8.8): the desktop's three repairs.
-    Repair,
-    /// Step 7, never blank.
-    NeverBlank,
-    /// Step 8, part 2 (8.10-8.18), with the moves between days (8.24-8.32): the search.
-    Search,
-}
 
 impl Through {
     /// The step cases' name for it.
@@ -55,229 +28,19 @@ impl Through {
     }
 }
 
-/// GEN-8.8: the most work one Generate may do, over every build it makes (`engine.js` RUN_WORK):
-/// rule checks plus cells the search looked at. The first build may use all of it.
-pub const RUN_WORK: u64 = 40_000_000;
-
-/// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
-/// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
-/// leniency (GEN-8.4).
-/// watch: hears each pause, for the screen (`progress.rs`); the build is the same either
-/// way. The bar's parts are `week.js`'s (`share`), worked out as it works them.
-pub fn build(
-    model: &Model,
-    run_work_left: u64,
-    strict: bool,
-    watch: Option<Watch>,
-    told: &mut dyn FnMut(Through, &WeekState),
-) -> WeekState {
-    let mut st = WeekState::new(model);
-    st.lenient_repair = !strict;
-    st.run_work_left = Some(run_work_left);
-    st.watch = watch.map(Box::new);
-
-    st.pause();
-    read_grid(&mut st);
-    told(Through::Fixed, &st);
-
-    // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the early goals.
-    draw_tie_keys(&mut st);
-    start_repairs(&mut st);
-    read_early_goals(&mut st);
-    told(Through::Options, &st);
-
-    st.pause();
-    st.pass(0.0, share::ROUNDS);
-    place_by_priority(&mut st);
-    told(Through::Place, &st);
-
-    st.bar_at(share::ROUNDS);
-    st.pause();
-    let at = run_repairs(&mut st, share::ROUNDS);
-    told(Through::Repair, &st);
-
-    st.bar_at(at);
-    run_never_blank(&mut st);
-    told(Through::NeverBlank, &st);
-
-    st.pass(at + share::NEVER_BLANK, share::SEARCH);
-    search_week(&mut st);
-    explain_open(&mut st);
-    told(Through::Search, &st);
-    st
-}
-
-/// A finished build: its ledgers, its week written out, and that week read back and checked.
-pub(crate) struct Built {
-    pub(crate) state: WeekState,
-    pub(crate) days: Vec<Value>,
-    pub(crate) shown: Vec<ShownDay>,
-    pub(crate) checked: Checked,
-}
-
-/// A Generate's run (`engine.js` generateWeekSteps), writing down each step as the rulebook's
-/// step cases hold it: [{ step, build, state }].
-pub(crate) struct Run<'a> {
-    pub(crate) camp: &'a Value,
-    /// Each time block's part of day.
-    pub(crate) parts: JsMap<Value>,
-    /// The camp's words, for the checks.
-    pub(crate) terms: Terms,
-    /// The most work the run may do (GEN-8.8).
-    run_work: u64,
-    /// The run's work so far, over every build and the seeding (GEN-8.8).
-    work_used: u64,
-    builds: u64,
-    /// The run's rule checks, over every build and the seeding (`engine.js` ruleChecks).
-    pub(crate) rule_checks: u64,
-    /// Whether each step's ledgers are written down (the step cases), or only the week built.
-    record: bool,
-    out: Vec<Value>,
-    /// What the screen is told as the run goes (`progress.rs`), when it is watched.
-    pub(crate) points: Option<Points>,
-}
-
-impl<'a> Run<'a> {
-    /// A Generate's run on a camp, nothing built yet.
-    pub(crate) fn new(camp: &'a Value, run_work: u64) -> Self {
-        Run {
-            camp,
-            parts: read_parts_of_day(camp.get("timeBlocks")),
-            terms: Terms::new(camp.get("campWords")),
-            run_work,
-            work_used: 0,
-            builds: 0,
-            rule_checks: 0,
-            record: false,
-            out: Vec::new(),
-            points: None,
-        }
-    }
-
-    /// Tells the screen that setup is read: the run's first pause.
-    pub(crate) fn tell_read(&mut self, model: &Model) {
-        if let Some(p) = self.points.as_mut() {
-            p.read(model);
-        }
-    }
-
-    /// Tells the screen that every build is done, with the bar at its end.
-    pub(crate) fn tell_done(&mut self) {
-        if let Some(p) = self.points.as_mut() {
-            p.push(1.0);
-        }
-    }
-
-    /// Counts rule checks made toward the run's work (GEN-8.8).
-    pub(crate) fn charge(&mut self, rule_checks: u64) {
-        self.work_used += rule_checks;
-        self.rule_checks += rule_checks;
-    }
-
-    /// One build. `again`: what a second build is said to be, before it starts.
-    fn build(
-        &mut self,
-        model: &Model,
-        strict: bool,
-        bar: Bar,
-        again: Option<&'static str>,
-    ) -> Built {
-        let watch = self.points.take().map(|mut p| {
-            if let Some(code) = again {
-                p.again(code, bar.from);
-            }
-            p.start(bar);
-            Watch::after(p)
-        });
-        self.builds += 1;
-        let n = self.builds;
-        let out = &mut self.out;
-        let record = self.record;
-        // JS may give a negative limit; every limit is read as `work >= limit` with work never
-        // negative, so 0 stops at the same place.
-        let left = self.run_work.saturating_sub(self.work_used);
-        let mut st = build(model, left, strict, watch, &mut |step, st| {
-            if record {
-                out.push(json!({ "step": step.name(), "build": n, "state": state(st, step) }));
-            }
-        });
-        self.points = st.watch.take().map(|w| {
-            let mut p = w.into_points();
-            p.done(st.left_for_never_blank);
-            p
-        });
-        self.charge(st.rule_checks);
-        self.work_used += st.looks_used;
-        let days = write_days(model, &st);
-        let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
-        let checked = self.check(&shown, model, &st);
-        Built {
-            state: st,
-            days,
-            shown,
-            checked,
-        }
-    }
-
-    /// What a week is checked with: the activities `st` kept are the director's.
-    pub(crate) fn check_model<'m>(&self, model: &'m Model, st: &WeekState) -> CheckModel<'m> {
-        check_model(self.camp, model, &self.parts, locked_placements(model, st))
-    }
-
-    /// A written week checked (`checks.js` checkWeek on `engine.js` checkModel).
-    pub(crate) fn check(&self, days: &[ShownDay], model: &Model, st: &WeekState) -> Checked {
-        check_week(days, &self.check_model(model, st), &self.terms)
-    }
-
-    /// One build, and when the minimum repair left a cell for never-blank, the same again without
-    /// that leniency: the week kept is the one no worse (GEN-8.4, buildBest). They fill the bar
-    /// from `from` by `share`: the first build half of it, or all when it turns out the only one.
-    pub(crate) fn build_best(
-        &mut self,
-        model: &Model,
-        from: f64,
-        share: f64,
-        again: Option<&'static str>,
-    ) -> Built {
-        let half = share / 2.0;
-        let bar = Bar {
-            from,
-            share: half,
-            alone_to: Some(from + share),
-        };
-        let first = self.build(model, false, bar, again);
-        if !first.state.left_for_never_blank {
-            return first;
-        }
-        let bar = Bar {
-            from: from + half,
-            share: half,
-            alone_to: None,
-        };
-        let strict = self.build(model, true, bar, Some("again"));
-        if worse(&first.checked, &strict.checked) {
-            strict
-        } else {
-            first
-        }
-    }
-}
-
-/// GEN-8.4, 8.5: whether week a is worse than b: more lines still needed, or as many and more
-/// bends.
-fn worse(a: &Checked, b: &Checked) -> bool {
-    let bends = |c: &Checked| c.bends.iter().map(|(_, rules)| rules.len()).sum::<usize>();
-    (a.needed.len(), bends(a)) > (b.needed.len(), bends(b))
-}
-
 /// What a camp's Generate tells the screen as it builds (`engine.js` generateWeekSteps' yields,
 /// each with `watch.now`), as the rulebook's progress cases hold it: `[at, now]` per pause. A
 /// setup step 1 stops tells nothing.
 pub fn progress_of(camp: &Value) -> Vec<Value> {
+    progress_within(camp, RUN_WORK)
+}
+
+/// [`progress_of`] with the most work the run may do (GEN-8.8).
+pub fn progress_within(camp: &Value, run_work: u64) -> Vec<Value> {
     let Ok(model) = read_setup(camp) else {
         return Vec::new();
     };
-    let mut run = Run::new(camp, RUN_WORK);
+    let mut run = Run::new(camp, run_work);
     run.points = Some(Points::default());
     floor(&mut run, &model);
     run.points.map(|p| p.out).unwrap_or_default()
@@ -293,16 +56,18 @@ pub fn steps_of(camp: &Value) -> Vec<Value> {
 /// test may set smaller).
 pub fn steps_within(camp: &Value, run_work: u64) -> Vec<Value> {
     let read = read_setup(camp);
-    let mut run = Run::new(camp, run_work);
-    run.record = true;
-    run.out
-        .push(json!({ "step": "1", "state": crate::read::state(&read) }));
+    let mut out = vec![json!({ "step": "1", "state": crate::read::state(&read) })];
     if let Ok(model) = read {
+        let mut write = |n, step: Through, st: &WeekState| {
+            out.push(json!({ "step": step.name(), "build": n, "state": state(st, step) }));
+        };
+        let mut run = Run::new(camp, run_work);
+        run.told = Some(&mut write);
         let (found, _) = floor(&mut run, &model);
         let state = found.json(found.reason.map(Reason::code));
-        run.out.push(json!({ "step": "8.19-8.23", "state": state }));
+        out.push(json!({ "step": "8.19-8.23", "state": state }));
     }
-    run.out
+    out
 }
 
 /// A ledger as JavaScript's Map writes: each key's text and its value, in the order they went in.
@@ -464,33 +229,6 @@ pub fn state(st: &WeekState, through: Through) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checks::Needed;
-    use crate::week_rules::rule;
-
-    /// GEN-8.4: more lines still needed is worse; as many, more bends of any rule.
-    #[test]
-    fn gen_8_4_worse_weighs_lines_then_bends() {
-        let week = |lines: usize, bends: Vec<&'static str>| Checked {
-            placements: Vec::new(),
-            bends: vec![("x".into(), bends)],
-            flags: Vec::new(),
-            whole_flags: Vec::new(),
-            filled: 0,
-            needed: vec![
-                Needed {
-                    group: "g".into(),
-                    missing: 1.0
-                };
-                lines
-            ],
-            rest: Map::new(),
-        };
-        let (two, one) = ([rule::WEEKLY_MAX, rule::ONCE_A_DAY], [rule::WEEKLY_MAX]);
-        assert!(worse(&week(2, vec![]), &week(1, two.to_vec())));
-        assert!(!worse(&week(1, two.to_vec()), &week(2, vec![])));
-        assert!(worse(&week(1, two.to_vec()), &week(1, one.to_vec())));
-        assert!(!worse(&week(1, one.to_vec()), &week(1, one.to_vec())));
-    }
 
     /// GEN-8.8: the build from the imported week gets the run's work less everything before it:
     /// the first build's rule checks and cells looked at, and the seeding's rule checks. What

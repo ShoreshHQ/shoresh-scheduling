@@ -5,7 +5,7 @@
 
 use crate::js::text;
 use crate::terms::{Terms, article, listed};
-use crate::week_rules::{rule, why};
+use crate::week_rules::{OpenWhy, rule, why};
 use serde_json::Value;
 
 /// What a sentence names: each only where its rule uses it. A name that is empty counts as
@@ -27,7 +27,7 @@ pub struct Named {
     pub other_program: bool,
 }
 
-/// GEN-9.3: the reason for one rule a placement bends, or why a cell is Open, in camp words.
+/// GEN-9.3: the reason for one rule a placement bends, or what else marks it, in camp words.
 /// Manual Build says its dots in the same words.
 pub fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
     match code {
@@ -65,63 +65,42 @@ pub fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
                 format!(", in use by {}", listed(&n.in_use_by))
             }
         ),
-        why::NO_FIT => format!("No {} fits here", t.s_in("Activity")),
-        why::BUSY => "Already busy then".into(),
-        why::FULL => format!("Everything for {} is taken then", n.group),
-        why::SEARCHED => "Everything that fits this day is already placed".into(),
-        why::MIN_COST => {
-            if n.group.is_empty() || n.activity.is_empty() {
-                format!(
-                    "Filling it would leave {} short of a weekly minimum",
-                    article(&t.s_in("Group"))
-                )
-            } else {
-                format!("Filling it would leave {} short of {}", n.group, n.activity)
-            }
-        }
-        why::TRADE => {
-            if n.group.is_empty() || n.activity.is_empty() {
-                format!(
-                    "Open, so {} gets a weekly minimum",
-                    article(&t.s_in("Group"))
-                )
-            } else {
-                format!("Open, so {} gets {}", n.group, n.activity)
-            }
-        }
-        why::BUDGET => "Shoresh couldn't finish checking every way to fill this".into(),
-        why::NONE_FOR => format!(
+        why::BUSY => open_reason(OpenWhy::Overlap, n, t),
+        why::OFF_TIME => open_reason(OpenWhy::OffTime, n, t),
+        _ => String::new(),
+    }
+}
+
+/// GEN-9.6: why a cell is Open, in camp words.
+pub fn open_reason(why: OpenWhy, n: &Named, t: &Terms) -> String {
+    let named = !n.group.is_empty() && !n.activity.is_empty();
+    match why {
+        OpenWhy::Overlap => "Already busy then".into(),
+        OpenWhy::Length => format!("No {} fits here", t.s_in("Activity")),
+        OpenWhy::OffTime if n.group.is_empty() => "Not running then".into(),
+        OpenWhy::OffTime => format!("No {} for {} runs then", t.s_in("Activity"), n.group),
+        OpenWhy::Full => format!("Everything for {} is taken then", n.group),
+        OpenWhy::NoneFor => format!(
             "No {} this {} is set up for {}",
             t.s_in("Activity"),
             t.s_in("Week"),
             n.group
         ),
-        why::OFF_TIME => {
-            if n.group.is_empty() {
-                "Not running then".into()
-            } else {
-                format!("No {} for {} runs then", t.s_in("Activity"), n.group)
-            }
+        OpenWhy::Searched => "Everything that fits this day is already placed".into(),
+        OpenWhy::MinCost if named => {
+            format!("Filling it would leave {} short of {}", n.group, n.activity)
         }
-        _ => String::new(),
+        OpenWhy::MinCost => format!(
+            "Filling it would leave {} short of a weekly minimum",
+            article(&t.s_in("Group"))
+        ),
+        OpenWhy::Budget => "Shoresh couldn't finish checking every way to fill this".into(),
+        OpenWhy::Trade if named => format!("Open, so {} gets {}", n.group, n.activity),
+        OpenWhy::Trade => format!(
+            "Open, so {} gets a weekly minimum",
+            article(&t.s_in("Group"))
+        ),
     }
-}
-
-/// Why a cell is Open (the build's code) -> the words that say so (`notes.js` OPEN_WHY); none
-/// for a code it doesn't know.
-pub fn open_why(code: &str) -> Option<&'static str> {
-    Some(match code {
-        why::OVERLAP => why::BUSY,
-        why::LENGTH => why::NO_FIT,
-        why::FULL => why::FULL,
-        why::NONE_FOR => why::NONE_FOR,
-        why::SEARCHED => why::SEARCHED,
-        why::MIN_COST => why::MIN_COST,
-        why::BUDGET => why::BUDGET,
-        why::TRADE => why::TRADE,
-        why::OFF_TIME => why::OFF_TIME,
-        _ => return None,
-    })
 }
 
 /// GEN-1.5, GEN-1.6: a setting left blank that the build took as 1. field: "atOnce" or "fit".
@@ -187,8 +166,17 @@ mod tests {
             "Over its limit of 1 group at once, with another program"
         );
         assert_eq!(
-            reason_for(why::TRADE, &Named::default(), &t),
+            open_reason(OpenWhy::Trade, &Named::default(), &t),
             "Open, so a group gets a weekly minimum"
+        );
+        let nobody = |why| open_reason(why, &Named::default(), &t);
+        assert_eq!(
+            nobody(OpenWhy::Searched),
+            "Everything that fits this day is already placed"
+        );
+        assert_eq!(
+            nobody(OpenWhy::MinCost),
+            "Filling it would leave a group short of a weekly minimum"
         );
         assert_eq!(
             floor_note("emptier", "Week 1", Some(&1.into()), Some(&3.into()), &t),

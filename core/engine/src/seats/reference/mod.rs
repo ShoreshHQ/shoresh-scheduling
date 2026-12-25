@@ -194,12 +194,14 @@ fn read(input: &Value) -> Result<Input, Failure> {
                     Value::Null => Vec::new(),
                     Value::Array(items) => items
                         .iter()
-                        .map(|t| match t {
-                            Value::String(s) => Ok(s.clone()),
-                            _ => Err(refused("idNotText", "attendance")),
+                        .map(|t| {
+                            let id = t.as_str().map(str::to_owned);
+                            id.ok_or_else(|| refused("idNotText", "attendance"))
                         })
                         .collect::<Result<_, _>>()?,
-                    _ => return Err(refused("requestMissing", "attendance")),
+                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
+                        return Err(refused("requestMissing", "attendance"));
+                    }
                 };
                 out.insert(camper.clone(), list);
             }

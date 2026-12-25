@@ -23,6 +23,13 @@ panic = "deny"
 indexing_slicing = "deny"
 todo = "deny"
 unimplemented = "deny"
+# A new kind of anything must be thought about wherever kinds are told apart.
+wildcard_enum_match_arm = "deny"
+# The order of a hash map must never reach an answer.
+iter_over_hash_type = "deny"
+# Slicing text by bytes panics inside a letter.
+string_slice = "deny"
+redundant_clone = "deny"
 
 [profile.release]
 # Small WebAssembly: one copy goes into the Salesforce package and one onto Cloudflare.

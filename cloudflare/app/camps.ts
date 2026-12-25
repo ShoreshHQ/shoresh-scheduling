@@ -1,6 +1,6 @@
 /**
  * A made-up camp as this page is given it, in the shape a tab keeps one (door/kept.ts): the trial's
- * own file, and beside it when its set times meet and who they are for (camps/). One with no time
+ * own file, and beside it when its set times meet, and where they fit and who they are for (camps/). One with no time
  * given stops the build.
  */
 import { readFileSync } from "node:fs";
@@ -13,6 +13,7 @@ import {
   list,
   readAs,
   record,
+  whole,
   type Of
 } from "../../screens/records/shape.ts";
 import { trialCamps } from "../build/trial-camps.ts";
@@ -54,12 +55,14 @@ export const setTimes = record({
     }),
     MANY
   ),
+  /** How many fit where a set time meets, when the trial's file leaves it blank: that is one (docs/engine/protocol.md 1.6). */
+  places: list(record({ id, groupsThatFit: whole(1, 1000) }), MANY),
   /** Who one is for: a division or a group. None: everyone. */
   coverages: list(rowKinds.whoRows, MANY)
 });
 
 /** One week of a camp, with when its set times meet: what this page's two files say of it. */
-export type Camp = CampWeek & Of<typeof setTimes>;
+export type Camp = CampWeek & Omit<Of<typeof setTimes>, "places">;
 
 /** The names of those the camp has and no row says the time of: a screen would call them unset. */
 export function withNoTimes(camp: Camp): string[] {
@@ -84,7 +87,15 @@ export function campWithTimes(key: string): Camp {
   if (trial === undefined || "failure" in times) {
     throw new Error(`${file} doesn't give a trial camp's set times.`);
   }
-  const camp = { ...trial.camp, ...times.answer };
+  const { places, ...meet } = times.answer;
+  const camp = {
+    ...trial.camp,
+    ...meet,
+    locations: trial.camp.locations.map((one) => ({
+      ...one,
+      ...places.find(({ id }) => id === one.id)
+    }))
+  };
   const without = withNoTimes(camp);
   if (without.length > 0) {
     throw new Error(`${file} doesn't say when these meet: ${without.join()}`);

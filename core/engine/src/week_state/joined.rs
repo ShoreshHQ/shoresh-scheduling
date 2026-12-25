@@ -71,13 +71,8 @@ impl<L: Id, R: Id, K: Id> Joined<L, R, K> {
     }
 
     /// Every pair, the ones that read the same included.
-    pub fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         self.left * self.right
-    }
-
-    /// Whether there are no pairs.
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 }
 

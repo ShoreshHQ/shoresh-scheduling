@@ -6,6 +6,7 @@ import type { CampWeek } from "../records/records.ts";
 
 const TERMS = [
   "Activity",
+  "Elective",
   "ElectiveSet",
   "FixedActivity",
   "Group",

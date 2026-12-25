@@ -266,7 +266,13 @@ describe("a camp's tables brought up to date", () => {
           id: `off-${target}`,
           [target]: target === "fixedActivity" ? "kept-lunch" : "kept-club"
         })
-      )
+      ),
+      put("weekException", {
+        season,
+        week: camp.week.id,
+        id: "off-other",
+        fixedActivity: camp.fixedActivities[0]?.id ?? ""
+      })
     );
     const everything = everyTable.map((table) =>
       query(`SELECT * FROM "${table}"`)
@@ -307,6 +313,18 @@ describe("a camp's tables brought up to date", () => {
           do: "change",
           kind: "fixedActivities",
           row: { ...lunch, timeBlock: block.id, length: 1 }
+        },
+        // The others have no time still: they can't clash with it, whoever they are for.
+        {
+          do: "add",
+          kind: "whoRows",
+          row: {
+            id: "club-for",
+            recurringActivity: "kept-club",
+            electiveSet: null,
+            division: null,
+            group: camp.groups[0]?.id ?? ""
+          }
         }
       ]
     });

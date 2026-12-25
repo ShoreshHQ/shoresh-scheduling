@@ -1,30 +1,13 @@
 //! What the checks and a build read of a season beyond its activities and places
-//! (`checkInputs.js`): where every activity is, where each fixed and recurring activity is, each
-//! group's division, and where each elective set takes place (GEN-2.2, ELECT-4.10).
+//! (`checkInputs.js`): where every activity is, the places, and where each elective set
+//! takes place (GEN-2.2, ELECT-4.10).
 
 use std::collections::HashMap;
 
 use serde_json::Value;
 
 use crate::js::{JsMap, or_null, text, truthy};
-use crate::setup::{
-    Activity, child_rows, list, read_activities, read_locations, short_week_minimums,
-};
-
-/// Each running activity by id, as the engine reads it; with a short week, its minimum this week
-/// (`checkInputs.js` readActivities).
-pub fn activities_by_id(
-    records: Option<&Value>,
-    short_week: Option<&Value>,
-    week_days: usize,
-) -> JsMap<Activity> {
-    let mut out = JsMap::new();
-    let running = read_activities(records, None, &Value::Null).running;
-    for a in short_week_minimums(running, short_week, week_days) {
-        out.set(a.id.clone(), a);
-    }
-    out
-}
+use crate::setup::{child_rows, list, read_locations};
 
 /// A place as the checks read it: its name, how many groups fit, and its area of camp.
 #[derive(Debug, Clone, PartialEq)]
@@ -77,33 +60,6 @@ pub fn places_by_id(records: Option<&Value>) -> Places {
         });
     }
     out
-}
-
-/// From a program's setup: each group's division, and where each fixed and recurring activity
-/// takes place (`checkInputs.js` readProgram).
-pub fn read_program(entry: Option<&Value>) -> (JsMap<Value>, JsMap<Value>) {
-    let mut divisions = JsMap::new();
-    let mut set_time = JsMap::new();
-    if let Some(entry) = entry {
-        for division in list(entry.get("divisions")) {
-            for g in list(division.get("groups")) {
-                divisions.set(
-                    g.get("id").cloned().unwrap_or_default(),
-                    or_null(g.get("division")),
-                );
-            }
-        }
-        for r in list(entry.get("fixedActivities"))
-            .iter()
-            .chain(list(entry.get("recurringActivities")))
-        {
-            set_time.set(
-                r.get("id").cloned().unwrap_or_default(),
-                or_null(r.get("location")),
-            );
-        }
-    }
-    (divisions, set_time)
 }
 
 /// GEN-2.10, GEN-9.12: where every activity is, whether or not it runs this week, by id: its

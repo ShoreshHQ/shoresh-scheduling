@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import type { AskCore } from "../../screens/records/in-browser.ts";
 import { record, text } from "../../screens/records/shape.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -30,8 +31,12 @@ const LWC = path.resolve(
 const { stepsShown } = await appModules();
 
 const MEDIUM = fileOf(campWithTimes("medium"));
-const open = (storage: Storage, camp = MEDIUM): CampInTab => {
-  const here = campInThisTab(camp, storage);
+const open = (
+  storage: Storage,
+  camp = MEDIUM,
+  askCore?: AskCore
+): CampInTab => {
+  const here = campInThisTab(camp, storage, askCore);
   answerWith(doorOver(here));
   return here;
 };
@@ -636,6 +641,43 @@ describe("today's screens' door, over the camp in this tab", () => {
         /^Someone else changed this schedule/
       );
       assert.deepEqual(await inputs(), built);
+    });
+
+    it("keeps no build that moves what is locked, and none while the core can't be asked", async () => {
+      const storage = tab();
+      const camp = open(storage);
+      const { revision, days } = await inputs();
+      // The week as it is built, but for its one locked cell, left Open.
+      const week = await hereIn(camp).opened();
+      const moved = generated(week, 1).days.map(({ date, ...day }, d) => ({
+        ...day,
+        dateValue: date,
+        rows: day.rows.map((row, g) => {
+          const locks = week.schedule.days[d]?.locks[g]?.split(",") ?? [];
+          let isLocked = false;
+          return row
+            .split(",")
+            .map((cell, b) => {
+              isLocked = cell === "^" ? isLocked : locks[b] === "1";
+              return isLocked ? "" : cell;
+            })
+            .join(",");
+        })
+      }));
+      await assert.rejects(
+        save(camp, revision, { days: moved, engineNotes: null }),
+        refused(/^That didn't work, and nothing was changed/)
+      );
+      const without = open(storage, MEDIUM, () =>
+        Promise.reject(new Error("the core didn't come"))
+      );
+      await assert.rejects(save(without, revision), { status: 0 });
+      const after = open(storage);
+      assert.deepEqual((await inputs()).days, days);
+      assert.equal((await inputs()).option, null);
+      // Once it can be, the same build is kept.
+      await save(after, revision);
+      assert.equal((await inputs()).option, 1);
     });
 
     it("refuses a build holding anything it wouldn't keep", async (t) => {

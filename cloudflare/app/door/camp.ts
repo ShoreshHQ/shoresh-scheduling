@@ -132,10 +132,13 @@ function refuseSetups(rows: readonly KeptRow[]): void {
 }
 
 /**
- * The change with every fixed and recurring activity by the name this week was kept with: one renamed
+ * A build with every fixed and recurring activity by the name this week was kept with: one renamed
  * in setup since is still the one that was there, and the store would take it for another.
  */
 function asNamedThere(change: Change, there: KeptWeek | undefined): Change {
+  if (change.what !== "builtWeek") {
+    return change;
+  }
   const names = new Map(
     (there?.days ?? []).flatMap(({ items }) =>
       items
