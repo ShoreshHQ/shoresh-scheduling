@@ -395,6 +395,18 @@ describe("versions of the generated week", () => {
     assert.deepEqual(gone(monday.blocks), ["Period 3"]);
     assert.deepEqual(gone(monday.items), ["Archery"]);
     assert.equal(monday.locks[0], ",1,,,,");
+    // One only ever noted by its name was never set up, so it isn't gone: and it comes back too.
+    const noted = (await blankDays(camp)).map((day) => ({
+      ...day,
+      items: [...day.items, { kind: "A", id: null, name: "Nature walk" }]
+    }));
+    const more = { id: "noted", status: "Version", origin: "Generated" };
+    keep(camp, await byHand(camp, { ...more, days: noted }));
+    const last = (one: DayView | undefined) => one?.items.at(-1);
+    const walk = { kind: "A", id: null, name: "Nature walk", gone: false };
+    assert.deepEqual(last((await view("noted")).days[0]), walk);
+    await generated.restore("noted", (await inputs()).revision);
+    assert.deepEqual(last((await inputs()).days[0]), walk);
     // A day with no lock says none.
     assert.deepEqual(
       days.filter(({ locks }) => locks.length > 0).length,
