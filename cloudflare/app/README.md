@@ -149,7 +149,7 @@ all of that yet", `door/errors.ts`).
 
 ## The engine's download and a save's minute
 
-The engine's file and its worker's script start coming as the page opens (`core.warm()` in `page/start.ts`),
+The engine's file and its worker's script start coming as the page opens (`core.warm()` in `app/page/start.ts`),
 so the first build or save usually finds them on the way. A question still waits for whatever is left of
 the download, inside its own time (a save's one minute): a very slow line can still run it out. Then the
 question fails as it does today, and the file is fetched again at the next one.
