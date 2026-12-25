@@ -50,6 +50,29 @@ async function showView(within: Locator, name: string): Promise<void> {
   await views.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
+/** Whether a name on the bar is drawn whole. */
+const isWhole = (name: Locator): Promise<boolean> =>
+  name.evaluate(
+    (word) => word.clientWidth > 0 && word.scrollWidth <= word.clientWidth
+  );
+
+/** How far the green button's word, and its arrow, are from its middle, and the room beside the word. */
+const inTheGreen = (within: Locator) =>
+  within.locator("button.scheduler-item_primary").evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const [word, arrow] = [".label", ".scheduler-chevron"].map(
+      (part) =>
+        button.querySelector(part)?.getBoundingClientRect() ?? new DOMRect()
+    );
+    const off = ({ left, right } = new DOMRect()): number =>
+      Math.abs((left + right) / 2 - (box.left + box.right) / 2);
+    return {
+      word: off(word),
+      arrow: off(arrow),
+      beside: box.right - (word?.right ?? 0)
+    };
+  });
+
 /** The words of what has focus, however deep. */
 const focusedWord = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => {
@@ -68,6 +91,19 @@ async function built(page: Page) {
   await page.waitForTimeout(1200);
   return week;
 }
+
+/** Its engine doesn't load, so a week that was never built can't be opened. */
+const WITHOUT_THE_CORE = {
+  start: async (page: Page): Promise<void> => {
+    await page.route("**/engine.wasm", (route) =>
+      route.fulfill({ contentType: "application/wasm", body: "broken" })
+    );
+    await page.addInitScript(() => {
+      // Its code and what went wrong are said there: new each time.
+      console.error = () => undefined;
+    });
+  }
+};
 
 describe("the bar above a schedule, walked", () => {
   let chrome: Chrome;
@@ -215,10 +251,7 @@ describe("the bar above a schedule, walked", () => {
             assert.ok(arrow && arrow.width >= 10, `${at}: its arrow`);
           }
           assert.ok(
-            await within
-              .locator('[data-id="week"] .label')
-              .first()
-              .evaluate((word) => word.scrollWidth <= word.clientWidth),
+            await isWhole(within.locator('[data-id="week"] .label').first()),
             `${at}: the week's name is whole`
           );
           // A focus ring is 4 px outside its button: it never reaches the next word.
@@ -235,6 +268,11 @@ describe("the bar above a schedule, walked", () => {
           assert.ok(
             clear.every((gap) => gap >= 4),
             `${at}: ${JSON.stringify(clear)} between the menus`
+          );
+          const green = await inTheGreen(within);
+          assert.ok(
+            green.word <= 1 && green.arrow <= 1 && green.beside >= 6,
+            `${at}: ${JSON.stringify(green)} Publish in the middle`
           );
           await picture(page, `phone-${at}`);
         }
@@ -273,34 +311,68 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
-  it("keeps its last part inside for a camp with several programs too: the program, then the week, gives way", () =>
+  it("says which week for a camp with several programs too: the program's name gives way", () =>
     chrome.walked(
       DESK,
       async (page) => {
         const { within } = await built(page);
-        // A made-up camp opens with one program, so a second's picker is stood in for.
+        // The trial copy can't open a week of two programs yet, so a second picker is stood in for:
+        // the week's own button, with a program's name.
         await within
           .locator('c-rail-picker[data-id="week"]')
           .evaluate((week) => {
+            const pop =
+              week.shadowRoot?.querySelector("c-rail-pop")?.shadowRoot;
+            const button = pop?.querySelector("button")?.cloneNode(true);
+            const label = (button as Element).querySelector(".label");
+            if (!pop || !button || !label) {
+              throw new Error("the week has no button to copy");
+            }
+            label.textContent = "Specialty Camps";
             const program = week.cloneNode(false) as HTMLElement;
             program.dataset["id"] = "program";
             program.classList.add("scheduler-first-pick");
-            const name = document.createElement("span");
-            name.textContent = "Specialty Camps";
-            name.style.cssText =
-              "max-width: var(--scheduler-bar-label-max); overflow: hidden; white-space: nowrap; margin: 0 2px";
-            program.append(name);
+            program.append(button);
             week.before(program);
           });
+        const menus = within.locator(
+          '[data-id="rail"] button[aria-haspopup="menu"]:visible'
+        );
         for (const width of [390, 360, 320, 300]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `programs-${String(width)}`);
           const past = await pastMargin(within);
           assert.ok(past <= 1, `${String(width)}: ${String(past)} too wide`);
+          assert.equal(await menus.count(), 7, "every menu is there");
+          if (width >= 320) {
+            const week = within.locator('[data-id="week"] .label').first();
+            assert.ok(await isWhole(week), `${String(width)}: which week`);
+            const program = within.locator(".scheduler-first-pick button");
+            const after = await week.boundingBox();
+            const before = await program.boundingBox();
+            const clear =
+              (after?.x ?? 0) - ((before?.x ?? 0) + (before?.width ?? 0));
+            assert.ok(clear >= 4, `${String(width)}: ${String(clear)} apart`);
+          }
         }
       },
       { at: "try/medium/" }
+    ));
+
+  it("shows why a week can't be opened, whole, in the bar's free room", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await go(page, "generatedSchedule");
+        const refusal = page.locator("c-bar-note.scheduler-refusal:visible");
+        await refusal.waitFor();
+        await picture(page, "refusal-1440");
+        const words = refusal.locator(".words");
+        assert.match(await refusal.innerText(), /couldn't be opened\..+/s);
+        assert.ok(await isWhole(words), await refusal.innerText());
+      },
+      WITHOUT_THE_CORE
     ));
 
   it("gives its place to the newest message, whole, and still has the older one read out", () =>
