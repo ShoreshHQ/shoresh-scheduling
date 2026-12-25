@@ -5,6 +5,8 @@
  */
 @IsTest
 private class ScheduleGridJoinsTest {
+  private static final String SOCCER_LEFT_OUT = 'Soccer · Group A · Monday · Period 2';
+
   private static List<Object> cases() {
     String ours = PackageSchema.namespace();
     StaticResource read = [
@@ -64,12 +66,13 @@ private class ScheduleGridJoinsTest {
     try {
       ScheduleGridJoins.check(grid);
       Assert.fail('It was not refused');
-    } catch (ScheduleGridRules.GridException e) {
-      Assert.areEqual('it has a time block or a group twice', e.getMessage());
+    } catch (SchedulingException e) {
+      Assert.areEqual(
+        'This schedule can\'t be saved as it is here. Reload the page.',
+        e.getMessage()
+      );
     }
   }
-
-  private static final String SOCCER_LEFT_OUT = 'Soccer · Group A · Monday · Period 2';
 
   /**
    * An imported week as one was saved before the days were joined: Swim in Group A's Monday
@@ -86,7 +89,18 @@ private class ScheduleGridJoinsTest {
       )
       .schedule.schedule.id;
     Id imported = ManualBuildController.saveVersion(manualId, 'As imported');
-    ScheduleGrid grid = ScheduleDays.read(imported)[0].grid;
+    putPeriod2Twice(imported);
+    update new Schedule__c(Id = imported, Origin__c = 'Imported');
+    return imported;
+  }
+
+  /**
+   * Period 2 twice in the schedule's Monday, as stored before the days were joined: Swim in Group
+   * A's first, Soccer in its second.
+   */
+  private static void putPeriod2Twice(Id scheduleId) {
+    ScheduleGrid grid = ScheduleDays.read(scheduleId)[0].grid;
+    Map<String, Id> ids = GeneratedTestData.ids;
     Integer again = GeneratedTestData.PERIOD_2 + 1;
     grid.blocks.add(again, grid.blocks[GeneratedTestData.PERIOD_2]);
     for (List<String> row : grid.rows) {
@@ -99,11 +113,47 @@ private class ScheduleGridJoinsTest {
     groupA[GeneratedTestData.PERIOD_2] = String.valueOf(grid.items.size() - 1);
     groupA[again] = String.valueOf(grid.items.size());
     update new ScheduleDay__c(
-      Id = mondayOf(imported).Id,
+      Id = mondayOf(scheduleId).Id,
       Grid__c = grid.toText()
     );
-    update new Schedule__c(Id = imported, Origin__c = 'Imported');
-    return imported;
+  }
+
+  private static Id manualWithPeriod2Twice() {
+    Map<String, Id> ids = GeneratedTestData.ids;
+    Id draftId = ManualDrafts.startWith(
+        new GeneratedSetup(ids.get('Main'), ids.get('Week 1'))
+      )
+      .draftId;
+    putPeriod2Twice(draftId);
+    return draftId;
+  }
+
+  /** What the AI hears of a change, through its own door. */
+  private static String answerTo(
+    AgentRequest.Change change,
+    Map<String, Object> more
+  ) {
+    Map<String, Object> body = new Map<String, Object>{
+      'season' => [
+        SELECT Name
+        FROM Season__c
+        WHERE Id = :GeneratedTestData.ids.get('Season')
+        WITH SYSTEM_MODE
+      ]
+      .Name,
+      'week' => 'Week 1',
+      'program' => 'Main'
+    };
+    body.putAll(more);
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    AgentAskFirstTestCalls.answer(change);
+    return (String) ((Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      ))
+      .get('message');
   }
 
   private static ScheduleDay__c mondayOf(Id scheduleId) {
@@ -243,5 +293,125 @@ private class ScheduleGridJoinsTest {
       ScheduleDays.notPlacedSaid(new List<String>{ SOCCER_LEFT_OUT })
     );
     Assert.areEqual('', ScheduleDays.notPlacedSaid(new List<String>()));
+  }
+
+  // WEEK-6.21: the copy never sees what the joined cell didn't keep, so it is listed with the rest.
+  @IsTest
+  static void startingAnotherWeekFromItListsWhatHadNoRoom() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id source = manualWithPeriod2Twice();
+      Test.startTest();
+      ManualWeekStart.Started started = ManualWeekStart.start(
+        ids.get('Main'),
+        ids.get('Week 2'),
+        source
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{ 'Soccer · Group A · Monday: Period 2 was taken' },
+        started.leftOut
+      );
+    }
+  }
+
+  // WEEK-6.2: Apply lists it in the preview and once done, for the groups that go.
+  @IsTest
+  static void applyingItToAnotherWeekListsWhatHadNoRoom() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id source = manualWithPeriod2Twice();
+      String line = 'Soccer · Group A · Monday: Period 2 was taken';
+      Test.startTest();
+      WeekApply.Outcome seen = WeekApply.preview(
+        source,
+        ids.get('Week 2'),
+        null
+      );
+      WeekApply.Outcome done = WeekApply.apply(
+        source,
+        ids.get('Week 2'),
+        seen.seen
+      );
+      // Group A is away in Week 3: nothing of its goes there.
+      WeekApply.Outcome away = WeekApply.preview(
+        source,
+        ids.get('Week 3'),
+        null
+      );
+      Test.stopTest();
+      Assert.isTrue(seen.leftOut.contains(line), String.valueOf(seen.leftOut));
+      Assert.isTrue(done.applied);
+      Assert.areEqual(seen.leftOut, done.leftOut);
+      Assert.isFalse(away.leftOut.contains(line));
+    }
+  }
+
+  // The other week's own list isn't on the screen Apply is chosen from.
+  @IsTest
+  static void applyingOntoItListsWhatThatWeekHadNoRoomFor() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      manualWithPeriod2Twice();
+      Id source = ManualDrafts.startWith(
+          new GeneratedSetup(ids.get('Main'), ids.get('Week 2'))
+        )
+        .draftId;
+      Test.startTest();
+      WeekApply.Outcome seen = WeekApply.preview(
+        source,
+        ids.get('Week 1'),
+        null
+      );
+      Test.stopTest();
+      Assert.areEqual(new List<String>{ SOCCER_LEFT_OUT }, seen.notPlaced);
+    }
+  }
+
+  // An AI can change a week it never read: its first change says what is stored nowhere after it.
+  @IsTest
+  static void anAisFirstChangeSaysWhatHadNoRoomOnce() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      putPeriod2Twice(GeneratedTestData.generated());
+      Map<String, Object> monday = new Map<String, Object>{
+        'day' => 'Monday',
+        'group' => 'all',
+        'seen' => GeneratedTestData.weekNow()
+      };
+      Test.startTest();
+      String first = answerTo(new AgentLock(), monday);
+      monday.put('seen', GeneratedTestData.weekNow());
+      String second = answerTo(new AgentLock(), monday);
+      Test.stopTest();
+      String said =
+        ' Not placed before this change, the cell was taken: ' +
+        SOCCER_LEFT_OUT +
+        '.';
+      Assert.isTrue(first.endsWith(said), first);
+      Assert.isFalse(second.contains('Not placed'), second);
+    }
+  }
+
+  // Publish and Save version keep a joined copy, and leave the draft as it is stored.
+  @IsTest
+  static void anAiPublishingOrSavingAVersionHearsWhatHadNoRoom() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      manualWithPeriod2Twice();
+      Test.startTest();
+      String saved = answerTo(
+        new AgentSaveVersion(),
+        new Map<String, Object>{ 'name' => 'Ours' }
+      );
+      String published = answerTo(
+        new AgentPublish(),
+        new Map<String, Object>()
+      );
+      Test.stopTest();
+      String said = ' Not placed, the cell was taken: ' + SOCCER_LEFT_OUT + '.';
+      Assert.areEqual('Saved Ours.' + said, saved);
+      Assert.areEqual('Published Week 1.' + said, published);
+    }
   }
 }

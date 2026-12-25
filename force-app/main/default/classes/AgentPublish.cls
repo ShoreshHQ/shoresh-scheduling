@@ -50,8 +50,9 @@ global with sharing class AgentPublish implements AgentRequest.Change {
           ' at the same moment, so nothing was published.'
       );
     }
-    return result.unchanged
-      ? week.name + ' is already published as it is.'
-      : 'Published ' + week.name + '.';
+    return (result.unchanged
+        ? week.name + ' is already published as it is.'
+        : 'Published ' + week.name + '.') +
+      ScheduleDays.notPlacedSaid(NotPlacedUnsaid.of(week.draft.Id));
   }
 }

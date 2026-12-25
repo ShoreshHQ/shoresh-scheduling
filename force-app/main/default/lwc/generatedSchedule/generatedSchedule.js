@@ -595,7 +595,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   /** What had no room: in a blank week as it starts, or in a week restored, until it is saved. */
   get notPlaced() {
     const lines = (this.loaded && this.loaded.notPlaced) || [];
-    return lines.length ? lines : null;
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   /** The week's days a special day replaces ("YYYY-MM-DD"). */

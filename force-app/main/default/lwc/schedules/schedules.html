@@ -187,7 +187,7 @@
               ></c-dot>
               <ul>
                 <template for:each={notPlaced} for:item="line">
-                  <li key={line}>{line}</li>
+                  <li key={line.key}>{line.text}</li>
                 </template>
               </ul>
             </div>

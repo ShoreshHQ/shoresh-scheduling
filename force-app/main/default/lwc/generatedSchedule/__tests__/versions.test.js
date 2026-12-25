@@ -1145,6 +1145,18 @@ describe("Versions on the Generated Schedule screen", () => {
       );
     });
 
+    it("CORE-6.1: Undo lists what the version it brings back had no room for", async () => {
+      const element = await render(week({ locked: true }));
+      await startOver(element);
+      undoBuild.mockResolvedValue(["Art · Bunk 3 · Monday · Morning"]);
+      getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
+      undoButton(element).click();
+      await until(() => !versions(element).busy);
+      expect(q(element, '[data-id="not-placed"]').textContent).toContain(
+        "Art · Bunk 3 · Monday · Morning"
+      );
+    });
+
     // Word walk W4: a new message replaces the old one on the message row.
     it("Start over after an Undo shows only its own line, not the Undone line beside it", async () => {
       const element = await render(week({ locked: true }));

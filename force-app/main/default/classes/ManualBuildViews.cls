@@ -64,6 +64,11 @@ public with sharing class ManualBuildViews {
     // Where setup puts each fixed and recurring activity this week (ManualSetUpCells).
     @AuraEnabled
     public List<ManualSetUpCells.Cell> setUpCells = new List<ManualSetUpCells.Cell>();
+
+    /** After a Restore: what had no room, or null when it was refused (changedSince). */
+    public List<String> notPlacedIfRestored() {
+      return changedSince == true ? null : notPlaced;
+    }
   }
 
   public class ActivityOption {

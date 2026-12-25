@@ -335,7 +335,7 @@ export default class Schedules extends LightningElement {
   get notPlaced() {
     const { notPlaced = [], specials } = this.opened;
     const lines = [...notPlaced, ...((specials && specials.notPlaced) || [])];
-    return lines.length ? lines : null;
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   get viewButtons() {

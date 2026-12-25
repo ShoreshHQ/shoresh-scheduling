@@ -262,13 +262,15 @@ describe("c-manual-build", () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockResolvedValue({
       ...draft(),
-      notPlaced: ["Rest · Bunk 2 · Monday"]
+      notPlaced: ["Rest · Bunk 2 · Monday", "Rest · Bunk 2 · Monday"]
     });
     const element = await render(READY);
     q(element, '[data-id="start-week"]').click();
     await flush();
     const note = q(element, '[data-id="not-placed"]');
     expect(note.textContent).toContain("Rest · Bunk 2 · Monday");
+    // Two bunks can share a name: both are listed.
+    expect(note.querySelectorAll("li")).toHaveLength(2);
     const dot = note.querySelector("c-dot");
     expect(dot.label).toBe("Not placed: the cell was taken");
     expect(dot.focusable).toBe(true);

@@ -2,20 +2,29 @@
  * A day saved with one time block or group in it twice (an import before INGEST-4.20 kept two of
  * the file's as one of the camp's), joined as it is read: each is there once, and nothing stored is
  * changed. Where two cells become one, the filled one is kept, a locked one before an unlocked one
- * (LOCK-4.3), else the first; what it doesn't keep is named, never dropped unseen (CORE-6.1).
+ * (LOCK-4.3), else the first; what it doesn't keep is named, once a cell, never dropped unseen
+ * (CORE-6.1).
  * staticresources/JoinExamples.json holds the cases every reader of a saved day must pass.
  */
 public with sharing class ScheduleGridJoins {
   /** Something a joined cell had no room for. */
   public class LeftOut {
     public String name;
+    public String slot;
+    public String groupId;
     public String groupName;
     public String blockName;
 
-    private LeftOut(String name, String groupName, String blockName) {
-      this.name = name;
-      this.groupName = groupName;
-      this.blockName = blockName;
+    private LeftOut(
+      ScheduleGrid.Item item,
+      ScheduleGrid.GroupRef grp,
+      ScheduleGrid.Block block
+    ) {
+      this.name = item.name;
+      this.slot = SlotIds.of(item);
+      this.groupId = grp.id;
+      this.groupName = grp.name;
+      this.blockName = block.name;
     }
 
     /** "Art · Bunk 3 · Monday · Morning"; a special day's own schedule has no day to say (null). */
@@ -29,11 +38,24 @@ public with sharing class ScheduleGridJoins {
     }
   }
 
-  /** One saved cell: its item's number ('' when Open), and whether it carries on or is locked. */
+  /** Each of them said, for the day they are on. */
+  public static List<String> said(List<LeftOut> leftOut, Date day) {
+    List<String> lines = new List<String>();
+    for (LeftOut each : leftOut) {
+      lines.add(each.said(day));
+    }
+    return lines;
+  }
+
+  /**
+   * One saved cell: its item's number ('' when Open), whether it carries on or is locked, and,
+   * once joined, the items it had no room for.
+   */
   private class Cell {
     private String item = '';
     private Boolean carriesOn = false;
     private Boolean isLocked = false;
+    private List<String> lost = new List<String>();
 
     private Boolean isFree() {
       return item == '' && !isLocked;
@@ -46,11 +68,14 @@ public with sharing class ScheduleGridJoins {
       new Set<String>(grid.groupIds()).size() < grid.groups.size();
   }
 
-  /** Refuses to store a day with a time block or a group in it twice. */
+  /**
+   * Refuses to store a day with a time block or a group in it twice: only a page opened before the
+   * day was read joined can still send one, and opening it again mends that.
+   */
   public static void check(ScheduleGrid grid) {
     if (hasRepeats(grid)) {
-      throw new ScheduleGridRules.GridException(
-        'it has a time block or a group twice'
+      throw new SchedulingException(
+        AgentRefusal.reload('This schedule can\'t be saved as it is here.')
       );
     }
   }
@@ -119,20 +144,13 @@ public with sharing class ScheduleGridJoins {
         added.isLocked = ScheduleGridLocks.isLocked(grid, g, b);
         cells[groupAt[g]][blockAt[b]] = kept(
           cells[groupAt[g]][blockAt[b]],
-          added,
-          groups[groupAt[g]].name,
-          blocks[blockAt[b]].name
+          added
         );
       }
     }
 
-    /** Which of two cells the joined one is; the other's item is named. */
-    private Cell kept(
-      Cell first,
-      Cell second,
-      String groupName,
-      String blockName
-    ) {
+    /** Which of two cells the joined one is; it remembers what the other held. */
+    private Cell kept(Cell first, Cell second) {
       if (first.isFree()) {
         return second;
       }
@@ -143,35 +161,51 @@ public with sharing class ScheduleGridJoins {
         first.isLocked = first.isLocked || second.isLocked;
         return first;
       }
-      Boolean isSecond = second.isLocked && !first.isLocked;
-      String lost = isSecond ? first.item : second.item;
-      if (lost != '') {
-        leftOut.add(new LeftOut(itemOf(lost).name, groupName, blockName));
+      if (first.isLocked || !second.isLocked) {
+        first.lost.add(second.item);
+        return first;
       }
-      return isSecond ? second : first;
+      second.lost = first.lost;
+      second.lost.add(first.item);
+      return second;
+    }
+
+    /** Names what a joined cell had no room for: each once, and never what stayed. */
+    private void nameLost(Integer g, Integer b) {
+      Set<String> known = new Set<String>{ '', slotOf(cells[g][b].item) };
+      for (String item : cells[g][b].lost) {
+        if (known.add(slotOf(item))) {
+          leftOut.add(new LeftOut(itemOf(item), groups[g], blocks[b]));
+        }
+      }
     }
 
     private Boolean isSame(String one, String other) {
-      return one == other ||
-        (one != '' &&
-        other != '' &&
-        SlotIds.of(itemOf(one)).equals(SlotIds.of(itemOf(other))));
+      return slotOf(one).equals(slotOf(other));
+    }
+
+    /** What a cell's item number stands for, as its slot; '' when Open. */
+    private String slotOf(String item) {
+      return item == '' ? '' : SlotIds.of(itemOf(item));
     }
 
     private ScheduleGrid.Item itemOf(String item) {
       return grid.items[Integer.valueOf(item) - 1];
     }
 
+    /** Writes the joined day, naming what each of its cells had no room for. */
     private void write() {
       Boolean hasLocks = !grid.locks.isEmpty();
       grid.blocks = blocks;
       grid.groups = groups;
       grid.rows = new List<List<String>>();
       grid.locks = new List<List<String>>();
-      for (List<Cell> row : cells) {
+      for (Integer g = 0; g < cells.size(); g++) {
+        List<Cell> row = cells[g];
         List<String> held = new List<String>();
         List<String> locked = new List<String>();
         for (Integer b = 0; b < row.size(); b++) {
+          nameLost(g, b);
           // It still carries on only where the cell before it holds the same.
           Boolean carriesOn =
             row[b].carriesOn &&

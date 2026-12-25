@@ -53,7 +53,7 @@ public with sharing class ManualWeekCopy {
         !skipPlaces.contains(place)
       ) {
         for (Integer sg = 0; sg < source.grid.groups.size(); sg++) {
-          copyGroup(source.grid, sg, target);
+          copyGroup(source, sg, target);
         }
       }
     }
@@ -104,7 +104,7 @@ public with sharing class ManualWeekCopy {
   /** A source day the new week has no match for: its activities are listed, not dropped. */
   private void listUnmatched(Map<String, ScheduleDays.DayGrid> byWeekday) {
     for (ScheduleDays.DayGrid day : byWeekday.values()) {
-      if (ManualWeekPlacements.hasActivities(day.grid)) {
+      if (ManualWeekPlacements.hasActivities(day)) {
         leftOut.add(
           sourceNames.get(day.day) +
             ': ' +
@@ -115,10 +115,11 @@ public with sharing class ManualWeekCopy {
   }
 
   private void copyGroup(
-    ScheduleGrid source,
+    ScheduleDays.DayGrid sourceDay,
     Integer sg,
     ScheduleDays.DayGrid day
   ) {
+    ScheduleGrid source = sourceDay.grid;
     String groupId = source.groups[sg].id;
     if (skipGroups.contains(Id.valueOf(groupId))) {
       return;
@@ -137,9 +138,7 @@ public with sharing class ManualWeekCopy {
       ) {
         continue;
       }
-      String why = target.g < 0
-        ? 'not at camp this ' + rules.weekWord()
-        : whyNot(p, target);
+      String why = whyNot(p, target);
       if (why == null) {
         add(p, target);
       } else {
@@ -154,10 +153,19 @@ public with sharing class ManualWeekCopy {
         );
       }
     }
+    // What the source day itself had no room for isn't there to copy, so it is listed too.
+    if (target.g >= 0) {
+      leftOut.addAll(
+        ManualWeekPlacements.noRoomSaid(sourceDay, sg, targetNames.get(day.day))
+      );
+    }
   }
 
   /** Why a placement can't go on the target row, or null when it can. */
   private String whyNot(ManualWeekPlacements.Placement p, Target target) {
+    if (target.g < 0) {
+      return 'not at camp this ' + rules.weekWord();
+    }
     String why = rules.whyNotItem(p.slot);
     if (why != null) {
       return why;

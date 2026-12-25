@@ -48,6 +48,8 @@ function importOf({ blocks, divisions, rows }) {
 function imported(camp) {
   const { proposal, days } = importOf(camp);
   const { b, g, i, r } = days[0].grid;
+  // Everything listed is in a cell: nothing left out keeps its place in the list.
+  i.forEach((_, n) => expect(r.join().split(",")).toContain(String(n + 1)));
   return {
     blocks: b.map(([id]) => id),
     groups: g.map(([id]) => id),
@@ -104,6 +106,129 @@ describe("INGEST-4.20: two time blocks kept as one", () => {
   });
 });
 
+describe("INGEST-4.20: a long activity that meets a block kept twice", () => {
+  // A short Snack inside a long Trip: the file's two outer rows are both kept as Trip.
+  const OPENING = ["b0", "Opening", at(8), at(9)];
+  const TRIP = ["b1", "Trip", at(9), at(12)];
+  const SNACK = ["b2", "Snack", at(10), at(10, 15)];
+  const week = (blocks, ...rows) =>
+    imported({
+      blocks,
+      divisions: [JUNIORS],
+      rows: [["Time", "Bunk 1"], ...rows]
+    });
+
+  it("starts again after a cell that holds something else, never carrying that on", () => {
+    expect(
+      week(
+        [OPENING, TRIP, SNACK],
+        ["8:00-9:00", "Swim"],
+        ["9:00-10:00", ""],
+        ["10:00-10:15", "Art"],
+        ["10:15-12:00", "Art"]
+      )
+    ).toEqual({
+      blocks: ["b0", "b1", "b2"],
+      groups: ["g1"],
+      rows: [["Swim", "Art", "Art"]],
+      said: []
+    });
+  });
+
+  it("starts in the day's first cell, never carrying on from nothing", () => {
+    expect(
+      week(
+        [TRIP, SNACK],
+        ["9:00-10:00", ""],
+        ["10:00-10:15", "Art"],
+        ["10:15-12:00", "Art"]
+      )
+    ).toMatchObject({ rows: [["Art", "Art"]], said: [] });
+  });
+
+  // Both of the file's first rows are Morning; Art runs over the second and on into Midday.
+  const MORNING = ["b1", "Morning", at(9), at(10)];
+  const MIDDAY = ["b2", "Midday", at(10), at(11)];
+  const LATE = ["b3", "Late", at(11), at(12)];
+
+  it("keeps the part that fits, and says the cell it lost", () => {
+    expect(
+      week(
+        [MORNING, MIDDAY],
+        ["9:00-9:30", "Swim"],
+        ["9:30-10:00", "Art"],
+        ["10:00-11:00", "Art"]
+      )
+    ).toMatchObject({ rows: [["Swim", "Art"]], said: [["Art", 5, TAKEN]] });
+  });
+
+  it("is said when it is a later cell that it lost, by that cell", () => {
+    const camp = {
+      blocks: [
+        ["b1", "Period 1", at(9), at(9, 45)],
+        ["b2", "Period 2", at(9, 50), at(10, 35)]
+      ],
+      divisions: [
+        ["d1", "Juniors", [["g3", "Bunk 3"]]],
+        ["d2", "Seniors", []],
+        ["d3", "Explorers", []]
+      ],
+      rows: [
+        ["Time", "Seniors - Bunk 3", "Explorers - Bunk 3"],
+        ["9:00-9:45", "", "Art"],
+        ["9:50-10:35", "Swim", "Art"]
+      ]
+    };
+    expect(imported(camp)).toMatchObject({
+      rows: [["Art", "Swim"]],
+      said: [["Art", 5, TAKEN]]
+    });
+    const [art] = unplacedLines(importOf(camp).proposal, terms);
+    expect(art.whereText).toContain("Monday, Period 2");
+  });
+
+  it("keeps its later cells from what comes after it", () => {
+    expect(
+      imported({
+        blocks: [
+          ["b1", "Period 1", at(9), at(9, 45)],
+          ["b2", "Period 2", at(9, 50), at(10, 35)]
+        ],
+        divisions: [
+          ["d1", "Juniors", [["g3", "Bunk 3"]]],
+          ["d2", "Seniors", []],
+          ["d3", "Explorers", []]
+        ],
+        rows: [
+          ["Time", "Seniors - Bunk 3", "Explorers - Bunk 3"],
+          ["9:00-9:45", "Swim", ""],
+          ["9:50-10:35", "Swim", "Art"]
+        ]
+      })
+    ).toMatchObject({ rows: [["Swim", "^"]], said: [["Art", 5, TAKEN]] });
+  });
+
+  it("four kept as one: what lost is said once, never what stayed", () => {
+    const said = (...names) =>
+      week(
+        [MORNING, LATE],
+        ...names.map((name, i) => [`9:${i}5-9:${i + 1}5`, name]),
+        ["11:00-12:00", "Music"]
+      );
+    expect(said("Swim", "Art", "Drama", "Art")).toMatchObject({
+      rows: [["Swim", "Music"]],
+      said: [
+        ["Art", 5, TAKEN],
+        ["Drama", 5, TAKEN]
+      ]
+    });
+    expect(said("Swim", "Art", "Swim")).toMatchObject({
+      rows: [["Swim", "Music"]],
+      said: [["Art", 5, TAKEN]]
+    });
+  });
+});
+
 describe("INGEST-4.20: two groups kept as one", () => {
   const week = (seniors, explorers) =>
     imported({
@@ -130,6 +255,28 @@ describe("INGEST-4.20: two groups kept as one", () => {
       rows: [["Swim", "Music"]],
       said: [["Art", 5, TAKEN]]
     });
+  });
+
+  it("the group the file names first stays first, on a page read by activity", () => {
+    // Period 2 is read Swim (Seniors), then Art (Explorers); the file named Explorers first.
+    expect(
+      imported({
+        blocks: [
+          ["b1", "Period 1", at(9), at(9, 45)],
+          ["b2", "Period 2", at(9, 50), at(10, 35)]
+        ],
+        divisions: [
+          ["d1", "Juniors", [["g3", "Bunk 3"]]],
+          ["d2", "Seniors", []],
+          ["d3", "Explorers", []]
+        ],
+        rows: [
+          ["Time", "Swim", "Art"],
+          ["9:00-9:45", "Explorers - Bunk 3", ""],
+          ["9:50-10:35", "Seniors - Bunk 3", "Explorers - Bunk 3"]
+        ]
+      })
+    ).toMatchObject({ rows: [["Swim", "Art"]], said: [["Swim", 5, TAKEN]] });
   });
 });
 

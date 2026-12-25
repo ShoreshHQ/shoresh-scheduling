@@ -98,6 +98,7 @@ public with sharing class ScheduleDaySaves {
       );
       for (DaySave save : savesBySchedule.get(scheduleId)) {
         batch.add(save);
+        NotPlacedUnsaid.isGone(scheduleId, save.day);
       }
       toSave.addAll(batch.toSave);
       toDelete.addAll(batch.toDelete);

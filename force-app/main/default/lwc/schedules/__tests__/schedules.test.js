@@ -137,7 +137,11 @@ describe("c-schedules", () => {
       specials: {
         days: [],
         events: [],
-        notPlaced: ["Relay · Bunk 3 · Tuesday · Opening"]
+        // Two of its groups can share a name: both are listed.
+        notPlaced: [
+          "Relay · Bunk 3 · Tuesday · Opening",
+          "Relay · Bunk 3 · Tuesday · Opening"
+        ]
       }
     }));
     const element = await render();
@@ -147,6 +151,7 @@ describe("c-schedules", () => {
       [...list.querySelectorAll("li")].map((li) => li.textContent)
     ).toEqual([
       "Art · Bunk 3 · Monday · Morning",
+      "Relay · Bunk 3 · Tuesday · Opening",
       "Relay · Bunk 3 · Tuesday · Opening"
     ]);
     expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);

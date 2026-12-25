@@ -91,7 +91,7 @@ function campWith(days: Day[]): CampWeek {
 /** What each cell of a row holds, by its record, or its name with none: what carries on, too. */
 function held(
   row: string,
-  items: readonly { readonly id: string | null; readonly name: string }[]
+  items: readonly { readonly id?: string | null; readonly name: string }[]
 ): string[] {
   let at = "";
   return row.split(",").map((cell) => {

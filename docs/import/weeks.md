@@ -336,17 +336,24 @@ Each rule is clue, meaning, example, test.
     Meaning: the week has that block or group once. Each cell holds what either has there; the same
     in both is no clash. Where they differ, the first in the file's order stays, and the other is
     listed in the review: "something else is already in that cell". Example: 9:00-9:30 Swim and
-    9:30-10:00 Art, both kept as Morning, is Swim in Morning, and Art is listed.
+    9:30-10:00 Art, both kept as Morning, is Swim in Morning, and Art is listed. An activity over
+    several blocks keeps the ones that are free, and is listed once for what it lost: last year's
+    week is shown as far as it can be, as a hand edit that runs out of room is. (Rule 7.5 of the
+    engine, never shortened, is about what Shoresh places itself.)
     A week imported before this rule still holds the block or group twice. It is joined as it is
     read, and the stored version is never changed: a locked cell stays before an unlocked one, else
-    the first. What had no room is listed when the week is restored or opened, on the Schedules
-    page, in a special day's own schedule and to an AI that reads the draft or the published
-    week: "Not placed: the cell was taken" (CORE-6.1). A day with either one twice is refused when
-    it is saved.
+    the first. What had no room is listed, once a cell and never what stayed (CORE-6.1): when the
+    week is opened, restored or undone, on the Schedules page and in a special day's own schedule
+    ("Not placed: the cell was taken"); when another week starts from it or it is applied to one
+    ("Soccer · Bunk 3 · Monday: Morning was taken"); and to an AI that reads, publishes, downloads
+    or saves a version of it, or makes the first change to it, after which it is stored nowhere. A
+    day with either one twice is refused when it is saved: "This schedule can't be saved as it is
+    here. Reload the page."
     Test: `joined.test.js`; `ScheduleGridJoinsTest` and the shared cases
     `staticresources/JoinExamples.json`, which the Rust core builds in `joined-day.test.ts`. Code:
-    `version.js` `gridOf`; `ScheduleGridJoins`, `ScheduleDays.readDay`, `ScheduleDaySaves`;
-    `connect/client.js` `notPlacedOf`.
+    `version.js` `gridOf`; `ScheduleGridJoins`, `ScheduleDays.readDay`, `ScheduleDaySaves`,
+    `NotPlacedUnsaid` (an AI's change), `ManualWeekPlacements.noRoomSaid`; `connect/client.js`
+    `notPlacedOf`, `connect/exports.js` `notPlacedIn`.
 
 ## Known limits
 

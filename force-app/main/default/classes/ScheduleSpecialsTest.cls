@@ -95,6 +95,39 @@ private class ScheduleSpecialsTest {
     return draft.Id;
   }
 
+  // A special day's lines name the day it is on: put on two days, each is said for its own.
+  @IsTest
+  static void aSpecialDaySavedWithOneTwiceNamesTheDayItIsOn() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Id fieldDay = ids.get('Field Day');
+      SpecialDates.place(fieldDay, ids.get('Week 1'), 'Wednesday');
+      PlanPart__c plan = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialDay__c = :fieldDay
+        WITH SYSTEM_MODE
+        LIMIT 1
+      ];
+      update new PlanPart__c(
+        Id = plan.Id,
+        Plan__c = '{"b":[["b1","Relays","09:00","10:00"]],"g":[["s1","Blue"],["s1","Blue"]],"i":[["T","","Tug of war"],["T","","Sack race"]],"r":["1","2"]}'
+      );
+      Test.startTest();
+      ScheduleViews.ScheduleView view = SchedulesController.openSchedule(
+        ids.get('Draft')
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Sack race · Blue · Tuesday · Relays',
+          'Sack race · Blue · Wednesday · Relays'
+        },
+        view.specials.notPlaced
+      );
+    }
+  }
+
   // CORE-6.1: Color War's own schedule saved with Blue twice (before INGEST-4.20) is shown joined,
   // as it is now and as it was published, saying what had no room; what is stored stays.
   @IsTest

@@ -24,9 +24,7 @@ public with sharing class ScheduleDays {
   public static List<String> notPlaced(List<DayGrid> days) {
     List<String> lines = new List<String>();
     for (DayGrid day : days) {
-      for (ScheduleGridJoins.LeftOut each : day.leftOut) {
-        lines.add(each.said(day.day));
-      }
+      lines.addAll(ScheduleGridJoins.said(day.leftOut, day.day));
     }
     return lines;
   }
@@ -81,6 +79,7 @@ public with sharing class ScheduleDays {
     Map<Id, List<DayGrid>> out = new Map<Id, List<DayGrid>>();
     for (Id scheduleId : partsBySchedule.keySet()) {
       out.put(scheduleId, daysFrom(partsBySchedule.get(scheduleId)));
+      NotPlacedUnsaid.wereRead(scheduleId, out.get(scheduleId));
     }
     return out;
   }

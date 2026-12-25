@@ -258,7 +258,7 @@ export default class SpecialSchedule extends LightningElement {
   /** What a day saved with a group twice had no room for, until it is saved again. */
   get notPlaced() {
     const lines = (this.view && this.view.schedule.notPlaced) || [];
-    return lines.length ? lines : null;
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
   get hasEntries() {
     const day = this.day;

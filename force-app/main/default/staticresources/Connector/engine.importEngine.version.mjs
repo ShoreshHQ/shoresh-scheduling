@@ -289,7 +289,8 @@ function dayGrid(t, groups, placements, context, own) {
  * The grid of one day for one program's groups, or (a special day, INGEST-4.11) for several
  * programs' together: the blocks each part's cells use, in time order, and every part's groups.
  * Blocks kept as one of the camp's, and groups kept as one, are one column or row (INGEST-4.20):
- * where they differ, the first in the file's order stays and the other is said, not placed.
+ * where they differ, the first in the file's order stays. What fits of the other stays too, and the
+ * cell it lost is said, once for each thing that lost it.
  */
 function gridOf(parts, context, own) {
   const blocks = parts
@@ -321,9 +322,10 @@ function gridOf(parts, context, own) {
   const groups = sent.filter(
     (x, i) => sent.findIndex((y) => y.key === x.key) === i
   );
-  const rows = groups.map(() => blocks.map(() => ""));
-  // The item that has each cell, carried on into it or not.
-  const holds = groups.map(() => blocks.map(() => ""));
+  // What has each cell ({ name, number, carriesOn }), and what each cell already said it lost. The
+  // file's same name in both is no clash, though a fixed activity is an item for each of its rows.
+  const cells = groups.map(() => blocks.map(() => null));
+  const lost = new Set();
   const items = new Items();
   const sentAt = (p, t) =>
     sent.findIndex((x) => x.name === p.group && x.timetable === t.index);
@@ -347,31 +349,46 @@ function gridOf(parts, context, own) {
       context.unmatched.push({ ...p, why: "groupLeftOut" });
     } else {
       const name = item.name || p.text;
-      const same = JSON.stringify([item.kind, item.key, name]);
-      const columns = blocksOf(p)
-        .map((b) => column.get(`${part}|${b}`))
-        .filter((c) => c !== undefined);
-      if (
-        start === undefined ||
-        columns.some((c) => holds[g][c] !== "" && holds[g][c] !== same)
-      ) {
+      if (start === undefined) {
         context.unmatched.push({ ...p, why: "twoAtOnce" });
         continue;
       }
-      const number = items.number(item.kind, item.key, name);
-      if (rows[g][start] === "") {
-        rows[g][start] = number;
-      }
-      for (const c of columns) {
-        holds[g][c] = same;
-        if (rows[g][c] === "") {
+      const unsaid = [];
+      for (const b of blocksOf(p)) {
+        const c = column.get(`${part}|${b}`);
+        if (c === undefined) continue;
+        const said = `${g}|${c}|${name}`;
+        if (!cells[g][c]) {
           // An elective set holds each time block on its own (ADR 0018 choice 21), so a double
           // period is the set in both blocks, not one cell carried on.
-          rows[g][c] = item.kind === "E" ? number : "^";
+          const carriesOn = c !== start && item.kind !== "E";
+          const number = items.number(item.kind, item.key, name);
+          cells[g][c] = { name, number, carriesOn };
+        } else if (cells[g][c].name !== name && !lost.has(said)) {
+          lost.add(said);
+          unsaid.push(b);
         }
+      }
+      if (unsaid.length) {
+        const [first] = unsaid;
+        context.unmatched.push({
+          ...p,
+          block: first === p.blockIndex ? p.block : t.blocks[first].name,
+          why: "twoAtOnce"
+        });
       }
     }
   }
+  // It carries on only from the cell just before; past anything else it starts again.
+  const rows = cells.map((row) =>
+    row.map((cell, c) => {
+      if (!cell) return "";
+      const before = row[c - 1];
+      return cell.carriesOn && before && before.number === cell.number
+        ? "^"
+        : cell.number;
+    })
+  );
   return {
     b: blocks.map((b, i) => [
       own ? `b${i + 1}` : b.id || `B|${b.t.key}|${b.fileKey}`,

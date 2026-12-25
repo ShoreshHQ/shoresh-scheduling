@@ -409,7 +409,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   /** Just after Start a blank week: fixed or recurring activities whose slot was taken. */
   get notPlaced() {
     const lines = (this.draft && this.draft.notPlaced) || [];
-    return lines.length ? lines : null;
+    return lines.length ? lines.map((text, key) => ({ key, text })) : null;
   }
 
   get showStart() {

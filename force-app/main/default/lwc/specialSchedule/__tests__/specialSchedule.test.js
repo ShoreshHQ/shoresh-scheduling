@@ -194,11 +194,17 @@ describe("c-special-schedule", () => {
     const plan = dayPlan();
     const { element } = await render({
       ...plan,
-      schedule: { ...plan.schedule, notPlaced: ["Art · Cedar · Opening"] }
+      schedule: {
+        ...plan.schedule,
+        notPlaced: ["Art · Cedar · Opening", "Art · Cedar · Opening"]
+      }
     });
     const list = q(element, '[data-id="not-placed"]');
     expect(list.getAttribute("role")).toBe("status");
-    expect(list.querySelector("li").textContent).toBe("Art · Cedar · Opening");
+    // Two groups can share a name: both are listed.
+    expect(
+      [...list.querySelectorAll("li")].map((li) => li.textContent)
+    ).toEqual(["Art · Cedar · Opening", "Art · Cedar · Opening"]);
     expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
     await expect(element).toBeAccessible();
   });

@@ -362,6 +362,58 @@
           "block": "Morning"
         }
       ]
+    },
+    {
+      "name": "three times, the second and third the same: left out once",
+      "saved": {
+        "b": [["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"], ["A", "art", "Art"]],
+        "r": ["1,2,2"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1"]
+      },
+      "leftOut": [{"name": "Art", "group": "Bunk 1", "block": "Morning"}]
+    },
+    {
+      "name": "three times, the third the second's, locked: what stays is not left out",
+      "saved": {
+        "b": [["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"], ["A", "art", "Art"]],
+        "r": ["1,2,2"],
+        "l": [",,1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "art", "Art"]],
+        "r": ["1"],
+        "l": ["1"]
+      },
+      "leftOut": [{"name": "Swim", "group": "Bunk 1", "block": "Morning"}]
+    },
+    {
+      "name": "three times, what lost first is said when a locked one takes the cell",
+      "saved": {
+        "b": [["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"], ["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"], ["A", "art", "Art"], ["A", "music", "Music"]],
+        "r": ["1,2,3"],
+        "l": [",,1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "music", "Music"]],
+        "r": ["1"],
+        "l": ["1"]
+      },
+      "leftOut": [{"name": "Swim", "group": "Bunk 1", "block": "Morning"}, {"name": "Art", "group": "Bunk 1", "block": "Morning"}]
     }
   ]
 }
