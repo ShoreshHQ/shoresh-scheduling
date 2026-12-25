@@ -23,7 +23,6 @@ import {
   kindsOf,
   list,
   matching,
-  nothing,
   oneOf,
   orNull,
   record,
@@ -273,8 +272,18 @@ export const notes = record({
   v: whole(1, 1),
   open: list(openNote, MANY),
   blank: list(blankNote, MANY),
-  /** What the imported week holds a build to. None is kept yet, so there is nothing to say. */
-  floor: nothing,
+  /** How the build falls short of the week imported before it; null when it doesn't (GEN-8.23). */
+  floor: orNull(
+    record({
+      /** `frame`: that week's days, time blocks or groups aren't this week's. */
+      kind: oneOf("frame", "emptier"),
+      /** The imported week's name. */
+      name: orNull(name),
+      built: whole(0, 1000000),
+      /** Its cells filled; null when it wasn't compared. */
+      imported: orNull(whole(0, 1000000))
+    })
+  ),
   cut: whole(0, 1000000)
 });
 export type Notes = Of<typeof notes>;

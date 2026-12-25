@@ -637,11 +637,17 @@ export const byHandCases: Readonly<
           v: 1,
           open: [note(0), note(1)],
           blank: [],
-          floor: null,
+          floor: { kind: "emptier", name: "Week 1", built: 2, imported: 3 },
           cut: 0
         }
       });
       const opened = await open(camp);
+      assert.deepEqual(opened.schedule.notes?.floor, {
+        kind: "emptier",
+        name: "Week 1",
+        built: 2,
+        imported: 3
+      });
       const whole = runOf(opened, []);
       const { slots } = rowOf(opened);
       // As many cells as the first placement is long, and never the last.
@@ -666,5 +672,7 @@ export const byHandCases: Readonly<
         (await open(camp)).schedule.notes?.open,
         [note(0), note(1)].slice(length)
       );
+      // Its counts are the build's.
+      assert.equal((await open(camp)).schedule.notes?.floor, null);
     }
 };

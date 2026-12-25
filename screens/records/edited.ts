@@ -446,7 +446,7 @@ export function withLockChange(
 
 /**
  * The engine's notes without its reasons for cells a person changed since: what they left Open says
- * what the week as it stands shows.
+ * what the week as it stands shows. The floor's counts are the build's, so any change drops it.
  */
 export function notesAfter(
   notes: Notes | null,
@@ -462,6 +462,7 @@ export function notesAfter(
   );
   return {
     ...notes,
+    floor: null,
     open: notes.open.filter(
       ([date, group, block]) => !changed.has(`${date}|${group}|${block}`)
     )

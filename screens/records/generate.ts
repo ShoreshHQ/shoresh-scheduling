@@ -107,11 +107,18 @@ export function groupsHere({
 /** Every cell but what is locked or set, or only the cells that are open. */
 export type BuildMode = "full" | "fillOpen";
 
+/** The week as it was imported, which a build is held to (GEN-8.19). */
+export interface ImportedWeek {
+  readonly name: string | null;
+  readonly days: readonly Day[];
+}
+
 /** What the core calls a camp: the setup and the week's days as it reads them. */
 export function campForCore(
   opened: CampWeek,
   option: number,
-  mode: BuildMode = "full"
+  mode: BuildMode = "full",
+  imported?: ImportedWeek
 ): object {
   const { season, program, week, schedule } = opened;
   const { count, first } = campDays(program.days, season.startDate);
@@ -126,6 +133,10 @@ export function campForCore(
     option,
     mode,
     days: schedule.days.map(dayForCore),
+    ...(imported && {
+      imported: imported.days.map(dayForCore),
+      importedName: imported.name
+    }),
     locks: locksOf(schedule.days),
     // A group away this week is left out, so its row stays as it is.
     groups: [...groupsHere(opened).values()],
@@ -173,13 +184,16 @@ export function campForCore(
 export function generateRequest(
   opened: CampWeek,
   option: number,
-  mode?: BuildMode
+  mode?: BuildMode,
+  imported?: ImportedWeek
 ): string {
   return JSON.stringify({
     call: "generate",
-    camp: campForCore(opened, option, mode)
+    camp: campForCore(opened, option, mode, imported)
   });
 }
+
+type NotedFloor = Notes["floor"];
 
 /** The parts of the core's `generate` answer that are kept or handed back to it. */
 export interface BuiltWeek {
@@ -194,7 +208,49 @@ export interface BuiltWeek {
   }[];
   readonly openCells: readonly object[];
   readonly setupBlank: readonly object[];
-  readonly floor: object;
+  readonly floor: {
+    readonly importedName: string | null;
+    /** Null when the imported week wasn't compared. */
+    readonly imported: number | null;
+    readonly built: number;
+    /** Said already, in the camp's words; null when there is nothing to say. */
+    readonly reason: string | null;
+  };
+}
+
+/** What the notes keep of a build's floor: its reason as a code, told as `c/engine` notesOf tells it. */
+function floorOf(floor: BuiltWeek["floor"]): NotedFloor {
+  return floor.reason === null
+    ? null
+    : {
+        kind: floor.imported === null ? "frame" : "emptier",
+        name: floor.importedName,
+        built: floor.built,
+        imported: floor.imported
+      };
+}
+
+/** The core's `writeWhy` request. It takes the floor's code: a sentence doesn't compile here. */
+function whyRequest(
+  camp: object,
+  week: object,
+  locked: readonly string[],
+  floor: NotedFloor
+): string {
+  return JSON.stringify({
+    call: "writeWhy",
+    camp,
+    week,
+    given: {
+      locked,
+      floor: floor && {
+        reason: floor.kind,
+        importedName: floor.name,
+        built: floor.built,
+        imported: floor.imported
+      }
+    }
+  });
 }
 
 /**
@@ -237,10 +293,9 @@ export function whyOfBuilt(
   option: number,
   built: BuiltWeek
 ): string {
-  return JSON.stringify({
-    call: "writeWhy",
-    camp: campForCore(opened, option),
-    week: {
+  return whyRequest(
+    campForCore(opened, option),
+    {
       ...built,
       // Said by the names the week was opened with, as they will be when it is opened again.
       days: built.days.map((day, d) => ({
@@ -249,17 +304,17 @@ export function whyOfBuilt(
         groups: opened.schedule.days[d]?.groups
       }))
     },
-    given: { locked: keptOf(opened, opened.schedule.days), floor: built.floor }
-  });
+    keptOf(opened, opened.schedule.days),
+    floorOf(built.floor)
+  );
 }
 
 /** The same question about a built week opened from records. Its answer is null when setup stops it. */
 export function whyOfKept(opened: CampWeek): string {
   const { days, notes, option } = opened.schedule;
-  return JSON.stringify({
-    call: "writeWhy",
-    camp: campForCore(opened, option ?? 1),
-    week: {
+  return whyRequest(
+    campForCore(opened, option ?? 1),
+    {
       days: days.map(dayForCore),
       openCells: (notes?.open ?? []).map(
         ([date, groupId, blockId, why, shortGroupId, shortActivityId]) => ({
@@ -272,8 +327,9 @@ export function whyOfKept(opened: CampWeek): string {
       ),
       setupBlank: (notes?.blank ?? []).map(([field, id]) => ({ field, id }))
     },
-    given: { locked: keptOf(opened, days), floor: null }
-  });
+    keptOf(opened, days),
+    notes?.floor ?? null
+  );
 }
 
 /** The save of a built week, made from the week as it was opened. */
