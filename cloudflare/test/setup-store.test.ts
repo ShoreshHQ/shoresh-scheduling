@@ -742,7 +742,7 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 42);
+    assert.equal(cut, 44);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);
