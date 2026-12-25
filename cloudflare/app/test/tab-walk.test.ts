@@ -200,6 +200,42 @@ describe(
         }
       }));
 
+    it("is kept until its day is up where the browser never says a tab was only asleep: closed and opened again too", () =>
+      RealTabs.walked(async (real) => {
+        // As Safari and Firefox are.
+        await real.context.addInitScript(() => {
+          delete (Document.prototype as { wasDiscarded?: boolean })
+            .wasDiscarded;
+        });
+        const closed = await real.camp();
+        await rename(closed, "Acorn Owls");
+        const other = await real.camp("small");
+        await closed.close();
+        await real.tabs.waitForTimeout(PAST_A_MINUTE);
+        assert.deepEqual(
+          await other.evaluate(() =>
+            Object.keys(localStorage).filter((one) =>
+              one.startsWith("app-left ")
+            )
+          ),
+          [],
+          "nothing says its records may go"
+        );
+        const reopened = await real.reopen("medium");
+        assert.equal(await firstBunk(reopened), "Acorn Owls");
+        assert.equal(
+          await reopened.evaluate(() => "wasDiscarded" in document),
+          false
+        );
+        // A day later it is gone, and that is what the first page says.
+        await reopened.evaluate(() => {
+          Storage.prototype.setItem = () => undefined;
+          sessionStorage["app-here"] = String(Date.now() - 24 * 3_600_000);
+        });
+        await reopened.reload();
+        await isFirst(reopened, true);
+      }));
+
     it("goes on after a crash when it is back within the minute, and starts over later", () =>
       RealTabs.walked(async (real) => {
         const page = await real.camp();

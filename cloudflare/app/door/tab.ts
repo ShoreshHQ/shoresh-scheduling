@@ -3,9 +3,9 @@
  *
  * A tab says it is here every few seconds, and as its page is left, in its own sessionStorage. The browser
  * gives that back to a closed tab it opens again, or a session it restores, so a page that finds the camp
- * of a tab last here longer ago than `LEFT` gives it up. One the browser put to sleep is known by
- * `document.wasDiscarded`, which only Chrome and those made from it have: elsewhere a tab woken later than
- * `LEFT` starts over too.
+ * of a tab last here longer ago than `LEFT` gives it up, unless the browser says it only put the tab to
+ * sleep. One that never can say so (Safari, Firefox) may bring back a tab it shut down as if it had been
+ * closed: there the camp is kept, a closed tab's too, until its day is up (Greg, 2026-12-25).
  */
 import type { Save, Shelf } from "./shelf.ts";
 
@@ -44,7 +44,7 @@ export const idsHere = (): string[] =>
     (name) => idOf(sessionStorage.getItem(name)) ?? []
   );
 
-/** Every id whose page was left, with when it may be deleted. No sign: its tab is open, asleep or crashed. */
+/** Every id whose page was left, with when it may be deleted. No sign: its tab is open, asleep or crashed, or can't be told from one asleep. */
 export const signs = (): Map<string, number> =>
   new Map(
     namesIn(localStorage, SIGN).map((name) => [
@@ -92,8 +92,9 @@ function forget(names: readonly string[]): void {
   sessionStorage.removeItem(CAMP);
 }
 
-const wasAsleep = (): boolean =>
-  (document as { wasDiscarded?: boolean }).wasDiscarded === true;
+/** Whether the browser put this tab to sleep since it was last here; undefined where it never says. */
+const wasAsleep = (): boolean | undefined =>
+  (document as { wasDiscarded?: boolean }).wasDiscarded;
 
 /**
  * Before anything of a camp is read: whether this tab may go on with what it keeps. If not, it keeps
@@ -109,11 +110,11 @@ export function comesBack(): boolean {
     const last = Number(sessionStorage.getItem(HERE));
     // Since the page was asked for, however long its files took. A clock set back is no time gone by.
     const away = performance.timeOrigin - last;
-    const isOver = away >= DAY;
-    if (names.length === 0 || (wasAsleep() ? !isOver : away < LEFT)) {
+    const isClosed = wasAsleep() === false;
+    if (names.length === 0 || away < (isClosed ? LEFT : DAY)) {
       return true;
     }
-    dataset["gone"] = wasAsleep() ? "day" : "left";
+    dataset["gone"] = isClosed ? "left" : "day";
     forget(names);
     return false;
   } catch {
@@ -130,6 +131,10 @@ export function staysHere(): void {
   document.addEventListener("visibilitychange", sayHere);
   addEventListener("pagehide", ({ persisted }) => {
     sayHere();
+    if (wasAsleep() === undefined) {
+      // It may come back all day: with no sign its records go with the day (`tidy`).
+      return;
+    }
     // Twice as long as the tab itself has: it may be on its way.
     const until = Date.now() + (persisted ? SHOWN_AGAIN : 0) + 2 * LEFT;
     trying(() => {
