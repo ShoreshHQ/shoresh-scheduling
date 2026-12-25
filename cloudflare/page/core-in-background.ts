@@ -15,6 +15,13 @@ interface Asked {
   readonly reject: (error: Error) => void;
 }
 
+/** It was stopped (Cancel) or broke before it answered. Asked again, a fresh one answers. */
+class CoreStopped extends Error {
+  constructor() {
+    super("the core was stopped");
+  }
+}
+
 /** A worker, and when it can be asked. */
 interface Started {
   readonly worker: Worker;
@@ -81,7 +88,7 @@ export function coreInBackground(wasm: string, script: string): CoreAtWork {
 
   const stop = (): void => {
     stops += 1;
-    const why = new Error("the core was stopped");
+    const why = new CoreStopped();
     current?.end(why);
     current = undefined;
     const dropped = [...waiting.values()];
@@ -151,7 +158,7 @@ export function coreInBackground(wasm: string, script: string): CoreAtWork {
       const before = stops;
       const dropIfStopped = (): void => {
         if (stops !== before) {
-          throw new Error("the core was stopped");
+          throw new CoreStopped();
         }
       };
       compiled ??= compile(wasm);
@@ -175,4 +182,22 @@ export function coreInBackground(wasm: string, script: string): CoreAtWork {
     },
     stop
   };
+}
+
+/**
+ * Asks for a save. Cancelling a build stops the core for everyone waiting on it, and a save isn't
+ * what was cancelled: its question changes nothing, so it is asked once more, of the fresh core.
+ */
+export async function askForSave(
+  core: CoreAtWork,
+  request: string
+): Promise<string> {
+  try {
+    return await core.ask(request);
+  } catch (error) {
+    if (error instanceof CoreStopped) {
+      return core.ask(request);
+    }
+    throw error;
+  }
 }

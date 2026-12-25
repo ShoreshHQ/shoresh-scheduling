@@ -43,6 +43,11 @@ export interface SetupUnderTest {
     week: string,
     activity: { readonly id: string; readonly name: string }
   ) => Promise<void>;
+  /** Moves a fixed activity where no save would put it, as a camp from before the check may have it. */
+  readonly moveUnchecked: (
+    fixedActivity: string,
+    timeBlock: string
+  ) => Promise<void>;
 }
 
 export const SEASON = "season-2026";
@@ -636,6 +641,22 @@ export const setupCases: Readonly<
       assert.deepEqual(await (await camp.again()).save(change), done);
       assert.deepEqual(await camp.setup.save(made), first);
       assert.deepEqual(await open(camp.setup), later);
+    },
+
+  "what is kept is what was sent, whatever its sender does with it next":
+    async (camp) => {
+      const now = await full(camp);
+      const art = now.activities.find(({ id }) => id === "art");
+      assert.ok(art);
+      const row = { ...art, name: "Pottery" };
+      const saving = camp.setup.save(changeOf(now, put("activities", row)));
+      row.name = "Typed since";
+      answerOf(await saving);
+      const after = await open(camp.setup);
+      assert.equal(
+        after.activities.find(({ id }) => id === "art")?.name,
+        "Pottery"
+      );
     },
 
   "at the same moment, the same save is done once": async (camp) => {

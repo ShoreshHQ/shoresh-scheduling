@@ -77,14 +77,14 @@ function sideOf(
   next: SeasonSetup,
   written: Written
 ): ClashSide | null {
-  /** Rows changed or taken out, as they were, while what they are about is still there. */
+  /** Rows as they were. */
   const before = <K extends "whoRows" | "weekExceptions">(
-    kind: K
-  ): SeasonSetup[K][number][] => {
-    const { put, gone } = written[kind];
-    const touched = new Set([...gone, ...put.map(({ id }) => id)]);
-    return (was?.[kind] ?? []).filter(({ id }) => touched.has(id));
-  };
+    kind: K,
+    ids: readonly string[]
+  ): SeasonSetup[K][number][] =>
+    (was?.[kind] ?? []).filter(({ id }) => ids.includes(id));
+  const idsOf = (rows: readonly { readonly id: string }[]): string[] =>
+    rows.map(({ id }) => id);
   const isThere = (kind: ListKind, id: string | null): boolean =>
     id !== null && next[kind].some((row) => "id" in row && row.id === id);
 
@@ -92,9 +92,15 @@ function sideOf(
     ({ id, groupsThatFit }) =>
       fitsAt(groupsThatFit) < fitsAt(byId(was?.locations, id)?.groupsThatFit)
   );
-  const backOn = before("weekExceptions").filter(({ week }) =>
-    isThere("weeks", week)
-  );
+  /** Marks that were, in weeks still there: what each was on runs that week again. */
+  const marks = (ids: readonly string[]): SeasonSetup["weekExceptions"] =>
+    before("weekExceptions", ids).filter(({ week }) => isThere("weeks", week));
+  const { put: marksPut, gone: marksGone } = written.weekExceptions;
+  const isPlaceBack = ({
+    group,
+    location
+  }: SeasonSetup["weekExceptions"][number]): boolean =>
+    isThere("groups", group) || isThere("locations", location);
   const other =
     written.weeks.put.some(({ id }) => byId(was?.weeks, id) === undefined) ||
     written.timeBlocks.put.length + written.timeBlocks.gone.length > 0 ||
@@ -109,10 +115,7 @@ function sideOf(
       const old = byId(was?.programs, id);
       return old !== undefined && !sameDays(old.days, days);
     }) ||
-    backOn.some(
-      ({ group, location }) =>
-        isThere("groups", group) || isThere("locations", location)
-    );
+    marks(marksGone).some(isPlaceBack);
   if (other) {
     return "other";
   }
@@ -124,10 +127,16 @@ function sideOf(
     written.recurringActivities.put.length > 0 ||
     written.whoRows.put.some((row) => row.recurringActivity !== null) ||
     // Fewer of them can widen it to everyone.
-    before("whoRows").some(({ recurringActivity }) =>
+    before("whoRows", [
+      ...written.whoRows.gone,
+      ...idsOf(written.whoRows.put)
+    ]).some(({ recurringActivity }) =>
       isThere("recurringActivities", recurringActivity)
     ) ||
-    backOn.some(
+    // One changed to be about something else is said from here whatever it was on
+    // (Apex `SetTimeTriggers.weekExceptionsMoved`).
+    marks(idsOf(marksPut)).some(isPlaceBack) ||
+    marks([...marksGone, ...idsOf(marksPut)]).some(
       ({ fixedActivity, recurringActivity }) =>
         isThere("fixedActivities", fixedActivity) ||
         isThere("recurringActivities", recurringActivity)

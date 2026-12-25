@@ -5,6 +5,7 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
+import { askForSave } from "../../page/core-in-background.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
@@ -22,7 +23,7 @@ if (sessionStorage.getItem("app-camp") !== key) {
   sessionStorage.setItem("app-camp", key);
 }
 const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, (request) =>
-  core.ask(request)
+  askForSave(core, request)
 );
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);

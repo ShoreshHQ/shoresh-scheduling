@@ -378,6 +378,20 @@ export const clashCases: Readonly<
             '"Gym" fits 2 groups at once, but "Flagpole" would have 3 there in Period 1 on ' +
               "Monday in Week 1. Keep it at 3 or more, or move it to another location first."
           )
+        ],
+        [
+          // Not in SetTimeClashesTest: SetTimeGuard.changed, several sides in one save.
+          "the Gym made smaller, and a time block added",
+          [
+            put("locations", location("gym", "Gym", 2)),
+            block("snack", "Snack", "14:00", "14:15", "Afternoon")
+          ],
+          notAllowed(
+            FIXED,
+            "flagpole",
+            '"Gym" fits 2 groups at once, but "Flagpole" would have 3 there in Period 1 on ' +
+              'Monday in Week 1. Change "Flagpole" first, then try again.'
+          )
         ]
       ]);
       // Bigger is never a clash.
@@ -552,6 +566,41 @@ export const clashCases: Readonly<
             "flag",
             '"Carpool" and "Flag" would both have Group A in Period 2 on Monday in Week 2. ' +
               BOTH_FIXED
+          )
+        ],
+        [
+          "Group C's mark in Week 1 made Group B's",
+          [
+            put("weekExceptions", {
+              ...NO_MARK,
+              id: "c-away",
+              week: "week-1",
+              group: "group-b"
+            })
+          ],
+          notAllowed(
+            RECURRING,
+            "lunch-c",
+            '"Break" and "Lunch C" would both have Group C in Lunch on Monday in Week 1. ' +
+              'Change the time block, length, or weeks of "Break", or the days, who it covers, or ' +
+              'weeks of "Lunch C" (a recurring activity).'
+          )
+        ],
+        [
+          "the Pool's mark in Week 2 made the Gym's",
+          [
+            put("weekExceptions", {
+              ...NO_MARK,
+              id: "pool-closed",
+              week: "week-2",
+              location: "gym"
+            })
+          ],
+          notAllowed(
+            FIXED,
+            "rest",
+            '"Pool" fits 1 group at once, but "Rest" would have 3 there in Period 1 on Monday ' +
+              'in Week 2. Choose another location, or raise how many groups fit at "Pool".'
           )
         ],
         [
@@ -771,6 +820,73 @@ export const clashCases: Readonly<
             '"Flagpole" and "Swim" would both have Group A in Period 1 on Monday in Week 1. ' +
               'Change the Period, length, or Shavuot of "Flagpole", or the days, who it covers, ' +
               'or Shavuot of "Swim" (an Iruah).'
+          )
+        ]
+      ]);
+    },
+
+  "clash: a camp that already holds one can still save what doesn't make one":
+    async (camp) => {
+      await made(
+        camp,
+        add(FIXED, fixed("flagpole", "Flagpole")),
+        add(FIXED, fixed("carpool", "Carpool", { timeBlock: "period-2" })),
+        add(FIXED, fixed("rest", "Rest", { timeBlock: "lunch" })),
+        add("electiveSets", {
+          id: "chugim",
+          name: "Chugim",
+          timeBlock: null,
+          lastTimeBlock: null,
+          days: []
+        }),
+        add("weekExceptions", {
+          ...NO_MARK,
+          id: "a-away",
+          week: "week-4",
+          group: "group-a"
+        })
+      );
+      await camp.moveUnchecked("carpool", "period-1");
+      const setup = await camp.again();
+      const now = await open(setup);
+      const [main] = now.programs;
+      const [week] = now.weeks;
+      assert.ok(main && week);
+      const each: Record<string, RowChange> = {
+        "a week renamed": put("weeks", { ...week, name: "First Week" }),
+        "a group renamed": put(
+          "groups",
+          group("group-a", "Owls", "juniors", 1)
+        ),
+        "a program renamed": put("programs", { ...main, name: "Day Camp" }),
+        "a location that fits more": put(
+          "locations",
+          location("gym", "Gym", 9)
+        ),
+        "who an elective set is for": add("whoRows", {
+          id: "chugim-for",
+          recurringActivity: null,
+          electiveSet: "chugim",
+          division: null,
+          group: "group-a"
+        }),
+        "a fixed activity deleted": gone(FIXED, "rest"),
+        "a week deleted, a group's mark with it": gone("weeks", "week-4")
+      };
+      for (const [what, row] of Object.entries(each)) {
+        const reply = await setup.save(changeOf(await open(setup), row));
+        assert.ok("answer" in reply, `${what}: ${JSON.stringify(reply)}`);
+      }
+      // It is there all along, and is said when something that could make one is saved.
+      await refusedEach(camp, [
+        [
+          "one of the two renamed",
+          [put(FIXED, fixed("flagpole", "Flag"))],
+          notAllowed(
+            FIXED,
+            "flagpole",
+            '"Carpool" and "Flag" would both have Owls in Period 1 on Monday in First Week. ' +
+              BOTH_FIXED
           )
         ]
       ]);

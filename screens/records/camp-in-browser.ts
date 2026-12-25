@@ -8,6 +8,7 @@ import {
   weekRecords,
   type AskCore,
   type FoundWeek,
+  type LookFor,
   type WhichWeek
 } from "./in-browser.ts";
 import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
@@ -53,10 +54,15 @@ function rowsForWeek(setup: SeasonSetup, week: string): object {
   );
 }
 
-/** One program's week of the camp kept, as the camp's own Worker gives it (`CampWeeks.read`). */
+/**
+ * One program's week of the camp kept, as the camp's own Worker gives it (`CampWeeks.read`), and looks
+ * for it to save over (`CampWeeks.save`): a second program stops a week being opened, never what was
+ * done to it from being kept.
+ */
 function weekIn(
   camp: InMemory,
-  { season, program, week }: WhichWeek
+  { season, program, week }: WhichWeek,
+  to: LookFor
 ): Answer<FoundWeek> {
   const kept = camp.season(season);
   const itsProgram = kept?.setup.programs.find(({ id }) => id === program);
@@ -64,7 +70,7 @@ function weekIn(
   if (kept === null || itsProgram === undefined || itsWeek === undefined) {
     return refused("noSuchWeek", { program, week });
   }
-  if (kept.setup.programs.length > 1) {
+  if (to === "read" && kept.setup.programs.length > 1) {
     // Building without knowing which places they fill would double-book them, unsaid.
     return refused("otherProgramsNotReadYet", { program });
   }
@@ -72,7 +78,10 @@ function weekIn(
     .schedules(season)
     .find((one) => one.program === program && one.week === week);
   if (schedule === undefined) {
-    return refused("weekNotStarted", { program, week });
+    return refused(to === "read" ? "weekNotStarted" : "noSuchWeek", {
+      program,
+      week
+    });
   }
   const { rev, option, notes, days } = schedule;
   const { id, name, startDate, endDate } = itsWeek;
@@ -201,7 +210,7 @@ export function campInThisBrowser(
   const inTurn = oneAtATime();
   return {
     records: weekRecords(
-      () => Promise.resolve((which) => weekIn(camp, which)),
+      () => Promise.resolve((which, to) => weekIn(camp, which, to)),
       askCore,
       inTurn
     ),
