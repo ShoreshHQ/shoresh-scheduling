@@ -3,9 +3,11 @@
  * a port only after this program has let it go, so in between anything on the computer may take it.
  */
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { Server as WebServer } from "node:http";
 import { createServer, Server, type AddressInfo } from "node:net";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { afterEach, describe, it, mock } from "node:test";
 import { startLocal, TRIES, type LocalServer } from "../local/server.ts";
 
@@ -59,6 +61,56 @@ function letGo(takes: (nth: number) => boolean): number[] {
   );
   return ports;
 }
+
+const emit = Reflect.get(EventEmitter.prototype, "emit") as (
+  ...args: unknown[]
+) => boolean;
+const push: Readable["push"] = Reflect.get(Readable.prototype, "push");
+
+/** What a program says of a taken port comes only once it has ended, as it may. */
+function lastWordsComeLate(): { late: number } {
+  const seen = { late: 0 };
+  const kept = new Map<Readable, unknown[]>();
+  mock.method(
+    Readable.prototype,
+    "push",
+    function (this: Readable, chunk: unknown) {
+      const waiting = kept.get(this);
+      if (waiting !== undefined) {
+        waiting.push(chunk);
+        return true;
+      }
+      if (String(chunk).includes("Address already in use")) {
+        kept.set(this, [chunk]);
+        return true;
+      }
+      return push.call(this, chunk);
+    }
+  );
+  mock.method(
+    EventEmitter.prototype,
+    "emit",
+    function (this: EventEmitter, ...args: unknown[]) {
+      if (args[0] === "exit" && kept.size > 0) {
+        setTimeout(() => {
+          for (const [stream, chunks] of kept) {
+            seen.late++;
+            for (const chunk of chunks) {
+              push.call(stream, chunk);
+            }
+          }
+          kept.clear();
+        }, 100);
+      }
+      return emit.apply(this, args);
+    }
+  );
+  return seen;
+}
+
+/** The timers that keep this program running. */
+const timers = (): number =>
+  process.getActiveResourcesInfo().filter((one) => one === "Timeout").length;
 
 async function answers(server: LocalServer): Promise<void> {
   const response = await fetch(server.url, { headers: server.headers });
@@ -125,6 +177,30 @@ describe("the local Worker's ports", () => {
       }
     );
     assert.equal(ports.length, 2);
+  });
+
+  it("hears what it says last, even after it has ended", async () => {
+    letGo((nth) => nth === 0);
+    const words = lastWordsComeLate();
+    const server = await startLocal({ minutes: 2 });
+    try {
+      assert.equal(words.late, 1);
+      await answers(server);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it("leaves no time limit running when it can't be started at all", async () => {
+    const node = process.execPath;
+    const before = timers();
+    process.execPath = path.join(import.meta.dirname, "no-such-program");
+    try {
+      await assert.rejects(startLocal({ minutes: 1 }), { code: "ENOENT" });
+    } finally {
+      process.execPath = node;
+    }
+    assert.equal(timers(), before);
   });
 
   it("never gives two of its own parts the same port", async () => {
