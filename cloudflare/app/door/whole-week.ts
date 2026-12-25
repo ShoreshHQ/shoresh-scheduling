@@ -35,11 +35,16 @@ export const lockPlaced = (days: readonly Day[]): Day[] =>
     })
   }));
 
-/** The week with every activity and lock taken out; null: someone saved it since (GeneratedStartOver). */
+/**
+ * The week with every activity and lock taken out, but for a day a special day replaces, which stays as
+ * it is (its own schedule); null: someone saved it since (GeneratedStartOver, which leaves those dates
+ * alone). `replaced`: the dates of those days.
+ */
 export const startOver = (
   camp: CampInTab,
   change: BuiltWeekSave,
-  beside: readonly KeptRow[]
+  beside: readonly KeptRow[],
+  replaced: ReadonlySet<string> = new Set()
 ): Promise<string | null> =>
   camp.records.replace(change, (now) => {
     if (!isWeekOf(change.seen, now)) {
@@ -57,7 +62,8 @@ export const startOver = (
       made.rows.some(
         (row) =>
           staysIn(row, null) !== null ||
-          row.now.some((slot) => /^\^?A/.test(slot))
+          (!replaced.has(row.date) &&
+            row.now.some((slot) => /^\^?A/.test(slot)))
       )
     ) {
       throw refusalFromServer(UNREADABLE);
