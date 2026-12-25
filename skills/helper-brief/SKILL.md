@@ -27,8 +27,9 @@ Don't copy those rules into the brief.
 4. **For a review**, add:
    - A fresh helper that built none of it, told what the change is for. The builder's results are
      claims to check, never the conclusion.
-   - Core: follow `.claude/agents/core-reviewer.md`. Salesforce: `.claude/agents/salesforce-reviewer.md`.
-     Anything online: a second reviewer for security, beside the first.
+   - Core: follow `.claude/agents/core-reviewer.md`. Anything Salesforce can see:
+     `.claude/agents/salesforce-reviewer.md` too. Anything online: a second reviewer for security and
+     accessibility, beside the first.
    - What the builder already proved, so the reviewer hunts elsewhere, and about ten mistakes of its own.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.

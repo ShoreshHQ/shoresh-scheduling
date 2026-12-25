@@ -11,8 +11,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
 ## Goal and the check that decides "done"
 
-- A change is done when CI passes on its latest commit, an independent review and the
-  `salesforce-reviewer` agent have read it, and it behaves the way a camp director expects.
+- A change is done when CI passes on its latest commit, an independent review has read it (and
+  the `salesforce-reviewer` agent, when Salesforce can see the change), and it behaves the way a
+  camp director expects.
   The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
 - A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
   (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was

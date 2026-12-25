@@ -47,6 +47,9 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Apex and field-name lessons are in `.claude/rules/`** (`apex.md`, `names.md`); they load when
   matching files are touched. If they haven't loaded, read them before changing those files. Every
   reviewer reads them in full alongside the diff.
-- **Every PR also gets the `salesforce-reviewer` agent** (`.claude/agents/salesforce-reviewer.md`,
-  read-only) alongside the general review: AppExchange security items, user mode and system-mode
-  justification, package hygiene, accessibility, design-guide wording.
+- **A PR Salesforce can see also gets the `salesforce-reviewer` agent**
+  (`.claude/agents/salesforce-reviewer.md`, read-only) alongside the general review: AppExchange
+  security items, user mode and system-mode justification, package hygiene, accessibility,
+  design-guide wording. One whose org check says `docs` skips it (Greg, 2026-12-24) and still gets
+  its independent review; anything online also gets a security and accessibility review. In doubt,
+  it gets the Salesforce review.
