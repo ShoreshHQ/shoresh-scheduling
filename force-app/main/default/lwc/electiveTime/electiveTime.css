@@ -346,4 +346,27 @@ ul {
   .top [data-id="close"] {
     margin-left: auto;
   }
+
+  /* One line each: the name, then its seats. */
+  .tile {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--scheduler-s2);
+    height: var(--scheduler-control-h);
+    padding: 0 var(--scheduler-s2);
+  }
+
+  .tile-name {
+    min-width: 0;
+  }
+
+  .tile-words {
+    flex: none;
+    align-self: auto;
+  }
+
+  .tile-mark {
+    top: 3px;
+    right: 3px;
+  }
 }

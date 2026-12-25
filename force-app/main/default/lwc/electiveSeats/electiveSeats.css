@@ -732,9 +732,12 @@ table {
   .not-placed {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 var(--scheduler-s4);
+    padding-top: var(--scheduler-s2);
+    padding-bottom: var(--scheduler-s2);
   }
 
   .not-placed-choices {
     grid-column: 1 / 3;
+    white-space: normal;
   }
 }
