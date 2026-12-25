@@ -133,3 +133,7 @@ program fills yet, and would double-book them.
   Salesforce's engine and `page/menu-row.ts` write HTML from fixed text, which would need a policy of its own.
 - **A website of its own:** every page on one address can read what the others keep in the browser. This
   one keeps a made-up camp in the tab, so it may share an address now; one with a real camp may not.
+
+## The preview's limit
+
+A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, copying a season, or putting one back. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
