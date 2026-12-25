@@ -322,6 +322,12 @@ fn what_it_cannot_read_is_refused_by_field() {
             "requestMissing",
             "weekExceptions",
             "weekExceptions",
+            json!([{ "week": "w1", "group": "g1", "location": "pool" }]),
+        ),
+        (
+            "requestMissing",
+            "weekExceptions",
+            "weekExceptions",
             json!([{ "week": "w1" }]),
         ),
         // Numbers and words no setup screen can give.

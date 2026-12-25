@@ -7,7 +7,7 @@
 //! ```sh
 //! cargo test -j 2 --release -p engine --test set_times_bench -- --ignored --nocapture
 //! ```
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use std::hint::black_box;
 use std::time::Instant;
