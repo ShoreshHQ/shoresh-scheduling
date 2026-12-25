@@ -154,17 +154,14 @@ describe("c-engine: elective sets", () => {
     expect(week.checked.cells).toEqual({ filled: 1, total: 3 });
   });
 
-  // ELECT-4.13
+  // ELECT-4.13: the week builds with the closed elective's room free (the shared rulebook holds this
+  // week, the first this test builds: an engine that ignores a closed activity builds another).
   it("builds as if a closed elective were not offered: its place is free for another bunk", () => {
     const ropes = [
       activity("archery", { location: "range", min: 0, max: 5 }),
       activity("ropes", { location: "range", min: 1, max: 5 })
     ];
     const at = (result) => cellsOf(result.days)[0].g2[0];
-    // Open: Chugim (g1) holds the Range with Archery, so g2 can't have Ropes there then.
-    expect(at(generateWeek(input({ activities: ropes })))).not.toEqual(
-      expect.objectContaining({ id: "ropes" })
-    );
     // Archery closed that week: its offering takes no room at the Range.
     expect(
       at(
@@ -178,6 +175,17 @@ describe("c-engine: elective sets", () => {
         )
       )
     ).toEqual(expect.objectContaining({ id: "ropes" }));
+  });
+
+  // ELECT-4.13: and open, Chugim (g1) holds the Range with Archery, so g2 can't have Ropes then.
+  it("builds with an open elective holding its place, so another bunk can't have it then", () => {
+    const ropes = [
+      activity("archery", { location: "range", min: 0, max: 5 }),
+      activity("ropes", { location: "range", min: 1, max: 5 })
+    ];
+    expect(
+      cellsOf(generateWeek(input({ activities: ropes })).days)[0].g2[0]
+    ).not.toEqual(expect.objectContaining({ id: "ropes" }));
   });
 
   // ELECT-4.13

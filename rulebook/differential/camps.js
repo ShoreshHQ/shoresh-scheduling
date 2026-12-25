@@ -10,6 +10,7 @@
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
+import { nsRecord } from "test-support/namespace";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import {
   activity,
@@ -129,6 +130,52 @@ export function importedCamp(seed) {
 }
 
 /**
+ * Offerings for the elective sets on the grid, and one thing closed that week, an offered activity
+ * or its place (ELECT-4.13): both engines read what each set takes up from them, the Rust one held
+ * to the JavaScript. By seed, so the same camp each time; most imported camps get some.
+ */
+export function withElectives(input, spec, seed) {
+  const r = mulberry32(seed * 7919 + 11);
+  const sets = [
+    ...new Set(spec.cells.filter((c) => c.kind === "E").map((c) => c.act))
+  ];
+  if (sets.length === 0) {
+    return;
+  }
+  const offered = [];
+  spec.activities.forEach((a) => {
+    sets.forEach((set) => {
+      if (r() < 0.5) {
+        offered.push({
+          Id: `of${offered.length}`,
+          ElectiveSet__c: set,
+          Activity__c: a.id,
+          Proposed__c: r() < 0.1
+        });
+      }
+    });
+  });
+  input.electiveOfferings = nsRecord(offered);
+  if (offered.length === 0 || r() < 0.2) {
+    return;
+  }
+  const closing = spec.activities.find((a) => a.id === offered[0].Activity__c);
+  const byPlace = r() < 0.5 && closing && closing.location;
+  input.weekExceptions = [
+    ...input.weekExceptions,
+    ...nsRecord([
+      {
+        Id: "we-elective",
+        Week__c: input.weekId,
+        ...(byPlace
+          ? { Location__c: closing.location }
+          : { Activity__c: offered[0].Activity__c })
+      }
+    ])
+  ];
+}
+
+/**
  * What is odd about an imported week, by seed: nothing (the week as built); its groups in another
  * order; cells left Open; an activity setup no longer has; what this camp has locked or placed by
  * hand under it; and two weeks of another frame, never compared (GEN-8.20): a day short, and a day
@@ -206,6 +253,9 @@ export function seededCamp(seed) {
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
   const input = camp(spec);
+  if (kind === "imported") {
+    withElectives(input, spec, seed);
+  }
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));
     const days = week.ok ? week.days : camp(spec.lifted).days;
