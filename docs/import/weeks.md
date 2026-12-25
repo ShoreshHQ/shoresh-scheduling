@@ -169,7 +169,7 @@ Each rule is clue, meaning, example, test.
     each group's row blank in the other's), and that program's week has no regular grid for that
     day. Nothing is asked. When the day of its own is left out, or the camp's own special day is on
     it (rule 6), the other program's day stays as it was. Two programs each with a day of their own
-    on it is still asked (rule 9).
+    on it is still asked (rule 9), and a third program's groups are in the one chosen.
     Test: "INGEST-4.11: the other program's groups are in the special day, on their own blocks,
     with nothing asked"; counter-case "INGEST-4.11 counter-case: the day of its own left out leaves
     the other program's Friday as it is". The level-4 decision camps (`decisionCamps`) score every
@@ -377,7 +377,8 @@ Each rule is clue, meaning, example, test.
     day would have, whatever it is called now.
     Meaning: it is that special day, with the other program's groups in it. So their day is left
     out of their week as it was the first time, its cells listed as not placed ("already has
-    …"), and the week kept last time is the same one, not kept twice. A special day of any
+    …"), and the week kept last time is the same one, not kept twice. When two programs have
+    that day of their own (rule 9), it may be either's: the one chosen the first time. A special day of any
     other times is the camp's own, and the other program's day stays under it (rule 11). A
     single-day file's special day (rule 16) already there: the week file's own day stays
     underneath, as the first time.
