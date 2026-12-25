@@ -1,6 +1,11 @@
 /** One made-up camp in a Worker on this computer: its records as a browser reaches them, and its tables. */
 import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
-import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import type { CampSetup } from "../../screens/records/setup.ts";
+import {
+  recordsOnTheWeb,
+  setupOnTheWeb,
+  type Send
+} from "../../screens/records/web.ts";
 import type { LocalServer } from "./server.ts";
 import { statementsFor, type Statement, type Value } from "./tables.ts";
 
@@ -20,6 +25,7 @@ export interface Cost {
 
 export interface LocalCamp {
   readonly records: CampRecords;
+  readonly setup: CampSetup;
   /** Asks the Worker about this camp. */
   readonly send: Send;
   /** Runs statements on its tables, all or none; throws with why when they are refused. */
@@ -64,6 +70,7 @@ export function localCamp(
     JSON.parse(await local("run", JSON.stringify(statements))) as Ran[];
   return {
     records: recordsOnTheWeb(url + basePath, send),
+    setup: setupOnTheWeb(url + basePath, send),
     send,
     run,
     put: async (camp) => {

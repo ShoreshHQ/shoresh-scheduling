@@ -226,6 +226,10 @@ describe("the trial's script and the real page's", () => {
       /Not for the page: .*in-browser\.ts/
     );
     await assert.rejects(
+      pageScript('import "../../screens/records/camp-in-browser.ts";'),
+      /Not for the page: .*records\/in-browser\.ts/
+    );
+    await assert.rejects(
       pageScript('import "../trial/where.ts";'),
       /Not for the page: .*trial\/where\.ts/
     );

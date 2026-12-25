@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { planChange } from "../../screens/records/setup-plan.ts";
+import { LIST_KINDS, type SeasonSetup } from "../../screens/records/setup.ts";
 import {
   activityLinkRefusal,
   type ActivityLinks,
@@ -61,6 +63,7 @@ import {
   runsAt
 } from "../../screens/setup/off-times.ts";
 import {
+  lastBlockCovered,
   NEW_SET_TIME_LENGTH,
   recurringWaitsForADay,
   setTimeRefusals,
@@ -69,10 +72,19 @@ import {
 import type {
   Eligibility,
   OffTime,
+  Week,
   WeekException
 } from "../../screens/setup/setup.ts";
 import { leaderRefusal } from "../../screens/setup/staff.ts";
-import type { Weekday } from "../../screens/setup/weekdays.ts";
+import {
+  MONDAY_TO_FRIDAY,
+  type Weekday
+} from "../../screens/setup/weekdays.ts";
+import {
+  weeksCouldNotFollow,
+  weeksFollowedSays,
+  type MovedWeek
+} from "../../screens/setup/weeks-follow.ts";
 import {
   groupsAway,
   marksToAdd,
@@ -382,6 +394,27 @@ describe("fixed and recurring activities (FixedActivity__c, RecurringActivity__c
     assert.equal(NEW_SET_TIME_LENGTH, 1);
   });
 
+  it("covers its own time block and the ones after it, to the end of the day (SetTimeItemTriggerHandler.lastBlockOf)", () => {
+    const day = ["a", "b", "c"];
+    for (const [timeBlock, length, last] of [
+      ["a", 1, "a"],
+      ["a", 2, "b"],
+      ["b", 2, "c"],
+      ["b", 9, "c"],
+      // A blank length counts as 1, as on the screens.
+      ["c", null, "c"],
+      ["a", 0, null],
+      [null, 1, null],
+      ["another program's", 1, null]
+    ] as const) {
+      assert.equal(
+        lastBlockCovered(day, { timeBlock, length }),
+        last,
+        `${String(timeBlock)} ${String(length)}`
+      );
+    }
+  });
+
   it("a recurring activity's blank row waits for a day, saying nothing", () => {
     assert.equal(recurringWaitsForADay([]), true);
     assert.equal(recurringWaitsForADay(["Monday"]), false);
@@ -569,6 +602,133 @@ describe("the links of a fixed or recurring activity (SetTimeItemTriggerHandler.
       );
     });
   }
+});
+
+describe("weeks that follow a program's new days, said (SeasonWeeksFollow, WeeksFollowSave)", () => {
+  const week = (
+    n: number,
+    startDate: string,
+    endDate: string
+  ): { week: Week; moved: MovedWeek } => ({
+    week: {
+      id: `w${String(n)}`,
+      name: `Week ${String(n)}`,
+      startDate,
+      endDate: "2026-01-01",
+      sortOrder: n
+    },
+    moved: {
+      week: `w${String(n)}`,
+      wasStart: startDate,
+      wasEnd: "2026-01-01",
+      startDate,
+      endDate
+    }
+  });
+  const one = week(1, "2026-06-29", "2026-07-04");
+  const two = week(2, "2026-07-06", "2026-07-11");
+  const three = week(3, "2026-07-13", "2026-07-17");
+  const says = (moved: MovedWeek[], weeks: Week[], endDate: string): string =>
+    weeksFollowedSays({ moved }, { endDate }, weeks, wordsOf("standard"));
+
+  it("one runs, two run with an and between, more with commas", () => {
+    const weeks = [one.week, two.week, three.week];
+    const later = "2026-08-30";
+    assert.equal(
+      says([one.moved], weeks, later),
+      "Week 1 now runs Monday to Saturday."
+    );
+    assert.equal(
+      says([one.moved, two.moved], weeks, later),
+      "Week 1 and Week 2 now run Monday to Saturday."
+    );
+    // The days are a whole week's, whichever moved first.
+    assert.equal(
+      says([three.moved, two.moved, one.moved], weeks, later),
+      "Week 3, Week 2, Week 1 now run Monday to Saturday."
+    );
+  });
+
+  it("the season's last week, moved or not, is said to stop short", () => {
+    assert.equal(
+      says([one.moved, three.moved], [one.week, three.week], "2026-07-17"),
+      "Week 1 and Week 3 now run Monday to Saturday. Week 3 stops at the season's last day."
+    );
+    const still = { ...three.week, endDate: "2026-07-17" };
+    assert.equal(
+      says([one.moved], [still, one.week], "2026-07-17"),
+      "Week 1 now runs Monday to Saturday. Week 3 stops at the season's last day."
+    );
+  });
+
+  it("a week that can't be saved saves nothing, and says so before why (WeeksFollowDaysTest aWeekThatCantBeSavedSavesNothing)", () => {
+    assert.equal(
+      weeksCouldNotFollow("Week 2 is archived.", wordsOf("standard")),
+      "The weeks couldn't follow the new days, so nothing was saved. Week 2 is archived."
+    );
+  });
+
+  it("the days of a program are refused with a week that can't follow them, and nothing is planned", () => {
+    // A name today's app refuses, kept from before it was looked at.
+    const long = "x".repeat(81);
+    const season = {
+      id: "s",
+      name: "Summer 2026",
+      startDate: "2026-06-29",
+      endDate: "2026-07-05",
+      numberedDays: false,
+      shrinkShortWeek: false
+    };
+    const main = {
+      id: "main",
+      name: "Main",
+      days: [...MONDAY_TO_FRIDAY],
+      sortOrder: 1
+    };
+    const lists = Object.fromEntries(LIST_KINDS.map((kind) => [kind, []]));
+    const now = {
+      ...lists,
+      season,
+      programs: [main],
+      weeks: [{ ...one.week, name: long, endDate: "2026-07-03" }]
+    } as unknown as SeasonSetup;
+    const planned = planChange(
+      {
+        now,
+        campWords: [],
+        otherSeasons: [],
+        scheduled: () => [],
+        words: () => ({
+          words: wordsOf("standard"),
+          isTerm: () => true,
+          asKept: () => assert.fail("no word is sent")
+        })
+      },
+      {
+        what: "setup",
+        season: "s",
+        seen: "now",
+        rows: [
+          {
+            do: "change",
+            kind: "programs",
+            row: { ...main, days: [...main.days, "Saturday"] }
+          }
+        ]
+      }
+    );
+    assert.deepEqual(planned, {
+      failure: {
+        kind: "refused",
+        problem: {
+          kind: "programs",
+          id: "main",
+          words: `The weeks couldn't follow the new days, so nothing was saved. "${long}": Something typed is too long. Shorten it and save again.`,
+          says: "notAllowed"
+        }
+      }
+    });
+  });
 });
 
 describe("one mark for a target and a week (WeekExceptions.newMarks)", () => {

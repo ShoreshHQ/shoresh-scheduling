@@ -104,8 +104,11 @@ function byText(a: string, b: string): number {
 }
 
 /** A program's time blocks in the order a day shows them: start, then order, then id. */
-function blocksOf(setup: Setup, program: string): Setup["timeBlocks"] {
-  return setup.timeBlocks
+export function blocksOf<T extends Setup["timeBlocks"][number]>(
+  timeBlocks: readonly T[],
+  program: string
+): readonly T[] {
+  return timeBlocks
     .filter((block) => block.program === program)
     .toSorted(
       (a, b) =>
@@ -219,12 +222,12 @@ export function startWeek(
       `That ${words.sIn("Week")} is not in ${program.name}'s ${words.sIn("Season")}.`
     );
   }
-  const blocks = blocksOf(from, program.id);
-  if (blocks.length === 0) {
-    return refused(`Add ${words.pIn("TimeBlock")} to ${program.name} first.`);
-  }
   if (from.activities.length === 0) {
     return refused(`Add ${words.pIn("Activity")} first.`);
+  }
+  const blocks = blocksOf(from.timeBlocks, program.id);
+  if (blocks.length === 0) {
+    return refused(`Add ${words.pIn("TimeBlock")} to ${program.name} first.`);
   }
   const groups = groupsAtCamp(from, program.id, week.id);
   if (groups.length === 0) {

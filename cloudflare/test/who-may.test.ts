@@ -271,6 +271,10 @@ describe("every address there is", () => {
       ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
       ["/records/read", "POST", "seeCamp"],
       ["/records/save", "POST", "changeCamp"],
+      ["/setup/read", "POST", "seeCamp"],
+      ["/setup/uses", "POST", "seeCamp"],
+      ["/setup/save", "POST", "changeCamp"],
+      ["/setup/start-week", "POST", "changeCamp"],
       ["/week", "POST", "changeCamp"],
       ["/me", "GET", "seeCamp"],
       ["/people", "GET", "choosePeople"]

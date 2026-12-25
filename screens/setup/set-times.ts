@@ -2,8 +2,6 @@
  * Fixed and recurring activities: what a new one starts with, and why one is refused. Today's
  * copies: the validation rules `FixedActivity__c` and `RecurringActivity__c` (`LengthAtLeastOne`,
  * `TimeBlockRequired`, `AtLeastOneDay`), `AgentSetupNewRow.defaults`, and the table's wait for a day.
- * `setupKinds` does not hold their length, time block or days yet (the fields are on the types in
- * `setup.ts`); when it does, these rules need nothing more.
  *
  * The order of one save, as Salesforce meets it: the links first (`SetTimeItemTriggerHandler.check`,
  * a before-save trigger: a time block of another program, then a location of another season), then
@@ -96,4 +94,20 @@ export function setTimeRefusals(
  */
 export function recurringWaitsForADay(days: readonly string[]): boolean {
   return !WEEKDAYS.some((day) => days.includes(day));
+}
+
+/**
+ * The last time block a fixed or recurring activity covers (`SetTimeItemTriggerHandler.lastBlockOf`):
+ * its own, then `length` - 1 more, cut short at the end of the day; none when it has no time block.
+ * A blank length counts as 1. `day`: its program's time blocks, in the day's order.
+ */
+export function lastBlockCovered(
+  day: readonly string[],
+  { timeBlock, length }: Pick<FixedActivity, "timeBlock" | "length">
+): string | null {
+  const first = timeBlock === null ? -1 : day.indexOf(timeBlock);
+  const blocks = length ?? 1;
+  return first < 0 || blocks < 1
+    ? null
+    : (day[Math.min(first + blocks, day.length) - 1] ?? null);
 }

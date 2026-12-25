@@ -83,13 +83,48 @@ the browser it asks `POST /records/read` and `POST /records/save`; here the camp
 | One object for a camp, or one for each season? | **One for the camp**                                              | Each camp has its own Cloudflare account, so there is nothing to spread out. Copying a season, the camp's words and its people cross seasons; one object can do those all or none, is brought up to date once, and is one file to back up. A large camp's season with one week takes about 130 KB of the free plan's 1 GB |
 | Tables or stored documents?                    | **Tables for setup; one row a day for a week's grid**             | Setup records point at each other, so the database itself refuses a link to nothing, a value out of range or a link into another season. A day's grid is always read and written whole, and as one row a save writes 6 rows, not 840                                                                                      |
 | What is indexed?                               | **Nothing but the keys** (and the season's name, so no two match) | Every key starts with the season, so reading a season touches only its own rows. Each further index is another row written on every save, and the free plan counts them                                                                                                                                                   |
-| How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. Whatever changes setup must give its season a new revision in the same transaction                                                                              |
+| How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. A save of setup gives its season a new revision in the same transaction, and one of a camp word gives every season one                                          |
 | The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
 
 **A save after setup changed is refused**, whichever place keeps the records, and the week is built
 again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
 own screens check such a save cell by cell today; how they come to this doorway is settled when that
 adapter is written. The first hand edit will want the finer answer.
+
+### A season's setup
+
+A second doorway beside it, `CampSetup` (`screens/records/setup.ts`), reads a season's whole setup and
+saves a change to it: every kind of record, the season with its programs and weeks, and the camp's
+words. What a save does is written once (`setup-plan.ts`, `setup-store.ts`), and each place brings only
+where its rows are kept: here `src/camp-setup.ts`, in the browser `setup-in-memory.ts` (opened through
+`camp-in-browser.ts`, which answers the camp's weeks from the same place). Both are held
+to the same cases (`screens/records/test/setup-cases.ts`).
+
+- **A change is a list of rows** to add, change or delete, in any order, all or none.
+- **Made from older setup, it is refused** (`setupChangedSince`), whichever rows either change touched.
+- **The same one sent again** gets the answer it got the first time, however much has changed since: each
+  save is kept with a short name for its text (`setupSave`, step 6), and who made it and when. The
+  browser's copy remembers the last 50 and whatever made a season, as a tab's storage is small; an older
+  one is refused as changed since.
+- **Text with half an emoji in it** is refused as a request that can't be read, in both places: the
+  tables would change it unsaid.
+- **What goes with a deleted record** goes in the same save: a division's groups, an activity's
+  eligibilities, off times and leaders, week-off marks, a week's or program's schedules. What setup still
+  uses is refused (`inUse`), saying what uses it.
+- **A group or an activity a built week has may be deleted**, as today: the week keeps its row and its
+  name. `uses` says how many schedules it is in, so a screen can ask first (decision 15).
+- **Every rule of `screens/setup` is asked** of what the save leaves, in today's order and words
+  (`setup-refusals.ts`). A second week-off mark is left out, and where a fixed or recurring activity
+  ends is worked out and kept, as today.
+- **The weeks follow a program's new days** in the same save (WEEK-2.7), or stay and why is said. If a
+  week can't be saved with its new dates, nothing is.
+- **A new season** comes with its program and its weeks (`new-season.ts`).
+- **A week is started here** too (`startWeek`), from `start.ts`; one already started is left as it is.
+
+Rows are written a kind at a time, each from one JSON text, so a season's worth is a few statements and
+never meets SQLite's limit on values. Each statement leaves every link whole.
+
+What today's app refuses or keeps and this doesn't yet is in the register (184, 190).
 
 ### When the tables change
 
@@ -135,7 +170,7 @@ into a save (`records.test.ts`, which also holds these counts):
 - Only one case has an elective set in it, so electives are the least proven part.
 
 The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
-hold setup no camp can have, or a deleted group's row.
+hold setup no camp can have, or a deleted group's row (which `setup-store.test.ts` has a case of).
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
 
@@ -216,9 +251,24 @@ In the core's shape, as above. Read and save, 400 unless it says otherwise:
 | `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
 | `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
 
+And of a season's setup, with the row's `kind` and `id`:
+
+| `says`                                         | When                                                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `noSuchSeason`, `noSuchRow`, `alreadyThere`    | It isn't there, or a new row's id is taken                                                      |
+| `sameRowTwice`, `anotherSeason`, `seasonAlone` | One row twice in a change; another season's row; a season deleted along with anything else      |
+| `linkToNothing`                                | It points at what isn't there; `link` says which field                                          |
+| `holdsNoGroup`                                 | A holding division sent with no group for it to hold                                            |
+| `inUse`                                        | Still used, by the row in `by` and `row`                                                        |
+| `cantMove`, `heldAlone`                        | It can't move to another parent; a group in no division is held alone                           |
+| `notAllowed`, `noSuchTerm`                     | A record's own rule, in today's sentence (`words`); a camp word for a term Shoresh doesn't have |
+| `cantStartWeek`                                | The week can't be started, in today's sentence (`words`)                                        |
+| `setupChangedSince` (409)                      | Someone changed the season's setup, or a camp word, since it was read                           |
+
 A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
 
-**Who may:** `/records/read` needs `seeCamp` and `/records/save` needs `changeCamp`, as routes in
+**Who may:** `/records/read`, `/setup/read` and `/setup/uses` need `seeCamp`; `/records/save`,
+`/setup/save` and `/setup/start-week` need `changeCamp`, as routes in
 `src/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
@@ -344,7 +394,9 @@ Gates, not advice: until each is true, no real camp's data goes in.
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
 - **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
   (above).
-- **The rest of the records:** setup editing, hand edits, versions, publishing, imports, other
+- **The open preview's screens** say so when the tab couldn't keep a save: `setup-in-memory.ts` still
+  answers saved, and the camp then lasts only until the page is reloaded.
+- **The rest of the records:** setup's screens, hand edits, versions, publishing, imports, other
   programs and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**

@@ -1,18 +1,11 @@
 /**
- * The two addresses camp records are reached at, `/records/read` and `/records/save`
- * (screens/records/web.ts asks them).
+ * The addresses camp records are reached at: `/records/...` for a week and `/setup/...` for a
+ * season's setup (screens/records/web.ts asks them).
  */
 import { bytesOf } from "./body.ts";
 import { logFailure } from "./log.ts";
-import type { Person } from "./people.ts";
 import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
-
-/** The camp's records as the Worker reaches them (camp.ts): text in, text back. */
-interface Records {
-  read(request: string): Promise<string>;
-  save(request: string, person: Person): Promise<string>;
-}
 
 /** The benchmark's large camp saves 5 KB; the core keeps at most 120 KB of notes with a week. */
 export const MOST_BYTES = 512 * 1024;
@@ -31,11 +24,10 @@ function statusOfText(reply: string): number {
   }
 }
 
+/** `ask` is the camp's records (camp.ts), as the Worker reaches them: text in, text back. */
 export async function answerRecords(
-  action: "read" | "save",
   request: Request,
-  person: Person,
-  camp: Records
+  ask: (text: string) => Promise<string>
 ): Promise<Response> {
   const bytes = await bytesOf(request, MOST_BYTES);
   if (bytes === null) {
@@ -44,9 +36,7 @@ export async function answerRecords(
   const text = new TextDecoder().decode(bytes);
   let reply: string;
   try {
-    reply = await (action === "read"
-      ? camp.read(text)
-      : camp.save(text, person));
+    reply = await ask(text);
   } catch (error) {
     // The camp's records didn't reply, so whether a save was done can't be known: no answer, as
     // from any gateway (core-shape.md, section 2). Sending it again is safe.
