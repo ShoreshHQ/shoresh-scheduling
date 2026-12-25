@@ -25,7 +25,26 @@
       "elective set",
       "elective sets"
     ],
-    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+    "SpecialDay": [
+      "Special day",
+      "Special days",
+      "special day",
+      "special days"
+    ],
+    "Location": ["Location", "Locations", "location", "locations"],
+    "LocationType": [
+      "Location type",
+      "Location types",
+      "location type",
+      "location types"
+    ],
+    "RainPlan": ["Rain plan", "Rain plans", "rain plan", "rain plans"],
+    "StaffMember": [
+      "Staff member",
+      "Staff members",
+      "staff member",
+      "staff members"
+    ]
   },
   "camp": {
     "Season": ["Session", "Sessions", "Session", "Sessions"],
@@ -53,7 +72,26 @@
       "elective set",
       "elective sets"
     ],
-    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+    "SpecialDay": [
+      "Special day",
+      "Special days",
+      "special day",
+      "special days"
+    ],
+    "Location": ["Location", "Locations", "location", "locations"],
+    "LocationType": [
+      "Location type",
+      "Location types",
+      "location type",
+      "location types"
+    ],
+    "RainPlan": ["Rain plan", "Rain plans", "rain plan", "rain plans"],
+    "StaffMember": [
+      "Staff member",
+      "Staff members",
+      "staff member",
+      "staff members"
+    ]
   },
   "about": "Each term as the four ways today's c/terms say it: on its own, plural, in a sentence, plural in a sentence. 'standard' is a camp with no words of its own; 'camp' has its own for Season (Session), Division (Edah, Edot), Group (Bunk) and TimeBlock (Period). Jest checks each table against c/terms buildTerms, so the node test can use it without a copy of that code. 'sessions' has only Week as Session (Apex WeekTriggerHandlerTest's camp).",
   "sessions": {
@@ -82,7 +120,26 @@
       "elective set",
       "elective sets"
     ],
-    "SpecialDay": ["Special day", "Special days", "special day", "special days"]
+    "SpecialDay": [
+      "Special day",
+      "Special days",
+      "special day",
+      "special days"
+    ],
+    "Location": ["Location", "Locations", "location", "locations"],
+    "LocationType": [
+      "Location type",
+      "Location types",
+      "location type",
+      "location types"
+    ],
+    "RainPlan": ["Rain plan", "Rain plans", "rain plan", "rain plans"],
+    "StaffMember": [
+      "Staff member",
+      "Staff members",
+      "staff member",
+      "staff members"
+    ]
   },
   "setwords": {
     "Season": ["Season", "Seasons", "season", "seasons"],
@@ -95,6 +152,57 @@
     "FixedActivity": ["Standing", "Standings", "Standing", "Standings"],
     "RecurringActivity": ["Daily", "Dailies", "Daily", "Dailies"],
     "ElectiveSet": ["Choice", "Choices", "Choice", "Choices"],
-    "SpecialDay": ["Event day", "Event days", "Event day", "Event days"]
+    "SpecialDay": ["Event day", "Event days", "Event day", "Event days"],
+    "Location": ["Location", "Locations", "location", "locations"],
+    "LocationType": [
+      "Location type",
+      "Location types",
+      "location type",
+      "location types"
+    ],
+    "RainPlan": ["Rain plan", "Rain plans", "rain plan", "rain plans"],
+    "StaffMember": [
+      "Staff member",
+      "Staff members",
+      "staff member",
+      "staff members"
+    ]
+  },
+  "morewords": {
+    "Season": ["Season", "Seasons", "season", "seasons"],
+    "Week": ["Week", "Weeks", "week", "weeks"],
+    "Program": ["Program", "Programs", "program", "programs"],
+    "Division": ["Division", "Divisions", "division", "divisions"],
+    "Group": ["Group", "Groups", "group", "groups"],
+    "TimeBlock": ["Time block", "Time blocks", "time block", "time blocks"],
+    "Activity": ["Activity", "Activities", "activity", "activities"],
+    "FixedActivity": [
+      "Fixed activity",
+      "Fixed activities",
+      "fixed activity",
+      "fixed activities"
+    ],
+    "RecurringActivity": [
+      "Recurring activity",
+      "Recurring activities",
+      "recurring activity",
+      "recurring activities"
+    ],
+    "ElectiveSet": [
+      "Elective set",
+      "Elective sets",
+      "elective set",
+      "elective sets"
+    ],
+    "SpecialDay": [
+      "Special day",
+      "Special days",
+      "special day",
+      "special days"
+    ],
+    "Location": ["Spot", "Spots", "Spot", "Spots"],
+    "LocationType": ["Area", "Areas", "Area", "Areas"],
+    "RainPlan": ["Plan B", "Plan Bs", "Plan B", "Plan Bs"],
+    "StaffMember": ["Counselor", "Counselors", "Counselor", "Counselors"]
   }
 }

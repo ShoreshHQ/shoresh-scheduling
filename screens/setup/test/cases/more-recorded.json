@@ -1,0 +1,1148 @@
+{
+  "about": "What only Salesforce holds for the kinds PR 2 adds, drawn from Apex tests, validation rules and trigger handlers, each case citing its source. Apex was not run. A case citing only a rule or handler has no Apex test that says its sentence.",
+  "groupsThatFit": [
+    {
+      "name": "0 groups fit",
+      "name_": "Pool",
+      "value": 0,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (aRefusedRowIsNamedInTheMessage, Pool); force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "blank",
+      "name_": "Pool",
+      "value": null,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml (ISBLANK)"
+    },
+    {
+      "name": "1 group fits",
+      "name_": "Pool",
+      "value": 1,
+      "says": null,
+      "cite": "force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "name_": "Renamed",
+      "saved": "Pool",
+      "value": 0,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ],
+  "locationTypes": [
+    {
+      "name": "another type has the name, capitals and end spaces aside",
+      "type": " pool ",
+      "others": ["Pool"],
+      "words": "standard",
+      "says": "There is already a location type called \" pool \" in this season.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf; withName finds the name in the message"
+    },
+    {
+      "name": "said in the camp's words",
+      "type": "Pool",
+      "others": ["pool"],
+      "words": "morewords",
+      "says": "There is already a Area called \"Pool\" in this season.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls (singularInSentence('LocationType')); article is literal 'a'"
+    },
+    {
+      "name": "spaces inside a name make another name",
+      "type": "Big  Pool",
+      "others": ["Big Pool"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf (trim and lower case only)"
+    },
+    {
+      "name": "no other type",
+      "type": "Pool",
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls"
+    },
+    {
+      "name": "said in the camp's word for a season",
+      "type": "Pool",
+      "others": ["Pool"],
+      "words": "camp",
+      "says": "There is already a location type called \"Pool\" in this Session.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls (singularInSentence('Season'))"
+    }
+  ],
+  "locationSeasons": [
+    {
+      "name": "a type of another season",
+      "location": "Pool",
+      "seasons": ["s1", "s2"],
+      "words": "standard",
+      "says": "\"Pool\": This location type belongs to a different season than the location.",
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave; SetupSeasons.cls otherSeason"
+    },
+    {
+      "name": "the same season",
+      "location": "Pool",
+      "seasons": ["s1", "s1"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "no type",
+      "location": "Pool",
+      "seasons": ["s1", null],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls (typeIds empty returns)"
+    }
+  ],
+  "activityLinks": [
+    {
+      "name": "its own rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different rain plan: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls ownRainPlanRefusalUsesTheCampsWords; ActivityDetails.cls ownRainPlanProblem (unnamed: ScreenErrors.of)"
+    },
+    {
+      "name": "its own rain plan, in the camp's words",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "morewords",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different Plan B: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls ownRainPlanRefusalUsesTheCampsWords"
+    },
+    {
+      "name": "an outdoor rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": The rain plan has to be indoors. Pick an indoor one, or choose None."
+      },
+      "cite": "force-app/main/default/classes/RainPlanIndoorsTest.cls (line 60)"
+    },
+    {
+      "name": "an outdoor rain plan kept by a copy or an undo",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "options": {
+        "keepsRainPlans": true
+      },
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls refuseOutdoorRainPlans (SetupWrite.keepsRainPlans)"
+    },
+    {
+      "name": "a save that is no edit of the activity does not look at its rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "options": {
+        "editing": false
+      },
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls editsTheActivity"
+    },
+    {
+      "name": "an indoor rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/RainPlanIndoorsTest.cls"
+    },
+    {
+      "name": "a location of another season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (Swim at another season's Gym)"
+    },
+    {
+      "name": "a rain plan of another season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": This rain plan belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (Soccer, rain plan of another season)"
+    },
+    {
+      "name": "an outdoor rain plan of another season: the outdoor sentence first",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": The rain plan has to be indoors. Pick an indoor one, or choose None."
+      },
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls (refuseOutdoorRainPlans runs before the seasons loop)"
+    },
+    {
+      "name": "its own rain plan with an outdoor one and another season's location: alone, unnamed",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different rain plan: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ScreenSaves.cls refuseWhatCannotBeSaved (before the write)"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "activity": {
+        "id": "a1",
+        "name": "Renamed",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "options": {
+        "savedName": "Swim"
+      },
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "links to nothing",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls"
+    },
+    {
+      "name": "a location and a rain plan both of another season: the location first",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls TARGETS (Location, then RainPlan; addError keeps the first)"
+    }
+  ],
+  "eligibility": [
+    {
+      "name": "a division only",
+      "row": {
+        "division": "d1",
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a group only",
+      "row": {
+        "division": null,
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "both",
+      "row": {
+        "division": "d1",
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": "Name exactly one target, not both and not neither.",
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml (no Apex test says the sentence)"
+    },
+    {
+      "name": "neither",
+      "row": {
+        "division": null,
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": null
+      },
+      "words": "standard",
+      "says": "Name exactly one target, not both and not neither.",
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a division of another season",
+      "row": {
+        "division": "d1",
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls checkSeasons; not named (a numbered row)"
+    },
+    {
+      "name": "a group of another season, in the camp's words",
+      "row": {
+        "division": null,
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "camp",
+      "says": "This Bunk belongs to a different Session than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "of another season and naming both: the trigger speaks first, about the division",
+      "row": {
+        "division": "d1",
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls (the trigger runs before the validation rule; the target is the division when there is one)"
+    }
+  ],
+  "whoCanDo": [
+    {
+      "name": "no row: everyone (CORE-3.5)",
+      "activity": "a1",
+      "rows": [],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "a division",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": "d1",
+          "group": null
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"],
+        ["g3", "d1"]
+      ],
+      "gets": ["g1", "g3"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "a group and a division",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": "d1",
+          "group": null
+        },
+        {
+          "activity": "a1",
+          "division": null,
+          "group": "g2"
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"],
+        ["g3", "d3"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "another activity's rows are not this one's",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a2",
+          "division": "d1",
+          "group": null
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    }
+  ],
+  "offTimes": [
+    {
+      "name": "a time block on a day is a box",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": ["t1|Monday"],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (row.TimeBlock__c != null && row.Day__c != null)"
+    },
+    {
+      "name": "a day alone counts for nothing",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": null
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
+    },
+    {
+      "name": "a time block alone counts for nothing",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": null,
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
+    },
+    {
+      "name": "another activity's rows are not this one's",
+      "rows": [
+        {
+          "activity": "a2",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (read per activity)"
+    },
+    {
+      "name": "a box twice is once",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        },
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": ["t1|Monday"],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (a Set)"
+    }
+  ],
+  "offTimeBoxes": [
+    {
+      "name": "a box of a time block and a day",
+      "boxes": ["t1|Monday"],
+      "rows": [
+        {
+          "timeBlock": "t1",
+          "day": "Monday"
+        }
+      ],
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls"
+    },
+    {
+      "name": "a box sent twice is one row",
+      "boxes": ["t1|Monday", "t1|Monday"],
+      "rows": [
+        {
+          "timeBlock": "t1",
+          "day": "Monday"
+        }
+      ],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows (new Set)"
+    },
+    {
+      "name": "no weekday",
+      "boxes": ["t1|"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne, line 158)"
+    },
+    {
+      "name": "not a time block",
+      "boxes": ["zz|Monday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne)"
+    },
+    {
+      "name": "not a weekday",
+      "boxes": ["t1|Funday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne)"
+    },
+    {
+      "name": "no box at all",
+      "boxes": [],
+      "rows": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows"
+    }
+  ],
+  "offTimeSeasons": [
+    {
+      "name": "a time block of another season",
+      "seasons": {
+        "activity": "s1",
+        "block": "s2"
+      },
+      "words": "standard",
+      "says": "This time block belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons; ActivityOffTimesTest.cls"
+    },
+    {
+      "name": "the same season, in the camp's words",
+      "seasons": {
+        "activity": "s1",
+        "block": "s1"
+      },
+      "words": "camp",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "another season, in the camp's words",
+      "seasons": {
+        "activity": "s1",
+        "block": "s2"
+      },
+      "words": "camp",
+      "says": "This Period belongs to a different Session than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    }
+  ],
+  "leaders": [
+    {
+      "name": "a staff member of another season",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": false,
+      "words": "standard",
+      "says": "This staff member belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls checkSeasons; ActivityLeadersTest.cls"
+    },
+    {
+      "name": "a staff member of the season",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": true,
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls"
+    },
+    {
+      "name": "an activity whose season is not known is not refused",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": false,
+      "inSeason": false,
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls (seasonId != null)"
+    },
+    {
+      "name": "in the camp's words",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": false,
+      "words": "morewords",
+      "says": "This Counselor belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls"
+    }
+  ],
+  "setTimes": [
+    {
+      "name": "a fixed activity as it starts, with a time block",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/AgentSetupNewRow.cls defaults"
+    },
+    {
+      "name": "no time block",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": null
+      },
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": Choose when it starts."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "length 0",
+      "item": {
+        "name": "Rest",
+        "length": 0,
+        "timeBlock": "t1"
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Rest\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "length blank",
+      "item": {
+        "name": "Rest",
+        "length": null,
+        "timeBlock": "t1"
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Rest\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/FixedActivity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "no day ticked (recurring)",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": []
+      },
+      "refusals": [
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "a day ticked (recurring)",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": ["Monday"]
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/RecurringActivity__c/validationRules/AtLeastOneDay.validationRule-meta.xml"
+    },
+    {
+      "name": "nothing right: every rule, in field order",
+      "item": {
+        "name": "Swim",
+        "length": 0,
+        "timeBlock": null,
+        "days": []
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        },
+        {
+          "field": "timeBlock",
+          "says": "\"Swim\": Choose when it starts."
+        },
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "all three rules at once; Salesforce shows one"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "item": {
+        "name": "Renamed",
+        "length": 0,
+        "timeBlock": "t1"
+      },
+      "savedName": "Swim",
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ],
+  "offerings": [
+    {
+      "name": "seats -1",
+      "offering": {
+        "minimumToRun": null,
+        "seats": -1,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "seats 0",
+      "offering": {
+        "minimumToRun": null,
+        "seats": 0,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "seats -1 with No limit ticked",
+      "offering": {
+        "minimumToRun": null,
+        "seats": -1,
+        "noSeatLimit": true
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Offering__c/validationRules/SeatsNotNegative.validationRule-meta.xml"
+    },
+    {
+      "name": "minimum 0",
+      "offering": {
+        "minimumToRun": 0,
+        "seats": 0,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "minimum 1",
+      "offering": {
+        "minimumToRun": 1,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Offering__c/validationRules/MinimumAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "seats and minimum blank: not filled in yet",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls (not filled in yet)"
+    },
+    {
+      "name": "both wrong: every rule, in field order",
+      "offering": {
+        "minimumToRun": -1,
+        "seats": -2,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        },
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "both rules at once"
+    }
+  ],
+  "weekExceptions": [
+    {
+      "name": "a group",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "each other target alone",
+      "rows": [
+        {
+          "activity": "a1",
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": "l1",
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": "f1",
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": "r1"
+        }
+      ],
+      "weekSeason": "s1",
+      "targetSeasons": {},
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "none",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {},
+      "words": "standard",
+      "says": "Choose what does not run this week.",
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml (no Apex test says the sentence)"
+    },
+    {
+      "name": "two",
+      "row": {
+        "activity": "a1",
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1",
+        "activity": "s1"
+      },
+      "words": "standard",
+      "says": "Choose what does not run this week.",
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a group of another season",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s2"
+      },
+      "words": "standard",
+      "says": "This group belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a location of another season, in the camp's words",
+      "row": {
+        "activity": null,
+        "location": "l1",
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "location": "s2"
+      },
+      "words": "morewords",
+      "says": "This Spot belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a fixed activity of another season",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": "f1",
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "fixedActivity": "s2"
+      },
+      "words": "standard",
+      "says": "This fixed activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (SetupSeasons.ofSetTimeItems)"
+    },
+    {
+      "name": "two targets, one of another season: the season first",
+      "row": {
+        "activity": "a1",
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1",
+        "activity": "s2"
+      },
+      "words": "standard",
+      "says": "This activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls (the trigger runs before the validation rule)"
+    }
+  ],
+  "campWords": [
+    {
+      "name": "a term the camp has no word for yet",
+      "term": "Group",
+      "others": ["Season"],
+      "says": null,
+      "cite": "force-app/main/default/classes/CampLabelTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a term the camp already has a word for",
+      "term": "Group",
+      "others": ["Season", "Group"],
+      "says": "This camp already has its own word for this term. Change that one instead.",
+      "cite": "force-app/main/default/classes/CampLabelsTest.cls (line 260)"
+    },
+    {
+      "name": "the camp's first word",
+      "term": "Group",
+      "others": [],
+      "says": null,
+      "cite": "force-app/main/default/classes/CampLabelTriggerHandler.cls beforeSave"
+    }
+  ]
+}

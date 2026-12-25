@@ -49,6 +49,12 @@ const WEEKDAYS = [
 const OWN = {
   standard: [],
   sessions: [{ term: "Week", singular: "Session", plural: "Sessions" }],
+  morewords: [
+    { term: "Location", singular: "Spot", plural: "Spots" },
+    { term: "LocationType", singular: "Area", plural: "Areas" },
+    { term: "RainPlan", singular: "Plan B", plural: "Plan Bs" },
+    { term: "StaffMember", singular: "Counselor", plural: "Counselors" }
+  ],
   setwords: [
     { term: "FixedActivity", singular: "Standing", plural: "Standings" },
     { term: "RecurringActivity", singular: "Daily", plural: "Dailies" },
@@ -66,17 +72,20 @@ const termsOf = (table) =>
   buildTerms(OWN[table].map((row) => ({ ...row, isCustom: true })));
 
 describe("the words the shared cases use are today's c/terms", () => {
-  it.each(["standard", "sessions", "camp", "setwords"])("%s", (table) => {
-    const t = termsOf(table);
-    Object.entries(words[table]).forEach(([term, [s, p, sIn, pIn]]) => {
-      expect([t.s(term), t.p(term), t.sIn(term), t.pIn(term)]).toEqual([
-        s,
-        p,
-        sIn,
-        pIn
-      ]);
-    });
-  });
+  it.each(["standard", "sessions", "camp", "setwords", "morewords"])(
+    "%s",
+    (table) => {
+      const t = termsOf(table);
+      Object.entries(words[table]).forEach(([term, [s, p, sIn, pIn]]) => {
+        expect([t.s(term), t.p(term), t.sIn(term), t.pIn(term)]).toEqual([
+          s,
+          p,
+          sIn,
+          pIn
+        ]);
+      });
+    }
+  );
 });
 
 const daysOf = (days) =>
@@ -265,4 +274,23 @@ describe("names loosened (c/importEngine looseKey)", () => {
       expect(looseKey(one.from)).toBe(one.to);
     }
   );
+});
+
+describe("a term with no word of the camp's (c/terms standardWord and pluralOf)", () => {
+  const t = buildTerms([]);
+  it.each(load("terms.json").cases.map((one) => [one.term, one]))(
+    "%s",
+    (_term, one) => {
+      expect([t.s(one.term), t.p(one.term)]).toEqual([
+        one.singular,
+        one.plural
+      ]);
+    }
+  );
+});
+
+describe("a new location fits one group (c/newRows, NewRowExamples.json)", () => {
+  it("the same as screens/setup/locations.ts NEW_GROUPS_THAT_FIT", () => {
+    expect(newRow("Location")[FIELD.Location.GroupsThatFit]).toBe(1);
+  });
 });

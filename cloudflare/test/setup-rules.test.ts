@@ -742,6 +742,7 @@ describe("names setup flags as the same (looseKey, sameNameKeys)", () => {
   interface SameCase {
     name: string;
     rows: { id: string; name: string; scope: string }[];
+    elsewhere?: Record<string, string[]>;
     flagged: string[];
     cite: string;
   }
@@ -749,7 +750,9 @@ describe("names setup flags as the same (looseKey, sameNameKeys)", () => {
     it(`${one.name} (${one.cite})`, () => {
       const scopes = new Map(one.rows.map(({ id, scope }) => [id, scope]));
       assert.deepEqual(
-        [...sameNameIds(one.rows, (id) => scopes.get(id) ?? "")].sort(),
+        [
+          ...sameNameIds(one.rows, (id) => scopes.get(id) ?? "", one.elsewhere)
+        ].sort(),
         one.flagged
       );
     });

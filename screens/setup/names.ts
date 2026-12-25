@@ -27,19 +27,33 @@ export function looseName(name: string): string {
 /**
  * The rows whose name another row also has, ignoring capitals and spacing, within a scope (a
  * group's division). Flagged for a person to see, never refused or merged (editableTable
- * sameNameKeys).
+ * sameNameKeys). `elsewhere`: for each scope, the names of rows in other tables that sit in it (the
+ * saved groups of another division, and groups moving into it): a row whose scope holds its name
+ * elsewhere is flagged too, so a clash shows on both rows (`program.js namesElsewhere`).
  */
 export function sameNameIds(
   rows: readonly { readonly id: string; readonly name: string }[],
-  scopeOf: (id: string) => string = () => ""
+  scopeOf: (id: string) => string = () => "",
+  elsewhere: Readonly<Record<string, readonly string[]>> = {}
 ): ReadonlySet<string> {
   const byName = new Map<string, string[]>();
+  const flagged = new Set<string>();
   for (const { id, name } of rows) {
     const key = looseName(name);
-    if (key !== "") {
-      const scoped = `${scopeOf(id)}|${key}`;
-      byName.set(scoped, [...(byName.get(scoped) ?? []), id]);
+    if (key === "") {
+      continue;
+    }
+    const scope = scopeOf(id);
+    const scoped = `${scope}|${key}`;
+    byName.set(scoped, [...(byName.get(scoped) ?? []), id]);
+    if ((elsewhere[scope] ?? []).some((other) => looseName(other) === key)) {
+      flagged.add(id);
     }
   }
-  return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
+  for (const ids of byName.values()) {
+    if (ids.length > 1) {
+      ids.forEach((id) => flagged.add(id));
+    }
+  }
+  return flagged;
 }
