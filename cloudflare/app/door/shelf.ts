@@ -235,7 +235,7 @@ export function holdAll(): void {
 
 /**
  * Deletes what no page holds and no tab may read any more: signed for as its page was left, and not back in
- * time; or never signed for, as when a tab sleeps or crashed, and a day old, which no camp outlives.
+ * time; or never signed for, as when a tab sleeps, crashed or can't be told from one asleep, and a day old, which no camp outlives.
  */
 export async function tidy(): Promise<void> {
   const db = await opened();
