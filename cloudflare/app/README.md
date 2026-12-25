@@ -138,7 +138,7 @@ program fills yet, and would double-book them.
   file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
   over the old one isn't used, and the page says so once.
 - **How long: as long as its tab, and a day at most** (Greg, 2026-12-25; `door/tab.ts`, walked in
-  `test/tab-walk.test.ts`). It goes on through a reload, Back and Forward, other tabs, another window and the first
+  `test/tab-walk.test.ts` and `tab-minute-walk.test.ts`). It goes on through a reload, Back and Forward, other tabs, another window and the first
   page. A day after a camp was chosen it is erased at the next save, opening or look, and the first page says so once.
   A copied tab has the first one's day. A clock set back counts as no time gone by.
 - **Closed or asleep, in Chrome and Edge:** a tab notes the time every 10 seconds and as its page is left. One that
@@ -160,9 +160,10 @@ program fills yet, and would double-book them.
 - **What repeats inside it isn't packed:** packing takes 16.0 million characters to 3.8, but opens them in 23 ms, not
   13, and holds the page 115 ms at each fold (2026-12-25, on a Mac). It would save only disk.
 - **What stays on the disk:** the sealed records, with a random id and when they were last written. In Chrome and Edge
-  any open page of the app deletes a closed tab's within three minutes or so. In Safari and Firefox a closed tab's
-  stay up to a day after their last save, as do those of a tab that slept or crashed in any browser. All stay longer,
-  sealed, if the app isn't opened there again.
+  any open page of the app deletes those of a tab closed while in front within three minutes or so. All others stay up
+  to a day after their last save: a tab closed from another one, or with the whole browser, can't be told from one put
+  to sleep, one that slept or crashed may come back, and Safari and Firefox say neither. All stay longer, sealed, if
+  the app isn't opened there again.
 - **A copied tab ends only what is its own:** a camp it came with and hasn't opened stays the first tab's. When a
   camp's day is up, every other in that tab whose day is up goes with it; one within its day stays.
 - **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it

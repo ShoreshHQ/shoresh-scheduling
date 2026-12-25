@@ -398,6 +398,8 @@ class InDatabase implements Shelf {
   readonly keep = (save: Save): Promise<void> => {
     clearTimeout(this.#fold);
     return this.#inTurn(async () => {
+      // Again: a save asked for before this one, and written since, may have set it. It would fold without this one.
+      clearTimeout(this.#fold);
       if (!this.#isSure || !(await this.#add(save))) {
         await this.#writeWhole(save);
       }
@@ -588,12 +590,9 @@ export async function openShelf(where: string): Promise<Shelf> {
     if (isThere) {
       try {
         const before = await fromTab(tab, where);
-        // First of all: what a page holds, no other page deletes. What came with a copied tab stays the
-        // first tab's, asleep or not.
-        const isMine =
-          before !== null &&
-          (await isOwn(before.id)) &&
-          (await held(LOCK + before.id));
+        // What came with a copied tab stays the first tab's, asleep or not. One's own is held already (`holdAll`),
+        // and the page before this one has let go: `isOwn` waits for that.
+        const isMine = before !== null && (await isOwn(before.id));
         if (before === null) {
           throw new Error("no key");
         }

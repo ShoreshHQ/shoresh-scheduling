@@ -243,13 +243,18 @@ export function staysHere(): void {
   addEventListener("pagehide", ({ persisted }) => {
     sayHere();
     hasLeft = true;
+    if (document.visibilityState === "hidden") {
+      // Put to sleep, for all this page is told, or closed from another tab. In doubt it may come back: with no
+      // sign its records go with the day (`tidy`). A page in front is never put to sleep.
+      return;
+    }
     if (copied !== null) {
       trying(() => {
         sessionStorage.setItem(WENT, "1");
       });
     }
     if (wasAsleep() === undefined) {
-      // It may come back all day: with no sign its records go with the day (`tidy`).
+      // It may come back all day too.
       return;
     }
     // Twice as long as the tab itself has: it may be on its way.
