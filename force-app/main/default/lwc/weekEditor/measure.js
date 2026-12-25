@@ -1,6 +1,7 @@
 import { FIELD } from "c/schema";
 import { measureWeek, startsActivity } from "c/engine";
 import { dayLabel } from "c/scheduleViews";
+import { areaWord } from "c/terms";
 import { placement } from "./slotEdits";
 import { RAIN_PLAN_FULL, isMarked } from "./rain";
 
@@ -36,13 +37,57 @@ export function withPriority(activities, records) {
   }));
 }
 
+const moves = (line) => line.kind === "walks";
+
+/**
+ * Movement notes (Greg 2026-12-25): a row for each group that changes area of camp often, most
+ * first: [{ key, kind, groupId, name, total, text, days: [{ dateValue, changes }] }]. text is the
+ * whole sentence, for a screen reader and the connector. lines: the checks' walking lines, each a
+ * group's day.
+ */
+function movementOf(lines, weekDays, dayName, area) {
+  const nameOf = (groupId) =>
+    weekDays
+      .flatMap((day) => day.groups || [])
+      .find((grp) => grp.id === groupId)?.name || "";
+  return [...new Set(lines.map((line) => line.groupId))]
+    .map((groupId) => {
+      const days = lines
+        .filter((line) => line.groupId === groupId)
+        .map(({ dateValue, size }) => ({ dateValue, changes: size }));
+      const total = days.reduce((sum, day) => sum + day.changes, 0);
+      const name = nameOf(groupId);
+      const said = days.map(
+        ({ dateValue, changes }) => `${dayName(dateValue)} ${changes}`
+      );
+      return {
+        key: `walks|${groupId}`,
+        kind: "walks",
+        groupId,
+        name,
+        total,
+        text: `${name}: ${total} changes of ${area}. ${said.join(", ")}.`,
+        days
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+
 /**
  * The week's measure. checked: the week checked (the editor's checked); draft: the editor's
  * draft (its activities and activity records); weekDays: the days shown; setupDots: Manual
  * Build's or Generated Schedule's cells setup changed ("date|groupId|blockId" to words);
- * planName: a special day's or event's own schedule's name, when that is what is shown.
+ * planName: a special day's or event's own schedule's name, when that is what is shown; terms:
+ * the camp's words.
  */
-export function weekMeasure({ checked, draft, weekDays, setupDots, planName }) {
+export function weekMeasure({
+  checked,
+  draft,
+  weekDays,
+  setupDots,
+  planName,
+  terms
+}) {
   const dayName = (dateValue) => dayNameOf(dateValue, planName);
   const activities = (draft && draft.activities) || null;
   const measured = measureWeek(
@@ -57,7 +102,15 @@ export function weekMeasure({ checked, draft, weekDays, setupDots, planName }) {
   const why = whyRows(checked, weekDays, { setupDots, dayName, activityName });
   return {
     ...measured,
-    look: [...measured.look, ...why.look],
+    look: [...measured.look.filter((line) => !moves(line)), ...why.look],
+    // Notes on walking between areas of camp: a list of its own, never something to fix (Greg
+    // 2026-12-25).
+    movement: movementOf(
+      measured.look.filter(moves),
+      weekDays,
+      dayName,
+      terms ? areaWord(terms) : "area"
+    ),
     open: why.open,
     notes: why.notes,
     offTarget:

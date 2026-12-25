@@ -51,10 +51,9 @@ function statementOf(message) {
     .trim();
 }
 
-// The rail's Build menu (Rebuild, Try another, Fill the open cells, the options, Start over):
-// focus goes back to it once one of them is done.
+// The rail's Build menu, which is the week editor's: focus goes back to it once a build is done.
 const BUILD_MENU = '[data-id="build-menu"]';
-const VERSIONS = '[data-id="versions"]';
+const PUBLISH_MENU = '[data-id="publish-menu"]';
 // While a week is built, the line saying what it is doing changes at most this often (ms), so it
 // can be read; and is said aloud to a screen reader at most this often.
 const LINE_MS = 300;
@@ -200,6 +199,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   weekSources = [];
   weekSourcesError = null;
   copying = null;
+  // What Print and Excel offer in the Publish menu (the week editor's outchange).
+  out = null;
   // The version just restored and the revision it was restored at: "on screen now" until the
   // week is saved again (an edit, a Lock, a build), as on the desktop.
   restored = null;
@@ -322,9 +323,10 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       editor.focusCell(cellKey);
       return;
     }
-    if (editor && editMenu) {
-      // Lock is in the Edit menu, held while it saved: focus goes back to Edit.
-      editor.focusEditMenu();
+    if (editor && (editMenu || selector === BUILD_MENU)) {
+      // Lock and the build actions are in the Build menu, held meanwhile: focus goes back to it,
+      // once the editor has drawn the week it was just told of.
+      Promise.resolve().then(() => editor.focusEditMenu());
       return;
     }
     const target = selector && this.template.querySelector(selector);
@@ -435,8 +437,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     // (as on Manual Build).
     const focused = this.template.activeElement;
     const focusedId = focused && focused.dataset ? focused.dataset.id : null;
-    if (focusedId === "publish" || focusedId === "unpublish") {
-      this.focusOn = focusedId;
+    if (focusedId === "publish-menu") {
+      this.focusOn = "publish";
     }
     this.reading = true;
     if (fresh) {
@@ -764,9 +766,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.checked.openCells.length === 0
     );
   }
-  get optionLabel() {
-    return "Option";
-  }
   get optionValue() {
     return String(this.option);
   }
@@ -778,13 +777,39 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       value: String(i + 1)
     }));
   }
-  /** The options in the Build menu: "Option 2", the one shown checked. */
-  get optionRows() {
-    return this.optionChoices.map((choice) => ({
-      ...choice,
-      label: `${this.optionLabel} ${choice.label}`,
-      checked: String(choice.value === this.optionValue)
-    }));
+  /**
+   * What Shoresh builds, last in the Build menu (ADR 0010 §58): Rebuild and Try another, Fill the
+   * open cells, any option tried this visit brought back, then Start over.
+   */
+  get buildItems() {
+    const held = this.actionsDisabled;
+    const item = (action, label, disabled = held) => ({
+      value: `build:${action}`,
+      label,
+      dataId: `build-${action}`,
+      disabled
+    });
+    return [
+      item("Rebuild", "Rebuild"),
+      item("TryAnother", "Try another"),
+      item("FillOpen", "Fill the open cells", this.cannotFill),
+      { divider: true },
+      ...this.optionChoices.map(({ label, value }) => ({
+        ...item(`Option:${value}`, `Option ${label}`),
+        checked: value === this.optionValue
+      })),
+      { divider: true },
+      item("StartOver", "Start over")
+    ];
+  }
+  /** One of them chosen. */
+  handleBuildItem(value) {
+    const [action, option] = value.split(":");
+    if (action === "Option") {
+      this.handleOption({ detail: { value: option } });
+    } else {
+      this[`handle${action}`]();
+    }
   }
   get generateLabel() {
     return ACTION_LABEL[ACTION.GENERATE];
@@ -809,12 +834,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (chosen && chosen !== this.option) {
       this.run(ACTION.TRY_ANOTHER, chosen);
     }
-  }
-  /** An option chosen in the Build menu: brought back (Try another to that option). */
-  handleOptionRow(event) {
-    this.handleOption({
-      detail: { value: event.currentTarget.dataset.option }
-    });
   }
   handleFillOpen() {
     this.run(ACTION.FILL_OPEN, this.option);
@@ -1279,6 +1298,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     const value = String(event.detail.value);
     if (value.startsWith("lock:")) {
       this.handleLockSelect({ detail: { value: value.slice(5) } });
+    } else if (value.startsWith("build:")) {
+      this.handleBuildItem(value.slice(6));
     }
   }
 
@@ -1762,16 +1783,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.resetChecks();
       this.showInEditor("rebuilt");
       this.focusAfterRender = {
-        selector: hadSchedule ? VERSIONS : BUILD_MENU
+        selector: hadSchedule ? PUBLISH_MENU : BUILD_MENU
       };
     }
   }
 
   /** Focus back where the dialog was opened from. */
   focusCopyStart(hadSchedule) {
-    const versions = this.template.querySelector(VERSIONS);
-    if (hadSchedule && versions) {
-      versions.focusButton();
+    if (hadSchedule && this.publishMenu) {
+      this.publishMenu.focus();
       return;
     }
     const start = this.template.querySelector('[data-id="start-from"]');

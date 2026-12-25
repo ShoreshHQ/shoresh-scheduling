@@ -26,6 +26,11 @@
   overflow: hidden;
 }
 
+/* In another menu: as wide as it is alone, with no edge of its own. */
+.panel-in {
+  width: var(--scheduler-pop-width, 344px);
+}
+
 .panel-head {
   padding: var(--scheduler-s3) var(--scheduler-s3) var(--scheduler-s2);
   border-bottom: 1px solid var(--scheduler-rule);

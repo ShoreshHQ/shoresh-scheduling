@@ -61,6 +61,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   versionsWorking = false;
   // The version just restored, "on screen now" until the next edit (desktop VersionsDropdown).
   restoredId = null;
+  // What Print and Excel offer in the Publish menu (the week editor's outchange).
+  out = null;
   // A Restore refused because someone saved the week since this screen read it: offers Reload.
   restoreRefused = false;
   // A week shown before the editor was drawn: given to it as soon as it is.
@@ -321,8 +323,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     // Publish and Unpublish are disabled while the week is read: one focused gets focus back.
     const focused = this.template.activeElement;
     const focusedId = focused && focused.dataset ? focused.dataset.id : null;
-    if (focusedId === "publish" || focusedId === "unpublish") {
-      this.focusOn = focusedId;
+    if (focusedId === "publish-menu") {
+      this.focusOn = "publish";
     }
     this.reads += 1;
     try {
@@ -588,7 +590,9 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
    * it is.
    */
   get publishDisabled() {
-    return this.publishing || this.versionsBusy || this.reads > 0;
+    return (
+      !this.canPublish || this.publishing || this.versionsBusy || this.reads > 0
+    );
   }
 
   get leftOutLabel() {
