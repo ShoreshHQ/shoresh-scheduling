@@ -79,6 +79,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 - Import last year links an elective's double periods also when one day of the week has its own
   times (a short Friday), and reads how long an activity runs the same way; importing the same
   files again no longer adds a second copy of a week beside a special day (2026-12-25).
+- Import last year: on a phone each question's answers sit under it, so a menu no longer runs off the
+  page; and an import that added nothing no longer shows an empty "Added" (2026-12-25).
 - Import a list: closing it while a file is still being read drops that file; opened again, it no longer
   shows that file's rows or its refusal (2026-12-25).
 - Roots shows the season as it is right after you undo or import on it, without leaving and coming

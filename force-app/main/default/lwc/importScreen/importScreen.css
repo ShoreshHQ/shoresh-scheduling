@@ -184,6 +184,14 @@
   min-width: 0;
 }
 
+/* A phone: what is asked, then its answers under it, so neither runs off the page (WCAG 1.4.10). */
+@media (max-width: 40em) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--scheduler-s1);
+  }
+}
+
 .n {
   font-weight: 500;
 }

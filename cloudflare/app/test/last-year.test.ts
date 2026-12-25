@@ -212,6 +212,7 @@ describe("last year's schedules in Chrome", () => {
       await picture(page, "last-year-7-second-review");
       await save(page, "Use this setup, 1 question for later");
       await picture(page, "last-year-8-second-saved");
+      assert.equal(await part(page, "added").count(), 0);
       const second = await setupNow(page);
       assert.ok(!second.activities.includes("Gaga Ball"));
       assert.equal(second.versions, 3);
@@ -458,6 +459,21 @@ describe("last year's schedules in Chrome", () => {
         answers.filter(({ isOver }) => isOver),
         []
       );
+      // Its menus too, "Choose a division" among them.
+      const menus = await screen(page)
+        .locator(".row:visible")
+        .getByRole("combobox")
+        .evaluateAll((all) =>
+          all.map((one) => {
+            const { left, right } = one.getBoundingClientRect();
+            const row = one.closest(".row") ?? one.getRootNode();
+            const within =
+              row instanceof Element ? row.getBoundingClientRect().right : 320;
+            return left >= 0 && right <= Math.min(within, 320);
+          })
+        );
+      assert.ok(menus.length > 0);
+      assert.ok(menus.every(Boolean), menus.join());
     }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>

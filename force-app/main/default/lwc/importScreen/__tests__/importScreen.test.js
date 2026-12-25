@@ -1415,6 +1415,11 @@ describe("c-import-screen", () => {
       const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
       expect(plan.removals).toEqual([{ id: "a2", name: "Pottery" }]);
       expect($(element, '[data-id="removed"]').textContent).toContain("1");
+      // Nothing was added, so no "Added" stands with nothing under it; the cursor is on the heading.
+      expect($(element, '[data-id="added"]')).toBeNull();
+      expect(element.shadowRoot.activeElement).toBe(
+        $(element, "[data-heading]")
+      );
     });
   });
 
