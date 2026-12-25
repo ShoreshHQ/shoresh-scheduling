@@ -69,7 +69,8 @@ first job, and every job checks out exactly that commit; every summary prints it
      for `mutant_seeds` (1,000 or more, so the odd-camp check runs) and the tangled and
      imported-week tests' own default sweeps, then the whole rulebook if no unit test failed. A
      mistake takes minutes and the job has 285: split a long list over several folders and start a
-     run for each.
+     run for each. Most of that is the other modules' own sweeps: for the week builder,
+     `test_filter=week` leaves them out.
    - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
      verdict; by default any of those fails it.
 
