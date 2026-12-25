@@ -54,7 +54,8 @@ pub fn generate_within(camp: &Value, run_work: u64) -> Value {
     run_generate(camp, run_work, None)
 }
 
-fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) -> Value {
+/// [`generate_within`], telling these points as it goes.
+pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) -> Value {
     let model = match read_setup(camp) {
         Ok(model) => model,
         Err(says) => {

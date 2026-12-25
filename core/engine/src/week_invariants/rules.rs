@@ -9,9 +9,10 @@ use serde_json::{Value, json};
 use crate::at_camp::at_camp;
 use crate::checks::{Placement, ShownDay};
 use crate::js::text;
-use crate::progress::Watch;
+use crate::progress::{Listener, Points};
 use crate::read::{Model, read_setup};
 use crate::steps;
+use crate::week::run_generate;
 use crate::week_floor::{Reason, Used, floor};
 use crate::week_options::allowed;
 use crate::week_rules::{OpenWhy, rule};
@@ -28,8 +29,6 @@ fn holds(it: bool, what: impl FnOnce() -> String) -> Broken {
 /// Every rule here on one camp's Generate with this much work: the answer, or the first broken.
 pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     let answer = crate::week::generate_within(camp, work);
-    let again = crate::week::generate_within(camp, work);
-    holds(answer == again, || "the same camp built two weeks".into())?;
     let Ok(model) = read_setup(camp) else {
         // GEN-1.11: a setup that can't be built says why, and builds nothing.
         let said = answer["error"].as_str().is_some_and(|e| !e.is_empty());
@@ -38,9 +37,16 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
         })?;
         return Ok(answer);
     };
-    same_watched(&model, work)?;
-    // The same camp built once more gets the same week.
-    let (found, built) = floor(&mut Run::new(camp, work), &model);
+    // The same camp again gets the same week, heard by a screen as it is built or not.
+    let nobody = Listener {
+        at: |_| false,
+        now: |_| {},
+    };
+    let heard = run_generate(camp, work, Some(Points::heard_by(nobody)));
+    holds(answer == heard, || "the same camp built two weeks".into())?;
+    let mut run = Run::new(camp, work);
+    run.points = Some(Points::default());
+    let (found, built) = floor(&mut run, &model);
     let days = answer["days"].as_array().unwrap();
     holds(built.days.iter().all(|day| days.contains(day)), || {
         "the same camp got two weeks".into()
@@ -56,10 +62,11 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     holds(found.imported.is_some() || found.used == Used::None, || {
         format!("a second build from a week not compared: {found:?}")
     })?;
-    bar(camp, &model, work)?;
+    bar(&run.points.unwrap_or_default().out, &model)?;
     if own_ids(camp) {
-        for strict in [false, true] {
-            taken_back(&model, work, strict)?;
+        // The stricter build is made only after one that left a cell for never-blank (GEN-8.4).
+        if taken_back(&model, work, false)?.left_for_never_blank {
+            taken_back(&model, work, true)?;
         }
         nothing_fits_an_open_cell(&built)?;
         let week = Week::of(camp, &model, &built);
@@ -129,9 +136,9 @@ fn ledgers(st: &WeekState) -> Value {
 
 /// A build's ledgers agree with its cells after every step: with everything the build placed taken
 /// out again, they are as step 2 left them, and its count of empty cells is the cells empty.
-fn taken_back(model: &Model, work: u64, strict: bool) -> Broken {
+fn taken_back(model: &Model, work: u64, strict: bool) -> Result<WeekState, String> {
     let (mut fixed, mut broken) = (Value::Null, Ok(()));
-    week_run::build(model, work, strict, None, &mut |step, st| {
+    let st = week_run::build(model, work, strict, None, &mut |step, st| {
         if step == Through::Fixed {
             fixed = ledgers(st);
         }
@@ -151,24 +158,7 @@ fn taken_back(model: &Model, work: u64, strict: bool) -> Broken {
         let agree = ledgers(&bare) == fixed && i64::try_from(empty) == Ok(st.empty_cells);
         broken = holds(agree, told);
     });
-    broken
-}
-
-/// A build is the same watched by the screen or not.
-fn same_watched(model: &Model, work: u64) -> Broken {
-    let [alone, watched] = [false, true].map(|watched| {
-        let st = week_run::build(
-            model,
-            work,
-            false,
-            watched.then(Watch::default),
-            &mut |_, _| {},
-        );
-        steps::state(&st, Through::Search)
-    });
-    holds(alone == watched, || {
-        "a watched build is another week".into()
-    })
+    broken.map(|()| st)
 }
 
 /// GEN-7.8, 9.6: a cell said to be Open because nothing may go there has nothing that may.
@@ -201,8 +191,7 @@ fn nothing_fits_an_open_cell(built: &Built) -> Broken {
 
 /// The screen's bar starts at 0, never goes back and ends at 1, and each day it names is a day of
 /// the week, by its date.
-fn bar(camp: &Value, model: &Model, work: u64) -> Broken {
-    let points = steps::progress_within(camp, work);
+fn bar(points: &[Value], model: &Model) -> Broken {
     let at: Vec<f64> = points.iter().map(|p| p[0].as_f64().unwrap()).collect();
     let ends = (at.first().copied(), at.last().copied());
     holds(ends == (Some(0.0), Some(1.0)), || {
