@@ -97,6 +97,15 @@ describe("special days and events, walked", () => {
           await screen.locator("c-schedule-grid [data-cell]").first().waitFor();
           await screen.getByText("Color War").first().waitFor();
           assert.ok((await cells()).length > 10);
+          // Its own schedule has nothing of the week's to look at: Build's mark is the week's alone.
+          const mark = screen
+            .getByRole("button", { name: /^Build, needs a look/ })
+            .locator(".mark");
+          await mark.waitFor();
+          await screen.locator('[data-id="day-pills"] button').nth(1).click();
+          await mark.waitFor({ state: "detached" });
+          await screen.locator('[data-id="day-pills"] button').first().click();
+          await mark.waitFor();
           await picture(page, `special-4-built-${key}`);
 
           const out = publishMenu(screen);

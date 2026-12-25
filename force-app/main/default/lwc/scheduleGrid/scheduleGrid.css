@@ -112,6 +112,14 @@
   border-radius: var(--scheduler-radius);
 }
 
+/* A phone, or a window at 400%: a cell the keys reach stops clear of a message at the window's
+   foot (c/scheduleBar; WCAG 2.4.11). */
+@media (max-width: 40em) {
+  .cell {
+    scroll-margin-bottom: 5rem;
+  }
+}
+
 .cell-inner {
   position: relative;
   box-sizing: border-box;

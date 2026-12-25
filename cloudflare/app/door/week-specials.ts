@@ -35,7 +35,7 @@ const special = record({
 });
 export type Special = Of<typeof special>;
 
-/** What a schedule carried when it was published, under its id. */
+/** What a schedule carried when it was published, or elective seats were finalized on it, under its id. */
 export const CARRIED = "publishedSpecials";
 export const carriedSpecials = record({ id, specials: list(special, 1000) });
 
@@ -84,7 +84,9 @@ export interface NamesOf {
 }
 
 /** The week's special days, each on the date it replaces, with its schedule whole. */
-export const replacing = (week: Week): Special[] =>
+export const replacing = (
+  week: Pick<Week, "week" | "specialDates" | "specialDays"> & NamesOf
+): Special[] =>
   replacedIn(week.week, week.specialDates).flatMap(({ date, specialDay }) => {
     const its = week.specialDays.find((one) => one.id === specialDay);
     return its === undefined
@@ -155,6 +157,16 @@ export function specialsNow(week: Week): Special[] {
 /** Its schedule as a day of the week, or undefined before it has one. */
 export const asDay = ({ plan, date }: Special): Day | undefined =>
   plan === null ? undefined : { ...plan, date: date ?? "", locks: [] };
+
+/** The days as they happen: one a special day replaces is that day's own, or none before it has a schedule. */
+export const withSpecialDays = (
+  days: readonly Day[],
+  specials: readonly Special[]
+): Day[] =>
+  days.flatMap((day) => {
+    const special = specials.find(({ date }) => date === day.date);
+    return special === undefined ? [day] : (asDay(special) ?? []);
+  });
 
 /**
  * The days each event is on: those of the drafts whose cells hold it (SpecialEventDays). They are read

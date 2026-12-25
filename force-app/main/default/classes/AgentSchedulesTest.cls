@@ -184,10 +184,11 @@ private class AgentSchedulesTest {
     System.runAs(TestData.scheduler()) {
       Id versionId = oneScheduleWithVersion(manual);
       Test.startTest();
-      restored = AgentScreenVersions.restoreVersion(
-        weekOn(manual, manual ? manualId : generatedId),
-        versionId
-      );
+      restored =
+        AgentScreenVersions.restoreVersion(
+          weekOn(manual, manual ? manualId : generatedId),
+          versionId
+        ) != null;
       Test.stopTest();
     }
     return restored
@@ -244,10 +245,8 @@ private class AgentSchedulesTest {
         refused = e.getMessage();
       }
       AgentScreenVersions.requireDraftToRestore(notBuilt);
-      Boolean started = AgentScreenVersions.restoreVersion(
-        notBuilt,
-        manualVersion
-      );
+      Boolean started =
+        AgentScreenVersions.restoreVersion(notBuilt, manualVersion) != null;
       Test.stopTest();
       Assert.areEqual(
         'Week 1 hasn\'t been started on Manual Build for Main yet.',

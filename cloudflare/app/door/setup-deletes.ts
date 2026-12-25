@@ -7,13 +7,13 @@ import {
 import { sayWeekday } from "../../../screens/setup/day-words.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
+import { refusalFromServer, refuseTheRest, stillUsed } from "./errors.ts";
 import type { Term } from "./fields.ts";
 import type { Built, Here } from "./here.ts";
 import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { runsIn, schedulesIn } from "./elective-uses.ts";
-import { whyInUse } from "./setup-in-use.ts";
+import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
 import {
   copiedFromRow,
   fullSetup,
@@ -264,16 +264,24 @@ export async function deletePreview(
 export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   const about = { of: sent["recordId"], gone: gone(), named: "" };
-  const there = await schedulesIn(camp);
-  await changing(camp, about, ({ now, words, edit }) => {
+  await changing(camp, about, ({ now, words, weeks, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
-    // Asked in the change's own turn, so nothing is published in between. The question before it
-    // doesn't say so of a program or a week: today only the delete does.
+    // Asked in the change's own turn, so nothing is built or published in between. The question
+    // before it doesn't say so of a program or a week: today only the delete does.
     const why =
-      whyInUse(now, words, term, row.id, runsIn(camp, there)) ??
+      whyInUse(
+        now,
+        words,
+        term,
+        row.id,
+        runsIn(camp, schedulesIn(camp, weeks))
+      ) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);
+    }
+    if (isWhoASetIsFor(now, term, row.id)) {
+      throw stillUsed();
     }
     edit.delete(term, row.id);
     if (term === "Season") {

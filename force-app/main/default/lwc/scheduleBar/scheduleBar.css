@@ -18,6 +18,8 @@
  * between the groups, so the spaces grow and shrink with the window. Nothing else moves them:
  * what can change (the bunk, the week's name, Publish becoming Published, a message) has its
  * widest kept for it. Too narrow even with no free width, the bar folds (c/barFit, data-fold).
+ * A screen names the part that gives way on a phone, bar-gives, and its week, bar-week, if that
+ * is another part.
  */
 .bar {
   box-sizing: border-box;
@@ -156,21 +158,21 @@
   display: inline-flex;
 }
 
-/* A phone. The week, day and view show without their arrows, so Build, Edit and Publish keep theirs,
-   smaller (Greg 2026-12-25). There is no width left for a message's place: it floats
+/* A phone. Every menu keeps its arrow, under its word: there is no width for it beside (Greg
+   2026-12-25). Nor is there width left for a message's place: it floats
    on a plate at the window's foot. */
 .bar[data-fold="3"] {
-  --scheduler-bar-picker-arrow: none;
-  --scheduler-bar-arrow: 7px;
+  --scheduler-bar-item: relative;
+  --scheduler-bar-arrow: absolute;
+  --scheduler-bar-arrow-side: auto;
+  --scheduler-bar-word-up: 8px;
   --scheduler-bar-item-gap: 2px;
   --scheduler-note-plate: var(--scheduler-color-primary-50);
   --scheduler-note-shadow: var(--scheduler-pop-shadow);
   --scheduler-note-inset: var(--scheduler-s2) var(--scheduler-s3);
   --scheduler-bar-item-x: 2px;
-  /* A third of what the menus' words leave of the window, so a long name can't push Publish off. */
-  --scheduler-bar-label-max: calc((100vw - 13.5rem) / 3);
-  /* Saved versions: what its other parts leave, so a version's name can't push Print off. */
-  --scheduler-bar-version-max: calc(100vw - 300px);
+  /* A week beside a part that gives way: "Week 10", whole. */
+  --scheduler-bar-label-two: 3.125rem;
   --scheduler-bar-primary-x: var(--scheduler-s1);
   --scheduler-bar-mark-x: 12px;
   --scheduler-bar-mark-gap: 3px;
@@ -181,6 +183,23 @@
 .bar[data-fold="3"] .bar-part {
   gap: 0;
   padding-right: 0;
+}
+
+/* The one part whose name may be long gives way: it has what the others leave, measured (c/barFit),
+   so it can't push the last part off. Too little for a few letters, its arrow alone shows; its
+   name is still read out. */
+.bar[data-fold="3"] .bar-gives {
+  flex: none;
+  --scheduler-bar-label-max: var(--scheduler-bar-gives, none);
+}
+
+/* The week where another part gives way. */
+.bar[data-fold="3"] .bar-week {
+  --scheduler-bar-label-max: var(--scheduler-bar-label-two);
+}
+
+.bar[data-measured] .bar-part {
+  flex-grow: 0;
 }
 
 .bar[data-fold="3"] .scheduler-rail-line {

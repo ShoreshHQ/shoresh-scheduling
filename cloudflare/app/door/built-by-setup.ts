@@ -6,10 +6,15 @@
  */
 import type { DayCells } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { locksIn, ownerOf, slotsIn } from "../../../screens/records/slots.ts";
+import {
+  locksIn,
+  OPEN,
+  ownerOf,
+  slotsIn
+} from "../../../screens/records/slots.ts";
 import { weekdayOf } from "../../../screens/setup/weekdays.ts";
 import type { KeptWeek } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, UNREADABLE } from "./errors.ts";
 import { weekRules } from "./week-rules.ts";
 
 interface Placed {
@@ -61,15 +66,15 @@ function whyNotIn(
   };
 }
 
-/** Refuses the whole build at the first cell setup doesn't allow. */
+/** Refuses the whole build at the first cell setup doesn't allow. `onlyOpen`: Fill the open cells. */
 export function refuseBySetup(
   now: KeptWeek,
   setup: SeasonSetup,
-  sent: readonly DayCells[]
+  sent: { readonly days: readonly DayCells[]; readonly onlyOpen: boolean }
 ): void {
   const whyNot = whyNotIn(setup, now.week);
   for (const day of now.days) {
-    const cells = sent.find(({ date }) => date === day.date);
+    const cells = sent.days.find(({ date }) => date === day.date);
     if (cells === undefined) {
       continue;
     }
@@ -80,6 +85,9 @@ export function refuseBySetup(
       for (const [b, slot] of slotsIn(made, g).entries()) {
         if (slot === was[b] || locked[b] === true) {
           continue;
+        }
+        if (sent.onlyOpen && was[b] !== OPEN) {
+          throw refusalFromServer(UNREADABLE);
         }
         const why = ownerOf(slot).startsWith("A:")
           ? whyNot({

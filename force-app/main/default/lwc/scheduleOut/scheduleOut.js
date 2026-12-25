@@ -29,7 +29,7 @@ export default class ScheduleOut extends LightningElement {
   @api versionName;
   @api disabled = false;
   @api primary = false;
-  // The menus are elsewhere (the Versions menu, c-out-rows): this only does what they choose.
+  // The menus are elsewhere (the Publish menu, c-publish-menu): this only does what they choose.
   @api menuless = false;
 
   exporting = false;

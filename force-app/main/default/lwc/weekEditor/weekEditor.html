@@ -9,7 +9,7 @@
          program, the days (or bunks), how to look at the week, Build, then the host's Publish at
          the end. The days' part takes the free room, so nothing after it moves with the view. -->
     <div class="bar" data-id="rail">
-      <div class="bar-part">
+      <div class="bar-part bar-gives">
         <slot name="pickers" onslotchange={handleBarFilled}></slot>
       </div>
       <template lwc:if={showChoice}>
@@ -137,8 +137,7 @@
                   ></c-week-checks>
                 </c-rail-sub>
               </template>
-              <!-- Movement: how much the week walks between areas of camp, apart from what needs a
-                   look: never marked or accepted. Not there with nothing to say. -->
+              <!-- Movement: the week's changes of area, apart from what needs a look: never marked or accepted. Not there with nothing to say. -->
               <template lwc:if={movement}>
                 <c-rail-sub
                   label="Movement"

@@ -30,6 +30,13 @@ body {
   line-height: 1.5;
 }
 
+/* The narrowest window (a phone at 320, or 1280 at 400%): the width goes to the schedule. */
+@media (max-width: 22em) {
+  body {
+    padding: 12px 4px;
+  }
+}
+
 h1,
 h2,
 h3,

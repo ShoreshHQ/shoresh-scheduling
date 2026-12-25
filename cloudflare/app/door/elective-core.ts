@@ -2,6 +2,7 @@
 import type { Answer } from "../../../screens/records/failure.ts";
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import { CoreNotStarted } from "../../../screens/week/open-week.ts";
 import type { CampInTab } from "./camp.ts";
 import { thrown } from "./errors.ts";
 
@@ -12,8 +13,10 @@ export async function asked<T>(
 ): Promise<Answer<T>> {
   try {
     return JSON.parse(await askCoreRaw(JSON.stringify(request))) as Answer<T>;
-  } catch {
-    throw thrown({ kind: "noAnswer" });
+  } catch (error) {
+    throw thrown(
+      error instanceof CoreNotStarted ? error.failure : { kind: "noAnswer" }
+    );
   }
 }
 

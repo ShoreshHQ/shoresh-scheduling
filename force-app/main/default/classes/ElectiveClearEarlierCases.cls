@@ -93,9 +93,10 @@ public class ElectiveClearEarlierCases {
   private Map<String, Object> runOf(Map<String, Object> r) {
     Map<String, Object> run = new Map<String, Object>{
       'Name' => r.get('name'),
-      // Finalized, as the run's status says it.
-      PackageSchema.queryName(ElectiveRun__c.Status__c) => r.get('finalized') ==
-        true
+      // Still worked on, as the run's status says it.
+      PackageSchema.queryName(ElectiveRun__c.Status__c) => r.get(
+          'stillWorkedOn'
+        ) == true
         ? ElectiveClear.COMMITTED
         : ManualDrafts.DRAFT,
       PackageSchema.queryName(ElectiveRun__c.Week__c) => weekIds.of(

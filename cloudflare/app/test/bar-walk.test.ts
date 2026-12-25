@@ -83,7 +83,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const { before, after } = await withAndWithout(page, within);
@@ -116,7 +116,7 @@ describe("the bar above a schedule, walked", () => {
         const marks = within.locator(".bar .scheduler-item_marks > .mark");
         await marks.nth(1).waitFor();
         assert.deepEqual(await parts(page), bar, "the marks moved nothing");
-        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `marks-${String(width)}`);
@@ -172,7 +172,7 @@ describe("the bar above a schedule, walked", () => {
         await go(page, "schedules");
         const saved = page.locator("c-schedules");
         await saved.locator("c-schedule-grid").first().waitFor();
-        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
+        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `saved-bar-${String(width)}`);
@@ -180,6 +180,112 @@ describe("the bar above a schedule, walked", () => {
           const past = await pastMargin(saved);
           assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
         }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("shows every menu's arrow and the week whole on a phone, and keeps focus as it folds", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        const bar = within.locator('[data-id="rail"]');
+        await bar.locator('[data-view="day"]').focus();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const at = String(width);
+          assert.equal(
+            await page.evaluate(() => {
+              let on = document.activeElement;
+              while (on?.shadowRoot?.activeElement) {
+                on = on.shadowRoot.activeElement;
+              }
+              return on?.textContent.trim();
+            }),
+            "Daily",
+            at
+          );
+          const menus = bar.locator('button[aria-haspopup="menu"]:visible');
+          assert.equal(await menus.count(), 6, at);
+          for (const menu of await menus.all()) {
+            const arrow = await menu
+              .locator(".scheduler-chevron")
+              .boundingBox();
+            assert.ok(arrow && arrow.width >= 10, `${at}: its arrow`);
+          }
+          assert.ok(
+            await within
+              .locator('[data-id="week"] .label')
+              .first()
+              .evaluate((word) => word.scrollWidth <= word.clientWidth),
+            `${at}: the week's name is whole`
+          );
+          await picture(page, `phone-${at}`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("never loses its last part to a long name on a phone: the name gives way", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await go(page, "specialEvents");
+        const rows = page.locator('[data-id="special-days"] tr[data-row]');
+        const name = rows.last().locator("input").first();
+        await name.fill("The Whole Camp's Color War Breakout");
+        await name.press("Enter");
+        await page
+          .getByRole("button", {
+            name: /Details.*Color War|Color War.*details/i
+          })
+          .first()
+          .click();
+        await page.locator('[data-id="open-schedule"]').first().click();
+        const plan = page.locator("c-special-schedule");
+        await plan.locator("c-schedule-grid").first().waitFor();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `special-bar-${String(width)}`);
+          const shown = await plan.locator(".plan-name").boundingBox();
+          assert.ok(shown && shown.width >= 48, "some of its name shows");
+          const past = await pastMargin(plan);
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("gives its place to the newest message, whole, and still has the older one read out", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const week = await built(page);
+        const { within } = week;
+        await week.choose("build-menu", '[data-id="rainy-day"]');
+        await within
+          .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
+          .first()
+          .click();
+        const older = within.locator('[data-id="tool-notice"]');
+        await older.waitFor();
+        await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
+        await page.keyboard.press("ControlOrMeta+c");
+        const newer = within.locator('[data-id="notice"]');
+        await newer.waitFor();
+        await page.waitForTimeout(200);
+        await picture(page, "two-messages");
+        const cut = (note: Locator): Promise<boolean> =>
+          note
+            .locator(".words")
+            .evaluate((words) => words.scrollWidth > words.clientWidth);
+        assert.equal(await cut(newer), false, "the newest is whole");
+        const box = await older.boundingBox();
+        assert.ok(box && box.width <= 1, "the older is only read out");
+        assert.equal(await older.locator("button").isVisible(), false);
+        await week.choose("edit-menu", '[data-id="undo"]');
       },
       { at: "try/medium/" }
     ));

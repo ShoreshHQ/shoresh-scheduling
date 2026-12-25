@@ -1,5 +1,5 @@
 /** What electives use of setup, and so what can't be deleted yet (Apex ElectivesInUse). */
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab, KeptWeek } from "./camp.ts";
 import type { CamperChoices, ElectiveRun, Seat } from "./elective-rows.ts";
 import { runsOn } from "./elective-run.ts";
 import type { Term } from "./fields.ts";
@@ -19,8 +19,11 @@ export interface Runs {
 
 type Schedules = readonly { readonly id: string; readonly program: string }[];
 /** Every schedule there is, the built weeks among them. */
-export const schedulesIn = async (camp: CampInTab): Promise<Schedules> => [
-  ...(await camp.weeks()).map(({ program, week }) => ({
+export const schedulesIn = (
+  camp: Pick<CampInTab, "kept">,
+  weeks: readonly Pick<KeptWeek, "program" | "week">[]
+): Schedules => [
+  ...weeks.map(({ program, week }) => ({
     id: draftOf(program, week),
     program
   })),

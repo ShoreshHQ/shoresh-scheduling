@@ -9,6 +9,18 @@ import { rainOf, type RainDays } from "./rain-marks.ts";
 import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
+type Names = Pick<
+  Week,
+  | "groups"
+  | "timeBlocks"
+  | "activities"
+  | "fixedActivities"
+  | "recurringActivities"
+  | "electiveSets"
+>;
+const scheduleGone = (): ReturnType<typeof refusalFromServer> =>
+  refusalFromServer("That schedule wasn't found. Reload the page.");
+
 export type { Row };
 
 /** The rows a screen sent, each as one: what is no row at all has nothing in it, so it is refused as that. */
@@ -58,16 +70,16 @@ export interface Here {
   readonly whole: <W extends Whole>(which: W, about: Wholes[W]) => Promise<Row>;
 }
 
-/** A week says setup's names as they are now (WEEK-6.21). */
-function namedNow(week: Week): Week {
+/** Days say setup's names as they are now (WEEK-6.21). */
+function daysNamed(days: readonly Day[], setup: Names): Day[] {
   const names = new Map(
     [
-      week.groups,
-      week.timeBlocks,
-      week.activities,
-      week.fixedActivities,
-      week.recurringActivities,
-      week.electiveSets
+      setup.groups,
+      setup.timeBlocks,
+      setup.activities,
+      setup.fixedActivities,
+      setup.recurringActivities,
+      setup.electiveSets
     ].flatMap((rows) => rows.map(({ id, name }) => [id, name] as const))
   );
   const named = <
@@ -81,25 +93,36 @@ function namedNow(week: Week): Week {
     }));
   // One whose times changed in setup keeps its saved name too, until the week is updated to match.
   const isMoved = (block: Day["blocks"][number]): boolean =>
-    week.timeBlocks.some(
+    setup.timeBlocks.some(
       ({ id, startTime, endTime }) =>
         id === block.id &&
         (startTime !== block.startTime || endTime !== block.endTime)
     );
-  return {
-    ...week,
-    schedule: {
-      ...week.schedule,
-      days: week.schedule.days.map((one) => ({
-        ...one,
-        blocks: one.blocks.flatMap((block) =>
-          isMoved(block) ? [block] : named([block])
-        ),
-        groups: named(one.groups),
-        items: named(one.items)
-      }))
-    }
-  };
+  return days.map((one) => ({
+    ...one,
+    blocks: one.blocks.flatMap((block) =>
+      isMoved(block) ? [block] : named([block])
+    ),
+    groups: named(one.groups),
+    items: named(one.items)
+  }));
+}
+const namedNow = (week: Week): Week => ({
+  ...week,
+  schedule: { ...week.schedule, days: daysNamed(week.schedule.days, week) }
+});
+
+/** What a schedule holds, for who needs no more of its week: read in a season of several programs too. */
+export async function daysOf(
+  { schedules }: Pick<Here, "schedules">,
+  setup: SeasonSetup,
+  scheduleId: string
+): Promise<Pick<Built, "program" | "days">> {
+  const found = (await schedules()).find(({ id }) => id === scheduleId);
+  if (found === undefined) {
+    throw scheduleGone();
+  }
+  return { program: found.program, days: daysNamed(found.days, setup) };
 }
 
 export function hereIn(
@@ -172,7 +195,7 @@ export function hereIn(
       ({ program, week }) => draftOf(program, week) === scheduleId
     );
     if (built === undefined) {
-      throw refusalFromServer("That schedule wasn't found. Reload the page.");
+      throw scheduleGone();
     }
     return opened(built.program, built.week);
   };

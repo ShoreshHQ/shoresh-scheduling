@@ -156,8 +156,8 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
         .map(|(field, id, _)| json!({ "field": field, "id": id }))
         .collect();
 
-    // Who leads two at once, and walks between areas: only when there are some (CORE-6.20, ADR
-    // 0031 C3).
+    // Who leads two at once, and movement between areas: only when there are some (CORE-6.20,
+    // CORE-6.21).
     let mut out = write(&chosen.checked, &chosen.shown, WhenNone::LeftOut);
     out.insert("floor".into(), found.json(reason));
     out.insert(

@@ -64,7 +64,8 @@ first job, and every job checks out exactly that commit; every summary prints it
      debug assertions on); `0` skips.
    - `patch_dir` (empty: skip the mistakes): a folder of the chosen branch with `.patch` or `.diff`
      files in `git diff` form, one deliberate mistake each. A name must be plain: letters, digits,
-     `.`, `_` and `-`, starting with a letter or digit; anything else fails the run. `test_filter`
+     `.`, `_` and `-`, starting with a letter or digit; anything else in the folder but `changes-nothing.txt` fails
+     the run, by name. `test_filter`
      is a unit test's name or part of one (empty: every one). Each mistake runs the ordinary camps
      for `mutant_seeds` (1,000 or more, so the odd-camp check runs) and the tangled and
      imported-week tests' own default sweeps, then the whole rulebook if no unit test failed. A
@@ -72,7 +73,8 @@ first job, and every job checks out exactly that commit; every summary prints it
      run for each. Most of that is the other modules' own sweeps: for the week builder,
      `test_filter=week` leaves them out.
    - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
-     verdict; by default any of those fails it.
+     verdict; by default any of those fails it. A run where every patch went untried fails either
+     way: put a mistake a test should catch beside ones the compiler should refuse.
 
 3. Find the run and watch it in the foreground:
 
@@ -131,8 +133,10 @@ The reviewer still hunts for mistakes of their own; this doesn't replace that.
   match exactly one test.
 - The tests fail on the clean copy (then no verdict on any mistake would mean anything), or the
   filter matches no test, or the tangled test ran fewer than its default sweep.
-- No patch file in `patch_dir`, or a patch or folder name that is not plain.
-- A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`).
+- No patch file in `patch_dir`, a file there that is no patch by its name, or a folder name that is
+  not plain.
+- A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`), or every
+  patch did.
 - A mistake survived and `changes-nothing.txt` doesn't say why, or that file gives no reason, names
   a patch that isn't there, or names one that a test caught.
 - A camp breaks a rule (the shard's log names the seeds and the rule).
@@ -144,9 +148,8 @@ A run by hand proves the committed HEAD of the repository, not the files on disk
 the patch folder too. The script refuses a repository with uncommitted changes in `core/`,
 `rulebook/` or the patch folder.
 
-On the shared Mac, hold the heavy-job lock around each command: take it with
-`mkdir /tmp/shoresh-heavy.lock` (if that fails, someone else holds it: wait and retry), release it
-with `rmdir /tmp/shoresh-heavy.lock`, and never remove another session's. The script defaults to 2
+On the shared Mac, hold the heavy-job lock around each command (`skills/helper-brief/heavy-lock.sh`,
+which says how; if someone else holds it, wait and retry). The script defaults to 2
 cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 `core/rust-toolchain.toml`.
 

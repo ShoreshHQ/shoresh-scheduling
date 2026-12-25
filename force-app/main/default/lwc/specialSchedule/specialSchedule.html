@@ -28,12 +28,13 @@
           type="button"
           class="scheduler-item back"
           data-id="back"
+          title={backLabel}
           onclick={handleBack}
         >
           <svg class="back-chevron" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M7.5 3 4.5 6l3 3"></path>
           </svg>
-          <span>{backLabel}</span>
+          <span class="back-word">{backLabel}</span>
         </button>
         <span class="scheduler-rail-line" role="presentation"></span>
         <h2 class="plan-name" tabindex="-1" data-heading data-id="plan-name">
@@ -104,6 +105,20 @@
         </div>
       </template>
       <div slot="outcome">
+        <template lwc:if={notPlaced}>
+          <div class="not-placed" role="status" data-id="not-placed">
+            <c-dot
+              label="Not placed: the cell was taken"
+              focusable
+              data-id="not-placed-dot"
+            ></c-dot>
+            <ul>
+              <template for:each={notPlaced} for:item="line">
+                <li key={line.key}>{line.text}</li>
+              </template>
+            </ul>
+          </div>
+        </template>
         <template lwc:if={hasImportLines}>
           <ul class="import-lines" data-id="import-lines">
             <template for:each={importLines} for:item="line">

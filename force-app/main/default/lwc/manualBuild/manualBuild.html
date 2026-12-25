@@ -33,6 +33,7 @@
            desktop, before Edit and how to look at the week. -->
       <template lwc:if={hasSeveralPrograms}>
         <c-rail-picker
+          class="scheduler-first-pick"
           slot="pickers"
           label={programLabel}
           value={programId}
@@ -137,7 +138,7 @@
           ></c-dot>
           <ul>
             <template for:each={notPlaced} for:item="line">
-              <li key={line}>{line}</li>
+              <li key={line.key}>{line.text}</li>
             </template>
           </ul>
         </div>

@@ -162,6 +162,25 @@ describe("a build sent from before setup changed", () => {
   });
 });
 
+it("Fill the open cells changes only cells that were Open", async () => {
+  assert.equal((await weeks.build(ONE, swim)).conflict, false);
+  const before = await weeks.camp.weeks();
+  for (const holds of ["a1", null]) {
+    await assert.rejects(
+      weeks.build(ONE, { action: "FillOpen", at: MONDAY, holds }),
+      refused(UNREADABLE)
+    );
+  }
+  assert.deepEqual(await weeks.camp.weeks(), before);
+  const filled = await weeks.build(ONE, {
+    action: "FillOpen",
+    at: [0, "g00", 2],
+    holds: "a1"
+  });
+  assert.equal(filled.conflict, false);
+  assert.deepEqual((await monday()).slice(1, 3), [SWIM, ARCHERY]);
+});
+
 it("Start over can't take out or move a fixed activity", async () => {
   const before = await weeks.camp.weeks();
   const revision = await weeks.seen("Generated", ONE);
