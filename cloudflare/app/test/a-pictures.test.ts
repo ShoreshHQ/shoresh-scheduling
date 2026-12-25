@@ -82,7 +82,7 @@ await step("seven days", () => chrome.walked({ width: 1440, height: 900 }, async
 }, { at: "try/small/" }));
 await step("copied day", () => chrome.walked({ width: 900, height: 900 }, async (page: any) => {
   page.setDefaultTimeout(6000); await page.locator('c-roots [data-card="weeks"]').waitFor(); await page.waitForTimeout(1200); await go(page, "manualBuild"); const man = page.locator('[data-id="manual-build"]:visible').first(); await man.locator('[data-id="start-week"] button').click(); await page.waitForTimeout(1500);
-  await man.locator('[data-id="edit-menu"] [data-id="button"]').first().click(); await man.getByRole("menuitem", { name: "Clear Day" }).click(); await page.waitForTimeout(700); await page.screenshot({ path: `${P}/20-undo-900.png` });
+  await man.locator('[data-id="edit-menu"] [data-id="button"]').first().click(); await page.keyboard.press("Escape"); const c = man.locator("c-schedule-grid [data-cell]"); await c.nth(25).focus(); await page.keyboard.press("Enter"); await man.locator('[data-id="slot-input"]').fill("Dance"); await page.keyboard.press("Enter"); await page.waitForTimeout(700); await man.locator('[data-id="edit-menu"] [data-id="button"]').first().click(); await man.getByRole("menuitem", { name: "Clear Day" }).click(); await page.waitForTimeout(900); const yes = page.locator('[data-id="yes"]:visible'); if (await yes.count()) await yes.first().click(); await page.waitForTimeout(700); await page.screenshot({ path: `${P}/20-undo-900.png` });
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); await page.screenshot({ path: `${P}/20-undo-390.png` });
 }, { at: "try/medium/" }));
 await chrome.stop();
