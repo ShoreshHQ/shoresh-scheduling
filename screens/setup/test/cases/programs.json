@@ -1,0 +1,46 @@
+{
+  "about": "The days a new program starts on (PROG-1.3). Run by Jest against c/importEngine programDays (with the screen's own Monday-to-Friday fallback) and by node --test against screens/setup/program.ts.",
+  "cases": [
+    {
+      "name": "the first program",
+      "others": [],
+      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "cite": "PROG-1.3"
+    },
+    {
+      "name": "another beside Monday to Friday",
+      "others": [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]],
+      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "cite": "PROG-1.3"
+    },
+    {
+      "name": "another beside a weekend program",
+      "others": [
+        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        ["Saturday", "Sunday"]
+      ],
+      "days": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
+      "cite": "PROG-1.3"
+    },
+    {
+      "name": "another beside Sunday to Thursday",
+      "others": [["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]],
+      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Sunday"],
+      "cite": "PROG-1.3; WEEK-1.2"
+    },
+    {
+      "name": "another beside a program that runs no day (can't be saved) falls back to Monday to Friday on the screen",
+      "others": [[]],
+      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "cite": "campSetup.js readProgramDefaults; AgentSetupNewRow.defaults gives no day here (register row)"
+    }
+  ]
+}
