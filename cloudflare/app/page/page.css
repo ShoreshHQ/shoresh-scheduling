@@ -323,3 +323,18 @@ input[type="radio"] {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* What a finger drags (touch-drag.ts), in the look of what it picked up. */
+.dragged {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(38, 35, 27, 0.22);
+  opacity: 0.92;
+  pointer-events: none;
+  text-align: center;
+}

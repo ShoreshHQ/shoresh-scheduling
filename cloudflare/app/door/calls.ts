@@ -21,13 +21,13 @@ export function apexCall(name: string): unknown {
   const call = async (
     sent: Readonly<Record<string, unknown>> = {}
   ): Promise<unknown> => {
+    // Copied both ways, as going over the network does: neither side holds the other's objects.
+    const given: unknown = JSON.parse(JSON.stringify(sent));
     const answer = Object.hasOwn(door, name) ? door[name] : undefined;
     if (answer === undefined) {
       console.error(`Not answered here yet: ${name}`);
       throw refusalFromServer(`This copy can't do that yet (${name}).`);
     }
-    // Copied both ways, as going over the network does: neither side holds the other's objects.
-    const given: unknown = JSON.parse(JSON.stringify(sent));
     const back = await answer(given as Readonly<Record<string, unknown>>);
     return back === undefined ? undefined : JSON.parse(JSON.stringify(back));
   };
