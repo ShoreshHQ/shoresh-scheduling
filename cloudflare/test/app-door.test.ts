@@ -191,6 +191,136 @@ describe("today's screens' door, over the camp in this tab", () => {
     }, /changed with changeSetup/);
   });
 
+  it("saves a week and a family's rows together or not at all, one save at a time", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    let full = false;
+    const storage = tab(() => full);
+    const camp = open(storage);
+    const { seen, schedule } = await hereIn(camp).opened();
+    const week = (at: string, option: number) =>
+      ({
+        what: "builtWeek",
+        season: "season",
+        program: "p2",
+        week: "w2",
+        seen: at,
+        option,
+        notes: null,
+        days: schedule.days.map(({ date, items, rows }) => ({
+          date,
+          items,
+          rows
+        }))
+      }) as const;
+    const fact = (id: string) => ({ kind: "versionFacts", id, row: { id } });
+    const isThere = async (option: number | null, ids: string[]) => {
+      for (const one of [camp, open(storage)]) {
+        const [built, ...more] = await one.weeks();
+        assert.deepEqual([built?.option ?? null, more], [option, []]);
+        assert.deepEqual(
+          one.kept("versionFacts", facts).map(({ id }) => id),
+          ids
+        );
+      }
+    };
+
+    full = true;
+    await assert.rejects(
+      camp.records.save(week(seen, 1), [fact("full")]),
+      refused(/didn't keep it/)
+    );
+    full = false;
+    await isThere(null, []);
+    // Something wrong beside it, and the week isn't saved either.
+    await assert.rejects(
+      camp.records.save(week(seen, 1), [
+        { kind: "schedules", id: "v1", row: { ...VERSION, published: null } }
+      ]),
+      refused(/nothing was changed/)
+    );
+    await assert.rejects(
+      camp.records.save(week(seen, 1), [
+        { kind: "groups", id: "g00", row: null }
+      ]),
+      /changed with changeSetup/
+    );
+    await isThere(null, []);
+
+    // Asked at once: the second is of a week the first has changed.
+    const [first, second] = await Promise.all([
+      camp.records.save(week(seen, 1), [fact("first")]),
+      camp.records.save(week(seen, 2), [fact("second")])
+    ]);
+    assert.ok("answer" in first);
+    assert.ok("failure" in second);
+    await isThere(1, ["first"]);
+    // The very same week again: nothing of it is written, and what goes with it still is.
+    const again = await camp.records.save(week(first.answer.seen, 1), [
+      fact("again")
+    ]);
+    assert.ok("answer" in again);
+    await isThere(1, ["first", "again"]);
+  });
+
+  it("still saves a built week once what is in it is renamed or moved in setup", async () => {
+    const storage = tab();
+    const camp = open(storage);
+    const here = hereIn(camp);
+    const save = async (option: number): Promise<unknown> => {
+      const { seen, schedule } = await here.opened();
+      return camp.records.save({
+        what: "builtWeek",
+        season: "season",
+        program: "p2",
+        week: "w2",
+        seen,
+        option,
+        notes: null,
+        days: schedule.days.map(({ date, items, rows }) => ({
+          date,
+          items,
+          rows
+        }))
+      });
+    };
+    assert.ok("answer" in ((await save(1)) as object));
+    const change = (object: string, fields: object, seen: object) =>
+      ask("SetupTablesController.saveRow", {
+        record: { sobjectType: `${object}__c`, ...fields },
+        seen
+      });
+    await change(
+      "FixedActivity",
+      { Id: "fix1", Name: "Big Lunch" },
+      { Name: "Lunch" }
+    );
+    await change(
+      "RecurringActivity",
+      { Id: "rec1", Name: "Tidy-Up" },
+      { Name: "Cabin Clean-Up" }
+    );
+    const [b0, b1] = (await camp.setup()).timeBlocks;
+    assert.ok(b0 && b1);
+    const earlier = b1.endTime.replace(/\d$/, (last) =>
+      last === "0" ? "1" : "0"
+    );
+    await change("TimeBlock", { Id: b0.id, Name: "First" }, { Name: b0.name });
+    await change(
+      "TimeBlock",
+      { Id: b1.id, Name: "Second", EndTime__c: `${earlier}:00.000Z` },
+      { Name: b1.name, EndTime__c: `${b1.endTime}:00.000Z` }
+    );
+    const [day] = (await here.opened()).schedule.days;
+    assert.ok(day?.items.some(({ name }) => name === "Big Lunch"));
+    // One at other times than setup's keeps the name it was built with (WEEK-6.21).
+    assert.deepEqual(
+      day?.blocks.slice(0, 2).map(({ name }) => name),
+      ["First", b1.name]
+    );
+    assert.ok("answer" in ((await save(2)) as object));
+    assert.equal((await camp.weeks())[0]?.option, 2);
+  });
+
   it("refuses a schedule with anything wrong or more in it as it is kept, so the camp still opens", async (t) => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();

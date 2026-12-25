@@ -60,8 +60,8 @@ const cellsOf = async (page: Page): Promise<string[]> =>
 const keptWeek = (page: Page, camp: string): Promise<unknown> =>
   page.waitForFunction(
     (one) =>
-      /"schedules":\[\{/.test(
-        sessionStorage.getItem(`app-kept ../camps/${one}.json`) ?? ""
+      (sessionStorage.getItem(`app-kept ../camps/${one}.json`) ?? "").includes(
+        '"schedules":[{'
       ),
     camp
   );

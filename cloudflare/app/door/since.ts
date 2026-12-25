@@ -96,13 +96,6 @@ export const startedFrom = async (
   row: { id, setup: [...(await setupNow(camp))] }
 });
 
-/** That row as it is kept now. */
-export const startedBefore = (camp: CampInTab, id: string): KeptRow => ({
-  kind: STARTED,
-  id,
-  row: camp.kept(STARTED, started).find((one) => one.id === id) ?? null
-});
-
 /** What changed since that schedule was started or built, names aside. */
 export async function changedSinceStart(
   camp: CampInTab,

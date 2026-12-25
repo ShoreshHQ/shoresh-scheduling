@@ -12,7 +12,6 @@ import {
   changedSince,
   changedSinceStart,
   setupNow,
-  startedBefore,
   startedFrom,
   type SetupThen
 } from "./since.ts";
@@ -80,23 +79,6 @@ async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
     generated: firstDay("Generated"),
     manual: firstDay("Manual")
   };
-}
-
-/** Undoes what went before a save that then wasn't kept, whichever way it wasn't. */
-async function keptOr<T extends object>(
-  undo: () => void,
-  save: Promise<T>
-): Promise<T> {
-  try {
-    const answer = await save;
-    if ("failure" in answer) {
-      undo();
-    }
-    return answer;
-  } catch (error) {
-    undo();
-    throw error;
-  }
 }
 
 export function weeks(here: Here): Family {
@@ -195,14 +177,8 @@ export function weeks(here: Here): Family {
         ];
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
-        // First, and put back unless the week is kept too: a full tab then has neither.
-        const before = startedBefore(camp, draft);
-        camp.keep([await startedFrom(camp, draft)]);
-        const answer = await keptOr(
-          () => {
-            camp.keep([before]);
-          },
-          camp.records.save({
+        const answer = await camp.records.save(
+          {
             what: "builtWeek",
             season: season.id,
             program,
@@ -211,7 +187,8 @@ export function weeks(here: Here): Family {
             option: Number(asked["option"]),
             days: daysFrom(asked["days"]),
             notes
-          })
+          },
+          [await startedFrom(camp, draft)]
         );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {

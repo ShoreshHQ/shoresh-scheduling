@@ -9,7 +9,7 @@
 import { campInThisBrowser } from "../../../screens/records/camp-in-browser.ts";
 import type { Answer } from "../../../screens/records/failure.ts";
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
-import type { CampRecords } from "../../../screens/records/records.ts";
+import type { CampRecords, Change } from "../../../screens/records/records.ts";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
   LIST_KINDS,
@@ -59,7 +59,14 @@ export interface CampInTab {
     plan: (now: SeasonSetup) => SetupEdit
   ) => Promise<SetupSaved["weeksFollowed"]>;
   /** The camp's weeks, opened and saved one at a time. */
-  readonly records: CampRecords;
+  readonly records: {
+    readonly read: CampRecords["read"];
+    /** Saves the week and keeps these rows of a family's own with it: both, or neither. */
+    readonly save: (
+      change: Change,
+      beside?: readonly KeptRow[]
+    ) => ReturnType<CampRecords["save"]>;
+  };
   /** What had no room in this week as it was opened, a line each; none once anyone changes it. */
   readonly notPlaced: (program: string, week: string) => readonly string[];
   /** Every week that has been built or changed by hand. */
@@ -112,6 +119,41 @@ function differences(was: SeasonSetup, now: SeasonSetup): ChangedRow[] {
         : [{ kind, id, row: other, was: one }];
     });
   });
+}
+
+/** Setup's rows are the camp's own to check, so no family keeps one as its own. */
+function refuseSetups(rows: readonly KeptRow[]): void {
+  const ofSetup = rows.find(({ kind }) =>
+    LIST_KINDS.some((one) => one === kind)
+  );
+  if (ofSetup !== undefined) {
+    throw new Error(`${ofSetup.kind} is changed with changeSetup`);
+  }
+}
+
+/**
+ * The change with every fixed and recurring activity by the name this week was kept with: one renamed
+ * in setup since is still the one that was there, and the store would take it for another.
+ */
+function asNamedThere(change: Change, there: KeptWeek | undefined): Change {
+  const names = new Map(
+    (there?.days ?? []).flatMap(({ items }) =>
+      items
+        .filter(({ kind }) => kind !== "A")
+        .map(({ id, name }) => [id, name] as const)
+    )
+  );
+  return {
+    ...change,
+    days: change.days.map((day) => ({
+      ...day,
+      items: day.items.map((item) =>
+        item.id === null || item.kind === "A"
+          ? item
+          : { ...item, name: names.get(item.id) ?? item.name }
+      )
+    }))
+  };
 }
 
 export function campInThisTab(
@@ -293,10 +335,18 @@ export function campInThisTab(
             return store.records.read(what);
           })
         ),
-      save: (change) =>
-        inTurn(() =>
-          ofWeek(change, () => saved(({ records }) => records.save(change), []))
-        )
+      save: (change, rows = []) =>
+        inTurn(async () => {
+          refuseSetups(rows);
+          const there = touched(await campNow()).find(
+            ({ program, week }) =>
+              program === change.program && week === change.week
+          );
+          const named = asNamedThere(change, there);
+          return ofWeek(named, () =>
+            saved(({ records }) => records.save(named), rows)
+          );
+        })
     },
     notPlaced: (program, week) =>
       started.find(
@@ -304,12 +354,7 @@ export function campInThisTab(
       )?.notPlaced ?? [],
     weeks: async () => touched(await campNow()),
     keep(rows) {
-      const ofSetup = rows.find(({ kind }) =>
-        LIST_KINDS.some((one) => one === kind)
-      );
-      if (ofSetup !== undefined) {
-        throw new Error(`${ofSetup.kind} is changed with changeSetup`);
-      }
+      refuseSetups(rows);
       kept.keep(kept.camp, rows);
     },
     kept: (kind, shape) =>
