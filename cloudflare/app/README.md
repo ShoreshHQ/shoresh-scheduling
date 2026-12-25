@@ -143,8 +143,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share
   bytes are a broken file. A tab dies with a worker that runs out of memory, so files are limited to 100 MB
   unpacked and 5,000 parts, and SheetJS to what it may make (`page/held-sheetjs.ts`): it gets each part as it asks
-  for it, and every time that is counted, against 5,000,000 tags (the largest honest file has 2,100,000), with the
-  cells a link is on and the letters of number formats counted in. What it read may be 2,000,000 cells, 200,000
+  for it, and every time that is counted, against 5,000,000 tags (a million plain cells have 2,100,000), with the
+  cells a link is on and the letters of number formats counted in: a million cells in a long date or money format
+  are too many, 300,000 are not. What it read may be 2,000,000 cells, 200,000
   merged ones and 100,000,000 letters over all sheets, for the page to take over. A file that isn't Excel's or a
   .csv is refused, saying to save it as Excel; so is an .xlsb, which today's app opens when it is named .xlsx.
   **Limit:** a file made to use up memory in a way not counted here still takes down its own tab, that of the
