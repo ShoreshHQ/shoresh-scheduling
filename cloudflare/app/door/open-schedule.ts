@@ -6,7 +6,8 @@ import type { Here, Row, Week } from "./here.ts";
 import { namedByPublish } from "./published-names.ts";
 import { dayView, goneFrom } from "./translate.ts";
 import { carriedBy, listed, type Listed } from "./version-rows.ts";
-import { shownSpecials, specialsNow } from "./week-specials.ts";
+import { shownSpecials } from "./special-views.ts";
+import { specialsNow } from "./week-specials.ts";
 
 /** One line of Versions or Saved versions (VersionRow). */
 export const versionRow = (

@@ -12,7 +12,7 @@ import {
   setUpNamed,
   takeOffDay
 } from "./special-placing.ts";
-import { replacedDays } from "./week-specials.ts";
+import { replacedDays } from "./special-views.ts";
 
 /** What each time block of a row holds, starting there or carried on. */
 function itemsIn(row: string, { blocks, items }: Plan): (Item | undefined)[] {
