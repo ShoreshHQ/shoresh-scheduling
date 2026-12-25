@@ -339,13 +339,10 @@ function gridOf(parts, context, own) {
   const placed = parts.flatMap(({ t, placements }, part) =>
     placements.map((p) => ({ p, t, part }))
   );
-  const columnOf = ({ p, part }) => column.get(`${part}|${p.blockIndex}`) ?? 0;
   if (isJoined || groups.length < sent.length) {
     placed.sort(
       (a, b) =>
-        sentAt(a.p, a.t) - sentAt(b.p, b.t) ||
-        columnOf(a) - columnOf(b) ||
-        a.p.blockIndex - b.p.blockIndex
+        sentAt(a.p, a.t) - sentAt(b.p, b.t) || a.p.blockIndex - b.p.blockIndex
     );
   }
   for (const { p, t, part } of placed) {
