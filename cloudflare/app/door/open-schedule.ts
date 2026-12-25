@@ -4,8 +4,11 @@ import { NOT_FOUND } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { namedByPublish } from "./published-names.ts";
+import { rainOf, type RainDays } from "./rain-marks.ts";
 import { dayView, goneFrom } from "./translate.ts";
-import { listed, type Listed } from "./version-rows.ts";
+import { carriedBy, listed, type Listed } from "./version-rows.ts";
+import { shownSpecials } from "./special-views.ts";
+import { specialsNow } from "./week-specials.ts";
 
 /** One line of Versions or Saved versions (VersionRow). */
 export const versionRow = (
@@ -24,10 +27,14 @@ export const versionRow = (
 });
 
 /** Days as Salesforce sends them, each time block, group and activity since deleted marked `gone`. */
-export function dayViews(days: readonly Day[], setup: Week): Row[] {
+export function dayViews(
+  days: readonly Day[],
+  setup: Week,
+  rain: RainDays
+): Row[] {
   const isGone = goneFrom(setup);
   return days.map((day) => ({
-    ...dayView(day, isGone),
+    ...dayView(day, isGone, rain),
     locks: day.locks.some((row) => row.includes("1")) ? day.locks : []
   }));
 }
@@ -55,15 +62,23 @@ export async function openSchedule(
           days: week.schedule.days,
           revisions: week.seen
         };
+  const asPublished = one.status === "Published" || one.publishedAt !== null;
   return {
     schedule: versionRow(one),
     status: one.status,
-    days: dayViews(one.days, week),
+    days: dayViews(one.days, week, rainOf(here.camp, one.id)),
     revisions: one.revisions,
     specials: {
-      days: [],
-      events: [],
-      asPublished: one.status === "Published" || one.publishedAt !== null
+      ...shownSpecials(
+        asPublished
+          ? carriedBy(here.camp, one.id)
+          : specialsNow({
+              ...week,
+              schedule: { ...week.schedule, days: [...one.days] }
+            }),
+        week
+      ),
+      asPublished
     }
   };
 }

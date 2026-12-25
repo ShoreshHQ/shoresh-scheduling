@@ -7,19 +7,7 @@
 import { lockedAt, type ChangedRow } from "./edited.ts";
 import { refused, type Failure } from "./failure.ts";
 import type { Day, DayCells, Item, Notes, WholeWeekSave } from "./records.ts";
-import { locksIn, slotOf, slotsOf } from "./slots.ts";
-
-/** A day's row in its own cells; a day with no time blocks has none. */
-function cellsOf(row: string, blocks: number): string[] {
-  return blocks === 0 && row === "" ? [] : row.split(",");
-}
-
-/** Whether every cell names one of the day's items, or carries on from a cell that holds one. */
-function readable(cells: readonly string[], items: number): boolean {
-  return cells.every((cell, b) =>
-    cell === "^" ? b > 0 && cells[b - 1] !== "" : Number(cell) <= items
-  );
-}
+import { cellsOf, locksIn, readable, slotOf, slotsOf } from "./slots.ts";
 
 /**
  * What a built week's cells hold, for telling what Generate moved. An activity is its id, called what

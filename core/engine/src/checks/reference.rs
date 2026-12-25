@@ -15,8 +15,46 @@ use crate::grid::{read_row, slot};
 use crate::js::{JsMap, compare_text, num, push_once, text, truthy};
 use crate::setup::{Activity, early_dates, minutes, off_key, weekday_of};
 use crate::terms::{Terms, area_word};
-use crate::week_rules::{RELAX_ORDER, rule, why};
-use crate::words::{Named, reason_for};
+use crate::week_rules::Rule;
+use crate::words::Named;
+
+mod rule {
+    pub const WEEKLY_MAX: &str = "weeklyMax";
+    pub const ONCE_A_DAY: &str = "onceADay";
+    pub const ELIGIBILITY: &str = "eligibility";
+    pub const GROUPS_AT_ONCE: &str = "groupsAtOnce";
+    pub const SAME_DIVISION: &str = "sameDivision";
+    pub const PLACE_CAPACITY: &str = "placeCapacity";
+}
+
+mod why {
+    pub const BUSY: &str = "busy";
+    pub const OFF_TIME: &str = "offTime";
+}
+
+const RELAX_ORDER: [&str; 6] = [
+    rule::WEEKLY_MAX,
+    rule::ONCE_A_DAY,
+    rule::ELIGIBILITY,
+    rule::GROUPS_AT_ONCE,
+    rule::SAME_DIVISION,
+    rule::PLACE_CAPACITY,
+];
+
+fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
+    let rule = match code {
+        rule::WEEKLY_MAX => Rule::WeeklyMax,
+        rule::ONCE_A_DAY => Rule::OnceADay,
+        rule::ELIGIBILITY => Rule::Eligibility,
+        rule::GROUPS_AT_ONCE => Rule::GroupsAtOnce,
+        rule::SAME_DIVISION => Rule::SameDivision,
+        rule::PLACE_CAPACITY => Rule::PlaceCapacity,
+        why::BUSY => Rule::Busy,
+        why::OFF_TIME => Rule::OffTime,
+        _ => return String::new(),
+    };
+    crate::words::reason_for(rule, n, t)
+}
 
 /// A time block of a finished day.
 #[derive(Debug, Clone)]

@@ -1,39 +1,43 @@
 //! The rules a week build weighs, by name, and the order they give way in (`weekRules.js`;
 //! `docs/engine/protocol.md`, steps 3, 7 and 8).
 
-/// The rules a placement can bend, by name (as the engine's flags name them).
-pub mod rule {
+/// A rule a placement can bend, or what else marks it. In the order they give way when nothing fits
+/// (Greg and the coordinator, 2026-10-17), then what never gives way: locks, fixed and recurring
+/// activities and not-at-camp cells aren't here, as nothing bends them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rule {
     /// GEN-3.2: no more sessions than the weekly maximum.
-    pub const WEEKLY_MAX: &str = "weeklyMax";
+    WeeklyMax,
     /// GEN-3.3: an activity at most once a day.
-    pub const ONCE_A_DAY: &str = "onceADay";
+    OnceADay,
     /// GEN-3.1: only activities set up for the group.
-    pub const ELIGIBILITY: &str = "eligibility";
+    Eligibility,
     /// GEN-3.6: no more groups at an activity than its limit.
-    pub const GROUPS_AT_ONCE: &str = "groupsAtOnce";
+    GroupsAtOnce,
     /// GEN-3.7: same division only.
-    pub const SAME_DIVISION: &str = "sameDivision";
+    SameDivision,
     /// GEN-3.4: a place holds at most its groups that fit.
-    pub const PLACE_CAPACITY: &str = "placeCapacity";
+    PlaceCapacity,
+    /// The group is already busy at an overlapping time (GEN-3.9).
+    Busy,
+    /// The activity can't run then (GEN-3.14, GEN-3.15).
+    OffTime,
 }
 
-/// The order rules give way when nothing fits (Greg and the coordinator, 2026-10-17). Locks,
-/// fixed and recurring activities and not-at-camp cells never give way.
-pub const RELAX_ORDER: [&str; 6] = [
-    rule::WEEKLY_MAX,
-    rule::ONCE_A_DAY,
-    rule::ELIGIBILITY,
-    rule::GROUPS_AT_ONCE,
-    rule::SAME_DIVISION,
-    rule::PLACE_CAPACITY,
-];
-
-/// What marks a placement beside the rules it bends, as its code.
-pub mod why {
-    /// The group is already busy at an overlapping time (GEN-3.9).
-    pub const BUSY: &str = "busy";
-    /// The activity can't run then (GEN-3.14, GEN-3.15).
-    pub const OFF_TIME: &str = "offTime";
+impl Rule {
+    /// Its code, as an answer names it.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::WeeklyMax => "weeklyMax",
+            Self::OnceADay => "onceADay",
+            Self::Eligibility => "eligibility",
+            Self::GroupsAtOnce => "groupsAtOnce",
+            Self::SameDivision => "sameDivision",
+            Self::PlaceCapacity => "placeCapacity",
+            Self::Busy => "busy",
+            Self::OffTime => "offTime",
+        }
+    }
 }
 
 /// Why a cell stays Open (GEN-9.6).
@@ -129,9 +133,29 @@ mod tests {
         assert!(!lex_less(&[1.0, 2.0], &[1.0, 2.0]));
     }
 
+    /// The order rules give way in, then busy, then When it runs, by the codes an answer has.
     #[test]
-    fn weekly_max_gives_way_first() {
-        assert_eq!(RELAX_ORDER.first(), Some(&rule::WEEKLY_MAX));
+    fn rules_give_way_in_order() {
+        use Rule::*;
+        let mut rules = [
+            OffTime,
+            PlaceCapacity,
+            Busy,
+            SameDivision,
+            WeeklyMax,
+            GroupsAtOnce,
+            OnceADay,
+            Eligibility,
+        ];
+        rules.sort();
+        assert_eq!(
+            rules.map(Rule::code).join(" "),
+            "weeklyMax onceADay eligibility groupsAtOnce sameDivision placeCapacity busy offTime"
+        );
+    }
+
+    #[test]
+    fn high_priority_goes_first() {
         assert!(priority_rank("high") < priority_rank("low"));
     }
 }

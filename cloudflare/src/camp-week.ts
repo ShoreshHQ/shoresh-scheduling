@@ -33,6 +33,7 @@ import {
   named as namedItems,
   staysIn
 } from "../../screens/records/week-checks.ts";
+import { replacedIn } from "../../screens/setup/special-items.ts";
 import type { Core } from "./core.ts";
 import type { Person } from "./people.ts";
 
@@ -197,6 +198,15 @@ export class CampWeeks {
           season,
           week
         ),
+        replacedDates: replacedIn(
+          weekRow as unknown as Parameters<typeof replacedIn>[0],
+          this.#rows(
+            `SELECT "week", "day", "specialDay" FROM "specialDate"
+             WHERE "season" = ? AND "week" = ? AND "specialDay" IS NOT NULL`,
+            season,
+            week
+          ) as unknown as Parameters<typeof replacedIn>[1]
+        ).map(({ date }) => date),
         schedule: {
           option: schedule["option"],
           notes: kept(schedule["notes"]),

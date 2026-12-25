@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 
 use crate::js::compare_text;
 use crate::setup::off_key;
-use crate::week_rules::{rule, why};
+use crate::week_rules::Rule;
 use crate::words::Named;
 
 use super::context::{Ctx, Mark, Placed, grouped};
@@ -84,7 +84,7 @@ pub fn weekly_max<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
         out.extend(
             dotted
                 .into_iter()
-                .map(|x| cx.mark(x, rule::WEEKLY_MAX, None)),
+                .map(|x| cx.mark(x, Rule::WeeklyMax, None)),
         );
     }
     out
@@ -98,7 +98,7 @@ pub fn once_a_day<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
     .into_iter()
     .filter(|(_, list)| list.len() > 1)
     .flat_map(|(_, list)| list)
-    .map(|x| cx.mark(x, rule::ONCE_A_DAY, None))
+    .map(|x| cx.mark(x, Rule::OnceADay, None))
     .collect()
 }
 
@@ -111,7 +111,7 @@ pub fn eligibility<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 group: x.p.group_name.clone(),
                 ..Named::default()
             };
-            cx.mark_with(x, rule::ELIGIBILITY, &n, None)
+            cx.mark_with(x, Rule::Eligibility, &n, None)
         })
         .collect()
 }
@@ -130,6 +130,6 @@ pub fn off_time<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 .take(x.p.length)
                 .any(|b| act.raw.off.contains(&off_key(&b.id, weekday)))
         })
-        .map(|x| cx.mark(x, why::OFF_TIME, None))
+        .map(|x| cx.mark(x, Rule::OffTime, None))
         .collect()
 }

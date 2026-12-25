@@ -39,6 +39,7 @@ const off = {
 };
 /** Every list is out of order here, by sort order, by name, or by both. */
 const CAMP: Camp = {
+  campers: [],
   season: {
     id: "s",
     name: "Summer",
@@ -55,6 +56,7 @@ const CAMP: Camp = {
     endDate: "2026-07-09"
   },
   campWords: [{ term: "Group", singular: "Bunk", plural: "Bunks" }],
+  replacedDates: [],
   divisions: [
     { id: "d2", name: "Older", noDivision: false, sortOrder: 2 },
     { id: "d1", name: "Younger", noDivision: false, sortOrder: 1 },

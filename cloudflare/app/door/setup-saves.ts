@@ -19,6 +19,7 @@ import {
   type Row,
   type Term
 } from "./fields.ts";
+import { specialDayStart } from "./special-start.ts";
 import { SEASON_STATUS } from "./translate.ts";
 import {
   blankRow,
@@ -58,7 +59,6 @@ function recordIn(sent: unknown): Record_ {
     throw cantSave();
   }
   if (term === undefined) {
-    // A special day or event: another family's.
     throw refusalFromServer("This copy can't save that yet.");
   }
   const shown = new Set([
@@ -376,7 +376,9 @@ function heldAlone(
 function putRow(
   at: Now,
   { term, id, fields }: Record_,
-  noDivisionProgram: string | null
+  noDivisionProgram: string | null,
+  /** What Shoresh itself puts in it, beside what was sent. */
+  more: Row | null = null
 ): string {
   const { now, words, edit } = at;
   const was =
@@ -386,7 +388,7 @@ function putRow(
   if (was === undefined) {
     throw notFound();
   }
-  let row: Whole = { ...was, ...changesIn(term, fields, was) };
+  let row: Whole = { ...was, ...changesIn(term, fields, was), ...more };
   if (term === "LocationType") {
     row = { ...row, season: now.season.id };
   }
@@ -440,29 +442,46 @@ export async function saveRow(camp: CampInTab, sent: Sent): Promise<Saved> {
           named: nameOf(record)
         }
       : { of: id, gone: gone(fields["Name"] ?? seen["Name"]) };
-  const { answer, weeksFollowed } = await changing<Saved>(camp, about, (at) => {
-    if (id !== null) {
-      const there = found(at.now, id);
-      if (there === null) {
-        throw gone(fields["Name"] ?? seen["Name"]);
+  const { answer, weeksFollowed } = await changing<Saved>(
+    camp,
+    about,
+    async (at) => {
+      if (id !== null) {
+        const there = found(at.now, id);
+        if (there === null) {
+          throw gone(fields["Name"] ?? seen["Name"]);
+        }
+        if (there.term !== term) {
+          throw cantSave();
+        }
+        const theirs = changedByOthers(at.now, there, fields, seen, {
+          seen: extras.seenWho,
+          wanted: extras.who
+        });
+        if (theirs !== null) {
+          return theirs;
+        }
       }
-      if (there.term !== term) {
-        throw cantSave();
-      }
-      const theirs = changedByOthers(at.now, there, fields, seen, {
-        seen: extras.seenWho,
-        wanted: extras.who
-      });
-      if (theirs !== null) {
-        return theirs;
-      }
+      splitAround(at, term, extras.around);
+      const start =
+        term === "SpecialDay" && id === null
+          ? await specialDayStart(camp, at.now)
+          : null;
+      const saved = putRow(
+        at,
+        record,
+        extras.noDivisionProgram,
+        start && { plan: start.plan }
+      );
+      weekTicks(at, term, saved, extras);
+      whoItIsFor(at, term, saved, extras.who);
+      return {
+        id: saved,
+        changed: [],
+        ...(start !== null && { seeded: start.seeded })
+      };
     }
-    splitAround(at, term, extras.around);
-    const saved = putRow(at, record, extras.noDivisionProgram);
-    weekTicks(at, term, saved, extras);
-    whoItIsFor(at, term, saved, extras.who);
-    return { id: saved, changed: [] };
-  });
+  );
   if (answer.id === null || weeksFollowed === null) {
     return answer;
   }
