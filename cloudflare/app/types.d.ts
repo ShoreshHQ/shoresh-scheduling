@@ -8,6 +8,16 @@ declare module "c/place" {
   export function rememberPlace(place: object | null): void;
 }
 
+declare module "c/importEngine" {
+  /** A workbook's sheets, held to today's limits. `XLSX`: SheetJS. */
+  export function workbookFile(
+    XLSX: object,
+    name: string,
+    data: Uint8Array
+  ): import("./page/file-messages.ts").FileRead;
+  /** The import's own words, when it was one of them that refused a file. */
+  export function refusedFile(error: unknown): string | null;
+}
 declare module "c/standIns" {
   const StandIns: unknown;
   export default StandIns;

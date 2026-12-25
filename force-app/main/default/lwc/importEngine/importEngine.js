@@ -191,9 +191,11 @@ export function workbookFile(XLSX, name, data) {
   const names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames;
   checkSheets(names.map(() => 0));
   // Then each sheet is read no further than one row past the limit; its real size is !fullref.
+  // No formula is read: one shared by many cells would be written out again for each.
   const workbook = XLSX.read(data, {
     type: "array",
     cellDates: false,
+    cellFormula: false,
     sheetRows: IMPORT_LIMITS.maxRowsPerSheet + 1
   });
   const sheets = workbook.SheetNames.map(

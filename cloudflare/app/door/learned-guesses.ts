@@ -29,16 +29,18 @@ export const FIELDS: Readonly<Record<Kind, readonly string[]>> = {
 };
 
 /** The part of setup a guess is about. */
-export type Setup = Pick<
-  SeasonSetup,
-  | "activities"
-  | "locations"
-  | "groups"
-  | "divisions"
-  | "programs"
-  | "eligibilities"
-  | "electiveSets"
-> & { readonly linkedChoices: readonly LinkedChoice[] };
+export type Setup = {
+  readonly [
+    K in
+      | "activities"
+      | "locations"
+      | "groups"
+      | "divisions"
+      | "programs"
+      | "eligibilities"
+      | "electiveSets"
+  ]: readonly SeasonSetup[K][number][];
+} & { readonly linkedChoices: readonly LinkedChoice[] };
 
 /** One record as a guess names it. */
 export interface Now {
