@@ -43,11 +43,15 @@ export async function copiedFromOf(
   );
 }
 
+/** Whether another season was copied from this one. */
+export const isCopied = (camp: CampInTab, season: string): boolean =>
+  camp.kept(COPIED_FROM).some((one) => one.season === season);
+
 const GONE_HOLDERS = "goneHolders";
 export const goneHolder = record({ id });
 
 /** What else is kept of a row of setup, under its own id. */
-const MORE = "setupMore";
+export const MORE = "setupMore";
 export const more = record({
   id,
   locationType: orNull(id),
