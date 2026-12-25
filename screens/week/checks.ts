@@ -1,13 +1,15 @@
 /**
  * The week's checks, as the counter and the list under it say them: today's lines
  * (force-app/main/default/lwc/weekChecks/lines.js and weekEditor/measure.js) from the core's answer
- * about the finished week (protocol step 9). Everything that needs a look is said here, never on
+ * about the finished week (protocol step 9), and what setup changed since (setup-changed.ts). Everything that needs a look is said here, never on
  * the grid.
  */
-import type { CampWeek } from "../records/records.ts";
+import { groupsHere } from "../records/generate.ts";
+import type { CampWeek, Item } from "../records/records.ts";
 import type { CampWords } from "./camp-words.ts";
+import { awayIn, cellKey, isLocked, placedIn, type AtCamp } from "./cells.ts";
 import type { DayName } from "./days.ts";
-import { groupNames } from "./grid.ts";
+import { twinName, twinsIn } from "./names.ts";
 
 interface OffTarget {
   readonly count: number;
@@ -64,48 +66,188 @@ export interface CheckSection {
 }
 
 export interface Checks {
-  readonly placed: number;
-  readonly total: number;
-  /** 0 when there is nothing more to place. */
-  readonly stillNeeded: number;
+  /** How much is placed; null when setup has nothing left to check the week against. */
+  readonly filled: {
+    readonly placed: number;
+    readonly total: number;
+    /** 0 when there is nothing more to place. */
+    readonly stillNeeded: number;
+  } | null;
   readonly counts: readonly CheckLine[];
   /** What needs a look, only while something does. */
   readonly sections: readonly CheckSection[];
 }
 
-function where(
+/** Whether what a cell holds counts among those to fill: an activity, or electives noted by name. */
+function isToFill({ kind, id }: Item): boolean {
+  return kind === "A" || (kind === "E" && id === null);
+}
+
+/**
+ * How much of the week is placed. The core counts every group of the week; today's screens leave out
+ * the cells of one that isn't here (cells.ts awayIn), so they are taken off.
+ */
+function filledIn(
   week: CampWeek,
-  dayName: (date: string) => DayName
-): (cell: string) => { place: string; activity: string; order: number } {
-  const names = groupNames(week);
-  return (cell) => {
-    const [date = "", groupId = "", blockId = ""] = cell.split("|");
-    const { days } = week.schedule;
-    const d = days.findIndex((one) => one.date === date);
-    const day = days[d];
-    const g = day?.groups.findIndex(({ id }) => id === groupId) ?? -1;
-    const b = day?.blocks.findIndex(({ id }) => id === blockId) ?? -1;
-    const item = day?.items[Number(day.rows[g]?.split(",")[b]) - 1];
-    return {
-      place: [
-        names.get(groupId) ?? day?.groups[g]?.name ?? "",
-        dayName(date).long,
-        day?.blocks[b]?.name ?? ""
-      ].join(" · "),
-      activity: item?.kind === "A" ? item.name : "",
-      order: (d * 1000 + g) * 1000 + b
-    };
+  { placed, total }: WhyAnswer["measure"]
+): NonNullable<Checks["filled"]> {
+  const here = groupsHere(week);
+  let [filled, toFill] = [placed, total];
+  for (const day of week.schedule.days) {
+    for (const [g, { id }] of day.groups.entries()) {
+      for (const at of here.has(id) ? [] : placedIn(day, g)) {
+        if (at.item === null) {
+          toFill -= isLocked(day, g, at) ? 0 : 1;
+        } else if (isToFill(at.item)) {
+          filled -= at.rows;
+          toFill -= at.rows;
+        }
+      }
+    }
+  }
+  return {
+    placed: filled,
+    total: toFill,
+    stillNeeded: Math.max(0, toFill - filled)
   };
 }
 
-/** `week` is the week the answer is about, as it is saved. */
+/**
+ * Each Open cell with a reason (generatedSchedule/week.js openCells): the one the core kept, or what
+ * the week as it stands shows.
+ */
+function openLines(
+  week: CampWeek,
+  { activityIds, why }: WhyAnswer,
+  words: CampWords,
+  placeOf: (cell: string) => string,
+  atCamp: AtCamp
+): CheckLine[] {
+  const isAway = awayIn(week, atCamp);
+  const kept = new Map(why.open);
+  const shortest = Math.min(
+    ...week.activities
+      .filter(({ id }) => activityIds.includes(id))
+      .map(({ length }) => length ?? 1)
+  );
+  return week.schedule.days.flatMap((day) =>
+    day.groups.flatMap((group, g) => {
+      const all = placedIn(day, g);
+      const taken = all
+        .filter(({ item }) => item !== null)
+        .flatMap(({ row, rows }) => day.blocks.slice(row, row + rows));
+      const open = all.filter(
+        (at) =>
+          at.item === null &&
+          !isLocked(day, g, at) &&
+          !isAway(group.id, day.blocks[at.row]?.id ?? "")
+      );
+      const isOpen = (row: number): boolean =>
+        open.some((one) => one.row === row);
+      const room = (row: number): number => {
+        let [first, last] = [row, row];
+        while (isOpen(first - 1)) {
+          first -= 1;
+        }
+        while (isOpen(last + 1)) {
+          last += 1;
+        }
+        return last - first + 1;
+      };
+      return open.flatMap(({ row }) => {
+        const cell = cellKey(day, g, row);
+        const block = day.blocks[row];
+        const isBusy =
+          block !== undefined &&
+          taken.some(
+            (other) =>
+              block.startTime < other.endTime && other.startTime < block.endTime
+          );
+        const reason =
+          kept.get(cell) ??
+          (isBusy
+            ? "Already busy then"
+            : room(row) < shortest && shortest !== Infinity
+              ? `No ${words.oneIn("Activity")} fits here`
+              : null);
+        return reason === null
+          ? []
+          : [{ words: `${placeOf(cell)}: ${reason}` }];
+      });
+    })
+  );
+}
+
+/** One line for each placement with something said about it, in the week's order. */
+function placementLines(
+  week: CampWeek,
+  said: readonly (readonly [cell: string, words: string])[],
+  placeOf: (cell: string) => string
+): CheckLine[] {
+  const about = new Map<string, Set<string>>();
+  for (const [cell, words] of said) {
+    about.set(cell, (about.get(cell) ?? new Set()).add(words));
+  }
+  const names = new Map(week.activities.map(({ id, name }) => [id, name]));
+  return week.schedule.days.flatMap((day) =>
+    day.groups.flatMap((_, g) =>
+      placedIn(day, g).flatMap(({ row, item }) => {
+        const cell = cellKey(day, g, row);
+        const reasons = about.get(cell);
+        const name = item?.kind === "A" ? names.get(item.id ?? "") : undefined;
+        const place = [placeOf(cell), name].filter(Boolean).join(" · ");
+        return reasons === undefined
+          ? []
+          : [{ words: `${place}: ${[...reasons].join(" · ")}` }];
+      })
+    )
+  );
+}
+
+/** `answer`: the core's about this week, as it is saved; null when setup stops it. */
 export function checksOf(
   week: CampWeek,
-  { activityIds, lowered, measure, wholeFlags, why }: WhyAnswer,
+  answer: WhyAnswer | null,
+  setupReasons: ReadonlyMap<string, string>,
   words: CampWords,
-  dayName: (date: string) => DayName
+  dayName: (date: string) => DayName,
+  atCamp: AtCamp
 ): Checks {
-  const at = where(week, dayName);
+  const twins = twinsIn(week);
+  const places = new Map(
+    week.schedule.days.flatMap((day) =>
+      day.groups.flatMap(({ id, name }, g) => {
+        const twin = twins.get(id);
+        return day.blocks.map((block, row) => [
+          cellKey(day, g, row),
+          [
+            twin === undefined ? name : twinName(twin),
+            dayName(day.date).long,
+            block.name
+          ].join(" · ")
+        ]);
+      })
+    )
+  );
+  const placeOf = (cell: string): string => places.get(cell) ?? "";
+  const look = (
+    more: readonly CheckLine[],
+    flags: WhyAnswer["wholeFlags"]
+  ): CheckSection => {
+    const lines = [
+      ...more,
+      ...placementLines(week, [...flags, ...setupReasons], placeOf)
+    ];
+    return { kind: "look", count: lines.length, heading: "to look at", lines };
+  };
+  if (answer === null) {
+    return {
+      filled: null,
+      counts: [],
+      sections: [look([], [])].filter(({ lines }) => lines.length > 0)
+    };
+  }
+  const { activityIds, lowered, measure, wholeFlags, why } = answer;
   const off = (
     { rows }: OffTarget,
     how: "short" | "over"
@@ -114,16 +256,6 @@ export function checksOf(
       words: name,
       end: `${String(Math.abs(goal - placed))} ${how} · ${String(groups)} ${groups === 1 ? words.oneIn("Group") : words.manyIn("Group")}`
     }));
-  const flagged = wholeFlags
-    .map(([cell, said]) => ({ ...at(cell), said }))
-    .sort((a, b) => a.order - b.order)
-    .map(({ place, activity, said }) => ({
-      words: `${[place, activity].filter(Boolean).join(" · ")}: ${said}`
-    }));
-  const look = [
-    ...measure.look.map(({ text }) => ({ words: text })),
-    ...flagged
-  ];
   const thisWeek = words.oneIn("Week");
   const shortWeek = activityIds.flatMap((id) => {
     const set = week.activities.find((one) => one.id === id);
@@ -139,10 +271,7 @@ export function checksOf(
       kind: "open",
       count: null,
       heading: "Open",
-      lines: why.open
-        .map(([cell, reason]) => ({ ...at(cell), reason }))
-        .sort((a, b) => a.order - b.order)
-        .map(({ place, reason }) => ({ words: `${place}: ${reason}` }))
+      lines: openLines(week, answer, words, placeOf, atCamp)
     },
     {
       kind: "short",
@@ -156,7 +285,10 @@ export function checksOf(
       heading: "over",
       lines: off(measure.over, "over")
     },
-    { kind: "look", count: look.length, heading: "to look at", lines: look },
+    look(
+      measure.look.map(({ text }) => ({ words: text })),
+      wholeFlags
+    ),
     {
       kind: "notes",
       count: null,
@@ -166,9 +298,7 @@ export function checksOf(
   ];
   const { sessions, days } = measure.spread;
   return {
-    placed: measure.placed,
-    total: measure.total,
-    stillNeeded: measure.stillNeeded,
+    filled: filledIn(week, measure),
     counts: [
       ...measure.priorities.map(({ priority, met, total }) =>
         priority === "high"

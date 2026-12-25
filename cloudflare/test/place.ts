@@ -1,7 +1,4 @@
 /** Made-up camps in the real Worker and Durable Object, each test with its own. */
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import type {
   CampWeek,
   Day,
@@ -11,7 +8,7 @@ import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
-import { deleteFolder } from "../local/program.ts";
+import { deleteFolder, temporaryFolder } from "../local/program.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { generated } from "./engine.ts";
 
@@ -26,7 +23,7 @@ export interface Place {
 
 /** The Worker, keeping its records in a folder of its own that goes when it stops. */
 export async function startPlace(basePath?: string): Promise<Place> {
-  const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-records-"));
+  const recordsIn = temporaryFolder("camp-records");
   const start = (port?: number): Promise<LocalServer> =>
     startLocal({
       minutes: 15,

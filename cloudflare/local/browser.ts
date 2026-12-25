@@ -3,11 +3,10 @@
  * computer or GitHub's runner, driven by Chrome's own DevTools protocol over Node's own WebSocket, so
  * nothing is installed for it. It starts with an empty profile of its own, which goes when it stops.
  */
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { startProgram } from "./program.ts";
+import { startProgram, temporaryFolder } from "./program.ts";
 
 const CHROMES = [
   process.env["CHROME_PATH"],
@@ -253,7 +252,7 @@ export async function startBrowser(): Promise<Browser> {
   if (chrome === undefined) {
     throw new Error("Chrome isn't on this computer (CHROME_PATH says where)");
   }
-  const profile = mkdtempSync(path.join(tmpdir(), "first-screen-"));
+  const profile = temporaryFolder("first-screen");
   const { child, stop } = startProgram(
     chrome,
     [

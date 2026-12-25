@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -18,7 +19,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { startProgram } from "../local/program.ts";
+import { startProgram, temporaryFolder } from "../local/program.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 const at = (file: string): string =>
@@ -142,7 +143,9 @@ describe("a test file that never ends", () => {
       }
       assert.deepEqual(chromesIn(temporary), []);
       assert.deepEqual(
-        readdirSync(temporary).filter((one) => one.startsWith("first-screen-")),
+        readdirSync(temporary).filter((one) =>
+          /^(first-screen|camp-records)-/.test(one)
+        ),
         []
       );
     } finally {
@@ -152,7 +155,7 @@ describe("a test file that never ends", () => {
 });
 
 it("a program's files are deleted only once it has ended", async () => {
-  const folder = mkdtempSync(path.join(tmpdir(), "ends-slowly-"));
+  const folder = temporaryFolder("ends-slowly");
   // Told to end, it goes on for a moment, then writes in its folder: Chrome did just that.
   const slowly = `
     const { mkdirSync, writeFileSync } = require("node:fs");
@@ -177,4 +180,78 @@ it("a program's files are deleted only once it has ended", async () => {
   await stop();
   assert.equal(child.exitCode, 0);
   assert.equal(existsSync(folder), false);
+});
+
+it("a program that won't end when asked is made to, with a program of its own", async () => {
+  const folder = temporaryFolder("never-ends");
+  const helper = `
+    process.on("SIGTERM", () => {});
+    setInterval(() => {}, 1000);`;
+  const stubborn = `
+    const { spawn } = require("node:child_process");
+    const { renameSync, writeFileSync } = require("node:fs");
+    process.on("SIGTERM", () => {});
+    const { pid } = spawn(process.execPath, ["-e", ${JSON.stringify(helper)}], { stdio: "ignore" });
+    const folder = ${JSON.stringify(folder)};
+    writeFileSync(folder + "/writing", String(pid));
+    renameSync(folder + "/writing", folder + "/started");
+    setInterval(() => {}, 1000);`;
+  const { child, stop } = startProgram(
+    process.execPath,
+    ["-e", stubborn],
+    { stdio: "ignore" },
+    "SIGTERM",
+    folder
+  );
+  const started = path.join(folder, "started");
+  while (!existsSync(started)) {
+    await wait(20);
+  }
+  const helperPid = Number(readFileSync(started, "utf8"));
+  await wait(200);
+  await stop();
+  assert.equal(child.signalCode, "SIGKILL");
+  for (let i = 0; i < 20 && runs(helperPid); i++) {
+    await wait(50);
+  }
+  assert.equal(runs(helperPid), false);
+  assert.equal(existsSync(folder), false);
+});
+
+it("what can't be deleted keeps no program running, nor any other folder", async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "at-the-end-"));
+  try {
+    // Two programs, the first with files that can't be deleted, left for the end to stop.
+    const file = path.join(folder, "leaves-two.mjs");
+    writeFileSync(
+      file,
+      `
+      import { mkdirSync, chmodSync, writeFileSync } from "node:fs";
+      import { startProgram, temporaryFolder } from ${at("local/program.ts")};
+      const started = ["kept", "goes"].map((name) => {
+        const own = temporaryFolder(name);
+        mkdirSync(own + "/in");
+        writeFileSync(own + "/in/file", "");
+        if (name === "kept") chmodSync(own + "/in", 0o500);
+        const { child } = startProgram(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }, "SIGTERM", own);
+        return { own, pid: child.pid };
+      });
+      writeFileSync(${JSON.stringify(path.join(folder, "started.json"))}, JSON.stringify(started));
+      process.exit(0);`
+    );
+    spawnSync(process.execPath, [file], {
+      env: { ...process.env, TMPDIR: folder },
+      timeout: 60_000
+    });
+    const [kept, goes] = JSON.parse(
+      readFileSync(path.join(folder, "started.json"), "utf8")
+    ) as { own: string; pid: number }[];
+    assert.ok(kept && goes);
+    assert.deepEqual([kept.pid, goes.pid].filter(runs), []);
+    assert.equal(existsSync(kept.own), true, "it was to be undeletable");
+    assert.equal(existsSync(goes.own), false);
+    chmodSync(path.join(kept.own, "in"), 0o700);
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
+  }
 });

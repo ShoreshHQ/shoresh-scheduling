@@ -6,9 +6,6 @@
  * `npm run measure` prints it. Fails when a save's rows pass what is written down there: that
  * doesn't depend on the machine, as time does.
  */
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { generateRequest, whyOfKept } from "../../screens/records/generate.ts";
 import type {
@@ -19,7 +16,7 @@ import type {
 import { localCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { firstRequest, meanCpuMs } from "../local/processes.ts";
-import { deleteFolder } from "../local/program.ts";
+import { deleteFolder, temporaryFolder } from "../local/program.ts";
 import { SCHEDULER, startLocal } from "../local/server.ts";
 import { answerTo, generated } from "../test/engine.ts";
 
@@ -69,7 +66,7 @@ let most = 0;
 for (const size of ["small", "medium", "large"] as const) {
   for (const locked of [false, true]) {
     const camp = locked ? halfLocked(benchCamp(size)) : benchCamp(size);
-    const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-records-"));
+    const recordsIn = temporaryFolder("camp-records");
     const server = await startLocal({
       minutes: 10,
       recordsIn,

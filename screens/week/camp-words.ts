@@ -12,6 +12,7 @@ const TERMS = [
   "RecurringActivity",
   "SpecialDay",
   "SpecialEvent",
+  "TimeBlock",
   "Trip",
   "Week"
 ] as const;

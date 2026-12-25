@@ -76,11 +76,42 @@ function section(shown: CheckSection): HTMLElement[] {
   ];
 }
 
-export function drawChecks(checks: Checks): HTMLElement {
-  const { counts, placed, sections, stillNeeded, total } = checks;
-  const needsLook = sections.length > 0;
-  const words = `${String(placed)} of ${String(total)} placed`;
+function howFull({
+  placed,
+  total,
+  stillNeeded
+}: NonNullable<Checks["filled"]>): (HTMLElement | null)[] {
   const share = total === 0 ? 0 : (100 * placed) / total;
+  return [
+    make(
+      "div",
+      { class: "bar", attributes: { "aria-hidden": "true" } },
+      make("span", {
+        class: "bar-fill",
+        style: { width: `${String(share)}%` }
+      })
+    ),
+    stillNeeded > 0
+      ? make(
+          "p",
+          { class: "scheduler-pop-row" },
+          number(stillNeeded),
+          " ",
+          make("span", {}, "still needed")
+        )
+      : null
+  ];
+}
+
+export function drawChecks(checks: Checks): HTMLElement {
+  const { counts, filled, sections } = checks;
+  const needsLook = sections.length > 0;
+  const words =
+    filled === null
+      ? sections
+          .map(({ count: n, heading }) => `${String(n)} ${heading}`)
+          .join(", ")
+      : `${String(filled.placed)} of ${String(filled.total)} placed`;
   const button = make(
     "button",
     {
@@ -93,8 +124,12 @@ export function drawChecks(checks: Checks): HTMLElement {
       }
     },
     needsLook ? lookMark() : null,
-    number(placed),
-    make("span", { class: "label" }, `of ${String(total)} placed`),
+    ...(filled === null
+      ? [make("span", { class: "label" }, words)]
+      : [
+          number(filled.placed),
+          make("span", { class: "label" }, `of ${String(filled.total)} placed`)
+        ]),
     drawing("scheduler-chevron", "M3 4.5 6 7.5l3-3")
   );
   const pop = make(
@@ -114,23 +149,7 @@ export function drawChecks(checks: Checks): HTMLElement {
         class: "list",
         attributes: { tabindex: "0", role: "region", "aria-label": words }
       },
-      make(
-        "div",
-        { class: "bar", attributes: { "aria-hidden": "true" } },
-        make("span", {
-          class: "bar-fill",
-          style: { width: `${String(share)}%` }
-        })
-      ),
-      stillNeeded > 0
-        ? make(
-            "p",
-            { class: "scheduler-pop-row" },
-            number(stillNeeded),
-            " ",
-            make("span", {}, "still needed")
-          )
-        : null,
+      ...(filled === null ? [] : howFull(filled)),
       ...counts.map(count),
       ...sections.flatMap(section)
     )

@@ -11,7 +11,7 @@
  *   the way on is Reload.
  * - Nothing is thrown, and nothing is drawn from here.
  */
-import type { Answer, Failure } from "../records/failure.ts";
+import type { Failure } from "../records/failure.ts";
 import {
   generateRequest,
   saveOf,
@@ -21,6 +21,7 @@ import {
 } from "../records/generate.ts";
 import type {
   CampRecords,
+  CampWeek,
   Change,
   Notes,
   OpenedWeek,
@@ -40,8 +41,11 @@ import {
   notOpened,
   notSaved
 } from "./failures.ts";
-import { shownDays, type AtCamp, type ShownDay } from "./grid.ts";
+import type { AtCamp } from "./cells.ts";
+import { shownDays, type ShownDay } from "./grid.ts";
+import { namedApart, namedNow } from "./names.ts";
 import { progressLines, type Now } from "./progress.ts";
+import { setupChanged } from "./setup-changed.ts";
 
 /** The Rust core, working where it can't hold the screen up. */
 export interface CoreAtWork {
@@ -91,8 +95,12 @@ export interface OpenedState {
   readonly program: string;
   readonly week: string;
   readonly days: readonly ShownDay[];
+  /** Whether it has been built: until then there is nothing of it to show, whatever is set in it. */
+  readonly isBuilt: boolean;
   /** The week's checks; null until it is built. */
   readonly checks: Checks | null;
+  /** What stays true of the week as it is, and has no place in its grid or its checks. */
+  readonly notices: readonly string[];
   /** Under way: how far, 0 to 1 (null until known), and what it is doing now (null: nothing to say). */
   readonly busy: {
     readonly doing: "building" | "saving";
@@ -165,9 +173,9 @@ export function openWeek(
   const listeners = new Set<() => void>();
   let state: WeekState = { is: "opening", can: [] };
   let week: Week | undefined;
-  /** A built week not known to be saved. */
+  /** The week last built, as Save again sends it. */
   let unsaved: Change | undefined;
-  /** Counts what was started, so what an earlier one finds out late is dropped. */
+  /** Counts the builds started and stopped, so what one finds out after Cancel is dropped. */
   let latest = 0;
 
   const show = (next: WeekState): void => {
@@ -190,11 +198,14 @@ export function openWeek(
     return reply.answer;
   }
 
-  /** Who is at camp when, for the groups and times of day this week has. */
+  /** Who is at camp when, for the groups and times of day this week has, or had: null is unknown. */
   async function atCampIn({ groups, timeBlocks }: OpenedWeek): Promise<AtCamp> {
     const known = new Map<string, boolean>();
     for (const availability of new Set(groups.map((one) => one.availability))) {
-      for (const partOfDay of new Set(timeBlocks.map((one) => one.partOfDay))) {
+      for (const partOfDay of new Set([
+        null,
+        ...timeBlocks.map((one) => one.partOfDay)
+      ])) {
         known.set(
           `${availability}|${partOfDay}`,
           await askCore<boolean>(
@@ -208,46 +219,66 @@ export function openWeek(
   }
 
   /** An open week as it is on the screen, with nothing under way. */
-  function opened(
+  async function opened(
     { opened: now, words, dayName, atCamp }: Week,
-    why: WhyAnswer | null,
+    ask: (named: CampWeek) => Promise<WhyAnswer | null>,
     rest: Pick<OpenedState, "said" | "can">
-  ): OpenedState {
+  ): Promise<OpenedState> {
+    const named = namedNow(now);
+    const isBuilt = now.schedule.option !== null;
+    let checks: Checks | null = null;
+    const notices: string[] = [];
+    if (isBuilt) {
+      const why = await ask(namedApart(named));
+      const { problem, reasons } = setupChanged(named, words, atCamp);
+      checks = checksOf(named, why, reasons, words, dayName, atCamp);
+      if (why === null) {
+        notices.push(
+          `This ${words.oneIn("Week")}'s checks couldn't be worked out. ${await whyNoChecks(now)}`.trim()
+        );
+      }
+      if (problem !== null) {
+        notices.push(problem);
+      }
+    }
     return {
       is: "open",
       season: now.season.name,
       program: now.program.name,
       week: now.week.name,
-      days: shownDays(now, words, dayName, atCamp),
-      checks: why && checksOf(now, why, words, dayName),
+      days: shownDays(named, words, dayName, atCamp),
+      isBuilt,
+      checks,
+      notices,
       busy: null,
       ...rest
     };
   }
 
+  /** What stops the core checking this week, in its own words: the same as stops it building one. */
+  async function whyNoChecks(now: CampWeek): Promise<string> {
+    const { error } = await askCore<{ readonly error?: string }>(
+      generateRequest(now, OPTION)
+    );
+    return error ?? "";
+  }
+
+  // Nothing else can be started while this or a save goes on, so neither is ever late.
   async function read(): Promise<void> {
-    const mine = ++latest;
-    const isLatest = (): boolean => mine === latest;
     const again = state.is === "open";
-    unsaved = undefined;
     // A week already on the screen stays there until its newer self is read.
     show(
       state.is === "open" ? { ...state, can: [] } : { is: "opening", can: [] }
     );
-    const reply = await records.read(what);
-    if (!isLatest()) {
-      return;
-    }
     const failed = (failure: Failure): void => {
-      if (isLatest()) {
-        show({
-          is: "notOpened",
-          words: notOpened(failure),
-          needsFreshPage: needsFreshPage(failure),
-          can: ["reload"]
-        });
-      }
+      show({
+        is: "notOpened",
+        words: notOpened(failure),
+        needsFreshPage: needsFreshPage(failure),
+        can: ["reload"]
+      });
     };
+    const reply = await records.read(what);
     if ("failure" in reply) {
       failed(reply.failure);
       return;
@@ -258,16 +289,11 @@ export function openWeek(
         await askCore<CampWordsAnswer>(campWordsRequest(answer))
       );
       const atCamp = await atCampIn(answer);
-      const kept = whyOfKept(answer);
-      const why = kept === null ? null : await askCore<WhyAnswer>(kept);
-      if (!isLatest()) {
-        return;
-      }
       week = { opened: answer, words, dayName: dayNamesOf(answer), atCamp };
       show(
-        opened(week, why, {
+        await opened(week, (named) => askCore(whyOfKept(named)), {
           said: again ? done(`${answer.week.name} as saved now.`) : null,
-          can: kept === null ? ["generate"] : []
+          can: answer.schedule.option === null ? ["generate"] : []
         })
       );
     } catch (error) {
@@ -278,8 +304,7 @@ export function openWeek(
   async function save(
     from: Week,
     change: Change,
-    built: OpenedState,
-    isLatest: () => boolean
+    built: OpenedState
   ): Promise<void> {
     show({
       ...built,
@@ -287,10 +312,7 @@ export function openWeek(
       said: null,
       can: []
     });
-    const reply: Answer<{ readonly seen: string }> = await records.save(change);
-    if (!isLatest()) {
-      return;
-    }
+    const reply = await records.save(change);
     if ("failure" in reply) {
       const { failure } = reply;
       const changed = failure.kind === "changedSince";
@@ -305,12 +327,7 @@ export function openWeek(
       });
       return;
     }
-    unsaved = undefined;
-    week = {
-      ...from,
-      opened: { ...withSaved(from.opened, change), seen: reply.answer.seen }
-    };
-    const { placed, total } = built.checks ?? { placed: 0, total: 0 };
+    const { placed, total } = built.checks?.filled ?? { placed: 0, total: 0 };
     show({
       ...built,
       said: done(
@@ -365,13 +382,14 @@ export function openWeek(
         return;
       }
       const why = await askCore<WhyAnswer & { readonly notes: Notes | null }>(
-        whyOfBuilt(asOpened, OPTION, answer)
+        whyOfBuilt(namedApart(namedNow(asOpened)), OPTION, answer)
       );
       change = saveOf(asOpened, OPTION, answer, why.notes);
-      built = opened({ ...from, opened: withSaved(asOpened, change) }, why, {
-        said: null,
-        can: []
-      });
+      built = await opened(
+        { ...from, opened: withSaved(asOpened, change) },
+        () => Promise.resolve(why),
+        { said: null, can: [] }
+      );
     } catch (error) {
       const failure = failureOf(error);
       const fresh = needsFreshPage(failure);
@@ -388,7 +406,7 @@ export function openWeek(
     }
     if (isLatest()) {
       unsaved = change;
-      await save(from, change, built, isLatest);
+      await save(from, change, built);
     }
   }
 
@@ -409,8 +427,7 @@ export function openWeek(
         return;
       case "saveAgain":
         if (unsaved !== undefined) {
-          const mine = ++latest;
-          await save(week, unsaved, state, () => mine === latest);
+          await save(week, unsaved, state);
         }
         return;
       case "cancel":

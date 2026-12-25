@@ -1,7 +1,8 @@
 /**
- * Today's screens' own code for a day's grid, the counter's lines and what a build is doing
- * (force-app/main/default/lwc), loaded as it is, so a test can hold the new screen to it. Only the
- * names Salesforce gives its objects and fields are stood in for.
+ * Today's screens' own code for a week's check, its grid as drawn, the counter's lines and what a
+ * build is doing (force-app/main/default/lwc), loaded as it is, so a test can hold the new screen to
+ * it. Only what Salesforce itself gives a screen is stood in for: the names of its objects and
+ * fields, its component class, and its server, which nothing here asks.
  */
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,10 +10,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
-const LWC = path.resolve(
-  import.meta.dirname,
-  "../../force-app/main/default/lwc"
-);
+const REPO = path.resolve(import.meta.dirname, "../..");
+const LWC = path.join(REPO, "force-app/main/default/lwc");
 
 interface Terms {
   readonly s: (term: string) => string;
@@ -43,20 +42,55 @@ export interface TodaysDay {
 export interface View {
   readonly days: readonly TodaysDay[];
 }
+/** A cell as today's grid draws it, joined with those beside it. */
 export interface TodaysCell {
   readonly row: number;
   readonly column: number;
   readonly length: number;
+  readonly colSpan?: number | null;
   readonly text: string;
   readonly title: string;
   readonly note: string | null;
   readonly className: string;
   readonly activityKey?: string | null;
+  readonly locked?: boolean;
+  readonly gone?: boolean;
+  readonly away?: boolean;
+  readonly event?: boolean;
+  readonly elective?: boolean;
 }
-interface Line {
-  readonly kind: string;
-  readonly text: string;
+export interface TodaysGrid {
+  readonly columns: readonly {
+    readonly label: string;
+    readonly note: string | null;
+    readonly name?: string;
+    readonly division?: string;
+  }[];
+  readonly bodyRows: readonly {
+    readonly time: string;
+    readonly said: string;
+    readonly gone: boolean;
+    readonly slim: boolean;
+    readonly cells: readonly TodaysCell[];
+  }[];
 }
+/** What the server and the season's setup give today's Generated Schedule. */
+export interface Loaded {
+  readonly scheduleId: string;
+  readonly engineNotes: object | null;
+  readonly input: {
+    readonly days: readonly TodaysDay[];
+    readonly locks: readonly object[];
+  };
+}
+export interface CounterWeek {
+  readonly week: { readonly days: readonly TodaysDay[] };
+  readonly draft: {
+    readonly activities: readonly { readonly notFor: readonly string[] }[];
+  };
+  readonly checked: object;
+}
+/** The counter's list of lines. */
 type Lines = readonly { readonly line: string }[];
 
 export interface Todays {
@@ -76,45 +110,29 @@ export interface Todays {
     view: View,
     divisionOf: ReadonlyMap<string, string>
   ) => View;
-  readonly dailyGrid: (
-    view: View,
-    day: number,
-    terms: Terms
-  ) => {
-    readonly columns: readonly {
-      readonly label: string;
-      readonly note: string | null;
-      readonly name?: string;
-      readonly division?: string;
-    }[];
-    readonly rows: readonly {
-      readonly time: string;
-      readonly said: string;
-      readonly gone: boolean;
-    }[];
-    readonly cells: readonly TodaysCell[];
-  };
-  readonly openCells: (
-    days: readonly TodaysDay[],
-    isAway: (group: string, block: string) => boolean,
-    terms: Terms,
-    shortest: number | null,
-    lockedOpen: (date: string, group: string, block: string) => boolean,
-    engineWhy: ReadonlyMap<string, string>
-  ) => readonly object[];
+  /** A neutral camp as today's engine takes it (rulebook/js/adapter.js). */
+  readonly engineInput: (camp: object) => object;
+  /** The week checked and measured as Generated Schedule does when it is opened. */
+  readonly counterWeek: (
+    loaded: Loaded,
+    how: { terms: Terms; setup: object }
+  ) => CounterWeek;
   readonly weekMeasure: (from: {
     checked: object;
-    draft: { activities: readonly object[] };
+    draft: object;
     weekDays: readonly TodaysDay[];
-  }) => {
-    readonly look: readonly Line[];
-    readonly open: readonly Line[];
-    readonly notes: readonly Line[];
-  };
-  readonly shortWeekLines: (
-    activities: readonly { name: string; min: number; fullMin: number }[],
-    terms: Terms
-  ) => string[];
+    setupDots: ReadonlyMap<string, string>;
+  }) => object;
+  /** One day as the week editor and its grid draw it where nothing can be edited. */
+  readonly drawnDay: (
+    from: CounterWeek & {
+      readonly terms: Terms;
+      readonly setup: object;
+      readonly locks: ReadonlySet<string>;
+      readonly days: readonly TodaysDay[];
+    },
+    day: number
+  ) => TodaysGrid;
   readonly counterWords: (
     measure: object,
     accepted: readonly never[],
@@ -148,12 +166,39 @@ const ENTRY = `
 export { NOW } from "c/engine";
 export { buildTerms } from "c/terms";
 export { setDayNaming } from "c/dayNames";
-export { dayLabel, withDivisionsOf, dailyGrid } from "c/scheduleViews";
-export { openCells } from "${LWC}/generatedSchedule/week.js";
+export { dayLabel, withDivisionsOf } from "c/scheduleViews";
+export { counterWeek } from "${LWC}/generatedSchedule/counter.js";
 export { weekMeasure } from "${LWC}/weekEditor/measure.js";
-export { shortWeekLines } from "${LWC}/engine/setup.js";
 export { counterWords } from "${LWC}/weekChecks/lines.js";
 export { namesOf, progressLine } from "${LWC}/generatedSchedule/progressWords.js";
+export { engineInput } from "${REPO}/rulebook/js/adapter.js";
+import { dailyGrid } from "c/scheduleViews";
+import WeekEditor from "${LWC}/weekEditor/weekEditor.js";
+import ScheduleGrid from "${LWC}/scheduleGrid/scheduleGrid.js";
+export function drawnDay({ week, draft, terms, setup, locks, days }, day) {
+  // The editor's own drawing of a cell, on this week; nothing of its screen is there.
+  const editor = Object.create(WeekEditor.prototype, Object.fromEntries(
+    Object.entries({
+      schedule: { days: week.days }, draft, t: terms, setup, liveLocks: locks,
+      ownPlan: false, pulseKeys: [], eventsMemo: {}, electivesMemo: {}
+    }).map(([name, value]) => [name, { value, writable: true }])
+  ));
+  const grid = dailyGrid({ days }, day, terms);
+  const drawn = new ScheduleGrid();
+  drawn.grid = {
+    ...grid,
+    cells: grid.cells.map((cell) => editor.decorate(cell, new Set(), locks))
+  };
+  return drawn;
+}
+`;
+
+/** What Salesforce gives a component: its class, and marks that do nothing on their own. */
+const LWC_ITSELF = `
+export class LightningElement {}
+export const api = () => undefined;
+export const track = api;
+export const wire = () => api;
 `;
 
 export async function todays(): Promise<Todays> {
@@ -162,6 +207,8 @@ export async function todays(): Promise<Todays> {
     bundle: true,
     format: "esm",
     platform: "neutral",
+    // So its marks (@api) are made into plain JavaScript.
+    target: "es2022",
     write: false,
     plugins: [
       {
@@ -171,11 +218,24 @@ export async function todays(): Promise<Todays> {
             const module = name.slice("c/".length);
             return { path: path.join(LWC, module, `${module}.js`) };
           });
-          at.onResolve({ filter: /^@salesforce\// }, (asked) => ({
-            path: asked.path,
-            namespace: "salesforce"
+          at.onResolve({ filter: /^test-support\// }, ({ path: name }) => ({
+            path: path.join(REPO, "jest", `${path.basename(name)}.js`)
           }));
+          at.onResolve(
+            { filter: /^(lwc$|lightning\/|@salesforce\/)/ },
+            (asked) => ({
+              path: asked.path,
+              namespace: "salesforce"
+            })
+          );
           at.onLoad({ filter: /.*/, namespace: "salesforce" }, (asked) => {
+            if (asked.path === "lwc") {
+              return { contents: LWC_ITSELF };
+            }
+            if (/^(lightning|@salesforce\/apex)\//.test(asked.path)) {
+              // Whatever is taken from it isn't there, and would fail if it were used.
+              return { contents: "module.exports = {}" };
+            }
             if (asked.path === "@salesforce/i18n/timeZone") {
               return { contents: 'export default "America/New_York"' };
             }

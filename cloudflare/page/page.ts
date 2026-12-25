@@ -127,6 +127,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
+  const notices = make("div");
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
@@ -142,6 +143,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     ),
     make("div", { class: "scheduler-hairline" }),
     messages,
+    notices,
     work
   );
 
@@ -177,7 +179,10 @@ function openedView(): (state: OpenedState) => HTMLElement {
     return all;
   });
   const checks = redrawn((shown: OpenedState["checks"]) =>
-    shown === null ? null : drawChecks(shown)
+    // Nothing to say when it can't be checked and nothing in it needs a look.
+    shown === null || (shown.filled === null && shown.sections.length === 0)
+      ? null
+      : drawChecks(shown)
   );
   const grid = redrawn(
     (shown: OpenedState["days"], current: number, isBuilt: boolean) => {
@@ -185,6 +190,11 @@ function openedView(): (state: OpenedState) => HTMLElement {
       return isBuilt && one !== undefined ? drawDay(one) : null;
     }
   );
+  const standing = redrawn((shown: OpenedState["notices"]) => {
+    const all = document.createDocumentFragment();
+    all.append(...shown.map((one) => make("p", { class: "notice" }, one)));
+    return all;
+  });
   const start = make(
     "div",
     { class: "start" },
@@ -259,7 +269,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
 
   function draw(): void {
     day ??= dayInAddress(state.days);
-    const isBuilt = state.checks !== null;
+    const { isBuilt } = state;
     season.textContent = state.season;
     program.textContent = state.program;
     name.textContent = state.week;
@@ -268,6 +278,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
     pills(days, state.days, day);
     checks(counter, state.checks);
     drawMessages();
+    standing(notices, state.notices);
     grid(work, state.days, day, isBuilt);
     if (!isBuilt && state.can.includes("generate")) {
       work.replaceChildren(start);

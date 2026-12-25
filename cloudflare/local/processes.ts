@@ -1,10 +1,15 @@
 /** The programs a local server started, and the processor time they use. */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { LocalServer } from "./server.ts";
 
-/** Every workerd this wrangler started (it runs one for the Worker and one in front of it). */
-export function workerdsOf(wrangler: number): number[] {
+interface Running {
+  readonly pid: number;
+  readonly name: string;
+}
+
+/** Every program running that one started, and those they started. */
+export function startedBy(program: number): Running[] {
   const processes = execFileSync("ps", ["-axo", "pid=,ppid=,comm="], {
     encoding: "utf8"
   })
@@ -16,11 +21,30 @@ export function workerdsOf(wrangler: number): number[] {
       parent: Number(parent),
       name: name.join(" ")
     }));
-  const under = (parent: number): typeof processes =>
+  const under = (parent: number): Running[] =>
     processes
       .filter((p) => p.parent === parent)
       .flatMap((p) => [p, ...under(p.pid)]);
-  return under(wrangler)
+  return under(program);
+}
+
+/** Those of these programs that haven't ended. One that has, but nobody asked about yet, has. */
+export function stillRunning(pids: readonly number[]): number[] {
+  const { stdout } = spawnSync("ps", ["-axo", "pid=,stat="], {
+    encoding: "utf8"
+  });
+  return stdout
+    .trim()
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([, state]) => state?.startsWith("Z") === false)
+    .map(([pid]) => Number(pid))
+    .filter((pid) => pids.includes(pid));
+}
+
+/** Every workerd this wrangler started (it runs one for the Worker and one in front of it). */
+export function workerdsOf(wrangler: number): number[] {
+  return startedBy(wrangler)
     .filter(({ name }) => name.endsWith("workerd"))
     .map(({ pid }) => pid);
 }
