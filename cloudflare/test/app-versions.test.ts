@@ -789,7 +789,7 @@ describe("a build that replaces the week", () => {
         )({ scheduleId: DRAFT })
       ).problem;
     // Changed before the week was made, so never said.
-    await change(camp, "activities", "a1", { priority: "High" });
+    await change(camp, "activities", "a1", { priority: "Low" });
     await build([0]);
     const id = await generated.save("First");
     await change(camp, "activities", "a0", { length: 2 });
