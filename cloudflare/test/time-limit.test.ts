@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -324,3 +325,35 @@ it("when the system can't list what runs, a program is still ended", async () =>
   assert.ok(pid > 0, stdout);
   assert.equal(runs(pid), false);
 });
+
+for (const [how, script] of [
+  ["fails", "exit 1"],
+  ["lists nothing", "exit 0"]
+] as const) {
+  it(`when ps ${how}, a program that runs still counts, and one that ended doesn't`, async () => {
+    const folder = temporaryFolder("no-list");
+    writeFileSync(path.join(folder, "ps"), `#!/bin/sh\n${script}\n`, {
+      mode: 0o755
+    });
+    const { child, stop } = startProgram(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      { stdio: "ignore" },
+      "SIGTERM",
+      folder
+    );
+    const { pid } = child;
+    assert.ok(pid !== undefined);
+    const { PATH } = process.env;
+    process.env["PATH"] = folder;
+    try {
+      assert.deepEqual(stillRunning([pid]), [pid]);
+      child.kill("SIGKILL");
+      await once(child, "exit");
+      assert.deepEqual(stillRunning([pid]), []);
+    } finally {
+      process.env["PATH"] = PATH;
+      await stop();
+    }
+  });
+}
