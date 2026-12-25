@@ -27,6 +27,7 @@
   "printMenu .kind": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "printMenu .option": "Its test finds it.",
   "publishMenu .kind-row": "Its test finds it.",
+  "railSub .mark": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "roots .hghost": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "roots .name-text": "Its test finds it.",
   "rootsHandFace .name-text": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
@@ -35,5 +36,6 @@
   "scheduleGrid .grid_body": "Its script finds it.",
   "specialSchedule .saved": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "specialSchedule .special-schedule": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
-  "weekEditor .conflict-row": "Its test finds it."
+  "weekEditor .conflict-row": "Its test finds it.",
+  "weekEditor .moves": "The walk finds it."
 }
