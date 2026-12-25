@@ -463,11 +463,19 @@ function takeEmptyHolders(rows: Rows): void {
 function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
   const id = keyOf(kind, row);
   const about = { kind, id };
-  if (!anyRows(rows, kind).has(id)) {
-    // It went with something deleted in the same change.
-    return refused("linkToNothing", about);
-  }
   const fields = row as AnyRow;
+  if (!anyRows(rows, kind).has(id)) {
+    // It went with something deleted in the same change, or holds a group that isn't there.
+    const cut = LINKS.find(
+      ({ from, field, to }) =>
+        from === kind &&
+        typeof fields[field] === "string" &&
+        !anyRows(rows, to).has(fields[field])
+    );
+    return cut === undefined
+      ? refused("holdsNoGroup", about)
+      : refused("linkToNothing", { ...about, link: cut.field });
+  }
   const targets = TARGETS.find((one) => one.kind === kind);
   if (targets !== undefined) {
     const given = targets.fields.filter((field) => fields[field] !== null);

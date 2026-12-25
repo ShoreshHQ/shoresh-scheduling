@@ -1,14 +1,14 @@
 /**
  * A season's setup: the doorway a screen reads and saves it through, beside `CampRecords`
  * (records.ts), wherever the camp keeps it. Each place brings only where its rows are kept
- * (`SetupKept`, setup-door.ts); what a save does is written once, for every place.
+ * (`SetupKept`, setup-store.ts); what a save does is written once, for every place.
  *
  * What every place keeps to, and `test/setup-cases.ts` holds it to:
  * - A save is all or none, and what goes with a deleted row goes in the same save.
  * - A save carries the `seen` of the read it was made from. If anything in the season's setup or the
  *   camp's words changed since, it is refused (`setupChangedSince`) and nothing is written.
  * - The same save sent again gets the same answer and changes nothing, so sending again after
- *   `noAnswer` is always safe.
+ *   `noAnswer` is always safe. A place may forget an old save: it is then refused, never done twice.
  * - No row is left pointing at one that isn't there.
  * - A week already started or built is never changed by a change to setup. It goes only with its week
  *   or its program.

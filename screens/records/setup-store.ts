@@ -96,11 +96,19 @@ export async function printOf(request: string): Promise<string> {
   ).join("");
 }
 
-function isSame(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+/** Whether two rows of a kind say the same, whatever order their fields are in. */
+function isSame(a: object | undefined, b: object): boolean {
+  const before = a as Readonly<Record<string, unknown>> | undefined;
+  return (
+    before !== undefined &&
+    Object.entries(b).every(
+      ([field, value]) =>
+        JSON.stringify(before[field]) === JSON.stringify(value)
+    )
+  );
 }
 
-/** One kind's rows by key; every row of a kind has its fields in one order (shape.ts `record`). */
+/** One kind's rows by key. */
 function byKey(
   setup: Partial<SeasonSetup> | null,
   kind: ListKind

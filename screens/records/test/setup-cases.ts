@@ -10,14 +10,15 @@ import assert from "node:assert/strict";
 import type { Answer, Failure } from "../failure.ts";
 import { newSeason } from "../new-season.ts";
 import type { Day } from "../records.ts";
-import type {
-  CampSetup,
-  Kind,
-  OpenedSetup,
-  RowChange,
-  SentRow,
-  SetupChange,
-  SetupSaved
+import {
+  LIST_KINDS,
+  type CampSetup,
+  type Kind,
+  type OpenedSetup,
+  type RowChange,
+  type SentRow,
+  type SetupChange,
+  type SetupSaved
 } from "../setup.ts";
 import type { SetupWords } from "../../setup/words.ts";
 
@@ -358,17 +359,17 @@ function pointsAtNothing(setup: OpenedSetup): string[] {
 const start = (
   camp: SetupUnderTest,
   week = "week-1",
-  program = PROGRAM
+  season = SEASON
 ): ReturnType<CampSetup["startWeek"]> =>
-  camp.setup.startWeek({ what: "startWeek", season: SEASON, program, week });
+  camp.setup.startWeek({ what: "startWeek", season, program: PROGRAM, week });
 
 const uses = async (
   camp: SetupUnderTest,
   kind: "groups" | "activities" | "programs" | "weeks",
-  id: string
+  id: string,
+  season = SEASON
 ): Promise<number> =>
-  answerOf(await camp.setup.uses({ what: "uses", season: SEASON, kind, id }))
-    .schedules;
+  answerOf(await camp.setup.uses({ what: "uses", season, kind, id })).schedules;
 
 const CHANGED: { readonly failure: Failure } = {
   failure: {
@@ -649,17 +650,25 @@ export const setupCases: Readonly<
       assert.deepEqual(await open(camp.setup), now);
     },
 
-  "a save that changes nothing leaves the setup's `seen` as it was": async (
-    camp
-  ) => {
-    const before = await full(camp);
-    const [lake] = before.locations.filter(({ id }) => id === "lake");
-    assert.ok(lake);
-    const answer = await saved(camp, before, put("locations", lake));
-    assert.equal(answer.seen, before.seen);
-    assert.deepEqual(await open(camp.setup), before);
-    assert.equal((await saved(camp, before)).seen, before.seen);
-  },
+  "a save that changes nothing, of any kind, leaves the setup's `seen` as it was":
+    async (camp) => {
+      const before = await full(camp);
+      const { season, seen, ...lists } = before;
+      const unchanged = [
+        put("seasons", season),
+        ...LIST_KINDS.map((kind) => {
+          const [row] = lists[kind];
+          assert.ok(row, kind);
+          return put(kind, row);
+        })
+      ];
+      for (const row of unchanged) {
+        assert.equal((await saved(camp, before, row)).seen, seen, row.kind);
+      }
+      assert.equal((await saved(camp, before, ...unchanged)).seen, seen);
+      assert.equal((await saved(camp, before)).seen, seen);
+      assert.deepEqual(await open(camp.setup), before);
+    },
 
   "what a save answers is enough to save again": async (camp) => {
     const before = await full(camp);
@@ -921,7 +930,7 @@ export const setupCases: Readonly<
         nothing("activities", "hike", "rainPlan")
       ],
       [
-        "a location deleted in the same change",
+        "a location that was never there",
         [
           add("locations", {
             id: "gym",
@@ -933,6 +942,21 @@ export const setupCases: Readonly<
           add("activities", { ...activity("hoops", "Hoops"), location: "yard" })
         ],
         nothing("activities", "hoops", "location")
+      ],
+      [
+        "a location deleted in the same change",
+        [
+          gone("fixedActivities", "lunch"),
+          gone("locations", "hall"),
+          add("activities", { ...activity("hoops", "Hoops"), location: "hall" })
+        ],
+        {
+          kind: "locations",
+          id: "hall",
+          by: "activities",
+          row: "hoops",
+          says: "inUse"
+        }
       ],
       [
         "who can do it, naming both",
@@ -975,7 +999,20 @@ export const setupCases: Readonly<
             timeBlock: null
           })
         ],
-        { kind: "offTimes", id: "late", says: "linkToNothing" }
+        nothing("offTimes", "late", "activity")
+      ],
+      [
+        "a holding division with no group to hold",
+        [
+          add("divisions", {
+            id: "holds-nobody",
+            program: PROGRAM,
+            name: "Nobody",
+            noDivision: true,
+            sortOrder: null
+          })
+        ],
+        { kind: "divisions", id: "holds-nobody", says: "holdsNoGroup" }
       ]
     ]);
   },
@@ -1033,6 +1070,47 @@ export const setupCases: Readonly<
         ]
       ]);
     },
+
+  "a row that is part of another never moves to a different one": async (
+    camp
+  ) => {
+    const all = await full(camp);
+    await saved(
+      camp,
+      all,
+      add("programs", {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday"],
+        sortOrder: 2
+      }),
+      add("electiveSets", { id: "clubs", name: "Clubs" })
+    );
+    const now = await open(camp.setup);
+    const moves = [
+      ["divisions", "program", "teens"],
+      ["timeBlocks", "program", "teens"],
+      ["fixedActivities", "program", "teens"],
+      ["recurringActivities", "program", "teens"],
+      ["eligibilities", "activity", "games"],
+      ["offTimes", "activity", "games"],
+      ["leaders", "activity", "games"],
+      ["offerings", "electiveSet", "clubs"],
+      ["weekExceptions", "week", "week-3"]
+    ] as const;
+    await refusedEach(
+      camp,
+      moves.map(([kind, link, to]) => {
+        const [row] = now[kind];
+        assert.ok(row, kind);
+        return [
+          kind,
+          [put(kind, { ...row, [link]: to })],
+          { kind, id: row.id, link, says: "cantMove" }
+        ];
+      })
+    );
+  },
 
   "DIV-1.1: a group in no division is held alone, and its holding record goes with it":
     async (camp) => {
@@ -1126,7 +1204,21 @@ export const setupCases: Readonly<
   "a delete of what setup still uses is refused, saying what uses it": async (
     camp
   ) => {
-    await full(camp);
+    const all = await full(camp);
+    const [shabbat] = all.recurringActivities;
+    assert.ok(shabbat);
+    await saved(
+      camp,
+      all,
+      add("locations", {
+        id: "field",
+        name: "Field",
+        groupsThatFit: 9,
+        area: null,
+        sortOrder: 3
+      }),
+      put("recurringActivities", { ...shabbat, location: "field" })
+    );
     const inUse = (
       kind: Kind,
       id: string,
@@ -1142,6 +1234,7 @@ export const setupCases: Readonly<
       inUse("activities", "art", "offerings", "offers-art"),
       inUse("locations", "lake", "activities", "swim"),
       inUse("locations", "hall", "fixedActivities", "lunch"),
+      inUse("locations", "field", "recurringActivities", "shabbat"),
       inUse("groups", "bunk-1", "eligibilities", "bunk-1-art"),
       inUse("divisions", "juniors", "eligibilities", "juniors-swim"),
       // It would take its division with it, and that is what is used.
@@ -1180,17 +1273,22 @@ export const setupCases: Readonly<
       gone("eligibilities", "juniors-swim"),
       gone("eligibilities", "bunk-1-art")
     );
+    const usedBy = (by: Kind, row: string): object => ({
+      kind: "programs",
+      id: PROGRAM,
+      by,
+      row,
+      says: "inUse"
+    });
+    await refusedEach(camp, [
+      ["fixed", [gone("programs", PROGRAM)], usedBy("fixedActivities", "lunch")]
+    ]);
+    await saved(camp, await open(camp.setup), gone("fixedActivities", "lunch"));
     await refusedEach(camp, [
       [
-        "fixed",
+        "recurring",
         [gone("programs", PROGRAM)],
-        {
-          kind: "programs",
-          id: PROGRAM,
-          by: "fixedActivities",
-          row: "lunch",
-          says: "inUse"
-        }
+        usedBy("recurringActivities", "shabbat")
       ]
     ]);
   },
@@ -1260,6 +1358,40 @@ export const setupCases: Readonly<
       gone("programs", PROGRAM)
     );
     assert.deepEqual(await camp.schedules(), []);
+  },
+
+  "schedules are one season's, though another's rows have the same ids": async (
+    camp
+  ) => {
+    const other = "season-b";
+    const rows = EVERY_KIND.filter(({ kind }) =>
+      /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+    );
+    for (const [season, name] of [
+      [SEASON, "Summer 2026"],
+      [other, "Summer 2027"]
+    ] as const) {
+      answerOf(await camp.setup.save(aSeason(camp.words, season, name)));
+      await saved(camp, await open(camp.setup, season), ...rows);
+      answerOf(await start(camp, "week-1", season));
+    }
+    for (const season of [SEASON, other]) {
+      assert.deepEqual(
+        [
+          await uses(camp, "weeks", "week-1", season),
+          await uses(camp, "programs", PROGRAM, season),
+          await uses(camp, "groups", "bunk-1", season)
+        ],
+        [1, 1, 1],
+        season
+      );
+    }
+    const kept = (await camp.schedules()).filter(
+      ({ season }) => season === other
+    );
+    assert.equal(kept.length, 1);
+    await saved(camp, await open(camp.setup), gone("weeks", "week-1"));
+    assert.deepEqual(await camp.schedules(), kept);
   },
 
   "a season takes everything in it, and nothing of another's or of the camp's":
@@ -1375,6 +1507,40 @@ export const setupCases: Readonly<
       });
     },
 
+  "WEEK-2.7: no week moves off its schedule's day before its new first one":
+    async (camp) => {
+      const before = await startable(camp);
+      const [main] = before.programs;
+      assert.ok(main);
+      answerOf(await start(camp, "week-1"));
+      const { weeksFollowed } = await saved(
+        camp,
+        before,
+        put("programs", {
+          ...main,
+          days: main.days.filter((day) => day !== "Monday")
+        })
+      );
+      assert.deepEqual(weeksFollowed, { left: "dayHeld", week: "week-1" });
+      assert.deepEqual((await open(camp.setup)).weeks, before.weeks);
+    },
+
+  "two weeks may swap their dates in one save (Apex `WeekTriggerHandler`)":
+    async (camp) => {
+      const before = await full(camp);
+      const one = week(before, "week-1");
+      const two = week(before, "week-2");
+      const swapped = [
+        { ...one, startDate: two.startDate, endDate: two.endDate },
+        { ...two, startDate: one.startDate, endDate: one.endDate }
+      ];
+      await saved(camp, before, ...swapped.map((row) => put("weeks", row)));
+      assert.deepEqual((await open(camp.setup)).weeks, [
+        ...swapped,
+        ...before.weeks.slice(2)
+      ]);
+    },
+
   "WEEK-2.7: a save that writes the weeks itself keeps them as written": async (
     camp
   ) => {
@@ -1482,6 +1648,12 @@ export const setupCases: Readonly<
       ],
       [
         { do: "change", kind: "staffMembers", row: { ...sam, name: " " } },
+        "requestMissing",
+        "row.name"
+      ],
+      // Half an emoji: the camp's own tables would change it unsaid.
+      [
+        { do: "add", kind: "staffMembers", row: { ...sam, name: "S\ud83d" } },
         "requestMissing",
         "row.name"
       ],

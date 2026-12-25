@@ -101,7 +101,11 @@ to the same cases (`screens/records/test/setup-cases.ts`).
 - **A change is a list of rows** to add, change or delete, in any order, all or none.
 - **Made from older setup, it is refused** (`setupChangedSince`), whichever rows either change touched.
 - **The same one sent again** gets the answer it got the first time, however much has changed since: each
-  save is kept with a short name for its text (`setupSave`, step 5), and who made it and when.
+  save is kept with a short name for its text (`setupSave`, step 5), and who made it and when. The
+  browser's copy remembers the last 50 and whatever made a season, as a tab's storage is small; an older
+  one is refused as changed since.
+- **Text with half an emoji in it** is refused as a request that can't be read, in both places: the
+  tables would change it unsaid.
 - **What goes with a deleted record** goes in the same save: a division's groups, an activity's
   eligibilities, off times and leaders, week-off marks, a week's or program's schedules. What setup still
   uses is refused (`inUse`), saying what uses it.
@@ -248,6 +252,7 @@ And of a season's setup, with the row's `kind` and `id`:
 | `noSuchSeason`, `noSuchRow`, `alreadyThere`    | It isn't there, or a new row's id is taken                                                      |
 | `sameRowTwice`, `anotherSeason`, `seasonAlone` | One row twice in a change; another season's row; a season deleted along with anything else      |
 | `linkToNothing`, `wrongTargets`                | It points at what isn't there (`link` says which field), or at none, or at more than it may     |
+| `holdsNoGroup`                                 | A holding division sent with no group for it to hold                                            |
 | `inUse`                                        | Still used, by the row in `by` and `row`                                                        |
 | `cantMove`, `heldAlone`                        | It can't move to another program or parent; a group in no division is held alone                |
 | `notAllowed`, `noSuchTerm`                     | A record's own rule, in today's sentence (`words`); a camp word for a term Shoresh doesn't have |
@@ -304,6 +309,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
   chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
 - **Back end:** a Worker that answers the screens' calls. The week itself is built in the browser
   (above).
+- **The open preview's screens** say so when the tab couldn't keep a save: `setup-in-memory.ts` still
+  answers saved, and the camp then lasts only until the page is reloaded.
 - **The rest of the records:** setup's screens, hand edits, versions, publishing, imports, other
   programs and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.

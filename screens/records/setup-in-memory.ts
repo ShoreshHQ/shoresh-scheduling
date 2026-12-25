@@ -19,7 +19,10 @@ import {
 } from "./setup-words.ts";
 import { readAs, type Shape } from "./shape.ts";
 
-/** What keeps the camp's text. It may throw, as a browser does when it keeps nothing. */
+/**
+ * What keeps the camp's text. It may throw, as a browser does when it keeps nothing: the camp then
+ * lasts as long as the page. Whoever brings `write` sees it fail, and is who can say so on a screen.
+ */
 export interface Keeping {
   readonly read: () => string | null;
   readonly write: (text: string) => void;
@@ -67,6 +70,19 @@ function kept(keeping: Keeping): KeptCamp {
     // It keeps nothing, or nothing of ours.
     return NOTHING;
   }
+}
+
+/** A tab's storage is small, and written whole at every save. */
+const SAVES_REMEMBERED = 50;
+
+/**
+ * The latest saves, and every one that made a season: sent again, that one would make it again.
+ * Any other forgotten one is refused as changed since, as its revision is never the season's again.
+ */
+function remembered(saves: KeptCamp["saves"]): KeptCamp["saves"] {
+  return saves.filter(
+    ({ from }, i) => from === "" || i >= saves.length - SAVES_REMEMBERED
+  );
 }
 
 /** The rows as they are, for `SetupStore`. */
@@ -133,7 +149,7 @@ class InMemory implements SetupKept {
             isLeft(one.program, next.programs) &&
             isLeft(one.week, next.weeks))
       ),
-      saves: [...this.#camp.saves, { season, from, print, answer }]
+      saves: remembered([...this.#camp.saves, { season, from, print, answer }])
     });
   };
 

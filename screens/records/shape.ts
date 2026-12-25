@@ -33,10 +33,16 @@ export function hasField(value: unknown, field: string): boolean {
   return isFields(value) && Object.hasOwn(value, field);
 }
 
-/** Text of 1 to `most` characters, not all spaces. */
+/**
+ * Text of 1 to `most` characters, not all spaces, and none of them half an emoji: a camp's own
+ * tables can't hold one, and would change it unsaid.
+ */
 export function text(most: number): Shape<string> {
   return (value, at) =>
-    typeof value === "string" && value.length <= most && value.trim() !== ""
+    typeof value === "string" &&
+    value.length <= most &&
+    value.trim() !== "" &&
+    value.isWellFormed()
       ? value
       : wrong(at);
 }

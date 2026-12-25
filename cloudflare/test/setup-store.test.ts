@@ -114,6 +114,45 @@ describe("setup kept in the browser", () => {
     );
   });
 
+  it("only the latest saves are remembered, and what made a season always is", async () => {
+    const written: string[] = [];
+    const setup = setupInThisBrowser(
+      {
+        read: () => null,
+        write: (text) => {
+          written.push(text);
+        }
+      },
+      askCore
+    );
+    const made = aSeason(words);
+    const first = await setup.save(made);
+    const changes: SetupChange[] = [];
+    for (let i = 0; i < 60; i++) {
+      const now = await open(setup);
+      const name = `Summer ${String(i)}`;
+      const change = changeOf(now, put("seasons", { ...now.season, name }));
+      changes.push(change);
+      assert.ok("answer" in (await setup.save(change)));
+    }
+    const { saves } = JSON.parse(written.at(-1) ?? "null") as KeptCamp;
+    assert.equal(saves.length, 51);
+    const [oldest] = changes;
+    const latest = changes.at(-1);
+    assert.ok(oldest && latest);
+    const before = await open(setup);
+    assert.deepEqual(await setup.save(made), first);
+    assert.ok("answer" in (await setup.save(latest)));
+    // Forgotten, it is refused: never done twice.
+    assert.deepEqual(await setup.save(oldest), {
+      failure: {
+        kind: "changedSince",
+        problem: { season: SEASON, says: "setupChangedSince" }
+      }
+    });
+    assert.deepEqual(await open(setup), before);
+  });
+
   it("what a screen does to what it read never reaches what is kept", async () => {
     const { setup } = inBrowser();
     const made = aSeason(words);
@@ -233,6 +272,41 @@ describe("setup kept in the camp's own tables", () => {
       "answer" in
         (await local.setup.save({ ...deletes, seen: now.answer.seen }))
     );
+  });
+
+  it("a week cut off while it starts leaves nothing, and starts whole when asked again", async () => {
+    const local = place.camp();
+    await local.setup.save(aSeason(words));
+    await local.setup.save(
+      changeOf(
+        await open(local.setup),
+        ...EVERY_KIND.filter(({ kind }) =>
+          /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+        )
+      )
+    );
+    const start = {
+      what: "startWeek",
+      season: SEASON,
+      program: "main",
+      week: "week-1"
+    } as const;
+    const before = await everything(local);
+    await local.run(
+      query(`CREATE TRIGGER "breaks" AFTER INSERT ON "scheduleDay"
+             WHEN NEW."date" = '2026-07-01'
+             BEGIN SELECT RAISE(ABORT, 'cut off'); END`)
+    );
+    assert.deepEqual(await local.setup.startWeek(start), {
+      failure: { kind: "unexplained" }
+    });
+    await local.run(query(`DROP TRIGGER "breaks"`));
+    assert.deepEqual(await everything(local), before);
+    assert.deepEqual(await local.setup.startWeek(start), {
+      answer: { started: true }
+    });
+    const [days] = await local.run(query(`SELECT "date" FROM "scheduleDay"`));
+    assert.equal(days?.rows.length, 5);
   });
 
   it("by a crash: afterwards it is the old setup or the new, and sending it again finishes it", async () => {
