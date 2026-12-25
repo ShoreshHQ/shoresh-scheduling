@@ -78,13 +78,11 @@ describe("the page that opens a camp", () => {
     );
   });
 
-  it("starts the engine's file coming once the camp is on screen, and not before", () => {
-    const shown = start.indexOf('createElement("c-app"');
-    const warmed = start.indexOf("core.warm");
-    assert.ok(
-      shown > 0 && warmed > shown,
-      "warm comes after the camp is drawn"
-    );
-    assert.match(start, /setTimeout\(core\.warm, 0\)/);
+  it("starts the engine's file coming before the camp is read, so no first question waits to start it", () => {
+    const warmed = start.indexOf("core.warm()");
+    const read = start.indexOf("camp.seasons()");
+    const answers = start.indexOf("answerWith(doorOver(camp))");
+    assert.ok(warmed > 0 && warmed < answers, "before any call is answered");
+    assert.ok(answers < read, "and so before the camp is read");
   });
 });

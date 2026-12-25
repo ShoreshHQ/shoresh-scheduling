@@ -39,6 +39,10 @@ const camp = campInThisTab(
   // What the tab keeps it by is the same through every version of this page (assets.ts).
   `../camps/${key}.json`
 );
+// The core's file and its worker's script start coming now, beside the camp's own small file: the first
+// screen (Roots asks the engine about seats at once) and a person's first save find them on the way
+// instead of starting the download then, which on a slow phone line would count against the save's time.
+core.warm();
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);
 dragByTouch(document);
@@ -52,9 +56,6 @@ camp.seasons().then(
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
-    // The camp is on screen: now the core's file, which a person's first build or save would wait for.
-    // After the page's own work, so it never slows what is already being drawn.
-    setTimeout(core.warm, 0);
     if (camp.isLost) {
       // Said as the screens say their own news; it stays until it is closed.
       document.dispatchEvent(

@@ -136,8 +136,8 @@ address of a person goes in a file; Greg signs in to Cloudflare, an agent never 
    - Roll the preview back to its last build: `npx wrangler rollback --config trial/wrangler.app.jsonc`
      (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again.
 9. A tab open across a deploy asks only for its own build's folder, so it can say a file didn't come
-   once the old folder is gone: reloading fixes it. The page asks for the engine and its worker as soon as
-   the camp is on screen, so a tab that stays open keeps them. A camp is kept in its tab: a reload keeps
+   once the old folder is gone: reloading fixes it. The page asks for the engine and its worker as soon as it opens, before
+   the camp is read, so a tab that stays open keeps them. A camp is kept in its tab: a reload keeps
    it. Closing the tab does not always end it: Safari and Firefox may keep a closed tab's camp for up to a
    day (the room's piece, which erases it on closing, is separate and not on this branch).
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
