@@ -298,6 +298,15 @@ describe("last year's schedules in Chrome", () => {
           .locator("c-ask")
           .getByRole("button", { name: /^Undo/ })
           .click();
+        await page
+          .getByText("Import undone. Removed what it added", { exact: false })
+          .first()
+          .waitFor();
+        // Until Roots reads its table again after an Undo (branch fix/double-periods-own-times).
+        await page.locator('c-menu [data-screen="activities"]').click();
+        await offered.waitFor({ state: "hidden" });
+        await page.locator('c-menu [data-screen="roots"]').click();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
         await offered.waitFor({ state: "detached" });
         await picture(page, `${shot}-5-undone`);
         assert.deepEqual(await keptOf(page), nothing);
