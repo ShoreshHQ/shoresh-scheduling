@@ -173,6 +173,40 @@ export const byHandCases: Readonly<
       assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "11--");
     },
 
+  "by hand: moved from one day to another, then a group unlocked in all its days: every day is kept":
+    async (camp) => {
+      const { opened, one } = await begun(camp, (a) => [a]);
+      const whole = runOf(opened, [""]);
+      const next = opened.schedule.days[1];
+      assert.ok(next);
+      const slots = slotsIn(next, 0);
+      const there: Run = {
+        date: next.date,
+        group: whole.group,
+        timeBlocks: next.blocks.map(({ id }) => id),
+        before: slots,
+        after: slots.map((_, b) => (b === 1 ? one : "")),
+        locked: locksIn(next, 0),
+        leaves: null
+      };
+      await saved(camp, editOf(opened, whole, there));
+      const moved = await open(camp);
+      const [first, second] = moved.schedule.days;
+      assert.ok(first && second);
+      assert.equal(slotsIn(first, 0)[0], "");
+      assert.deepEqual(slotsIn(second, 0), there.after);
+      assert.equal(locksIn(second, 0)[1], true);
+      const isLocked = async (): Promise<boolean[]> =>
+        (await open(camp)).schedule.days.map((day) =>
+          locksIn(day, 0).includes(true)
+        );
+      await saved(camp, lockOf(moved, true, { group: whole.group }));
+      const locked = await open(camp);
+      assert.ok((await isLocked()).slice(1).every(Boolean));
+      await saved(camp, lockOf(locked, false, { group: whole.group }));
+      assert.ok((await isLocked()).every((is) => !is));
+    },
+
   "by hand: a set time moves, is never locked, and leaves its cell locked empty (LOCK-1.3, LOCK-4.6, GEN-9.9)":
     async (camp) => {
       await camp.setLunch();
