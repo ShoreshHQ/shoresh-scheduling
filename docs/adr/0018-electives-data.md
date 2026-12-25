@@ -448,7 +448,7 @@ at a place.
     screen, a row the padlock and the name alone (ELECT-6.8); a locked seat isn't moved until it is
     unlocked (ELECT-5.2); and a move or lock by hand has Undo and Redo (ELECT-5.16). Undo is the
     screen's own list of this visit (`c/undo`, shared with Generated Schedule) and one field of the same
-    save (`ElectiveSeatChange.PutBack`: the seat as it was), not a second save with rules of its own;
+    save (`ElectiveSeatPutBack`: the seat as it was), not a second save with rules of its own;
     the run's revision decides whether there is still something to undo, so nothing is compared seat by
     seat and nobody else's change is ever taken back._
 33. **Finalize** (`ElectiveFinalize`; desktop `finalizeElectiveRun.js`), in one transaction, is
