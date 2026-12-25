@@ -11,6 +11,7 @@ import type { Answer, Failure } from "../failure.ts";
 import { newSeason } from "../new-season.ts";
 import type { CampRecords, Day } from "../records.ts";
 import {
+  setupChange,
   LIST_KINDS,
   type CampSetup,
   type Kind,
@@ -20,6 +21,7 @@ import {
   type SetupChange,
   type SetupSaved
 } from "../setup.ts";
+import { readAs } from "../shape.ts";
 import type { SetupWords } from "../../setup/words.ts";
 
 /** A camp with nothing in it, new for each case. */
@@ -1097,6 +1099,27 @@ export const setupCases: Readonly<
         ),
         refusal("late", "Late")
       );
+      // Over one that is there it is refused, and so is a copy of any other kind of row.
+      await refusedEach(camp, [
+        [
+          "there already",
+          [{ do: "copy", kind: "activities", row: { ...pool, name: "Lake" } }],
+          { kind: "activities", id: "pool", says: "alreadyThere" }
+        ]
+      ]);
+      const dock = { id: "dock", name: "Dock", groupsThatFit: 1 };
+      const sent = (how: string): object => ({
+        ...changeOf(before),
+        rows: [
+          {
+            do: how,
+            kind: "locations",
+            row: { ...dock, area: null, sortOrder: null }
+          }
+        ]
+      });
+      assert.ok("answer" in readAs(setupChange, sent("add")));
+      assert.ok("failure" in readAs(setupChange, sent("copy")));
       assert.deepEqual(await open(camp.setup), before);
     },
 

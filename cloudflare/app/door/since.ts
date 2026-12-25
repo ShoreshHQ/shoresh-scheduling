@@ -32,7 +32,9 @@ function isNotOf(week: string, kind: string, row: object): boolean {
 
 /** Whether a week could be built otherwise for this row. */
 const isOf = (week: string, { kind, row, was }: ChangedRow): boolean =>
-  !NOT_THE_WEEKS.has(kind) && !isNotOf(week, kind, row ?? was ?? {});
+  !NOT_THE_WEEKS.has(kind) &&
+  // Moved to another week, it is still a change to the one it was in.
+  [row, was].some((one) => one !== null && !isNotOf(week, kind, one));
 
 /** What of the setup of this week's season it is built from. */
 export const setupNow = async (

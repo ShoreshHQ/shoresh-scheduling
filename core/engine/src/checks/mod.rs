@@ -33,90 +33,55 @@ mod differential;
 #[cfg(test)]
 mod reference;
 
-use std::collections::HashMap;
-
-use serde_json::{Map, Value};
-
 use crate::terms::Terms;
-use crate::week_rules::{RELAX_ORDER, why};
+use crate::week_rules::Rule;
 
-use context::{Ctx, Mark};
+use context::{Ctx, Mark, rules_of, said_once};
 
+pub use context::{grouped, push_new};
 pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
-pub use model::{CheckModel, not_for};
+pub use lines::{CellLine, LeadLine, WalkLine};
+pub use model::CheckModel;
+pub use output::{WhenNone, targets, write};
 pub use placements::{Counted, Kind, Placement, counted_cells};
+pub use still::{Cells, Short, Still};
 
-/// A group short of an activity's weekly minimum (GEN-9.4).
+/// A placement with a rule it bends.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Needed {
-    /// The group's id, as its first day has it.
-    pub group: Value,
-    /// How many sessions it is short.
-    pub missing: f64,
+pub struct Dot {
+    /// The placement's key.
+    pub key: String,
+    /// The rules, in give-way order.
+    pub rules: Vec<Rule>,
+    /// Why, in the camp's words.
+    pub reason: String,
 }
 
-/// A week checked (`checks.js` checkWeek): what the rulebook's step 9 cases compare.
+/// A week checked (`checks.js` checkWeek).
+#[derive(Default)]
 pub struct Checked {
     /// The placements.
     pub placements: Vec<Placement>,
-    /// Each dotted placement's rules, in give-way order, by key, in the order met.
-    pub bends: Vec<(String, Vec<&'static str>)>,
-    /// Each dotted placement's reasons joined, by key.
-    pub flags: Vec<(String, String)>,
-    /// Only the reasons about the placement as a whole, by key.
-    pub whole_flags: Vec<(String, String)>,
-    /// Cells filled (`rest`'s `cells.filled`).
-    pub filled: usize,
-    /// Each line still needed (`rest`'s `stillNeededBy`), in order.
-    pub needed: Vec<Needed>,
-    /// The rest of the answer, as JSON (overlapping, leading, walks, still needed, spread,
-    /// cells, hasCoverageTargets, hasSpreadTargets, activityIds, lowered).
-    pub rest: Map<String, Value>,
+    /// Each dotted placement, in the order met.
+    pub dots: Vec<Dot>,
+    /// Only the reasons about a placement as a whole, by its key, in the order met.
+    pub whole: Vec<(String, String)>,
+    /// Each group's cell with a rule its block shares.
+    pub overlapping: Vec<CellLine>,
+    /// Who leads two activities at once.
+    pub leading: Vec<LeadLine>,
+    /// Walks between areas.
+    pub walks: Vec<WalkLine>,
+    /// What is still to place.
+    pub still: Still,
+    /// Cells filled, of the cells to fill.
+    pub cells: Cells,
 }
 
-/// The rules in the order they give way, then busy at an overlapping time, then When it runs.
-fn rank(code: &str) -> usize {
-    RELAX_ORDER
-        .iter()
-        .chain([why::BUSY, why::OFF_TIME].iter())
-        .position(|r| *r == code)
-        .unwrap_or(usize::MAX)
-}
-
-/// Lists by key, keys in the order first met.
-struct Keyed<V> {
-    list: Vec<(String, Vec<V>)>,
-    at: HashMap<String, usize>,
-}
-
-impl<V: PartialEq> Keyed<V> {
-    fn new() -> Self {
-        Self {
-            list: Vec::new(),
-            at: HashMap::new(),
-        }
-    }
-
-    /// Adds a value to a key's list, unless it has it.
-    fn add(&mut self, key: &str, value: V) {
-        let i = *self.at.entry(key.to_owned()).or_insert_with(|| {
-            self.list.push((key.to_owned(), Vec::new()));
-            self.list.len() - 1
-        });
-        if let Some((_, values)) = self.list.get_mut(i)
-            && !values.contains(&value)
-        {
-            values.push(value);
-        }
-    }
-}
-
-impl Keyed<String> {
-    fn joined(self) -> Vec<(String, String)> {
-        self.list
-            .into_iter()
-            .map(|(k, v)| (k, v.join(" · ")))
-            .collect()
+impl Checked {
+    /// A placement's dot, when it has one.
+    pub fn dot(&self, p: &Placement) -> Option<&Dot> {
+        self.dots.iter().find(|dot| dot.key == p.key)
     }
 }
 
@@ -135,40 +100,31 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
         limits::off_time(&cx),
     ]
     .concat();
-    marks.sort_by_key(|m| rank(m.rule));
-    let (mut reasons, mut whole, mut bends) = (Keyed::new(), Keyed::new(), Keyed::new());
-    for mk in &marks {
-        let key = &mk.p.p.key;
-        if mk.b.is_none() {
-            whole.add(key, mk.reason.clone());
-        }
-        reasons.add(key, mk.whole.clone().unwrap_or_else(|| mk.reason.clone()));
-        bends.add(key, mk.rule);
-    }
+    marks.sort_by_key(|m| m.rule);
+    let key = |m: &&Mark<'_>| Some(m.p.p.key.clone());
+    let dots = grouped(&marks, key)
+        .into_iter()
+        .map(|(key, marks)| Dot {
+            key,
+            rules: rules_of(&marks),
+            reason: said_once(marks.iter().map(|m| m.whole.as_ref().unwrap_or(&m.reason))),
+        })
+        .collect();
+    let whole = grouped(marks.iter().filter(|m| m.b.is_none()), key)
+        .into_iter()
+        .map(|(key, marks)| (key, said_once(marks.iter().map(|m| &m.reason))))
+        .collect();
     let mut in_cells: Vec<Mark<'_>> = marks.into_iter().filter(|m| m.b.is_some()).collect();
     in_cells.extend(sharing::crowded_by_electives(&cx));
-    let still = still::still_to_place(&cx);
-    let cells = still::filled(&cx);
-    let needed = still.needed_by.iter().map(|s| Needed {
-        group: s.group.clone(),
-        missing: s.missing,
-    });
-    let needed: Vec<Needed> = needed.collect();
-    let rest = output::Rest {
+    Checked {
+        dots,
+        whole,
         overlapping: lines::cell_lines(&cx, &in_cells),
         leading: lines::leading(&cx),
         walks: lines::walks(&cx),
-        still,
-        cells,
-    };
-    Checked {
+        still: still::still_to_place(&cx),
+        cells: still::cells(&cx),
         placements: placed.iter().map(|x| x.p.clone()).collect(),
-        bends: bends.list,
-        flags: reasons.joined(),
-        whole_flags: whole.joined(),
-        filled: cells.0,
-        needed,
-        rest: output::write(rest, m),
     }
 }
 
@@ -177,7 +133,7 @@ mod tests {
     use super::*;
     use crate::read::read_setup;
     use crate::setup::read_parts_of_day;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     fn day(date: &str, row: &str) -> Value {
         json!({
@@ -208,7 +164,7 @@ mod tests {
         let parts = read_parts_of_day(camp.get("timeBlocks"));
         let check = CheckModel::new(&camp, &model, &parts, vec!["2026-07-08|g1|b0".into()], None);
         let checked = check_week(&shown, &check, &Terms::default());
-        let dotted: Vec<&str> = checked.bends.iter().map(|(k, _)| k.as_str()).collect();
+        let dotted: Vec<&str> = checked.dots.iter().map(|dot| dot.key.as_str()).collect();
         assert_eq!(dotted, ["2026-07-06|g1|b0", "2026-07-07|g1|b0"]);
     }
 }

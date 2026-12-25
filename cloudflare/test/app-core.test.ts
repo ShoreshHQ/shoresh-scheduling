@@ -72,6 +72,8 @@ describe("the app's weeks, built by the Rust core", () => {
             };
             t.diagnostic(`${key}: ${String(cells.filled)} filled`);
             assert.deepEqual(openCells, []);
+            // Kept for a rainy day, it is in no built week.
+            assert.equal(js.canonical(ours).includes("Board Games"), false);
           }
           if (key === "medium") {
             assert.equal(/\bDay [1-5]\b/.test(js.canonical(ours)), isNumbered);

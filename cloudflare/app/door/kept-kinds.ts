@@ -6,6 +6,7 @@
 import type { Shape } from "../../../screens/records/shape.ts";
 import { answer, event } from "./learned-book.ts";
 import { accepted } from "./accepted-lines.ts";
+import { rainMarks } from "./rain-marks.ts";
 import {
   camper,
   camperChoices,
@@ -31,10 +32,12 @@ export const KINDS = {
   schedules: schedule,
   /** When and why one was saved, and when it was published. */
   scheduleFacts: facts,
-  /** What a person said is fine in a schedule, under its id. */
-  acceptedLines: accepted,
   /** The special days and events one was published with. */
   publishedSpecials: carriedSpecials,
+  /** What a rainy day left on a schedule's days. */
+  rainMarks,
+  /** What a person said is fine in a schedule, under its id. */
+  acceptedLines: accepted,
   campNamed,
   archivedSeasons: archivedSeason,
   copiedFrom,

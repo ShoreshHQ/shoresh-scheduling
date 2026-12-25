@@ -125,7 +125,7 @@ fn by_text<'m, V, T>(map: &'m JsMap<V>, f: impl Fn(&'m V) -> T) -> HashMap<Strin
 
 /// Who each activity isn't set up for, by its id as text: the groups set up that its
 /// eligibility leaves out, as text.
-pub fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
+fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
     model
         .acts
         .iter()

@@ -596,7 +596,7 @@ describe("versions of the generated week", () => {
     assert.deepEqual(byPerson, {
       failure: {
         kind: "refused",
-        problem: { says: "notSetUp", activity: "a1" }
+        problem: { says: "notSetUp", activity: "a1", kind: "A" }
       }
     });
   });
