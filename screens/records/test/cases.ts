@@ -13,6 +13,7 @@ import type {
   OpenedWeek,
   WhatToRead
 } from "../records.ts";
+import { slotsIn } from "../slots.ts";
 
 /** A made-up camp, new for each case, with one started week nobody has built yet. */
 export interface CampUnderTest {
@@ -432,6 +433,28 @@ export const cases: Readonly<
             day: days[0]?.date,
             group: days[0]?.groups[0]?.id,
             timeBlock: days[0]?.blocks[1]?.id
+          }
+        ]
+      ]);
+    },
+
+  "refused, a lock and a set time in one group's day: the lock is said (LOCK-4.13)":
+    async (camp) => {
+      const unlocked = camp.built(await open(camp), 1);
+      await camp.setLunch();
+      await camp.lock(0, 0);
+      const { seen, schedule } = await open(camp);
+      const [day] = schedule.days;
+      assert.ok(day && slotsIn(day, 0)[1] === "F:lunch");
+      await refusedEach(camp, [
+        [
+          "both moved",
+          { ...unlocked, seen },
+          {
+            says: "cellLocked",
+            day: day.date,
+            group: day.groups[0]?.id,
+            timeBlock: day.blocks[0]?.id
           }
         ]
       ]);

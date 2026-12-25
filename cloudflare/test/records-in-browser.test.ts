@@ -21,6 +21,7 @@ import {
   type Run
 } from "../../screens/records/records.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
+import { oneAtATime } from "../../screens/records/one-at-a-time.ts";
 import { readAs } from "../../screens/records/shape.ts";
 import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import {
@@ -352,6 +353,14 @@ describe("what every place that keeps camp records does", () => {
     });
     it(`a whole camp in the tab: ${name}`, () => run(madeWhole()));
   }
+});
+
+it("one at a time: one that fails is its own sender's to hear, and the next still has its turn", async () => {
+  const inTurn = oneAtATime();
+  const failed = inTurn(() => Promise.reject(new Error("the tab is full")));
+  const next = inTurn(() => Promise.resolve("saved"));
+  await assert.rejects(failed, /the tab is full/);
+  assert.equal(await next, "saved");
 });
 
 describe("what it refuses that the shared cases don't reach", () => {

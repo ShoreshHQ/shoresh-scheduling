@@ -267,20 +267,24 @@ export const byHandCases: Readonly<
   "by hand: over two groups at once, a lock in the second alone stops both (LOCK-4.13)":
     async (camp) => {
       const { opened, one } = await begun(camp, (a) => [a]);
-      await saved(camp, editOf(opened, runOf(opened, [], 1, [])));
+      // The first group's lock is on a cell the change leaves as it is.
       await saved(
         camp,
-        editOf(await open(camp), runOf(await open(camp), ["", one], 1))
+        editOf(
+          opened,
+          runOf(opened, ["", "", one], 0, [false, false, true]),
+          runOf(opened, ["", one], 1, [false, true])
+        )
       );
       const now = await open(camp);
       assert.deepEqual(
         [0, 1].map((g) => shown(rowOf(now, g))[1].slice(0, 3)),
-        ["---", "-1-"]
+        ["--1", "-1-"]
       );
       const { day, group } = rowOf(now, 1);
       await refuses(
         camp,
-        editOf(now, runOf(now, ["", one]), runOf(now, [one], 1)),
+        editOf(now, runOf(now, ["", one, one]), runOf(now, [one], 1)),
         {
           kind: "refused",
           problem: {
@@ -473,6 +477,20 @@ export const byHandCases: Readonly<
       assert.deepEqual(await open(camp), once);
     }
   },
+
+  "by hand, sent again after someone else's lock: answered with its sender's own `seen` (LOCK-4.4)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      const change = editOf(opened, runOf(opened, [one, other]));
+      await saved(camp, change);
+      const now = await open(camp);
+      const { day, group } = rowOf(now, 1);
+      await saved(camp, lockOf(now, true, { date: day.date, group }));
+      const locked = await open(camp);
+      assert.notEqual(locked.seen, now.seen);
+      assert.equal(await saved(camp, change), opened.seen);
+      assert.deepEqual(await open(camp), locked);
+    },
 
   "by hand, refused: what no screen sends": async (camp) => {
     const { opened, one } = await begun(camp, (a) => [a]);

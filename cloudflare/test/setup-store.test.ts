@@ -232,10 +232,14 @@ async function savedAtOnce(camp: {
   };
   await camp.setup.startWeek({ what: "startWeek", ...about });
   assert.ok("answer" in (await camp.records.save(generated(await read(), 1))));
-  /** Each group's first cell on Monday emptied, or filled: over a lock the core is asked about. */
+  /**
+   * Each group's first cell on Monday emptied, or filled. Its second is Open and locked, so the core is
+   * asked about each row. `lays`: the rest of the day made so.
+   */
   const byHand = (
     { seen, schedule: { days } }: OpenedWeek,
-    after: string
+    after: string,
+    lays = false
   ): Change => ({
     what: "handEdit",
     ...about,
@@ -248,13 +252,13 @@ async function savedAtOnce(camp: {
         before: slotsIn(day, g),
         after: day.blocks.map((_, b) => (b === 0 ? after : "")),
         locked: locksIn(day, g),
-        leaves: day.blocks.map((_, b) => b === 1)
+        leaves: lays ? day.blocks.map((_, b) => b === 1) : null
       }))
     ),
     items: after === "" ? [] : [{ kind: "A", id: "art", name: "Art" }]
   });
   assert.ok(
-    "answer" in (await camp.records.save(byHand(await read(), "A:art")))
+    "answer" in (await camp.records.save(byHand(await read(), "A:art", true)))
   );
   /** Both sent before either is answered, in this order. */
   const together = async (
@@ -287,7 +291,12 @@ async function savedAtOnce(camp: {
       (await open(camp.setup)).activities.find(({ id }) => id === "games")
         ?.name;
     // By hand: both are kept, since a change to setup doesn't stop one (GEN-9.9).
-    for (const after of ["", "A:art"]) {
+    for (const [first, after] of [
+      ["A:art", ""],
+      ["", "A:art"]
+    ] as const) {
+      // Placed by hand, a cell is locked (LOCK-1.1): only the second is to be.
+      await camp.records.save(byHand(await read(), first, true));
       const { name, change } = await rename();
       const replies = await together(
         isSetupFirst,
@@ -329,14 +338,34 @@ async function savedAtOnce(camp: {
       assert.deepEqual(now.schedule, before.schedule);
     }
   }
+  // Two saves of setup made from the same one, each asking the core whether it clashes: one is kept.
+  const setup = await open(camp.setup);
+  const twice = await Promise.all(
+    EVERY_KIND.filter(({ kind }) => /^(?:fixed|recurring)/.test(kind)).map(
+      (row) => camp.setup.save(changeOf(setup, row))
+    )
+  );
+  assert.equal(twice.length, 2);
+  assert.deepEqual(
+    twice.flatMap((reply) => ("failure" in reply ? [reply.failure] : [])),
+    [
+      {
+        kind: "changedSince",
+        problem: { season: SEASON, says: "setupChangedSince" }
+      }
+    ]
+  );
+  const { fixedActivities, recurringActivities } = await open(camp.setup);
+  assert.equal(fixedActivities.length + recurringActivities.length, 1);
   // The week deleted while it is saved: it is gone, and the save doesn't bring its schedule back.
+  await camp.records.save(byHand(await read(), "A:art", true));
   const last = byHand(await read(), "");
-  const { setup } = await together(
+  const deleted = await together(
     false,
     changeOf(await open(camp.setup), gone("weeks", "week-1")),
     last
   );
-  assert.ok("answer" in setup, JSON.stringify(setup));
+  assert.ok("answer" in deleted.setup, JSON.stringify(deleted));
   await camp.setup.save(
     changeOf(
       await open(camp.setup),
@@ -357,9 +386,10 @@ async function savedAtOnce(camp: {
   });
 }
 
-/** The core as a page has it, in a worker: it answers a while after it is asked. */
+/** The core as a page has it, in a worker, slow to say whether a save may be kept. */
 const inItsOwnTime: AskCore = async (request) => {
-  await new Promise((resolve) => setTimeout(resolve, 2));
+  const isSlow = /"call":"(?:lockGate|setTimeClash)"/.test(request);
+  await new Promise((resolve) => setTimeout(resolve, isSlow ? 20 : 0));
   return replyTo(request);
 };
 

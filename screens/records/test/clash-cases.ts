@@ -352,6 +352,19 @@ export const clashCases: Readonly<
             '"Pool" fits 1 group at once, but "Flagpole" would have 3 there in Period 1 on ' +
               'Monday in Week 1. Choose another location, or raise how many groups fit at "Pool".'
           )
+        ],
+        [
+          "at a new location",
+          [
+            add("locations", location("dock", "Dock", 2)),
+            add(FIXED, at("dock"))
+          ],
+          notAllowed(
+            FIXED,
+            "flagpole",
+            '"Dock" fits 2 groups at once, but "Flagpole" would have 3 there in Period 1 on ' +
+              'Monday in Week 1. Choose another location, or raise how many groups fit at "Dock".'
+          )
         ]
       ]);
       await saved(camp, await open(camp.setup), add(FIXED, at("gym")));
@@ -539,6 +552,17 @@ export const clashCases: Readonly<
             "flag",
             '"Carpool" and "Flag" would both have Group A in Period 2 on Monday in Week 2. ' +
               BOTH_FIXED
+          )
+        ],
+        [
+          "Lunch C in Week 2",
+          [gone("weekExceptions", "lunch-c-off-2")],
+          notAllowed(
+            RECURRING,
+            "lunch-c",
+            '"Break" and "Lunch C" would both have Group C in Lunch on Monday in Week 2. ' +
+              'Change the time block, length, or weeks of "Break", or the days, who it covers, or ' +
+              'weeks of "Lunch C" (a recurring activity).'
           )
         ],
         [
