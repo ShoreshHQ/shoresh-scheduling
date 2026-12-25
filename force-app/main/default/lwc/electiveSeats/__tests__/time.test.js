@@ -96,12 +96,13 @@ describe("askedAt", () => {
     expect(now(both("o1"), [], DRAMA)).toBe("Now in Archery");
   });
 
-  it("says it when the tick is for another time", () => {
-    const mixed = [
-      seat("x1", "c1", MONDAY, "o1"),
-      seat("x2", "c1", TUESDAY, "o2")
+  it("says it when the tick is for another time, not when it is for this one", () => {
+    const mixed = (monday, tuesday) => [
+      seat("x1", "c1", MONDAY, monday),
+      seat("x2", "c1", TUESDAY, tuesday)
     ];
-    expect(now(mixed, drama, DRAMA)).toBe("Now in Archery");
+    expect(now(mixed("o1", "o2"), drama, DRAMA)).toBe("Now in Archery");
+    expect(now(mixed("o2", "o1"), drama)).toBe("");
   });
 
   it("leaves it to their list when they are placed here or not at all", () => {

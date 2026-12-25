@@ -85,8 +85,9 @@ const press = async (on, key, more) => {
   await flush();
   return event;
 };
-const drag = async (on, type) => {
+const drag = async (on, type, relatedTarget = null) => {
   const event = new CustomEvent(type, { bubbles: true, cancelable: true });
+  event.relatedTarget = relatedTarget;
   event.dataTransfer = { setData: jest.fn() };
   on.dispatchEvent(event);
   await flush();
@@ -152,6 +153,14 @@ describe("its lists", () => {
       "Chose It, Placed Elsewhere",
       ["Cal Birch"]
     ]);
+  });
+
+  it("a search starts from the first list, however far down the names were", async () => {
+    const view = await open();
+    const [groups] = view.all(".groups");
+    groups.scrollTop = 300;
+    await search(view, "b");
+    expect(groups.scrollTop).toBe(0);
   });
 
   it("two campers of one name are told apart, on the row and its padlock", async () => {
@@ -271,6 +280,21 @@ describe("moving a camper", () => {
       ["move", { camperId: "c5", offeringId: "o2" }],
       ["move", { camperId: "c5", offeringId: "o1" }]
     ]);
+  });
+
+  it("shows which elective it is over, until it leaves it", async () => {
+    const view = await open();
+    await drag(view.row("c5"), "dragstart");
+    const lit = () =>
+      view.all(".tile_target, .group_over").map(({ dataset }) => dataset.to);
+    const to = view.tile("o3");
+    await drag(to, "dragover");
+    expect(lit()).toEqual(["o3"]);
+    // Over the words inside it, still there.
+    await drag(to, "dragleave", to.querySelector(".tile-name"));
+    expect(lit()).toEqual(["o3"]);
+    await drag(to, "dragleave", view.tile("o4"));
+    expect(lit()).toEqual([]);
   });
 
   it("not onto where they are, nor onto the other lists", async () => {

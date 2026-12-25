@@ -50,6 +50,11 @@
   color: var(--scheduler-text-2);
 }
 
+/* The name's ring goes round its whole row (::after). */
+.name:focus {
+  outline: none;
+}
+
 .search:focus-visible,
 .name:focus-visible::after,
 .lock:focus-visible,

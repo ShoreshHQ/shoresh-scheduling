@@ -176,6 +176,8 @@ export default class ElectiveTime extends LightningElement {
 
   handleSearch(event) {
     this.typed = event.target.value;
+    // What is found shows from the first list on, however far down the names were.
+    this.template.querySelector(".groups").scrollTop = 0;
   }
 
   /** The camper's panel, opened or closed; whoever was picked to move is put down. */
@@ -225,7 +227,10 @@ export default class ElectiveTime extends LightningElement {
     this.over = event.currentTarget.dataset.to;
   }
   handleDragLeave(event) {
-    if (this.over === event.currentTarget.dataset.to) this.over = null;
+    const at = event.currentTarget;
+    // Going over the words inside it isn't leaving it.
+    if (at.contains(event.relatedTarget)) return;
+    if (this.over === at.dataset.to) this.over = null;
   }
   /** With a camper picked, a press moves them there; else it opens that elective here. */
   handleTile(event) {
