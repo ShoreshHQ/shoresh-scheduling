@@ -164,7 +164,6 @@ pub fn read_elective_places(
         // A closed elective takes no room at its place (ELECT-4.13): its activity or its place.
         if !truthy(Some(&location_id))
             || truthy(offering.get("proposed"))
-            || closed.contains(&activity_id)
             || closed.contains(&location_id)
         {
             continue;
