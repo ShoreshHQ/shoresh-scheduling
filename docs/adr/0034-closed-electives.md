@@ -42,8 +42,8 @@ respected.
 9. **Closure is per week and per activity or place**, not per set or per time (Greg's "one time" was
    not taken as a rule).
 10. **Query limits.** The week's closures are one more query where they are read. Where the offerings
-   and who can take them were two queries they are now one, rooted at the activities, so no request
-   reads more.
+    and who can take them were two queries they are now one, rooted at the activities, so no request
+    reads more.
 
 ## Consequences
 
