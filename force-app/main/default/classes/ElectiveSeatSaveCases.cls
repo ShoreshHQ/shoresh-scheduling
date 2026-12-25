@@ -100,6 +100,8 @@ public class ElectiveSeatSaveCases {
       ElectiveRunState.class
     );
     state.run = new ElectiveRun__c(Season__r = new Season__c());
+    // Deserialized, so field initializers did not run.
+    state.closedOfferings = new Set<Id>();
     return state;
   }
 

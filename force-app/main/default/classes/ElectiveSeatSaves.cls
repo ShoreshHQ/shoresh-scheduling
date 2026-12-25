@@ -122,6 +122,12 @@ public with sharing class ElectiveSeatSaves {
       linked.add(seat, at, changed);
     }
     HeapPeak.note('the seats checked');
+    // A seat of a linked choice deleted because nothing was sent for it is a change too.
+    for (Assignment__c gone : difference.unlocked.values()) {
+      if (gone.LinkedChoice__c != null) {
+        linked.removed(gone.Camper__c, gone.LinkedChoice__c);
+      }
+    }
     linked.refuseIncomplete();
     tally.refuseOver();
     return save(state, difference, request.dropped);

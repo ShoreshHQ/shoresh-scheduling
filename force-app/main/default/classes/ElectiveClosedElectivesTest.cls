@@ -67,7 +67,9 @@ private class ElectiveClosedElectivesTest {
       );
       // Both divisions take Archery then, on a range that fits one: refused while it is open.
       close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
-      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      ElectiveSeats.RunView view = camp.assign(
+        camp.seeing(camp.everyoneInDrama(1))
+      );
 
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
 
@@ -166,21 +168,33 @@ private class ElectiveClosedElectivesTest {
     return null;
   }
 
-  // ELECT-4.13: closing what nobody sits in leaves a final run as it was; a seat in it says it is out of date.
+  // ELECT-4.13: closing what nobody sits in leaves a final run as it was.
   @IsTest
-  static void aFinalRunIsOutOfDateOnlyWhenASeatIsInSomethingClosed() {
+  static void aFinalRunIsNotOutOfDateWhenNobodyIsSeatedInWhatIsClosed() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
-      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
 
       close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+
       Assert.isFalse(
         ElectiveSeatsController.openRun(camp.runId).scheduleChanged,
         'nobody is seated in Archery'
       );
+    }
+  }
+
+  // ELECT-4.13: a seat of a final run in something closed since says it is out of date.
+  @IsTest
+  static void aFinalRunIsOutOfDateWhenASeatIsInSomethingClosed() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
 
       close(camp.ids.get('Week 1'), camp.ids.get('Drama'));
+
       Assert.isTrue(
         ElectiveSeatsController.openRun(camp.runId).scheduleChanged,
         'everybody is seated in Drama'
@@ -292,6 +306,26 @@ private class ElectiveClosedElectivesTest {
       );
       Assert.areEqual(lockedId, camp.mondaySeat(0).Id, 'nothing changed');
       Assert.isTrue(camp.mondaySeat(0).Locked__c, 'the lock is still there');
+    }
+  }
+
+  // ELECT-4.13: one half of a linked choice dropped is a change: refused, as the whole choice must stand.
+  @IsTest
+  static void droppingHalfOfASeatedLinkedChoiceIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      LinkedChoice__c both = camp.dramaBothDays('All', null);
+      ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
+      ElectiveSeatSaves.AssignRequest half = camp.firstAsSet(
+        view.revision,
+        both.Id
+      );
+      half.seats.remove(1);
+
+      String refusal = refusalOf(camp, half);
+
+      Assert.isNotNull(refusal, 'the other half is not simply deleted');
+      Assert.isTrue(refusal.contains('doesn\'t match it'), refusal);
     }
   }
 }

@@ -274,6 +274,15 @@ public class ElectiveSeatsCamp {
     return request;
   }
 
+  /** The request as the screen sends it: with what is closed now, which it has just read (ELECT-4.13). */
+  public ElectiveSeatSaves.AssignRequest seeing(
+    ElectiveSeatSaves.AssignRequest request
+  ) {
+    request.closedOfferingIds = ElectiveSeatsController.openRun(runId)
+      .closedOfferingIds;
+    return request;
+  }
+
   public ElectiveSeats.RunView assign(ElectiveSeatSaves.AssignRequest request) {
     return ElectiveSeatsController.assignSeats(JSON.serialize(request));
   }

@@ -630,6 +630,16 @@ describe("a linked choice's seats", () => {
     assert.equal((await send(request([part(WEDNESDAY)]))).seats.length, 1);
   });
 
+  it("are refused when only one half of a seated choice is sent, the other half not simply deleted", async () => {
+    await twice();
+    await send(request([part(WEDNESDAY), part(THURSDAY)]));
+    await refused(
+      () => send(request([part(WEDNESDAY)], { revision: 2 })),
+      MISMATCH
+    );
+    assert.equal(camp.kept("seats").length, 2);
+  });
+
   it("are placed by the core as the screen explains them", async () => {
     await twice();
     // Two ask for it: one can't have it whole, holding a lock on one of its days.

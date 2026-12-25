@@ -30,6 +30,14 @@ public with sharing class ElectiveLinkedSeats {
     live = runState.live;
   }
 
+  /**
+   * A seat of this camper's linked choice Assign deletes (nothing sent for it): a removed half is a
+   * change, so the linked choice is checked and must be whole (ELECT-4.13).
+   */
+  public void removed(Id camperId, Id linkedChoiceId) {
+    checked.add(camperId + '|' + linkedChoiceId);
+  }
+
   /** Checks one new seat sent. */
   public void add(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
     add(seat, at, true);

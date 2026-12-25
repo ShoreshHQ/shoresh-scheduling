@@ -152,7 +152,9 @@ private class ElectiveRunChecksTest {
   }
 
   private static String finalizeNow(ElectiveSeatsCamp camp) {
-    ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+    ElectiveSeats.RunView view = camp.assign(
+      camp.seeing(camp.everyoneInDrama(1))
+    );
     return finalizeRefusal(camp.runId, view.revision);
   }
 

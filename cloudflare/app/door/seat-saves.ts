@@ -142,13 +142,27 @@ async function checked(
 /** A camper placed in a linked choice has it whole, at its own periods, or the seats are refused. */
 async function refuseBrokenLinks(
   camp: CampInTab,
-  { linkedChoices, live }: RunNow,
+  now: RunNow,
   words: Words,
   seats: readonly NewSeat[]
 ): Promise<void> {
+  // A seat of a linked choice deleted because none was sent for it is a change too (ELECT-4.13).
+  const sentAt = new Set(
+    seats.map(({ camper, at }) => `${camper}|${at.day}|${at.blockId}`)
+  );
+  const removed = new Set(
+    now.seats
+      .filter(
+        (seat) =>
+          !heldAsLock(now, seat) &&
+          seat.linkedChoice !== null &&
+          !sentAt.has(`${seat.camper}|${seat.date}|${seat.timeBlock}`)
+      )
+      .map((seat) => `${seat.camper}|${seat.linkedChoice}`)
+  );
   const reply = await asked<object>(camp, {
     call: "linkedSeats",
-    linkedChoices: linkedChoices.map((one) => ({
+    linkedChoices: now.linkedChoices.map((one) => ({
       id: one.id,
       offering: one.offering,
       appliesTo: one.appliesTo,
@@ -158,17 +172,19 @@ async function refuseBrokenLinks(
         block: timeBlock
       }))
     })),
-    times: live.times,
+    times: now.live.times,
     // A camper's linked choice is checked when a seat in it is new or changed; one held as it is
     // is not (ELECT-4.13), and still counts toward a whole one.
     sent: seats
-      .filter(({ camper, linkedChoice }) =>
-        seats.some(
-          (one) =>
-            one.changed &&
-            one.camper === camper &&
-            one.linkedChoice === linkedChoice
-        )
+      .filter(
+        ({ camper, linkedChoice }) =>
+          removed.has(`${camper}|${linkedChoice}`) ||
+          seats.some(
+            (one) =>
+              one.changed &&
+              one.camper === camper &&
+              one.linkedChoice === linkedChoice
+          )
       )
       .map(({ camper, offering, linkedChoice, at }) => ({
         camper,
