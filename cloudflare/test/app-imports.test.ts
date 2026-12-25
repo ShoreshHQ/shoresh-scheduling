@@ -822,7 +822,7 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     await assert.rejects(
       undo(importId),
       says(
-        "Nothing was undone. This browser didn't keep it. A private window may keep nothing."
+        "Nothing was undone. This browser didn't keep it. Delete old versions to make room."
       )
     );
     assert.equal((await review()).lastImport?.["Id"], importId);
@@ -1359,6 +1359,21 @@ describe("Undo", () => {
     assert.ok(
       (await camp.setup()).locations.some(({ name }) => name === "Pitch")
     );
+  });
+
+  it("puts a rain plan back that was made outdoors since", async () => {
+    const { importId } = await save([
+      {
+        kind: "Activity",
+        id: "a0",
+        refs: { RainPlan__c: null },
+        seen: { refs: { RainPlan__c: "a3" } }
+      }
+    ]);
+    await byHand("Activity", "a3", { Outdoor__c: false }, { Outdoor__c: true });
+    undid(await undo(importId), { restored: 1 });
+    const { activities } = await camp.setup();
+    assert.equal(named(activities, "Swim").rainPlan, "a3");
   });
 
   it("names a week an item can't be off again, and skips one it is off already", async () => {

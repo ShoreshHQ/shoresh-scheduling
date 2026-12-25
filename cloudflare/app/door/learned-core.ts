@@ -1,5 +1,10 @@
 /** What the family asks of the Rust core: the learned answers' rules, held there once (core/engine/src/learned.rs). */
-import { readAs, type Shape } from "../../../screens/records/shape.ts";
+import {
+  readAs,
+  record,
+  typed,
+  type Shape
+} from "../../../screens/records/shape.ts";
 import type { CampInTab } from "./camp.ts";
 import type { FullSetup } from "./setup-rows.ts";
 
@@ -88,4 +93,18 @@ export function namesOf(setup: FullSetup): object {
     activities: named(setup.activities),
     weeks: named(setup.weeks)
   };
+}
+
+/** A name as a question writes it, bars and backslashes escaped: the core's `keyPart`. */
+export async function part(ask: Ask, value: string | null): Promise<string> {
+  const said = await answered(
+    ask,
+    "keyPart",
+    { value },
+    record({ value: typed })
+  );
+  if ("says" in said) {
+    throw new Error(`the core refused keyPart: ${said.says}`);
+  }
+  return said.answer.value;
 }

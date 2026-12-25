@@ -339,6 +339,77 @@ export const cases: Readonly<
     ]);
   },
 
+  "restored: a week of the camp's own has back an activity no longer set up, and nothing else unasked":
+    async (camp) => {
+      const built = camp.built(await open(camp), 1);
+      const adding = (id: string, name: string): BuiltWeekSave =>
+        firstDay(built, ({ items }) => ({
+          items: [...items, { kind: "A", id, name }]
+        }));
+      const version = adding("gone", "Archery");
+      await refusedEach(camp, [
+        ["built", version, { says: "notSetUp", activity: "gone" }]
+      ]);
+      const back = await camp.records.save({
+        ...version,
+        what: "restoredWeek"
+      });
+      assert.ok("answer" in back, JSON.stringify(back));
+      const now = await open(camp);
+      assert.deepEqual(now.schedule.days[0]?.items.at(-1), {
+        kind: "A",
+        id: "gone",
+        name: "Archery"
+      });
+      // There now, it may stay; another still can't come.
+      const { seen } = now;
+      assert.ok(
+        "answer" in (await camp.records.save({ ...version, option: 2, seen }))
+      );
+      const again = await open(camp);
+      await refusedEach(camp, [
+        [
+          "another",
+          { ...adding("nobody", "Nobody's"), seen: again.seen },
+          { says: "notSetUp", activity: "nobody" }
+        ]
+      ]);
+    },
+
+  "restored: everything else a built week is held to, it is too": async (
+    camp
+  ) => {
+    const before = await open(camp);
+    const unlocked = camp.built(before, 1);
+    await camp.lock(0, 0);
+    const { seen, schedule } = await open(camp);
+    const [day] = schedule.days;
+    const restored = { ...unlocked, what: "restoredWeek", seen } as const;
+    await unchanged(camp, async () => {
+      for (const [change, problem] of [
+        [
+          restored,
+          {
+            says: "cellLocked",
+            day: day?.date,
+            group: day?.groups[0]?.id,
+            timeBlock: day?.blocks[0]?.id
+          }
+        ],
+        [
+          { ...restored, days: restored.days.slice(1) },
+          { says: "notThisWeek", field: "days" }
+        ]
+      ] as const) {
+        assert.deepEqual(await camp.records.save(change), {
+          failure: { kind: "refused", problem }
+        });
+      }
+      const stale = await camp.records.save({ ...restored, seen: "an.older" });
+      assert.ok("failure" in stale && stale.failure.kind === "changedSince");
+    });
+  },
+
   'refused: an id with a "|" in it': async (camp) => {
     const built = camp.built(await open(camp), 1);
     const at = built.days[0]?.items.length ?? 0;

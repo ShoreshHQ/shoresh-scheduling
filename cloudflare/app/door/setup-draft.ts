@@ -21,8 +21,19 @@ import type { Words } from "./words.ts";
 const said = (row: Whole): string =>
   JSON.stringify(Object.entries(row).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-/** A time block as the store will keep it: named, and its part of day chosen (PROG-1.4). */
-function asKept(term: Term, row: Whole, was: Whole | undefined): Whole {
+/**
+ * A row as it will be kept: a location type in its season, a time block named, and its part of day
+ * chosen (PROG-1.4).
+ */
+function asKept(
+  term: Term,
+  row: Whole,
+  was: Whole | undefined,
+  season: string
+): Whole {
+  if (term === "LocationType") {
+    return { ...row, season };
+  }
   if (
     term !== "TimeBlock" ||
     row["startTime"] === "" ||
@@ -75,7 +86,12 @@ export class Draft {
 
   /** Puts a row in, or in place of the one with its id; answers it as it will be kept. */
   put(term: Term, row: Whole): Whole {
-    const kept = asKept(term, row, this.#of(term).get(row.id));
+    const kept = asKept(
+      term,
+      row,
+      this.#of(term).get(row.id),
+      this.now.season.id
+    );
     this.#of(term).set(row.id, kept);
     return kept;
   }
@@ -93,7 +109,7 @@ export class Draft {
     };
   }
 
-  /** Puts one that is there back as an Undo knows it was, where it ended with it. */
+  /** Puts one back as an Undo knows it was: where it ended and its rain plan with it. */
   putBack(term: Term, row: Whole): void {
     this.put(term, row);
     this.#asItWas.add(row.id);
@@ -127,10 +143,10 @@ export class Draft {
   }
 
   #how(before: Whole | undefined, { id }: Whole): "add" | "change" | "putBack" {
-    if (before === undefined) {
-      return "add";
+    if (this.#asItWas.has(id)) {
+      return "putBack";
     }
-    return this.#asItWas.has(id) ? "putBack" : "change";
+    return before === undefined ? "add" : "change";
   }
 
   /**

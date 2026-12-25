@@ -1,4 +1,4 @@
-/** A season's setup: every call that reads it or changes a row of it. Seasons themselves come next. */
+/** Every call that reads or changes setup: the camp, its seasons, and each season's rows. */
 import { deletePreview, deleteRecord } from "./setup-deletes.ts";
 import {
   saveActivityDetails,
@@ -7,32 +7,42 @@ import {
 } from "./setup-details.ts";
 import { mergeLocations } from "./setup-merge.ts";
 import { groupPlacements, placedInWeeks } from "./setup-placed.ts";
-import { fullSetup } from "./setup-rows.ts";
+import { copiedFromOf, fullSetup } from "./setup-rows.ts";
 import { saveRecords, saveRow } from "./setup-saves.ts";
 import { addWeeksFromSeasonDates, putWeeksBack } from "./setup-weeks.ts";
-import { CAMP, seasonRow, setupRows } from "./translate.ts";
+import { copySeason, previewCopy } from "./season-copy.ts";
+import { campRows, seasonRows, seasonSetupOf } from "./seasons.ts";
+import { setupRows } from "./translate.ts";
 import type { Family } from "./door.ts";
 import type { Here } from "./here.ts";
 
 export function setup(here: Here): Family {
   const { camp, whole } = here;
   return {
-    parts: { seasonSetup: (now) => setupRows(fullSetup(now, camp)) },
+    parts: {
+      seasonSetup: async (now) =>
+        setupRows(
+          fullSetup(now, camp),
+          camp.isArchived(now.season.id),
+          await copiedFromOf(camp, now.season.id)
+        )
+    },
     answers: {
-      "SeasonSetupController.getCamps": async () => [
-        { Id: CAMP, Name: (await camp.setup()).season.name }
-      ],
-      "SeasonSetupController.getSeasons": async () => [
-        seasonRow(await camp.setup())
-      ],
-      "SeasonSetupController.getSeasonSetupInCamp": async () =>
-        whole("seasonSetup", await camp.setup()),
+      "SeasonSetupController.getCamps": () => campRows(camp),
+      "SeasonSetupController.getSeasons": () => seasonRows(camp),
+      "SeasonSetupController.getSeasonSetupInCamp": async (sent) =>
+        whole("seasonSetup", await seasonSetupOf(camp, sent)),
       "SeasonSetupController.saveRecords": (sent) => saveRecords(camp, sent),
       "SeasonSetupController.deletePreview": (sent) =>
         deletePreview(here, sent),
       "SeasonSetupController.deleteRecord": (sent) => deleteRecord(camp, sent),
-      "SeasonSetupController.addWeeksFromSeasonDates": () =>
-        addWeeksFromSeasonDates(camp),
+      "SeasonSetupController.addWeeksFromSeasonDates": (sent) =>
+        addWeeksFromSeasonDates(camp, sent),
+      "SeasonSetupController.previewCopy": (sent) => previewCopy(camp, sent),
+      "SeasonSetupController.copySeason": (sent) => copySeason(camp, sent),
+      "SeasonArchive.archive": ({ seasonId }) => camp.archive(seasonId, true),
+      "SeasonArchive.bringBack": ({ seasonId }) =>
+        camp.archive(seasonId, false),
       "SeasonSetupController.putWeeksBack": (sent) => putWeeksBack(camp, sent),
       "SetupTablesController.saveRow": (sent) => saveRow(camp, sent),
       "SetupTablesController.groupPlacements": (sent) =>

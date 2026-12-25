@@ -1,15 +1,17 @@
 /** Files brought in: setup, lists, last year and choices. */
 import { FIELD } from "c/schema";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Family } from "./door.ts";
 import { named } from "./fields.ts";
 import type { Here } from "./here.ts";
 import { answersFor } from "./import-answers.ts";
 import { openFiles, openText } from "./import-files.ts";
-import { saveList, stampLastYear, stampNow } from "./import-lists.ts";
+import { saveList, stampLastYear, stampNow, weeksIn } from "./import-lists.ts";
 import { importsOf } from "./import-log.ts";
 import { saveSetup } from "./import-setup.ts";
 import { standingOf, untouchedIn } from "./import-standing.ts";
 import { undoImport } from "./import-undo.ts";
+import { schedulesIn } from "./import-versions.ts";
 import { Draft } from "./setup-draft.ts";
 import { fullSetup } from "./setup-rows.ts";
 import { CAMP } from "./translate.ts";
@@ -19,8 +21,10 @@ export const imports = (
   clock: () => Date = () => new Date()
 ): Family => {
   /** The season's last import, for its Undo; none once that is undone (an earlier one never is). */
-  const lastImport = (): Record<string, unknown> | null => {
-    const [last] = importsOf(camp);
+  const lastImport = ({
+    season
+  }: SeasonSetup): Record<string, unknown> | null => {
+    const [last] = importsOf(camp, season.id);
     return last?.undoneAt !== null
       ? null
       : {
@@ -36,23 +40,30 @@ export const imports = (
   };
   return {
     answers: {
-      "ImportController.getSetupToReview": async () => {
+      "ImportController.getSetupToReview": async ({ seasonId }) => {
         // The stamp first: a change between the two is refused needlessly, never missed.
-        const seen = await stampNow(camp);
-        return { ...(await whole("seasonSetup", await camp.setup())), seen };
+        const seen = await stampNow(camp, seasonId);
+        return {
+          ...(await whole("seasonSetup", await camp.setup(seasonId))),
+          seen
+        };
       },
-      "ImportController.getLastYearToReview": async () => {
-        const seen = await stampLastYear(camp);
-        return { ...(await whole("seasonSetup", await camp.setup())), seen };
+      "ImportController.getLastYearToReview": async ({ seasonId }) => {
+        const seen = await stampLastYear(camp, seasonId);
+        return {
+          ...(await whole("seasonSetup", await camp.setup(seasonId))),
+          seen
+        };
       },
-      "ImportController.getImported": async () => {
-        const [now, built] = [await camp.setup(), await camp.weeks()];
+      "ImportController.getImported": async ({ seasonId }) => {
+        const now = await camp.setup(seasonId);
+        const built = await weeksIn(camp, seasonId);
         const draft = new Draft(fullSetup(now, camp));
         return standingOf(
           draft,
           untouchedIn(camp, draft),
           built,
-          camp.kept("schedules")
+          schedulesIn(camp, now)
         );
       },
       "ImportController.getOpenFiles": async ({ importId }) =>
@@ -67,7 +78,10 @@ export const imports = (
         undoImport(camp, clock, importId)
     },
     parts: {
-      seasonSetup: () => ({ lastImport: lastImport(), lastFromOutside: [] }),
+      seasonSetup: (setup) => ({
+        lastImport: lastImport(setup),
+        lastFromOutside: []
+      }),
       weekInputs: () => ({ engine: { imported: null } }),
       roots: () => ({ noted: [] })
     }

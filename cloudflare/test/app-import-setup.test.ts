@@ -963,6 +963,39 @@ describe("the same camp's files a second time", () => {
     assert.equal(JSON.stringify([await setup(), schedules()]), before);
   });
 
+  it("brings one taken out back with a rain plan that was made outdoors since", async () => {
+    const id = await first(lastWeek(ONE_DAY));
+    const { removed, importId } = await save({
+      activities: [activity("Tea Party")],
+      removals: [{ id, name: OLD }],
+      ...lastWeek(grid([["A", "a0", "Swim"]], ["1,", ","]))
+    });
+    assert.deepEqual(removed, { Activity: 1 });
+    const [taken] = camp
+      .kept("imports")
+      .flatMap(({ changed }) => changed.filter(({ what }) => what === "out"));
+    assert.ok(taken?.what === "out");
+    // As an import that had given it a rain plan would have kept it.
+    camp.keep(
+      camp.kept("imports").map((one) => ({
+        kind: "imports",
+        id: one.id,
+        row: {
+          ...one,
+          changed: one.changed.map((change) =>
+            change.what === "out"
+              ? { ...change, row: { ...change.row, rainPlan: "a3" } }
+              : change
+          )
+        }
+      }))
+    );
+    await byHand("Activity", "a3", { Outdoor__c: false }, { Outdoor__c: true });
+    const { gone } = await undo(importId);
+    assert.deepEqual(gone, []);
+    assert.equal(named((await camp.setup()).activities, OLD).rainPlan, "a3");
+  });
+
   it("leaves a week as it is, and names it, when it was changed or deleted since", async () => {
     const id = await first(lastWeek(ONE_DAY));
     const remove = async (): Promise<string> =>

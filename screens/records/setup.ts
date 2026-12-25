@@ -211,13 +211,16 @@ const sentKinds = {
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 
 /**
- * A row added or changed is sent whole: every field, as it should be. `putBack`: a change that an Undo
- * makes, so where a fixed or recurring activity ends is as sent, not worked out again (Apex
- * `SetupWrite`, rule 3).
+ * The ways a row may be sent, always whole: every field, as it should be. Two keep what the rules for
+ * a person's own change would redo or refuse (Apex `SetupWrite`):
+ * - `putBack`, by an Undo only (rule 3): where a fixed or recurring activity ends is as sent, not worked
+ *   out again, and an activity keeps its rain plan, even one made outdoors since.
+ * - `copy`, an activity in a season being made as a copy of another (rule 2): its rain plan too.
  */
 export type SentChange = {
   readonly [K in Kind]: {
-    readonly do: "add" | "change" | "putBack";
+    readonly do:
+      "add" | "change" | "putBack" | (K extends "activities" ? "copy" : never);
     readonly kind: K;
     readonly row: SentRow<K>;
   };
@@ -234,12 +237,19 @@ const puts = record({
   kind: aKind,
   row: (row: unknown) => row
 });
+const copies = record({
+  do: oneOf("copy"),
+  kind: oneOf("activities"),
+  row: (row: unknown) => row
+});
 const deletes = record({ do: oneOf("delete"), kind: aKind, id });
 const rowChange: Shape<RowChange> = (value, at) => {
   if (hasField(value, "id")) {
     return deletes(value, at);
   }
-  const { row, ...put } = puts(value, at);
+  const isCopy =
+    hasField(value, "do") && (value as { do: unknown }).do === "copy";
+  const { row, ...put } = (isCopy ? copies : puts)(value, at);
   // The row is read as its own kind's, so the pair is one of SentChange's.
   return {
     ...put,

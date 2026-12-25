@@ -17,7 +17,8 @@ import { kindOf, type SavedTerm } from "./import-kinds.ts";
 import {
   recorded,
   refuseNotKept,
-  refuseOtherSeason,
+  seasonOf,
+  weeksIn,
   reviewedLastYear,
   type ImportSaved
 } from "./import-lists.ts";
@@ -287,10 +288,11 @@ export async function saveSetup(
   sent: unknown
 ): Promise<ImportSaved> {
   const asked = setupPlanIn(sent);
-  const [setup, built] = [await camp.setup(), await camp.weeks()];
+  const about = seasonOf(asked);
+  const setup = await camp.setup(about.of, about.gone);
+  const built = await weeksIn(camp, setup.season.id);
   const now = fullSetup(setup, camp);
   const words = setupWordsOf(setup.campWords);
-  refuseOtherSeason(asked, now);
   refuseNotKept(
     NOT_KEPT_LISTS.flatMap(([list, term]) =>
       asked.lists[list].map((one) => ({ term, name: one.text("name") ?? "" }))
@@ -307,7 +309,7 @@ export async function saveSetup(
   const { plan, leftAsIs } = withoutStale(asked, untouched);
   const writer = new Writer(draft);
   const saving: Saving = { draft, keys: new Keys(draft, words), writer };
-  const versions = new Versions(camp);
+  const versions = new Versions(camp, now);
   fillWeeks(saving, plan.fillWeeks, words);
   saveAll(saving, plan);
   const fresh = versions.bringIn(plan.lists.versions, saving.keys);
@@ -323,6 +325,7 @@ export async function saveSetup(
 
   const { answer } = await changing(
     camp,
+    about,
     ({ now: then, built: builtThen, edit }) => {
       if (reviewedLastYear(camp, then, builtThen) !== read) {
         throw changedSince();
@@ -339,7 +342,7 @@ export async function saveSetup(
       const beside: readonly KeptRow[] = [
         keptImport(done),
         ...versions.changes(),
-        ...filesKept(camp, { done, text: plan.fileData }),
+        ...filesKept(camp, now.season.id, { done, text: plan.fileData }),
         ...answers,
         ...guessRows(camp, guesses, answers, clock)
       ];

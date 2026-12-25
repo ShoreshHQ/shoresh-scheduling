@@ -9,7 +9,7 @@ page over the made-up camp in the tab. Nothing here goes online.
   fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
 `built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
-the trial's own page, and `/try/small/` and `/try/medium/` open one. Each camp's file, week and changes are its
+the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
 own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
 
 What Salesforce would supply, and who does here:
@@ -21,6 +21,9 @@ What Salesforce would supply, and who does here:
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
   the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
+- **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
+  (what deleting one takes with it). An archived season takes no
+  change, whoever asks: `camp.ts` refuses it.
 - **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
@@ -31,8 +34,10 @@ What Salesforce would supply, and who does here:
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
-- **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
-  whichever file never came.
+- **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
+  read whichever file never came, in high contrast too.
+- **Headers:** the trial's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
+  every other file; `serve.ts` does the same here.
 - **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
   leaves out the terms, because today's are about the app in Salesforce. A
   step of Getting started, and what is learned, come by themselves once every call they need is answered.
@@ -51,6 +56,10 @@ A family's answers go in its own files in `door/`. A shared one (`camp.ts`, `kep
 what no family can do alone: something that must be kept in the same step as the camp, or that every family must
 be held to. Versions and hand edits each had one. Say it in the PR, with who else reads it.
 
+- **Say which season.** A camp may have several: `camp.setup(of)` and `camp.changeSetup(plan, { of })` take a season's
+  id or any row's of it, and refuse one that is gone. With none, it is the season the screens open on. The camp's
+  words are `camp.campWords()`. `camp.keep` refuses any row of an
+  archived season's schedules.
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
@@ -62,11 +71,18 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
-  schedule's id.
+  schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
-- **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
-  published is that family's part (`weekInputs.published`), and a build answers with it.
+- **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
+  `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
+  in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
+  has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
+  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
+  by that family; until then Publish refuses such a week.
+- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
+- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
+  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
@@ -85,9 +101,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
   has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Where the
   weeks go when a program's days change is decided here, saved versions counted (`import-weeks.ts`); a `Draft`
-  then sends a week with the days, so the store moves none. Undo sends a set time as `putBack`, so where it
-  ended comes back with it. **Limit:** when a rain plan it must put back was made outdoors since, Undo is
-  refused whole, saying why; in Salesforce it puts it back.
+  then sends a week with the days, so the store moves none. Undo sends a row as `putBack`, so where a
+  set time ended comes back with it, and a rain plan made outdoors since. Each season has a last import of its
+  own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed.
 - **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
   was is the core's to say, and saved only if the camp is still exactly what the review read. Each list of the
   plan is an entry in `SAVED`; `NOT_KEPT_LISTS` are the ones this page has no rows for yet. Last year's weeks are

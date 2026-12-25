@@ -87,6 +87,8 @@ export type Made = Of<typeof made>;
 
 export const imported = record({
   id,
+  /** The season it was brought into: each has a last import of its own. */
+  season: id,
   files: orNull(text(MOST_FILES)),
   /** ISO times. */
   createdAt: typed,
@@ -102,9 +104,14 @@ export const imported = record({
 });
 export type Imported = Of<typeof imported>;
 
-/** Every import kept, the last one first. */
-export const importsOf = (camp: CampInTab): Imported[] =>
-  camp.kept(IMPORTS).sort((a, b) => (a.id < b.id ? 1 : -1));
+/** Every import into this season, the last one first. */
+export const importsOf = (camp: CampInTab, season: string): Imported[] =>
+  camp
+    .kept(IMPORTS)
+    .filter((one) => one.season === season)
+    .sort((a, b) => (a.id < b.id ? 1 : -1));
+export const importOf = (camp: CampInTab, id: unknown): Imported | undefined =>
+  camp.kept(IMPORTS).find((one) => one.id === id);
 
 export const keptImport = (one: Imported): KeptRow => ({
   kind: IMPORTS,

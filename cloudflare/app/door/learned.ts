@@ -21,19 +21,18 @@ import {
   undoChange,
   type Changes
 } from "./learned-changes.ts";
-import { answered, askerOf, namesOf } from "./learned-core.ts";
+import { answered, askerOf, namesOf, part } from "./learned-core.ts";
 import {
   aboutOf,
+  forgottenBy,
   inSetupOrder,
   isGuess,
   mayLookAt,
   PREFIX,
   questionOf,
-  standingOf,
-  type Standing
+  standingOf
 } from "./learned-guesses.ts";
 import { keptAnswer, keptEvent } from "./learned-book.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { fullSetup } from "./setup-rows.ts";
 import { CAMP } from "./translate.ts";
 
@@ -108,32 +107,22 @@ export const learned = (
     };
 
   /**
-   * The guesses that stand now. A guess whose field a person changed since is forgotten first, kept
-   * as such with its event, so every read says what Salesforce's triggers would have left.
+   * Every save of setup keeps, in its own step, the forgetting of the guesses it changed the field
+   * of (learned-guesses.ts): no setup save can miss it, and a read writes nothing.
    */
-  const standingNow = (
-    setup: SeasonSetup
-  ): Promise<{
-    readonly full: ReturnType<typeof fullSetup>;
-    readonly standing: Standing["standing"];
-  }> =>
-    inTurn(async () => {
-      const full = fullSetup(setup, camp);
-      const { standing, changed } = await standingOf(ask, full, book.answers());
-      if (changed.length > 0) {
-        const events: Event[] = [];
-        for (const row of changed) {
-          events.push(
-            eventAbout("forgotten", row, deps, { answerId: row.id }, events)
-          );
-        }
-        camp.keep([
-          ...changed.map((row) => keptAnswer(inBin(row))),
-          ...events.map(keptEvent)
-        ]);
-      }
-      return { full, standing };
-    });
+  camp.alongSetup("learned", (save) => {
+    const forgotten = forgottenBy(save, book.answers());
+    const events: Event[] = [];
+    for (const row of forgotten) {
+      events.push(
+        eventAbout("forgotten", row, deps, { answerId: row.id }, events)
+      );
+    }
+    return [
+      ...forgotten.map((row) => keptAnswer(inBin(row))),
+      ...events.map(keptEvent)
+    ];
+  });
 
   /** What the camp remembers, newest first: its answers, and what was guessed about records still there. */
   async function remembered(): Promise<Answer[]> {
@@ -146,15 +135,14 @@ export const learned = (
       return newestFirst(answers).slice(0, MOST);
     }
     const setup = await camp.setup();
-    const { standing } = await standingNow(setup);
     const guesses = await Promise.all(
-      standing.map(async ({ row, record }) => ({
+      standingOf(setup, all).map(async ({ row, record }) => ({
         ...row,
         question: await questionOf(
-          ask,
           setup.season.id,
           record,
-          aboutOf(row).field
+          aboutOf(row).field,
+          (value) => part(ask, value)
         )
       }))
     );
@@ -184,7 +172,7 @@ export const learned = (
       }),
     "SetupGuessesController.confirmGuess": ({ recordId, field }) =>
       inTurn(async () => {
-        mayLookAt(fullSetup(await camp.setup(), camp), recordId, field);
+        mayLookAt(await camp.setup(), recordId, field);
         const guess = `${String(recordId)}|${String(field)}`;
         const row = book
           .answers()
@@ -212,10 +200,9 @@ export const learned = (
   return {
     answers,
     parts: {
-      seasonSetup: async (setup) => {
-        const { full, standing } = await standingNow(setup);
-        return { guesses: inSetupOrder(full, standing) };
-      }
+      seasonSetup: (setup) => ({
+        guesses: inSetupOrder(setup, standingOf(setup, book.answers()))
+      })
     }
   };
 };

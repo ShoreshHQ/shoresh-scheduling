@@ -320,8 +320,12 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
       held.delete(id);
       continue;
     }
-    if (held.has(id) === (change.do === "add")) {
-      return refused(change.do === "add" ? "alreadyThere" : "noSuchRow", about);
+    const isThere = held.has(id);
+    if (change.do === "change" && !isThere) {
+      return refused("noSuchRow", about);
+    }
+    if ((change.do === "add" || change.do === "copy") && isThere) {
+      return refused("alreadyThere", about);
     }
     held.set(id, { ...filledIn(change, rows) });
   }
@@ -514,6 +518,14 @@ export function planChange(
         was: from.now,
         next,
         whoSent: idsSent("whoRows"),
+        keepRainPlans: new Set(
+          sent.flatMap((one) =>
+            (one.do === "copy" && from.now === null) ||
+            (one.do === "putBack" && one.kind === "activities")
+              ? [one.row.id]
+              : []
+          )
+        ),
         words: from.words
       })
     ) ??

@@ -75,7 +75,7 @@ function itemsOf(change: Change): string[] {
 /** The items earlier imports brought in that are as the last of them left them, by id. */
 export function untouchedIn(camp: CampInTab, draft: Draft): Set<string> {
   const left = new Map<string, string>();
-  for (const one of importsOf(camp).reverse()) {
+  for (const one of importsOf(camp, draft.now.season.id).reverse()) {
     if (one.undoneAt !== null) {
       // Put back by hand, as far as the imports before it can tell.
       one.changed.flatMap(itemsOf).forEach((id) => left.delete(id));

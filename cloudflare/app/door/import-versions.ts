@@ -5,6 +5,7 @@
  * so a week and what it names are saved together or not at all.
  */
 import { day as dayShape } from "../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { readAs } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import type { Row } from "./fields.ts";
@@ -120,12 +121,21 @@ export function withoutItems(day: Day, gone: ReadonlySet<string>): Day {
   return { ...day, items: left, rows };
 }
 
+/** The kept schedules of this season's programs. */
+export const schedulesIn = (
+  camp: CampInTab,
+  { programs }: Pick<SeasonSetup, "programs">
+): Schedule[] =>
+  camp
+    .kept(SCHEDULES)
+    .filter(({ program }) => programs.some(({ id }) => id === program));
+
 export class Versions {
   readonly #was: ReadonlyMap<string, Schedule>;
   readonly #now: Map<string, Schedule>;
 
-  constructor(camp: CampInTab) {
-    const kept = camp.kept(SCHEDULES).map((one) => [one.id, one] as const);
+  constructor(camp: CampInTab, now: Pick<SeasonSetup, "programs">) {
+    const kept = schedulesIn(camp, now).map((one) => [one.id, one] as const);
     this.#was = new Map(kept);
     this.#now = new Map(kept);
   }

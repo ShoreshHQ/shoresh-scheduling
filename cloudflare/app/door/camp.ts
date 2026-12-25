@@ -1,5 +1,5 @@
 /**
- * The made-up camp this tab holds: one season's setup and its weeks, in the camp's own store
+ * The made-up camp this tab holds: its seasons' setup and their weeks, in the camp's own store
  * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
  * changed it is as its file has it; after that it stays across a reload and goes when the tab closes.
  *
@@ -19,10 +19,15 @@ import {
 } from "../../../screens/records/setup.ts";
 import { keyOf } from "../../../screens/records/setup-plan.ts";
 import { readAs } from "../../../screens/records/shape.ts";
-import { thrown } from "./errors.ts";
+import {
+  archivedRefusal,
+  BRING_IT_BACK
+} from "../../../screens/setup/season.ts";
+import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
+import { draftOf, SCHEDULES } from "./schedules.ts";
 import { startedWeek, type Started } from "./start-week.ts";
 
 export type { KeptRow };
@@ -41,6 +46,40 @@ export interface ChangedRow {
 export interface SetupEdit {
   readonly rows: readonly RowChange[];
   readonly beside?: readonly KeptRow[];
+  /** Fields a person picked in this change, even to the value they had ("Same location?" keeps one's count). */
+  readonly picked?: readonly Picked[];
+}
+
+/** A field of a record a person had their say on. */
+export interface Picked {
+  readonly id: string;
+  readonly field: string;
+}
+
+/** What a save of setup did: asked of every family that has something to keep along with it. */
+export interface SetupDone {
+  readonly before: SeasonSetup;
+  readonly after: SeasonSetup;
+  readonly rows: readonly RowChange[];
+  readonly picked: readonly Picked[];
+}
+
+/** A new season: its own row, and whatever else it starts with. */
+export interface NewSeason extends SetupEdit {
+  readonly season: string;
+}
+
+/** A season that takes no change until it is brought back (WEEK-1.10), kept under its own id. */
+const ARCHIVED = "archivedSeasons";
+
+/** What a change is about, and so which season's it is. */
+export interface About {
+  /** The season's own id, or any row's of it. None: the season the screens open on. */
+  readonly of?: unknown;
+  /** What to say when that is nowhere any more. */
+  readonly gone?: FromServer;
+  /** What a refusal names. Unsaid, it is the row `of` is; blank, nothing. */
+  readonly named?: string;
 }
 
 /** One program's week as it is kept. */
@@ -49,17 +88,35 @@ export type KeptWeek = KeptCamp["schedules"][number];
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
-  /** The season's whole setup as it is now, each list in the order a screen shows it. */
-  readonly setup: () => Promise<SeasonSetup>;
+  /** Every season's whole setup as it is now, the last to start first, as a screen lists them. */
+  readonly seasons: () => Promise<readonly SeasonSetup[]>;
+  readonly campWords: () => Promise<KeptCamp["campWords"]>;
+  /** What the camp's file calls it: its season's name there. None for a camp not begun. */
+  readonly nameInFile: () => Promise<string | null>;
   /**
-   * One change to setup. `plan` is given setup as it is when its turn comes, and nothing else is saved
-   * until the change is; it throws what the person is to be told instead of saving. The camp's own
-   * rules are asked after it, and what they refuse is thrown in their words. `built`: every week that
-   * is built or changed by hand, as it is then.
+   * The setup of the season `of` is: its own id, or any row's of it. With no `of`, the season the
+   * screens open on. One that is nowhere (deleted since, say) is refused, as `gone` says it.
+   */
+  readonly setup: (of?: unknown, gone?: FromServer) => Promise<SeasonSetup>;
+  /** Whether nothing in this season may change until it is brought back (WEEK-1.10). */
+  readonly isArchived: (season: string) => boolean;
+  /** Archives a season, or brings it back. */
+  readonly archive: (season: unknown, isArchived: boolean) => Promise<void>;
+  /**
+   * One change to a season's setup. `plan` is given it as it is when its turn comes, and nothing else
+   * is saved until the change is; it throws what the person is to be told instead of saving. The camp's
+   * own rules are asked after it, and what they refuse is thrown in their words. An archived season
+   * takes none. `built`: every week of the season that is built or changed by hand, as it is then. A
+   * schedule goes with its season, program or week, and so does all kept under its id.
    */
   readonly changeSetup: (
-    plan: (now: SeasonSetup, built: readonly KeptWeek[]) => SetupEdit
+    plan: (now: SeasonSetup, built: readonly KeptWeek[]) => SetupEdit,
+    about?: About
   ) => Promise<SetupSaved["weeksFollowed"]>;
+  /** Makes a season in its turn, from the seasons there are then; refused as any change is. */
+  readonly addSeason: (
+    plan: (seasons: readonly SeasonSetup[]) => NewSeason
+  ) => Promise<void>;
   /** The camp's weeks, opened and saved one at a time. */
   readonly records: {
     readonly read: CampRecords["read"];
@@ -69,6 +126,8 @@ export interface CampInTab {
       beside?: readonly KeptRow[]
     ) => ReturnType<CampRecords["save"]>;
   };
+  /** This week as setup alone lays it down now, whatever is built in it. */
+  readonly asSetUp: (program: string, week: string) => Promise<Started>;
   /** What had no room in this week as it was opened, a line each; none once anyone changes it. */
   readonly notPlaced: (program: string, week: string) => readonly string[];
   /** Every week that has been built or changed by hand. */
@@ -79,12 +138,20 @@ export interface CampInTab {
    * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
-  /** Every row of a family's own kind that is there, in the order they were first kept. */
-  readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
-  /** Every row of setup that isn't as the file has it. */
-  readonly changes: () => Promise<readonly ChangedRow[]>;
+  /**
+   * A family's say on every save of setup, whoever makes it: given what the save did, it answers the
+   * rows to keep in the same step, so no save can miss it. One per name; a second replaces the first.
+   */
+  readonly alongSetup: (
+    name: string,
+    along: (save: SetupDone) => readonly KeptRow[]
+  ) => void;
   /** The Rust core, asked as the camp's own store asks it. */
   readonly askCore: (request: string) => Promise<string>;
+  /** Every row of a family's own kind that is there, in the order they were first kept. */
+  readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
+  /** Every row of the season `of` is that isn't as the file has it. */
+  readonly changes: (of?: unknown) => Promise<readonly ChangedRow[]>;
 }
 
 const LONGEST_WAIT = 15_000;
@@ -103,18 +170,31 @@ const isSameRow = (one: object, other: object): boolean => {
   return said(one) === said(other);
 };
 
-function setupOf(camp: KeptCamp): SeasonSetup {
-  const [season] = camp.seasons;
-  if (season === undefined) {
-    throw new Error("this camp has no season");
-  }
-  return inOrder({ ...season.setup, campWords: camp.campWords });
-}
+/** Every season, the last to start first (SeasonSetupController.getSeasons). */
+const seasonsOf = (camp: KeptCamp): SeasonSetup[] =>
+  camp.seasons
+    .map(({ setup }) => inOrder({ ...setup, campWords: camp.campWords }))
+    .sort((a, b) => b.season.startDate.localeCompare(a.season.startDate));
 
-function differences(was: SeasonSetup, now: SeasonSetup): ChangedRow[] {
+/** The row this is, in whichever list of the season's it is. */
+const rowIn = (setup: SeasonSetup, id: unknown): object | undefined =>
+  LIST_KINDS.flatMap((kind): readonly object[] => setup[kind]).find(
+    (row) => "id" in row && row.id === id
+  );
+const isNone = (of: unknown): boolean =>
+  of === undefined || of === null || of === "";
+
+const NOT_FOUND = "That was not found, or you do not have access to it.";
+export const notFound = (): FromServer => refusalFromServer(NOT_FOUND);
+
+/** From nothing, for a season the camp's file doesn't have. */
+function differences(
+  was: SeasonSetup | undefined,
+  now: SeasonSetup
+): ChangedRow[] {
   return LIST_KINDS.flatMap((kind) => {
-    const byId = (setup: SeasonSetup): Map<string, object> =>
-      new Map(setup[kind].map((row) => [keyOf(kind, row), row]));
+    const byId = (setup: SeasonSetup | undefined): Map<string, object> =>
+      new Map(setup?.[kind].map((row) => [keyOf(kind, row), row]));
     const [before, after] = [byId(was), byId(now)];
     return [...new Set([...before.keys(), ...after.keys()])].flatMap((id) => {
       const [one, other] = [before.get(id) ?? null, after.get(id) ?? null];
@@ -130,7 +210,7 @@ function differences(was: SeasonSetup, now: SeasonSetup): ChangedRow[] {
  * in setup since is still the one that was there, and the store would take it for another.
  */
 function asNamedThere(change: Change, there: KeptWeek | undefined): Change {
-  if (change.what !== "builtWeek") {
+  if (change.what === "handEdit" || change.what === "locks") {
     return change;
   }
   const names = new Map(
@@ -153,12 +233,23 @@ function asNamedThere(change: Change, there: KeptWeek | undefined): Change {
   };
 }
 
+const rowsOf = <K extends KeptKind>(
+  rows: readonly KeptRow[],
+  kind: K
+): KeptAs<K>[] =>
+  rows.flatMap((one) =>
+    one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
+  );
+
 export function campInThisTab(
   file: string,
   tab: Storage,
   askCore: (request: string) => Promise<string>
 ): CampInTab {
   const kept = new KeptInTab(tab, `${KEPT} ${file}`);
+  // Each was held to its kind's shape as it was kept, or as this page opened.
+  const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
+    rowsOf(kept.rows, kind);
 
   let there: Promise<KeptCamp> | undefined;
   const got = async (): Promise<KeptCamp> => {
@@ -196,6 +287,28 @@ export function campInThisTab(
   /** What goes with the save under way, and what became of keeping it. */
   let beside: readonly KeptRow[] = [];
   let outcome: { readonly error?: unknown } | null = null;
+  /** The season a setup save is for, as it was found, and what its change says a person picked. */
+  let saving: { readonly season: string; readonly before: SeasonSetup } | null =
+    null;
+  let picks: SetupDone["picked"] = [];
+  let changes: SetupDone["rows"] = [];
+  const alongs = new Map<string, (save: SetupDone) => readonly KeptRow[]>();
+  /** What the families keep along with the save under way, given setup as it came out. */
+  const alongOf = (camp: KeptCamp): KeptRow[] => {
+    const now = saving;
+    // A season that is gone has no guesses left to forget.
+    return now === null ||
+      !camp.seasons.some(({ setup }) => setup.season.id === now.season)
+      ? []
+      : [...alongs.values()].flatMap((one) =>
+          one({
+            before: now.before,
+            after: setupOf(camp, now.season),
+            rows: changes,
+            picked: picks
+          })
+        );
+  };
   const storeOver = (camp: KeptCamp): Store =>
     campInThisBrowser(
       {
@@ -207,7 +320,10 @@ export function campInThisTab(
         write: (text) => {
           const next = JSON.parse(text) as KeptCamp;
           try {
-            kept.keep({ ...next, schedules: touched(next) }, beside);
+            kept.keep({ ...next, schedules: touched(next) }, [
+              ...beside,
+              ...alongOf(next)
+            ]);
             outcome = {};
           } catch (error) {
             outcome = { error };
@@ -239,13 +355,22 @@ export function campInThisTab(
     const answer = await save(store);
     const wrote = outcome as { readonly error?: unknown } | null;
     beside = [];
+    const along = wrote === null ? alongOf(await campNow()) : [];
+    saving = null;
+    picks = [];
+    changes = [];
     if (wrote !== null && "error" in wrote) {
       store = undefined;
       throw wrote.error;
     }
-    if (wrote === null && "answer" in answer && rows.length > 0) {
-      // Nothing of the store's changed, so it kept nothing: these still are.
-      kept.keep(kept.camp, rows);
+    if (
+      wrote === null &&
+      "answer" in answer &&
+      rows.length + along.length > 0
+    ) {
+      // Nothing of the store's changed, so it kept nothing: these still are. A person's say on a
+      // field still counts, though it came out the same (MEMO-8.2).
+      kept.keep(kept.camp, [...rows, ...along]);
     }
     return answer;
   }
@@ -259,10 +384,10 @@ export function campInThisTab(
     const { season, program, week } = which;
     const isThis = (one: WhichWeek): boolean =>
       one.season === season && one.program === program && one.week === week;
-    const setup = setupOf(camp);
+    const setup = seasonsOf(camp).find((one) => one.season.id === season);
     if (
       [...touched(camp), ...started.map((one) => one.week)].some(isThis) ||
-      setup.season.id !== season ||
+      setup === undefined ||
       !setup.programs.some(({ id }) => id === program) ||
       !setup.weeks.some(({ id }) => id === week)
     ) {
@@ -292,36 +417,166 @@ export function campInThisTab(
     store = undefined;
   }
 
+  const isArchived = (season: string): boolean =>
+    kept.rows.some(
+      ({ kind, id, row }) => kind === ARCHIVED && id === season && row !== null
+    );
+  const setupOf = (
+    camp: KeptCamp,
+    of?: unknown,
+    gone = notFound()
+  ): SeasonSetup => {
+    const seasons = seasonsOf(camp);
+    const setup = isNone(of)
+      ? // The season the screens open on is never an archived one, while there is another (WEEK-1.11).
+        (seasons.find(({ season }) => !isArchived(season.id)) ?? seasons[0])
+      : seasons.find(
+          (one) => one.season.id === of || rowIn(one, of) !== undefined
+        );
+    if (setup === undefined) {
+      throw gone;
+    }
+    return setup;
+  };
+  /** Refuses a change to an archived season, naming what it was about. */
+  const refuseArchived = (setup: SeasonSetup, about: About): void => {
+    const { id, name } = setup.season;
+    if (!isArchived(id)) {
+      return;
+    }
+    const row = rowIn(setup, about.of);
+    const named =
+      about.named ??
+      (row !== undefined && "name" in row ? String(row.name) : "");
+    throw refusalFromServer(
+      `${archivedRefusal(name, named.trim() === "" ? undefined : named)} ${BRING_IT_BACK}`
+    );
+  };
+  /** Refuses any change to a schedule of an archived season, or to what is known of one (WEEK-1.10). */
+  const refuseTheirSchedules = (rows: readonly KeptRow[]): void => {
+    const ids = new Set(rows.map(({ id }) => id));
+    const programs = new Set(
+      [...keptOf(SCHEDULES), ...rowsOf(rows, SCHEDULES)]
+        .filter(({ id }) => ids.has(id))
+        .map(({ program }) => program)
+    );
+    for (const setup of kept.camp === null ? [] : seasonsOf(kept.camp)) {
+      if (setup.programs.some(({ id }) => programs.has(id))) {
+        refuseArchived(setup, { of: setup.season.id });
+      }
+    }
+  };
+  /** Every row kept under the id of a schedule that goes with what this deletes. */
+  const withTheirSchedules = (
+    camp: KeptCamp,
+    rows: readonly RowChange[]
+  ): KeptRow[] => {
+    const gone = new Set(
+      rows.flatMap((one) => (one.do === "delete" ? [one.id] : []))
+    );
+    const goes = (one: {
+      readonly season?: string;
+      readonly program: string;
+      readonly week: string;
+    }): boolean =>
+      [one.season, one.program, one.week].some(
+        (id) => id !== undefined && gone.has(id)
+      );
+    const seasonOf = new Map(
+      camp.seasons.flatMap(({ setup }) =>
+        setup.programs.map(({ id }) => [id, setup.season.id] as const)
+      )
+    );
+    const ids = new Set([
+      ...camp.schedules
+        .filter(goes)
+        .map(({ program, week }) => draftOf(program, week)),
+      ...keptOf(SCHEDULES)
+        .filter((one) =>
+          goes({ ...one, season: seasonOf.get(one.program) ?? "" })
+        )
+        .map(({ id }) => id)
+    ]);
+    return kept.rows
+      .filter(({ id, row }) => ids.has(id) && row !== null)
+      .map((one) => ({ ...one, row: null }));
+  };
+  const saveSetup = async (
+    season: string,
+    seen: string | null,
+    { rows, beside: ownRows = [], picked = [] }: SetupEdit
+  ): Promise<SetupSaved["weeksFollowed"]> => {
+    const more = [...ownRows, ...withTheirSchedules(await campNow(), rows)];
+    if (rows.length === 0) {
+      if (more.length > 0) {
+        kept.keep(kept.camp, more);
+      }
+      return null;
+    }
+    // A season not made yet has no guesses to forget.
+    const before = (await campNow()).seasons.some(
+      ({ setup }) => setup.season.id === season
+    )
+      ? setupOf(await campNow(), season)
+      : null;
+    saving = before === null ? null : { season, before };
+    picks = picked;
+    changes = rows;
+    const answer = await saved(
+      ({ setup }) =>
+        setup.save({ what: "setup", season, seen, rows: [...rows] }),
+      more
+    );
+    if ("failure" in answer) {
+      throw thrown(answer.failure);
+    }
+    started = [];
+    store = undefined;
+    return answer.answer.weeksFollowed;
+  };
+
   return {
     isLost: kept.isLost,
-    setup: async () => setupOf(await campNow()),
-    changeSetup: (plan) =>
+    askCore,
+    alongSetup: (name, along) => {
+      alongs.set(name, along);
+    },
+    seasons: async () => seasonsOf(await campNow()),
+    campWords: async () => (await campNow()).campWords,
+    nameInFile: async () => {
+      const { seasons } = await asItCame().catch(() => {
+        throw thrown({ kind: "noAnswer" });
+      });
+      return seasons[0]?.setup.season.name ?? null;
+    },
+    setup: async (of, gone) => setupOf(await campNow(), of, gone),
+    isArchived,
+    archive: (of, isNow) =>
       inTurn(async () => {
         const camp = await campNow();
-        const { rows, beside: more = [] } = plan(setupOf(camp), touched(camp));
-        if (rows.length === 0) {
-          if (more.length > 0) {
-            kept.keep(kept.camp, more);
-          }
-          return null;
+        const id = camp.seasons
+          .map(({ setup }) => setup.season.id)
+          .find((one) => one === of);
+        if (id === undefined) {
+          throw notFound();
         }
-        const [season] = camp.seasons;
-        const answer = await saved(
-          ({ setup }) =>
-            setup.save({
-              what: "setup",
-              season: season?.setup.season.id ?? "",
-              seen: season?.revision ?? null,
-              rows: [...rows]
-            }),
-          more
-        );
-        if ("failure" in answer) {
-          throw thrown(answer.failure);
-        }
-        started = [];
-        store = undefined;
-        return answer.answer.weeksFollowed;
+        // The camp too, so that `keep` can tell whose schedule a row is without waiting for the file.
+        kept.keep(camp, [{ kind: ARCHIVED, id, row: isNow ? { id } : null }]);
+      }),
+    changeSetup: (plan, about = {}) =>
+      inTurn(async () => {
+        const camp = await campNow();
+        const now = setupOf(camp, about.of, about.gone);
+        refuseArchived(now, about);
+        const { id } = now.season;
+        const seen = camp.seasons.find(({ setup }) => setup.season.id === id);
+        const built = touched(camp).filter(({ season }) => season === id);
+        return saveSetup(id, seen?.revision ?? null, plan(now, built));
+      }),
+    addSeason: (plan) =>
+      inTurn(async () => {
+        const made = plan(seasonsOf(await campNow()));
+        await saveSetup(made.season, null, made);
       }),
     records: {
       read: (what) =>
@@ -332,8 +587,17 @@ export function campInThisTab(
         }),
       save: (change, rows = []) =>
         inTurn(async () => {
+          if (isArchived(change.season)) {
+            const about = { of: change.season };
+            refuseArchived(setupOf(await campNow(), about.of), about);
+          }
           await startIfNew(change);
-          const there = touched(await campNow()).find(
+          // Laid down by setup's names now when no one has built it: an older version may still
+          // have others.
+          const there = [
+            ...touched(await campNow()),
+            ...started.map((one) => one.week)
+          ].find(
             ({ program, week }) =>
               program === change.program && week === change.week
           );
@@ -341,21 +605,27 @@ export function campInThisTab(
           return saved(({ records }) => records.save(named), rows);
         })
     },
+    asSetUp: async (program, week) => {
+      const setup = setupOf(await campNow(), week);
+      const which = { season: setup.season.id, program, week };
+      return startedWeek(setup, which, [], askCore);
+    },
     notPlaced: (program, week) =>
       started.find(
         (one) => one.week.program === program && one.week.week === week
       )?.notPlaced ?? [],
     weeks: async () => touched(await campNow()),
     keep(rows) {
+      refuseTheirSchedules(rows);
       kept.keep(kept.camp, rows);
     },
-    // Each was held to its kind's shape as it was kept, or as this page opened.
-    kept: <K extends KeptKind>(kind: K) =>
-      kept.rows.flatMap((one) =>
-        one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
-      ),
-    changes: async () =>
-      differences(setupOf(await asItCame()), setupOf(await campNow())),
-    askCore
+    kept: keptOf,
+    changes: async (of) => {
+      const now = setupOf(await campNow(), of);
+      const was = seasonsOf(await asItCame()).find(
+        ({ season }) => season.id === now.season.id
+      );
+      return differences(was, now);
+    }
   };
 }

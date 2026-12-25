@@ -1006,6 +1006,104 @@ export const setupCases: Readonly<
       );
     },
 
+  "a season made as a copy keeps each rain plan, even one made outdoors since; nothing else may (Apex `SetupWrite`, rule 2)":
+    async (camp) => {
+      const pool = { ...activity("pool", "Pool"), outdoor: true };
+      const art = { ...activity("art", "Art"), rainPlan: "pool" };
+      const made = aSeason(camp.words);
+      const withRows = (how: "add" | "copy"): SetupChange => ({
+        ...made,
+        rows: [
+          ...made.rows,
+          { do: how, kind: "activities", row: pool },
+          { do: how, kind: "activities", row: art }
+        ]
+      });
+      const refusal = (id: string, name: string): object => ({
+        failure: {
+          kind: "refused",
+          problem: notAllowed(
+            "activities",
+            id,
+            `"${name}": The rain plan has to be indoors. Pick an indoor one, or choose None.`,
+            "rainPlan"
+          )
+        }
+      });
+      assert.deepEqual(
+        await camp.setup.save(withRows("add")),
+        refusal("art", "Art")
+      );
+      answerOf(await camp.setup.save(withRows("copy")));
+      const before = await open(camp.setup);
+      assert.equal(
+        before.activities.find(({ id }) => id === "art")?.rainPlan,
+        "pool"
+      );
+      // In a season that is there, a row said to be a copy is held to the rule like any other.
+      const late = { ...activity("late", "Late"), rainPlan: "pool" };
+      assert.deepEqual(
+        await camp.setup.save(
+          changeOf(before, { do: "copy", kind: "activities", row: late })
+        ),
+        refusal("late", "Late")
+      );
+      assert.deepEqual(await open(camp.setup), before);
+    },
+
+  "an Undo puts an activity's rain plan back, even one made outdoors since; a person may not pick it (Apex `SetupWrite`, rule 3)":
+    async (camp) => {
+      const before = await full(camp);
+      const pool = { ...activity("yurt", "Yurt"), outdoor: true };
+      const art = { ...activity("yak", "Yak"), rainPlan: "yurt" };
+      await saved(
+        camp,
+        before,
+        add("activities", pool),
+        add("activities", { ...art, rainPlan: null })
+      );
+      const now = await open(camp.setup);
+      const withPlan = (how: "change" | "putBack"): SetupChange =>
+        changeOf(now, { do: how, kind: "activities", row: art });
+      assert.deepEqual(await camp.setup.save(withPlan("change")), {
+        failure: {
+          kind: "refused",
+          problem: notAllowed(
+            "activities",
+            "yak",
+            '"Yak": The rain plan has to be indoors. Pick an indoor one, or choose None.',
+            "rainPlan"
+          )
+        }
+      });
+      answerOf(await camp.setup.save(withPlan("putBack")));
+      assert.equal(
+        (await open(camp.setup)).activities.find(({ id }) => id === "yak")
+          ?.rainPlan,
+        "yurt"
+      );
+    },
+
+  "an Undo brings back a row that was taken out as it was, and one that is there (Apex `SetupWrite`, rule 3)":
+    async (camp) => {
+      const before = await full(camp);
+      const art = activity("yak", "Yak");
+      const putBack = (row: typeof art): RowChange => ({
+        do: "putBack",
+        kind: "activities",
+        row
+      });
+      await saved(camp, before, putBack(art));
+      const there = await open(camp.setup);
+      assert.ok(there.activities.some(({ id }) => id === "yak"));
+      await saved(camp, there, putBack({ ...art, name: "Clay" }));
+      assert.equal(
+        (await open(camp.setup)).activities.find(({ id }) => id === "yak")
+          ?.name,
+        "Clay"
+      );
+    },
+
   "a fixed or recurring activity needs a length, a time and a day (Apex `SetTimeItemTriggerHandler` and its validation rules)":
     async (camp) => {
       const before = await full(camp);

@@ -2,7 +2,7 @@
  * Saves a list imported on a setup screen (Apex ImportListSaves): the rows it adds and the fields the
  * person chose to change, the answers they gave, and what Undo needs, all in one step or none of it.
  */
-import type { CampInTab, KeptWeek } from "./camp.ts";
+import type { About, CampInTab, KeptWeek } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
 import { wordRows, wordsSaved, type Saves } from "./camp-words.ts";
 import { answersKept, rememberedIn } from "./import-answers.ts";
@@ -48,6 +48,7 @@ import { changing, newId, type Whole } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
 import { fullSetup, type FullSetup } from "./setup-rows.ts";
 import { printOf } from "../../../screens/records/setup-store.ts";
+import { schedulesIn } from "./import-versions.ts";
 import type { Words } from "./words.ts";
 
 /** ImportSetupSaves.Result: what the screen says was done. */
@@ -64,12 +65,21 @@ export interface ImportSaved {
 
 const NO_WORDS: Saves = { added: [], changed: [], removed: [] };
 
+/** The season's weeks that are built or changed by hand. */
+export async function weeksIn(
+  camp: CampInTab,
+  season: unknown
+): Promise<KeptWeek[]> {
+  const { id } = (await camp.setup(season)).season;
+  return (await camp.weeks()).filter((one) => one.season === id);
+}
+
 /** All a review reads: the setup, the camp's answers, and which imports there are. */
 const reviewed = (camp: CampInTab, now: FullSetup): string =>
   JSON.stringify([
     now,
     rememberedIn(camp),
-    importsOf(camp).map(({ id, undoneAt }) => [id, undoneAt])
+    importsOf(camp, now.season.id).map(({ id, undoneAt }) => [id, undoneAt])
   ]);
 
 /** And for last year's files, every schedule: which weeks and cells there are (withSchedules). */
@@ -78,17 +88,23 @@ export const reviewedLastYear = (
   now: FullSetup,
   built: readonly KeptWeek[]
 ): string =>
-  JSON.stringify([reviewed(camp, now), built, camp.kept("schedules")]);
+  JSON.stringify([reviewed(camp, now), built, schedulesIn(camp, now)]);
 
 /** The stamp of the setup as it is, which a review's save sends back (AgentImportStamp). */
-export const stampNow = async (camp: CampInTab): Promise<string> =>
-  printOf(reviewed(camp, fullSetup(await camp.setup(), camp)));
-export const stampLastYear = async (camp: CampInTab): Promise<string> =>
+export const stampNow = async (
+  camp: CampInTab,
+  season: unknown
+): Promise<string> =>
+  printOf(reviewed(camp, fullSetup(await camp.setup(season), camp)));
+export const stampLastYear = async (
+  camp: CampInTab,
+  season: unknown
+): Promise<string> =>
   printOf(
     reviewedLastYear(
       camp,
-      fullSetup(await camp.setup(), camp),
-      await camp.weeks()
+      fullSetup(await camp.setup(season), camp),
+      await weeksIn(camp, season)
     )
   );
 
@@ -121,21 +137,20 @@ const notKeptIn = ({ records }: ImportPlan): NotKept[] =>
   );
 
 /** An import is into the season this copy holds, and no other. */
-export function refuseOtherSeason(
-  { seasonId }: Pick<ImportPlan, "seasonId">,
-  now: FullSetup
-): void {
-  if (seasonId !== now.season.id) {
-    throw refusalFromServer(
-      "That season was not found, or you do not have access to it."
-    );
-  }
-}
+export const seasonOf = ({
+  seasonId
+}: Pick<ImportPlan, "seasonId">): About => ({
+  // None sent is a season not found, never the one the screens open on.
+  of: seasonId === "" ? "none" : seasonId,
+  gone: refusalFromServer(
+    "That season was not found, or you do not have access to it."
+  )
+});
 
 /** An import's record, with all its Undo needs, or its refusal when that is too much to keep. */
 export function recorded(
   camp: CampInTab,
-  { draft, made, changes }: Writer,
+  { draft, made, changes }: Pick<Writer, "draft" | "made" | "changes">,
   untouched: ReadonlySet<string>,
   {
     tooBig,
@@ -146,7 +161,13 @@ export function recorded(
 ): Imported {
   return recordOf(
     camp,
-    { ...more, made, changed: changes, left: leftBy(draft, made, untouched) },
+    {
+      ...more,
+      season: draft.now.season.id,
+      made,
+      changed: changes,
+      left: leftBy(draft, made, untouched)
+    },
     tooBig
   );
 }
@@ -329,59 +350,63 @@ export async function saveList(
 ): Promise<ImportSaved> {
   const { order, tooBig } = HOW[which];
   const plan = planIn(sent);
-  const reviewedNow = fullSetup(await camp.setup(), camp);
+  const about = seasonOf(plan);
+  const reviewedNow = fullSetup(await camp.setup(about.of, about.gone), camp);
   const read = reviewed(camp, reviewedNow);
   const isAsSeen = (await printOf(read)) === plan.seen;
   const campWords =
     which === "worksheet" && isAsSeen && plan.campWords.length > 0
       ? await wordsSaved(askerOf(camp), reviewedNow.campWords, plan.campWords)
       : NO_WORDS;
-  const { answer } = await changing(camp, ({ now, built, words, edit }) => {
-    refuseOtherSeason(plan, now);
-    refuseNotKept(notKeptIn(plan), words);
-    // As the review read it, and nothing changed while this waited its turn.
-    if (!isAsSeen || reviewed(camp, now) !== read) {
-      throw changedSince();
+  const { answer } = await changing(
+    camp,
+    about,
+    ({ now, built, words, edit }) => {
+      refuseNotKept(notKeptIn(plan), words);
+      // As the review read it, and nothing changed while this waited its turn.
+      if (!isAsSeen || reviewed(camp, now) !== read) {
+        throw changedSince();
+      }
+      const draft = new Draft(now);
+      const untouched = untouchedIn(camp, draft);
+      const writer = new Writer(draft);
+      const saving = { draft, keys: new Keys(draft, words), writer };
+      if (which === "worksheet") {
+        fillWeeks(saving, plan.fillWeeks, words);
+      }
+      saveRecords(saving, plan.records, order);
+      writer.saveWords(campWords, now.campWords);
+      const weeksFollowed = followDays(
+        writer,
+        [...built, ...schedulesIn(camp, now)],
+        words
+      );
+      const record = recorded(camp, writer, untouched, {
+        files: plan.files,
+        createdAt: clock().toISOString(),
+        versions: [],
+        open: [],
+        tooBig
+      });
+      draft.into(edit, words);
+      edit.rows.push(...wordRows(campWords));
+      edit.beside.push(
+        keptImport(record),
+        ...filesKept(camp, now.season.id),
+        ...answersKept(camp, plan, clock)
+      );
+      const { added, changed, removed } = writer;
+      return {
+        added,
+        changed,
+        removed,
+        leftAsIs: [],
+        openNotKept: 0,
+        importId: record.id,
+        weeksFollowed,
+        seeded: null
+      };
     }
-    const draft = new Draft(now);
-    const untouched = untouchedIn(camp, draft);
-    const writer = new Writer(draft);
-    const saving = { draft, keys: new Keys(draft, words), writer };
-    if (which === "worksheet") {
-      fillWeeks(saving, plan.fillWeeks, words);
-    }
-    saveRecords(saving, plan.records, order);
-    writer.saveWords(campWords, now.campWords);
-    const weeksFollowed = followDays(
-      writer,
-      [...built, ...camp.kept("schedules")],
-      words
-    );
-    const record = recorded(camp, writer, untouched, {
-      files: plan.files,
-      createdAt: clock().toISOString(),
-      versions: [],
-      open: [],
-      tooBig
-    });
-    draft.into(edit, words);
-    edit.rows.push(...wordRows(campWords));
-    edit.beside.push(
-      keptImport(record),
-      ...filesKept(camp),
-      ...answersKept(camp, plan, clock)
-    );
-    const { added, changed, removed } = writer;
-    return {
-      added,
-      changed,
-      removed,
-      leftAsIs: [],
-      openNotKept: 0,
-      importId: record.id,
-      weeksFollowed,
-      seeded: null
-    };
-  });
+  );
   return answer;
 }

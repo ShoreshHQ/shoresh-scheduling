@@ -9,6 +9,7 @@ import { refusalFromServer, type FromServer } from "./errors.ts";
 import { listOf, TERMS, type Row, type Term } from "./fields.ts";
 import { kindOf, UNDO_ORDER, type ImportTerm } from "./import-kinds.ts";
 import {
+  importOf,
   importsOf,
   keptImport,
   type Change,
@@ -29,8 +30,10 @@ import {
   whoTerm
 } from "./import-who.ts";
 import { nameOf, pick } from "./import-writer.ts";
+import { goesWithSeason } from "./season-contents.ts";
 import { blankRow, changing, newId, type Whole } from "./setup-edit.ts";
 import { Draft } from "./setup-draft.ts";
+import { isCopied } from "./setup-rows.ts";
 
 /** ImportUndo.Result: what the screen says Undo did. */
 export class Undone {
@@ -39,7 +42,8 @@ export class Undone {
   readonly keptEdited: string[] = [];
   readonly keptInUse: string[] = [];
   readonly gone: string[] = [];
-  readonly seasonRemoved = false;
+  /** A copied season went, with everything in it: the screen leaves it. */
+  seasonRemoved = false;
 }
 
 const isSame = (one: unknown, other: unknown): boolean =>
@@ -94,10 +98,10 @@ function putBackOut(
     undone.gone.push(name);
     return;
   }
-  draft.put(term, whole);
+  draft.putBack(term, whole);
   for (const part of parts) {
     if (!pointsAtNothing(draft, part.term, part.row)) {
-      draft.put(part.term, part.row as Whole);
+      draft.putBack(part.term, part.row as Whole);
     }
   }
   undone.restored += 1;
@@ -294,11 +298,19 @@ class TakingAway {
   #isHeld(term: ImportTerm, id: string): boolean {
     return (
       this.#used.has(id) ||
+      (term === "Season" && this.#isAnythingLeft()) ||
       (kindOf(term).undo.keptBy ?? []).some(([by, field]) =>
         this.#draft
           .rows(by)
           .some((row) => row[field] === id && !this.#its.has(row.id))
       )
+    );
+  }
+
+  /** Whether the season still has anything in it: what was kept, or was never the copy's. */
+  #isAnythingLeft(): boolean {
+    return TERMS.some(
+      (term) => term !== "Season" && this.#draft.rows(term).length > 0
     );
   }
 
@@ -370,16 +382,17 @@ class TakingAway {
   }
 }
 
-/** The import, while it is the last one and stands. */
+const NOT_THERE = refusalFromServer(
+  "That import was already undone, or it was not found."
+);
+
+/** The import, while it is its season's last one and stands. */
 function lastOf(camp: CampInTab, importId: unknown): Imported {
-  const [last, ...older] = importsOf(camp);
-  const asked = [last, ...older].find((one) => one?.id === importId);
+  const asked = importOf(camp, importId);
   if (asked?.undoneAt !== null) {
-    throw refusalFromServer(
-      "That import was already undone, or it was not found."
-    );
+    throw NOT_THERE;
   }
-  if (asked !== last) {
+  if (importsOf(camp, asked.season)[0]?.id !== asked.id) {
     throw refusalFromServer("Only the last import can be undone.");
   }
   return asked;
@@ -393,47 +406,66 @@ export async function undoImport(
   clock: () => Date,
   importId: unknown
 ): Promise<Undone> {
+  const season = importOf(camp, importId)?.season;
+  if (season === undefined) {
+    throw NOT_THERE;
+  }
   let isPlanned = false as boolean;
   try {
-    const { answer } = await changing(camp, ({ now, built, words, edit }) => {
-      const done = lastOf(camp, importId);
-      const draft = new Draft(now);
-      const undone = new Undone();
-      const versions = new Versions(camp);
-      const changed = <W extends Change["what"]>(what: W): Changed<W>[] =>
-        done.changed.filter((one): one is Changed<W> => one.what === what);
-      const [weeksOn, taken] = [
-        changed("out").filter(({ term }) => term === "WeekException"),
-        changed("out").filter(({ term }) => term !== "WeekException")
-      ];
-      taken.forEach((one) => {
-        putBackOut(draft, one, undone);
-      });
-      changed("cells").forEach((one) => {
-        putBackCells(versions, one, undone);
-      });
-      changed("values").forEach((one) => {
-        putBackValues(draft, one, undone);
-      });
-      changed("who").forEach((one) => {
-        putBackWho(draft, one, undone);
-      });
-      weeksOn.forEach((one) => {
-        putBackOut(draft, one, undone);
-      });
-      takeOutVersions(versions, done.versions, undone);
-      const used = usedBy([...built, ...versions.all()], draft);
-      new TakingAway(draft, done.made, used, undone).run();
-      draft.into(edit, words);
-      putBackWords(edit, now.campWords, changed("word"), undone);
-      edit.beside.push(
-        keptImport({ ...done, undoneAt: clock().toISOString() }),
-        ...filesKept(camp),
-        ...versions.changes()
-      );
-      isPlanned = true;
-      return undone;
-    });
+    const { answer } = await changing(
+      camp,
+      { of: season, gone: NOT_THERE },
+      ({ now, built, words, edit }) => {
+        const done = lastOf(camp, importId);
+        const draft = new Draft(now);
+        const undone = new Undone();
+        const versions = new Versions(camp, now);
+        const changed = <W extends Change["what"]>(what: W): Changed<W>[] =>
+          done.changed.filter((one): one is Changed<W> => one.what === what);
+        const [weeksOn, taken] = [
+          changed("out").filter(({ term }) => term === "WeekException"),
+          changed("out").filter(({ term }) => term !== "WeekException")
+        ];
+        taken.forEach((one) => {
+          putBackOut(draft, one, undone);
+        });
+        changed("cells").forEach((one) => {
+          putBackCells(versions, one, undone);
+        });
+        changed("values").forEach((one) => {
+          putBackValues(draft, one, undone);
+        });
+        changed("who").forEach((one) => {
+          putBackWho(draft, one, undone);
+        });
+        weeksOn.forEach((one) => {
+          putBackOut(draft, one, undone);
+        });
+        takeOutVersions(versions, done.versions, undone);
+        const used = usedBy([...built, ...versions.all()], draft);
+        if (isCopied(camp, season)) {
+          used.add(season);
+        }
+        new TakingAway(draft, done.made, used, undone).run();
+        if (draft.row("Season", season) === undefined) {
+          isPlanned = true;
+          // Everything of it goes with it, what is kept of its imports too.
+          undone.seasonRemoved = true;
+          edit.delete("Season", season);
+          edit.beside.push(...goesWithSeason(camp, now));
+          return undone;
+        }
+        draft.into(edit, words);
+        putBackWords(edit, now.campWords, changed("word"), undone);
+        edit.beside.push(
+          keptImport({ ...done, undoneAt: clock().toISOString() }),
+          ...filesKept(camp, season),
+          ...versions.changes()
+        );
+        isPlanned = true;
+        return undone;
+      }
+    );
     return answer;
   } catch (error) {
     // A rule of the camp's, or a full tab, refused what was worked out: said as Undo's.

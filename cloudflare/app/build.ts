@@ -4,8 +4,8 @@
  * itself would supply is ours: `lightning-*` (lwc/lightning/), its small modules (lwc/salesforce/),
  * and the answers to Apex calls (door/).
  *
- * Everything the page asks for is in built/, each file that shrinks also as `.br` and `.gz`: the
- * page's `no-transform` stops Cloudflare from squeezing it on the way (serve.ts picks).
+ * Everything the page asks for is in built/, with the trial's own headers: nothing may rewrite a page
+ * on its way (`no-transform`), and every other file is left to Cloudflare to squeeze.
  */
 import { createHash } from "node:crypto";
 import {
@@ -19,7 +19,6 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { brotliCompressSync, gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
 import {
@@ -30,11 +29,15 @@ import {
   pageScript,
   pageStyles
 } from "../build/page.ts";
-import { choicePage, DEFAULT_BASE, escaped, VARIANT } from "../build/trial.ts";
-import { trialCamps } from "../build/trial-camps.ts";
-import { appCamp } from "./camps.ts";
+import {
+  choicePage,
+  DEFAULT_BASE,
+  escaped,
+  headersFor,
+  VARIANT
+} from "../build/trial.ts";
+import { appCamps } from "./camps.ts";
 import { asText, partsOf } from "./licences.ts";
-import { HEADERS, POLICY } from "../src/policy.ts";
 
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
@@ -316,22 +319,6 @@ export async function script(
 
 const text = (file: string): string => readFileSync(file, "utf8");
 
-/** The files a browser is given squeezed, where that makes them smaller (fonts already are). */
-const SHRINKS = /\.(?:html|js|css|json|txt|wasm|csv|xlsx)$/;
-function squeeze(folder: string): void {
-  for (const name of readdirSync(folder, {
-    recursive: true,
-    encoding: "utf8"
-  })) {
-    const file = path.join(folder, name);
-    if (SHRINKS.test(name)) {
-      const whole = readFileSync(file);
-      writeFileSync(`${file}.br`, brotliCompressSync(whole));
-      writeFileSync(`${file}.gz`, gzipSync(whole, { level: 9 }));
-    }
-  }
-}
-
 export async function buildApp(): Promise<void> {
   rmSync(BUILT, { recursive: true, force: true });
   const put = (name: string, content: string | Uint8Array): void => {
@@ -366,13 +353,13 @@ export async function buildApp(): Promise<void> {
   put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
   const page = text(path.join(HERE, "page/index.html"));
-  const camps = trialCamps();
-  for (const { key, name } of camps) {
+  const camps = appCamps();
+  for (const { key, name, kept } of camps) {
     put(
       `${key}/index.html`,
       page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
     );
-    put(`camps/${key}.json`, JSON.stringify(appCamp(key)));
+    put(`camps/${key}.json`, JSON.stringify(kept));
   }
   // The choice of camp is the trial's own page, with its own files.
   put("index.html", choicePage(camps));
@@ -397,18 +384,12 @@ export async function buildApp(): Promise<void> {
       recursive: true
     });
   }
-  squeeze(BUILT);
-  const headers = {
-    "content-security-policy": POLICY,
-    // Nothing between here and the browser may rewrite a file, or squeeze it: squeeze() has.
-    "cache-control": "no-cache, no-transform",
-    ...HEADERS
-  };
   writeFileSync(
     path.join(BUILT, "_headers"),
-    `${DEFAULT_BASE}/*\n${Object.entries(headers)
-      .map(([name, value]) => `  ${name}: ${value}`)
-      .join("\n")}\n`
+    headersFor(
+      DEFAULT_BASE,
+      camps.map(({ key }) => key)
+    )
   );
   console.log(
     `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`

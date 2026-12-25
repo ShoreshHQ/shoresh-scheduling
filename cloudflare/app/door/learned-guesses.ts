@@ -1,42 +1,51 @@
 /**
  * What an import guessed (SetupGuesses, SetupGuessRecords, SetupGuessForget, SetupGuessConfirm): a
  * guess is about one field of one record, by its id, so it follows the record through a rename. It
- * stands until a person says it looks right or changes the field, and a person's say is never
- * undone by setting the field back (MEMO-8.1, 8.2). One about a record that is gone is neither
- * listed nor marked, and comes back with the record (MEMO-8.3).
+ * stands until a person says it looks right or changes the field, and a person's say is never undone
+ * by setting the field back (MEMO-8.1, 8.2). One about a record that is gone is neither listed nor
+ * marked, and comes back with the record (MEMO-8.3).
  *
- * Salesforce forgets a guess in the record's own trigger, the moment the field changes. Here a
- * change to setup is another family's, so every read of what is guessed first forgets the guesses
- * whose field is no longer what was guessed: what a person can see is the same, the guess is kept
- * as forgotten with its event, and set back to the guess it is not marked again.
- * The values a guess is kept as, and a name in its key, are the core's (`guessOften`, `guessWho`,
- * `guessTarget`, `keyPart`).
+ * Salesforce forgets a guess in the record's own trigger, the moment a save changes the field.
+ * Here that is `forgottenBy`: camp.ts asks it for every save of setup, and keeps what it answers in
+ * the same step as the save, comparing ids and values, never names. A read never writes.
  */
-import { record, typed } from "../../../screens/records/shape.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Answer } from "./learned-book.ts";
-import { answered, type Ask } from "./learned-core.ts";
-import type { FullSetup } from "./setup-rows.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { SetupDone } from "./camp.ts";
 
 const NOT_LOOKED_AT = "That can't be marked as looked at.";
 const NOT_FOUND = "That was not found. It may have been deleted.";
 export const PREFIX = "guessed|";
 
-type Kind = "Activity" | "Location" | "Group";
-/** The fields an import can guess, by the kind of record (SetupGuessValues.FIELDS_OF). */
-const FIELDS: Readonly<Record<Kind, readonly string[]>> = {
+export type Kind = "Activity" | "Location" | "Group" | "LinkedChoice";
+/** The fields an import can guess, by the kind of record: the core's GUESSED_FIELDS (a test holds them the same). */
+export const FIELDS: Readonly<Record<Kind, readonly string[]>> = {
   Activity: ["often", "who"],
   Location: ["fits"],
-  Group: ["division"]
+  Group: ["division"],
+  LinkedChoice: ["periods"]
 };
 
-/** One record as a guess names it, and what its fields hold now. */
+/** The part of setup a guess is about. */
+export type Setup = {
+  readonly [
+    K in
+      | "activities"
+      | "locations"
+      | "groups"
+      | "divisions"
+      | "programs"
+      | "eligibilities"
+  ]: readonly SeasonSetup[K][number][];
+};
+
+/** One record as a guess names it. */
 export interface Now {
   readonly id: string;
   readonly kind: Kind;
   readonly place: string | null;
   readonly name: string;
-  readonly values: Readonly<Record<string, string>>;
 }
 
 export const isGuess = (one: Answer): boolean => one.guess !== null;
@@ -47,188 +56,153 @@ export function aboutOf(one: Answer): { id: string; field: string } {
   return { id, field };
 }
 
-async function valueOf(
-  ask: Ask,
-  call: string,
-  fields: object
-): Promise<string> {
-  const said = await answered(ask, call, fields, record({ value: typed }));
-  if ("says" in said) {
-    throw new Error(`the core refused ${call}: ${said.says}`);
+/** The record with this id, as setup has it now; none when it is gone. */
+export function recordOf(setup: Setup, id: string): Now | undefined {
+  const activity = setup.activities.find((one) => one.id === id);
+  if (activity !== undefined) {
+    return { id, kind: "Activity", place: null, name: activity.name };
   }
-  return said.answer.value;
-}
-
-/** An activity's who: each division and group by program and name, as the core keeps them. */
-async function whoOf(
-  ask: Ask,
-  setup: FullSetup,
-  activity: string
-): Promise<string> {
-  const programOf = (division: string | undefined): string =>
-    setup.programs.find(
-      ({ id }) => id === setup.divisions.find((d) => d.id === division)?.program
-    )?.name ?? "";
-  const targets = await Promise.all(
-    setup.eligibilities
-      .filter((one) => one.activity === activity)
-      .map((one) => {
-        const group = setup.groups.find(({ id }) => id === one.group);
-        const division = setup.divisions.find(({ id }) => id === one.division);
-        return valueOf(ask, "guessTarget", {
-          program: programOf(group?.division ?? one.division ?? undefined),
-          name: (group ?? division)?.name ?? ""
-        });
-      })
-  );
-  return valueOf(ask, "guessWho", { targets });
-}
-
-/** The records the guesses are about that are there now, with what their fields hold. */
-export async function recordsNow(
-  ask: Ask,
-  setup: FullSetup,
-  wanted: ReadonlySet<string>
-): Promise<Map<string, Now>> {
-  const found = new Map<string, Now>();
-  for (const row of setup.activities.filter(({ id }) => wanted.has(id))) {
-    found.set(row.id, {
-      id: row.id,
-      kind: "Activity",
-      place: null,
-      name: row.name,
-      values: {
-        often: await valueOf(ask, "guessOften", {
-          min: row.timesPerWeekMin,
-          max: row.timesPerWeekMax,
-          noMax: row.noWeeklyMax
-        }),
-        who: await whoOf(ask, setup, row.id)
-      }
-    });
+  const location = setup.locations.find((one) => one.id === id);
+  if (location !== undefined) {
+    return { id, kind: "Location", place: null, name: location.name };
   }
-  for (const row of setup.locations.filter(({ id }) => wanted.has(id))) {
-    found.set(row.id, {
-      id: row.id,
-      kind: "Location",
-      place: null,
-      name: row.name,
-      values: {
-        fits: row.groupsThatFit === null ? "" : String(row.groupsThatFit)
-      }
-    });
-  }
-  for (const row of setup.groups.filter(({ id }) => wanted.has(id))) {
-    const division = setup.divisions.find(({ id }) => id === row.division);
-    found.set(row.id, {
-      id: row.id,
+  const group = setup.groups.find((one) => one.id === id);
+  if (group !== undefined) {
+    const division = setup.divisions.find((one) => one.id === group.division);
+    const program = setup.programs.find((one) => one.id === division?.program);
+    return {
+      id,
       kind: "Group",
-      place:
-        setup.programs.find(({ id }) => id === division?.program)?.name ?? null,
-      name: row.name,
-      // A holding record is no division: the group is in none (DIV-1.1).
-      values: {
-        division:
-          division === undefined || division.noDivision ? "" : division.name
-      }
-    });
+      place: program?.name ?? null,
+      name: group.name
+    };
   }
-  return found;
+  return undefined;
+}
+
+/** The guesses that stand: not forgotten, about a record that is there. */
+export function standingOf(
+  setup: Setup,
+  rows: readonly Answer[]
+): { readonly row: Answer; readonly record: Now }[] {
+  return rows.flatMap((row) => {
+    if (!isGuess(row) || row.inBin) {
+      return [];
+    }
+    const record = recordOf(setup, aboutOf(row).id);
+    return record === undefined ? [] : [{ row, record }];
+  });
+}
+
+/** Times a week as saved: "2-3", "2-" (no most set), "2-none" (no weekly maximum). */
+const oftenOf = (row: Setup["activities"][number]): string =>
+  `${String(row.timesPerWeekMin ?? "")}-${row.noWeeklyMax ? "none" : String(row.timesPerWeekMax ?? "")}`;
+
+/** What a save of setup did, as far as guesses can tell. */
+export type Saved = SetupDone;
+
+/** Whether this save changed what a guess is about (SetupGuessTriggers). */
+function changesField(
+  { before, after, rows, picked }: Saved,
+  id: string,
+  field: string
+): boolean {
+  if (picked.some((one) => one.id === id && one.field === field)) {
+    return true;
+  }
+  switch (field) {
+    case "often": {
+      const was = before.activities.find((one) => one.id === id);
+      const now = after.activities.find((one) => one.id === id);
+      return (
+        was !== undefined && now !== undefined && oftenOf(was) !== oftenOf(now)
+      );
+    }
+    case "fits": {
+      const was = before.locations.find((one) => one.id === id);
+      const now = after.locations.find((one) => one.id === id);
+      return (
+        was !== undefined &&
+        now !== undefined &&
+        was.groupsThatFit !== now.groupsThatFit
+      );
+    }
+    case "division": {
+      const was = before.groups.find((one) => one.id === id);
+      const now = after.groups.find((one) => one.id === id);
+      return (
+        was !== undefined && now !== undefined && was.division !== now.division
+      );
+    }
+    case "who":
+      // A row added, changed or taken away, even to what it was: who can do it was had a say on.
+      return rows.some((one) => {
+        if (one.kind !== "eligibilities") {
+          return false;
+        }
+        const activity =
+          one.do === "delete"
+            ? before.eligibilities.find((row) => row.id === one.id)?.activity
+            : one.row.activity;
+        return activity === id;
+      });
+    default:
+      return false;
+  }
+}
+
+/** The guesses this save forgets: those it changed the field of, by id. */
+export function forgottenBy(save: Saved, rows: readonly Answer[]): Answer[] {
+  return rows.filter((row) => {
+    if (!isGuess(row) || row.inBin) {
+      return false;
+    }
+    const { id, field } = aboutOf(row);
+    return changesField(save, id, field);
+  });
 }
 
 /** The question a guess is remembered under, its names as its record is called now. */
-export async function questionOf(
-  ask: Ask,
+export function questionOf(
   season: string,
   record: Now,
-  field: string
+  field: string,
+  part: (value: string | null) => Promise<string>
 ): Promise<string> {
-  const part = (value: string | null): Promise<string> =>
-    valueOf(ask, "keyPart", { value });
-  return [
-    `${PREFIX}${season}`,
-    record.kind,
-    await part(record.place),
-    await part(record.name),
-    field,
-    record.id
-  ].join("|");
-}
-
-/** The guesses that stand: each with the record it is about, the guesses forgotten since they were kept apart. */
-export interface Standing {
-  readonly standing: readonly { readonly row: Answer; readonly record: Now }[];
-  /** The guesses whose field is no longer what was guessed: forgotten. */
-  readonly changed: readonly Answer[];
-}
-
-export async function standingOf(
-  ask: Ask,
-  setup: FullSetup,
-  rows: readonly Answer[]
-): Promise<Standing> {
-  const guesses = rows.filter((one) => isGuess(one) && !one.inBin);
-  if (guesses.length === 0) {
-    return { standing: [], changed: [] };
-  }
-  const there = await recordsNow(
-    ask,
-    setup,
-    new Set(guesses.map((one) => aboutOf(one).id))
+  return Promise.all([part(record.place), part(record.name)]).then(
+    ([place, name]) =>
+      [`${PREFIX}${season}`, record.kind, place, name, field, record.id].join(
+        "|"
+      )
   );
-  const standing: { row: Answer; record: Now }[] = [];
-  const changed: Answer[] = [];
-  for (const row of guesses) {
-    const { id, field } = aboutOf(row);
-    const record = there.get(id);
-    const value = record?.values[field];
-    if (record === undefined || value === undefined) {
-      // Gone: it keeps its guesses, and none is read until it is back.
-      continue;
-    }
-    if (value === row.answer) {
-      standing.push({ row, record });
-    } else {
-      changed.push(row);
-    }
-  }
-  return { standing, changed };
-}
-
-/** Which record kind a row of setup is, by its id, or none. */
-export function kindOf(setup: FullSetup, id: unknown): Kind | "other" | null {
-  if (typeof id !== "string") {
-    return null;
-  }
-  const isIn = (rows: readonly { readonly id: string }[]): boolean =>
-    rows.some((one) => one.id === id);
-  if (isIn(setup.activities)) return "Activity";
-  if (isIn(setup.locations)) return "Location";
-  if (isIn(setup.groups)) return "Group";
-  const others = Object.values(setup).filter(Array.isArray) as {
-    readonly id?: unknown;
-  }[][];
-  return others.some((rows) => rows.some((one) => one.id === id))
-    ? "other"
-    : null;
 }
 
 /** What looks-right may be said of: refused with the screens' words when it can't be. */
-export function mayLookAt(setup: FullSetup, id: unknown, field: unknown): void {
-  const kind = kindOf(setup, id);
-  if (kind === null && typeof id === "string") {
-    throw refusalFromServer(NOT_FOUND);
+export function mayLookAt(setup: Setup, id: unknown, field: unknown): void {
+  if (typeof id !== "string") {
+    throw refusalFromServer(NOT_LOOKED_AT);
   }
-  const fields = kind === null || kind === "other" ? [] : FIELDS[kind];
-  if (typeof field !== "string" || !fields.includes(field)) {
+  const record = recordOf(setup, id);
+  if (record === undefined) {
+    // Another list's record is there, but nothing is guessed about it; a record that isn't, is gone.
+    throw refusalFromServer(isAnyRecord(setup, id) ? NOT_LOOKED_AT : NOT_FOUND);
+  }
+  if (typeof field !== "string" || !FIELDS[record.kind].includes(field)) {
     throw refusalFromServer(NOT_LOOKED_AT);
   }
 }
 
-/** The fields of the season's records Shoresh guessed, in the order the screens read them. */
+/** Whether a row of any list of setup has this id. */
+function isAnyRecord(setup: object, id: string): boolean {
+  return Object.values(setup).some(
+    (rows) => Array.isArray(rows) && rows.some((one: unknown) => hasId(one, id))
+  );
+}
+
+/** The guesses on the setup screen's records, in the order the screens read them. */
 export function inSetupOrder(
-  setup: FullSetup,
-  standing: Standing["standing"]
+  setup: Setup,
+  standing: readonly { readonly row: Answer; readonly record: Now }[]
 ): { recordId: string; field: string; value: string | null }[] {
   const order = [
     ...setup.programs.flatMap(({ id: program }) =>
@@ -241,11 +215,10 @@ export function inSetupOrder(
     ...setup.locations.map(({ id }) => id),
     ...setup.activities.map(({ id }) => id)
   ];
-  const at = (id: string): number => order.indexOf(id);
   return [...standing]
     .sort(
       (a, b) =>
-        at(a.record.id) - at(b.record.id) ||
+        order.indexOf(a.record.id) - order.indexOf(b.record.id) ||
         FIELDS[a.record.kind].indexOf(aboutOf(a.row).field) -
           FIELDS[b.record.kind].indexOf(aboutOf(b.row).field)
     )
@@ -254,8 +227,21 @@ export function inSetupOrder(
       return {
         recordId: record.id,
         field,
-        // A group's division is said beside the mark: none for a holding record.
-        value: field === "division" ? (record.values["division"] ?? "") : null
+        // A division's guess says which division the group is in now; none for a holding record.
+        value: field === "division" ? divisionOf(setup, record.id) : null
       };
     });
 }
+
+/** The name of the division a group is in, "" for a holding record (DIV-1.1) or none. */
+function divisionOf(setup: Setup, group: string): string {
+  const division = setup.divisions.find(
+    ({ id }) => id === setup.groups.find((one) => one.id === group)?.division
+  );
+  return division === undefined || division.noDivision ? "" : division.name;
+}
+
+const hasId = (one: unknown, id: string): boolean =>
+  typeof one === "object" &&
+  one !== null &&
+  (one as { readonly id?: unknown }).id === id;

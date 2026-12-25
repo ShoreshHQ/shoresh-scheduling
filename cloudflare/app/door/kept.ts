@@ -94,10 +94,15 @@ const keptText = record({
   rows: list(keptRow, MANY)
 });
 
-/** The tab is full, or keeps nothing: known, so never "can't tell whether". */
-const notKept = (): FromServer =>
+/**
+ * The tab is full, which it is only once it has kept something, or keeps nothing: known, so never
+ * "can't tell whether".
+ */
+const notKept = (isFull: boolean): FromServer =>
   refusalFromServer(
-    "This browser didn't keep it. A private window may keep nothing."
+    isFull
+      ? "This browser didn't keep it. Delete old versions to make room."
+      : "This browser didn't keep it. A private window may keep nothing."
   );
 
 export class KeptInTab {
@@ -151,7 +156,7 @@ export class KeptInTab {
         JSON.stringify({ camp, rows: [...rows.values()] })
       );
     } catch {
-      throw notKept();
+      throw notKept(this.#camp !== null || this.#rows.size > 0);
     }
     this.#camp = camp;
     this.#rows = rows;

@@ -7,15 +7,28 @@ import type { Shape } from "../../../screens/records/shape.ts";
 import { importFiles } from "./import-files.ts";
 import { imported } from "./import-log.ts";
 import { answer, event } from "./learned-book.ts";
+import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
-import { goneHolder, locationType, more } from "./setup-rows.ts";
+import {
+  archivedSeason,
+  campNamed,
+  copiedFrom,
+  goneHolder,
+  locationType,
+  more
+} from "./setup-rows.ts";
 import { started } from "./since.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
   schedules: schedule,
+  /** When and why one was saved, and when it was published. */
+  scheduleFacts: facts,
   /** Setup as it was when a schedule was started or built. */
   startedFrom: started,
+  campNamed,
+  archivedSeasons: archivedSeason,
+  copiedFrom,
   locationTypes: locationType,
   goneHolders: goneHolder,
   /** What else is known of a location, an activity or a person. */

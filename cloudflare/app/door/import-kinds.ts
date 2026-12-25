@@ -79,6 +79,16 @@ export const IMPORT_KINDS = {
     starts: { activity: "", day: "", timeBlock: "" },
     undo: { as: "withItem", items: ["activity"], isUncounted: true }
   },
+  /** No import names a leader yet; a copy of a season does. */
+  ActivityLeader: {
+    plain: {},
+    links: {},
+    undo: {
+      as: "withItem",
+      items: ["activity", "staffMember"],
+      isUncounted: true
+    }
+  },
   Coverage: {
     plain: {},
     links: {},
@@ -254,7 +264,10 @@ export const IMPORT_KINDS = {
     fixedPlain: ["StartDate"],
     undo: { keptBy: [["WeekException", "week"]] }
   },
-  /** Never made by an import: only how it says its days is changed (WEEK-2.6). */
+  /**
+   * Made only by a copy of another; an import changes how it says its days (WEEK-2.6). Last, as it goes
+   * only once nothing is left in it.
+   */
   Season: { plain: {}, links: {}, undo: {} }
 } as const satisfies Partial<Record<Term, ImportKind>>;
 

@@ -6,7 +6,7 @@
 import { id, record, typed } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
-import { importsOf, type Imported } from "./import-log.ts";
+import { importOf, importsOf, type Imported } from "./import-log.ts";
 
 const FILES = "importFiles";
 /** The files one import read, by its id, as its screen sent them. */
@@ -28,13 +28,15 @@ export function openThatFit(asked: Readonly<Open>): Open {
   return asked.slice(0, fits === -1 ? asked.length : fits);
 }
 
-/** Earlier imports' files go with any import or Undo; this one's are kept while it has questions. */
+/** The season's earlier files go with any import or Undo; this one's are kept while it has questions. */
 export function filesKept(
   camp: CampInTab,
+  season: string,
   now?: { readonly done: Imported; readonly text: string | null }
 ): KeptRow[] {
   const gone = camp
     .kept(FILES)
+    .filter((one) => importOf(camp, one.id)?.season === season)
     .map((one): KeptRow => ({ kind: FILES, id: one.id, row: null }));
   return now === undefined || now.text === null || now.done.open.length === 0
     ? gone
@@ -50,10 +52,10 @@ export function filesKept(
 
 /** ImportLog.openFiles: the last import's files, while it stands and has questions open. */
 export function openFiles(camp: CampInTab, importId: unknown): string {
-  const [last] = importsOf(camp);
+  const last = importOf(camp, importId);
   if (
     last === undefined ||
-    last.id !== importId ||
+    importsOf(camp, last.season)[0]?.id !== importId ||
     last.undoneAt !== null ||
     last.open.length === 0
   ) {
