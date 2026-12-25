@@ -536,6 +536,11 @@ table {
   --scheduler-pop-label-max: var(--scheduler-bar-label-max, 8em);
 }
 
+/* On the narrowest phones it gives up a little more, so two sets and two schedules fit at 320. */
+.bar[data-fold="3"] .schedule-picker {
+  --scheduler-pop-label-max: min(3.125rem, 14vw);
+}
+
 /* The schedule picker's name, shown beside it (Greg's pick, 2026-11-12: "Schedule"). */
 .rail-word {
   align-self: center;
