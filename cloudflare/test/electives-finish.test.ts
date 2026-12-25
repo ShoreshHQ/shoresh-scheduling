@@ -761,20 +761,84 @@ describe("on a day with a special day (ELECT-4.8)", () => {
       { of: OPEN_SEASON }
     );
   };
-  const notYet = (day: string): string =>
-    `This copy can't show these seats yet: ${day} has a special day.`;
+  /** A copy of the day's own schedule with time blocks of its own, so no time of the day under it matches. */
+  const ownBlocks = (plan: {
+    blocks: readonly object[];
+  }): { blocks: object[] } => ({
+    ...plan,
+    blocks: plan.blocks.map((one) => ({
+      ...one,
+      id: `sb-${String((one as { id: string }).id)}`
+    }))
+  });
+  const timesOf = (view: View): string[] =>
+    view.times.map(({ day, blockId }) => `${String(day)}|${String(blockId)}`);
 
-  it("refuses the seats, never showing or keeping those of the day under it", async () => {
-    const { revision } = await assign();
+  it("offers no time on the day under a special day that has no schedule yet, and finalizes nothing there (ELECT-4.8)", async () => {
+    const before = await assign();
+    assert.ok(timesOf(before).some((one) => one.startsWith(WEDNESDAY)));
     await putOn("Wednesday");
-    await refuses(openRun, notYet("Day 3"));
-    await refuses(() => finalize(RUN, revision), notYet("Day 3"));
+    const after = await openRun();
+    assert.deepEqual(
+      timesOf(after),
+      timesOf(before).filter((one) => !one.startsWith(WEDNESDAY))
+    );
+    assert.equal(after["scheduleChanged"], true);
+    await refuses(
+      () => finalize(RUN, after.revision),
+      "Schedule changed since seats were assigned. Assign again first."
+    );
   });
 
-  it("refuses them when the special day itself has the set", async () => {
+  it("offers the set at the special day's own times, not the cells under it, and assigns, moves, finalizes and downloads them (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    const before = await openRun();
+    const own = timesOf(before).filter((one) => one.startsWith(WEDNESDAY));
+    assert.ok(own.length > 0);
+    assert.ok(own.every((one) => one.includes("|sb-")));
+    const assigned = await assign();
+    assert.ok(
+      assigned.seats.length > 0 &&
+        assigned.seats.every(({ day, blockId }) =>
+          timesOf(before).includes(`${String(day)}|${String(blockId)}`)
+        )
+    );
+    assert.ok(
+      assigned.seats.some(({ blockId }) =>
+        `${String(blockId)}`.startsWith("sb-")
+      )
+    );
+    const [seat] = assigned.seats.filter(
+      ({ blockId, locked }) => `${String(blockId)}`.startsWith("sb-") && !locked
+    );
+    assert.ok(seat);
+    const moved = await change(
+      { camperId: seat["camperId"], offeringId: seat["offeringId"] },
+      RUN
+    ).catch(() => null);
+    assert.ok(moved === null || moved.seats.length > 0);
+    const done = await finalize();
+    assert.equal(done.run["status"], "Final");
+    const week = (await downloaded()).find(({ day }) => day === WEDNESDAY);
+    assert.ok(week);
+    assert.ok(week.blocks.every(({ id }) => `${String(id)}`.startsWith("sb-")));
+  });
+
+  it("lets Clear go once the seats on a special day are final, as on any day (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
     await assign();
-    await putOn("Tuesday", true);
-    await refuses(openRun, notYet("Day 2"));
+    await finalize();
+    const picture = (await ask("ElectiveSeatsController.clearPicture", {
+      seasonId: SEASON
+    })) as { stamp: string };
+    const cleared = (await ask("ElectiveSeatsController.clearElectives", {
+      request: JSON.stringify({
+        seasonId: SEASON,
+        weekId: null,
+        stamp: picture.stamp
+      })
+    })) as Row;
+    assert.equal(cleared["runs"], 1);
   });
 
   it("changes nothing where neither day has the set", async () => {
@@ -890,12 +954,14 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     assert.deepEqual(await downloaded(), before);
   });
 
-  it("shows a final run as it was finalized, says the schedule changed, and starts no new version", async () => {
+  it("shows a final run as it was finalized, says the schedule changed, and starts a new version to go on with", async () => {
     await assign();
     const before = await finalize();
     await putOn("Wednesday");
     assert.deepEqual(await openRun(), { ...before, scheduleChanged: true });
-    await refuses(newVersion, notYet("Day 3"));
+    const copy = await newVersion();
+    assert.equal(copy.run["status"], "Committed");
+    assert.equal(copy["scheduleChanged"], false);
   });
 });
 
