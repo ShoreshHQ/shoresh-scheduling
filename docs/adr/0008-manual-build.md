@@ -1213,9 +1213,10 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      the name, those words and _Over its weekly limit_ on the tile always.
    - **Short of Goal** (Greg 2026-12-25: "can we just put that in the filter option?"). Pressing
      into Filter opens one choice under it, _Short of Goal_ and how many activities are, only when
-     any is. Chosen, the box says so with a × that takes it off; the drawer holds only those
+     any is. Chosen, the same box says _Short_ (its full words read out and on hover) with a × that
+     takes it off; the drawer holds only those
      activities, each showing how far it is (_3 of 4_) without the pointer, no special event or
-     elective set; typing narrows them. The number is of activities, so it equals the tiles shown
+     elective set. Typing starts a filter in its place. The number is of activities, so it equals the tiles shown
      (`measureWeek`'s under count adds up what each is missing). When the last one is placed it
      takes itself off.
    - **Order:** activities under their goal first, then the rest, each by name (the desktop

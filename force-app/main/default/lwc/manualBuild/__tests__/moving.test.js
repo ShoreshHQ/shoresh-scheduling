@@ -1359,7 +1359,7 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
   };
   const names = (element) => palette(element).tiles.map((t) => t.name);
 
-  it("Short of Goal shows as many activities as its count, and typing narrows them", async () => {
+  it("Short of Goal shows as many activities as its count, and typing takes its place", async () => {
     const element = await render(withRecords());
     await tell(element, "filter", { value: "boat" });
     await tell(element, "shortonly", { on: true });
@@ -1369,9 +1369,9 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     expect(names(element)).toEqual(["Soccer"]);
     expect(names(element)).toHaveLength(palette(element).short);
     await tell(element, "filter", { value: "boat" });
-    expect(names(element)).toEqual([]);
+    expect(palette(element).shortOnly).toBe(false);
+    expect(names(element)).toEqual(["Boating"]);
     await tell(element, "filter", { value: "" });
-    await tell(element, "shortonly", { on: false });
     expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
   });
 

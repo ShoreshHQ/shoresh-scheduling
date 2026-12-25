@@ -305,8 +305,10 @@ describe("c-build-palette (the drawer)", () => {
 
     it("chosen, the box says so and is read out with its number, and every tile shows its numbers", async () => {
       const element = await opened({ shortOnly: true, tiles: [TILES[0]] });
-      expect(q(element, '[data-id="short-off"]').textContent).toBe(
-        "Short of Goal"
+      expect(box(element).placeholder).toBe("Short");
+      expect(box(element).title).toBe("Short of Goal");
+      expect(box(element).getAttribute("aria-label")).toBe(
+        "Filter activities, Short of Goal"
       );
       expect(q(element, '[data-id="short-said"]').textContent).toBe(
         "Short of Goal: 1"
@@ -326,6 +328,7 @@ describe("c-build-palette (the drawer)", () => {
       await flush();
       expect(told()).toEqual([{ on: false }]);
       expect(q(element, '[data-id="short-off"]')).toBeNull();
+      expect(box(element).placeholder).toBe("Filter");
       expect(q(element, '[data-id="short-said"]').textContent).toBe("");
       expect(element.shadowRoot.activeElement).toBe(box(element));
       expect(list(element).hidden).toBe(true);

@@ -49,12 +49,18 @@ describe("the drawer's Filter, walked", () => {
           const at = String(width);
           await box.scrollIntoViewIfNeeded();
           await picture(page, `filter-rest-${at}`);
+          const places = async () => ({
+            box: await drawer.locator('[data-id="filter-box"]').boundingBox(),
+            tile: await drawer.locator(".tile").first().boundingBox()
+          });
+          const rest = await places();
 
           await box.click();
           await list.waitFor();
           await page.waitForTimeout(200);
           await picture(page, `filter-open-${at}`);
           assert.ok(await inFull(list), "all of the list shows");
+          assert.deepEqual(await places(), rest, "open, nothing moved");
           const said = await list.innerText();
           assert.match(said, /^Short of Goal\s+\d+$/);
           const count = Number(/\d+/.exec(said)?.[0]);
@@ -71,18 +77,15 @@ describe("the drawer's Filter, walked", () => {
             const [placed, goal] = words.split(" of ").map(Number);
             assert.ok((placed ?? 0) < (goal ?? 0), words);
           }
-          const word = await off.locator("span").evaluate((each) => {
-            const { left, right } = each.getBoundingClientRect();
-            const head = each.closest(".head")?.getBoundingClientRect();
-            return left >= (head?.left ?? 0) && right <= (head?.right ?? 0);
-          });
-          assert.ok(word, "the box says it whole");
+          assert.equal(await box.getAttribute("placeholder"), "Short");
+          assert.deepEqual(await places(), rest, "chosen, nothing moved");
 
-          await page.keyboard.type("zzz");
-          await drawer.getByText("No matches").waitFor();
-          await page.keyboard.press("ControlOrMeta+z");
-          assert.equal(await off.isVisible(), true, "Undo is the box's own");
+          await page.keyboard.type("arch");
+          await off.waitFor({ state: "detached" });
+          assert.deepEqual(await names.allTextContents(), ["Archery"]);
           await box.fill("");
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
           await off.click();
           await off.waitFor({ state: "detached" });
           assert.deepEqual(await names.allTextContents(), all);

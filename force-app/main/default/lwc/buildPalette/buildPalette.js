@@ -15,8 +15,8 @@ import { LightningElement, api } from "lwc";
  * drawer is taken out of the week.
  *
  * Pressing into Filter opens one choice under it, when any activity is short: "Short of Goal" and
- * how many are (Greg 2026-12-25). Chosen, the box says so, with a × that takes it off; the drawer
- * then holds only those activities, each with its numbers, and typing narrows them.
+ * how many are (Greg 2026-12-25). Chosen, the same box says "Short", with a × that takes it off; the
+ * drawer then holds only those activities, each with its numbers. Typing starts a filter instead.
  *
  * tiles: from the week editor's counts.js ({ id, name, over, words, said }). short: how many
  * activities are short of their goal; shortOnly: only they are shown. columns: how many columns the grid above has. heading: the camp's word for
@@ -37,8 +37,9 @@ import { LightningElement, api } from "lwc";
  * eventdragstart { id }, pickelective { id }, electivedragstart { id }, tilehover { id } (null
  * when the pointer or focus leaves the tile), removedrop { data }.
  */
-// The choice's words, everywhere they show.
+// The choice's words: in the list, read out and on hover, and in the box, which is narrower.
 const SHORT_WORDS = "Short of Goal";
+const SHORT_IN_BOX = "Short";
 
 // Between the box and its list: clear of the box's focus ring.
 const APART = 8;
@@ -100,7 +101,17 @@ export default class BuildPalette extends LightningElement {
   }
 
   get filterLabel() {
-    return `Filter ${String(this.heading || "").toLowerCase()}`;
+    const name = `Filter ${String(this.heading || "").toLowerCase()}`;
+    return this.shortOnly ? `${name}, ${SHORT_WORDS}` : name;
+  }
+  get filterWord() {
+    return this.shortOnly ? SHORT_IN_BOX : "Filter";
+  }
+  get filterHover() {
+    return this.shortOnly ? SHORT_WORDS : null;
+  }
+  get filterClass() {
+    return this.shortOnly ? "filter filter_short" : "filter";
   }
   get shortWords() {
     return SHORT_WORDS;

@@ -53,8 +53,8 @@
   color: var(--scheduler-text-2);
 }
 
-/* One box: what it shows only, when chosen, then what is typed. */
 .box {
+  position: relative;
   border-radius: var(--scheduler-s1);
   background: var(--scheduler-surface-drawer);
   box-shadow: var(--scheduler-well-in);
@@ -64,37 +64,35 @@
   box-shadow: var(--scheduler-focus-ring);
 }
 
-/* "Short of Goal" and its ×: pressed, it comes off. */
-.short {
-  box-sizing: border-box;
+/* The × at the box's end, while it says "Short". */
+.short-off {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--scheduler-s1);
-  width: 100%;
-  min-height: 24px;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   margin: 0;
-  padding: 0 var(--scheduler-s1);
+  padding: 0;
   border: 0;
   border-radius: var(--scheduler-s1);
   background: transparent;
   color: var(--scheduler-text-1);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
   cursor: pointer;
 }
 
-.short:hover {
+.short-off:hover {
   background: var(--scheduler-surface-hover);
 }
 
-.short:focus-visible {
+.short-off:focus-visible {
   outline: none;
   box-shadow: var(--scheduler-focus-ring);
 }
 
-.short svg {
+.short-off svg {
   flex: none;
   width: 12px;
   height: 12px;
@@ -144,6 +142,16 @@
 
 .filter::placeholder {
   color: var(--scheduler-text-2);
+}
+
+/* "Short" is a choice made, not a hint. */
+.filter_short {
+  padding-right: 24px;
+}
+
+.filter_short::placeholder {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
 }
 
 .filter:focus-visible {

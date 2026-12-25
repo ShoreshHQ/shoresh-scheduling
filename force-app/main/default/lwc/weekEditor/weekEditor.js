@@ -2777,6 +2777,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   handleFilter(event) {
     this.filter = event.detail.value;
+    // What is typed takes the place of "Short of Goal".
+    this.shortOnly = false;
   }
   /** Chosen, every short activity shows: what was typed goes. */
   handleShortOnly(event) {

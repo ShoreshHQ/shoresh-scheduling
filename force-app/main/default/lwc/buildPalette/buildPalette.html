@@ -10,26 +10,12 @@
       <div class={filterHeadClass}>
         <div class="head-in">
           <div class="box" data-id="filter-box">
-            <template lwc:if={shortOnly}>
-              <button
-                type="button"
-                class="short"
-                aria-label={shortOffName}
-                title={shortOffName}
-                onclick={handleShortOff}
-                data-id="short-off"
-              >
-                <span>{shortWords}</span>
-                <svg viewBox="0 0 12 12" aria-hidden="true">
-                  <path d="m3 3 6 6M9 3 3 9"></path>
-                </svg>
-              </button>
-            </template>
             <input
-              class="filter"
+              class={filterClass}
               type="search"
               role="combobox"
-              placeholder="Filter"
+              placeholder={filterWord}
+              title={filterHover}
               autocomplete="off"
               aria-label={filterLabel}
               aria-autocomplete="none"
@@ -44,6 +30,20 @@
               onblur={handleFilterBlur}
               data-id="palette-filter"
             />
+            <template lwc:if={shortOnly}>
+              <button
+                type="button"
+                class="short-off"
+                aria-label={shortOffName}
+                title={shortOffName}
+                onclick={handleShortOff}
+                data-id="short-off"
+              >
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="m3 3 6 6M9 3 3 9"></path>
+                </svg>
+              </button>
+            </template>
           </div>
           <div
             class="scheduler-pop list"
