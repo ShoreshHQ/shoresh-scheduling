@@ -1,6 +1,11 @@
 /** Files brought in: setup, lists, last year and choices. */
 import { FIELD } from "c/schema";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import {
+  bringInChoices,
+  checkChoices,
+  choicesSetup
+} from "./choices-import.ts";
 import type { Family } from "./door.ts";
 import { named } from "./fields.ts";
 import type { Here, Week } from "./here.ts";
@@ -59,6 +64,12 @@ export const imports = (
   };
   return {
     answers: {
+      "ChoicesImportController.choicesSetup": ({ seasonId }) =>
+        choicesSetup(camp, seasonId),
+      "ChoicesImportController.checkChoices": ({ request }) =>
+        checkChoices(camp, request),
+      "ChoicesImportController.bringInChoices": ({ request }) =>
+        bringInChoices(camp, clock, request),
       "ImportController.getSetupToReview": async ({ seasonId }) => {
         // The stamp first: a change between the two is refused needlessly, never missed.
         const seen = await stampNow(camp, seasonId);
