@@ -184,6 +184,8 @@ describe("special schedules and rainy days, walked", () => {
           await week.shows(wet, {});
           // The dry week is there as a version, from before it first rained.
           await week.within.locator('[data-id="versions-button"]').click();
+          // Only the newest kept by itself is listed until the others are asked for.
+          await week.within.locator('[data-id="versions-unfold"]').click();
           const version = week.within
             .locator('[data-id="versions-panel"] .version')
             .filter({ hasText: "Before rainy" });

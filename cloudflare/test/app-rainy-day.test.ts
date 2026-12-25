@@ -68,7 +68,8 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
     const save = async (
       cells: readonly (readonly [group: string, was: string, now: string])[],
       rain?: unknown,
-      isUndo = false
+      isUndo = false,
+      seen?: string | null
     ): Promise<Saved> => {
       const seenLocks = new Map<string, string>();
       for (const [group] of cells) {
@@ -98,7 +99,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
               request: {
                 scheduleId,
                 edits: [edit],
-                revision: await weeks.seen(screen, ONE),
+                revision: seen ?? (await weeks.seen(screen, ONE)),
                 engineNotes: null
               }
             }
@@ -227,6 +228,46 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       assert.equal(saved.revision === null, screen === "Manual");
       assert.deepEqual(await marks(), [full(ARCHERY)]);
     });
+
+    it("an edit sent as nothing, or of nothing, is refused in words", async () => {
+      for (const [edits, says] of [
+        [
+          [null],
+          "That change could not be read. Reload the page and try again."
+        ],
+        [
+          [{ runs: [null] }],
+          "That day is not in this schedule. Reload the page."
+        ]
+      ] as const) {
+        const asked = { scheduleId, edits };
+        await assert.rejects(
+          ask(
+            `${controller}.saveSlots`,
+            screen === "Manual"
+              ? asked
+              : {
+                  request: {
+                    ...asked,
+                    revision: await weeks.seen(screen, ONE),
+                    engineNotes: null
+                  }
+                }
+          ),
+          refused(says)
+        );
+      }
+    });
+
+    if (screen === "Generated") {
+      it("takes no marks alone onto a week someone changed since", async () => {
+        const seen = await weeks.seen(screen, ONE);
+        await put(0, "g02", SWIM);
+        const late = await save([], on(MONDAY, full(ARCHERY)), false, seen);
+        assert.deepEqual(late.conflicts, [0]);
+        assert.deepEqual(await marks(), []);
+      });
+    }
 
     it("a mark goes when its cell changes, for good, and stays when another does", async () => {
       await itRains();

@@ -11,7 +11,7 @@ import { rangeLabel } from "../../../screens/setup/time-blocks.ts";
 import { activityNamed, loose, NAME_LIMIT, tidy } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
+import { rowsSent, type Here, type Row } from "./here.ts";
 import { changing, type Now } from "./setup-edit.ts";
 import { notThere } from "./special-placing.ts";
 import {
@@ -45,9 +45,6 @@ interface Column {
 const MOST_BLOCKS = 40;
 const MOST_COLUMNS = 150;
 
-const rowsIn = (value: unknown): Row[] =>
-  Array.isArray(value) ? (value as Row[]) : [];
-
 function fileName(name: string): string {
   if (name.length > NAME_LIMIT) {
     throw refusalFromServer(
@@ -60,8 +57,8 @@ function fileName(name: string): string {
 /** The file's time blocks as the plan's own, and its columns; refused when they can't be a schedule. */
 function readFile(imported: Row): { blocks: Blocks; columns: Column[] } {
   const [blocks, columns] = [
-    rowsIn(imported["blocks"]),
-    rowsIn(imported["columns"])
+    rowsSent(imported["blocks"]),
+    rowsSent(imported["columns"])
   ];
   if (blocks.length === 0 || columns.length === 0) {
     throw refusalFromServer("No schedule could be read out of that file.");

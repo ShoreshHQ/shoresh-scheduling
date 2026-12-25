@@ -10,6 +10,14 @@ import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
 export type { Row };
+
+/** The rows a screen sent, each as one: what is no row at all has nothing in it, so it is refused as that. */
+export const rowsSent = (value: unknown): Row[] =>
+  Array.isArray(value)
+    ? value.map((one: unknown) =>
+        typeof one === "object" && one !== null ? (one as Row) : {}
+      )
+    : [];
 /** A week, and the season's special days and events with the days they are on. */
 export type Week = OpenedWeek &
   Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates"> & {

@@ -17,7 +17,7 @@ import {
   slotOf
 } from "../../../screens/records/slots.ts";
 import { refuseTheRest } from "./errors.ts";
-import type { Row, Week } from "./here.ts";
+import { rowsSent, type Row, type Week } from "./here.ts";
 
 const LOCKED = "1";
 const RUN = [
@@ -60,12 +60,12 @@ export interface EditSent {
 
 /** Null when it can't be read as one. */
 export function editSent(edits: unknown): EditSent | null {
-  const [edit, ...more] = listIn(edits) as Row[];
+  const [edit, ...more] = rowsSent(edits);
   if (edit === undefined || more.length > 0) {
     return null;
   }
   refuseTheRest(edit, ["runs", "rain"]);
-  const runs = listIn(edit["runs"]) as Row[];
+  const runs = rowsSent(edit["runs"]);
   for (const run of runs) {
     refuseTheRest(run, RUN);
   }
