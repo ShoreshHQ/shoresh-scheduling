@@ -705,11 +705,19 @@ describe("what an import guessed", () => {
     );
     const before = (await guessesOf()).map(({ field }) => field).sort();
     assert.deepEqual(before, ["often", "who"]);
+    await looksRight(activity.id, "who");
+    assert.deepEqual(
+      (await guessesOf()).map(({ field }) => field),
+      ["often"]
+    );
+    await restore("g2");
     await looksRight(activity.id, "often");
     assert.deepEqual(
       (await guessesOf()).map(({ field }) => field),
       ["who"]
     );
+    await looksRight(activity.id, "who");
+    assert.deepEqual(await guessesOf(), []);
   });
 
   it("lists a guess in the learned list, named as its record is called now", async () => {
