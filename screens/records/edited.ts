@@ -113,39 +113,88 @@ function rowAfter({ slots, locks }: Row, first: number, run: Run): Row {
   return { slots: now, locks: locksAfter(now, locks, first, run) };
 }
 
-/** The day with one group's row as given, its items those some cell uses. `items` names new ones. */
-function withRow(day: Day, g: number, row: Row, items: readonly Item[]): Day {
-  const slots = day.groups.map((_, at) =>
-    at === g ? row.slots : slotsIn(day, at)
-  );
-  const used = new Set(slots.flat().map(ownerOf));
-  const known = [...day.items];
-  for (const slot of row.slots) {
-    if (slot !== OPEN && !known.some((one) => slotOf(one) === ownerOf(slot))) {
-      known.push(items.find((one) => slotOf(one) === slot) ?? itemIn(slot));
+/**
+ * A day being changed. Its rows are read once and written once, however many groups change: a day
+ * written again for each would cost the square of its groups.
+ */
+class OpenDay {
+  readonly #day: Day;
+  readonly #rows: Row[];
+  /** How many cells each item is in, by the slot it is said as. */
+  readonly #uses = new Map<string, number>();
+  #items: Item[];
+  #isChanged = false;
+
+  constructor(day: Day) {
+    this.#day = day;
+    this.#rows = day.groups.map((_, g) => rowIn(day, g));
+    this.#items = [...day.items];
+    for (const { slots } of this.#rows) {
+      this.#count(slots, 1);
     }
   }
-  const kept = known.filter((one) => used.has(slotOf(one)));
-  const names = kept.map(slotOf);
-  const locks = day.groups.map((_, at) =>
-    (at === g ? row.locks : locksIn(day, at))
-      .map((locked) => (locked ? "1" : ""))
-      .join(",")
-  );
-  return {
-    ...day,
-    items: kept,
-    rows: slots.map((cells) =>
-      cells
-        .map((slot) =>
-          slot === OPEN || carriesOn(slot)
-            ? slot.slice(0, 1)
-            : String(names.indexOf(slot) + 1)
-        )
-        .join(",")
-    ),
-    locks: locks.some((marks) => marks.includes("1")) ? locks : []
-  };
+
+  #count(slots: readonly string[], by: 1 | -1): void {
+    for (const slot of slots) {
+      const owner = ownerOf(slot);
+      this.#uses.set(owner, (this.#uses.get(owner) ?? 0) + by);
+    }
+  }
+
+  row(g: number): Row {
+    const row = this.#rows[g];
+    if (row === undefined) {
+      throw new Error("the day has no such group");
+    }
+    return row;
+  }
+
+  /** One group's row as given. The day keeps the items some cell uses; `items` names new ones. */
+  put(g: number, row: Row, items: readonly Item[]): void {
+    this.#count(this.row(g).slots, -1);
+    this.#count(row.slots, 1);
+    this.#rows[g] = row;
+    this.#isChanged = true;
+    const known = new Set(this.#items.map(slotOf));
+    for (const slot of row.slots) {
+      if (slot !== OPEN && !known.has(ownerOf(slot))) {
+        known.add(ownerOf(slot));
+        this.#items.push(
+          items.find((one) => slotOf(one) === slot) ?? itemIn(slot)
+        );
+      }
+    }
+    this.#items = this.#items.filter(
+      (one) => (this.#uses.get(slotOf(one)) ?? 0) > 0
+    );
+  }
+
+  /** The day as it is now: the very one it was when nothing was put in it. */
+  written(): Day {
+    if (!this.#isChanged) {
+      return this.#day;
+    }
+    const numbers = new Map(
+      this.#items.map((one, i) => [slotOf(one), i + 1] as const).toReversed()
+    );
+    const locks = this.#rows.map((row) =>
+      row.locks.map((locked) => (locked ? "1" : "")).join(",")
+    );
+    return {
+      ...this.#day,
+      items: this.#items,
+      rows: this.#rows.map(({ slots }) =>
+        slots
+          .map((slot) =>
+            slot === OPEN || carriesOn(slot)
+              ? slot.slice(0, 1)
+              : String(numbers.get(slot) ?? 0)
+          )
+          .join(",")
+      ),
+      locks: locks.some((marks) => marks.includes("1")) ? locks : []
+    };
+  }
 }
 
 /** The days with runs made, whatever is there now. One whose cells are gone changes nothing. */
@@ -154,21 +203,17 @@ export function withRuns(
   runs: readonly Run[],
   items: readonly Item[]
 ): readonly Day[] {
-  return runs.reduce(
-    (now, run) =>
-      now.map((day) => {
-        const at = day.date === run.date ? placeOf(day, run) : null;
-        return at === null
-          ? day
-          : withRow(
-              day,
-              at.g,
-              rowAfter(rowIn(day, at.g), at.first, run),
-              items
-            );
-      }),
-    days
-  );
+  const byDate = Map.groupBy(runs, ({ date }) => date);
+  return days.map((day) => {
+    const open = new OpenDay(day);
+    for (const run of byDate.get(day.date) ?? []) {
+      const at = placeOf(day, run);
+      if (at !== null) {
+        open.put(at.g, rowAfter(open.row(at.g), at.first, run), items);
+      }
+    }
+    return open.written();
+  });
 }
 
 /** One group's day, before a change and after it, as the core's lock gate compares them. */
@@ -262,13 +307,13 @@ function wrongIn(
   return null;
 }
 
-/** The first cell of a run that isn't as its person saw it, or null. */
-function changedCell(day: Day, run: Run): string | null {
-  const at = placeOf(day, run);
-  if (at === null) {
-    return run.timeBlocks[0] ?? "";
-  }
-  const { slots, locks } = rowIn(day, at.g);
+/** The first cell of a run that isn't as its person saw it, or null. `row`: its group's, as it is now. */
+function changedCell(
+  day: Day,
+  at: NonNullable<ReturnType<typeof placeOf>>,
+  { slots, locks }: Row,
+  run: Run
+): string | null {
   const differs = run.timeBlocks.findIndex(
     (_, i) =>
       slots[at.first + i] !== run.before[i] ||
@@ -361,21 +406,30 @@ function handEdited(
     return { is: "already" };
   }
   const items = itemsFor(days, edit, setupName);
-  let now = days;
+  const open = days.map((day) => ({ day, now: new OpenDay(day) }));
   for (const run of edit.runs) {
-    const day = now.find(({ date }) => date === run.date);
-    const timeBlock = day === undefined ? "" : changedCell(day, run);
-    if (timeBlock !== null) {
+    const its = open.find(({ day }) => day.date === run.date);
+    const at = its === undefined ? null : placeOf(its.day, run);
+    const timeBlock =
+      its === undefined || at === null
+        ? (run.timeBlocks[0] ?? "")
+        : changedCell(its.day, at, its.now.row(at.g), run);
+    if (its === undefined || at === null || timeBlock !== null) {
       return {
         is: "changed",
-        at: { date: run.date, group: run.group, timeBlock }
+        at: { date: run.date, group: run.group, timeBlock: timeBlock ?? "" }
       };
     }
-    now = withRuns(now, [run], "is" in items ? [] : items);
+    its.now.put(
+      at.g,
+      rowAfter(its.now.row(at.g), at.first, run),
+      "is" in items ? [] : items
+    );
   }
   if ("is" in items) {
     return items;
   }
+  const now = open.map((one) => one.now.written());
   const rows = new Map(
     edit.runs.map(({ date, group }) => [`${date}|${group}`, { date, group }])
   );
@@ -423,30 +477,33 @@ export function withLockChange(
     return null;
   }
   let named = 0;
-  const changed = days.map((day) =>
-    date !== null && date !== day.date
-      ? day
-      : day.groups.reduce((now, { id }, g) => {
-          if (group !== null && group !== id) {
-            return now;
-          }
-          const { slots, locks } = rowIn(now, g);
-          const next = [...locks];
-          day.blocks.forEach((block, b) => {
-            if (timeBlock !== null && timeBlock !== block.id) {
-              return;
-            }
-            named += 1;
-            const at = placementAt(slots, b);
-            if (isReached(at.slot, change)) {
-              next.fill(lock, at.first, at.first + at.length);
-            }
-          });
-          return next.every((locked, b) => locked === locks[b])
-            ? now
-            : withRow(now, g, { slots, locks: next }, []);
-        }, day)
-  );
+  const changed = days.map((day) => {
+    if (date !== null && date !== day.date) {
+      return day;
+    }
+    const open = new OpenDay(day);
+    day.groups.forEach(({ id }, g) => {
+      if (group !== null && group !== id) {
+        return;
+      }
+      const { slots, locks } = open.row(g);
+      const next = [...locks];
+      day.blocks.forEach((block, b) => {
+        if (timeBlock !== null && timeBlock !== block.id) {
+          return;
+        }
+        named += 1;
+        const at = placementAt(slots, b);
+        if (isReached(at.slot, change)) {
+          next.fill(lock, at.first, at.first + at.length);
+        }
+      });
+      if (next.some((locked, b) => locked !== locks[b])) {
+        open.put(g, { slots, locks: next }, []);
+      }
+    });
+    return open.written();
+  });
   return named === 0 ? null : changed;
 }
 
