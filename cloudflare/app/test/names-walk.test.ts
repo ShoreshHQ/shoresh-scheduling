@@ -219,6 +219,20 @@ describe("names, walked", () => {
           assert.ok(seen.over, `${at}: nothing lies over a name`);
         };
         const { within, out } = await built(page);
+        // At rest they lie clear of the first row's edge and focus ring.
+        const above = await within
+          .locator("c-schedule-grid [data-cell]")
+          .first()
+          .evaluate((cell) => {
+            const head = (cell.getRootNode() as ShadowRoot).querySelector(
+              ".grid_header"
+            );
+            return (
+              cell.getBoundingClientRect().top -
+              (head?.getBoundingClientRect().bottom ?? 0)
+            );
+          });
+        assert.ok(above >= 2, `${String(above)} above the first row`);
         await inView(within, "generated");
         await page.setViewportSize({ width: 390, height: 560 });
         await page.waitForTimeout(400);
