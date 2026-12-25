@@ -549,6 +549,43 @@ describe("an archived season", () => {
     assert.equal((await seasons())[0]?.["Archived__c"], false);
   });
 
+  it("takes no change by hand, no week put in place of another, and none started", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    const about = { programId: CAMP.program.id, weekId: CAMP.week.id };
+    const built = await build();
+    await ask("ManualBuildController.startBlankWeek", about);
+    const which = {
+      season: SEASON.id,
+      program: CAMP.program.id,
+      week: CAMP.week.id
+    };
+    const manual = `manual-${CAMP.program.id}-${CAMP.week.id}`;
+    const now = await camp.weeks();
+    await ask("SeasonArchive.archive", { seasonId: SEASON.id });
+    await assert.rejects(
+      camp.records.replace(which, (week) => ({ week })),
+      says(ARCHIVED)
+    );
+    for (const [screen, scheduleId] of [
+      ["GeneratedScheduleController", built],
+      ["ManualBuildController", manual]
+    ] as const) {
+      await assert.rejects(
+        ask(`${screen}.addActivity`, { scheduleId, name: "Kites" }),
+        says(ARCHIVED)
+      );
+    }
+    await assert.rejects(
+      ask("GeneratedScheduleController.setLocks", {
+        scheduleId: built,
+        changes: [{ action: "Lock", dateValue: CAMP.week.startDate }],
+        revision: (await hereIn(camp).ofSchedule(built)).seen
+      }),
+      says(ARCHIVED)
+    );
+    assert.deepEqual(await camp.weeks(), now);
+  });
+
   it("keeps its versions and what is published as they are", async () => {
     await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
     const draft = await build();

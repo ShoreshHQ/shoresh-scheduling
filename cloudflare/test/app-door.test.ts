@@ -259,6 +259,85 @@ describe("today's screens' door, over the camp in this tab", () => {
     await isThere(1, ["first", "again"]);
   });
 
+  it("replaces a whole week as a person chose, its locks and frame too, with a family's rows or not at all", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    let full = false;
+    const storage = tab(() => full);
+    const camp = open(storage);
+    const which = { season: "season", program: "p2", week: "w2" };
+    const fact = (id: string) =>
+      ({ kind: "goneHolders", id, row: { id } }) as const;
+    const opened = () => hereIn(camp).opened();
+    const [first] = (await opened()).schedule.days;
+    assert.ok(first);
+    assert.ok(first.locks.some((row) => row.includes("1")));
+    const bare = {
+      ...first,
+      groups: first.groups.slice(1),
+      rows: first.rows.slice(1).map((row) => row.replace(/[^,]/g, "")),
+      items: [],
+      locks: []
+    };
+    const week = { option: 3, notes: null, days: [bare] };
+
+    // Given the week as it is; null changes nothing.
+    assert.equal(
+      await camp.records.replace(which, ({ rev, option, days }) => {
+        assert.deepEqual([rev, option], [0, null]);
+        assert.deepEqual(days[0], first);
+        return null;
+      }),
+      null
+    );
+    full = true;
+    await assert.rejects(
+      camp.records.replace(which, () => ({ week, beside: [fact("full")] })),
+      refused(/didn't keep it/)
+    );
+    full = false;
+    await assert.rejects(
+      camp.records.replace(which, () => ({
+        week: { ...week, days: [{ ...bare, date: "today" }] },
+        beside: [fact("wrong")]
+      })),
+      /Not a week/
+    );
+    for (const other of [
+      { ...which, week: "w9" },
+      { ...which, program: "p9" },
+      { ...which, season: "s9" }
+    ]) {
+      await assert.rejects(
+        camp.records.replace(other, () => ({ week })),
+        refused(/nothing was changed/)
+      );
+    }
+    assert.deepEqual(await camp.weeks(), []);
+    assert.deepEqual(camp.kept("goneHolders"), []);
+
+    const seen = await camp.records.replace(which, () => ({
+      week,
+      beside: [fact("kept")]
+    }));
+    for (const one of [camp, open(storage)]) {
+      const now = await hereIn(one).opened();
+      assert.equal(now.seen, seen);
+      assert.deepEqual(now.schedule, week);
+      assert.deepEqual(one.kept("goneHolders"), [{ id: "kept" }]);
+    }
+    // In turn: the second is given what the first left.
+    const revs: number[] = [];
+    await Promise.all(
+      [1, 2].map(() =>
+        camp.records.replace(which, ({ rev }) => {
+          revs.push(rev);
+          return { week };
+        })
+      )
+    );
+    assert.deepEqual(revs, [1, 2]);
+  });
+
   it("lays a week down once for each setup, and one of a setup since changed isn't saved", async () => {
     let laid = 0;
     const camp = open(tab(), MEDIUM, (request) => {
@@ -350,6 +429,13 @@ describe("today's screens' door, over the camp in this tab", () => {
     );
     assert.ok("answer" in ((await save(2)) as object));
     assert.equal((await camp.weeks())[0]?.option, 2);
+    // A person's own change of the whole week keeps those names too, so the next build is saved.
+    const { schedule } = await here.opened();
+    await camp.records.replace(
+      { season: "season", program: "p2", week: "w2" },
+      () => ({ week: schedule })
+    );
+    assert.ok("answer" in ((await save(3)) as object));
   });
 
   it("refuses a schedule with anything wrong or more in it as it is kept, so the camp still opens", async (t) => {

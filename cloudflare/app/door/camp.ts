@@ -7,12 +7,15 @@
  * to setup, and read back with `kept`.
  */
 import { campInThisBrowser } from "../../../screens/records/camp-in-browser.ts";
-import type { Answer } from "../../../screens/records/failure.ts";
+import { refused, type Answer } from "../../../screens/records/failure.ts";
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
-import type {
-  CampRecords,
-  Change,
-  Day
+import {
+  day,
+  MOST_DAYS,
+  type CampRecords,
+  type Change,
+  type Day,
+  type DayCells
 } from "../../../screens/records/records.ts";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
@@ -22,7 +25,7 @@ import {
   type SetupSaved
 } from "../../../screens/records/setup.ts";
 import { keyOf } from "../../../screens/records/setup-plan.ts";
-import { readAs } from "../../../screens/records/shape.ts";
+import { list, readAs } from "../../../screens/records/shape.ts";
 import {
   archivedRefusal,
   BRING_IT_BACK
@@ -74,6 +77,12 @@ export interface About {
 /** One program's week as it is kept. */
 export type KeptWeek = KeptCamp["schedules"][number];
 
+/** What a person's own action on the whole week makes of it, and the families' rows that go with it. */
+export interface WeekReplaced {
+  readonly week: Pick<KeptWeek, "option" | "notes" | "days">;
+  readonly beside?: readonly KeptRow[];
+}
+
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
@@ -118,6 +127,16 @@ export interface CampInTab {
       change: Change,
       beside?: readonly KeptRow[]
     ) => ReturnType<CampRecords["save"]>;
+    /**
+     * The whole week as a person chose to have it, its locks, time blocks and groups too (Start over,
+     * Restore, Apply to other weeks, Update to match setup): what the lock gate leaves to them
+     * (LockGate, LOCK-4.13), and `save` can't do. `plan` is given the week as it is when its turn
+     * comes; null changes nothing. Answers the week's new `seen`, or null when nothing was kept.
+     */
+    readonly replace: (
+      which: WhichWeek,
+      plan: (now: KeptWeek) => WeekReplaced | null
+    ) => Promise<string | null>;
   };
   /** This week as setup alone lays it down now, whatever is built in it. */
   readonly asSetUp: (program: string, week: string) => Promise<Started>;
@@ -198,32 +217,34 @@ function differences(
 }
 
 /**
- * A build with every fixed and recurring activity by the name this week was kept with: one renamed
- * in setup since is still the one that was there, and the store would take it for another.
+ * Days with every fixed and recurring activity by the name this week was kept with: one renamed in
+ * setup since is still the one that was there, and the store would take it for another.
  */
-function asNamedThere(change: Change, there: KeptWeek | undefined): Change {
-  if (change.what === "handEdit" || change.what === "locks") {
-    return change;
-  }
+function asNamedThere<T extends DayCells>(
+  days: readonly T[],
+  there: readonly Day[]
+): T[] {
   const names = new Map(
-    (there?.days ?? []).flatMap(({ items }) =>
+    there.flatMap(({ items }) =>
       items
         .filter(({ kind }) => kind !== "A")
         .map(({ id, name }) => [id, name] as const)
     )
   );
-  return {
-    ...change,
-    days: change.days.map((day) => ({
-      ...day,
-      items: day.items.map((item) =>
-        item.id === null || item.kind === "A"
-          ? item
-          : { ...item, name: names.get(item.id) ?? item.name }
-      )
-    }))
-  };
+  return days.map((day) => ({
+    ...day,
+    items: day.items.map((item) =>
+      item.id === null || item.kind === "A"
+        ? item
+        : { ...item, name: names.get(item.id) ?? item.name }
+    )
+  }));
 }
+
+const isWeek =
+  ({ season, program, week }: WhichWeek) =>
+  (one: WhichWeek): boolean =>
+    one.season === season && one.program === program && one.week === week;
 
 const rowsOf = <K extends KeptKind>(
   rows: readonly KeptRow[],
@@ -307,6 +328,10 @@ export function campInThisTab(
       askCore
     );
 
+  /** The week as it is now: laid down by setup's names now when no one has built it. */
+  const weekThere = (camp: KeptCamp, which: WhichWeek): KeptWeek | undefined =>
+    [...touched(camp), ...started.map(({ week }) => week)].find(isWeek(which));
+
   let last: Promise<unknown> = Promise.resolve();
   /** One at a time: a save waits for the core between looking at the camp and keeping it. */
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -347,11 +372,9 @@ export function campInThisTab(
   async function startIfNew(which: WhichWeek): Promise<void> {
     const camp = await campNow();
     const { season, program, week } = which;
-    const isThis = (one: WhichWeek): boolean =>
-      one.season === season && one.program === program && one.week === week;
     const setup = seasonsIn(camp).find((one) => one.season.id === season);
     if (
-      [...touched(camp), ...started.map((one) => one.week)].some(isThis) ||
+      weekThere(camp, which) !== undefined ||
       setup === undefined ||
       !setup.programs.some(({ id }) => id === program) ||
       !setup.weeks.some(({ id }) => id === week)
@@ -416,6 +439,15 @@ export function campInThisTab(
     throw refusalFromServer(
       `${archivedRefusal(name, named.trim() === "" ? undefined : named)} ${BRING_IT_BACK}`
     );
+  };
+  /** Before a week is changed, or laid down to be. */
+  const refuseIfArchived = async ({
+    season
+  }: Pick<WhichWeek, "season">): Promise<void> => {
+    if (isArchived(season)) {
+      const about = { of: season };
+      refuseArchived(setupOf(await campNow(), season), about);
+    }
   };
   /** Refuses any change to a schedule of an archived season, or to what is known of one (WEEK-1.10). */
   const refuseTheirSchedules = (rows: readonly KeptRow[]): void => {
@@ -539,22 +571,61 @@ export function campInThisTab(
         }),
       save: (change, rows = []) =>
         inTurn(async () => {
-          if (isArchived(change.season)) {
-            const about = { of: change.season };
-            refuseArchived(setupOf(await campNow(), about.of), about);
-          }
+          await refuseIfArchived(change);
           await startIfNew(change);
-          // Laid down by setup's names now when no one has built it: an older version may still
-          // have others.
-          const there = [
-            ...touched(await campNow()),
-            ...started.map((one) => one.week)
-          ].find(
-            ({ program, week }) =>
-              program === change.program && week === change.week
-          );
-          const named = asNamedThere(change, there);
+          const there = weekThere(await campNow(), change);
+          const named =
+            change.what === "builtWeek" || change.what === "restoredWeek"
+              ? {
+                  ...change,
+                  days: asNamedThere(change.days, there?.days ?? [])
+                }
+              : change;
           return saved(({ records }) => records.save(named), rows);
+        }),
+      replace: (which, plan) =>
+        inTurn(async () => {
+          await refuseIfArchived(which);
+          await startIfNew(which);
+          const camp = await campNow();
+          const isThis = isWeek(which);
+          const now = weekThere(camp, which);
+          if (now === undefined) {
+            const { program, week } = which;
+            throw thrown(refused("noSuchWeek", { program, week }).failure);
+          }
+          const planned = plan(now);
+          if (planned === null) {
+            return null;
+          }
+          const { week, beside: rows = [] } = planned;
+          const days = readAs(
+            list(day, MOST_DAYS),
+            asNamedThere(week.days, now.days)
+          );
+          if ("failure" in days) {
+            throw new Error(`Not a week: ${JSON.stringify(days.failure)}`);
+          }
+          const next = {
+            ...now,
+            option: week.option,
+            notes: week.notes,
+            days: days.answer,
+            rev: now.rev + 1
+          };
+          kept.keep(
+            {
+              ...camp,
+              schedules: [...touched(camp).filter((one) => !isThis(one)), next]
+            },
+            rows
+          );
+          started = started.filter((one) => !isThis(one.week));
+          store = undefined;
+          const revision =
+            camp.seasons.find(({ setup }) => setup.season.id === which.season)
+              ?.revision ?? "";
+          return `${revision}.${String(next.rev)}`;
         })
     },
     asSetUp: async (program, week) => {

@@ -31,7 +31,8 @@ What Salesforce would supply, and who does here:
   answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
-- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
+- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
+  either way with `test/gestures.ts`.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
@@ -79,9 +80,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
   none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
   by that family; until then Publish refuses such a week.
-- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
-- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
-  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
+- **Manual Build's week** is a kept schedule, opened by `openManualDraft` (`manual-draft.ts`) and started blank or
+  as another week by `manual-start.ts`, over `copy-week.ts` and `week-rules.ts` (why something can't go in a week).
+- **Changes made by hand** are `hand-edits.ts` on both screens. The generated week's go through `camp.records`, whose
+  rules decide them, locks included. To put whole days in its place use `camp.records.replace`, which is given the
+  week as it is when its turn comes and refuses it all when that isn't the week that was seen.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
