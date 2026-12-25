@@ -154,13 +154,23 @@
                       type="button"
                       role="menuitem"
                       class="scheduler-pop-row moves"
-                      aria-label={line.text}
-                      data-value={line.value}
+                      aria-label={line.said}
+                      aria-expanded={line.expanded}
+                      onclick={handleMovementRow}
+                      data-group={line.value}
                     >
                       <span>{line.name}</span>
                       <span class="scheduler-pop-end"><b>{line.total}</b></span>
-                      <span class="moves-days">{line.daysText}</span>
                     </button>
+                    <template for:each={line.shown} for:item="day">
+                      <p
+                        key={day.key}
+                        class="scheduler-pop-row scheduler-pop-row_inner moves-day"
+                      >
+                        <span>{day.name}</span>
+                        <span class="scheduler-pop-end">{day.changes}</span>
+                      </p>
+                    </template>
                   </template>
                 </c-rail-sub>
               </template>

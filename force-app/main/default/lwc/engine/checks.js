@@ -807,7 +807,7 @@ function walks(ctx, words) {
     }
     const total = days.reduce((sum, { changes }) => sum + changes, 0);
     const each = days
-      .map((day) => `${words.dayName(day.dateValue)} ${day.changes}`)
+      .map((day) => `${words.dayName(day.dateValue)}: ${day.changes}`)
       .join(", ");
     rows.push({
       groupId,

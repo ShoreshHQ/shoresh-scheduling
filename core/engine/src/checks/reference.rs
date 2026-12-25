@@ -1112,7 +1112,7 @@ impl<'a> Ctx<'a> {
                     total += changes;
                     days.push(json!({ "dateValue": day.date_value, "changes": changes }));
                     said.push(format!(
-                        "{} {changes}",
+                        "{}: {changes}",
                         day_word(&day.date, self.m.numbered_from)
                     ));
                 }

@@ -368,6 +368,66 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("lists each group's changes of area in Build, most first, on a desktop and a phone", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const week = await built(page);
+        const movement = week.within.locator('[data-id="movement"]');
+        const rows = movement.locator(".moves:visible");
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await week.choose("build-menu", '[data-id="movement"]');
+          await rows.first().waitFor();
+          await rows.first().click();
+          const day = movement.locator(".moves-day:visible");
+          await day.first().waitFor();
+          await page.mouse.move(2, 2);
+          const lines = await day.allInnerTexts();
+          const sum = lines
+            .map((line) => Number(line.split("\n").at(-1)))
+            .reduce((all, n) => all + n, 0);
+          await picture(page, `movement-${String(width)}`);
+          const said = await rows.evaluateAll((all) =>
+            all.map((row) => {
+              const { left, right } = row.getBoundingClientRect();
+              const total = row.querySelector("b")?.textContent;
+              return { left, right, total: Number(total) };
+            })
+          );
+          const about = `${String(width)}: ${JSON.stringify(said)}`;
+          const totals = said.map(({ total }) => total);
+          assert.equal(sum, said[0]?.total, `${about}: ${lines.join()}`);
+          assert.ok(said.length > 1 && totals.every((n) => n >= 2), about);
+          assert.deepEqual(
+            totals,
+            totals.toSorted((a, b) => b - a),
+            about
+          );
+          assert.ok(
+            said.every(({ left, right }) => left >= 0 && right <= width),
+            about
+          );
+          // Another opens in its place; a menu's row, by the keys too.
+          await rows.nth(1).focus();
+          await page.keyboard.press("Enter");
+          assert.deepEqual(
+            await rows.evaluateAll((all) =>
+              all.flatMap((row, n) =>
+                row.getAttribute("aria-expanded") === "true" ? [n] : []
+              )
+            ),
+            [1],
+            about
+          );
+          await page.reload();
+          await week.cells.first().waitFor();
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
   it("moves nothing with the view", () =>
     chrome.walked(
       DESK,

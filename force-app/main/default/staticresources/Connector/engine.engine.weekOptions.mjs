@@ -417,8 +417,9 @@ function areaAt(st, g, d, blockId) {
 
 /**
  * How many more times the group would change area of camp that day with act placed at block b
- * (ADR 0031 piece C, protocol 4.6): 0, 1 or 2. Counted as the Why list counts walks: between the
- * nearest placements before and after with an area, so an activity with no area, or a camp with
+ * (ADR 0031 piece C, protocol 4.6): 0, 1 or 2. Counted between the
+ * nearest placements before and after with an area (the movement list counts otherwise, CORE-6.21),
+ * so an activity with no area, or a camp with
  * fewer than two areas (sameness.js gives no activity one then), is always 0.
  */
 export function walksAdded(st, act, g, d, b) {

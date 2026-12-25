@@ -11,18 +11,9 @@
   position: relative;
 }
 
-/* Movement: a group and its total, its days beneath. */
-.moves {
-  flex-wrap: wrap;
-  row-gap: 2px;
-  padding-top: var(--scheduler-s2);
-  padding-bottom: var(--scheduler-s2);
-}
-
-.moves-days {
-  flex-basis: 100%;
+/* Movement: a group's days, open under it. */
+.moves-day {
   color: var(--scheduler-text-2);
-  font-variant-numeric: tabular-nums;
 }
 
 /* A menu row whose rows are open under it turns its chevron up. */
