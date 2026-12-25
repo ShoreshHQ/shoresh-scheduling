@@ -132,8 +132,18 @@ describe("the choice", () => {
   });
 
   it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
-    const page = await visit();
-    console.log("DIAG1", await page.run(`JSON.stringify([getComputedStyle(document.querySelector("a.choice")).visibility, document.querySelector(".choosing").className, [...document.fonts].map((f) => f.weight + f.status), Math.round(performance.now())])`));
+    const page = await browser.page();
+    await page.first(`window.tl = [];
+      const mark = (what) => tl.push([what, Math.round(performance.now())]);
+      addEventListener("load", () => mark("load"));
+      document.addEventListener("DOMContentLoaded", () => {
+        new MutationObserver(() => { if (document.querySelector(".choosing.ready")) mark("ready"); }).observe(document.querySelector(".choosing"), { attributes: true });
+        mark("dcl");
+      });
+      addEventListener("keydown", () => mark("key"), true);
+      addEventListener("focusin", (e) => mark("focus " + e.target.tagName), true);`);
+    await page.goto(address(""));
+    try {
     await page.press("Tab");
     assert.match(
       String(await focused(page)),
@@ -150,6 +160,10 @@ describe("the choice", () => {
     assert.equal(await focused(page), "All Camps");
     await page.press("Enter");
     await arrived(page, "/try/");
+    } catch (error) {
+      console.log("DIAG1", JSON.stringify(await page.run("tl")), String(await page.run("getComputedStyle(document.querySelector('a.choice')).visibility")));
+      throw error;
+    }
     await page.close();
   });
 

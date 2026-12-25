@@ -23,13 +23,23 @@ jobs:
         working-directory: core
         run: ./build-wasm.sh --features live --target-dir target/live
       - run: npm ci
-      - name: trial-page.test.ts, 15 times
+      - name: trial-page.test.ts, 4 times, with what each failure said
         run: |
           mkdir -p /tmp/runs
-          for i in $(seq 1 15); do
+          for i in 1 2 3 4; do
             node --test --import ./test/limit.ts --test-concurrency=1 test/trial-page.test.ts > /tmp/runs/$i.log 2>&1 || true
             echo "run $i: $(grep -c '^ *not ok' /tmp/runs/$i.log) not ok"
-            grep -E '^ *not ok|DIAG' /tmp/runs/$i.log | cut -c1-400 || true
           done
-          echo "RUNS WITH A FAILURE: $(grep -l '^ *not ok' /tmp/runs/*.log | wc -l) of 15"
-          if grep -q '^ *not ok' /tmp/runs/*.log; then exit 1; fi
+          echo "=== what run 1 said"; grep -E -A14 '^ *not ok' /tmp/runs/1.log | grep -vE "^ *(at |async )" | cut -c1-300 | head -150
+          grep -h DIAG /tmp/runs/*.log | cut -c1-700 | sort | uniq -c | head -30
+      - name: the keyboard test 40 times, with two busy loops taking the runner's two cores
+        run: |
+          nproc
+          yes > /dev/null & yes > /dev/null &
+          fails=0
+          for i in $(seq 1 40); do
+            node --test --import ./test/limit.ts --test-concurrency=1 --test-name-pattern="keyboard alone" test/trial-page.test.ts > /tmp/k.log 2>&1 || true
+            if grep -q '^ *not ok' /tmp/k.log; then fails=$((fails+1)); grep -h DIAG1 /tmp/k.log | cut -c1-500; fi
+          done
+          kill %1 %2 || true
+          echo "KEYBOARD FAILURES: $fails of 40"
