@@ -12,6 +12,7 @@
     "bench",
     "build",
     "app/build.ts",
+    "app/camps.ts",
     "app/licences.ts",
     "app/serve.ts",
     "app/test",
