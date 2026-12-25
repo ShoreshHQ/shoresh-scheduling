@@ -181,12 +181,16 @@ describe("how long a preview camp lives", () => {
 
   it("goes on when it is back hours later from another site, and in a tab that slept as long", () =>
     RealTabs.walked(async (real) => {
-      const [page, asleep] = [await real.camp(), await real.camp("medium", 20)];
+      const [page, asleep] = [
+        await real.camp("medium", 20),
+        await real.camp("medium", 20)
+      ];
       for (const one of [page, asleep]) {
         await rename(one, "Acorn Owls");
       }
       const wakes = await real.sleeps(asleep);
       await page.goto("data:text/html,elsewhere");
+      // On the computer's own clock again, as the one that wakes is.
       await page.addInitScript(turn, 20);
       await page.evaluate(() => {
         history.back();
