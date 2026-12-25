@@ -108,3 +108,37 @@ it("and so does a Lock of a whole day", () => {
     assert.ok(read <= 6 * groups, `${String(read)} for ${String(groups)} rows`);
   }
 });
+
+it("a Lock and its Unlock leave the day as it was: its cells name the same items, and no lock is kept", () => {
+  const opened = builtWeek(5);
+  const [monday, ...others] = opened.schedule.days;
+  assert.ok(monday);
+  const first = monday.items[Number(monday.rows[0]?.split(",")[0]) - 1];
+  assert.ok(first);
+  // Called two things, as when it was renamed: the first is what its cells say.
+  const items = [...monday.items, { ...first, name: "Its Old Name" }];
+  const days = [{ ...monday, items }, ...others];
+  const week = { ...opened, schedule: { ...opened.schedule, days } };
+  const lock = (from: OpenedWeek, isLocked: boolean): OpenedWeek =>
+    rowsReadFor(from, {
+      what: "locks",
+      season: opened.season.id,
+      program: opened.program.id,
+      week: opened.week.id,
+      seen: opened.seen,
+      lock: isLocked,
+      date: monday.date,
+      group: null,
+      timeBlock: null
+    }).after;
+  const named = ({ schedule }: OpenedWeek): unknown[] =>
+    (schedule.days[0]?.rows ?? []).map((row) =>
+      row.split(",").map((n) => schedule.days[0]?.items[Number(n) - 1]?.name)
+    );
+  const locked = lock(week, true);
+  assert.deepEqual(named(locked), named(opened));
+  assert.notDeepEqual(locked.schedule.days[0]?.locks, []);
+  const back = lock(locked, false);
+  assert.deepEqual(named(back), named(opened));
+  assert.deepEqual(back.schedule.days[0]?.locks, []);
+});
