@@ -33,7 +33,8 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   (2026-12-19: #771 and #774 each failed after more than an hour and needed a second full run; #779
   ran its own class first and its batch passed). One helper at a time has the org: ask the
   coordinator for the turn, and say when it is back. CI doesn't wait for you, so check for a CI run
-  before every step, not once.
+  before every step, not once: as its own command, whose answer you read before you deploy in the
+  next one (the guard looks once, before a command starts, so it misses a run that begins meanwhile).
   1. Deploy your branch (the command above without `--dry-run`).
   2. Run each test class you wrote or changed:
      `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.

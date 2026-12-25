@@ -267,6 +267,10 @@ const blankNote: Shape<BlankNote> = (value, at) => {
   return [oneOf("atOnce", "fit")(field, `${at}[0]`), whose];
 };
 
+const count = whole(0, 1000000);
+/** The imported week's name, and how many cells the build filled. */
+const floorOfBuild = { name: orNull(name), built: count };
+
 /**
  * Why cells are Open, as the core writes it to be kept with the week (its `writeWhy` call's
  * `notes`): codes and ids, said in the camp's words when shown.
@@ -275,9 +279,24 @@ export const notes = record({
   v: whole(1, 1),
   open: list(openNote, MANY),
   blank: list(blankNote, MANY),
-  /** What the imported week holds a build to. None is kept yet, so there is nothing to say. */
-  floor: nothing,
-  cut: whole(0, 1000000)
+  /** How the build falls short of the week imported before it; null when it doesn't (GEN-8.23). */
+  floor: orNull(
+    kindsOf("kind", {
+      /** That week's days, time blocks or groups aren't this week's, so its cells aren't counted. */
+      frame: record({
+        kind: oneOf("frame"),
+        ...floorOfBuild,
+        imported: nothing
+      }),
+      /** `imported`: how many of its cells were filled. */
+      emptier: record({
+        kind: oneOf("emptier"),
+        ...floorOfBuild,
+        imported: count
+      })
+    })
+  ),
+  cut: count
 });
 export type Notes = Of<typeof notes>;
 

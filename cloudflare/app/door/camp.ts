@@ -1,7 +1,7 @@
 /**
  * The made-up camp this tab holds: its seasons' setup and their weeks, in the camp's own store
  * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
- * changed it is as its file has it; after that it stays across a reload and goes when the tab closes.
+ * changed it is as its file has it; after that it stays across a reload, until its day is up (tab.ts).
  *
  * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
  * to setup, and read back with `kept`.
@@ -155,11 +155,14 @@ export interface CampInTab {
    * One change to a season's setup. `plan` is given it as it is when its turn comes, may ask the core
    * about it, and nothing else is saved until the change is; it throws what the person is to be told
    * instead of saving. The camp's own rules are asked after it, and what they refuse is thrown in
-   * their words. An archived season takes none. A schedule goes with its season, program or week, and
-   * so does all kept under its id.
+   * their words. An archived season takes none. `weeks`: every week of the season that is built or changed by hand,
+   * as it is then. A schedule goes with its season, program or week, and so does all kept under its id.
    */
   readonly changeSetup: (
-    plan: (now: SeasonSetup) => SetupEdit | Promise<SetupEdit>,
+    plan: (
+      now: SeasonSetup,
+      weeks: readonly KeptWeek[]
+    ) => SetupEdit | Promise<SetupEdit>,
     about: About
   ) => Promise<SetupSaved["weeksFollowed"]>;
   /** Makes a season in its turn, from the seasons there are then; refused as any change is. */
@@ -761,7 +764,14 @@ export function campInThisTab(
         }
         const { id } = now.season;
         const seen = camp.seasons.find(({ setup }) => setup.season.id === id);
-        return saveSetup(id, seen?.revision ?? null, await plan(now));
+        return saveSetup(
+          id,
+          seen?.revision ?? null,
+          await plan(
+            now,
+            touched(camp).filter((one) => one.season === id)
+          )
+        );
       }),
     addSeason: (plan) =>
       inTurn(async () => {

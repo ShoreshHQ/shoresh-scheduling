@@ -1,7 +1,7 @@
 /**
  * What this tab keeps of a camp: the camp itself (`KeptCamp`, once anything in it is changed) and
  * every family's own rows. Whatever one call changes is kept together or not at all, and it stays
- * across a reload and goes when the tab closes (shelf.ts). The rows the camp's file starts with aren't
+ * across a reload, until the camp's day is up (shelf.ts). The rows the camp's file starts with aren't
  * kept again: only what was added, changed or deleted here, with a print of the file they go over.
  *
  * A change is here at once, so the next one starts from it, and is written after. So whoever answers

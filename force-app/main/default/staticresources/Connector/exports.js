@@ -257,6 +257,13 @@ function setupFile(m, body, input, t) {
   };
 }
 
+/** What a schedule had no room for (INGEST-4.20): its days' and its special days' and events'. */
+function notPlacedIn({ opened, view }) {
+  const shown = opened || (view && view.schedule) || {};
+  const { notPlaced = [], specials } = shown;
+  return [...notPlaced, ...((specials && specials.notPlaced) || [])];
+}
+
 const MAKERS = {
   schedule: scheduleFile,
   special: specialFile,
@@ -291,6 +298,7 @@ async function makeFile(
     return refused(e.message);
   }
   if (made.problem) return refused(made.problem);
+  const notPlaced = notPlacedIn(body);
   const bytes = made.print
     ? printoutPage(m.printPage(), made.print)
     : Buffer.from(m.workbookBytes(m.XLSX, made.sheets));
@@ -309,7 +317,9 @@ async function makeFile(
               print:
                 "Opening it shows the printout and the browser's Print; choose Save as PDF there for a PDF."
             }
-          : {})
+          : {}),
+        // In no cell of the file: what the screen lists as "Not placed: the cell was taken".
+        ...(notPlaced.length ? { not_placed: notPlaced } : {})
       },
       null,
       2

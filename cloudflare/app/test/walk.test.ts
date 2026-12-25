@@ -844,7 +844,6 @@ describe("the app, walked", () => {
             if (sessionStorage.getItem("damaged-once") === null) {
               sessionStorage.setItem("damaged-once", "yes");
               sessionStorage.setItem("app-kept medium", "[{");
-              sessionStorage.setItem("app-here", String(Date.now()));
             }
           }),
         allowed: ["What this tab kept can't be read, so it isn't used."]
@@ -1169,10 +1168,16 @@ describe("the app, walked", () => {
         ]) {
           assert.doesNotMatch(says, untrue);
         }
-        // The two steps that work here: the walks by mouse are their clicks.
+        // The steps that work here: the walks by mouse are their clicks (last-year.test.ts has the first).
         assert.deepEqual(
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
+            "▾",
+            "New season",
+            "Create season",
+            "Roots",
+            "Import last year",
+            "Sample camp (made up).xlsx",
             "Generated Schedule",
             "Generate a schedule",
             "Generated Schedule",
@@ -1183,6 +1188,9 @@ describe("the app, walked", () => {
           await page.locator("c-about .notes-rule").isVisible(),
           false
         );
+        const about = await page.locator("c-about").innerText();
+        assert.ok(about.includes("The preview starts over after a day."));
+        assert.doesNotMatch(about, /you close/);
         // Its parts are the ones whose licences the page gives, all of them.
         const parts = await page
           .locator('c-about [data-id="parts"] li')

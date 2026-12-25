@@ -5,21 +5,15 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
+import { rootsSeats } from "../door/seat-counts.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
-import { holdAll, openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
-import {
-  comesBack,
-  DayOver,
-  endDay,
-  forItsDay,
-  nameOf,
-  staysHere,
-  toFirst
-} from "../door/tab.ts";
+import { openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
+import { endDay, forItsDay, holdAll, nameOf, toFirst } from "../door/tab.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
+import { rootsSeatsFrom } from "./roots-seats.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
 import { showToasts } from "./toast.ts";
 import { dragByTouch } from "./touch-drag.ts";
@@ -49,30 +43,25 @@ const leaves = (): Promise<never> => {
   toFirst();
   return new Promise(() => undefined);
 };
-const endsDay = (): Promise<never> => {
-  endDay(name);
-  return leaves();
-};
-const isBack = comesBack();
-staysHere();
+// Shown as it was left: another page may have changed or ended the camp since.
+addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    location.reload();
+  }
+});
+const opened = endDay().includes(name) ? leaves() : openShelf(name);
 holdAll();
-const opened = isBack
-  ? openShelf(name).catch((error: unknown) => {
-      if (error instanceof DayOver) {
-        return endsDay();
-      }
-      throw error;
-    })
-  : leaves();
 const opening = opened.then(async (kept) => {
   const shelf = forItsDay(kept, () => {
-    void endsDay();
+    void leaves();
   });
   const camp = campInThisTab(`../camps/${key}.json`, shelf, core.forSaves);
   answerWith(doorOver(camp));
   // Only once the door says what it answers.
   leaveOutWhatIsntSo(document);
-  buildsFrom(hereIn(camp).opened);
+  const here = hereIn(camp);
+  buildsFrom(here.opened);
+  rootsSeatsFrom(async (season) => rootsSeats(here, await here.setup(season)));
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
   tidiesUp();

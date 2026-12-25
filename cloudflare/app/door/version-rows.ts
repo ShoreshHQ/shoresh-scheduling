@@ -7,7 +7,7 @@ import type { CampInTab, KeptRow } from "./camp.ts";
 import { keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Row, Week } from "./here.ts";
-import { rainRow } from "./rain-marks.ts";
+import { rainRow, type RainDays } from "./rain-marks.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
 import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
@@ -77,7 +77,11 @@ export const listedIn = (
     )
     .slice(0, MOST_LISTED);
 
-const factsRow = (row: Facts): KeptRow => ({ kind: FACTS, id: row.id, row });
+export const factsRow = (row: Facts): KeptRow => ({
+  kind: FACTS,
+  id: row.id,
+  row
+});
 export const scheduleRowOf = (row: Schedule): KeptRow => ({
   kind: SCHEDULES,
   id: row.id,
@@ -93,31 +97,53 @@ export function changed(one: Listed): KeptRow[] {
   ];
 }
 
-/** A draft's days as a schedule of its own: a version, for a reason, or the published schedule. */
+/** A schedule to make another of, its days as they are kept in one. */
+type From = Pick<Schedule, "id" | "origin" | "option" | "program" | "week"> & {
+  readonly days: readonly Schedule["days"][number][];
+  readonly rain: RainDays;
+  /** The special days and events it keeps as they are now; null keeps none. */
+  readonly specials: Special[] | null;
+};
+/** The same of a draft: a published one's days are as its screen shows them. */
+const fromDraft = (
+  { id, origin, option, week, days }: Draft,
+  isPublished: boolean
+): From => ({
+  id,
+  origin,
+  option,
+  program: week.program.id,
+  week: week.week.id,
+  days: isPublished ? week.schedule.days : days,
+  rain: week.rain,
+  specials: isPublished ? specialsNow(week) : null
+});
+
+/** A draft's or a schedule's days as one of its own: a version, for a reason, or the published schedule. */
 export function newSchedule(
-  draft: Draft,
+  from: Draft | From,
   as: { readonly name: string } & (
-    | { readonly reason: "SavedByHand" | "AutoSaved" }
-    | { readonly publishedAt: string }
+    { readonly reason: NonNullable<Reason> } | { readonly publishedAt: string }
   )
 ): { readonly id: string; readonly rows: KeptRow[] } {
   const isPublished = "publishedAt" in as;
+  const its = "program" in from ? from : fromDraft(from, isPublished);
   const made = crypto.randomUUID();
   return {
     id: made,
     rows: [
       scheduleRowOf({
         id: made,
-        program: draft.week.program.id,
-        week: draft.week.week.id,
+        program: its.program,
+        week: its.week,
         status: isPublished ? "Published" : "Version",
-        origin: draft.origin,
+        origin: its.origin,
         name: as.name,
         revision: 1,
-        option: draft.option,
+        option: its.option,
         // The engine's notes are about the draft's own build: a version keeps none.
         notes: null,
-        days: isPublished ? draft.week.schedule.days : [...draft.days]
+        days: [...its.days]
       }),
       factsRow({
         id: made,
@@ -125,26 +151,27 @@ export function newSchedule(
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
       }),
-      ...(draft.week.rain.length === 0 ? [] : [rainRow(made, draft.week.rain)]),
-      ...(isPublished
-        ? [
+      ...(its.rain.length === 0 ? [] : [rainRow(made, its.rain)]),
+      ...(its.specials === null
+        ? []
+        : [
             {
               kind: CARRIED,
               id: made,
-              row: { id: made, specials: specialsNow(draft.week) }
+              row: { id: made, specials: its.specials }
             } as const
-          ]
-        : [])
+          ])
     ]
   };
 }
 
-/** What it was published with. */
+/** What it was published with, or elective seats were finalized with. */
 export const carriedBy = (camp: CampInTab, published: string): Special[] =>
   camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
 
 /** A version taken away, with all that is known of it. */
 export const withoutSchedule = (gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
-  { kind: FACTS, id: gone, row: null }
+  { kind: FACTS, id: gone, row: null },
+  { kind: CARRIED, id: gone, row: null }
 ];

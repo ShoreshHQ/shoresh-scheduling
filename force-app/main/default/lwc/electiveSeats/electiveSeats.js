@@ -26,12 +26,14 @@ import {
   shortDate
 } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
+import { placeSeats } from "./place";
 import {
+  assignRequest,
   buildBoard,
   bunkName,
+  engineInput,
   moveTargets,
   needsLook,
-  planSeats,
   problemSections,
   readRun
 } from "./seats";
@@ -896,7 +898,9 @@ export default class ElectiveSeats extends LightningElement {
     let accepted = false;
     let done = false;
     try {
-      const request = JSON.stringify(planSeats(this.view, this.t));
+      const run = readRun(this.view);
+      const placed = await placeSeats(engineInput(run, this.t).input);
+      const request = JSON.stringify(assignRequest(run, placed));
       sent = true;
       let view = await assignSeats({ request });
       accepted = true;

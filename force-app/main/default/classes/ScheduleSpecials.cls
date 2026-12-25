@@ -28,6 +28,8 @@ public with sharing class ScheduleSpecials {
     // Its schedule, or null when it has none yet or it can't be read (problem).
     public ScheduleGrid grid;
     public String problem;
+    // What its joined cells had no room for (ScheduleDays.notPlaced); almost always nothing.
+    public List<String> notPlaced = new List<String>();
 
     public String key() {
       return kind == DAY ? DAY + String.valueOf(dateValue) : EVENT + itemId;
@@ -42,6 +44,9 @@ public with sharing class ScheduleSpecials {
     // The special events placed on the schedule, by name, each with its own schedule.
     @AuraEnabled
     public List<EventPlan> events = new List<EventPlan>();
+    // What their schedules had no room for (ScheduleDays.notPlaced); almost always nothing.
+    @AuraEnabled
+    public List<String> notPlaced = new List<String>();
     // What the schedule carried when it was published (true), or the week's as they are now.
     @AuraEnabled
     public Boolean asPublished = false;
@@ -128,6 +133,7 @@ public with sharing class ScheduleSpecials {
     Special special,
     ScheduleViews.DayView plan
   ) {
+    shown.notPlaced.addAll(special.notPlaced);
     if (special.kind == DAY) {
       WeekSpecials.ReplacedDay replaced = new WeekSpecials.ReplacedDay();
       replaced.dateValue = special.dateValue;

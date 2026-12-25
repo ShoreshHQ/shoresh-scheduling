@@ -1,6 +1,6 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, stillUsed } from "./errors.ts";
 import type { Here, Week } from "./here.ts";
 import { rainOf, rainRow } from "./rain-marks.ts";
 import { draftOf } from "./schedules.ts";
@@ -67,6 +67,16 @@ export function deleteVersion(
       `"${name ?? ""}" is the ${inSentence(week, "Week")} as it was imported, which is kept as it came in, so it can't be deleted.`
     );
   }
+  // What a final run is shown from.
+  if (
+    here.camp
+      .kept("electiveRuns")
+      .some(({ schedule, finalSchedule }) =>
+        [schedule, finalSchedule].includes(id)
+      )
+  ) {
+    throw stillUsed();
+  }
   here.camp.keep(withoutSchedule(id));
 }
 
@@ -103,6 +113,14 @@ async function intoGenerated(
   );
   return replaced !== null;
 }
+
+/**
+ * What Generated Schedule is answered: a line for each thing that had no room, or null when refused.
+ * Never a line: only a day with a time block or a group twice has any (INGEST-4.20), and none is kept
+ * here. An imported week comes joined, and its import lists what lost its place (import-versions.ts).
+ */
+export const noRoomSaid = (isRestored: boolean): readonly string[] | null =>
+  isRestored ? [] : null;
 
 /** Restore or Undo, the week as it was kept as `keptAs`; false: someone saved the week since. */
 export async function restoreInto(

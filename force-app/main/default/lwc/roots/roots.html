@@ -44,7 +44,7 @@
                   type="button"
                   class="card"
                   data-card={card.key}
-                  aria-label={card.label}
+                  aria-label={card.spoken}
                   onclick={handleCardClick}
                 >
                   <span class="face" data-id="face">
@@ -73,6 +73,7 @@
            bottom; an empty hand while all is calm. -->
       <c-roots-hand data-id="roots-hand"
         cards={hand}
+        waits={handWaits}
         play-to={playTo}
         onopen={handleHandOpen}
         onlanded={handleLanded}

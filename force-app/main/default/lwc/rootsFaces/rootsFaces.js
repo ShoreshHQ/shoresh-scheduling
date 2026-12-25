@@ -97,6 +97,9 @@ export function clockOf(minutes) {
 
 const nameOf = (row) => (row && row.Name) || "";
 
+/** On the seats card, when the seats couldn't be read (roots/seats.js) and the rest was. */
+const SEATS_UNREAD = "Couldn't be read";
+
 /**
  * Everything the faces draw, from the season's setup (already on the page), Roots' one request
  * (RootsController.getTable: schedules, seats, versions) and the camp's words (setup.labels).
@@ -232,6 +235,7 @@ export function readCamp(setup, table) {
     generated: tb.generated || null,
     manual: tb.manual || null,
     seats: tb.seats || [],
+    seatsUnread: !!tb.seatsUnread,
     versions: {
       latest: version
         ? {
@@ -925,6 +929,7 @@ const G = {
   },
 
   electiveSeats(c) {
+    if (c.seatsUnread) return glimpse([txt(0, 50, SEATS_UNREAD, "g-t2")]);
     const shapes = [];
     const rows = c.seats.slice(0, 4);
     if (!rows.length) {
@@ -1536,6 +1541,9 @@ const PIC = {
   },
 
   electiveSeats(c, f) {
+    if (c.seatsUnread) {
+      return glimpse([ptx(0, H / 2, shorten(SEATS_UNREAD, W, f), "g-p", f)]);
+    }
     const lane = (H - 4) / 2;
     const bh = Math.max(12, f * 0.8);
     const shapes = [];
@@ -1585,6 +1593,13 @@ export const pieces = { rect, txt, path, tile, well, dashed, flag, lock };
 export function glimpseOf(key, camp, f = 0) {
   const draw = f > 0 ? PIC[key] : G[key];
   return draw ? draw(camp, f) : glimpse([]);
+}
+
+/** A card's name as a screen reader says it: with what its picture says in words alone. */
+export function spokenName(key, label, camp) {
+  return key === "electiveSeats" && camp.seatsUnread
+    ? `${label}. ${SEATS_UNREAD}.`
+    : label;
 }
 
 /** The small mono tag beside a card's name: the season's year, the week a schedule shows. */

@@ -6,10 +6,6 @@
 import type { Failure } from "../../../screens/records/failure.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import {
-  archivedRefusal,
-  BRING_IT_BACK
-} from "../../../screens/setup/season.ts";
-import {
   timeOf,
   dateOf,
   WEEKDAYS,
@@ -22,6 +18,7 @@ import { APPLIES_TO, type LinkedChoice, type Period } from "./elective-rows.ts";
 import { byText } from "./elective-run.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { Here, Row } from "./here.ts";
+import { notSent, refuseArchived } from "./seat-checks.ts";
 import { newId } from "./setup-edit.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
@@ -106,9 +103,6 @@ interface Edit {
   readonly divisionsOn: readonly string[];
   readonly divisionsOff: readonly string[];
 }
-
-const notSent = (what: string): FromServer =>
-  refusalFromServer(`${what} could not be sent. Try again.`);
 
 function editIn(sent: unknown): Edit {
   let read: unknown;
@@ -387,13 +381,6 @@ function refuseBlankName(edit: Edit, about: About, words: Words): void {
     throw refusalFromServer(
       `Give the ${words.sIn("LinkedChoice")} a name: it is what a sheet says to choose it.`
     );
-  }
-}
-
-/** Refuses any change in an archived season (WEEK-1.10). */
-function refuseArchived(camp: CampInTab, { season }: SeasonSetup): void {
-  if (camp.isArchived(season.id)) {
-    throw refusalFromServer(`${archivedRefusal(season.name)} ${BRING_IT_BACK}`);
   }
 }
 

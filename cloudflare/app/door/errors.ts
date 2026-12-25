@@ -31,6 +31,11 @@ export const refusalFromServer = (message: string, where = ""): FromServer => ({
   }
 });
 
+/** Salesforce's own rule on a row another names (ScreenErrors, DELETE_FAILED). */
+export const stillUsed = (): FromServer =>
+  refusalFromServer(
+    "This can't be deleted while something else still uses it. Change that first."
+  );
 /** ScheduleDaySaves.CHANGED_SINCE. */
 export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
@@ -65,7 +70,7 @@ export function refuseTheRest(
 }
 
 /** No reply came: it may or may not have been done, so there is no exception to name. */
-const NO_REPLY: FromServer = {
+export const NO_REPLY: FromServer = {
   ok: false,
   status: 0,
   statusText: "",

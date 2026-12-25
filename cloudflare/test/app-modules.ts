@@ -27,9 +27,29 @@ export interface AppModules {
     camp: Camp,
     option: number
   ) => Promise<Readonly<Record<string, unknown>>>;
+  /** The same for one week of a camp's file, the core asked with `askCore`. */
+  readonly inputOver: (
+    of: Pick<Camp, "season" | "week" | "replacedDates"> & {
+      readonly program: { readonly id: string };
+    },
+    file: object,
+    askCore: (request: string) => Promise<string>,
+    option: number
+  ) => Promise<Readonly<Record<string, unknown>>>;
   /** What the Rust core is asked for that input, over the camp inputOf was last given. */
   readonly requestFor: (input: object) => Promise<string>;
-  readonly weekIn: (reply: string, input: object) => object | null;
+  readonly weekIn: (
+    reply: string,
+    input: object
+  ) => {
+    readonly cells: { readonly filled: number; readonly total: number };
+    readonly days: readonly object[];
+    /** What the week's checks list to look at, a line each; some are left out when they have none. */
+    readonly overlapping?: readonly object[];
+    readonly leading?: readonly object[];
+    readonly walks?: readonly object[];
+    readonly spread?: readonly object[];
+  } | null;
 }
 
 const ENTRY = `

@@ -896,6 +896,17 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="error"]').textContent).toContain(
       "no campers with choices found"
     );
+    // The button waited while the file was read: the cursor is back on it (WCAG 2.4.3).
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
+    // Closing it leaves the cursor there, never at the heading (WCAG 2.4.3).
+    $(element, '[data-id="error-close"]').focus();
+    $(element, '[data-id="error-close"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
   });
 
   // INGEST-1.4
@@ -913,6 +924,9 @@ describe("c-choices-import", () => {
     );
     expect(big.text).not.toHaveBeenCalled();
     expect(big.arrayBuffer).not.toHaveBeenCalled();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
     expect(checkChoices).not.toHaveBeenCalled();
     expect(bringInChoices).not.toHaveBeenCalled();
 

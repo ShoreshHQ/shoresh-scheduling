@@ -92,10 +92,7 @@ export async function keepFirst(
   await withShelves(page);
   await page.evaluate(
     async ([where, all]) => {
-      const { comesBack, openShelf } = (globalThis as unknown as WithShelves)
-        .shelves;
-      // As a page of the app does: this tab is here.
-      comesBack();
+      const { openShelf } = (globalThis as unknown as WithShelves).shelves;
       const shelf = await openShelf(where);
       await shelf.keep({
         camp: null,
@@ -133,3 +130,36 @@ export const room = (page: Page, isThere: boolean, after = 0): Promise<void> =>
     },
     [isThere, after] as const
   );
+
+/** All the app has on this computer, wherever a page may keep something. */
+export async function everythingOnDisk(page: Page): Promise<{
+  databases: string[];
+  camps: number;
+  records: number;
+  bytes: number;
+  caches: number;
+  inTab: string[];
+}> {
+  await withShelves(page);
+  return page.evaluate(async () => {
+    const { opened } = (globalThis as unknown as WithShelves).shelves;
+    const db = await opened();
+    const all = (store: string): Promise<{ data: ArrayBuffer }[]> =>
+      new Promise((resolve) => {
+        const asked = db.transaction(store).objectStore(store).getAll();
+        asked.onsuccess = () => {
+          resolve(asked.result as { data: ArrayBuffer }[]);
+        };
+      });
+    const [heads, records] = [await all("heads"), await all("records")];
+    db.close();
+    return {
+      databases: (await indexedDB.databases()).map(({ name }) => name ?? ""),
+      camps: heads.length,
+      records: records.length,
+      bytes: records.reduce((sum, { data }) => sum + data.byteLength, 0),
+      caches: (await caches.keys()).length,
+      inTab: Object.keys(sessionStorage).sort()
+    };
+  });
+}

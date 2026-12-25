@@ -5,8 +5,6 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { keptSchedules } from "../app/door/drafts.ts";
-import { scheduleRowOf } from "../app/door/version-rows.ts";
 import { ask, hereIn, OPEN_SEASON, tab } from "./app-doors.ts";
 import {
   archived,
@@ -26,6 +24,10 @@ import {
   type Screen,
   type Weeks
 } from "./app-weeks.ts";
+
+// After the app's own names are there for them to read (app-doors.ts).
+const { keptSchedules } = await import("../app/door/drafts.ts");
+const { scheduleRowOf } = await import("../app/door/version-rows.ts");
 
 interface Line {
   readonly place: string;

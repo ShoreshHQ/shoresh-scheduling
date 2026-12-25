@@ -21,6 +21,7 @@ import {
   temporaryFolder,
   type Program
 } from "../../local/program.ts";
+import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
 import { withShelves, type WithShelves } from "./kept-in-tab.ts";
 
@@ -47,11 +48,15 @@ declare const chrome: {
     restore: (id: string) => Promise<unknown>;
   };
 };
-export const PAST_A_MINUTE = 66_000;
 export const MEDIUM = /\/try\/medium\/$/;
 export const FIRST = /\/try\/$/;
 export const SENTENCE = "The preview starts over after a day.";
 
+/** Sent to a page: its clock is this many hours on. */
+export const turn = (hours: number): void => {
+  const now = Date.now.bind(Date);
+  Date.now = () => now() + hours * 3_600_000;
+};
 export const up = (page: Page): Promise<void> =>
   page.locator('c-roots [data-card="weeks"]').waitFor();
 
@@ -116,29 +121,20 @@ export const kept = (page: Page): Promise<string[]> =>
       )
   );
 
-/** The ids that may be deleted, their page having been left. */
-export const signed = (page: Page): Promise<string[]> =>
-  page.evaluate(() =>
-    Object.keys(localStorage)
-      .filter((one) => one.startsWith("app-left "))
-      .map((one) => one.slice("app-left ".length))
-      .sort()
-  );
-
-/** How many camps are on this computer. */
-export async function camps(page: Page): Promise<number> {
+/** The ids of the camps on this computer. */
+export async function camps(page: Page): Promise<string[]> {
   await withShelves(page);
   return page.evaluate(async () => {
     const { opened } = (globalThis as unknown as WithShelves).shelves;
     const db = await opened();
-    const asked = db.transaction("heads").objectStore("heads").count();
-    const count = await new Promise<number>((resolve) => {
+    const asked = db.transaction("heads").objectStore("heads").getAllKeys();
+    const ids = await new Promise<string[]>((resolve) => {
       asked.onsuccess = () => {
-        resolve(asked.result);
+        resolve(asked.result as string[]);
       };
     });
     db.close();
-    return count;
+    return ids;
   });
 }
 /** One Chrome of its own, with a profile of its own. */
@@ -155,7 +151,7 @@ export class RealTabs {
   }
   /** Does `walk` with one, and leaves nothing of it. */
   static async walked(walk: (real: RealTabs) => Promise<void>): Promise<void> {
-    const real = new RealTabs(await serveApp(0));
+    const real = new RealTabs(await serveApp(0, BUILT_FOR_WALKS));
     try {
       const extension = path.join(real.#folder, "tabs");
       mkdirSync(extension);
@@ -267,9 +263,10 @@ export class RealTabs {
   url(camp: string): string {
     return `${this.#server.url}try/${camp}/`;
   }
-  /** A tab of its own with this camp open. */
-  async camp(name = "medium"): Promise<Page> {
+  /** A tab of its own with this camp open, chosen this many hours ago: only this page's clock is still there. */
+  async camp(name = "medium", ago = 0): Promise<Page> {
     const page = await this.context.newPage();
+    await page.addInitScript(turn, -ago);
     await page.goto(this.url(name));
     await up(page);
     return page;
@@ -322,8 +319,10 @@ export class RealTabs {
     return async () => {
       // Another first: the one in front closed may have left it in front, still asleep.
       await this.tabs.bringToFront();
+      // A copy made meanwhile isn't it.
+      const now = this.appPages();
       await doing("wake");
-      return this.pageAt(others);
+      return this.pageAt([...others, ...now]);
     };
   }
 
@@ -351,15 +350,14 @@ export class RealTabs {
     return this.pageAt(others);
   }
 
-  /** Chrome is closed, or goes with no word to its pages, and after this long opens again with all it had. */
-  async restarts(how: "closed" | "crashed", wait: number): Promise<void> {
+  /** Chrome is closed, or goes with no word to its pages, and opens again with all it had. */
+  async restarts(how: "closed" | "crashed"): Promise<void> {
     const session = await this.context.browser()?.newBrowserCDPSession();
     session
       ?.send(how === "closed" ? "Browser.close" : "Browser.crash")
       .catch(() => undefined);
     await this.#program.ended;
     await this.#program.stop();
-    await new Promise((resolve) => setTimeout(resolve, wait));
     if (how === "crashed") {
       // After a crash Chrome asks first, where no test can press: this is Restore pressed.
       const file = path.join(this.#folder, "profile/Default/Preferences");

@@ -59,6 +59,7 @@ const door = await import("../app/door/camp.ts");
 export const OPEN_SEASON = door.OPEN_SEASON;
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
+const { rootsSeats } = await import("../app/door/seat-counts.ts");
 const { learned } = await import("../app/door/learned.ts");
 const { FILES } = await import("../app/door/table.ts");
 /**
@@ -147,7 +148,7 @@ export const campInThisTab = (
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
   door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
-export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned };
+export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
 
 /** Once all kept so far is written; else it refuses, as the door does. */
 export const written = (
@@ -155,9 +156,48 @@ export const written = (
 ): Promise<void> => camp.whole(() => Promise.resolve());
 
 type Call = (sent?: object) => Promise<unknown>;
-/** Asks the door, as a screen asks it. */
-export const ask = (name: string, sent?: object): Promise<unknown> =>
-  (apexCall(name) as Call)(sent);
+
+const CLASSES = path.resolve(
+  import.meta.dirname,
+  "../../force-app/main/default/classes"
+);
+/** What the Apex method a screen calls returns, as its class says: `List<String>`. */
+function returnedBy(call: string): string {
+  const [name = "", method = ""] = call.split(".");
+  const source = readFileSync(path.join(CLASSES, `${name}.cls`), "utf8");
+  const found = new RegExp(
+    `@AuraEnabled[^{};]*?\\bstatic\\s+([\\w.<>, ]+?)\\s+${method}\\s*\\(`
+  ).exec(source)?.[1];
+  assert.ok(found, `${call} is no call the Apex answers`);
+  return found;
+}
+
+const isOf: Readonly<Record<string, (answer: unknown) => boolean>> = {
+  void: () => false,
+  Boolean: (answer) => typeof answer === "boolean",
+  String: (answer) => typeof answer === "string",
+  Id: (answer) => typeof answer === "string",
+  Integer: (answer) => typeof answer === "number",
+  List: Array.isArray
+};
+/** Whether an answer has the shape the Apex returns: today's screens read both. */
+export function isAsApexAnswers(call: string, answer: unknown): boolean {
+  const [type = ""] = returnedBy(call).split("<");
+  const isShaped =
+    isOf[type] ??
+    ((one: unknown) => typeof one === "object" && !Array.isArray(one));
+  return answer === null || answer === undefined || isShaped(answer);
+}
+
+/** Asks the door, as a screen asks it; its answer has the shape the Apex's has. */
+export async function ask(name: string, sent?: object): Promise<unknown> {
+  const answer = await (apexCall(name) as Call)(sent);
+  assert.ok(
+    isAsApexAnswers(name, answer),
+    `${name} answers ${JSON.stringify(answer)}, and the Apex a ${returnedBy(name)}`
+  );
+  return answer;
+}
 
 /** Takes away every camper's choices and seats, which keep the week they are in from being deleted. */
 export const withoutSeats = async (
