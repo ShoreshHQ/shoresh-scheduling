@@ -130,6 +130,29 @@ describe("a build sent from before setup changed", () => {
     assert.equal((await monday())[1], "");
   });
 
+  it("keeps a locked leftover and checks anything put over it by the lock rule, not by what setup now closes", async () => {
+    await weeks.put("Generated", ONE, MONDAY, [SWIM]);
+    await weeks.off(ONE, { activity: "a0" });
+    await assert.rejects(
+      weeks.build(ONE, { at: MONDAY, holds: "a1" }),
+      refused(
+        "That didn't work, and nothing was changed. Reload the page and try again."
+      )
+    );
+    assert.equal((await monday())[1], `${SWIM}*`);
+  });
+
+  it("checks the later blocks of a long activity too, not only the first", async () => {
+    await weeks.change("groups", "g00", { availability: "MorningOnly" });
+    const revision = await weeks.seen("Generated", ONE);
+    // With mornings only Acorns isn't at camp in Period 5; a two-block activity from Period 4 runs into it.
+    await assert.rejects(
+      weeks.build(ONE, { at: [0, "g00", 3], holds: "a4", span: 2, revision }),
+      refused("Acorns isn't at camp in Period 5.")
+    );
+    assert.equal((await monday())[3], "");
+  });
+
   it("is a conflict, not a refusal, when the week itself was saved since", async () => {
     const revision = await weeks.seen("Generated", ONE);
     await weeks.put("Generated", ONE, [1, "g00", 1], [ARCHERY]);

@@ -70,6 +70,8 @@ export interface Weeks {
       /** What a build puts in one time block of a group's day: an activity's id, or null for Open. */
       readonly at?: readonly [number, string, number];
       readonly holds?: string | null;
+      /** How many time blocks it runs over, the later ones carrying on from the first. */
+      readonly span?: number;
     }
   ) => Promise<{ readonly conflict: boolean; readonly message?: string }>;
   readonly days: (
@@ -280,7 +282,10 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
         }
       }
     },
-    async build(week, { action = "Rebuild", at: cell, holds, ...more } = {}) {
+    async build(
+      week,
+      { action = "Rebuild", at: cell, holds, span = 1, ...more } = {}
+    ) {
       const { revision, days: now } = await inputs(week);
       const generated = draft("Generated", week);
       const isBuilt = (await camp.weeks()).some((one) => one.week === week);
@@ -296,6 +301,9 @@ export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
           holds === null || holds === undefined
             ? ""
             : String(its.push({ kind: "A", id: holds, name: holds }));
+        for (let more = 1; more < span && holds !== null; more += 1) {
+          made[block + more] = "^";
+        }
         return { dateValue, items: its, rows: rows.with(g, made.join(",")) };
       });
       return (await ask("GeneratedScheduleController.saveWeek", {
