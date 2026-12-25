@@ -132,7 +132,7 @@ describe("versions and publishing, walked", () => {
 
   for (const [key, sheets] of [
     ["small", 3],
-    ["medium", 10]
+    ["medium", 5]
   ] as const) {
     it(`in the ${key} camp, by mouse`, () =>
       chrome.walked(
@@ -259,7 +259,7 @@ describe("versions and publishing, walked", () => {
           assert.ok(file.words.includes(some), some);
           const paper = await printed(page, out(screen, "Print"));
           assert.ok(paper.words.includes(some), some);
-          // A page for each day; two where its groups are too many for one.
+          // A page for each day: a group away this week (Geckos) isn't in it, so the rest fit.
           assert.equal(paper.pages, sheets);
 
           // Saved versions: every one of the week, newest first, each to view.
@@ -319,6 +319,44 @@ describe("versions and publishing, walked", () => {
         }
       ));
   }
+
+  it("shows a group renamed in setup as a change to publish", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await go(page, "generatedSchedule");
+      const screen = on(page, "generated-schedule");
+      await changesTheWeek(page, () =>
+        page.locator('[data-id="generate"] button').click()
+      );
+      const publish = screen.within.locator('[data-id="publish"]');
+      const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
+      const menu = screen.within.locator(
+        '[data-id="published-menu"] [data-id="button"]'
+      );
+      await publish.click();
+      await ask.locator('[data-id="yes"]').click();
+      await menu.waitFor();
+      await go(page, "groups");
+      const field = page
+        .locator('[data-screen="groups"] lightning-input input')
+        .first();
+      await field.fill("Acorn Owls");
+      await field.press("Enter");
+      await page.waitForFunction(() =>
+        Object.values(sessionStorage).some((text) =>
+          String(text).includes("Acorn Owls")
+        )
+      );
+      await go(page, "generatedSchedule");
+      await publish.click();
+      await ask.waitFor();
+      assert.match(await ask.innerText(), /Renamed: Acorns → Acorn Owls/);
+      await ask.locator('[data-id="yes"]').click();
+      await ask.waitFor({ state: "detached" });
+      const names = await screen.versions();
+      assert.equal(names.length, 1);
+      assert.match(names[0] ?? "", /^Published /);
+    }));
 
   it("saves and restores by keyboard alone", () =>
     chrome.walked(DESK, async (page) => {
