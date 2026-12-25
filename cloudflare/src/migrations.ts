@@ -281,7 +281,20 @@ CREATE TABLE "person" (
 ) STRICT, WITHOUT ROWID;
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE];
+/**
+ * An early-week count is 1 or more, as Salesforce has it (EarlyWeekCountAtLeastOne). A column's
+ * check can't be changed in place, so a new column takes over its name; making the table again would
+ * delete what hangs on its activities. A 0 becomes empty, which says the same: no early-week goal.
+ * It rewrites activities alone, a few hundred rows at most.
+ */
+const EARLY_WEEK_COUNT = `
+ALTER TABLE "activity" ADD COLUMN "atLeastOne" INTEGER CHECK ("atLeastOne" >= 1);
+UPDATE "activity" SET "atLeastOne" = "earlyWeekCount" WHERE "earlyWeekCount" >= 1;
+ALTER TABLE "activity" DROP COLUMN "earlyWeekCount";
+ALTER TABLE "activity" RENAME COLUMN "atLeastOne" TO "earlyWeekCount";
+`;
+
+const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE, EARLY_WEEK_COUNT];
 
 export const LATEST = STEPS.length;
 

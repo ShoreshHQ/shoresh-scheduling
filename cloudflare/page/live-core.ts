@@ -52,7 +52,6 @@ export function liveCore(
   return {
     ask: (request, listener) => {
       heard = listener;
-      toldPart = toldLine = -Infinity;
       try {
         const { json } = core.ask(new TextEncoder().encode(request));
         return new TextDecoder().decode(json);
