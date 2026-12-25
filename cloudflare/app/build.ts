@@ -1,10 +1,11 @@
 /**
- * EXPERIMENT (README.md here): today's Lightning web components, c/app and everything it draws, as a
- * plain web page. The components are compiled as they are by Salesforce's own compiler; only what
- * Salesforce itself would supply is ours: `lightning-*` (lwc/lightning/), its small modules
- * (lwc/salesforce/), and the answers to Apex calls (door/).
+ * Today's Lightning web components, c/app and everything it draws, as a plain web page (README.md
+ * here). The components are compiled as they are by Salesforce's own compiler; only what Salesforce
+ * itself would supply is ours: `lightning-*` (lwc/lightning/), its small modules (lwc/salesforce/),
+ * and the answers to Apex calls (door/).
  *
- *   built/index.html, app.js, app.css, camp.json, _headers, table.css, fonts/
+ * Everything the page asks for is in built/, each file that shrinks also as `.br` and `.gz`: the
+ * page's `no-transform` stops Cloudflare from squeezing it on the way (serve.ts picks).
  */
 import { createHash } from "node:crypto";
 import {
@@ -17,7 +18,9 @@ import {
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import path from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { transform } from "esbuild";
 import type { Plugin } from "rollup";
 import { LIVE_CORE, pageScript } from "../build/page.ts";
@@ -41,11 +44,9 @@ const lwc = (
 const { packageDir } = fromRepo("./scripts/build-connect.js") as {
   packageDir: (name: string, from: string) => string;
 };
+/** Salesforce's engine, and its imitation of the shadow DOM, which an org's page-wide styles need. */
 const engine = (name: string): string =>
   path.join(packageDir(name, packageDir("lwc", REPO)), "dist/index.js");
-
-/** Which shadow DOM: Salesforce's own imitation, as an org runs it, or the browser's. */
-export type Shadow = "imitation" | "native";
 
 /**
  * The engine's three ways of writing a style that the page's policy refuses ("written into the
@@ -103,9 +104,21 @@ const made = (name: string): boolean =>
   );
 /** Where such a one is said to be: a place, so the compiler finds `lwc` from it. */
 const NOT_MADE = path.join(HERE, "lwc/not-made");
+/** The app's own files that it asks Salesforce for by name, and where each is here. */
 const RESOURCES: Readonly<Record<string, string>> = {
   Fonts: "fonts",
+  License: "app-licence.txt",
+  Print: "print.css",
+  SampleCamp: "sample-camp",
+  SheetJS: "sheetjs.js",
   Table: "table.css"
+};
+const inForce = (resource: string): string => {
+  const folder = path.join(FORCE, "staticresources");
+  const name = readdirSync(folder).find(
+    (file) => path.parse(file).name === resource
+  );
+  return path.join(folder, name ?? resource);
 };
 
 const salesforce: Plugin = {
@@ -174,9 +187,19 @@ const production: Plugin = {
       : null
 };
 
-async function script(shadow: Shadow): Promise<string> {
+interface Script {
+  readonly code: string;
+  /** Every file it was made from. */
+  readonly from: readonly string[];
+}
+
+/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
+export async function script(
+  input: string,
+  more: string[] = []
+): Promise<Script> {
   const bundle = await rollup({
-    input: path.join(HERE, "page/start.ts"),
+    input,
     plugins: [
       typescript,
       salesforce,
@@ -186,12 +209,12 @@ async function script(shadow: Shadow): Promise<string> {
         exclude: ["**/*.ts", "**/not-made/*"],
         modules: [
           ...modulesIn(LWC, "c"),
+          ...more.flatMap((folder) => modulesIn(folder, "c")),
           ...modulesIn(path.join(HERE, "lwc/lightning"), "lightning"),
           ...modulesIn(path.join(HERE, "lwc/salesforce"), "lightning")
         ],
         // A style="…" kept as HTML is refused too; without this it is set by script.
         enableStaticContentOptimization: false,
-        disableSyntheticShadowSupport: shadow === "native",
         defaultModules: [{ name: "lwc", path: engine("@lwc/engine-dom") }]
       }),
       production
@@ -201,34 +224,137 @@ async function script(shadow: Shadow): Promise<string> {
     }
   });
   const { output } = await bundle.generate({ format: "iife" });
-  if (output[0].moduleIds.some((id) => id.startsWith(TODAYS_BUILDER))) {
+  const from = output[0].moduleIds;
+  if (from.some((id) => id.startsWith(TODAYS_BUILDER))) {
     throw new Error("Generated Schedule still builds with today's engine.");
   }
   // The imitation must be in place before the engine's first line.
-  const first =
-    shadow === "imitation"
-      ? readFileSync(engine("@lwc/synthetic-shadow"), "utf8")
-          .replace(/process\.env\.NODE_ENV/g, '"production"')
-          .replace(/^export .*$/gm, "")
-      : "";
-  return (
-    await transform(`(()=>{${first}})();\n${output[0].code}`, {
-      minify: true,
-      target: "es2024"
-    })
-  ).code;
+  const imitation = engine("@lwc/synthetic-shadow");
+  const first = readFileSync(imitation, "utf8")
+    .replace(/process\.env\.NODE_ENV/g, '"production"')
+    .replace(/^export .*$/gm, "");
+  const { code } = await transform(`(()=>{${first}})();\n${output[0].code}`, {
+    minify: true,
+    legalComments: "none",
+    target: "es2024"
+  });
+  return {
+    code: `/*! Others' work in this file, and its licences: licences.txt */\n${code}`,
+    from: [...from, imitation]
+  };
 }
 
 const text = (file: string): string => readFileSync(file, "utf8");
 
-export async function buildApp(shadow: Shadow = "imitation"): Promise<void> {
+/** Whose work a file is: the folder of its package, or null for one of ours. */
+function packageOf(file: string): string | null {
+  const [, folder] =
+    /^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file) ?? [];
+  return folder ?? null;
+}
+
+/** The licence a package came with, in full. One without stops the build. */
+function licenceIn(folder: string): string {
+  const files = readdirSync(folder);
+  const name =
+    files.find((file) => file === "LICENSE-MIT") ??
+    files.find((file) => /^licen[cs]e/i.test(file));
+  if (name === undefined) {
+    throw new Error(`${folder} has no licence file`);
+  }
+  return text(path.join(folder, name)).trim();
+}
+
+/** The crates in the core: those locked, and fetched to build it (the rest are never compiled). */
+function crates(): string[] {
+  const registry = path.join(
+    process.env["CARGO_HOME"] ?? path.join(homedir(), ".cargo"),
+    "registry/src"
+  );
+  const fetched = readdirSync(registry).map((one) => path.join(registry, one));
+  const locked = [
+    ...text(path.join(REPO, "core/Cargo.lock")).matchAll(
+      /name = "(.+)"\nversion = "(.+)"\nsource/g
+    )
+  ];
+  return locked.flatMap(([, name = "", version = ""]) =>
+    fetched
+      .map((folder) => path.join(folder, `${name}-${version}`))
+      .filter((folder) => existsSync(folder))
+      .slice(0, 1)
+  );
+}
+
+/** Everyone else's work the page hands out, each with its licence in full. */
+function licences(from: readonly string[]): string {
+  const packages = [
+    ...new Set(from.map((file) => packageOf(file.replace(/^\0/, ""))))
+  ].filter((folder) => folder !== null);
+  const core = crates();
+  const rust = core.find((folder) => folder.includes("/serde_json-"));
+  if (packages.length < 2 || rust === undefined) {
+    throw new Error(
+      "What the page is made of can't be told, nor its licences."
+    );
+  }
+  return [
+    ...packages.map((folder) => {
+      const { name, version } = JSON.parse(
+        text(path.join(folder, "package.json"))
+      ) as { name: string; version: string };
+      return [`${name} ${version}, in app.js`, licenceIn(folder)];
+    }),
+    ...core.map((folder) => [
+      `${path.basename(folder)}, in engine.wasm`,
+      licenceIn(folder)
+    ]),
+    [
+      "The Rust standard library, in engine.wasm",
+      `Copyright (c) The Rust Project Contributors\n\n${licenceIn(rust)}`
+    ],
+    ...["Inter", "JetBrainsMono"].map((font) => [
+      `${font}, in fonts/`,
+      text(path.join(inForce("Fonts"), `OFL-${font}.txt`)).trim()
+    ]),
+    [
+      "SheetJS Community Edition, sheetjs.js",
+      `(C) 2013-present SheetJS -- http://sheetjs.com\n\n${text(inForce("License")).trimEnd()}`
+    ]
+  ]
+    .map(([whose, licence]) => `${whose ?? ""}\n\n${licence ?? ""}\n`)
+    .join(`\n${"-".repeat(72)}\n\n`);
+}
+
+/** The files a browser is given squeezed, where that makes them smaller (fonts already are). */
+const SHRINKS = /\.(?:html|js|css|json|txt|wasm|csv|xlsx)$/;
+function squeeze(folder: string): void {
+  for (const name of readdirSync(folder, {
+    recursive: true,
+    encoding: "utf8"
+  })) {
+    const file = path.join(folder, name);
+    if (SHRINKS.test(name)) {
+      const whole = readFileSync(file);
+      writeFileSync(`${file}.br`, brotliCompressSync(whole));
+      writeFileSync(`${file}.gz`, gzipSync(whole, { level: 9 }));
+    }
+  }
+}
+
+export async function buildApp(): Promise<void> {
   rmSync(BUILT, { recursive: true, force: true });
   mkdirSync(BUILT, { recursive: true });
-  const put = (name: string, content: string): void => {
+  const put = (name: string, content: string | Uint8Array): void => {
     writeFileSync(path.join(BUILT, name), content);
   };
-  const code = await script(shadow);
+  const { code, from } = await script(path.join(HERE, "page/start.ts"));
   put("app.js", code);
+  put("licences.txt", licences(from));
+  const { code: opening } = await transform(
+    text(path.join(HERE, "page/opening.ts")),
+    { loader: "ts", minify: true, format: "iife", target: "es2024" }
+  );
+  put("opening.js", opening);
   put("app.css", text(path.join(HERE, "page/page.css")));
   put("index.html", text(path.join(HERE, "page/index.html")));
   put("camp.json", text(CAMP));
@@ -238,19 +364,15 @@ export async function buildApp(shadow: Shadow = "imitation"): Promise<void> {
       "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
     );
   }
-  writeFileSync(path.join(BUILT, "engine.wasm"), core);
-  writeFileSync(
-    path.join(BUILT, "core-worker.js"),
-    await pageScript('import "./core-worker.ts";')
-  );
-  // The two sheets the app asks Salesforce for by name (loadStyle), as they are.
-  put("table.css", text(path.join(FORCE, "staticresources/Table.css")));
-  cpSync(path.join(FORCE, "staticresources/Fonts"), path.join(BUILT, "fonts"), {
-    recursive: true
-  });
+  put("engine.wasm", core);
+  put("core-worker.js", await pageScript('import "./core-worker.ts";'));
+  for (const [name, as] of Object.entries(RESOURCES)) {
+    cpSync(inForce(name), path.join(BUILT, as), { recursive: true });
+  }
+  squeeze(BUILT);
   const headers = {
     "content-security-policy": POLICY,
-    // Nothing between here and the browser may rewrite a file.
+    // Nothing between here and the browser may rewrite a file, or squeeze it: squeeze() has.
     "cache-control": "no-cache, no-transform",
     ...HEADERS
   };
@@ -261,10 +383,10 @@ export async function buildApp(shadow: Shadow = "imitation"): Promise<void> {
       .join("\n")}\n`
   );
   console.log(
-    `${shadow} shadow, app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
+    `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
   );
 }
 
 if (process.argv[1] === import.meta.filename) {
-  await buildApp(process.argv[2] === "native" ? "native" : "imitation");
+  await buildApp();
 }

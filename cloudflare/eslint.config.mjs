@@ -59,6 +59,7 @@ export default defineConfig([
       "node_modules/",
       // Lightning components, compiled by Salesforce's compiler.
       "app/lwc/",
+      "app/test/lwc/",
       "app/built/"
     ]
   },

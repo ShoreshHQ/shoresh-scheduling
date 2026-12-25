@@ -1,18 +1,16 @@
 /**
- * EXPERIMENT (app/README.md): the door that answers today's screens' Apex calls, asked as a screen
- * asks it.
+ * The door that answers today's screens' Apex calls (app/door/), asked as a screen asks it.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
-const SCHEMA = pathToFileURL(
-  path.join(REPO, "force-app/main/default/lwc/schema/schema.js")
-).href;
+const LWC = path.join(REPO, "force-app/main/default/lwc");
+const SCHEMA = pathToFileURL(path.join(LWC, "schema/schema.js")).href;
 
 // The names come from the app's own c/schema, given Salesforce's names as app/build.ts gives them.
 registerHooks({
@@ -41,7 +39,9 @@ registerHooks({
 });
 const { answerWith, apexCall } = await import("../app/door/calls.ts");
 const { campInThisTab } = await import("../app/door/camp.ts");
-const { doorOver } = await import("../app/door/door.ts");
+const { doorOver, FAMILIES } = await import("../app/door/door.ts");
+const { hereIn } = await import("../app/door/here.ts");
+const { FILES } = await import("../app/door/table.ts");
 
 type Call = (sent?: object) => Promise<unknown>;
 const ask = (name: string, sent?: object): Promise<unknown> =>
@@ -111,13 +111,51 @@ describe("today's screens' door, over the camp in this tab", () => {
     await assert.rejects(rename("  ", "Acorns"), refused(/required is blank/));
   });
 
-  it("refuses, by name, what it doesn't answer yet", async (t) => {
-    t.mock.method(console, "error", () => undefined);
+  it("says plainly what isn't here yet, with the call's name in the console", async (t) => {
+    const { mock } = t.mock.method(console, "error", () => undefined);
     open(tab());
-    await assert.rejects(
-      ask("SchedulePublish.publish"),
-      refused(/SchedulePublish\.publish/)
+    await assert.rejects(ask("ManualBuildController.publish"), (error) => {
+      assert.equal(
+        (error as { body: { stackTrace: string } }).body.stackTrace,
+        "ManualBuildController.publish"
+      );
+      return refused(/^That isn't here yet\.$/)(error);
+    });
+    assert.deepEqual(mock.calls[0]?.arguments, [
+      "Not answered here yet: ManualBuildController.publish"
+    ]);
+  });
+
+  it("has one file for every call a screen makes, and answers no other", (t) => {
+    const made = new Set(
+      readdirSync(LWC, { recursive: true, encoding: "utf8" })
+        .filter((file) => file.endsWith(".js") && !file.includes("__tests__"))
+        .flatMap((file) => [
+          ...readFileSync(path.join(LWC, file), "utf8").matchAll(
+            /@salesforce\/apex\/([\w.]+)/g
+          )
+        ])
+        .map(([, name = ""]) => name)
     );
+    const listed = Object.values(FILES).flat() as string[];
+    assert.deepEqual([...listed].sort(), [...made].sort());
+
+    const here = hereIn(campInThisTab(MEDIUM, tab()));
+    let answered = 0;
+    for (const [file, family] of Object.entries(FAMILIES)) {
+      const own: readonly string[] = FILES[file as keyof typeof FILES];
+      const answers = Object.keys(family(here));
+      answered += answers.length;
+      assert.deepEqual(
+        answers.filter((call) => !own.includes(call)),
+        [],
+        `${file}.ts answers a call table.ts doesn't give it`
+      );
+      t.diagnostic(
+        `${file}: ${String(answers.length)} of ${String(own.length)} answered`
+      );
+    }
+    t.diagnostic(`${String(answered)} of ${String(listed.length)} in all`);
   });
 
   it("says no answer came, not what is wrong, when the camp doesn't come", async () => {

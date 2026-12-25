@@ -4,9 +4,8 @@
  */
 import { refusalFromServer } from "./errors.ts";
 
-export type Door = Readonly<
-  Record<string, (sent: Readonly<Record<string, unknown>>) => Promise<unknown>>
->;
+export type Sent = Readonly<Record<string, unknown>>;
+export type Door = Readonly<Record<string, (sent: Sent) => Promise<unknown>>>;
 let door: Door = {};
 export function answerWith(answers: Door): void {
   door = answers;
@@ -18,17 +17,15 @@ type Told = (answer: {
 }) => void;
 
 export function apexCall(name: string): unknown {
-  const call = async (
-    sent: Readonly<Record<string, unknown>> = {}
-  ): Promise<unknown> => {
+  const call = async (sent: Sent = {}): Promise<unknown> => {
     // Copied both ways, as going over the network does: neither side holds the other's objects.
     const given: unknown = JSON.parse(JSON.stringify(sent));
     const answer = Object.hasOwn(door, name) ? door[name] : undefined;
     if (answer === undefined) {
       console.error(`Not answered here yet: ${name}`);
-      throw refusalFromServer(`This copy can't do that yet (${name}).`);
+      throw refusalFromServer("That isn't here yet.", name);
     }
-    const back = await answer(given as Readonly<Record<string, unknown>>);
+    const back = await answer(given as Sent);
     return back === undefined ? undefined : JSON.parse(JSON.stringify(back));
   };
   /** The same, for `@wire(method)`. */
@@ -41,7 +38,7 @@ export function apexCall(name: string): unknown {
     connect(): void {
       // Nothing to do until it is given what to send.
     }
-    update(sent: Readonly<Record<string, unknown>>): void {
+    update(sent: Sent): void {
       call(sent).then(
         (data) => {
           this.#tell({ data, error: undefined });

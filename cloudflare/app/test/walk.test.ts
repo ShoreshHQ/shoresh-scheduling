@@ -1,0 +1,389 @@
+/**
+ * The app's one whole path in a real Chrome: Roots, rename a group, generate the week, reload, by
+ * mouse, by keyboard alone and by touch, under the page's own policy. It stops at the first thing
+ * that isn't so, and at anything the browser complains about (chrome.ts).
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Locator, Page } from "playwright-core";
+import {
+  focused,
+  picture,
+  startChrome,
+  type Chrome,
+  type Size
+} from "./chrome.ts";
+
+const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
+const BUILT_CELL = "c-schedule-grid [data-cell]";
+
+/** Tab until the cursor is on this, as a person would. */
+async function tabTo(page: Page, what: RegExp, most = 80): Promise<number> {
+  for (let n = 1; n <= most; n++) {
+    await page.keyboard.press("Tab");
+    if (what.test(await focused(page))) {
+      return n;
+    }
+  }
+  throw new Error(`${String(most)} Tabs never reached ${String(what)}`);
+}
+
+const menu = (page: Page, screen: string) =>
+  page.locator(`c-menu [data-screen="${screen}"]`);
+
+const saved = (page: Page) =>
+  page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
+
+/** Roots drawn, so the camp is there. */
+const opened = (page: Page): Promise<void> =>
+  page.locator('c-roots [data-card="weeks"]').waitFor();
+
+const cellsOf = async (page: Page): Promise<string[]> =>
+  (await page.locator(BUILT_CELL).allInnerTexts()).map((text) => text.trim());
+
+/** Generated, saved in this tab, and settled. */
+async function built(page: Page): Promise<string[]> {
+  await page.locator(BUILT_CELL).first().waitFor();
+  await page.waitForFunction(() => sessionStorage.getItem("app-week") !== null);
+  await page.waitForTimeout(1200);
+  const cells = await cellsOf(page);
+  assert.ok(cells.filter((text) => text !== "").length > 30);
+  return cells;
+}
+
+/** After a reload the same week is there, with the group's new name. */
+async function keptAfterReload(page: Page, cells: string[]): Promise<void> {
+  await page.reload();
+  await page.locator(BUILT_CELL).first().waitFor();
+  await page
+    .locator("c-schedule-grid")
+    .getByText("Acorn Owls")
+    .first()
+    .waitFor();
+  await page.waitForTimeout(800);
+  assert.deepEqual(await cellsOf(page), cells);
+}
+
+const DESK: Size = { width: 1440, height: 900 };
+const TABLET: Size = { width: 1024, height: 768, touch: true };
+const PHONE: Size = { width: 390, height: 844, touch: true };
+const GENERATE = '[data-id="generate"] button';
+
+/** What a drag asks to save, until the hand edits' own calls are answered (door/hand-edits.ts). */
+const NOT_YET = "Not answered here yet: GeneratedScheduleController.saveSlots";
+/** Settings' learned answers, until door/learned.ts answers them. */
+const NOT_LEARNED = "Not answered here yet: LearnedController.getLearned";
+
+describe("the app, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  it("by mouse", (t) =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      const cards = await page.evaluate(() => Math.round(performance.now()));
+      t.diagnostic(`Roots' cards by ${String(cards)} ms`);
+      await page.waitForTimeout(2500);
+      await picture(page, "1-roots");
+      // The dot field is alive: under a moving pointer its picture changes.
+      const dots = page.locator("c-dot-field canvas").first();
+      const drawn = (): Promise<string> =>
+        dots.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+      const still = await drawn();
+      const box = await page.locator("c-dot-field").first().boundingBox();
+      assert.ok(box);
+      await page.mouse.move(box.x + 330, box.y + 520);
+      await page.mouse.move(box.x + 380, box.y + 540, { steps: 8 });
+      await page.waitForTimeout(150);
+      assert.notEqual(await drawn(), still);
+
+      const field = page.locator(FIRST_GROUP).first();
+      await menu(page, "groups").click();
+      await field.waitFor();
+      assert.equal(await field.inputValue(), "Acorns");
+      await field.fill("Acorn Owls");
+      await field.press("Enter");
+      await saved(page).waitFor();
+      await picture(page, "2-groups");
+
+      await menu(page, "generatedSchedule").click();
+      const from = Date.now();
+      await page.locator(GENERATE).click();
+      await page.locator(BUILT_CELL).first().waitFor();
+      t.diagnostic(`generated in ${String(Date.now() - from)} ms`);
+      const cells = await built(page);
+      await keptAfterReload(page, cells);
+      await picture(page, "3-week-after-reload");
+      await menu(page, "roots").click();
+      await page.waitForTimeout(1500);
+      await picture(page, "4-roots-built");
+    }));
+
+  it("by keyboard alone", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await tabTo(page, /^A Bunks/);
+      await page.keyboard.press("Enter");
+      await page.locator(FIRST_GROUP).first().waitFor();
+      await page.waitForTimeout(900);
+      assert.match(await focused(page), /^H2 Bunks/);
+      await tabTo(page, /^INPUT .*Acorns$/);
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Acorn Owls");
+      // The next field is a choice: opened, moved in and left by key, choosing nothing.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      await picture(page, "5-keyboard-choice");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+      await tabTo(page, /Badgers$/);
+      await saved(page).waitFor();
+      await page.keyboard.press("Home");
+      for (
+        let n = 0;
+        !(await focused(page)).startsWith("A Generated Schedule");
+        n++
+      ) {
+        assert.ok(n < 60, "Shift+Tab never came back to the menu");
+        await page.keyboard.press("Shift+Tab");
+      }
+      await page.keyboard.press("Enter");
+      await page.locator(GENERATE).waitFor();
+      await tabTo(page, /^BUTTON .*Generate a schedule/);
+      await page.keyboard.press("Enter");
+      const cells = await built(page);
+      assert.notEqual(await focused(page), "", "the cursor was lost");
+      await keptAfterReload(page, cells);
+    }));
+
+  for (const [name, size] of [
+    ["1024", TABLET],
+    ["390", PHONE]
+  ] as const) {
+    it(`by touch, ${name} wide`, () =>
+      chrome.walked(size, async (page) => {
+        await opened(page);
+        await page.waitForTimeout(2500);
+        await picture(page, `6-roots-${name}`);
+        await menu(page, "groups").tap();
+        const field = page.locator(FIRST_GROUP).first();
+        await field.tap();
+        await field.fill("Acorn Owls");
+        await field.press("Enter");
+        await saved(page).waitFor();
+        await picture(page, `7-groups-${name}`);
+        await menu(page, "generatedSchedule").tap();
+        await page.locator(GENERATE).tap();
+        const cells = await built(page);
+        await keptAfterReload(page, cells);
+      }));
+  }
+
+  it("stops a build when told to, and changes nothing", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "generatedSchedule").click();
+      // Clicked from inside the page, as soon as it is there: the core is quick.
+      await page.evaluate(() => {
+        const look = (): void => {
+          const all = (root: ParentNode): HTMLElement[] =>
+            [...root.querySelectorAll<HTMLElement>("*")].flatMap((el) => [
+              el,
+              ...(el.shadowRoot ? all(el.shadowRoot) : [])
+            ]);
+          const stop = all(document).find(
+            (el) => el.dataset["id"] === "stop-build"
+          );
+          if (stop === undefined) {
+            requestAnimationFrame(look);
+          } else {
+            stop.click();
+            stop.querySelector("button")?.click();
+          }
+        };
+        requestAnimationFrame(look);
+      });
+      await page.locator(GENERATE).click();
+      await page.waitForTimeout(2500);
+      assert.equal(await page.locator('[data-id="busy"]').count(), 0);
+      assert.equal(
+        await page.evaluate(() => sessionStorage.getItem("app-week")),
+        null
+      );
+      // And the next build is whole.
+      await page.locator(GENERATE).click();
+      await built(page);
+    }));
+
+  it("drags by finger exactly what it drags by mouse", async () => {
+    /** Each drag's request, as the door was asked it: a tile onto a cell, then a cell onto a cell. */
+    const asked = async (size: Size): Promise<string[]> => {
+      const all: string[] = [];
+      await chrome.walked(
+        size,
+        async (page) => {
+          await opened(page);
+          const session = await page.context().newCDPSession(page);
+          const touch = (type: string, at?: { x: number; y: number }) =>
+            session.send("Input.dispatchTouchEvent", {
+              type: type as "touchStart",
+              touchPoints: at === undefined ? [] : [at]
+            });
+          const drag = async (from: Locator, to: Locator): Promise<void> => {
+            await from.scrollIntoViewIfNeeded();
+            const [a, z] = [await from.boundingBox(), await to.boundingBox()];
+            assert.ok(a && z);
+            const at = (part: number): { x: number; y: number } => {
+              const [x, y] = [a.x + a.width / 3, a.y + a.height / 3];
+              return {
+                x: x + (z.x + z.width / 2 - x) * part,
+                y: y + (z.y + z.height / 2 - y) * part
+              };
+            };
+            if (size.touch) {
+              await touch("touchStart", at(0));
+              await page.waitForTimeout(600);
+              for (let n = 1; n <= 12; n++) {
+                await touch("touchMove", at(n / 12));
+                await page.waitForTimeout(25);
+                if (n === 9) {
+                  await picture(
+                    page,
+                    `9-dragged-by-finger-${String(all.length)}`
+                  );
+                }
+              }
+              await touch("touchEnd");
+            } else {
+              await page.mouse.move(at(0).x, at(0).y);
+              await page.mouse.down();
+              await page.mouse.move(at(0).x + 9, at(0).y + 9, { steps: 3 });
+              await page.mouse.move(at(1).x, at(1).y, { steps: 12 });
+              await page.mouse.up();
+            }
+          };
+          await page.addInitScript(() => {
+            const write = JSON.stringify;
+            const sent: string[] = [];
+            Object.assign(window, { sent });
+            JSON.stringify = ((value: unknown, ...how: []) => {
+              const text = write(value, ...how);
+              if (
+                typeof value === "object" &&
+                value !== null &&
+                "request" in value
+              ) {
+                sent.push(text);
+              }
+              return text;
+            }) as typeof JSON.stringify;
+          });
+          await menu(page, "generatedSchedule").click();
+          await page.locator(GENERATE).click();
+          await built(page);
+          const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
+          const tile = page.locator("c-build-palette [draggable=true]").nth(1);
+          for (const from of [tile, cells.nth(0)]) {
+            await page.reload();
+            await cells.first().waitFor();
+            await page.waitForTimeout(1200);
+            await drag(from, from === tile ? cells.nth(0) : cells.nth(1));
+            await page.waitForFunction(
+              () => (window as unknown as { sent: string[] }).sent.length > 0
+            );
+            all.push(
+              ...(await page.evaluate(
+                () => (window as unknown as { sent: string[] }).sent
+              ))
+            );
+          }
+        },
+        { allowed: [NOT_YET, NOT_YET] }
+      );
+      return all;
+    };
+    const { width, height } = TABLET;
+    const byMouse = await asked({ width, height });
+    assert.equal(byMouse.length, 2);
+    assert.notEqual(byMouse[0], byMouse[1]);
+    assert.deepEqual(await asked(TABLET), byMouse);
+  });
+
+  it("shows a screen's word in passing, and keeps a problem until it is closed", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      const say = (detail: object): Promise<boolean> =>
+        page.locator("c-roots").evaluate(
+          (el, sent) =>
+            el.dispatchEvent(
+              new CustomEvent("lightning__showtoast", {
+                detail: sent,
+                bubbles: true,
+                composed: true
+              })
+            ),
+          detail
+        );
+      await say({ title: "Renamed.", variant: "success" });
+      await say({
+        title: "The list could not be downloaded",
+        message: "Try again.",
+        variant: "error"
+      });
+      await picture(page, "10-pop-ups");
+      const problem = page.getByRole("alert").filter({ hasText: "Try again." });
+      await problem.waitFor();
+      await page.getByText("Renamed.").waitFor({ state: "detached" });
+      await problem.getByRole("button", { name: "Close" }).click();
+      assert.equal(await problem.count(), 0);
+    }));
+
+  it("has the terms to read under Settings", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "learned").click();
+        const terms = page.getByRole("button", { name: /Terms of Use/ });
+        await terms.click();
+        await page
+          .locator("c-about c-terms-page.document-text")
+          .getByText(/\w{4}/)
+          .first()
+          .waitFor();
+        await picture(page, "11-terms");
+      },
+      { allowed: [NOT_LEARNED] }
+    ));
+
+  it("is sent squeezed, with every licence", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      for (const file of ["app.js", "engine.wasm", "app.css"]) {
+        const headers = await page.evaluate(
+          async (name) => Object.fromEntries((await fetch(name)).headers),
+          file
+        );
+        assert.match(headers["content-encoding"] ?? "", /^(br|gzip)$/, file);
+        assert.match(headers["cache-control"] ?? "", /no-transform/, file);
+      }
+      const licences = await page.evaluate(async () => {
+        const link = document.querySelector<HTMLLinkElement>("[rel=license]");
+        return (await fetch(link?.href ?? "")).text();
+      });
+      for (const whose of [
+        "@lwc/engine-dom",
+        "@lwc/synthetic-shadow",
+        "serde_json",
+        "Inter,"
+      ]) {
+        assert.ok(licences.includes(whose), whose);
+      }
+      assert.match(licences, /Copyright .*Salesforce/i);
+    }));
+});

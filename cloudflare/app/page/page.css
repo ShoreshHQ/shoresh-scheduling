@@ -200,18 +200,33 @@ abbr[title] {
   cursor: pointer;
 }
 
+.slds-textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 12px;
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  color: var(--scheduler-text-1);
+  resize: vertical;
+}
+
+.slds-textarea:focus,
 .slds-input:focus {
   outline: none;
   border-color: var(--scheduler-color-highlight);
   box-shadow: 0 0 0 1px var(--scheduler-color-highlight);
 }
 
+.slds-textarea:disabled,
 .slds-input:disabled,
 .slds-input_faux:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
+.slds-has-error .slds-textarea,
 .slds-has-error .slds-input,
 .slds-has-error .slds-input_faux {
   border-color: var(--scheduler-danger);
@@ -231,14 +246,111 @@ abbr[title] {
   color: var(--scheduler-danger-text);
 }
 
-.slds-checkbox {
+.slds-checkbox,
+.slds-radio {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.slds-checkbox .slds-form-element__label {
+.slds-checkbox .slds-form-element__label,
+.slds-radio .slds-form-element__label {
   padding: 0;
+}
+
+/* A set of boxes, one under another. */
+fieldset .slds-checkbox,
+fieldset .slds-radio {
+  display: flex;
+  min-height: 24px;
+}
+
+/* One of a few, as a row of buttons: the dot is there for keys and readers, not to see. */
+.slds-radio_button-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-edge);
+}
+
+.slds-radio_button {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+}
+
+.slds-radio_button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.slds-radio_button .slds-form-element__label {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 30px;
+  padding: 0 16px;
+  background: var(--scheduler-color-primary-50);
+  color: var(--scheduler-text-1);
+}
+
+.slds-radio_button input:checked + .slds-form-element__label {
+  background: var(--scheduler-color-highlight);
+  color: var(--scheduler-color-primary-50);
+}
+
+.slds-radio_button input:focus-visible + .slds-form-element__label {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -4px;
+}
+
+.slds-radio_button input:checked:focus-visible + .slds-form-element__label {
+  outline-color: var(--scheduler-color-primary-50);
+}
+
+.slds-radio_button input:disabled + .slds-form-element__label {
+  opacity: 0.6;
+}
+
+/* ---------- a button's menu ---------- */
+.slds-dropdown {
+  position: fixed;
+  inset: auto;
+  max-height: 280px;
+  margin: 0;
+  padding: var(--scheduler-s1);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-pop-shadow);
+  color: var(--scheduler-text-1);
+}
+
+.slds-dropdown__item {
+  display: flex;
+  align-items: center;
+  min-height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  border-radius: var(--scheduler-radius);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.slds-dropdown__item:hover,
+.slds-dropdown__item:focus {
+  outline: none;
+  background: var(--scheduler-surface-grid);
+}
+
+.slds-dropdown__item[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
 }
 
 input[type="checkbox"],
@@ -337,4 +449,43 @@ input[type="radio"] {
   opacity: 0.92;
   pointer-events: none;
   text-align: center;
+}
+
+/* ---------- a word in passing (toast.ts) ---------- */
+.toasts {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 10000;
+  display: grid;
+  gap: 8px;
+  width: min(480px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #26231b;
+  box-shadow: 0 8px 24px rgba(38, 35, 27, 0.22);
+  color: #fff;
+}
+
+.toast_error {
+  background: #8c1d18;
+}
+
+.toast .slds-button,
+.toast .slds-button:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.toast .slds-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }

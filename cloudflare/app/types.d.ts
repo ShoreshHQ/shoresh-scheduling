@@ -3,6 +3,10 @@ declare module "c/app" {
   const App: unknown;
   export default App;
 }
+declare module "c/standIns" {
+  const StandIns: unknown;
+  export default StandIns;
+}
 declare module "lwc" {
   export function createElement(tag: string, what: { is: unknown }): Element;
 }

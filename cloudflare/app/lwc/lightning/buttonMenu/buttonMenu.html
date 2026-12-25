@@ -1,0 +1,28 @@
+<template>
+  <button
+    type="button"
+    class="slds-button slds-button_neutral"
+    aria-haspopup="menu"
+    aria-expanded={expanded}
+    disabled={disabled}
+    onclick={handleClick}
+    onkeydown={handleButtonKey}
+  >
+    <template lwc:if={label}>{label}</template>
+    <template lwc:else>
+      <span class="slds-assistive-text">{alternativeText}</span>
+    </template>
+    <lightning-icon icon-name={iconName}></lightning-icon>
+  </button>
+  <div
+    class="slds-dropdown"
+    role="menu"
+    popover="manual"
+    aria-label={menuLabel}
+    onkeydown={handleMenuKey}
+    onfocusout={handleFocusOut}
+    onprivateselect={handleChosen}
+  >
+    <slot></slot>
+  </div>
+</template>

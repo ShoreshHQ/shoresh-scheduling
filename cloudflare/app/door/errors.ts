@@ -14,8 +14,11 @@ export interface FromServer {
   };
 }
 
-/** Shoresh's own no, in its own words: the request threw, so nothing was done. */
-export const refusalFromServer = (message: string): FromServer => ({
+/**
+ * Shoresh's own no, in its own words: the request threw, so nothing was done. `where`: for whoever
+ * looks into it, never shown.
+ */
+export const refusalFromServer = (message: string, where = ""): FromServer => ({
   ok: false,
   status: 500,
   statusText: "Server Error",
@@ -24,7 +27,7 @@ export const refusalFromServer = (message: string): FromServer => ({
     message,
     exceptionType: "System.AuraHandledException",
     isUserDefinedException: false,
-    stackTrace: ""
+    stackTrace: where
   }
 });
 

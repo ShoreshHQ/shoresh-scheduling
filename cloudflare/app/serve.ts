@@ -1,10 +1,28 @@
 /** Gives out built/ on this computer only, with the headers in built/_headers. `node app/serve.ts` */
 import { readFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { BUILT, buildApp } from "./build.ts";
+
+/** Which of a file's kept forms a browser gets: the smallest it says it can open. */
+export function kept(accepts: string, has: (end: string) => boolean): string {
+  const opens = accepts
+    .toLowerCase()
+    .split(",")
+    .map((one) => one.trim())
+    .filter((one) => !/;\s*q=0(?:\.0*)?$/.test(one))
+    .map((one) => one.split(";")[0]?.trim());
+  return (
+    (
+      [
+        ["br", ".br"],
+        ["gzip", ".gz"]
+      ] as const
+    ).find(([name, end]) => opens.includes(name) && has(end))?.[1] ?? ""
+  );
+}
 
 const KINDS: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -12,6 +30,8 @@ const KINDS: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json",
   ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
   ".woff2": "font/woff2"
 };
 
@@ -36,13 +56,20 @@ export async function serveApp(
       reply.writeHead(404).end();
       return;
     }
-    readFile(file).then(
+    const end = kept(
+      request.headers["accept-encoding"]?.toString() ?? "",
+      (one) => existsSync(file + one)
+    );
+    readFile(file + end).then(
       (content) => {
-        // Not squeezed: `no-transform` stops Cloudflare from doing it too.
         reply
           .writeHead(200, {
             ...headers,
-            "content-type": kind
+            "content-type": kind,
+            vary: "accept-encoding",
+            ...(end !== "" && {
+              "content-encoding": end === ".br" ? "br" : "gzip"
+            })
           })
           .end(content);
       },

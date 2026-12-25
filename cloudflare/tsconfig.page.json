@@ -11,7 +11,7 @@
     "app/page",
     "app/door",
     "app/core",
-    "app/core",
+    "app/test/stand-ins-page.ts",
     "app/types.d.ts"
   ]
 }
