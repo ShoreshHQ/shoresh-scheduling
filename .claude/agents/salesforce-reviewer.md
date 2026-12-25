@@ -21,7 +21,8 @@ the 2GP rules that become permanent once a package version is released.
   scratchpad), `npm run test:unit`, `npm run lint`, and local
   `sf code-analyzer run --workspace force-app --rule-selector "(pmd,eslint,retire-js,regex,cpd):Security" --output-file <scratchpad>/…`
   (also `Recommended`, and `AppExchange` with `Recommended:Security`, the security-review scan).
-  Output files go to the scratchpad, never the repo.
+  Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
+  in the repo.
 - **Never** deploy, retrieve, run Apex or tests, open an org, or use any `sf` command other than
   `sf code-analyzer run` / `sf code-analyzer rules`. Never the `apexguru` engine or any cloud scan.
 - The skill files under `.claude/skills/` start with "Shoresh overrides (these win)"; follow them.

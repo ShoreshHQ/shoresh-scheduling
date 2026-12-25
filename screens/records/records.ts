@@ -101,7 +101,7 @@ export const setupKinds = {
     noGroupLimit: yes,
     sameDivisionOnly: yes,
     priority: orNull(oneOf("High", "Low")),
-    earlyWeekCount: orNull(whole(0, 99)),
+    earlyWeekCount: orNull(whole(1, 99)),
     earlyWeekByDay: orNull(weekday),
     outdoor: yes,
     rainPlan: orNull(id),

@@ -17,7 +17,7 @@
 const { execFileSync } = require("child_process");
 
 // Paths CI never deploys and the org check never runs. They only affect the
-// "LWC Jest and Code Analyzer" check, which always runs.
+// "LWC Jest and Code Analyzer" and Mac checks, which always run.
 const NO_ORG_EFFECT = [
   /^docs\//,
   /^\.claude\//,
@@ -34,7 +34,13 @@ const NO_ORG_EFFECT = [
   /^screens\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
-  /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/
+  // The org job (ci-org.yml) installs no npm package and runs only run-apex-tests.mjs, so none of
+  // these reach it. A workflow not named here, ci-org.yml first of all, stays full.
+  /^package(-lock)?\.json$/,
+  /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes))\.yml$/,
+  /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js|machine-mistakes\.mjs)$/,
+  /^scripts\/__tests__\//,
+  /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
 ];
 
 // Metadata no Apex test can read: LWC bundles (their Jest tests live in __tests__, which
