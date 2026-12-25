@@ -2,10 +2,10 @@
  * What setup says of one week for whoever puts placements into it from elsewhere (ManualWeekStart,
  * SetupMatchRules): who is at camp when, and what can't be placed there and why.
  */
-import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { ownerOf } from "../../../screens/records/slots.ts";
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 export interface WeekRules {

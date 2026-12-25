@@ -14,7 +14,8 @@ import {
   campInThisTab,
   doorOver,
   fileOf,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 import { hereIn } from "./app-doors.ts";
@@ -188,10 +189,12 @@ const buildNothing = async (engineNotes: string | null = null) => {
   assert.equal(result.conflict, false);
 };
 const setup = async (...rows: readonly object[]): Promise<void> => {
-  await camp.changeSetup(() => ({ rows: rows as RowChange[] }));
+  await camp.changeSetup(() => ({ rows: rows as RowChange[] }), {
+    of: OPEN_SEASON
+  });
 };
 const activity = async (id: string) =>
-  (await camp.setup()).activities.find((one) => one.id === id);
+  (await camp.setup(OPEN_SEASON)).activities.find((one) => one.id === id);
 
 describe("a hand edit on Generated Schedule", () => {
   beforeEach(async () => {
@@ -291,7 +294,7 @@ describe("a hand edit on Generated Schedule", () => {
   });
 
   it("names a group with its division when another has its name (DIV-1.4)", async () => {
-    const groups = (await camp.setup()).groups;
+    const groups = (await camp.setup(OPEN_SEASON)).groups;
     const twin = groups.find(({ id }) => id === "g09");
     await setup({
       do: "change",
@@ -801,11 +804,11 @@ for (const [screen, controller, scheduleId, remove] of [
           activityId: id
         })
       );
-      const had = (await camp.setup()).activities.length;
+      const had = (await camp.setup(OPEN_SEASON)).activities.length;
       await assert.rejects(
         ask(`${controller}.addActivity`, { scheduleId: other, name: "Pond" })
       );
-      assert.equal((await camp.setup()).activities.length, had);
+      assert.equal((await camp.setup(OPEN_SEASON)).activities.length, had);
       assert.ok(await activity(id));
     });
   });

@@ -13,7 +13,8 @@ import {
   campInThisTab,
   doorOver,
   fileOf,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 
 const CAMP = fileOf(campWithTimes("medium"));
@@ -69,7 +70,9 @@ const open = (kept: Storage): void => {
   answerWith(doorOver(camp));
 };
 const setup = async (...rows: readonly object[]): Promise<void> => {
-  await camp.changeSetup(() => ({ rows: rows as RowChange[] }));
+  await camp.changeSetup(() => ({ rows: rows as RowChange[] }), {
+    of: OPEN_SEASON
+  });
 };
 const blank = (week: object = ONE): Promise<Draft> =>
   ask("ManualBuildController.startBlankWeek", week) as Promise<Draft>;
@@ -137,7 +140,9 @@ const the = async (
   kind: "groups" | "activities" | "weeks",
   id: string
 ): Promise<object> => {
-  const found = (await camp.setup())[kind].find((one) => one.id === id);
+  const found = (await camp.setup(OPEN_SEASON))[kind].find(
+    (one) => one.id === id
+  );
   assert.ok(found);
   return found;
 };
@@ -195,7 +200,7 @@ describe("a blank week", () => {
   });
 
   it("says what had no room, a line each", async () => {
-    const [chugim] = (await camp.setup()).electiveSets;
+    const [chugim] = (await camp.setup(OPEN_SEASON)).electiveSets;
     // Chugim meets on Wednesday, moved here to when every bunk has Lunch.
     await setup({
       do: "change",
@@ -333,7 +338,7 @@ describe("a week started from another", () => {
       newName: "Next summer",
       newStartDate: "2027-07-05"
     });
-    assert.notEqual((await camp.setup()).season.id, now?.season.id);
+    assert.notEqual((await camp.setup(OPEN_SEASON)).season.id, now?.season.id);
     const [source] = await sources(TWO);
     assert.equal(source?.id, "manual-p2-w2");
     const started = await from(source.id);

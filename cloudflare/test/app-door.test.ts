@@ -19,7 +19,8 @@ import {
   fileOf,
   FILES,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
 import { generated, replyTo } from "./engine.ts";
@@ -107,21 +108,24 @@ describe("today's screens' door, over the camp in this tab", () => {
 
   it("names a group that was removed", async () => {
     const camp = open(tab());
-    await camp.changeSetup(({ eligibilities, whoRows }) => {
-      const its = (rows: readonly { id: string; group: string | null }[]) =>
-        rows.filter(({ group }) => group === "g00").map(({ id }) => id);
-      return {
-        rows: [
-          { do: "delete", kind: "groups", id: "g00" },
-          ...its(eligibilities).map(
-            (id) => ({ do: "delete", kind: "eligibilities", id }) as const
-          ),
-          ...its(whoRows).map(
-            (id) => ({ do: "delete", kind: "whoRows", id }) as const
-          )
-        ]
-      };
-    });
+    await camp.changeSetup(
+      ({ eligibilities, whoRows }) => {
+        const its = (rows: readonly { id: string; group: string | null }[]) =>
+          rows.filter(({ group }) => group === "g00").map(({ id }) => id);
+        return {
+          rows: [
+            { do: "delete", kind: "groups", id: "g00" },
+            ...its(eligibilities).map(
+              (id) => ({ do: "delete", kind: "eligibilities", id }) as const
+            ),
+            ...its(whoRows).map(
+              (id) => ({ do: "delete", kind: "whoRows", id }) as const
+            )
+          ]
+        };
+      },
+      { of: OPEN_SEASON }
+    );
     await assert.rejects(
       rename("Acorn Owls", "Acorns"),
       refused(/^"Acorn Owls" was deleted by someone else\.$/)
@@ -149,7 +153,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     // Full for the camp itself; a small row alone would still go in.
     const storage = tab((_, text) => full && text.includes('"seasons"'));
     const camp = open(storage);
-    const { groups } = await camp.setup();
+    const { groups } = await camp.setup(OPEN_SEASON);
     const [first] = groups;
     assert.ok(first);
     const named = (name: string) => () => ({
@@ -159,15 +163,19 @@ describe("today's screens' door, over the camp in this tab", () => {
       beside: [{ kind: "goneHolders", id: name, row: { id: name } } as const]
     });
     const nameNow = async (one: CampInTab): Promise<string | undefined> =>
-      (await one.setup()).groups.find(({ id }) => id === first.id)?.name;
+      (await one.setup(OPEN_SEASON)).groups.find(({ id }) => id === first.id)
+        ?.name;
 
     // The camp's rules refuse it: nothing beside it is kept either.
     await assert.rejects(
-      camp.changeSetup(named(" ")),
+      camp.changeSetup(named(" "), { of: OPEN_SEASON }),
       refused(/required is blank/)
     );
     full = true;
-    await assert.rejects(camp.changeSetup(named("Owls")), refused(/keep it/));
+    await assert.rejects(
+      camp.changeSetup(named("Owls"), { of: OPEN_SEASON }),
+      refused(/keep it/)
+    );
     full = false;
     assert.equal(await nameNow(camp), first.name);
     assert.deepEqual(camp.kept("goneHolders"), []);
@@ -176,10 +184,13 @@ describe("today's screens' door, over the camp in this tab", () => {
     const seen: (string | undefined)[] = [];
     await Promise.all(
       ["Owls", "Bats"].map((name) =>
-        camp.changeSetup((now) => {
-          seen.push(now.groups.find(({ id }) => id === first.id)?.name);
-          return named(name)();
-        })
+        camp.changeSetup(
+          (now) => {
+            seen.push(now.groups.find(({ id }) => id === first.id)?.name);
+            return named(name)();
+          },
+          { of: OPEN_SEASON }
+        )
       )
     );
     assert.deepEqual(seen, [first.name, "Owls"]);
@@ -409,7 +420,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       { Id: "rec1", Name: "Tidy-Up" },
       { Name: "Cabin Clean-Up" }
     );
-    const [b0, b1] = (await camp.setup()).timeBlocks;
+    const [b0, b1] = (await camp.setup(OPEN_SEASON)).timeBlocks;
     assert.ok(b0 && b1);
     const earlier = b1.endTime.replace(/\d$/, (last) =>
       last === "0" ? "1" : "0"
@@ -476,6 +487,16 @@ describe("today's screens' door, over the camp in this tab", () => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
+    const choice = {
+      n: "Archery",
+      a: "a1",
+      l: null,
+      add: null,
+      r: 1,
+      k: "ranked",
+      d: null,
+      p: null
+    };
     const good = {
       schedules: {
         ...VERSION,
@@ -519,7 +540,94 @@ describe("today's screens' door, over the camp in this tab", () => {
       goneHolders: { id: "v1" },
       copiedFrom: { id: "v1", season: "season" },
       publishedSpecials: { id: "v1", specials: [] },
-      setupMore: { id: "v1", locationType: null, notes: "Slippery" }
+      setupMore: { id: "v1", locationType: null, notes: "Slippery" },
+      learned: {
+        id: "v1",
+        question: "kind|Lunch",
+        answer: "fixed",
+        shape: null,
+        fromSuggestion: false,
+        fromLearned: false,
+        guess: null,
+        savedAt: "2026-07-03T12:00:00.000Z",
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null,
+        inBin: false
+      },
+      learnedEvents: {
+        id: "v1",
+        what: "forgotten",
+        question: "kind|Lunch",
+        answer: null,
+        shape: null,
+        fromSuggestion: false,
+        answerId: null,
+        savedAt: "2026-07-03T12:00:00.000Z",
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null
+      },
+      campers: {
+        id: "v1",
+        season: "season",
+        name: "Pickle Moonbeam",
+        camperNumber: "101",
+        comment: null,
+        withdrawn: false
+      },
+      electiveRuns: {
+        id: "v1",
+        season: "season",
+        name: "Chugim · Week 1",
+        electiveSet: "set",
+        week: "w2",
+        schedule: "generated-p2-w2",
+        status: "Committed",
+        revision: 1,
+        createdAt: "2026-07-01T14:05:09.120Z",
+        sourceFile: "choices.csv",
+        sourceFingerprint: "f1",
+        timesFingerprint: "f2",
+        dropped: [{ t: "2026-07-08|b2|div1", a: "a1", h: 2, m: 4 }],
+        finalSchedule: null,
+        finalizedAt: null,
+        newVersionOf: null
+      },
+      camperChoices: {
+        id: "v1",
+        run: "r1",
+        camper: "c1",
+        group: null,
+        choices: [choice],
+        importedChoices: null,
+        manualChange: false
+      },
+      seats: {
+        id: "v1",
+        run: "r1",
+        camper: "c1",
+        group: "g01",
+        date: "2026-07-08",
+        timeBlock: "b2",
+        offering: "of1",
+        linkedChoice: null,
+        locked: false,
+        byHand: true,
+        activityName: null,
+        locationName: null,
+        groupName: null
+      },
+      linkedChoices: {
+        id: "v1",
+        name: "Archery all week",
+        electiveSet: "set",
+        offering: "of1",
+        appliesTo: "OnlyThese",
+        sortOrder: 1,
+        divisions: ["div1"],
+        periods: [{ weekday: "Wednesday", timeBlock: "b2" }]
+      }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
       ["schedules", { ...VERSION, days: null }],
@@ -536,6 +644,20 @@ describe("today's screens' door, over the camp in this tab", () => {
       ["goneHolders", { id: 1 }],
       ["rainMarks", { id: "v1", days: [{ date: "2026-07-06", cells: [""] }] }],
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
+      ["learned", { ...good.learned, inBin: "no" }],
+      ["learnedEvents", { ...good.learnedEvents, what: "invented" }],
+      [
+        "camperChoices",
+        { ...good.camperChoices, choices: [{ ...choice, k: "maybe" }] }
+      ],
+      ["seats", { ...good.seats, date: "Wednesday" }],
+      [
+        "linkedChoices",
+        {
+          ...good.linkedChoices,
+          periods: [{ weekday: "Wed", timeBlock: "b2" }]
+        }
+      ],
       ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
         [kind, { ...row, more: 1 }],
         [kind, { ...row, id: "another" }]
@@ -587,13 +709,16 @@ describe("today's screens' door, over the camp in this tab", () => {
   it("uses nothing it kept once any of it is damaged, and still opens", async (t) => {
     const { mock } = t.mock.method(console, "error", () => undefined);
     const storage = tab();
-    await open(storage).changeSetup(({ groups }) => ({
-      rows: groups.slice(0, 1).map((row) => ({
-        do: "change",
-        kind: "groups",
-        row: { ...row, name: "Owls" }
-      }))
-    }));
+    await open(storage).changeSetup(
+      ({ groups }) => ({
+        rows: groups.slice(0, 1).map((row) => ({
+          do: "change",
+          kind: "groups",
+          row: { ...row, name: "Owls" }
+        }))
+      }),
+      { of: OPEN_SEASON }
+    );
     const kept = storage.getItem(`app-kept ${MEDIUM}`) ?? "";
     assert.equal(
       open(tab(undefined, { "app-kept": kept })).isLost,
@@ -617,7 +742,11 @@ describe("today's screens' door, over the camp in this tab", () => {
       const held = tab(undefined, { "app-kept": damaged });
       const camp = open(held);
       assert.equal(camp.isLost, true, damaged);
-      assert.equal((await camp.setup()).groups[0]?.name, "Acorns", damaged);
+      assert.equal(
+        (await camp.setup(OPEN_SEASON)).groups[0]?.name,
+        "Acorns",
+        damaged
+      );
       assert.deepEqual(await hereIn(camp).schedules(), []);
       assert.equal(mock.callCount(), before + 1, damaged);
       // The person is told once.
@@ -940,6 +1069,16 @@ describe("today's screens' door, over the camp in this tab", () => {
         );
         assert.equal((await inputs()).option, null);
         assert.deepEqual(await hereIn(camp).schedules(), []);
+        // Full of another camp opened in it, it isn't a private window's doing.
+        full = false;
+        storage.setItem("app-kept another", "much");
+        full = true;
+        await assert.rejects(
+          save(camp, revision),
+          refused(
+            /^This browser didn't keep it\. Another camp fills this tab\. Open this one in a new tab\.$/
+          )
+        );
         full = false;
         await save(camp, revision);
         const built = await inputs();

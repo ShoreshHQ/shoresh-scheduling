@@ -1020,21 +1020,19 @@ describe("the app, walked", () => {
       {
         start: (page) =>
           page.route("**/medium.json", async (route) => {
-            const camp = (await (await route.fetch()).json()) as KeptCamp;
-            await route.fulfill({
-              json: {
-                ...camp,
-                seasons: camp.seasons.map(({ setup, ...season }) => ({
-                  ...season,
-                  setup: {
-                    ...setup,
-                    programs: setup.programs.map((one) => ({
-                      ...one,
-                      days: []
-                    }))
-                  }
-                }))
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                programs: setup.programs.map((one) => ({ ...one, days: [] }))
               }
+            }));
+            await route.fulfill({
+              json: { camp: { ...camp, seasons }, rows }
             });
           })
       }
@@ -1119,7 +1117,6 @@ describe("the app, walked", () => {
           /\bAI\b|artificial/,
           /export/i,
           /uninstall/i,
-          /has learned/,
           /isn't here yet/
         ]) {
           assert.doesNotMatch(says, untrue);
@@ -1158,6 +1155,214 @@ describe("the app, walked", () => {
       },
       { allowed: LEARNED }
     ));
+
+  it("changes the camp's words, so every screen says them at once, and after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "campWords").click();
+      const box = page.locator(
+        'input[data-term="Group"][data-field="singular"]'
+      );
+      await box.waitFor();
+      assert.equal(await box.inputValue(), "Bunk");
+      await box.fill("Cabin");
+      await box.press("Enter");
+      await saved(page).waitFor();
+      await picture(page, "30-camp-words-changed");
+      // Every screen uses it at once: the menu's, and the screen's own.
+      await menu(page, "groups").getByText("Cabins").first().waitFor();
+      await menu(page, "groups").click();
+      await page
+        .locator('[data-screen="groups"]:visible')
+        .getByText("Cabins")
+        .first()
+        .waitFor();
+      await picture(page, "31-camp-words-on-a-screen");
+      await page.reload();
+      await menu(page, "groups").getByText("Cabins").first().waitFor();
+      await menu(page, "campWords").click();
+      assert.equal(await box.inputValue(), "Cabin");
+    }));
+
+  it("says what Shoresh learned: nothing at first, then each answer, changed, forgotten and brought back", async () => {
+    const rows = [
+      ["kind|Lunch 1", "recurring"],
+      ["kind|Lunch 2", "recurring"],
+      ["kind|Swim", "activity"],
+      ["deleted|Activity||Riflery", "deleted"]
+    ].map(([question, answer], at) => ({
+      kind: "learned",
+      id: `learned-0000000${String(at + 1)}`,
+      row: {
+        id: `learned-0000000${String(at + 1)}`,
+        question,
+        answer,
+        shape: null,
+        fromSuggestion: false,
+        fromLearned: false,
+        guess: null,
+        savedAt: `2026-07-03T12:0${String(at)}:00.000Z`,
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null,
+        inBin: false
+      }
+    }));
+    const learned = (page: Page) =>
+      page.locator('[data-screen="learned"]:visible c-learned').last();
+    await chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "learned").click();
+      await learned(page).locator('[data-id="empty"]').waitFor();
+      await picture(page, "40-learned-empty");
+    });
+    await chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "learned").click();
+        const shown = learned(page).locator('[data-id="lines"] > li');
+        await shown.first().waitFor();
+        await picture(page, "41-learned-rows");
+        const titles = (): Promise<string[]> =>
+          learned(page).locator('[data-id="title"]').allInnerTexts();
+        const before = await titles();
+        assert.ok(before.length >= 3, before.join());
+        // Change one answer, and undo it.
+        const swim = learned(page).locator("li", { hasText: "Swim" }).first();
+        await swim.locator('[data-id="change"]').click();
+        await swim.locator('[data-id="choice"]').first().click();
+        await swim.locator('[data-id="save"]').click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor();
+        await picture(page, "42-learned-changed");
+        await learned(page).locator('[data-id="undo"]').first().click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor({
+          state: "detached"
+        });
+        // Forget one: it is kept as forgotten, and still is after a reload.
+        const riflery = learned(page)
+          .locator("li", { hasText: "Riflery" })
+          .first();
+        await riflery.locator('[data-id="forget"]').click();
+        await learned(page).locator('[data-id="undo"]').first().waitFor();
+        await picture(page, "43-learned-forgotten");
+        await page.reload();
+        await shown.first().waitFor();
+        // Still there as forgotten, kept in the history, with no Forget left to press.
+        const gone = learned(page)
+          .locator("li", { hasText: "Riflery" })
+          .first();
+        await gone.waitFor();
+        assert.match(await gone.innerText(), /Can come back/);
+        assert.equal(await gone.locator('[data-id="forget"]').count(), 0);
+        await picture(page, "44-learned-after-reload");
+      },
+      {
+        start: (page) =>
+          page.addInitScript((kept) => {
+            const key = "app-kept ../camps/medium.json";
+            if (sessionStorage.getItem(key) === null) {
+              sessionStorage.setItem(
+                key,
+                JSON.stringify({ camp: null, rows: kept })
+              );
+            }
+          }, rows)
+      }
+    );
+  });
+
+  it("marks what an import guessed on its screen, and keeps the mark through a rename, until Looks right or a real change", async () => {
+    const guess = (id: string, record: string, field: string, at: number) => ({
+      kind: "learned",
+      id,
+      row: {
+        id,
+        question: `guessed|old|x|x|x|${field}|${record}`,
+        answer: "x",
+        shape: null,
+        fromSuggestion: false,
+        fromLearned: false,
+        guess: `${record}|${field}`,
+        savedAt: `2026-07-03T12:0${String(at)}:00.000Z`,
+        answeredOn: "2026-07-03",
+        byYou: true,
+        byName: null,
+        inBin: false
+      }
+    });
+    const rows = [
+      guess("learned-00000001", "g00", "division", 1),
+      guess("learned-00000002", "g01", "division", 2),
+      guess("learned-00000003", "loc0", "fits", 3)
+    ];
+    await chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        const marks = page.locator('[data-id="guess"]:visible');
+        const marksLeft = async (n: number): Promise<void> => {
+          for (
+            let tries = 0;
+            tries < 60 && (await marks.count()) !== n;
+            tries++
+          ) {
+            await page.waitForTimeout(250);
+          }
+          assert.equal(await marks.count(), n);
+        };
+        await menu(page, "groups").click();
+        await marks.first().waitFor();
+        assert.equal(await marks.count(), 2);
+        await picture(page, "50-guessed-on-a-screen");
+        // A rename around a guess is no say on it: both marks stay.
+        await menu(page, "divisions").click();
+        const names = page.locator(
+          '[data-screen="divisions"]:visible lightning-input input'
+        );
+        await names.first().waitFor();
+        await names.first().fill("Juniors");
+        await names.first().press("Enter");
+        await saved(page).waitFor();
+        await menu(page, "groups").click();
+        await marks.first().waitFor();
+        assert.equal(await marks.count(), 2);
+        // Looks right on one: only that mark goes.
+        await marks.first().locator('[data-id="guess-mark"]').click();
+        await marks.first().locator('[data-id="looks-right"]').click();
+        await marksLeft(1);
+        await picture(page, "51-looks-right");
+        // A real change to the number it guessed: that mark goes too.
+        await menu(page, "locations").click();
+        await marks.first().waitFor();
+        const fit = page
+          .locator(
+            '[data-screen="locations"]:visible td:has([data-guess-field="fits"]) input'
+          )
+          .first();
+        await fit.fill("9");
+        await fit.press("Enter");
+        await saved(page).waitFor();
+        await marksLeft(0);
+        await page.reload();
+        await menu(page, "groups").click();
+        await marks.first().waitFor();
+        assert.equal(await marks.count(), 1);
+      },
+      {
+        start: (page) =>
+          page.addInitScript((kept) => {
+            const key = "app-kept ../camps/medium.json";
+            if (sessionStorage.getItem(key) === null) {
+              sessionStorage.setItem(
+                key,
+                JSON.stringify({ camp: null, rows: kept })
+              );
+            }
+          }, rows)
+      }
+    );
+  });
 
   it("offers no support code when something fails that it can't explain", () =>
     chrome.walked(

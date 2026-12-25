@@ -39,6 +39,7 @@ const off = {
 };
 /** Every list is out of order here, by sort order, by name, or by both. */
 const CAMP: Camp = {
+  campers: [],
   season: {
     id: "s",
     name: "Summer",

@@ -16,7 +16,9 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 
 const CAMP = campWithTimes("medium");
@@ -229,12 +231,15 @@ const change = async (
   id: string,
   to: object
 ): Promise<void> => {
-  await camp.changeSetup((now) => {
-    const row = now[kind].find((one) => one.id === id);
-    return {
-      rows: [{ do: "change", kind, row: { ...row, ...to } } as RowChange]
-    };
-  });
+  await camp.changeSetup(
+    (now) => {
+      const row = now[kind].find((one) => one.id === id);
+      return {
+        rows: [{ do: "change", kind, row: { ...row, ...to } } as RowChange]
+      };
+    },
+    { of: OPEN_SEASON }
+  );
 };
 
 /** Deletes a row of setup, as its own screens do. */
@@ -246,13 +251,16 @@ const clear = async (
   kinds: readonly ("eligibilities" | "offerings" | SetTimes)[],
   isOne: (row: object) => boolean = () => true
 ): Promise<void> => {
-  await camp.changeSetup((now) => ({
-    rows: kinds.flatMap((kind) =>
-      now[kind]
-        .filter(isOne)
-        .map(({ id }) => ({ do: "delete", kind, id }) as const)
-    )
-  }));
+  await camp.changeSetup(
+    (now) => ({
+      rows: kinds.flatMap((kind) =>
+        now[kind]
+          .filter(isOne)
+          .map(({ id }) => ({ do: "delete", kind, id }) as const)
+      )
+    }),
+    { of: OPEN_SEASON }
+  );
 };
 type SetTimes = "fixedActivities" | "recurringActivities";
 /** Built again with no Archery in it, as it is once setup has none: its item, the last, goes too. */
@@ -402,19 +410,24 @@ describe("versions of the generated week", () => {
     await build([0]);
     const id = await generated.save("First");
     await change(camp, "groups", "g00", { name: "Acorn Owls" });
-    await camp.changeSetup((now) => {
-      // Each with the rows that are about it.
-      const about = ["g01", "a1", "b2"];
-      const rows = LIST_KINDS.filter((kind) => kind !== "campWords").flatMap(
-        (kind) =>
-          now[kind]
-            .filter((row) =>
-              Object.values(row).some((value) => about.includes(String(value)))
-            )
-            .map(({ id }) => ({ do: "delete", kind, id }) as const)
-      );
-      return { rows };
-    });
+    await camp.changeSetup(
+      (now) => {
+        // Each with the rows that are about it.
+        const about = ["g01", "a1", "b2"];
+        const rows = LIST_KINDS.filter((kind) => kind !== "campWords").flatMap(
+          (kind) =>
+            now[kind]
+              .filter((row) =>
+                Object.values(row).some((value) =>
+                  about.includes(String(value))
+                )
+              )
+              .map(({ id }) => ({ do: "delete", kind, id }) as const)
+        );
+        return { rows };
+      },
+      { of: OPEN_SEASON }
+    );
     const { schedule, status, days, revisions, specials } = await view(id);
     assert.equal(schedule.name, "First");
     assert.equal(status, "Version");
@@ -553,9 +566,7 @@ describe("versions of the generated week", () => {
     await rebuiltWithout();
     await assert.rejects(
       build([0], { action: "Rebuild" }),
-      refused(
-        "That didn't work, and nothing was changed. Reload the page and try again."
-      )
+      refused("That activity was not found. It may have been deleted.")
     );
     const week = await hereIn(camp).opened("p2", "w2");
     const [day] = week.schedule.days;
@@ -738,19 +749,22 @@ describe("versions of the generated week", () => {
 
   it("are each week's own, and so is what is published", async () => {
     const camp = open();
-    await camp.changeSetup(({ weeks }) => ({
-      rows: weeks.map((one) => ({
-        do: "add",
-        kind: "weeks",
-        row: {
-          ...one,
-          id: "w3",
-          name: "Session 2",
-          startDate: "2026-07-13",
-          endDate: "2026-07-17"
-        }
-      }))
-    }));
+    await camp.changeSetup(
+      ({ weeks }) => ({
+        rows: weeks.map((one) => ({
+          do: "add",
+          kind: "weeks",
+          row: {
+            ...one,
+            id: "w3",
+            name: "Session 2",
+            startDate: "2026-07-13",
+            endDate: "2026-07-17"
+          }
+        }))
+      }),
+      { of: OPEN_SEASON }
+    );
     await build([0]);
     await generated.save("First");
     const live = await publishNow();
@@ -1310,7 +1324,7 @@ describe("publishing the generated week", () => {
     const camp = open();
     await build([]);
     await publishNow();
-    const { divisions, groups } = await camp.setup();
+    const { divisions, groups } = await camp.setup(OPEN_SEASON);
     const other = groups.find(({ division }) => division !== "div1");
     assert.ok(other);
     await change(camp, "groups", other.id, { name: "Acorns" });
@@ -1322,28 +1336,31 @@ describe("publishing the generated week", () => {
     ];
     assert.deepEqual((await generated.preview()).changes, expected);
     // One with no division of its own is said by its name alone.
-    await camp.changeSetup(({ divisions, groups }) => ({
-      rows: [
-        ...divisions.slice(0, 1).map(
-          (one) =>
-            ({
-              do: "add",
-              kind: "divisions",
-              row: { ...one, id: "alone", name: "Alone", noDivision: true }
-            }) as const
-        ),
-        ...groups
-          .filter(({ id }) => id === "g00")
-          .map(
+    await camp.changeSetup(
+      ({ divisions, groups }) => ({
+        rows: [
+          ...divisions.slice(0, 1).map(
             (one) =>
               ({
-                do: "change",
-                kind: "groups",
-                row: { ...one, division: "alone" }
+                do: "add",
+                kind: "divisions",
+                row: { ...one, id: "alone", name: "Alone", noDivision: true }
               }) as const
-          )
-      ]
-    }));
+          ),
+          ...groups
+            .filter(({ id }) => id === "g00")
+            .map(
+              (one) =>
+                ({
+                  do: "change",
+                  kind: "groups",
+                  row: { ...one, division: "alone" }
+                }) as const
+            )
+        ]
+      }),
+      { of: OPEN_SEASON }
+    );
     assert.equal(
       (await generated.preview()).changes[1],
       "Acorns · Day 1 · Period 1: Open → Archery"
@@ -1384,7 +1401,20 @@ describe("publishing the generated week", () => {
     await build([0]);
     await generated.save("First");
     const { id } = await publishNow();
-    // What uses the program is said first, as today.
+    // What uses either is said first, as today: only then that it is kept as history.
+    const SEATS =
+      'it has seats in "Chugim · Week 1". First clear them, then delete it.';
+    await assert.rejects(
+      remove("w2"),
+      refused(`This can't be deleted yet: ${SEATS}`)
+    );
+    await assert.rejects(remove("p2"), (error) => {
+      const { message } = (error as { body: { message: string } }).body;
+      assert.ok(message.startsWith("This can't be deleted yet: some of its"));
+      assert.ok(message.endsWith(` Also, ${SEATS}`), message);
+      return true;
+    });
+    await withoutSeats(camp);
     await clear(camp, [
       "eligibilities",
       "fixedActivities",
@@ -1414,25 +1444,28 @@ describe("publishing the generated week", () => {
     const other = open();
     keep(other, await byHand(other, { id: "live", status: "Published" }));
     await assert.rejects(remove("w2"));
-    assert.equal((await camp.setup()).weeks.length, 1);
+    assert.equal((await camp.setup(OPEN_SEASON)).weeks.length, 1);
   });
 
   it("never published, a week goes with every version and all that is known of them", async () => {
     const storage = tab();
     const camp = open(storage);
-    await camp.changeSetup(({ weeks }) => ({
-      rows: weeks.map((one) => ({
-        do: "add",
-        kind: "weeks",
-        row: {
-          ...one,
-          id: "w3",
-          name: "Session 2",
-          startDate: "2026-07-13",
-          endDate: "2026-07-17"
-        }
-      }))
-    }));
+    await camp.changeSetup(
+      ({ weeks }) => ({
+        rows: weeks.map((one) => ({
+          do: "add",
+          kind: "weeks",
+          row: {
+            ...one,
+            id: "w3",
+            name: "Session 2",
+            startDate: "2026-07-13",
+            endDate: "2026-07-17"
+          }
+        }))
+      }),
+      { of: OPEN_SEASON }
+    );
     await build([0]);
     await generated.save("First");
     keep(camp, await byHand(camp));
@@ -1440,12 +1473,15 @@ describe("publishing the generated week", () => {
       camp,
       await byHand(camp, { id: "theirs", status: "Version", week: "w3" })
     );
+    await withoutSeats(camp);
     await remove("w2");
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${fileOf(CAMP)}`) ?? "{}"
     ) as { rows: { kind: string; id: string; row: object | null }[] };
     assert.deepEqual(
-      rows.filter(({ row }) => row !== null).map(({ kind, id }) => [kind, id]),
+      rows
+        .filter(({ kind, row }) => row !== null && kind !== "campers")
+        .map(({ kind, id }) => [kind, id]),
       [["schedules", "theirs"]]
     );
     open(storage);

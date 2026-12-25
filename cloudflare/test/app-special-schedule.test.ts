@@ -14,6 +14,7 @@ import {
   campInThisTab,
   doorOver,
   fileOf,
+  OPEN_SEASON,
   tab
 } from "./app-doors.ts";
 
@@ -114,7 +115,7 @@ const run = (
 const save = (itemId: string, ...edits: object[][]): Promise<Saved> =>
   call("saveCells", { itemId, edits: edits.map((runs) => ({ runs })) });
 const change = (row: RowChange): Promise<unknown> =>
-  camp.changeSetup(() => ({ rows: [row] }));
+  camp.changeSetup(() => ({ rows: [row] }), { of: OPEN_SEASON });
 const refuses = (asked: Promise<unknown>, sentence: string): Promise<void> =>
   assert.rejects(asked, (error) => {
     assert.equal(
@@ -199,7 +200,7 @@ describe("opening one", () => {
       await added("SpecialDay", "Field Day"),
       await added("SpecialEvent", "Carnival")
     ];
-    const { activities, eligibilities } = await camp.setup();
+    const { activities, eligibilities } = await camp.setup(OPEN_SEASON);
     const limited = activities.filter(({ id }) =>
       eligibilities.some(({ activity }) => activity === id)
     );
@@ -604,7 +605,7 @@ describe("an import", () => {
       "b2 Stations"
     ]);
     assert.equal(outcome.plan.revision, 1);
-    const made = (await camp.setup()).activities.filter(({ name }) =>
+    const made = (await camp.setup(OPEN_SEASON)).activities.filter(({ name }) =>
       ["Opening ceremony", "Relay races"].includes(name)
     );
     assert.deepEqual(
@@ -669,7 +670,9 @@ describe("an import", () => {
     assert.ok(asked.frame.removed.includes("Period 1"));
     assert.equal((await openPlan(id)).revision, 2);
     assert.equal(
-      (await camp.setup()).activities.some(({ name }) => name === "Yoga"),
+      (await camp.setup(OPEN_SEASON)).activities.some(
+        ({ name }) => name === "Yoga"
+      ),
       false
     );
     const done = await importing(id, 2, columns, { replaceEdited: true });
@@ -696,7 +699,7 @@ describe("an import", () => {
 
   it("refuses a file that can't be a schedule, and changes nothing", async () => {
     const id = await added("SpecialEvent", "Sports Day");
-    const { activities } = await camp.setup();
+    const { activities } = await camp.setup(OPEN_SEASON);
     const good = column("1st Grade", "Yoga", "^");
     const nothing = "No schedule could be read out of that file.";
     const tooBig =
@@ -743,6 +746,6 @@ describe("an import", () => {
       "Someone else changed this special event since you opened it. Open it again to see their changes, then make yours."
     );
     assert.equal((await openPlan(id)).revision, null);
-    assert.deepEqual((await camp.setup()).activities, activities);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).activities, activities);
   });
 });

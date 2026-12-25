@@ -13,6 +13,7 @@ import {
   type About,
   type CampInTab,
   type KeptRow,
+  type Picked,
   type SetupEdit
 } from "./camp.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
@@ -159,6 +160,7 @@ export function blankRow(term: Term): Whole {
 export class Edit implements SetupEdit {
   readonly rows: RowChange[] = [];
   readonly beside: KeptRow[] = [];
+  readonly picked: Picked[] = [];
 
   /** Adds the row, or changes the one with its id. */
   put(how: "add" | "change", term: Term, row: Whole): void {
@@ -187,6 +189,11 @@ export class Edit implements SetupEdit {
     }
   }
 
+  /** A field a person picked, even to the value it had: what was guessed about it is forgotten. */
+  pick(id: string, field: string): void {
+    this.picked.push({ id, field });
+  }
+
   /** Remembers a holder the store takes away, so that an undo can name it. */
   letGo(holder: string): void {
     this.beside.push(goneHolderRow(holder));
@@ -195,6 +202,10 @@ export class Edit implements SetupEdit {
   delete(term: Term, id: string): void {
     if (term === "LocationType") {
       this.beside.push(typeRow(id, null));
+      return;
+    }
+    if (term === "LinkedChoice") {
+      this.beside.push({ kind: "linkedChoices", id, row: null });
       return;
     }
     this.rows.push({ do: "delete", kind: listOf(term) as Kind, id });

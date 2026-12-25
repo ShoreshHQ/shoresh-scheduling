@@ -16,6 +16,8 @@ import {
   type Of
 } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
+import type { LinkedChoice } from "./elective-rows.ts";
+import { nameOrder } from "./order.ts";
 
 export const LOCATION_TYPES = "locationTypes";
 export const locationType = record({ id, season: id, name, sortOrder: order });
@@ -66,12 +68,24 @@ export interface FullSetup extends Omit<
   "locations" | "activities" | "staffMembers"
 > {
   readonly locationTypes: readonly LocationType[];
+  readonly linkedChoices: readonly LinkedChoice[];
   /** Each holder of one group in no division (DIV-1.1) that went when its group left it. */
   readonly goneHolders: ReadonlySet<string>;
   readonly locations: With<"locations">;
   readonly activities: With<"activities">;
   readonly staffMembers: With<"staffMembers">;
 }
+
+/** These sets' linked choices, as every screen lists them. */
+export const linkedChoicesOf = (
+  camp: Pick<CampInTab, "kept">,
+  sets: readonly { readonly id: string }[]
+): LinkedChoice[] =>
+  nameOrder(
+    camp
+      .kept("linkedChoices")
+      .filter(({ electiveSet }) => sets.some(({ id }) => id === electiveSet))
+  );
 
 export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   const last = (sortOrder: number | null): number => sortOrder ?? Infinity;
@@ -96,6 +110,7 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   return {
     ...setup,
     locationTypes,
+    linkedChoices: linkedChoicesOf(camp, setup.electiveSets),
     goneHolders: new Set(camp.kept(GONE_HOLDERS).map((one) => one.id)),
     // Each type's together, those with none last (SeasonSetupReader).
     locations: withMore(setup.locations).sort((a, b) => typeAt(a) - typeAt(b)),
@@ -104,9 +119,14 @@ export function fullSetup(setup: SeasonSetup, camp: CampInTab): FullSetup {
   };
 }
 
-/** This id, or the season's of a location type: the camp knows every other row of setup itself. */
+/**
+ * This id, or one the camp knows of the same season for a row it doesn't: a location type's season, or
+ * a linked choice's elective set.
+ */
 export const knownToCamp = (camp: CampInTab, of: unknown): unknown =>
-  camp.kept(LOCATION_TYPES).find(({ id }) => id === of)?.season ?? of;
+  camp.kept(LOCATION_TYPES).find(({ id }) => id === of)?.season ??
+  camp.kept("linkedChoices").find(({ id }) => id === of)?.electiveSet ??
+  of;
 
 export const typeRow = (id: string, row: LocationType | null): KeptRow => ({
   kind: LOCATION_TYPES,

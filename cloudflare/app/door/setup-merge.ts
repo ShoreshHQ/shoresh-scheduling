@@ -101,6 +101,8 @@ export async function mergeLocations(
         ...keep,
         groupsThatFit: groupsThatFit ?? null
       });
+      // How many fit is the director's pick now, even the number guessed (MEMO-8.2).
+      edit.pick(keep.id, "fits");
       for (const id of others) {
         edit.delete("Location", id);
       }

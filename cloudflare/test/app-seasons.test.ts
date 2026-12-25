@@ -15,7 +15,9 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 
@@ -126,7 +128,9 @@ beforeEach(() => {
 
 describe("a camp begun from blank", () => {
   beforeEach(() => {
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
   });
 
   it("has no camp until one is named, then no season until one is made", async () => {
@@ -180,7 +184,9 @@ describe("a camp begun from blank", () => {
     await ask("SeasonSetupController.addWeeksFromSeasonDates", {
       seasonId: season
     });
-    open(`data:application/json,${encodeURIComponent(JSON.stringify(BLANK))}`);
+    open(
+      `data:application/json,${encodeURIComponent(JSON.stringify({ camp: BLANK, rows: [] }))}`
+    );
     const week = await hereIn(camp).opened();
     assert.equal(week.season.id, season);
     const built = await camp.records.save(generated(week, 1));
@@ -521,7 +527,7 @@ describe("with a newer season beside it, which the screens open on, a season", (
       storage = tab();
       open(MEDIUM);
       const newer = await copy(SEASON.id, "2031-07-07", "Next Summer");
-      assert.equal((await camp.setup()).season.id, newer);
+      assert.equal((await camp.setup(OPEN_SEASON)).season.id, newer);
       const before = await camp.setup(newer);
       assert.equal(JSON.stringify(await call()), alone);
       assert.deepEqual(await camp.setup(newer), before);
@@ -670,7 +676,7 @@ describe("a season copied", () => {
   for (const { key } of trialCamps()) {
     it(`is made of the ${key} camp, whose every activity can be changed`, async () => {
       open(fileOf(campWithTimes(key)));
-      const { season, activities } = await camp.setup();
+      const { season, activities } = await camp.setup(OPEN_SEASON);
       const id = await copy(season.id, "2031-06-23", "Again");
       assert.equal((await camp.setup(id)).activities.length, activities.length);
       for (const one of activities) {
@@ -787,7 +793,7 @@ describe("a season copied", () => {
   });
 
   it("shows its dates before it is made, and they are the ones it gets", async () => {
-    const [week] = (await camp.setup()).weeks;
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
     assert.ok(week);
     const later = (date: string, days: number): string =>
       new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
@@ -1050,7 +1056,7 @@ describe("an archived season", () => {
 
   it("is not the one the screens open on while there is another, and can be copied", async () => {
     const id = await copy(SEASON.id, "2020-06-01", "Long ago");
-    assert.equal((await camp.setup()).season.id, id);
+    assert.equal((await camp.setup(OPEN_SEASON)).season.id, id);
     assert.deepEqual(
       (await seasons()).map((one) => [one["Id"], one["Archived__c"]]),
       [
@@ -1128,7 +1134,7 @@ describe("a season deleted", () => {
     const other = await camp.setup(id);
     await remove(SEASON.id);
     open(MEDIUM);
-    assert.deepEqual(await camp.setup(), other);
+    assert.deepEqual(await camp.setup(OPEN_SEASON), other);
     assert.deepEqual(await camp.weeks(), []);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"
@@ -1183,6 +1189,14 @@ describe("a season deleted", () => {
     const asked = await question(SEASON.id);
     assert.deepEqual([asked["refusal"], asked["archivable"]], [why, true]);
     await assert.rejects(remove(SEASON.id), says(why));
+    // What uses the week is said before its history.
+    await assert.rejects(
+      remove(week.id),
+      says(
+        'This can\'t be deleted yet: it has seats in "Chugim · Week 1". First clear them, then delete it.'
+      )
+    );
+    await withoutSeats(camp);
     await assert.rejects(remove(week.id), says(kept(week.name, "Session")));
     assert.equal((await seasons()).length, 1);
     assert.ok((await hereIn(camp).schedules()).some((one) => one.id === id));
@@ -1190,6 +1204,7 @@ describe("a season deleted", () => {
 
   it("and a week deleted takes what was kept of its schedules", async () => {
     const id = await build();
+    await withoutSeats(camp);
     await remove(CAMP.week.id);
     const { rows } = JSON.parse(
       storage.getItem(`app-kept ${MEDIUM}`) ?? "{}"

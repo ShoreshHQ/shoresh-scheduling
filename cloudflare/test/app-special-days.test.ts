@@ -15,7 +15,8 @@ import {
   campInThisTab,
   doorOver,
   fileOf,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 
 const { changedSince, setupNow } = await import("../app/door/since.ts");
@@ -82,7 +83,7 @@ const says = (sentence: string) => (error: unknown) => {
 };
 /** Puts rows in setup, past the door, as putting one on a day will. */
 const setUp = (...rows: RowChange[]): Promise<unknown> =>
-  camp.changeSetup(() => ({ rows }));
+  camp.changeSetup(() => ({ rows }), { of: OPEN_SEASON });
 const onDay = (
   id: string,
   day: "Tuesday" | "Thursday" | "Monday" | "Friday",
@@ -128,7 +129,7 @@ describe("a new special day", () => {
         items: b === 4 ? ["Lunch"] : []
       }))
     );
-    const [day] = (await camp.setup()).specialDays;
+    const [day] = (await camp.setup(OPEN_SEASON)).specialDays;
     assert.equal(day?.plan?.revision, 1);
     assert.deepEqual(
       day.plan.blocks.map((one) => one.id),
@@ -205,7 +206,7 @@ describe("a new special day", () => {
     );
     answerWith(doorOver(camp));
     await assert.rejects(added("SpecialDay", { Name: "Zoo" }));
-    assert.deepEqual((await camp.setup()).specialDays, []);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).specialDays, []);
     isOut = false;
     // An event on a day replaces none, so the core isn't told of it.
     const fair = await added("SpecialEvent", { Name: "Night Fair" });
@@ -213,13 +214,13 @@ describe("a new special day", () => {
     const { id } = await added("SpecialDay", { Name: "Zoo" });
     isOut = true;
     // Renamed, it keeps its schedule, and asks for no other.
-    const { plan } = (await camp.setup()).specialDays[0] ?? {};
+    const { plan } = (await camp.setup(OPEN_SEASON)).specialDays[0] ?? {};
     const renamed = await ask("SetupTablesController.saveRow", {
       record: { sobjectType: "SpecialDay__c", Id: id, Name: "Zoo Day" },
       seen: { Name: "Zoo" }
     });
     assert.deepEqual(renamed, { id, changed: [] });
-    const [day] = (await camp.setup()).specialDays;
+    const [day] = (await camp.setup(OPEN_SEASON)).specialDays;
     assert.deepEqual([day?.name, day?.plan], ["Zoo Day", plan]);
     const event = await added("SpecialEvent", { Name: "Fair" });
     assert.equal("seeded" in event, false);
@@ -258,7 +259,7 @@ describe("special days and events in setup", () => {
       Name: "Fair",
       Notes__c: "In town"
     });
-    const [event] = (await camp.setup()).specialEvents;
+    const [event] = (await camp.setup(OPEN_SEASON)).specialEvents;
     assert.ok(event);
     const plan = {
       revision: 2,
@@ -295,7 +296,7 @@ describe("special days and events in setup", () => {
   });
 
   it("one on a day can't be deleted, said with every day, and its week says what it takes off", async () => {
-    const { season } = await camp.setup();
+    const { season } = await camp.setup(OPEN_SEASON);
     await setUp({
       do: "change",
       kind: "seasons",
@@ -324,7 +325,7 @@ describe("special days and events in setup", () => {
       /^Delete Week 1\? Anything inside it is deleted too\..* It takes "Field Day" off Tuesday and "Carnival" off Monday and Thursday\.$/
     );
     await ask("SeasonSetupController.deleteRecord", { recordId: "w2" });
-    assert.deepEqual((await camp.setup()).specialDates, []);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).specialDates, []);
     assert.equal((await preview(day)).refusal, null);
     await ask("SeasonSetupController.deleteRecord", { recordId: day });
     assert.deepEqual((await special()).specialDays, []);
@@ -381,7 +382,7 @@ describe("special days and events in setup", () => {
       Name: "Carnival",
       Location__c: "loc0"
     });
-    const [here] = (await camp.setup()).locations.filter(
+    const [here] = (await camp.setup(OPEN_SEASON)).locations.filter(
       (one) => one.id === "loc0"
     );
     assert.ok(here);
@@ -394,7 +395,7 @@ describe("special days and events in setup", () => {
       kind: "locations",
       row: { ...here, id: "again" }
     });
-    const seen = (await camp.setup()).locations
+    const seen = (await camp.setup(OPEN_SEASON)).locations
       .filter(({ name }) => name === here.name)
       .map((one) => ({
         Id: one.id,
@@ -406,7 +407,7 @@ describe("special days and events in setup", () => {
       groupsThatFit: 3,
       seen
     });
-    const { specialEvents, locations } = await camp.setup();
+    const { specialEvents, locations } = await camp.setup(OPEN_SEASON);
     assert.equal(specialEvents.find((one) => one.id === id)?.location, "again");
     assert.ok(!locations.some((one) => one.id === "loc0"));
   });
@@ -454,7 +455,7 @@ describe("special days and events in setup", () => {
     await added("SpecialDay", { Name: "Field Day" });
     const fair = await added("SpecialEvent", { Name: "Carnival" });
     await setUp(onDay("d1", "Thursday", { specialEvent: fair.id }));
-    const [day] = (await camp.setup()).specialDays;
+    const [day] = (await camp.setup(OPEN_SEASON)).specialDays;
     assert.ok(day?.plan);
     await setUp(onDay("d2", "Friday", { specialDay: day.id }));
     const then = await setupNow(camp, "w2");
@@ -466,7 +467,7 @@ describe("special days and events in setup", () => {
     assert.deepEqual(await changed(), ["Field Day"]);
     await setUp(onDay("d2", "Friday", { specialDay: day.id }));
 
-    const [swim] = (await camp.setup()).activities;
+    const [swim] = (await camp.setup(OPEN_SEASON)).activities;
     assert.ok(swim);
     const to = (more: object): Promise<unknown> =>
       setUp({ do: "change", kind: "activities", row: { ...swim, ...more } });

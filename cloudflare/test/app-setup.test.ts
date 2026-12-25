@@ -16,7 +16,9 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON,
+  withoutSeats
 } from "./app-doors.ts";
 
 const OBJECTS = path.resolve(
@@ -205,7 +207,7 @@ describe("a row of a setup table", () => {
       Season__c: "season",
       Name: "Teens"
     });
-    const { activities, programs } = await camp.setup();
+    const { activities, programs } = await camp.setup(OPEN_SEASON);
     const { sortOrder, ...kites } = byId(activities, activity);
     assert.equal(sortOrder, null);
     assert.deepEqual(kites, {
@@ -242,7 +244,7 @@ describe("a row of a setup table", () => {
         { seen: { Name: seen, GroupsThatFit__c: 99 } }
       );
     const { name, groupsThatFit } = byId(
-      (await camp.setup()).locations,
+      (await camp.setup(OPEN_SEASON)).locations,
       "loc0"
     );
     assert.deepEqual(await change("Mine", "Not it"), {
@@ -250,14 +252,17 @@ describe("a row of a setup table", () => {
       changed: ["Name", "GroupsThatFit__c"],
       theirs: { Id: "loc0", Name: name, GroupsThatFit__c: groupsThatFit }
     });
-    assert.equal(byId((await camp.setup()).locations, "loc0").name, name);
+    assert.equal(
+      byId((await camp.setup(OPEN_SEASON)).locations, "loc0").name,
+      name
+    );
   });
 
   it("is refused in today's words, and nothing is changed", async (t) => {
     t.mock.method(console, "error", () => undefined);
     const CANT = "These screens can't save that.";
     const CHANGE = "These screens can't change that.";
-    const before = await camp.setup();
+    const before = await camp.setup(OPEN_SEASON);
     const seen = { Name: "Acorns" };
     const group = { Id: "g00", Name: "Owls" };
     const cases: [string | RegExp, string, object, object?][] = [
@@ -327,7 +332,7 @@ describe("a row of a setup table", () => {
       }),
       says(CANT)
     );
-    assert.deepEqual(await camp.setup(), before);
+    assert.deepEqual(await camp.setup(OPEN_SEASON), before);
   });
 
   it("takes the longest text Salesforce does, and refuses any longer in today's words", async () => {
@@ -352,7 +357,7 @@ describe("a row of a setup table", () => {
         assert.equal(most, MOST_NOTES);
         continue;
       }
-      const before = await camp.setup();
+      const before = await camp.setup(OPEN_SEASON);
       const notes = (length: number): object => ({
         ...season,
         Name: "Kites",
@@ -362,7 +367,7 @@ describe("a row of a setup table", () => {
         added(object, notes(most + 1)),
         says(tooLong("Kites"))
       );
-      assert.deepEqual(await camp.setup(), before);
+      assert.deepEqual(await camp.setup(OPEN_SEASON), before);
       await removed(await added(object, notes(most)));
     }
     const long = "x".repeat(81);
@@ -429,7 +434,7 @@ describe("a row of a setup table", () => {
 
   it("is saved with its weeks off and back on", async () => {
     const off = async (): Promise<(string | null)[]> =>
-      (await camp.setup()).weekExceptions.map(({ group }) => group);
+      (await camp.setup(OPEN_SEASON)).weekExceptions.map(({ group }) => group);
     const seen = { Name: "Acorns" };
     const row = { Id: "g00", Name: "Acorns" };
     const week = { target: "g00", week: "w2" };
@@ -437,7 +442,7 @@ describe("a row of a setup table", () => {
     assert.ok((await off()).includes("g00"));
     // Marked again, it is still one mark.
     await saveRow("Group", row, { seen, extras: { weeksOff: [week] } });
-    const marks = (await camp.setup()).weekExceptions.filter(
+    const marks = (await camp.setup(OPEN_SEASON)).weekExceptions.filter(
       ({ group }) => group === "g00"
     );
     assert.equal(marks.length, 1);
@@ -452,7 +457,7 @@ describe("a row of a setup table", () => {
       { weeksOff: [{ row: 0, week: "w2" }] }
     );
     assert.ok(
-      (await camp.setup()).weekExceptions.some(
+      (await camp.setup(OPEN_SEASON)).weekExceptions.some(
         ({ activity }) => activity === id
       )
     );
@@ -460,7 +465,7 @@ describe("a row of a setup table", () => {
 
   it("is saved with who it is for, only over who was seen", async () => {
     const who = async (): Promise<(string | null)[]> =>
-      (await camp.setup()).whoRows
+      (await camp.setup(OPEN_SEASON)).whoRows
         .filter(({ recurringActivity }) => recurringActivity === "rec1")
         .map(({ division, group }) => division ?? group)
         .sort();
@@ -491,13 +496,13 @@ describe("a row of a setup table", () => {
       { Id: "loc3", GroupsThatFit__c: 9 },
       { seen: { GroupsThatFit__c: 3 } }
     );
-    const kept = (await camp.setup()).whoRows.find(
+    const kept = (await camp.setup(OPEN_SEASON)).whoRows.find(
       ({ group }) => group === "g00"
     );
     await save(["div2", "g00"], ["g00", "g01", "g02"]);
     assert.deepEqual(await who(), ["div2", "g00"]);
     assert.deepEqual(
-      (await camp.setup()).whoRows.find(
+      (await camp.setup(OPEN_SEASON)).whoRows.find(
         ({ group, recurringActivity }) =>
           group === "g00" && recurringActivity === "rec1"
       ),
@@ -512,7 +517,7 @@ describe("a row of a setup table", () => {
 
   it("holds a group in no division alone, and gives the holder back on undo", async () => {
     const holderOf = async (id: string) => {
-      const { groups, divisions } = await camp.setup();
+      const { groups, divisions } = await camp.setup(OPEN_SEASON);
       return byId(divisions, byId(groups, id).division);
     };
     const move = (to: string | null, from: string | null, extras = {}) =>
@@ -529,7 +534,9 @@ describe("a row of a setup table", () => {
     );
     await move("div2", holder.id);
     assert.ok(
-      (await camp.setup()).divisions.every(({ id }) => id !== holder.id),
+      (await camp.setup(OPEN_SEASON)).divisions.every(
+        ({ id }) => id !== holder.id
+      ),
       "an empty holder goes"
     );
     // The undo names the one that went.
@@ -579,12 +586,13 @@ describe("a row of a setup table", () => {
       says(`"Trip" is no longer there. Nothing was saved. ${RELOAD}`)
     );
     assert.ok(
-      (await camp.setup()).fixedActivities.every(
+      (await camp.setup(OPEN_SEASON)).fixedActivities.every(
         ({ name }) => name !== "Fire Drill"
       )
     );
     await added("FixedActivity", fixed, { around: around(3) });
-    const { recurringActivities, whoRows, weekExceptions } = await camp.setup();
+    const { recurringActivities, whoRows, weekExceptions } =
+      await camp.setup(OPEN_SEASON);
     const trips = recurringActivities.filter(({ name }) => name === "Trip");
     assert.deepEqual(
       trips
@@ -613,7 +621,7 @@ describe("a row of a setup table", () => {
   });
 
   it("says what the weeks did when a program's days change, and puts them back", async () => {
-    const { weeks } = await camp.setup();
+    const { weeks } = await camp.setup(OPEN_SEASON);
     // Nothing may still meet on the day the program stops running.
     await assert.rejects(
       saveRow(
@@ -661,7 +669,7 @@ describe("a row of a setup table", () => {
       )
     );
     await back(weeksFollowed.moved);
-    assert.deepEqual((await camp.setup()).weeks, weeks);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).weeks, weeks);
   });
 
   it("saves several new rows at once, or none", async () => {
@@ -670,18 +678,21 @@ describe("a row of a setup table", () => {
       Season__c: "season",
       Name
     });
-    const { staffMembers } = await camp.setup();
+    const { staffMembers } = await camp.setup(OPEN_SEASON);
     await assert.rejects(
       ask("SeasonSetupController.saveRecords", {
         records: [block("Sam Example"), block("")]
       }),
       says(/required is blank/)
     );
-    assert.deepEqual((await camp.setup()).staffMembers, staffMembers);
+    assert.deepEqual(
+      (await camp.setup(OPEN_SEASON)).staffMembers,
+      staffMembers
+    );
     const ids = (await ask("SeasonSetupController.saveRecords", {
       records: [block("Sam Example"), block("Alex Example")]
     })) as string[];
-    const now = (await camp.setup()).staffMembers;
+    const now = (await camp.setup(OPEN_SEASON)).staffMembers;
     assert.deepEqual(
       ids.map((id) => byId(now, id).name),
       ["Sam Example", "Alex Example"]
@@ -712,7 +723,7 @@ describe("an activity's details", () => {
     });
   let can: string[];
   beforeEach(async () => {
-    can = (await camp.setup()).eligibilities
+    can = (await camp.setup(OPEN_SEASON)).eligibilities
       .filter(({ activity }) => activity === "a0")
       .map(({ division, group }) => division ?? group ?? "");
   });
@@ -723,7 +734,7 @@ describe("an activity's details", () => {
       await ask("SeasonSetupController.getSeasonSetupInCamp")
     );
     assert.match(setup, /"Notes__c":"Bring towels"/);
-    const now = (await camp.setup()).eligibilities
+    const now = (await camp.setup(OPEN_SEASON)).eligibilities
       .filter(({ activity }) => activity === "a0")
       .map(({ division, group }) => division ?? group)
       .sort();
@@ -741,7 +752,7 @@ describe("an activity's details", () => {
       ticket: { seen: { Notes__c: "Bring towels" } }
     });
     assert.equal(
-      (await camp.setup()).eligibilities.filter(
+      (await camp.setup(OPEN_SEASON)).eligibilities.filter(
         ({ activity }) => activity === "a0"
       ).length,
       2
@@ -780,7 +791,7 @@ describe("an activity's details", () => {
         seen
       });
     const offNow = async (): Promise<string[]> =>
-      (await camp.setup()).offTimes
+      (await camp.setup(OPEN_SEASON)).offTimes
         .filter(({ activity }) => activity === "a5")
         .map(({ timeBlock, day }) => `${timeBlock}|${day}`);
     const was = await offNow();
@@ -812,7 +823,7 @@ describe("an activity's details", () => {
         leaders,
         seen
       });
-    const before = (await camp.setup()).leaders
+    const before = (await camp.setup(OPEN_SEASON)).leaders
       .filter(({ activity }) => activity === "a5")
       .map(({ staffMember }) => staffMember);
     await leads([person], before);
@@ -827,7 +838,7 @@ describe("an activity's details", () => {
     );
     await removed(person);
     assert.ok(
-      (await camp.setup()).leaders.every(
+      (await camp.setup(OPEN_SEASON)).leaders.every(
         ({ staffMember }) => staffMember !== person
       )
     );
@@ -836,7 +847,7 @@ describe("an activity's details", () => {
 
 describe("a delete", () => {
   it("asks first, saying what goes with it", async () => {
-    const { name } = byId((await camp.setup()).divisions, "div1");
+    const { name } = byId((await camp.setup(OPEN_SEASON)).divisions, "div1");
     const empty = await added("Division", { Program__c: "p2", Name: "New" });
     assert.deepEqual(await asked(empty), {
       refusal: null,
@@ -975,13 +986,13 @@ describe("a delete", () => {
         )
       ]
     ];
-    const before = await camp.setup();
+    const before = await camp.setup(OPEN_SEASON);
     for (const [id, sentence] of cases) {
       const { refusal } = await asked(id);
       says(sentence)({ body: { message: refusal } });
       await assert.rejects(removed(id), says(String(refusal)));
     }
-    assert.deepEqual(await camp.setup(), before);
+    assert.deepEqual(await camp.setup(OPEN_SEASON), before);
     await assert.rejects(
       removed("gone"),
       says(`That is no longer there. ${RELOAD}`)
@@ -1082,7 +1093,7 @@ describe("a delete", () => {
       [{ target: "fix1", week: "w2", cells: lunches }]
     );
     // Every placement at a location, fixed, recurring and of an activity.
-    const setup = await camp.setup();
+    const setup = await camp.setup(OPEN_SEASON);
     const at = byId(setup.activities, "a0").location;
     assert.ok(at);
     const those = new Set(
@@ -1141,6 +1152,7 @@ describe("a delete", () => {
     );
     assert.match(String((await asked("a0"))["message"]), /in 2 schedules/);
     camp.keep([{ kind: "schedules", id: "v1", row: null }]);
+    await withoutSeats(camp);
     await removed("w2");
     assert.deepEqual(await here.schedules(), []);
     await assert.rejects(here.opened("p2", "w2"));
@@ -1159,7 +1171,7 @@ describe("a season's weeks and locations", () => {
     await ask("SeasonSetupController.addWeeksFromSeasonDates", {
       seasonId: "season"
     });
-    const { weeks, season } = await camp.setup();
+    const { weeks, season } = await camp.setup(OPEN_SEASON);
     assert.ok(weeks.length > 0);
     assert.equal(weeks[0]?.startDate, season.startDate);
     // Every one opens, laid down from setup.
@@ -1228,7 +1240,7 @@ describe("a season's weeks and locations", () => {
       fixedActivities,
       recurringActivities,
       weekExceptions
-    } = await camp.setup();
+    } = await camp.setup(OPEN_SEASON);
     assert.equal(byId(fixedActivities, fixed).location, keep);
     assert.equal(byId(recurringActivities, recurring).location, keep);
     assert.equal(byId(locations, keep).groupsThatFit, 2);
@@ -1251,7 +1263,7 @@ describe("a season's weeks and locations", () => {
 
 describe("a week no one has built", () => {
   it("is laid down from setup as it is now, and says what had no room", async () => {
-    const lunch = byId((await camp.setup()).fixedActivities, "fix1");
+    const lunch = byId((await camp.setup(OPEN_SEASON)).fixedActivities, "fix1");
     const mondays = async (block: number): Promise<(string | undefined)[]> => {
       const { days } = (await hereIn(camp).opened()).schedule;
       const [monday] = days;
@@ -1280,10 +1292,10 @@ describe("a week no one has built", () => {
   });
 
   it("is refused in words when setup can't make one yet", async () => {
-    for (const { id } of (await camp.setup()).offerings) {
+    for (const { id } of (await camp.setup(OPEN_SEASON)).offerings) {
       await removed(id);
     }
-    const { activities } = await camp.setup();
+    const { activities } = await camp.setup(OPEN_SEASON);
     for (const { id } of [
       ...activities.filter(({ rainPlan }) => rainPlan !== null),
       ...activities.filter(({ rainPlan }) => rainPlan === null)

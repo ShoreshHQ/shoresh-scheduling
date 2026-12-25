@@ -24,7 +24,6 @@ import { openSchedule } from "./open-schedule.ts";
 import { seenBy } from "./restore.ts";
 import { rainAfter, rainRow } from "./rain-marks.ts";
 import { editOf, editSent, type EditSent } from "./runs-sent.ts";
-
 import { scheduleRowOf } from "./version-rows.ts";
 import { isWeekOf } from "./whole-week.ts";
 import { inSentence } from "./words.ts";

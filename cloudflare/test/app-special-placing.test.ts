@@ -17,7 +17,8 @@ import {
   doorOver,
   fileOf,
   hereIn,
-  tab
+  tab,
+  OPEN_SEASON
 } from "./app-doors.ts";
 
 const MEDIUM = campWithTimes("medium");
@@ -113,7 +114,7 @@ const putOn = place("putOnDay");
 const takeOff = place("takeOffDay");
 const done = (said: string): Placed => ({ asks: null, replaces: null, said });
 const dates = async (): Promise<(string | null)[][]> =>
-  (await camp.setup()).specialDates.map((one) => [
+  (await camp.setup(OPEN_SEASON)).specialDates.map((one) => [
     one.week,
     one.day,
     one.specialDay ?? one.specialEvent
@@ -132,15 +133,18 @@ const change = (
   id: string,
   to: object
 ): Promise<unknown> =>
-  camp.changeSetup((now) => ({
-    rows: [
-      {
-        do: "change",
-        kind,
-        row: { ...now[kind].find((one) => one.id === id), ...to }
-      } as unknown as RowChange
-    ]
-  }));
+  camp.changeSetup(
+    (now) => ({
+      rows: [
+        {
+          do: "change",
+          kind,
+          row: { ...now[kind].find((one) => one.id === id), ...to }
+        } as unknown as RowChange
+      ]
+    }),
+    { of: OPEN_SEASON }
+  );
 
 /** Manual Build's draft, its days changed as the test says. */
 const byHand = async (to: (day: Day) => Day): Promise<void> => {
@@ -260,7 +264,7 @@ describe("a special day on a day of a week", () => {
       )
     );
     assert.deepEqual(await dates(), []);
-    assert.equal((await camp.setup()).specialDays.length, 2);
+    assert.equal((await camp.setup(OPEN_SEASON)).specialDays.length, 2);
   });
 
   it("is refused for what isn't a special day, a week that isn't there, and a day the week hasn't", async () => {
@@ -282,7 +286,7 @@ describe("a special day on a day of a week", () => {
     assert.deepEqual(before.specials.days, []);
     const zoo = await added("SpecialDay", "Zoo");
     await putOn(zoo, "Tuesday");
-    const [group] = (await camp.setup()).groups;
+    const [group] = (await camp.setup(OPEN_SEASON)).groups;
     assert.ok(group);
     await change("groups", group.id, { name: "Comets" });
     const { days, specials } = await inputs();
@@ -318,7 +322,7 @@ describe("a special day on a day of a week", () => {
 
   it("shows only the week's groups, and beside them the whole day when it has more", async () => {
     const zoo = await added("SpecialDay", "Zoo");
-    const { specialDays } = await camp.setup();
+    const { specialDays } = await camp.setup(OPEN_SEASON);
     const plan = specialDays.find(({ id }) => id === zoo)?.plan;
     assert.ok(plan);
     await change("specialDays", zoo, {
@@ -362,7 +366,7 @@ describe("a special event on a week", () => {
     await byHand((day) => day);
     assert.deepEqual(await dates(), []);
     await ask("SeasonSetupController.deleteRecord", { recordId: fair });
-    assert.deepEqual((await camp.setup()).specialEvents, []);
+    assert.deepEqual((await camp.setup(OPEN_SEASON)).specialEvents, []);
   });
 
   it("is on no day the week hasn't, and one since deleted is on none", async () => {
@@ -436,7 +440,7 @@ describe("Set it up, on a cell an import noted", () => {
     assert.deepEqual(await setUp("S", " Color war "), {
       said: '"Color war" is set up as a special event.'
     });
-    const { specialEvents } = await camp.setup();
+    const { specialEvents } = await camp.setup(OPEN_SEASON);
     assert.deepEqual(
       specialEvents.map(({ name }) => name),
       ["Color war"]
@@ -491,7 +495,7 @@ describe("Set it up, on a cell an import noted", () => {
       said: '"Zoo" is set up as a special day, on Monday and Wednesday. Tuesday already has "Field Day", so it isn\'t on that day.'
     });
     assert.deepEqual(kept(), before);
-    const zoo = (await camp.setup()).specialDays.find(
+    const zoo = (await camp.setup(OPEN_SEASON)).specialDays.find(
       ({ name }) => name === "Zoo"
     );
     // It starts from the camp's regular day, as one added on Special events does.
@@ -508,7 +512,7 @@ describe("Set it up, on a cell an import noted", () => {
     assert.deepEqual(await setUp("E", "Chugim"), {
       said: '"Chugim" is set up as an elective set.'
     });
-    const made = (await camp.setup()).electiveSets.find(
+    const made = (await camp.setup(OPEN_SEASON)).electiveSets.find(
       ({ name }) => name === "Chugim"
     );
     assert.ok(made);
@@ -546,7 +550,7 @@ describe("Set it up, on a cell an import noted", () => {
     assert.equal(zoo.said, '"Zoo" is set up. Put it on a day here.');
     assert.deepEqual(await named("D", "zoo"), zoo);
     const fair = (await named("S", "Fair")) as { itemId: string };
-    const { specialDays, specialEvents } = await camp.setup();
+    const { specialDays, specialEvents } = await camp.setup(OPEN_SEASON);
     assert.deepEqual(
       [specialDays.map(({ id }) => id), specialEvents.map(({ id }) => id)],
       [[zoo.itemId], [fair.itemId]]
@@ -636,7 +640,7 @@ describe("a week with special days, published", () => {
     await change("specialEvents", fair, {
       plan: { ...PLAN, blocks: PLAN.blocks.slice(0, 1), rows: [""] }
     });
-    const plan = (await camp.setup()).specialDays.find(
+    const plan = (await camp.setup(OPEN_SEASON)).specialDays.find(
       ({ id }) => id === zoo
     )?.plan;
     assert.ok(plan);
