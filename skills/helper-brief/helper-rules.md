@@ -7,7 +7,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Load the skills your brief names. Your report says what each one changed.
 - Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
-  changes no branch, pushes nothing and posts nothing.
+  changes no branch and posts nothing. It pushes nothing but a scratch branch for
+  `skills/walk-the-screens`, which it deletes after.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
   Helpers share the scratchpad and have overwritten each other's files.
 
