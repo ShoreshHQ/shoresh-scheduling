@@ -176,8 +176,11 @@ export default class ListImport extends LightningElement {
 
   /** The floating refusal is put away (the next change takes it away too; word walk W4). */
   handleCloseError() {
-    closeRefusal(this, () =>
-      this.template.querySelector('[data-heading], [data-id="open"]')
+    closeRefusal(
+      this,
+      () =>
+        this.template.querySelector('[data-id="choose"]') ||
+        this.template.querySelector('[data-heading], [data-id="open"]')
     );
   }
 
@@ -383,7 +386,7 @@ export default class ListImport extends LightningElement {
       this.error = `${chosen.name}: Shoresh reads Excel (.xlsx, .xls) and CSV files.`;
       return;
     }
-    await this.read(chosen.name, () =>
+    await this.read(chosen.name, "choose", () =>
       readImportFile(chosen, () => loadSheetJs(this))
     );
   }
@@ -417,12 +420,14 @@ export default class ListImport extends LightningElement {
   readPasted(text) {
     return this.read(
       "the pasted cells",
+      "paste",
       async () => pastedCells(text || ""),
       "Those cells could not be read."
     );
   }
 
-  async read(name, readIt, unread = "That file could not be read.") {
+  /** `button` waits while this reads: a refusal gives it the cursor back (WCAG 2.4.3). */
+  async read(name, button, readIt, unread = "That file could not be read.") {
     this.error = null;
     this.choicesFile = null;
     this.reviewSetup = null;
@@ -448,6 +453,7 @@ export default class ListImport extends LightningElement {
       } catch (e) {
         // A read, not the file: said as what couldn't be read.
         this.stage = "pick";
+        this.focusNext = { selector: `[data-id="${button}"]` };
         this.error = failed(
           `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
           e
@@ -460,6 +466,7 @@ export default class ListImport extends LightningElement {
       this.stage = "review";
     } catch (e) {
       this.stage = "pick";
+      this.focusNext = { selector: `[data-id="${button}"]` };
       this.error = refusedFile(e) || failed(unread, e);
     }
   }

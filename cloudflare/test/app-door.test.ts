@@ -627,7 +627,45 @@ describe("today's screens' door, over the camp in this tab", () => {
         sortOrder: 1,
         divisions: ["div1"],
         periods: [{ weekday: "Wednesday", timeBlock: "b2" }]
-      }
+      },
+      imports: {
+        id: "v1",
+        season: "s1",
+        files: "list.csv",
+        createdAt: "2026-07-03T12:00:00.000Z",
+        undoneAt: null,
+        made: [{ term: "Location", id: "x", wrote: { name: "Field" } }],
+        changed: [
+          {
+            what: "values",
+            term: "Week",
+            id: "w2",
+            name: "Week 1",
+            before: { startDate: "2026-07-06" },
+            after: { startDate: "2026-07-07" }
+          },
+          {
+            what: "who",
+            term: "Activity",
+            id: "a0",
+            name: "Swim",
+            before: ["div1"],
+            after: []
+          },
+          {
+            what: "out",
+            term: "ActivityOffTime",
+            id: "ot1",
+            name: "Swim",
+            row: { id: "ot1" },
+            parts: []
+          }
+        ],
+        versions: [{ id: "v2", name: "Imported from week.csv" }],
+        left: [{ id: "a0", holds: "Swim" }],
+        open: [{ key: "kind|Lunch", title: "What is Lunch?" }]
+      },
+      importFiles: { id: "v1", text: "[]" }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
       ["schedules", { ...VERSION, days: null }],
@@ -658,6 +696,12 @@ describe("today's screens' door, over the camp in this tab", () => {
           periods: [{ weekday: "Wed", timeBlock: "b2" }]
         }
       ],
+      ["imports", { ...good.imports, made: [{ term: "Season" }] }],
+      ["imports", { ...good.imports, versions: ["v2"] }],
+      ["imports", { ...good.imports, left: null }],
+      ["imports", { ...good.imports, open: [{ key: "x" }] }],
+      ["importFiles", { id: "v1", text: null }],
+      ["imports", { ...good.imports, changed: [{ what: "other" }] }],
       ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
         [kind, { ...row, more: 1 }],
         [kind, { ...row, id: "another" }]

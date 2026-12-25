@@ -1,6 +1,13 @@
 /** What deleting a season takes with it (Apex SeasonContents). */
-import type { CampInTab } from "./camp.ts";
-import type { FullSetup } from "./setup-rows.ts";
+import type { CampInTab, KeptRow } from "./camp.ts";
+import { filesKept } from "./import-files.ts";
+import { IMPORTS, importsOf } from "./import-log.ts";
+import {
+  copiedFromRow,
+  moreRow,
+  typeRow,
+  type FullSetup
+} from "./setup-rows.ts";
 import type { Words } from "./words.ts";
 
 /** No term of the camp's: each is one special day or event on one day. */
@@ -89,4 +96,22 @@ export function inSeason(
     );
   }
   return lines.length === 0 ? ["Nothing set up in it yet"] : lines;
+}
+
+/** What families keep of a season, which goes in the same step; its own rows go in the camp's store. */
+export function goesWithSeason(camp: CampInTab, now: FullSetup): KeptRow[] {
+  const { id: season } = now.season;
+  return [
+    copiedFromRow(season, null),
+    ...now.locationTypes.map(({ id }) => typeRow(id, null)),
+    ...[...now.locations, ...now.activities, ...now.staffMembers].map(
+      ({ id }) => moreRow(id, null)
+    ),
+    ...importsOf(camp, season).map(({ id }): KeptRow => ({
+      kind: IMPORTS,
+      id,
+      row: null
+    })),
+    ...filesKept(camp, season)
+  ];
 }

@@ -211,11 +211,43 @@ const noSupportCode: Plugin = {
   }
 };
 
+/**
+ * An Excel file is read in a worker (page/read-workbook.ts), which today's reader does on the page. The
+ * worker reads it as today's does, but the file's size is looked at once, as it was chosen.
+ */
+const READS_A_WORKBOOK = `workbookFile(
+    await loadSheetJs(),
+    file.name,
+    new Uint8Array(await file.arrayBuffer())
+  )`;
+const LOOKS_AGAIN = "checkFileSize(data.byteLength ?? data.length ?? 0);";
+const filesInAWorker: Plugin = {
+  name: "files in a worker",
+  transform(code, id) {
+    if (id.split("?")[0] !== path.join(LWC, "importEngine/importEngine.js")) {
+      return null;
+    }
+    if (
+      [READS_A_WORKBOOK, LOOKS_AGAIN].some(
+        (todays) => code.split(todays).length !== 2
+      )
+    ) {
+      this.error("c/importEngine no longer reads a workbook as it did.");
+    }
+    return `import { readWorkbook } from "app/read-workbook";\n${code
+      .replace(READS_A_WORKBOOK, "readWorkbook(file)")
+      .replace(LOOKS_AGAIN, "")}`;
+  }
+};
+
 const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
       return path.join(HERE, "door/calls.ts");
+    }
+    if (id === "app/read-workbook") {
+      return path.join(HERE, "page/read-workbook.ts");
     }
     // Today's own words, for the ones here that begin from them.
     if (id.startsWith("todays/")) {
@@ -260,11 +292,10 @@ interface Script {
   readonly whole: string;
 }
 
-/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
-export async function script(
+async function bundled(
   input: string,
   more: string[] = []
-): Promise<Script> {
+): Promise<{ readonly code: string; readonly from: string[] }> {
   const bundle = await rollup({
     input,
     plugins: [
@@ -272,6 +303,7 @@ export async function script(
       salesforce,
       stylesByScript,
       noSupportCode,
+      filesInAWorker,
       lwc({
         rootDir: REPO,
         exclude: ["**/*.ts", "**/not-made/*"],
@@ -292,7 +324,23 @@ export async function script(
     }
   });
   const { output } = await bundle.generate({ format: "iife" });
-  const from = output[0].moduleIds;
+  return { code: output[0].code, from: output[0].moduleIds };
+}
+const small = async (code: string): Promise<string> =>
+  (
+    await transform(code, {
+      minify: true,
+      legalComments: "none",
+      target: "es2024"
+    })
+  ).code;
+
+/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
+export async function script(
+  input: string,
+  more: string[] = []
+): Promise<Script> {
+  const { code: ours, from } = await bundled(input, more);
   for (const { todays } of GIVE_WAY) {
     if (from.some((id) => id.startsWith(todays))) {
       throw new Error(`This page still has today's ${todays}.`);
@@ -303,14 +351,9 @@ export async function script(
   const first = readFileSync(imitation, "utf8")
     .replace(/process\.env\.NODE_ENV/g, '"production"')
     .replace(/^export .*$/gm, "");
-  const whole = `(()=>{${first}})();\n${output[0].code}`;
-  const { code } = await transform(whole, {
-    minify: true,
-    legalComments: "none",
-    target: "es2024"
-  });
+  const whole = `(()=>{${first}})();\n${ours}`;
   return {
-    code: `/*! Others' work in this file, and its licences: licences.txt */\n${code}`,
+    code: `/*! Others' work in this file, and its licences: licences.txt */\n${await small(whole)}`,
     from: [...from, imitation],
     whole
   };
@@ -390,6 +433,10 @@ export async function buildApp(): Promise<void> {
   }
   put("engine.wasm", core);
   put("core-worker.js", await pageScript('import "./core-worker.ts";'));
+  const { code: reader } = await bundled(
+    path.join(HERE, "page/file-worker.ts")
+  );
+  put("file-worker.js", await small(reader));
   for (const [name, as] of Object.entries(RESOURCES)) {
     if (name === "License") {
       continue;

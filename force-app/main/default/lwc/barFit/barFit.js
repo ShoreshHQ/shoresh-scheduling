@@ -25,26 +25,38 @@ function roomLeft(bar) {
 // Less than this shows no more of a name than its "…".
 const A_FEW_LETTERS = 48;
 
+// What a name may be wide: the part that gives way, then the week beside it (c/scheduleBar).
+const GIVES = "--scheduler-bar-gives";
+const WEEK = "--scheduler-bar-label-two";
+
+/** Lets the names that go by this width have just what the rest of the bar leaves them. */
+function fill(bar, names) {
+  const leftAt = (room) => {
+    bar.style.setProperty(names, `${room}px`);
+    return roomLeft(bar);
+  };
+  const whole = leftAt(window.innerWidth);
+  let room = Math.max(0, Math.floor(leftAt(0)));
+  if (leftAt(room) < -1) {
+    // Two names go by it: half each.
+    room = Math.floor(room / 2);
+  }
+  const cut = leftAt(room) > whole;
+  if (cut && room < A_FEW_LETTERS) {
+    leftAt(0);
+  }
+}
+
 /**
  * On a phone the part whose name may be long (bar-gives) has just what the others leave, so the
- * last part is never past the edge: its name ends in "…", or shows as its arrow alone.
+ * last part is never past the edge: its name ends in "…", or shows as its arrow alone. The week
+ * gives way only when that isn't enough.
  */
 function giveWay(bar) {
-  const part = bar.querySelector(".bar-gives");
-  if (!part) {
-    return;
-  }
-  const widthAt = (room) => {
-    part.style.setProperty("--scheduler-bar-gives", room);
-    return part.getBoundingClientRect().width;
-  };
   bar.dataset.measured = "";
-  const whole = widthAt("100vw");
-  widthAt("0px");
-  const room = Math.max(0, Math.floor(roomLeft(bar)));
-  const cut = widthAt(`${room}px`) < whole;
-  if (cut && room < A_FEW_LETTERS) {
-    widthAt("0px");
+  fill(bar, GIVES);
+  if (!fits(bar)) {
+    fill(bar, WEEK);
   }
   delete bar.dataset.measured;
 }
@@ -54,7 +66,10 @@ const isDrawn = (element) => element.getClientRects().length > 0;
 export class BarFit {
   bar = null;
   shows = null;
-  messages = new NotePlace();
+  // A message's Undo that had the keys is in the Edit menu once a newer message hides it.
+  messages = new NotePlace(() =>
+    this.bar?.querySelector('[data-id="edit-menu"]')?.focus()
+  );
   observer =
     typeof ResizeObserver === "function"
       ? new ResizeObserver(() => this.fit())
@@ -83,6 +98,7 @@ export class BarFit {
       return;
     }
     const held = bar.getRootNode().activeElement;
+    [GIVES, WEEK].forEach((names) => bar.style.removeProperty(names));
     let fold = 0;
     bar.dataset.fold = fold;
     while (fold < LAST && !fits(bar)) {

@@ -16,8 +16,20 @@ import type { Sent } from "./calls.ts";
 import type { CampInTab, KeptRow, NewSeason } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import type { Row } from "./fields.ts";
+import { UNDO_ORDER } from "./import-kinds.ts";
+import { keptImport, recordOf } from "./import-log.ts";
+import { leftBy } from "./import-standing.ts";
+import { Draft } from "./setup-draft.ts";
 import { newId, notFound, type Whole } from "./setup-edit.ts";
-import { copiedFromRow, fullSetup, moreRow, typeRow } from "./setup-rows.ts";
+import {
+  copiedFromRow,
+  fullSetup,
+  LOCATION_TYPES,
+  MORE,
+  moreRow,
+  typeRow,
+  type FullSetup
+} from "./setup-rows.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 const DAY = 86_400_000;
@@ -151,6 +163,81 @@ function copyOf(
   return { season, rows, beside };
 }
 
+/** The copy as the setup screens will read it. */
+function asSetup(
+  { rows, beside = [] }: NewSeason,
+  source: SeasonSetup
+): FullSetup {
+  const more = new Map(
+    beside.flatMap(({ kind, id, row }) => (kind === MORE ? [[id, row]] : []))
+  );
+  const of = (list: string): object[] =>
+    rows.flatMap((one) =>
+      one.do !== "delete" && one.kind === list
+        ? [{ ...("id" in one.row && more.get(one.row.id)), ...one.row }]
+        : []
+    );
+  return {
+    ...source,
+    ...Object.fromEntries(LIST_KINDS.map((kind) => [kind, of(kind)])),
+    season: of("seasons")[0],
+    campWords: source.campWords,
+    locationTypes: beside.flatMap(({ kind, row }) =>
+      kind === LOCATION_TYPES && row !== null ? [row] : []
+    ),
+    linkedChoices: beside.flatMap(({ kind, row }) =>
+      kind === "linkedChoices" && row !== null ? [row] : []
+    ),
+    goneHolders: new Set()
+  } as unknown as FullSetup;
+}
+
+/**
+ * A copy is the new season's import: all it made is kept, so Undo last import takes it away again
+ * (SeasonCopier, INGEST-5.10).
+ */
+function asImport(
+  camp: CampInTab,
+  copy: NewSeason,
+  source: SeasonSetup,
+  words: Words
+): KeptRow {
+  const draft = new Draft(asSetup(copy, source));
+  const made = UNDO_ORDER.flatMap((term) =>
+    draft.rows(term).map(({ id, ...row }) => {
+      // The store works out where one ends from where it starts and its length.
+      const { lastTimeBlock, ...wrote } = row as Row;
+      const isWorkedOut =
+        term === "FixedActivity" || term === "RecurringActivity";
+      return {
+        term,
+        id,
+        wrote:
+          isWorkedOut || lastTimeBlock === undefined
+            ? wrote
+            : { ...wrote, lastTimeBlock }
+      };
+    })
+  );
+  const season = words.sIn("Season");
+  return keptImport(
+    recordOf(
+      camp,
+      {
+        season: copy.season,
+        files: `the copy of "${source.season.name}"`,
+        createdAt: new Date().toISOString(),
+        made,
+        changed: [],
+        versions: [],
+        left: leftBy(draft, made, new Set()),
+        open: []
+      },
+      `This ${season} has too much in it to copy and still undo later, so nothing was copied. Add the new ${season} in Camp Setup and import its lists there instead.`
+    )
+  );
+}
+
 /** Makes the copy, and answers its id. */
 export async function copySeason(camp: CampInTab, sent: Sent): Promise<string> {
   refuseTheRest(sent, ["seasonId", "newName", "newStartDate"]);
@@ -177,7 +264,10 @@ export async function copySeason(camp: CampInTab, sent: Sent): Promise<string> {
     }
     const copy = copyOf(source, camp, name, days);
     made = copy.season;
-    return copy;
+    return {
+      ...copy,
+      beside: [...(copy.beside ?? []), asImport(camp, copy, source, words)]
+    };
   });
   return made;
 }

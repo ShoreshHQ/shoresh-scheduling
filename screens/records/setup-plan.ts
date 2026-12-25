@@ -161,15 +161,19 @@ function namedBlock(
  * The last time block each fixed or recurring activity sent covers, once every time block is in
  * place (`SetTimeItemTriggerHandler.rememberLastBlocks`): worked out when it is new or its time
  * changed, and otherwise left, so what it covered when it was set can still be told from what it
- * covers now.
+ * covers now. An Undo puts back what it covered then.
  */
 function fillInLastBlocks(
   sent: readonly SentChange[],
   was: Rows,
   rows: Rows
 ): void {
-  for (const { kind, row } of sent) {
-    if (kind !== "fixedActivities" && kind !== "recurringActivities") {
+  for (const one of sent) {
+    const { kind, row } = one;
+    if (
+      (kind !== "fixedActivities" && kind !== "recurringActivities") ||
+      isUndone(one)
+    ) {
       continue;
     }
     const before = was[kind].get(row.id);
@@ -297,6 +301,17 @@ export function campWordsSent({ rows }: SetupChange): CampWord[] {
   );
 }
 
+const NEEDS_IT_THERE: Readonly<Record<SentChange["do"], boolean>> = {
+  add: false,
+  copy: false,
+  bringBack: false,
+  change: true,
+  putBack: true
+};
+/** Whether an Undo sent it: what a person's own change would redo is kept as sent. */
+const isUndone = ({ do: how }: SentChange): boolean =>
+  how === "putBack" || how === "bringBack";
+
 /** Puts the rows sent in `rows` and takes the deleted out, or says which can't be. */
 function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
   const named = new Set<string>();
@@ -321,11 +336,9 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
       held.delete(id);
       continue;
     }
-    if (held.has(id) !== (change.do === "change")) {
-      return refused(
-        change.do === "change" ? "noSuchRow" : "alreadyThere",
-        about
-      );
+    const isThere = held.has(id);
+    if (NEEDS_IT_THERE[change.do] !== isThere) {
+      return refused(isThere ? "alreadyThere" : "noSuchRow", about);
     }
     held.set(id, { ...filledIn(change, rows) });
   }
@@ -407,8 +420,25 @@ function takeEmptyHolders(rows: Rows): void {
   );
 }
 
+/**
+ * Whether what an Undo puts back would end at a time block of another program. One that now comes
+ * before where it starts is put back all the same, as today, and setup shows the note that its time
+ * blocks changed.
+ */
+function endsElsewhere(change: SentChange, rows: Rows): boolean {
+  return (
+    isUndone(change) &&
+    (change.kind === "fixedActivities" ||
+      change.kind === "recurringActivities") &&
+    change.row.lastTimeBlock !== null &&
+    rows.timeBlocks.get(change.row.lastTimeBlock)?.program !==
+      change.row.program
+  );
+}
+
 /** Why one row sent can't be, whatever its kind's own rules say. */
-function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
+function misplaced(change: SentChange, was: Rows, rows: Rows): Refused {
+  const { kind, row } = change;
   const id = keyOf(kind, row);
   const about = { kind, id };
   const fields = row as AnyRow;
@@ -434,6 +464,9 @@ function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
   );
   if (blanked !== undefined) {
     return refused("linkToNothing", { ...about, link: blanked.field });
+  }
+  if (endsElsewhere(change, rows)) {
+    return refused("endsElsewhere", { ...about, link: "lastTimeBlock" });
   }
   const before = anyRows(was, kind).get(id);
   if (before === undefined) {
@@ -518,9 +551,12 @@ export function planChange(
         was: from.now,
         next,
         whoSent: idsSent("whoRows"),
-        copied: new Set(
+        keepRainPlans: new Set(
           sent.flatMap((one) =>
-            one.do === "copy" && from.now === null ? [one.row.id] : []
+            (one.do === "copy" && from.now === null) ||
+            (isUndone(one) && one.kind === "activities")
+              ? [one.row.id]
+              : []
           )
         ),
         words: from.words

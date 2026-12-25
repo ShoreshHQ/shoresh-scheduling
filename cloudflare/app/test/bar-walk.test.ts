@@ -50,6 +50,16 @@ async function showView(within: Locator, name: string): Promise<void> {
   await views.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
+/** The words of what has focus, however deep. */
+const focusedWord = (page: Page): Promise<string | undefined> =>
+  page.evaluate(() => {
+    let on = document.activeElement;
+    while (on?.shadowRoot?.activeElement) {
+      on = on.shadowRoot.activeElement;
+    }
+    return on?.textContent.trim();
+  });
+
 async function built(page: Page) {
   await go(page, "generatedSchedule");
   await page.locator('[data-id="generate"] button').click();
@@ -195,17 +205,7 @@ describe("the bar above a schedule, walked", () => {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const at = String(width);
-          assert.equal(
-            await page.evaluate(() => {
-              let on = document.activeElement;
-              while (on?.shadowRoot?.activeElement) {
-                on = on.shadowRoot.activeElement;
-              }
-              return on?.textContent.trim();
-            }),
-            "Daily",
-            at
-          );
+          assert.equal(await focusedWord(page), "Daily", at);
           const menus = bar.locator('button[aria-haspopup="menu"]:visible');
           assert.equal(await menus.count(), 6, at);
           for (const menu of await menus.all()) {
@@ -220,6 +220,21 @@ describe("the bar above a schedule, walked", () => {
               .first()
               .evaluate((word) => word.scrollWidth <= word.clientWidth),
             `${at}: the week's name is whole`
+          );
+          // A focus ring is 4 px outside its button: it never reaches the next word.
+          const boxes = await Promise.all(
+            (await menus.all()).map(async (menu) => ({
+              button: await menu.boundingBox(),
+              word: await menu.locator(".label").boundingBox()
+            }))
+          );
+          const clear = boxes.slice(1).map(({ word }, n) => {
+            const before = boxes[n]?.button;
+            return (word?.x ?? 0) - ((before?.x ?? 0) + (before?.width ?? 0));
+          });
+          assert.ok(
+            clear.every((gap) => gap >= 4),
+            `${at}: ${JSON.stringify(clear)} between the menus`
           );
           await picture(page, `phone-${at}`);
         }
@@ -258,6 +273,34 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("keeps its last part inside for a camp with several programs too: the program, then the week, gives way", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        // A made-up camp opens with one program, so a second's picker is stood in for.
+        await within.locator('[data-id="week"]').evaluate((week) => {
+          const program = week.cloneNode(false) as HTMLElement;
+          program.dataset["id"] = "program";
+          program.classList.add("scheduler-first-pick");
+          const name = document.createElement("span");
+          name.textContent = "Specialty Camps";
+          name.style.cssText =
+            "max-width: var(--scheduler-bar-label-max); overflow: hidden; white-space: nowrap; margin: 0 2px";
+          program.append(name);
+          week.before(program);
+        });
+        for (const width of [390, 360, 320, 300, 280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `programs-${String(width)}`);
+          const past = await pastMargin(within);
+          assert.ok(past <= 1, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
   it("gives its place to the newest message, whole, and still has the older one read out", () =>
     chrome.walked(
       DESK,
@@ -271,6 +314,16 @@ describe("the bar above a schedule, walked", () => {
           .click();
         const older = within.locator('[data-id="tool-notice"]');
         await older.waitFor();
+        // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
+        // they go to Edit, where Undo still is.
+        await older.locator("button").focus();
+        await within
+          .locator("c-week-editor")
+          .evaluate((editor: HTMLElement & { say(words: string): void }) => {
+            editor.say("Saved again.");
+          });
+        await page.waitForTimeout(300);
+        assert.equal(await focusedWord(page), "Edit");
         await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
         await page.keyboard.press("ControlOrMeta+c");
         const newer = within.locator('[data-id="notice"]');
@@ -285,7 +338,6 @@ describe("the bar above a schedule, walked", () => {
         const box = await older.boundingBox();
         assert.ok(box && box.width <= 1, "the older is only read out");
         assert.equal(await older.locator("button").isVisible(), false);
-        await week.choose("edit-menu", '[data-id="undo"]');
       },
       { at: "try/medium/" }
     ));

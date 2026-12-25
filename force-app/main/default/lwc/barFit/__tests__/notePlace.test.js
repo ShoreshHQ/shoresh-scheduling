@@ -2,19 +2,23 @@
 import { NotePlace } from "../notePlace";
 
 function place() {
-  const all = new NotePlace();
+  const lost = jest.fn();
+  const all = new NotePlace(lost);
   const shown = [];
-  const note = (words, alert = false) => {
+  const note = (words, alert = false, button = false) => {
     const one = {
       alert,
+      button,
       show: (is) => {
         shown[words] = is;
+        return !is && !!one.hasKeys;
       }
     };
     all.come({ detail: one, stopPropagation: () => {} });
     return one;
   };
   return {
+    lost,
     note,
     again: (one) => all.come({ detail: one, stopPropagation: () => {} }),
     shown: () => Object.keys(shown).filter((words) => shown[words])
@@ -46,6 +50,28 @@ describe("the bar's place for messages", () => {
     note("Copied");
     expect(shown()).toEqual(["Someone else saved this week"]);
     note("Couldn't save", true);
+    expect(shown()).toEqual(["Couldn't save"]);
+  });
+
+  it("says when the one it puts behind had the keys, and only then", () => {
+    const { note, lost } = place();
+    const older = note("Cleared Monday");
+    note("Copied");
+    expect(lost).not.toHaveBeenCalled();
+    older.left();
+    const undo = note("Rainy Tuesday");
+    undo.hasKeys = true;
+    note("Copied again");
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it("a problem's Reload is not hidden by a newer problem without a button, which shows after it", () => {
+    const { note, shown } = place();
+    const conflict = note("Someone else saved this week", true, true);
+    note("Couldn't save", true);
+    expect(shown()).toEqual(["Someone else saved this week"]);
+    conflict.show(false);
+    conflict.left();
     expect(shown()).toEqual(["Couldn't save"]);
   });
 });

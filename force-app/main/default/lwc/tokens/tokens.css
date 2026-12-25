@@ -427,7 +427,7 @@
    and, unseen, each word it may show, in one place. */
 .scheduler-steady {
   display: inline-grid;
-  justify-items: start;
+  justify-items: var(--scheduler-steady-at, start);
 }
 
 .scheduler-steady > * {

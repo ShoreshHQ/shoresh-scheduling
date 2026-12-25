@@ -87,7 +87,13 @@ describe("c-bar-note", () => {
     const heard = (event) => notes.push(event.detail);
     const element = await render({ cut: true, heard });
     const [note] = notes;
-    note.show(false);
+    expect(note.button).toBe(true);
+    // It says when it had the keys as it went behind.
+    expect(note.show(true)).toBe(false);
+    element
+      .querySelector("button")
+      .dispatchEvent(new CustomEvent("focusin", { bubbles: true }));
+    expect(note.show(false)).toBe(true);
     await flush();
     const button = element.shadowRoot.querySelector(".action");
     expect(button.hidden).toBe(true);
