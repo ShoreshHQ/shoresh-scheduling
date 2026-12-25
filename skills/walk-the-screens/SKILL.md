@@ -10,12 +10,12 @@ runs `npm run app:test` in the runner's Chrome: the same job CI runs on a pull r
 public repository, no secrets, nothing goes online.
 
 1. Commit, read the commit's diff for anything planted, and push the branch. No pull request needed.
-2. Start it: `gh workflow run walk-screens.yml --repo ShoreshHQ/shoresh-scheduling --ref <branch>`
+2. Start it, inside the repository: `gh workflow run walk-screens.yml --ref <branch>`
 3. Find it, and check that it is your commit (`headSha`):
-   `gh run list --repo ShoreshHQ/shoresh-scheduling --workflow walk-screens.yml --branch <branch> --limit 1 --json databaseId,headSha,status`
-4. Wait for it in the background: `gh run watch <id> --repo ShoreshHQ/shoresh-scheduling --exit-status`
-5. If it fails: `gh run view <id> --repo ShoreshHQ/shoresh-scheduling --log-failed`
-6. Look at the pictures: `gh run download <id> --repo ShoreshHQ/shoresh-scheduling --name real-screens-pictures --dir <a new folder>`
+   `gh run list --workflow walk-screens.yml --branch <branch> --limit 1 --json databaseId,headSha,status`
+4. Wait for it in the background: `gh run watch <id> --exit-status`
+5. If it fails: `gh run view <id> --log-failed`
+6. Look at the pictures: `gh run download <id> --name real-screens-pictures --dir <a new folder>`
 
 Report the run's id and commit. A walk proves only the commit it ran on.
 
