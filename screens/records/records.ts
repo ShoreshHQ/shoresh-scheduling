@@ -201,7 +201,7 @@ export const day = record({
 });
 export type Day = Of<typeof day>;
 
-/** Every reason the core gives for a cell left Open (`open_why`, core/engine/src/words.rs). */
+/** Every reason the core gives for a cell left Open (`OpenWhy`, core/engine/src/week_rules.rs). */
 export const OPEN_REASONS = [
   "overlap",
   "length",
