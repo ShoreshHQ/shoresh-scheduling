@@ -927,7 +927,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return days(this.schedule).map((day) => ({
       ...day,
       // A day a special day replaces carries its name: "Fri · Visiting Day".
-      special: this.specialOn(day.index),
+      special: this.specialOn(day.index) && ` · ${this.specialOn(day.index)}`,
       name: [`${day.label}, ${day.sub}`, this.specialOn(day.index, replaced)]
         .filter(Boolean)
         .join(", "),

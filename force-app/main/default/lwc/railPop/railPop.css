@@ -23,8 +23,8 @@
 
 .mark {
   position: absolute;
-  left: calc((var(--scheduler-space-control-x) - 6px) / 2);
-  transform: translateY(-3px);
+  left: 0;
+  transform: translateY(-4px);
 }
 
 /* The week editor's rail sets these on a phone, to open its menus across the rail. A picker

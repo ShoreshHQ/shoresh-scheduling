@@ -1,8 +1,7 @@
 <template>
   <div class="special-schedule" data-id="special-schedule">
     <!-- The grid editor every schedule uses (ADR 0014 choice 15), as one day, under the same
-         bar (c/scheduleBar): the way back and the name, Edit, then Saved and
-         Download (design-research special-r1 special-day.html). -->
+         bar (c/scheduleBar): the way back and the name, Edit, then Saved and Download (design-research special-r1 special-day.html). -->
     <c-week-editor
       data-id="week-editor"
       read-only={readOnly}
@@ -83,6 +82,16 @@
               onclick={handleClearUnreadable}
             >
               Clear schedule
+            </button>
+            <!-- No grid, so no Edit menu: Import is here too. -->
+            <button
+              type="button"
+              class="scheduler-item"
+              data-id="import-unreadable"
+              disabled={importDisabled}
+              onclick={handleImport}
+            >
+              Import
             </button>
           </template>
         </div>

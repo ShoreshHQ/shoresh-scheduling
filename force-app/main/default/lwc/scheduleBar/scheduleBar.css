@@ -51,13 +51,13 @@
 .bar-choice {
   display: grid;
   align-items: center;
-  min-width: 12rem;
+  min-width: 10.5rem;
 }
 
 /* Never wider than the days: a long name ends in "…" there, and is whole in the menu. */
 .bar-choice > * {
   grid-area: 1 / 1;
-  --scheduler-pop-label-max: 9rem;
+  --scheduler-pop-label-max: 8rem;
 }
 
 .bar-choice_held {
@@ -81,6 +81,10 @@
     min-width: 0;
     max-width: 100%;
   }
+
+  .bar-choice > .bar-group {
+    flex-wrap: wrap;
+  }
 }
 
 /* A phone: too narrow for a menu to open from its item, so the bar's open across it, under it
@@ -95,9 +99,13 @@
     --scheduler-pop-left: 0;
     --scheduler-pop-right: 0;
     --scheduler-pop-width: auto;
+    --scheduler-bar-item-x: var(--scheduler-s1);
+    --scheduler-bar-primary-x: var(--scheduler-s2);
+    --scheduler-space-in-group: 0;
   }
 
-  .bar-part {
+  .bar-part,
+  .bar-choice > .bar-group {
     flex-wrap: nowrap;
   }
 

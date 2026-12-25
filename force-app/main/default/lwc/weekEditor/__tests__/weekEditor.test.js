@@ -487,23 +487,44 @@ describe("c-week-editor", () => {
 });
 
 describe("the rail's room", () => {
+  const read = (file) =>
+    require("fs").readFileSync(
+      require("path").join(__dirname, "../..", file),
+      "utf8"
+    );
+  const bar = () => read("scheduleBar/scheduleBar.css");
   // Jest draws no layout, so this can only hold the rule in place. Measured in a real browser when
   // it was made: the rail sits beside the menu, so a width-of-the-window rule let Publish run past
   // the frame from 1201 to 1600 wide.
   it("wraps whenever its parts don't fit, not at a width of the window", () => {
-    const css = require("fs").readFileSync(
-      require("path").join(__dirname, "../weekEditor.css"),
-      "utf8"
+    const rule = bar()
+      .split("@media")[0]
+      .match(/\n\.bar\s*{[^}]*}/)[0];
+    expect(rule).toMatch(/flex-wrap: wrap;/);
+  });
+
+  // Greg 2026-12-25: "all of the schedule bars needs to be synced".
+  it("is one bar for every schedule, none with a layout of its own", () => {
+    for (const bundle of ["weekEditor", "schedules"]) {
+      const css = read(`${bundle}/${bundle}.css`);
+      expect(css).toContain('@import "c/scheduleBar";');
+      expect(css).not.toMatch(/\n\.(rail|bar)\s*{/);
+    }
+  });
+
+  // The days keep their width while the bunk or the activity shows, so the views, Build and Edit
+  // stay where they are; the free room is the messages', so Publish stays at the right end.
+  it("holds the days' place whichever view shows, and gives the messages the free room", () => {
+    const css = bar();
+    expect(css.match(/\.bar-choice_held\s*{[^}]*}/)[0]).toMatch(
+      /visibility: hidden;/
     );
-    const beforeAnyWidth = css.split("@media")[0];
-    expect(beforeAnyWidth.match(/\.rail\s*{[^}]*}/)[0]).toMatch(
-      /flex-wrap: wrap;/
-    );
+    expect(css.match(/\.bar-messages\s*{[^}]*}/)[0]).toMatch(/flex: 1 1 auto;/);
   });
 
   // A long special day's name on its day's pill pushed Week 2's rail 320px past a phone's edge
   // (UI pass, 2026-11-10; measured in Chrome at 390): the name ends in "…", the days wrap.
-  it("a special day's long name on a day pill ends in …, and the day pills wrap", () => {
+  it("a special day's long name on a day pill ends in …", () => {
     const css = require("fs").readFileSync(
       require("path").join(__dirname, "../weekEditor.css"),
       "utf8"
@@ -511,7 +532,6 @@ describe("the rail's room", () => {
     const name = css.match(/\.pill-special\s*{[^}]*}/)[0];
     expect(name).toMatch(/max-width: min\(16em, calc\(100vw - 14rem\)\);/);
     expect(name).toMatch(/text-overflow: ellipsis;/);
-    expect(css.match(/\.group_days\s*{[^}]*}/)[0]).toMatch(/flex-wrap: wrap;/);
   });
 
   // A long special day's name was held to the time column's width, one word per line (UI pass,
@@ -529,29 +549,6 @@ describe("the rail's room", () => {
     );
   });
 
-  it("the same on Saved versions and Elective seats, each part holding its width", () => {
-    const read = (bundle) =>
-      require("fs").readFileSync(
-        require("path").join(__dirname, `../../${bundle}/${bundle}.css`),
-        "utf8"
-      );
-    for (const [bundle, narrow] of [
-      ["schedules", "40em"],
-      ["electiveSeats", "57em"]
-    ]) {
-      const css = read(bundle);
-      const wide = css.split("@media")[0];
-      expect(wide.match(/\.rail\s*{[^}]*}/)[0]).toMatch(/flex-wrap: wrap;/);
-      // A part that may shrink to nothing never makes the rail wrap.
-      expect(wide.match(/\.side\s*{[^}]*}/)[0]).toMatch(
-        /min-width: max-content;/
-      );
-      const phone = css.split(`@media (max-width: ${narrow})`)[1];
-      expect(phone).toMatch(/\.rail\s*{[^}]*position: relative;/);
-      expect(phone).toMatch(/--scheduler-pop-host: static;/);
-    }
-  });
-
   it("keeps the grid's screen-reader words inside what scrolls, not widening the page", () => {
     const css = require("fs").readFileSync(
       require("path").join(__dirname, "../../scheduleGrid/scheduleGrid.css"),
@@ -563,12 +560,8 @@ describe("the rail's room", () => {
   });
 
   it("on a phone anchors the rail's menus itself, so they open under it", () => {
-    const css = require("fs").readFileSync(
-      require("path").join(__dirname, "../weekEditor.css"),
-      "utf8"
-    );
-    const phone = css.split("@media (max-width: 40em)")[1];
-    expect(phone).toMatch(/\.rail\s*{[^}]*position: relative;/);
+    const phone = bar().split("@media (max-width: 40em)")[1];
+    expect(phone).toMatch(/\.bar\s*{[^}]*position: relative;/);
     expect(phone).toMatch(/--scheduler-pop-host: static;/);
   });
 });

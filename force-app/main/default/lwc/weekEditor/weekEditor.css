@@ -206,10 +206,6 @@
   color: var(--scheduler-text-2);
 }
 
-.group_days {
-  flex-wrap: wrap;
-}
-
 .pill_on .pill-special {
   font-weight: 500;
   color: var(--scheduler-text-1);

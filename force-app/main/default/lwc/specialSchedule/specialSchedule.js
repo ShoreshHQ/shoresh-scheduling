@@ -558,7 +558,7 @@ export default class SpecialSchedule extends LightningElement {
           "This can't be undone."
         ],
         label: "Import",
-        back: EDIT_MENU
+        back: ['[data-id="import-unreadable"]', EDIT_MENU]
       };
       return;
     }

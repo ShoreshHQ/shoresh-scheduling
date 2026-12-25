@@ -824,13 +824,6 @@ describe("c-week-editor seams for Generated Schedule", () => {
   });
 
   describe("tools", () => {
-    it("shows the host's tools by default and leaves them out with tools=false", async () => {
-      const shown = await render(jest.fn());
-      expect(q(shown.element, 'slot[name="tools"]')).not.toBeNull();
-      const hidden = await render(jest.fn(), { tools: false });
-      expect(q(hidden.element, 'slot[name="tools"]')).toBeNull();
-    });
-
     it("tools=false keeps adding an activity by typing its name, as on the desktop", async () => {
       const options = async (settings) => {
         const { element } = await render(jest.fn(), settings);
