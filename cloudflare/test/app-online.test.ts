@@ -274,4 +274,34 @@ describe("the app, built to be given out at /try/", () => {
       assert.equal((await get(nothing)).status, 404, nothing);
     }
   });
+
+  it("opens every link that leaves its own tab with noopener, in the screens and in the pages", () => {
+    const lwc = path.resolve(
+      import.meta.dirname,
+      "../../force-app/main/default/lwc"
+    );
+    const templates = readdirSync(lwc, { withFileTypes: true })
+      .filter((one) => one.isDirectory())
+      .flatMap((one) =>
+        readdirSync(path.join(lwc, one.name))
+          .filter((name) => name.endsWith(".html"))
+          .map((name) => path.join(lwc, one.name, name))
+      );
+    const pages = files(folder).filter((name) => name.endsWith(".html"));
+    let seen = 0;
+    for (const [where, text] of [
+      ...templates.map((one) => [one, readFileSync(one, "utf8")] as const),
+      ...pages.map(
+        (one) => [one, readFileSync(path.join(folder, one), "utf8")] as const
+      )
+    ]) {
+      for (const tag of text.match(/<a\b[^>]*>/g) ?? []) {
+        if (/\btarget=/.test(tag) && !tag.includes('target="_self"')) {
+          seen++;
+          assert.match(tag, /rel="[^"]*noopener/, `${where}: ${tag}`);
+        }
+      }
+    }
+    assert.ok(seen > 0, "the check looks at something");
+  });
 });
