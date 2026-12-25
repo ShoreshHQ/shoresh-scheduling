@@ -36,7 +36,8 @@ Only made-up camps go on this hostname (the present trial's or part F's), never 
 3. Build the core with the script, never with plain `cargo build`: in `core`,
    `./build-wasm.sh --features live --target-dir target/live`. Then in `cloudflare`, `npm ci` and
    `npm run trial:build`. Both builds refuse a core that names a folder of whoever built it.
-4. Greg signs in to Cloudflare. Confirm it is the right account with `npx wrangler whoami`. At the
+4. Greg signs in to Cloudflare. Confirm it is the right account with `npx wrangler whoami`; never paste its
+   output into a file, a message, a note or a pull request (it names the account). At the
    end, `npx wrangler logout` only if the sign-in was made just for this.
 
 ## C. Set
@@ -116,9 +117,16 @@ address of a person goes in a file; Greg signs in to Cloudflare, an agent never 
    It must name the Worker `open-preview`, show no bindings and no code of ours (a few hundred bytes), and
    list the assets. If it shows anything else, stop.
 5. **Deploy.** The same command without `--dry-run`. Wrangler makes the DNS record for the custom domain.
+   Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
+   - a Configuration Rule turning Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email
+     Obfuscation off;
+   - a Redirect Rule sending `http` to `https`, same host and path, keeping the query (not "Always Use
+     HTTPS", which covers the whole site; no HSTS).
    Check at once: `sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` (pages' strict policy and
-   nosniff, one build everywhere, `/v/` files kept a year and squeezed, 404s, redirects, http to https,
-   no cookie). Then, in a private window, on a computer and a phone: choose a camp, Generate, reload, go
+   nosniff, also on a 404 and on a slash redirect, one build everywhere, `/v/` files kept a year and squeezed,
+   404s, redirects, http to https, only our scripts and nothing put in by Cloudflare, no cookie). It answers
+   WRONG for http that doesn't go to https and for any script that isn't ours: fix the rule, not the check.
+   Then, in a private window, on a computer and a phone: choose a camp, Generate, reload, go
    Back; the console shows no errors; no request leaves `$PREVIEW_HOST`; no `Cookie` header is sent with a
    request (a cookie of the main site set for all its subdomains would be).
 6. **Lead people there.** Dashboard, Rules, Redirect Rules, one rule: when the host is `$MAIN_HOST` and
@@ -131,8 +139,9 @@ address of a person goes in a file; Greg signs in to Cloudflare, an agent never 
    - Back to the present trial: disable that one redirect rule. `open-trial` still has its two routes
      and answers `/try` again as before.
    - Take the preview down: delete the Custom Domain of `open-preview` (Workers & Pages, `open-preview`,
-     Settings, Domains & Routes), which also removes its DNS record, then delete the Worker. The
-     preview address then answers nothing.
+     Settings, Domains & Routes), which also removes its DNS record, then delete the Worker, and remove the
+     two rules of F5. The preview address then answers nothing. The certificate made for the name is not
+     taken back by this, and the name can show in the public certificate logs for good.
    - Roll the preview back to its last build: `npx wrangler rollback --config trial/wrangler.app.jsonc`
      (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again.
 9. A tab open across a deploy asks only for its own build's folder, so it can say a file didn't come

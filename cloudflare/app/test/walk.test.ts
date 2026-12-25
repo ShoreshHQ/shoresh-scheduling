@@ -52,6 +52,14 @@ async function goByTouch(page: Page, screen: string): Promise<void> {
 const saved = (page: Page) =>
   page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
 
+/** What has the keyboard's place, once it has had a moment to be put on the heading. */
+async function focusedAfterOpening(page: Page): Promise<string> {
+  for (let n = 0; n < 50 && (await focused(page)) === ""; n++) {
+    await page.waitForTimeout(100);
+  }
+  return focused(page);
+}
+
 /** Roots drawn, so the camp is there. */
 const opened = (page: Page): Promise<void> =>
   page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -119,6 +127,8 @@ describe("the app, walked", () => {
   it("by mouse", (t) =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
+      // Opened, the keyboard is on Roots' heading, so a screen reader says it is there.
+      assert.match(await focusedAfterOpening(page), /^H2 Roots$/);
       const cards = await page.evaluate(() => Math.round(performance.now()));
       t.diagnostic(`Roots' cards by ${String(cards)} ms`);
       await page.waitForTimeout(2500);

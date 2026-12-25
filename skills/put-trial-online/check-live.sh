@@ -76,8 +76,24 @@ for slash in "$p/small" "$p/medium" "$p/blank"; do
   has "$h" "^location: \(https://$host\)\?$slash/\$" && say ok "$slash goes to $slash/" || say WRONG "$slash goes to $slash/" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
 done
 if [ "$scheme" = https ]; then
-  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || echo "note   http does not go to https here (a whole-site setting, left as it is: part F1)"
+  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || say WRONG "http goes to https" "no redirect: add this address's own redirect rule (part F5), never the whole site's"
 fi
+
+# A 404 and a slash redirect are looked at too: a page or a file that is not there must not go out bare.
+for odd in "$p/nothing-here" "$p/small"; do
+  h="$(head_of "$odd")"
+  has "$h" "^content-security-policy: default-src 'none'" && say ok "$odd has the strict policy" || say WRONG "$odd has the strict policy" "missing"
+  has "$h" '^x-content-type-options: nosniff' && say ok "$odd nosniff" || say WRONG "$odd nosniff" "missing"
+done
+
+# Nothing but ours runs in a page: no script the site or Cloudflare puts in (Rocket Loader, Web Analytics,
+# Zaraz, the tag gateway), no mail obfuscation. Ours come from this build's own folder.
+for page in "$p/" "$p/small/" "$p/medium/" "$p/blank/"; do
+  curl -sS "$base$page" > "$tmp/page.html"
+  scripts="$(grep -io '<script[^>]*>' "$tmp/page.html" | grep -v "src=\"\(\.\./\)\?v/[0-9a-f]\{12\}/" || true)"
+  [ -z "$scripts" ] && say ok "$page has only our scripts" || say WRONG "$page has only our scripts" "$(printf '%s' "$scripts" | head -2 | tr '\n' ' ')"
+  grep -qi 'cdn-cgi\|rocket-loader\|zaraz\|__cf_email__\|beacon.min.js' "$tmp/page.html" && say WRONG "$page has nothing put in by Cloudflare" "found a Cloudflare script or mark: part F5's Configuration Rule" || say ok "$page has nothing put in by Cloudflare"
+done
 
 # What the site itself keeps: its own home page is not ours.
 h="$(head_of "$p/small/")"

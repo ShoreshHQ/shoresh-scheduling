@@ -89,7 +89,10 @@ export async function serveApp(
         .writeHead(
           there ? 307 : 404,
           there
-            ? { location: `${path.posix.normalize(pathname)}/${search}` }
+            ? {
+                ...headersOf(pathname),
+                location: `${path.posix.normalize(pathname)}/${search}`
+              }
             : headersOf(pathname)
         )
         .end();

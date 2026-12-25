@@ -10,6 +10,7 @@ import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { ASSETS } from "./assets.ts";
 import { menuInARow } from "./menu-row.ts";
+import { placeKeyboardOnRoots } from "./ready.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
 import { showToasts } from "./toast.ts";
@@ -56,6 +57,7 @@ camp.seasons().then(
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
+    placeKeyboardOnRoots(document);
     if (camp.isLost) {
       // Said as the screens say their own news; it stays until it is closed.
       document.dispatchEvent(
