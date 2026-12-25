@@ -431,10 +431,21 @@ describe("the app, walked", () => {
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.move(to);
-      await touch.second(to, { x: to.x, y: to.y + 60 });
+      await touch.second(to, from);
       assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      // Nor does it pick anything up, however long both are held.
+      await page.waitForTimeout(600);
+      assert.deepEqual(await heard(), []);
       await touch.up();
       assert.deepEqual(await heard(), []);
+
+      // Let go off the page, after a cell that would take it: nothing is dropped.
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.move(to);
+      await touch.move({ x: -20, y: to.y });
+      await touch.up();
+      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
 
       // The handle that stretches a cell has the finger to itself.
       const handle = await page.evaluate(() => {

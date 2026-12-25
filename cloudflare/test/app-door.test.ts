@@ -6,9 +6,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { AskCore } from "../../screens/records/in-browser.ts";
-import { record, text } from "../../screens/records/shape.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import type { KeptKind } from "../app/door/kept-kinds.ts";
 import type { Family } from "../app/door/door.ts";
 import {
   answerWith,
@@ -74,8 +74,6 @@ const VERSION = {
   notes: null,
   days: []
 } as const;
-/** What else a family knows of one, as a row of its own. */
-const facts = record({ id: text(18) });
 
 describe("today's screens' door, over the camp in this tab", () => {
   it("keeps a renamed group across a reload", async () => {
@@ -158,7 +156,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       rows: [
         { do: "change", kind: "groups", row: { ...first, name } } as const
       ],
-      beside: [{ kind: "versionFacts", id: name, row: { id: name } }]
+      beside: [{ kind: "goneHolders", id: name, row: { id: name } } as const]
     });
     const nameNow = async (one: CampInTab): Promise<string | undefined> =>
       (await one.setup()).groups.find(({ id }) => id === first.id)?.name;
@@ -172,7 +170,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     await assert.rejects(camp.changeSetup(named("Owls")), refused(/keep it/));
     full = false;
     assert.equal(await nameNow(camp), first.name);
-    assert.deepEqual(camp.kept("versionFacts", facts), []);
+    assert.deepEqual(camp.kept("goneHolders"), []);
 
     // Each is planned from what the one before it left.
     const seen: (string | undefined)[] = [];
@@ -187,14 +185,11 @@ describe("today's screens' door, over the camp in this tab", () => {
     assert.deepEqual(seen, [first.name, "Owls"]);
     for (const one of [camp, open(storage)]) {
       assert.equal(await nameNow(one), "Bats");
-      assert.deepEqual(one.kept("versionFacts", facts), [
+      assert.deepEqual(one.kept("goneHolders"), [
         { id: "Owls" },
         { id: "Bats" }
       ]);
     }
-    assert.throws(() => {
-      camp.keep([{ kind: "groups", id: first.id, row: null }]);
-    }, /changed with changeSetup/);
   });
 
   it("saves a week and a family's rows together or not at all, one save at a time", async (t) => {
@@ -219,13 +214,14 @@ describe("today's screens' door, over the camp in this tab", () => {
           rows
         }))
       }) as const;
-    const fact = (id: string) => ({ kind: "versionFacts", id, row: { id } });
+    const fact = (id: string) =>
+      ({ kind: "goneHolders", id, row: { id } }) as const;
     const isThere = async (option: number | null, ids: string[]) => {
       for (const one of [camp, open(storage)]) {
         const [built, ...more] = await one.weeks();
         assert.deepEqual([built?.option ?? null, more], [option, []]);
         assert.deepEqual(
-          one.kept("versionFacts", facts).map(({ id }) => id),
+          one.kept("goneHolders").map(({ id }) => id),
           ids
         );
       }
@@ -244,12 +240,6 @@ describe("today's screens' door, over the camp in this tab", () => {
         { kind: "schedules", id: "v1", row: { ...VERSION, published: null } }
       ]),
       refused(/nothing was changed/)
-    );
-    await assert.rejects(
-      camp.records.save(week(seen, 1), [
-        { kind: "groups", id: "g00", row: null }
-      ]),
-      /changed with changeSetup/
     );
     await isThere(null, []);
 
@@ -376,7 +366,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.throws(
         () => {
           camp.keep([
-            { kind: "versionFacts", id: "v1", row: { id: "v1" } },
+            { kind: "goneHolders", id: "v1", row: { id: "v1" } },
             { kind: "schedules", id: "v1", row: { ...VERSION, ...wrong } }
           ]);
         },
@@ -385,27 +375,80 @@ describe("today's screens' door, over the camp in this tab", () => {
       );
     }
     assert.deepEqual(await hereIn(open(storage)).schedules(), []);
-    assert.deepEqual(camp.kept("versionFacts", facts), []);
+    assert.deepEqual(camp.kept("goneHolders"), []);
     // What else is known of it is a row of the family's own, kept with it.
     camp.keep([
       { kind: "schedules", id: "v1", row: VERSION },
-      { kind: "versionFacts", id: "v1", row: { id: "v1" } }
+      { kind: "goneHolders", id: "v1", row: { id: "v1" } }
     ]);
     const again = open(storage);
     assert.deepEqual(await hereIn(again).schedules(), [VERSION]);
-    assert.deepEqual(again.kept("versionFacts", facts), [{ id: "v1" }]);
+    assert.deepEqual(again.kept("goneHolders"), [{ id: "v1" }]);
+  });
+
+  it("holds every kind of row to its shape as it is kept, and keeps no kind without one", (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const storage = tab();
+    const camp = open(storage);
+    const setup = [["groups g00", "null"]];
+    const good = {
+      schedules: VERSION,
+      startedFrom: { id: "v1", setup },
+      locationTypes: { id: "v1", name: "Water", sortOrder: null },
+      goneHolders: { id: "v1" },
+      setupMore: { id: "v1", locationType: null, notes: "Slippery" }
+    } satisfies Record<KeptKind, object>;
+    const bad: [string, object][] = [
+      ["schedules", { ...VERSION, days: null }],
+      ["startedFrom", { id: "v1", setup: [7] }],
+      ["locationTypes", { id: "v1", name: "Water" }],
+      ["goneHolders", { id: 1 }],
+      ["setupMore", { id: "v1", locationType: null, notes: 7 }],
+      ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
+        [kind, { ...row, more: 1 }],
+        [kind, { ...row, id: "another" }]
+      ]),
+      ["groups", { id: "v1" }],
+      ["toString", { id: "v1" }]
+    ];
+    const keep = (kind: string, row: object) => {
+      camp.keep([{ kind: kind as KeptKind, id: "v1", row }]);
+    };
+    for (const [kind, row] of bad) {
+      const said = JSON.stringify([kind, row]);
+      assert.throws(
+        () => {
+          keep(kind, row);
+        },
+        refused(/nothing was changed/),
+        said
+      );
+      // Damaged since, it is found as the page opens, and none of it is used.
+      const rows = [{ kind, id: "v1", row }];
+      const held = tab(undefined, {
+        "app-kept": JSON.stringify({ camp: null, rows })
+      });
+      assert.equal(open(held).isLost, true, said);
+    }
+    open(storage);
+    for (const [kind, row] of Object.entries(good)) {
+      keep(kind, row);
+      const again = open(storage);
+      assert.equal(again.isLost, false, kind);
+      assert.deepEqual(again.kept(kind as KeptKind), [row]);
+    }
   });
 
   it("doesn't read a family's row once it is deleted, before a reload or after", () => {
     const storage = tab();
     const camp = open(storage);
     camp.keep([
-      { kind: "versionFacts", id: "v1", row: { id: "v1" } },
-      { kind: "versionFacts", id: "v2", row: { id: "v2" } }
+      { kind: "goneHolders", id: "v1", row: { id: "v1" } },
+      { kind: "goneHolders", id: "v2", row: { id: "v2" } }
     ]);
-    camp.keep([{ kind: "versionFacts", id: "v1", row: null }]);
+    camp.keep([{ kind: "goneHolders", id: "v1", row: null }]);
     for (const one of [camp, open(storage)]) {
-      assert.deepEqual(one.kept("versionFacts", facts), [{ id: "v2" }]);
+      assert.deepEqual(one.kept("goneHolders"), [{ id: "v2" }]);
     }
   });
 
@@ -425,7 +468,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       false,
       "what isn't damaged is used"
     );
-    const facts = { kind: "versionFacts", id: "v1", row: { id: "v1" } };
+    const facts = { kind: "goneHolders", id: "v1", row: { id: "v1" } };
     const withRows = (...rows: object[]): string =>
       JSON.stringify({ ...(JSON.parse(kept) as object), rows });
     for (const damaged of [
@@ -435,8 +478,8 @@ describe("today's screens' door, over the camp in this tab", () => {
       kept.replace('"Owls"', "7"),
       kept.replace('"format":1', '"format":2'),
       withRows(facts, { kind: "schedules", id: "v1", row: { id: "v1" } }),
-      withRows(facts, { kind: "versionFacts", id: "v2" }),
-      withRows(facts, { kind: "versionFacts", row: { id: "v2" } })
+      withRows(facts, { kind: "goneHolders", id: "v2" }),
+      withRows(facts, { kind: "goneHolders", row: { id: "v2" } })
     ]) {
       const before = mock.callCount();
       const held = tab(undefined, { "app-kept": damaged });

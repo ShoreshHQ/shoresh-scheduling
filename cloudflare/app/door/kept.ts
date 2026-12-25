@@ -24,11 +24,11 @@ import {
   type Shape
 } from "../../../screens/records/shape.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
-import { schedule, SCHEDULES } from "./schedules.ts";
+import { shapeOf, type KeptKind } from "./kept-kinds.ts";
 
 /** A row of a family's own. */
 export interface KeptRow {
-  readonly kind: string;
+  readonly kind: KeptKind;
   readonly id: string;
   /** The row whole, as it is now; null once it is deleted. */
   readonly row: object | null;
@@ -59,15 +59,13 @@ export const keptCamp: Shape<KeptCamp> = record({
   )
 });
 
-/** Every kind of row more than one family reads. Any other is for its own family to read. */
-const SHARED = new Map<string, Shape<{ readonly id: string }>>([
-  [SCHEDULES, schedule]
-]);
-
-/** What is wrong with a row of a shared kind, or null: checked as it is kept, never first as it is read. */
+/** What is wrong with a row, or null: checked as it is kept, never first as it is read. */
 function whatIsWrong({ kind, id, row }: KeptRow): string | null {
-  const shape = SHARED.get(kind);
-  if (row === null || shape === undefined) {
+  const shape = shapeOf(kind);
+  if (shape === undefined) {
+    return "no such kind (kept-kinds.ts)";
+  }
+  if (row === null) {
     return null;
   }
   const read = readAs(shape, row);
@@ -129,8 +127,8 @@ export class KeptInTab {
   }
 
   /**
-   * Keeps the camp and these rows, added, changed or deleted. When a schedule isn't one a screen
-   * could open, or the tab can't keep it all, it refuses as Apex would and nothing has changed.
+   * Keeps the camp and these rows, added, changed or deleted. When a row isn't of its
+   * kind's shape, or the tab can't keep it all, it refuses as Apex would and nothing has changed.
    */
   keep(camp: KeptCamp | null, changed: readonly KeptRow[]): void {
     for (const one of changed) {
