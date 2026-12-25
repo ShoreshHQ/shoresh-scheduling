@@ -1,8 +1,8 @@
 /**
- * A file given to an import screen is measured before SheetJS unpacks it (app/page/file-bytes.ts): files
- * as each kind of writer makes them are let through, and whatever can't be accounted for to the last byte
- * isn't. All are made here, but for the repository's own made-up workbooks. The app's own SheetJS, run as
- * a browser runs it, says what it would have opened.
+ * SheetJS is never given a file as it came, but what the page unpacked of it (app/page/file-bytes.ts):
+ * files as each kind of writer makes them read the same, and whatever is too much or isn't what it says
+ * is refused. All are made here, but for the repository's own made-up workbooks. SheetJS is the app's own,
+ * run as a browser runs it.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,9 +10,10 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import vm from "node:vm";
-import { deflateRawSync } from "node:zlib";
+import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
 import { bytesOf, MOST_PARTS, MOST_UNPACKED } from "../app/page/file-bytes.ts";
-import { KINDS_PART, workbookWith, zipOf, type Part } from "./zips.ts";
+import { inflated } from "../app/page/inflate.ts";
+import { workbookWith, zipOf, type Part } from "./zips.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 type SheetJs = typeof import("xlsx");
@@ -43,12 +44,10 @@ const inPage = ((): SheetJs => {
   );
   return (page as { XLSX: SheetJs }).XLSX;
 })();
-const cellOf = (bytes: Uint8Array): unknown => {
-  const book = inPage.read([...bytes], {
-    type: "array"
-  });
-  const cell: unknown = Object.values(book.Sheets)[0]?.["A2"];
-  return (cell as { v?: unknown } | undefined)?.v;
+/** Every sheet, as the page's SheetJS reads it. */
+const sheetsIn = (bytes: Uint8Array): string => {
+  const { SheetNames, Sheets } = inPage.read([...bytes], { type: "array" });
+  return JSON.stringify([SheetNames, Sheets]);
 };
 
 const book = utils.book_new();
@@ -83,12 +82,16 @@ const LOOKS_LARGE = Buffer.from([
   ...Array.from({ length: 16 }, () => 7)
 ]);
 
+const given = (bytes: Buffer): Promise<Uint8Array> =>
+  bytesOf(new Blob([Uint8Array.from(bytes)]));
+/** SheetJS reads of what it is given all it would have read of the file. */
 const opens = async (bytes: Buffer): Promise<void> => {
-  const given = Uint8Array.from(bytes);
-  assert.deepEqual(await bytesOf(new Blob([given])), given);
+  const read = sheetsIn(await given(bytes));
+  assert.equal(read, sheetsIn(bytes));
+  assert.ok(read.includes('"v":'), "it has cells");
 };
 const refused = (bytes: Buffer, why: RegExp | object): Promise<void> =>
-  assert.rejects(bytesOf(new Blob([Uint8Array.from(bytes)])), why);
+  assert.rejects(given(bytes), why);
 const tooLarge = {
   message:
     "That file is too large to import (over 100 MB once it is opened). Nothing was imported.",
@@ -102,20 +105,26 @@ const part = (more: Partial<Part>): Part => ({
   ...more
 });
 
-describe("a workbook's bytes are given as they are", () => {
-  it("for an old .xls, and what is neither", async () => {
+const notExcel = {
+  message: "Shoresh reads Excel files. Save it as Excel (.xlsx) and try again.",
+  ownWords: true,
+  importRefused: true
+};
+
+describe("SheetJS is given a workbook as it would have read it", () => {
+  it("an old .xls and text, just as they are", async () => {
     for (const bytes of [
       written("biff8"),
-      Buffer.from("not a workbook at all, only words"),
+      Buffer.from("Activity,Location\nChess,Barn"),
       Buffer.from("PK is how this text begins"),
       Buffer.from("PK\t\x01 and this"),
       Buffer.alloc(0)
     ]) {
-      await opens(bytes);
+      assert.deepEqual(await given(bytes), Uint8Array.from(bytes));
     }
   });
 
-  it("for the repository's own made-up workbooks", async () => {
+  it("the repository's own made-up workbooks", async () => {
     for (const file of [
       "force-app/main/default/staticresources/SampleCamp/sample-camp.xlsx",
       "docs/samples/import/maple-grove-2026-all-camp.xlsx",
@@ -166,19 +175,30 @@ describe("a workbook's bytes are given as they are", () => {
     "one that lists the last part first": zipOf(PARTS, {
       isListedBackwards: true
     }),
-    "one with a comment": zipOf(PARTS, { comment: "made up" })
+    "one with a comment": zipOf(PARTS, { comment: "made up" }),
+    "one with a comment on each part": zipOf(everyPart({ comment: "mine" })),
+    "one that begins each name with a slash": zipOf(
+      PARTS.map((one) => ({ ...one, name: `/${one.name}` }))
+    ),
+    "one with more after its end": Buffer.concat([
+      zipOf(PARTS),
+      Buffer.from("and more")
+    ])
   })) {
-    it(`for a workbook as laid out by ${writer}`, async () => {
-      assert.equal(cellOf(bytes), "Chess");
-      await opens(bytes);
-    });
+    it(`one as laid out by ${writer}`, () => opens(bytes));
   }
+
+  it("one with a comment longer than the end itself, or that says it ends there", async () => {
+    await opens(
+      zipOf(PARTS, { comment: "made up by no one at all".repeat(9) })
+    );
+  });
 
   it("with as many parts as are taken", async () => {
     const parts = Array.from({ length: MOST_PARTS - 1 }, (_, i) =>
       part({ name: `xl/media/${String(i)}.png` })
     );
-    await opens(workbookWith(parts));
+    await given(workbookWith(parts));
     await refused(workbookWith([...parts, part({})]), {
       message:
         "That file has too many parts (over 5,000) to import safely. Nothing was imported.",
@@ -189,17 +209,55 @@ describe("a workbook's bytes are given as they are", () => {
 });
 
 describe("a workbook is refused", () => {
-  it("when it unpacks to too much, whatever it says of itself", async () => {
+  const broken = async (bytes: Buffer, what?: string): Promise<void> =>
+    assert.rejects(
+      given(bytes),
+      (error: Error & { ownWords?: true }) =>
+        error.ownWords === undefined &&
+        error.message.startsWith("Not a whole workbook"),
+      what
+    );
+
+  it("when it unpacks to too much, packed or not, in one part or all together", async () => {
+    await given(workbookWith([part({ holds: Buffer.alloc(99 * MB) })]));
+    await refused(
+      workbookWith([part({ holds: Buffer.alloc(MOST_UNPACKED + 1) })]),
+      tooLarge
+    );
+    const half = { holds: Buffer.alloc(MOST_UNPACKED / 2) };
+    for (const method of [0, 8]) {
+      await refused(
+        workbookWith([
+          part({ ...half, method }),
+          part({ ...half, method, name: "xl/b.xml" })
+        ]),
+        tooLarge
+      );
+    }
+    // The same part, listed again and again.
+    await refused(
+      workbookWith([part({ holds: Buffer.alloc(10 * MB), times: 11 })]),
+      tooLarge
+    );
+  });
+
+  it("when it says less than it unpacks to", async () => {
     const packed = deflateRawSync(Buffer.alloc(MOST_UNPACKED + 1));
     assert.ok(packed.length < MB);
-    for (const says of [MOST_UNPACKED + 1, 10, 0]) {
-      await refused(workbookWith([part({ packed, says })]), tooLarge);
+    for (const says of [10, 0, 99 * MB]) {
+      await broken(workbookWith([part({ packed, says })]));
     }
-    const half = { holds: Buffer.alloc(MOST_UNPACKED / 2) };
-    await opens(workbookWith([part({ holds: Buffer.alloc(99 * MB) })]));
+  });
+
+  it("when it says two numbers of parts, and SheetJS would believe the other", async () => {
+    const enormous = part({ holds: Buffer.alloc(200 * MB) });
     await refused(
-      workbookWith([part(half), part({ ...half, name: "xl/b.xml" })]),
-      tooLarge
+      workbookWith([enormous], { says: { count: 1, countOnDisk: 2 } }),
+      /it says two numbers of parts/
+    );
+    await refused(
+      zipOf(PARTS, { says: { count: 0, countOnDisk: PARTS.length } }),
+      /it says two numbers of parts/
     );
   });
 
@@ -211,134 +269,157 @@ describe("a workbook is refused", () => {
       { saysPacked: packed.length - 1 },
       { saysPacked: packed.length + 5 },
       { says: MB - 1 },
-      { says: 0xfffffff0 },
-      // More after its end is the browser's to refuse, which not every Node does (app/test/imports.test.ts).
-      { packed: packed.subarray(0, -3), says: MB },
+      { says: MB + 1 },
+      { packed: Buffer.concat([packed, Buffer.alloc(1)]) },
+      { packed: Buffer.concat([packed, Buffer.alloc(5)]) },
+      { packed: packed.subarray(0, -1) },
+      { packed: packed.subarray(0, -3) },
+      { packed: Buffer.alloc(0) },
       { method: 0, says: 10 },
-      { method: 0, saysPacked: 10, says: 10 },
-      { method: 12 }
+      { method: 0, saysPacked: 10, says: 11 },
+      { method: 12 },
+      { flags: 1 },
+      { flags: 0x40 }
     ]) {
-      await assert.rejects(
-        bytesOf(
-          new Blob([Uint8Array.from(workbookWith([part({ holds, ...more })]))])
-        ),
-        (error: Error & { ownWords?: true }) => error.ownWords === undefined,
-        JSON.stringify(Object.keys(more))
+      await broken(
+        workbookWith([part({ holds, ...more })]),
+        JSON.stringify(more).slice(0, 80)
       );
     }
   });
 
   it("when a marker is wrong, though SheetJS would unpack it all the same", async () => {
-    const enormous = { holds: Buffer.alloc(MOST_UNPACKED + MB) };
     for (const [more, why] of [
       [{ marker: 0x05034b50 }, /a part isn't where it is listed/],
       [{ listedMarker: 0x02014b51 }, /its list stops too soon/]
     ] as const) {
       const real = zipOf(everyPart(more));
-      assert.equal(cellOf(real), "Chess");
+      assert.equal(sheetsIn(real), sheetsIn(zipOf(PARTS)));
       await refused(real, why);
-      await refused(workbookWith([part({ ...enormous, ...more })]), why);
     }
-  });
-
-  it("when it is another kind of file, or has one in it", async () => {
-    const inside = written("xlsx");
-    const other = /it is another kind of file/;
-    for (const name of [
-      "Index.zip",
-      "a/INDEX.ZIP",
-      "Index\0.zip",
-      "Index/Document.iwa",
-      "META-INF\\manifest.xml",
-      "objectdata.xml"
-    ]) {
-      await refused(workbookWith([part({ name, holds: inside })]), other);
-    }
-    await refused(written("ods"), other);
-    const nested = zipOf([part({ name: "Index.zip", holds: inside })]);
-    assert.equal(cellOf(nested), "Chess");
-    await refused(nested, other);
-    await refused(zipOf([part({})]), /it is no workbook/);
-  });
-
-  it("when its parts aren't all of it, one after another", async () => {
-    const gap = Buffer.alloc(3);
-    const order = /its parts aren't one after another/;
-    await refused(workbookWith([part({ times: 2 })]), order);
-    await refused(workbookWith([part({ before: gap })]), order);
-    await refused(
-      workbookWith([part({ follows: "marked", saysPacked: 9 })]),
-      order
-    );
-    const [first, ...rest] = PARTS;
-    assert.ok(first);
-    // SheetJS wouldn't take it for a zip but for its first bytes.
-    await refused(
-      zipOf([{ ...first, before: Buffer.from("PK\x03\x04") }, ...rest]),
-      /its first part isn't first/
-    );
-    await refused(
-      zipOf(PARTS, { says: { beforeEnd: gap } }),
-      /its list goes on|ends too soon/
-    );
-    await refused(
-      zipOf([...PARTS].reverse(), { says: { count: PARTS.length - 1 } }),
-      /its list goes on/
-    );
     await refused(
       zipOf(PARTS, { says: { count: PARTS.length + 1 } }),
       /its list stops too soon/
     );
   });
 
-  it("when a header says one thing and the list another", async () => {
-    const whole = workbookWith([part({})]);
-    const at = whole.indexOf(SHEET);
-    for (const [byte, why] of [
-      [at, /isn't what it is listed as/],
-      [at - 22, /isn't what it is listed as/],
-      [at - 4, /isn't what it is listed as/],
-      [at - 12, /isn't as long as it is listed/],
-      [at - 8, /isn't as long as it is listed/]
-    ] as const) {
-      const changed = Buffer.from(whole);
-      changed[byte] = (changed[byte] ?? 0) + 1;
-      await refused(changed, why);
-    }
-    const shorter = Buffer.from(whole);
-    shorter.writeUInt16LE(SHEET.length - 1, at - 4);
-    await refused(shorter, /isn't what it is listed as/);
-    // Sizes left out of its header, though it doesn't say they follow it.
-    for (const size of [at - 12, at - 8]) {
-      const unsaid = Buffer.from(whole);
-      unsaid.writeUInt32LE(0, size);
-      await refused(unsaid, /isn't as long as it is listed/);
-    }
-    await refused(
-      workbookWith([part({ isLarge: "only in the list" })]),
-      /isn't as long as it is listed/
-    );
-  });
-
-  it("when the larger form of its end isn't one, or isn't all there is before the end", async () => {
-    const large = { hasLargeEnd: true };
-    const whole = zipOf(PARTS, large);
-    const changed = Buffer.from(whole);
-    changed[whole.length - 22 - 20] = 0x51;
-    for (const bytes of [
-      changed,
-      zipOf(PARTS, { ...large, says: { beforeEnd: Buffer.alloc(3) } })
+  it("when it is another kind of file, saying what to do", async () => {
+    const inside = written("xlsx");
+    for (const name of [
+      "Index.zip",
+      "a/INDEX.ZIP",
+      "Index\0.zip",
+      "Index/Document.iwa",
+      "META-INF\\manifest.xml",
+      "/META-INF/manifest.xml",
+      "objectdata.xml"
     ]) {
-      await refused(bytes, /its list goes on/);
+      await refused(workbookWith([part({ name, holds: inside })]), notExcel);
+    }
+    for (const bytes of [
+      written("ods"),
+      zipOf([part({ name: "Index.zip", holds: inside })]),
+      zipOf([part({})]),
+      zipOf([
+        {
+          name: "[Content_Types].xml",
+          holds: Buffer.from("<Types>wordprocessingml</Types>")
+        }
+      ]),
+      Buffer.from("%PDF-1.7 and so on"),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      Buffer.from("GIF89a"),
+      Buffer.concat([
+        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+        Buffer.from("WordDocument", "utf16le")
+      ])
+    ]) {
+      await refused(bytes, notExcel);
     }
   });
 
-  it("when it is cut short, or has more after its end", async () => {
+  it("when it is cut short", async () => {
     const whole = written("xlsx");
     for (const cut of [1, 21, 22, 60, whole.length - 5]) {
-      await refused(whole.subarray(0, -cut), /Not a whole workbook/);
+      await broken(whole.subarray(0, -cut), String(cut));
     }
-    await refused(Buffer.concat([whole, Buffer.from("more")]), /it has no end/);
-    assert.ok(whole.includes(KINDS_PART));
+  });
+});
+
+describe("a packed part", () => {
+  /** Made the same way each run: words that come again, and bytes that don't. */
+  const made = (length: number, seed: number): Buffer => {
+    let state = seed;
+    const next = (below: number): number => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return Math.floor((state / 2147483648) * below);
+    };
+    const bytes: number[] = [];
+    while (bytes.length < length) {
+      if (next(3) === 0 && bytes.length > 0) {
+        const from = next(bytes.length);
+        bytes.push(...bytes.slice(from, from + 3 + next(300)));
+      } else {
+        bytes.push(next(seed % 2 === 0 ? 256 : 20));
+      }
+    }
+    return Buffer.from(bytes.slice(0, length));
+  };
+
+  it("unpacks to what was packed, however it was", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const holds = made([0, 1, 7, 300, 5000, 70_000][seed % 6] ?? 0, seed);
+      for (const how of [
+        { level: 0 },
+        { level: 1 },
+        { level: 9 },
+        { strategy: constants.Z_FIXED },
+        { strategy: constants.Z_HUFFMAN_ONLY },
+        { strategy: constants.Z_RLE },
+        { level: 9, memLevel: 1 }
+      ]) {
+        const packed = deflateRawSync(holds, how);
+        assert.ok(
+          Buffer.from(inflated(packed, holds.length)).equals(holds),
+          `${String(seed)} ${JSON.stringify(how)}`
+        );
+      }
+    }
+  });
+
+  it("is refused, and always ends, whatever is changed in it", () => {
+    const holds = made(3000, 5);
+    const packed = deflateRawSync(holds);
+    for (let at = 0; at < packed.length; at += 1) {
+      const changed = Buffer.from(packed);
+      changed[at] = (changed[at] ?? 0) ^ (1 << (at % 8));
+      let theirs: Buffer | null = null;
+      try {
+        theirs = inflateRawSync(changed);
+      } catch {
+        // Node refuses it.
+      }
+      if (theirs?.length !== holds.length) {
+        assert.throws(() => inflated(changed, holds.length), /broken/);
+      }
+      assert.throws(
+        () => inflated(packed.subarray(0, at), holds.length),
+        /broken/
+      );
+    }
+  });
+
+  it("is refused when it goes back before its start, or uses no code there is", () => {
+    for (const bytes of [
+      // Fixed codes: a repeat with nothing before it.
+      [0x03, 0x02, 0x00],
+      // A kind of block there isn't.
+      [0x07],
+      // A kept block whose length isn't the same both times.
+      [0x01, 0x01, 0x00, 0x00, 0x00, 0x41]
+    ]) {
+      assert.throws(() => inflated(Uint8Array.from(bytes), 1), /broken/);
+    }
   });
 });

@@ -1157,7 +1157,8 @@ export const setupCases: Readonly<
     async (camp) => {
       const before = await full(camp);
       const [lunch] = before.fixedActivities;
-      assert.ok(lunch);
+      const [shabbat] = before.recurringActivities;
+      assert.ok(lunch && shabbat);
       const flag = {
         ...lunch,
         id: "flag",
@@ -1220,6 +1221,49 @@ export const setupCases: Readonly<
       });
       assert.equal(await last(changed({ length: 1 })), "zero");
       assert.equal(await last(putBack("half")), "half");
+      // Even where its time blocks now come the other way round, as today: setup shows the note.
+      assert.equal(await last(putBack("zero")), "zero");
+      const moved = { ...flag, timeBlock: "half", lastTimeBlock: "zero" };
+      assert.equal(
+        await last({ do: "putBack", kind: "fixedActivities", row: moved }),
+        "zero"
+      );
+      // A recurring activity is held to the same.
+      const daily = {
+        ...shabbat,
+        id: "daily",
+        name: "Daily",
+        timeBlock: "half",
+        length: 1
+      };
+      const putBackDaily = (lastTimeBlock: string): RowChange => ({
+        do: "putBack",
+        kind: "recurringActivities",
+        row: { ...daily, lastTimeBlock }
+      });
+      await last(changed({ length: 1 }), add("recurringActivities", daily));
+      await last(putBackDaily("zero"));
+      assert.equal(
+        (await open(camp.setup)).recurringActivities.find(
+          ({ id }) => id === "daily"
+        )?.lastTimeBlock,
+        "zero"
+      );
+      const teens = {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday" as const],
+        sortOrder: 2
+      };
+      const late = {
+        id: "teens-late",
+        program: "teens",
+        name: "Late",
+        startTime: "20:00",
+        endTime: "20:45",
+        partOfDay: "Afternoon" as const,
+        sortOrder: 1
+      };
       await refusedEach(camp, [
         [
           "gone",
@@ -1232,46 +1276,31 @@ export const setupCases: Readonly<
           }
         ],
         [
-          "before it starts",
-          [
-            {
-              do: "putBack",
-              kind: "fixedActivities",
-              row: { ...flag, timeBlock: "half", lastTimeBlock: "zero" }
-            }
-          ],
-          {
-            kind: "fixedActivities",
-            id: "flag",
-            link: "lastTimeBlock",
-            says: "endsNowhere"
-          }
-        ],
-        [
           "in another program",
           [
-            add("programs", {
-              id: "teens",
-              name: "Teens",
-              days: ["Monday"],
-              sortOrder: 2
-            }),
-            add("timeBlocks", {
-              id: "teens-late",
-              program: "teens",
-              name: "Late",
-              startTime: "20:00",
-              endTime: "20:45",
-              partOfDay: "Afternoon",
-              sortOrder: 1
-            }),
+            add("programs", teens),
+            add("timeBlocks", late),
             putBack("teens-late")
           ],
           {
             kind: "fixedActivities",
             id: "flag",
             link: "lastTimeBlock",
-            says: "endsNowhere"
+            says: "endsElsewhere"
+          }
+        ],
+        [
+          "in another program, of a recurring activity",
+          [
+            add("programs", teens),
+            add("timeBlocks", late),
+            putBackDaily("teens-late")
+          ],
+          {
+            kind: "recurringActivities",
+            id: "daily",
+            link: "lastTimeBlock",
+            says: "endsElsewhere"
           }
         ],
         [

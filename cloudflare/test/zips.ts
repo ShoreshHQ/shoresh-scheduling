@@ -1,15 +1,14 @@
 /** Zips made by hand, as each kind of writer lays one out, or saying what they like of themselves. */
 import { deflateRawSync } from "node:zlib";
 
-/** The least a workbook has, so that a zip is one. */
-export const KINDS_PART = "[Content_Types].xml";
-
 export interface Part {
   readonly name: string;
   readonly holds?: Buffer;
   /** As packed already, when the part is to hold what packing would never make. */
   readonly packed?: Buffer;
   readonly method?: number;
+  /** Set in its header beside what `follows` sets. */
+  readonly flags?: number;
   /** What the headers say, when that isn't so. */
   readonly says?: number;
   readonly saysPacked?: number;
@@ -24,6 +23,8 @@ export interface Part {
   readonly follows?: "marked" | "bare" | "large";
   /** Both sizes only in the extra field for large files. */
   readonly isLarge?: boolean | "only in the list";
+  /** A comment in the list, as some writers leave one. */
+  readonly comment?: string;
   /** Bytes no part has, before it. */
   readonly before?: Buffer;
 }
@@ -53,7 +54,10 @@ export function zipOf(
     readonly comment?: string;
     readonly hasLargeEnd?: boolean;
     readonly isListedBackwards?: boolean;
-    readonly says?: { readonly count?: number; readonly beforeEnd?: Buffer };
+    readonly says?: {
+      /** The number of parts, and the other place it is said in. */ readonly count?: number;
+      readonly countOnDisk?: number;
+    };
   } = {}
 ): Buffer<ArrayBuffer> {
   const [out, list]: [Buffer[], Buffer[]] = [[], []];
@@ -75,7 +79,7 @@ export function zipOf(
         : Buffer.alloc(0);
     const header = (unpacked: number, inIt: number, extra: Buffer): Buffer =>
       numbers(
-        [follows === undefined ? 0 : 8, 2],
+        [(part.flags ?? 0) + (follows === undefined ? 0 : 8), 2],
         [method, 2],
         [0, 4],
         [0, 4],
@@ -113,12 +117,14 @@ export function zipOf(
       large(is, isPacked),
       part.listedExtra ?? Buffer.alloc(0)
     ]);
+    const comment = Buffer.from(part.comment ?? "");
     const listed = Buffer.concat([
       numbers([part.listedMarker ?? 0x02014b50, 4], [20, 2], [20, 2]),
       header(is, isPacked, listedExtra),
-      numbers([0, 2], [0, 2], [0, 2], [0, 4], [at, 4]),
+      numbers([comment.length, 2], [0, 2], [0, 2], [0, 4], [at, 4]),
       name,
-      listedExtra
+      listedExtra,
+      comment
     ]);
     for (let i = 0; i < (part.times ?? 1); i += 1) {
       list.push(listed);
@@ -138,8 +144,7 @@ export function zipOf(
     ...out,
     listed,
     ...(hasLargeEnd ? [largeEnd] : []),
-    says.beforeEnd ?? Buffer.alloc(0),
-    numbers([0x06054b50, 4], [0, 4], [said, 2], [said, 2]),
+    numbers([0x06054b50, 4], [0, 4], [says.countOnDisk ?? said, 2], [said, 2]),
     numbers([listed.length, 4], [at, 4], [comment.length, 2]),
     Buffer.from(comment)
   ]);
@@ -150,4 +155,13 @@ export const workbookWith = (
   parts: readonly Part[],
   more?: Parameters<typeof zipOf>[1]
 ): Buffer<ArrayBuffer> =>
-  zipOf([{ name: KINDS_PART, holds: Buffer.from("<Types/>") }, ...parts], more);
+  zipOf(
+    [
+      {
+        name: "[Content_Types].xml",
+        holds: Buffer.from("<Types>spreadsheetml</Types>")
+      },
+      ...parts
+    ],
+    more
+  );
