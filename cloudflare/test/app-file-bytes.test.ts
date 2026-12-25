@@ -48,10 +48,6 @@ describe("a workbook's bytes", () => {
     assert.ok(packed.length < MB);
     for (const says of [MOST_UNPACKED + 1, 10, 0]) {
       await assert.rejects(bytesOf(blobOf(packed, { says })), tooLarge);
-      await assert.rejects(
-        bytesOf(blobOf(packed, { says, length: 10 })),
-        tooLarge
-      );
     }
   });
 
@@ -67,6 +63,16 @@ describe("a workbook's bytes", () => {
       bytesOf(blobOf(plain, { ...kept, times: 101 })),
       tooLarge
     );
+  });
+
+  it("are refused when a part doesn't end where the file says", async () => {
+    const packed = deflateRawSync(Buffer.alloc(MB));
+    for (const length of [10, packed.length - 1, packed.length + 5]) {
+      await assert.rejects(
+        bytesOf(blobOf(packed, { says: MB, length })),
+        TypeError
+      );
+    }
   });
 
   it("are left for SheetJS to refuse when the zip is broken", async () => {
