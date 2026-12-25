@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { workbookWith } from "../../test/zips.ts";
+import { workbookWith, zipOf } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
@@ -387,42 +387,66 @@ describe("a list imported in Chrome", () => {
           "the list's marker is wrong": workbookWith([
             { ...enormous, listedMarker: 0x02014b51 }
           ]),
-          "a workbook is inside it": workbookWith([
-            { name: "Index.zip", holds: workbookWith([enormous]) }
-          ]),
-          "it has 60,000 parts": workbookWith(
-            Array.from({ length: 60_000 }, (_, i) => ({
-              name: `xl/media/${String(i)}`
-            }))
-          )
+          "it says two numbers of parts": workbookWith([enormous], {
+            says: { count: 1, countOnDisk: 2 }
+          }),
+          "it says it is small": workbookWith([{ ...enormous, says: 10 }])
         };
         for (const [why, buffer] of Object.entries(files)) {
           const { said, took } = await refused(page, buffer);
-          assert.ok(
-            said.startsWith(
-              why === "it has 60,000 parts"
-                ? "That file has too many parts (over 5,000) to import safely. Nothing was imported."
-                : "That file could not be read."
-            ),
-            `${why}: ${said}`
-          );
-          await picture(page, `refused-${why.replaceAll(/\W+/g, "-")}`);
+          assert.equal(said, "That file could not be read. Try again.", why);
           assert.ok(took < 5000, `${why}: ${String(took)} ms`);
           await page.reload();
         }
       },
       {
-        // The support code of each that is only broken, as the screen gives any unexplained error one.
+        // The support code of each, as the screen gives any error it can't explain one.
         allowed: [
           "a part isn't where it is listed",
           "its list stops too soon",
-          "it is another kind of file"
+          "it says two numbers of parts",
+          "a packed part is broken"
         ].flatMap((why) => [
           new RegExp(`^Shoresh \\S+: .*Not a whole workbook: ${why}`),
           /^Shoresh \S+: not kept in this camp's Salesforce\.$/
         ])
       }
     ));
+
+  it("says what to do with a file that isn't Excel's, and refuses one of 60,000 parts", () =>
+    chrome.walked(DESK, async (page) => {
+      const notExcel =
+        "Shoresh reads Excel files. Save it as Excel (.xlsx) and try again.";
+      for (const [buffer, says] of [
+        [
+          zipOf([
+            { name: "META-INF/manifest.xml", holds: Buffer.from("<a/>") }
+          ]),
+          notExcel
+        ],
+        [
+          workbookWith([{ name: "Index.zip", holds: workbookWith([]) }]),
+          notExcel
+        ],
+        [
+          workbookWith(
+            Array.from({ length: 60_000 }, (_, i) => ({
+              name: `xl/media/${String(i)}`
+            }))
+          ),
+          "That file has too many parts (over 5,000) to import safely. Nothing was imported."
+        ]
+      ] as const) {
+        const { said, took } = await refused(page, buffer);
+        assert.equal(said, says);
+        assert.ok(took < 5000, `${String(took)} ms`);
+        await picture(
+          page,
+          says === notExcel ? "refused-not-excel" : "refused-parts"
+        );
+        await page.reload();
+      }
+    }));
 
   it("refuses a small file that unpacks to something enormous, and goes on working", () =>
     chrome.walked(DESK, async (page) => {

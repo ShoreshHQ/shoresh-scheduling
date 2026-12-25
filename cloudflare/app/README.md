@@ -103,7 +103,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`; a kind this page
   has no rows for yet (`NOT_KEPT_YET`: special days and events) refuses the list, naming each. Where the
   weeks go when a program's days change is decided here, saved versions counted (`import-weeks.ts`); a `Draft`
-  then sends a week with the days, so the store moves none. Undo sends a row as `putBack`, so where a
+  then sends a week with the days, so the store moves none. Undo sends a row as `putBack` (`bringBack` for one it took out), so where a
   set time ended comes back with it, and a rain plan made outdoors since. Each season has a last import of its
   own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed.
 - **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
@@ -113,12 +113,13 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
-- **Files** (`page/file-bytes.ts`): a workbook is unpacked once as a counted stream before SheetJS gets it, and
-  refused over 100 MB or 5,000 parts. Today's limits on sheets, rows and cells look only after SheetJS has
-  unpacked it all, so a small file made to unpack to gigabytes would hang the page. What the check can't account
-  for to the last byte is refused, never passed over: when SheetJS is updated, read how it finds a zip's parts
-  again. Only Excel's own kind of zip is taken, as the screens' pickers offer: an .ods or .numbers file dropped on
-  one is refused. `build.ts` puts this into `c/importEngine`.
+- **Files** (`page/file-bytes.ts`): SheetJS unpacks a whole workbook before today's limits on sheets, rows and
+  cells can look, so a small file made to unpack to gigabytes would hang the page. It never gets the file: each
+  part is unpacked here (`page/inflate.ts`), up to 100 MB and 5,000 parts in all, and SheetJS gets a plain zip
+  of what came out. A file that isn't Excel's or a .csv is refused, saying to save it as Excel. `build.ts` puts
+  this into `c/importEngine`. **Not measured: an old .xls.** One can name the same bytes many times over, and
+  SheetJS copies them each time (4 MB made 244 MB), so one made for it can still use up the tab's memory; it
+  takes following the file's own sector lists as SheetJS does to know, and the harm is to the tab it is opened in.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

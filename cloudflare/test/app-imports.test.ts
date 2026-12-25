@@ -1715,7 +1715,7 @@ describe("Undo", () => {
     );
   });
 
-  it("works out again where it ends, when its time blocks changed places since", async () => {
+  it("puts back where it ended even when that comes before its start by now, which setup then notes (ImportUndoAsItWasTest)", async () => {
     const lunch = async () =>
       named((await camp.setup(OPEN_SEASON)).fixedActivities, "Lunch");
     const { id, length } = await lunch();
@@ -1756,7 +1756,9 @@ describe("Undo", () => {
     undid(await undo(importId), { restored: 1 });
     const now = await lunch();
     assert.equal(now.length, 2);
-    assert.notEqual(now.lastTimeBlock, "b5");
+    assert.equal(now.lastTimeBlock, "b5");
+    // What it covers now is something else: the note.
+    assert.equal(now.timeBlock, "b4");
   });
 
   it("offers no earlier import once the last is undone (INGEST-5.10)", async () => {
