@@ -145,6 +145,7 @@ describe("ci-pr-category", () => {
       ".github/workflows/ci-mac.yml",
       ".github/workflows/ci-mac-retry.yml",
       ".github/workflows/engine-proof.yml",
+      ".github/workflows/walk-screens.yml",
       ".github/dependabot.yml",
       "package.json",
       "package-lock.json",
