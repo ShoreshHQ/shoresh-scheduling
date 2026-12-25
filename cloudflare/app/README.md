@@ -49,6 +49,8 @@ look up. It stops when any of them no longer reads as it did.
 `licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
 files, and stops the build at a notice or a library it has no licence for.
 
+**Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
+
 ## Answering a family's calls
 
 A family's answers go in its own files in `door/`. A shared one (`camp.ts`, `kept.ts`, `here.ts`) changes only for
