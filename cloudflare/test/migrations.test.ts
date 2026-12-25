@@ -266,7 +266,13 @@ describe("a camp's tables brought up to date", () => {
           id: `off-${target}`,
           [target]: target === "fixedActivity" ? "kept-lunch" : "kept-club"
         })
-      )
+      ),
+      put("weekException", {
+        season,
+        week: camp.week.id,
+        id: "off-other",
+        fixedActivity: camp.fixedActivities[0]?.id ?? ""
+      })
     );
     const everything = everyTable.map((table) =>
       query(`SELECT * FROM "${table}"`)
