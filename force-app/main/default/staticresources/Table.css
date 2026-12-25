@@ -65,6 +65,23 @@
   box-shadow: 0 0 0 1px var(--scheduler-color-highlight, #1f6651);
 }
 
+/* The camp's and the season's names in the menu: the chevron keeps no room of its own, so a name is
+   cut only where there is none left, and the open list shows every name whole. */
+.herecomesthe-row_name .herecomesthe-cell .slds-input_faux,
+.herecomesthe-row_name .herecomesthe-cell .slds-combobox__input {
+  padding-right: 2px;
+  /* Under the camp's name: its edge is 1 px. */
+  padding-left: calc(var(--scheduler-space-control-x, 8px) - 1px);
+}
+
+.herecomesthe-row_name .herecomesthe-cell .slds-input__icon {
+  background: var(--scheduler-color-primary-50, #f6f8f5);
+}
+
+.herecomesthe-row_name .herecomesthe-cell .slds-listbox__option .slds-truncate {
+  white-space: normal;
+}
+
 /* A field that says what's wrong keeps Salesforce's error edge, at rest too. */
 .herecomesthe-cell .slds-has-error .slds-input,
 .herecomesthe-cell .slds-has-error .slds-input_faux,

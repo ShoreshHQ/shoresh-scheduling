@@ -172,7 +172,39 @@ describe("names, walked", () => {
             `${String(off)} from the edge`
           );
           assert.ok(over, "nothing lies over a time");
+          const lines = await zone.evaluate((each) => {
+            const line = each.querySelector(".scheduler-hairline");
+            return (line?.clientWidth ?? 0) >= each.scrollWidth;
+          });
+          assert.ok(lines, "the line over the drawer runs the whole width");
         }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("of the season has the room there is, and is whole once pressed", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page) => {
+        await built(page);
+        const season = page.locator('[data-id="season-picker"]');
+        const face = season.locator(".face");
+        await picture(page, "season-1440");
+        assert.ok(
+          await face.evaluate((name) => name.scrollWidth <= name.clientWidth),
+          "whole beside its pencil"
+        );
+        await page.setViewportSize({ width: 900, height: 900 });
+        await page.waitForTimeout(300);
+        await season.locator("button").click();
+        const said = season.locator('[role="option"][aria-selected="true"]');
+        await said.waitFor();
+        await picture(page, "season-900-pressed");
+        assert.equal(await said.innerText(), await face.textContent());
+        assert.ok(
+          await said.evaluate((name) => name.scrollWidth <= name.clientWidth),
+          "whole in its list"
+        );
       },
       { at: "try/medium/" }
     ));

@@ -552,7 +552,11 @@
       </div>
 
       <template lwc:if={showPalette}>
-        <div class="scheduler-hairline" role="presentation"></div>
+        <div
+          class="scheduler-hairline"
+          role="presentation"
+          style={sheetStyle}
+        ></div>
         <div class="drawer-zone" style={sheetStyle}>
           <c-build-palette
             tiles={tiles}

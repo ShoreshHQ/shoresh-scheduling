@@ -125,6 +125,16 @@
   flex: none;
 }
 
+/* The season's name has the room; its two tools sit close at the end. */
+.camp-line:has(.season-menu) {
+  gap: 0;
+}
+
+.season-menu {
+  --scheduler-bar-item-x: var(--scheduler-s1);
+  --scheduler-bar-item-gap: 0;
+}
+
 /* WEEK-1.10: an archived season's mark (a closed box) where its pencil would be, in the
    secondary words: it is looked at, not edited. */
 .season-archived {
