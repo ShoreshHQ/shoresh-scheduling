@@ -1907,6 +1907,20 @@ describe("Manual Build's versions and publishing", () => {
     assert.equal((await draft())?.schedule?.revisions, "4");
   });
 
+  it("never take the place of a change saved while the version was being fetched", async (t) => {
+    const { camp } = await started();
+    const id = await manual.save("First");
+    const theirs = await byHand(camp, { revision: 4 });
+    const { read } = camp.records;
+    t.mock.method(camp.records, "read", (what: Parameters<typeof read>[0]) => {
+      keep(camp, theirs);
+      return read(what);
+    });
+    assert.equal((await manual.restore<DraftView>(id, "3")).changedSince, true);
+    assert.equal((await versions()).length, 1);
+    assert.equal((await draft())?.schedule?.revisions, "4");
+  });
+
   it("keep nothing first from a draft with no days, and publish none", async () => {
     const { camp, days } = await started();
     keep(camp, await byHand(camp, { days: [] }));
