@@ -173,6 +173,68 @@ describe("how long a preview camp lives", () => {
       assert.equal(await woken.getByRole("alert").count(), 0);
     }));
 
+  for (const isSaid of [true, false]) {
+    it(`a copy of a sleeping tab has camps of its own, where the browser ${isSaid ? "says" : "never says"} a tab was asleep`, () =>
+      RealTabs.walked(async (real) => {
+        if (!isSaid) {
+          await real.context.addInitScript(() => {
+            delete (Document.prototype as { wasDiscarded?: boolean })
+              .wasDiscarded;
+          });
+        }
+        const page = await real.camp("small");
+        await rename(page, "Acorn Owls");
+        await page.goto(real.url("medium"));
+        await up(page);
+        await rename(page, "Oak Owls");
+        const ids = await kept(page);
+        const wakes = await real.sleeps(page);
+        const copy = await real.copyAsleep(real.url("medium"));
+        assert.equal(await firstBunk(copy), "Oak Owls");
+        await rename(copy, "Copied Owls");
+        await copy.goto(real.url("small"));
+        assert.equal(await firstBunk(copy), "Acorn Owls");
+        const its = await kept(copy);
+        assert.equal(its.length, 2);
+        assert.deepEqual(
+          its.filter((id) => ids.includes(id)),
+          []
+        );
+        const other = await real.camp();
+        await copy.close();
+        const signed = await other.evaluate(() =>
+          Object.keys(localStorage)
+            .filter((one) => one.startsWith("app-left "))
+            .map((one) => one.slice("app-left ".length))
+        );
+        assert.deepEqual(signed.sort(), isSaid ? its.sort() : []);
+        await other.close();
+        const woken = await wakes();
+        assert.equal(await firstBunk(woken), "Oak Owls");
+        await woken.goto(real.url("small"));
+        assert.equal(await firstBunk(woken), "Acorn Owls");
+        assert.equal(await woken.getByRole("alert").count(), 0);
+      }));
+  }
+
+  it("a camp chosen later than one whose day is up stays", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp("small");
+      await later(page, 1);
+      await page.goto(real.url("medium"));
+      await up(page);
+      await rename(page, "Oak Owls");
+      await page.goto(real.url("small"));
+      await up(page);
+      await later(page, 23);
+      await comesBackToIt(page);
+      await page.waitForURL(FIRST);
+      await page.locator("#day-over").waitFor();
+      assert.equal((await kept(page)).length, 1);
+      await page.getByRole("link", { name: /Medium Camp/ }).click();
+      assert.equal(await firstBunk(page), "Oak Owls");
+    }));
+
   it("takes a clock set back for no time gone by", () =>
     RealTabs.walked(async (real) => {
       const page = await real.camp();

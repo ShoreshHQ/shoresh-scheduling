@@ -152,7 +152,8 @@ program fills yet, and would double-book them.
   The page goes by whether the browser can say so, never by its name.
 - **How it is kept:** in the browser's IndexedDB, sealed (AES-GCM) with a key the browser makes for each camp in each
   tab, and holds only in that tab's `sessionStorage`. A new tab or another visitor can't read it. A copied tab gets a key and a
-  copy of its own.
+  copy of its own. So does any page that can't prove it is still the first tab, as after sleep, a crash or another
+  site: a copy of a sleeping tab looks the same. The earlier record is then left to go with its day.
 - **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
   repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
   second with no save.
@@ -162,9 +163,11 @@ program fills yet, and would double-book them.
   any open page of the app deletes a closed tab's within three minutes or so. In Safari and Firefox a closed tab's
   stay up to a day after their last save, as do those of a tab that slept or crashed in any browser. All stay longer,
   sealed, if the app isn't opened there again.
-- **A copied tab ends only what is its own:** a camp it came with and hasn't opened stays the first tab's.
+- **A copied tab ends only what is its own:** a camp it came with and hasn't opened stays the first tab's. When a
+  camp's day is up, every other in that tab whose day is up goes with it; one within its day stays.
 - **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it
-  there for a while. The app won't use it after the minute (in Safari and Firefox, the day), but someone who takes the whole browser profile could, until the records are deleted.
+  there for a while. The app won't use it after the minute (in Safari and Firefox, the day), but someone who takes the whole
+  browser profile could. Deleted records and keys can still be in that profile until the browser clears them from its files, which can be later.
 - **A browser that keeps nothing** (no IndexedDB, or it refuses): the camp works in memory, and the page says once that
   a reload loses the changes. One that has no more room refuses the save in a sentence.
 

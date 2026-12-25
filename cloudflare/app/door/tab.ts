@@ -20,13 +20,14 @@ const LONGEST_HANDOVER = 1_000;
 /** The browser may show a page again as it was left for this long (Chrome's own limit). */
 const SHOWN_AGAIN = 10 * MINUTE;
 
-const [KEPT, HERE, SIGN, CAMP, TAB, COPIED] = [
+const [KEPT, HERE, SIGN, CAMP, TAB, COPIED, WENT] = [
   "app-kept ",
   "app-here",
   "app-left ",
   "app-camp",
   "app-tab",
-  "app-copied"
+  "app-copied",
+  "app-went"
 ];
 
 /** What a camp is kept under in its tab. */
@@ -35,18 +36,22 @@ export const nameOf = (camp: string): string => KEPT + camp;
 const namesIn = (storage: Storage, start: string): string[] =>
   Object.keys(storage).filter((name) => name.startsWith(start));
 
-function idOf(said: string | null): string | null {
+/** What a tab says of a camp it keeps, beside its key. */
+interface Kept {
+  readonly id: string;
+  /** When it was chosen, as its records say too: this is only to end it without opening it. */
+  readonly started: number;
+}
+function keptAt(name: string): Kept | null {
   try {
-    return (JSON.parse(said ?? "") as { id: string }).id;
+    return JSON.parse(sessionStorage.getItem(name) ?? "") as Kept;
   } catch {
     return null;
   }
 }
 /** The ids of all this tab keeps. */
 export const idsHere = (): string[] =>
-  namesIn(sessionStorage, KEPT).flatMap(
-    (name) => idOf(sessionStorage.getItem(name)) ?? []
-  );
+  namesIn(sessionStorage, KEPT).flatMap((name) => keptAt(name)?.id ?? []);
 
 /** Every id whose page was left, with when it may be deleted. No sign: its tab is open, asleep or crashed, or can't be told from one asleep. */
 export const signs = (): Map<string, number> =>
@@ -108,16 +113,31 @@ export async function held(name: string): Promise<boolean> {
   }
   return isHeld;
 }
+/**
+ * Whether the page before this one was this tab's own, as far as the browser says (the Navigation API). One
+ * back from another site can't be told from a copy made while it was there.
+ */
+function isFromHere(): boolean {
+  const { navigation } = globalThis as {
+    navigation?: { readonly activation?: { readonly from: unknown } | null };
+  };
+  const activation = navigation?.activation;
+  return activation === undefined || activation?.from != null;
+}
 /** The ids that came with a tab this one was copied from; null until it is known, and where it can't be. */
 let copied: readonly string[] | null = null;
 /**
- * A tab's name goes with all else when the tab is copied. Whoever finds it held by another page is the
- * copy: it takes a name of its own, and what it came with stays the first tab's to end.
+ * A tab's name goes with all else when the tab is copied. A page proves it is still the first tab by what the
+ * page before it left as it went (`WENT`, used once): a copy is made of a page that is there, or asleep, so it
+ * has none. In doubt, as after sleep or a crash, it is a copy: it takes a name of its own, and what it came with
+ * stays the first tab's to end. That keeps a camp twice at worst, and never ends another tab's.
  */
 async function named(): Promise<void> {
   const tab = sessionStorage;
   const name = tab.getItem(TAB);
-  if (name !== null && (await held(`${TAB} ${name}`))) {
+  const isProven = tab.getItem(WENT) !== null && isFromHere();
+  tab.removeItem(WENT);
+  if (name !== null && isProven && (await held(`${TAB} ${name}`))) {
     copied = JSON.parse(tab.getItem(COPIED) ?? "[]") as string[];
     return;
   }
@@ -146,7 +166,12 @@ function trying(work: () => void): void {
   }
 }
 
+let hasLeft = false;
 function sayHere(): void {
+  if (hasLeft) {
+    // The page is hidden after it is left: what was signed for as it went stays signed for.
+    return;
+  }
   trying(() => {
     sessionStorage.setItem(HERE, String(Date.now()));
   });
@@ -207,6 +232,12 @@ export function staysHere(): void {
   document.addEventListener("visibilitychange", sayHere);
   addEventListener("pagehide", ({ persisted }) => {
     sayHere();
+    hasLeft = true;
+    if (copied !== null) {
+      trying(() => {
+        sessionStorage.setItem(WENT, "1");
+      });
+    }
     if (wasAsleep() === undefined) {
       // It may come back all day: with no sign its records go with the day (`tidy`).
       return;
@@ -224,6 +255,7 @@ export function staysHere(): void {
   addEventListener("pageshow", ({ persisted }) => {
     // Shown as it was left: another page may have changed or ended the camp since.
     if (persisted) {
+      hasLeft = false;
       sayHere();
       location.reload();
     }
@@ -232,20 +264,25 @@ export function staysHere(): void {
 
 const isOver = (started: number): boolean => Date.now() - started >= DAY;
 
-/** The camp's day is up: it is given up, and the first page says so. */
+/** The camp's day is up: `endDay`, and the first page says so. */
 export class DayOver extends Error {}
 export function holdToItsDay(started: number): void {
   if (isOver(started)) {
     throw new DayOver("the day is up");
   }
 }
-export function endDay(name: string): void {
+/** This camp's day is up: it is given up, and every other of this tab whose day is up too. */
+export function endDay(ended: string): void {
   document.documentElement.dataset["gone"] = "day";
   trying(() => {
-    const id = idOf(sessionStorage.getItem(name));
-    forget([name]);
-    if (id !== null && isKnownOwn(id)) {
-      sign(id, 0);
+    for (const name of namesIn(sessionStorage, KEPT)) {
+      const kept = keptAt(name);
+      if (name === ended || (kept !== null && isOver(kept.started))) {
+        forget([name]);
+        if (kept !== null && isKnownOwn(kept.id)) {
+          sign(kept.id, 0);
+        }
+      }
     }
   });
 }

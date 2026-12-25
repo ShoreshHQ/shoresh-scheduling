@@ -26,6 +26,7 @@ declare const chrome: {
   tabs: {
     query: (all: object) => Promise<{ id: number; url: string }[]>;
     discard: (id: number) => Promise<unknown>;
+    duplicate: (id: number) => Promise<unknown>;
     update: (id: number, to: object) => Promise<unknown>;
     remove: (id: number) => Promise<unknown>;
   };
@@ -229,6 +230,18 @@ export class RealTabs {
       await doing("wake");
       return this.pageAt(others);
     };
+  }
+
+  /** Duplicate Tab, of one that is asleep (`sleeps`). */
+  async copyAsleep(url: string): Promise<Page> {
+    const others = this.context.pages();
+    await this.tabs.evaluate(async (at) => {
+      const [tab] = (await chrome.tabs.query({})).filter(
+        (one) => one.url === at
+      );
+      await chrome.tabs.duplicate(tab?.id ?? -1);
+    }, `${url}#asleep`);
+    return this.pageAt(others);
   }
 
   /** Opens the tab closed last at this camp again, as Reopen Closed Tab does. */
