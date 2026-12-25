@@ -20,12 +20,12 @@ export function notedIn(camp: CampInTab, setup: SeasonSetup): NotedItem[] {
   );
   const noted: NotedItem[] = [];
   // Kept in the order they were brought in.
-  for (const { kind, id, name } of schedulesIn(camp, setup)
+  for (const { kind, name } of schedulesIn(camp, setup)
     .filter(isImported)
     .flatMap(({ days }) => days)
     .flatMap(({ items }) => items)) {
     const said = loose(name);
-    if (/^[SDT]$/.test(kind) && id === null && !known.has(said)) {
+    if (/^[SDT]$/.test(kind) && !known.has(said)) {
       known.add(said);
       noted.push({ kind, name: name.trim() });
     }

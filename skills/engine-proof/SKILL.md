@@ -84,10 +84,12 @@ first job, and every job checks out exactly that commit; every summary prints it
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
    how many camps really ran (ordinary, loose, dense, tight, imported weeks, recorded weeks), whether the odd-camp
    check ran, and that the seed ranges are covered exactly once. It also counts the mistakes:
-   caught, survived, other. Green does not mean every mistake was caught. The "Deliberate
+   caught, survived, known to change nothing, other. The "Deliberate
    mistakes" job's summary has the table, one row written as each verdict comes in: CAUGHT (with
-   every failing test), SURVIVED, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only CAUGHT counts as
-   caught. A survivor is a gap in the tests: report it, don't hide it.
+   every failing test), SURVIVED, CHANGES NOTHING, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only
+   CAUGHT counts as caught. A survivor fails the run, by name: it is a gap in the tests, so add one
+   that catches it. Only a mistake that can't change any answer goes in `changes-nothing.txt`
+   beside the patches, a line each: `NAME.patch: why`. The reviewer reads those reasons.
 
 ## Machine-made mistakes, before asking for review
 
@@ -131,6 +133,8 @@ The reviewer still hunts for mistakes of their own; this doesn't replace that.
   filter matches no test, or the tangled test ran fewer than its default sweep.
 - No patch file in `patch_dir`, or a patch or folder name that is not plain.
 - A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`).
+- A mistake survived and `changes-nothing.txt` doesn't say why, or that file gives no reason, names
+  a patch that isn't there, or names one that a test caught.
 - A camp breaks a rule (the shard's log names the seeds and the rule).
 - A number written with leading zeros (`010`) is refused, not read as eight.
 

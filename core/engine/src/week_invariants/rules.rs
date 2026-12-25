@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::at_camp::at_camp;
-use crate::checks::{Placement, ShownDay};
+use crate::checks::{Dot, Placement, ShownDay};
 use crate::js::text;
 use crate::progress::{Listener, Points};
 use crate::read::{Model, read_setup};
@@ -15,7 +15,7 @@ use crate::steps;
 use crate::week::run_generate;
 use crate::week_floor::{Reason, Used, floor};
 use crate::week_options::allowed;
-use crate::week_rules::{OpenWhy, rule};
+use crate::week_rules::{OpenWhy, Rule};
 use crate::week_run::{self, Built, Run, Through};
 use crate::week_state::WeekState;
 
@@ -56,7 +56,7 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     holds(emptier == (found.reason == Some(Reason::Emptier)), || {
         format!("the floor's reason: {found:?}")
     })?;
-    holds(found.built == built.checked.filled, || {
+    holds(found.built == built.checked.cells.filled, || {
         format!("the floor's count: {found:?}")
     })?;
     holds(found.imported.is_some() || found.used == Used::None, || {
@@ -292,9 +292,9 @@ impl<'a> Week<'a> {
     /// GEN-3.x, 7.1: an activity the build placed bends no limit but the weekly maximum.
     fn breaks_no_limit(&self) -> Broken {
         let built = &self.built.checked;
-        for (key, bends) in &built.bends {
+        for Dot { key, rules, .. } in &built.dots {
             let p = built.placements.iter().find(|p| p.key == *key).unwrap();
-            let bent: Vec<_> = bends.iter().filter(|r| **r != rule::WEEKLY_MAX).collect();
+            let bent: Vec<_> = rules.iter().filter(|r| **r != Rule::WeeklyMax).collect();
             holds(
                 !p.is_activity() || bent.is_empty() || self.was_there(p),
                 || format!("{key} ({}) bends {bent:?}", p.id),

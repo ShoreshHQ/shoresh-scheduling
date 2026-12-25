@@ -21,7 +21,7 @@ import {
 import { specialDayStart } from "./special-start.ts";
 import { scheduleRowOf } from "./version-rows.ts";
 
-const notThere = () =>
+export const notThere = () =>
   refusalFromServer(
     "That was not found, or you don't have access to it. Reload the page."
   );

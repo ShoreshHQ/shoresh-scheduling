@@ -19,5 +19,9 @@ export const workbook = (sheets: Readonly<Record<string, Cells>>): Buffer => {
       name
     );
   }
-  return write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return write(book, {
+    type: "buffer",
+    bookType: "xlsx",
+    compression: true
+  }) as Buffer;
 };

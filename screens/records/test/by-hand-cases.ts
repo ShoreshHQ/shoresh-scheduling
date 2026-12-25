@@ -514,7 +514,10 @@ export const byHandCases: Readonly<
     await refuses(
       camp,
       editOf(opened, { ...run, after: run.after.with(0, "A:nobody") }),
-      { kind: "refused", problem: { says: "notSetUp", activity: "nobody" } }
+      {
+        kind: "refused",
+        problem: { says: "notSetUp", activity: "nobody", kind: "A" }
+      }
     );
     // An Undo is no way round it: setup no longer has what it would put back.
     await refuses(
@@ -524,7 +527,10 @@ export const byHandCases: Readonly<
         after: run.after.with(0, "A:nobody"),
         leaves: run.locked
       }),
-      { kind: "refused", problem: { says: "notSetUp", activity: "nobody" } }
+      {
+        kind: "refused",
+        problem: { says: "notSetUp", activity: "nobody", kind: "A" }
+      }
     );
     await refuses(
       camp,

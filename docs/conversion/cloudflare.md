@@ -229,6 +229,8 @@ the notes, then what must stay, day by day (`builtRows` and `staysIn` in `week-c
 A version put back (`restoredWeek`) is held to all of this but one: an activity deleted from setup since
 comes back with it. A build or a change by hand still can't place one. The Worker keeps no versions yet, so
 it can't see that such a save really is one; when it does, it must read the version itself, not be sent it.
+A season's copy (`do: "copy"`) is taken at its word too, that its rain plans were so in the season it is
+of: the Worker must check that season itself before anyone else can call it.
 
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
@@ -425,9 +427,6 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
-- **An old .xls can't use up the tab's memory.** One can name the same bytes many times over, and the reader
-  (SheetJS) copies them each time: 4 MB made 244 MB. It harms only the tab of the person who opens it, as in
-  today's app. An .xlsx is held to 100 MB already (`cloudflare/app/README.md`, "Files").
 
 ## Planned
 

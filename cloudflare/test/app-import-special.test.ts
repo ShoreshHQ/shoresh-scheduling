@@ -758,6 +758,21 @@ describe("what last year's weeks name and no one has set up", () => {
     assert.deepEqual(await noted(), [zoo, field]);
     await setItUp("T", "ZOO TRIP");
     assert.deepEqual(await noted(), [field]);
+    // A week it is restored to holds the same cells, and is the camp's own.
+    const versions = (await ask("SchedulesController.getVersions", {
+      programId: "p2",
+      weekId: "w2"
+    })) as { id: string; name: string }[];
+    const { schedule: draft } = (await ask(
+      "ManualBuildController.startBlankWeek",
+      { programId: "p2", weekId: "w2" }
+    )) as { schedule: { schedule: { id: string }; revisions: string } };
+    const isRestored = await ask("ManualBuildController.restoreVersion", {
+      scheduleId: draft.schedule.id,
+      versionId: versions.find((one) => one.name === "Second")?.id,
+      seenRevisions: draft.revisions
+    });
+    assert.ok(isRestored);
     await undo(importId);
     assert.deepEqual(await noted(), []);
   });

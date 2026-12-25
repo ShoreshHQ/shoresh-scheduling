@@ -92,8 +92,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
   has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
-  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
-  by that family; until then Publish refuses such a week.
+  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that has special days has them carried into a published copy (`publish.ts`).
 - **Manual Build's week** is a kept schedule, opened by `openManualDraft` (`manual-draft.ts`) and started blank or
   as another week by `manual-start.ts`, over `copy-week.ts` and `week-rules.ts` (why something can't go in a week).
 - **Changes made by hand** are `hand-edits.ts` on both screens. The generated week's go through `camp.records`, whose
@@ -102,12 +101,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Setup and a week, cell by cell,** is `setup-match.ts`, over `match-day.ts` (one day's changes), `match-carry.ts`
   (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
-- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
   `elective-core.ts`. A made-up camp's seats wait for its week to be built: until its schedule is there, a run
   isn't shown and keeps nothing from being deleted.
-- **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
-  which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
+- **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
+  `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
   `setup-merge.ts` (what happens at a merged location).
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
@@ -138,13 +136,19 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   **Not yet:** a build isn't compared with the imported week, and nothing says so (`weekInputs` in `imports.ts`
   answers none); on Salesforce a build emptier than last year's says it is.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
-- **Files** (`page/file-bytes.ts`): SheetJS unpacks a whole workbook before today's limits on sheets, rows and
-  cells can look, so a small file made to unpack to gigabytes would hang the page. It never gets the file: each
-  part is unpacked here (`page/inflate.ts`), up to 100 MB and 5,000 parts in all, and SheetJS gets a plain zip
-  of what came out. A file that isn't Excel's or a .csv is refused, saying to save it as Excel. `build.ts` puts
-  this into `c/importEngine`. **Not measured: an old .xls.** One can name the same bytes many times over, and
-  SheetJS copies them each time (4 MB made 244 MB), so one made for it can still use up the tab's memory; it
-  takes following the file's own sector lists as SheetJS does to know, and the harm is to the tab it is opened in.
+  **Not yet, so last year's import isn't offered to visitors:** a build isn't compared with the imported week, so
+  one emptier than last year's doesn't say so (`weekInputs` in `door/imports.ts` hands over none).
+- **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
+  one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
+  told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
+  slowed computer. SheetJS never gets the file itself. Each part of an .xlsx is unpacked by the browser, no further
+  than the zip says of it, its checksum compared, and SheetJS gets a plain zip of what came out
+  (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share
+  bytes, or two sheets that are one part, are a broken file. A tab dies with a worker that runs out of memory, so
+  what SheetJS may be given is limited before: 100 MB, 5,000 parts and 5,000,000 tags, against 32 MB and 2,100,000
+  tags in the largest honest file. What it read may be 2,000,000 cells, 200,000 merged ones and 100,000,000 letters
+  over all sheets, for the page to take over. A file that isn't Excel's or a .csv is refused, saying to save it as
+  Excel. `build.ts` puts this into `c/importEngine`.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
