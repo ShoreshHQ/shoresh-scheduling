@@ -207,6 +207,25 @@ const linkedChoice = (change: object | null = null): Promise<string> =>
     edit: JSON.stringify(change ?? NEW)
   }) as Promise<string>;
 
+describe("match setup with a special event in a cell", () => {
+  it("says a special event deleted from setup is gone from the cell", async () => {
+    await weeks.start("Manual", ONE);
+    const fair = await added("SpecialEvent", { Name: "Carnival" });
+    await weeks.put("Manual", ONE, [0, "g00", 1], [`S:${fair}`]);
+    const lines = async (): Promise<string[]> =>
+      (
+        (await ask("SetupMatchController.getSetupChanges", {
+          scheduleId: weeks.draft("Manual", ONE)
+        })) as { changes: { lines: { reason: string | null }[] }[] }
+      ).changes.flatMap(({ lines: some }) =>
+        some.map(({ reason }) => reason ?? "")
+      );
+    assert.deepEqual(await lines(), []);
+    await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
+    assert.deepEqual(await lines(), ["Deleted from setup"]);
+  });
+});
+
 /** Week 1 built, as the elective seats need before a linked choice can be made. */
 const build = async (): Promise<void> => {
   const week = await hereIn(weeks.camp).opened("p2", "w2");
@@ -247,6 +266,35 @@ describe("a guess about a linked choice", () => {
     const [row] = weeks.camp.kept("learned");
     assert.equal(row?.inBin, true);
     assert.equal(weeks.camp.kept("learnedEvents").length, 1);
+  });
+
+  it("is forgotten when a period of the same day at another time goes, and not when they only come in another order", async () => {
+    const id = await linkedChoice();
+    const [held] = weeks.camp.kept("linkedChoices");
+    assert.ok(held);
+    const wednesday = { weekday: "Wednesday" as const, timeBlock: "b0" };
+    const [first] = held.periods;
+    assert.ok(first);
+    const both = { ...held, periods: [first, wednesday] };
+    weeks.camp.keep([keptAnswer(guess(id, "periods"))]);
+    const done = (before: typeof both, after: typeof both) => ({
+      before: {} as never,
+      after: {} as never,
+      rows: [],
+      picked: [],
+      linked: { before: [before], after: [after] }
+    });
+    const reordered = { ...both, periods: [wednesday, first] };
+    assert.deepEqual(weeks.camp.alongside(done(both, reordered)), []);
+    const [bin] = weeks.camp.alongside(
+      done(both, { ...both, periods: [first] })
+    );
+    assert.equal(bin?.kind, "learned");
+    // The same day at another time is another period.
+    const [moved] = weeks.camp.alongside(
+      done({ ...both, periods: [first] }, { ...both, periods: [wednesday] })
+    );
+    assert.equal(moved?.kind, "learned");
   });
 
   it("is no longer listed once its linked choice is deleted", async () => {
