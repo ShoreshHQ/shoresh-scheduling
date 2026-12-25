@@ -117,8 +117,10 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   Finalize keeps a version of the schedule (`elective-finish.ts`), which a final run is shown from and its
   downloads are made of. It counts what other programs do at the same place then
   (`other-programs.ts`). Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
-  removes only what the picture it was asked from showed (`elective-clear.ts`). Seats aren't read from a special
-  day's own schedule yet: a run whose set is on such a day is refused (`refuseReplaced` in `elective-run.ts`).
+  removes only what the picture it was asked from showed (`elective-clear.ts`). A day a special day replaces is read from
+  the special day's own schedule, as Salesforce does (ELECT-4.8; `withSpecialDays` in `elective-run.ts`): its own time
+  blocks are the set's times, the regular cells under it are not, and one with no schedule yet holds no time. What
+  other programs do at the same place then reads their regular days, as Salesforce does.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
   `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
