@@ -1342,7 +1342,7 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     const drawer = palette(element);
     // Swim: one a week for Bunk 1 (Bunk 1 has it); Soccer: two each for two bunks, Bunk 2 has 1.
     expect(drawer.under).toBe(3);
-    expect(q(element, '[data-id="counter"]').measure.under.count).toBe(3);
+    expect(q(element, "c-week-checks").measure.under.count).toBe(3);
     expect(drawer.tiles.map((t) => [t.name, t.words])).toEqual([
       ["Soccer", "1 of 4"],
       ["Boating", "0 placed"],

@@ -7,7 +7,7 @@ import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
 import {
   chooseLock,
-  counterText,
+  placedText,
   editorRoot,
   find,
   lockLabels,
@@ -103,7 +103,7 @@ const cellAt = (element, key) =>
 // Lock's choices are in the rail's Edit menu, after Undo and Redo (ADR 0010 §58).
 const editMenu = (element) => q(element, '[data-id="edit-menu"]');
 const menuLabels = (element) => lockLabels(element);
-const filled = (element) => counterText(element);
+const filled = (element) => placedText(element);
 
 async function focusCell(element, key) {
   cellAt(element, key).dispatchEvent(
@@ -220,7 +220,7 @@ describe("locks on the Generated Schedule screen", () => {
         ]
       })
     );
-    q(element, '[data-action="TryAnother"]').click();
+    q(element, '[data-id="build-TryAnother"]').click();
     await until(() => saveWeekOnServer.mock.calls.length > 0);
     const request = saveWeekOnServer.mock.calls[0][0].request;
     expect(request.revision).toBe("2026-06-29:2|2026-06-30:1");
@@ -271,7 +271,7 @@ describe("locks on the Generated Schedule screen", () => {
         locks: []
       })
     );
-    q(element, '[data-action="Rebuild"]').click();
+    q(element, '[data-id="build-Rebuild"]').click();
     await flush();
     expect(q(element, '[data-id="confirm"]')).toBeNull();
     await until(() => saveWeekOnServer.mock.calls.length > 0);
@@ -288,7 +288,7 @@ describe("locks on the Generated Schedule screen", () => {
         locks: []
       })
     );
-    q(element, '[data-action="StartOver"]').click();
+    q(element, '[data-id="build-StartOver"]').click();
     await until(() => saveWeekOnServer.mock.calls.length > 0);
     await flush();
     expect(saveWeekOnServer.mock.calls[0][0].request.action).toBe("StartOver");
@@ -306,7 +306,7 @@ describe("locks on the Generated Schedule screen", () => {
         locks: []
       })
     );
-    q(element, '[data-action="StartOver"]').click();
+    q(element, '[data-id="build-StartOver"]').click();
     await until(() => saveWeekOnServer.mock.calls.length > 0);
     await flush();
     saveWeekOnServer.mockImplementationOnce(
@@ -317,7 +317,7 @@ describe("locks on the Generated Schedule screen", () => {
         locks: []
       })
     );
-    q(element, '[data-action="FillOpen"]').click();
+    q(element, '[data-id="build-FillOpen"]').click();
     await until(() => saveWeekOnServer.mock.calls.length > 1);
     const sent = saveWeekOnServer.mock.calls[1][0].request;
     expect(sent.action).toBe("FillOpen");
@@ -358,7 +358,7 @@ describe("locks on the Generated Schedule screen", () => {
     await flush();
     answer({ conflict: false, revision: "x", schedule: { days: [] } });
     await flush();
-    expect(q(element, '[data-action="Rebuild"]').disabled).toBe(false);
+    expect(q(element, '[data-id="build-Rebuild"]').disabled).toBe(false);
     expect(lockRows(element).every((row) => !row.disabled)).toBe(true);
   });
 
@@ -388,7 +388,7 @@ describe("locks on the Generated Schedule screen", () => {
         locks: []
       })
     );
-    q(element, '[data-action="StartOver"]').click();
+    q(element, '[data-id="build-StartOver"]').click();
     await until(() => saveWeekOnServer.mock.calls.length > 0);
     await flush();
     expect(saveWeekOnServer.mock.calls[0][0].request.action).toBe("StartOver");

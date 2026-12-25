@@ -143,7 +143,7 @@ describe("c-manual-build: day and week tools", () => {
   it("Clear week clears every day; Group View's Clear day clears that bunk's day", async () => {
     const element = await render(start(["1,2,", "1,3,"], ["1,2,", "1,3,"]));
     expect(q(element, '[data-id="clear-week"]').textContent.trim()).toBe(
-      "Clear week"
+      "Clear Week"
     );
     q(element, '[data-view="group"]').click();
     await flush();
@@ -325,10 +325,9 @@ describe("c-manual-build: day and week tools", () => {
       expect.stringMatching(/^Redo/),
       expect.stringMatching(/^Copy ?(Ctrl\+|⌘)C$/),
       expect.stringMatching(/^Paste ?(Ctrl\+|⌘)V$/),
-      "Clear day",
-      "Copy day to…",
-      "Clear week",
-      "Rainy day…"
+      "Clear Day",
+      "Copy Day To…",
+      "Clear Week"
     ]);
     q(element, '[data-view="activity"]').click();
     await flush();
@@ -521,7 +520,7 @@ describe("c-manual-build: day and week tools", () => {
     const items = [
       ...editorRoot(element).querySelectorAll('[data-id^="copy-day-"]')
     ].map((i) => i.textContent.trim());
-    expect(items).toEqual(["Tuesday", "Wednesday", "All other days"]);
+    expect(items).toEqual(["Tuesday", "Wednesday", "All Other Days"]);
     // Clicked again, its days close.
     q(element, '[data-id="copy-day"]').click();
     await flush();
