@@ -393,8 +393,21 @@ describe("today's screens' door, over the camp in this tab", () => {
     const setup = [["groups g00", "null"]];
     const good = {
       schedules: VERSION,
+      scheduleFacts: {
+        id: "v1",
+        savedAt: "2026-07-01T14:05:09.120Z",
+        reason: "SavedByHand",
+        publishedAt: null
+      },
       startedFrom: { id: "v1", setup },
-      locationTypes: { id: "v1", name: "Water", sortOrder: null },
+      campNamed: { id: "v1", name: "Maple Grove" },
+      archivedSeasons: { id: "v1" },
+      locationTypes: {
+        id: "v1",
+        season: "season",
+        name: "Water",
+        sortOrder: null
+      },
       goneHolders: { id: "v1" },
       setupMore: { id: "v1", locationType: null, notes: "Slippery" },
       learned: {
@@ -427,6 +440,14 @@ describe("today's screens' door, over the camp in this tab", () => {
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
       ["schedules", { ...VERSION, days: null }],
+      [
+        "scheduleFacts",
+        { id: "v1", savedAt: "2026-07-01", reason: null, publishedAt: null }
+      ],
+      [
+        "scheduleFacts",
+        { id: "v1", savedAt: null, reason: "Lost", publishedAt: null }
+      ],
       ["startedFrom", { id: "v1", setup: [7] }],
       ["locationTypes", { id: "v1", name: "Water" }],
       ["goneHolders", { id: 1 }],
@@ -530,13 +551,17 @@ describe("today's screens' door, over the camp in this tab", () => {
     full = true;
     await assert.rejects(
       rename("Oak Owls", "Acorn Owls"),
-      refused(/^This browser didn't keep it\./)
+      refused(
+        /^This browser didn't keep it\. Delete old versions to make room\.$/
+      )
     );
     assert.throws(
       () => {
         camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
       },
-      refused(/^This browser didn't keep it\./)
+      refused(
+        /^This browser didn't keep it\. Delete old versions to make room\.$/
+      )
     );
     assert.deepEqual(await hereIn(camp).schedules(), []);
     assert.match(await setupText(), /"Acorn Owls"/);
@@ -732,22 +757,31 @@ describe("today's screens' door, over the camp in this tab", () => {
       ]);
     });
 
-    it("is never replaced by a build that keeps it as a version first, or by a beaten save", async () => {
+    it("is never replaced by a beaten save, whatever the build", async () => {
       const camp = open(tab());
       const { revision } = await inputs();
       await save(camp, revision);
       const built = await inputs();
-      for (const action of ["Rebuild", "TryAnother", "StartOver"]) {
-        await assert.rejects(
-          save(camp, built.revision, { action, option: 2, engineNotes: null }),
-          refused(/can't keep versions yet/)
+      // Another tab of thought: made from the week as it was before.
+      for (const action of [
+        "Generate",
+        "FillOpen",
+        "Rebuild",
+        "TryAnother",
+        "StartOver"
+      ]) {
+        assert.match(
+          await conflict(
+            save(camp, revision, {
+              action,
+              option: 2,
+              scheduleId: DRAFT
+            })
+          ),
+          /^Someone else changed this schedule/
         );
       }
-      // Another tab of thought: made from the week as it was before.
-      assert.match(
-        await conflict(save(camp, revision, { option: 2 })),
-        /^Someone else changed this schedule/
-      );
+      assert.equal((await hereIn(camp).schedules()).length, 1);
       assert.deepEqual(await inputs(), built);
     });
 
@@ -889,7 +923,9 @@ describe("today's screens' door, over the camp in this tab", () => {
         full = true;
         await assert.rejects(
           save(camp, revision),
-          refused(/^This browser didn't keep it\./)
+          refused(
+            /^This browser didn't keep it\. A private window may keep nothing\.$/
+          )
         );
         assert.equal((await inputs()).option, null);
         assert.deepEqual(await hereIn(camp).schedules(), []);

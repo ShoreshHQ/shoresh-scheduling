@@ -7,11 +7,19 @@ import {
 } from "../../../screens/records/setup.ts";
 import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
-import type { CampInTab, KeptRow, Picked, SetupEdit } from "./camp.ts";
+import {
+  notFound,
+  type About,
+  type CampInTab,
+  type KeptRow,
+  type Picked,
+  type SetupEdit
+} from "./camp.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
 import { listOf, TERMS, type Row, type Term } from "./fields.ts";
 import {
   fullSetup,
+  knownToCamp,
   goneHolderRow,
   MOST_NOTES,
   moreRow,
@@ -27,8 +35,7 @@ export type Whole = Row & { readonly id: string };
 
 export const newId = (): string => crypto.randomUUID();
 
-const NOT_FOUND = "That was not found, or you do not have access to it.";
-export const notFound = (): FromServer => refusalFromServer(NOT_FOUND);
+export { notFound };
 export const cantSave = (): FromServer =>
   refusalFromServer("These screens can't save that.");
 
@@ -74,7 +81,7 @@ const NEW: Readonly<Record<string, Row>> = {
     partOfDay: null,
     sortOrder: null
   },
-  LocationType: { name: "", sortOrder: null },
+  LocationType: { name: "", season: "", sortOrder: null },
   Location: {
     name: "",
     locationType: null,
@@ -150,8 +157,8 @@ export class Edit implements SetupEdit {
   /** Adds the row, or changes the one with its id. */
   put(how: "add" | "change", term: Term, row: Whole): void {
     if (term === "LocationType") {
-      const { id, name, sortOrder } = row as unknown as LocationType;
-      this.beside.push(typeRow(id, { id, name, sortOrder }));
+      const { id, season, name, sortOrder } = row as unknown as LocationType;
+      this.beside.push(typeRow(id, { id, season, name, sortOrder }));
       return;
     }
     const kind = listOf(term) as Kind;
@@ -227,25 +234,29 @@ export interface Now {
 }
 
 /**
- * One change to setup, made whole in its turn. `plan` puts what it changes in `edit`; what it throws is
+ * One change to a season's setup, made whole in its turn. `plan` puts what it changes in `edit`; what it throws is
  * told to the person, and nothing is saved. What it answers comes back with what the weeks did.
  */
 export async function changing<T>(
   camp: CampInTab,
+  about: About,
   plan: (now: Now) => T
 ): Promise<{
   readonly answer: T;
   readonly weeksFollowed: Awaited<ReturnType<CampInTab["changeSetup"]>>;
 }> {
   let made: { readonly answer: T } | undefined;
-  const weeksFollowed = await camp.changeSetup((setup: SeasonSetup) => {
-    const edit = new Edit();
-    const now = fullSetup(setup, camp);
-    made = {
-      answer: plan({ now, words: setupWordsOf(setup.campWords), edit })
-    };
-    return edit;
-  });
+  const weeksFollowed = await camp.changeSetup(
+    (setup: SeasonSetup) => {
+      const edit = new Edit();
+      const now = fullSetup(setup, camp);
+      made = {
+        answer: plan({ now, words: setupWordsOf(setup.campWords), edit })
+      };
+      return edit;
+    },
+    { ...about, of: knownToCamp(camp, about.of) }
+  );
   if (made === undefined) {
     throw new Error("the change was never planned");
   }

@@ -19,9 +19,16 @@ const said = (row: object | null, names: boolean): string =>
   );
 const keyOf = ({ kind, id }: ChangedRow): string => `${kind} ${id}`;
 
-export const setupNow = async (camp: CampInTab): Promise<SetupThen> =>
+/** The setup of this week's season. */
+export const setupNow = async (
+  camp: CampInTab,
+  week: string
+): Promise<SetupThen> =>
   new Map(
-    (await camp.changes()).map((one) => [keyOf(one), JSON.stringify(one.row)])
+    (await camp.changes(week)).map((one) => [
+      keyOf(one),
+      JSON.stringify(one.row)
+    ])
   );
 
 /** Whether a row says something of another week alone, so nothing of this one. */
@@ -43,7 +50,7 @@ export async function changedSince(
   { names }: { readonly names: boolean }
 ): Promise<string[]> {
   const known = new Map(
-    Object.values(await camp.setup())
+    Object.values(await camp.setup(week))
       .filter(Array.isArray)
       .flat()
       .filter(
@@ -61,7 +68,7 @@ export async function changedSince(
       : (Object.values(row)
           .map((value) => known.get(String(value)))
           .find((name) => name !== undefined) ?? "Setup");
-  const changed = (await camp.changes()).filter((one) => {
+  const changed = (await camp.changes(week)).filter((one) => {
     if (
       one.kind === "campWords" ||
       isOfAnotherWeek(one.kind, one.row ?? one.was ?? {}, week)
@@ -89,12 +96,27 @@ export const started = record({
  */
 export const startedFrom = async (
   camp: CampInTab,
-  id: string
+  id: string,
+  week: string
 ): Promise<KeptRow> => ({
   kind: STARTED,
   id,
-  row: { id, setup: [...(await setupNow(camp))] }
+  row: { id, setup: [...(await setupNow(camp, week))] }
 });
+
+/** The same setup for another schedule made of that one's days; null: of none. */
+export const startedAs = (
+  camp: CampInTab,
+  from: string | null,
+  id: string
+): KeptRow => {
+  const row = camp.kept(STARTED).find((one) => one.id === from);
+  return {
+    kind: STARTED,
+    id,
+    row: row === undefined ? null : { ...row, id }
+  };
+};
 
 /** What changed since that schedule was started or built, names aside. */
 export async function changedSinceStart(

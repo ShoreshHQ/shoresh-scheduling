@@ -257,7 +257,7 @@ export class CampWeeks {
       row,
       items: itemsOf(row["items"])
     }));
-    if (change.what !== "builtWeek") {
+    if (change.what === "handEdit" || change.what === "locks") {
       return this.#byHand(change, person, now, days);
     }
     const names = new Map(
@@ -303,7 +303,13 @@ export class CampWeeks {
     if (seenSetup !== now["setup"]) {
       return changedSince("setupChangedSince", about);
     }
-    const made = builtRows(days.map(dayOf), sent, change.notes, names);
+    const made = builtRows(
+      days.map(dayOf),
+      sent,
+      change.notes,
+      names,
+      change.what
+    );
     if ("failure" in made) {
       return made;
     }

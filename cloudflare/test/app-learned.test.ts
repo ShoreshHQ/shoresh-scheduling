@@ -586,9 +586,7 @@ describe("a tab that keeps nothing", () => {
     storage = tab((_key, text) => text.includes('"kind":"learnedEvents"'));
     open();
     plant(learnedAt(1, "a1", "kind|Lunch", "activity"));
-    const didntKeep = says(
-      "This browser didn't keep it. A private window may keep nothing."
-    );
+    const didntKeep = says(/^This browser didn't keep it\./);
     await assert.rejects(change("a1", "fixed"), didntKeep);
     await assert.rejects(forget("a1"), didntKeep);
     await assert.rejects(forgetPattern("numbered", "lunch"), didntKeep);

@@ -381,6 +381,13 @@ describe("a row of a setup table", () => {
     );
   });
 
+  it("has a season in the status one starts in", async () => {
+    const [season] = (await ask("SeasonSetupController.getSeasons")) as {
+      Status__c: string;
+    }[];
+    assert.equal(season?.Status__c, "Planning");
+  });
+
   it("shows locations by their type, and types in their own order", async () => {
     const season = { Season__c: "season" };
     const type = (Name: string, SortOrder__c?: number): Promise<string> =>
