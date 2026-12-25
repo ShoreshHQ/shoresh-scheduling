@@ -104,6 +104,12 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 
 ## What is here
 
+A browser test waits for the thing itself (the card can be pressed, a frame was drawn, the font arrived),
+never for a guessed time, and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
+`startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three trial tests failed
+there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
+computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
+
 | Path                                                           | What it does                                                                                                                                                                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/core.ts`                                                  | The one doorway to the Rust core; everything else asks through it                                                                                                                        |
