@@ -79,24 +79,24 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     Ok(answer)
 }
 
-/// Whether each group, time block and activity has an id of its own, and none a "|": only then is
-/// it plain which cell is whose. (A key two cells share counts for both, as in JavaScript.)
+/// Whether each group, time block and activity has an id of its own, and none a "|", nor any place:
+/// only then is it plain which cell, and which place then, is whose. (A key two share counts for
+/// both, as in JavaScript.)
 fn own_ids(camp: &Value) -> bool {
     let own = |list: &Value| {
-        let ids: Vec<String> = list
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|x| text(x.get("id")))
-            .collect();
+        let list = list.as_array().unwrap();
+        let ids: Vec<String> = list.iter().map(|x| text(x.get("id"))).collect();
         let plain = ids
             .iter()
             .all(|id| !id.is_empty() && !id.contains('|') && id != "undefined");
-        plain && ids.iter().collect::<BTreeSet<_>>().len() == ids.len()
+        let given = list.iter().all(|x| !x["id"].is_null());
+        given && plain && ids.iter().collect::<BTreeSet<_>>().len() == ids.len()
     };
     let days = camp["days"].as_array().unwrap();
     let dates: BTreeSet<String> = days.iter().map(|d| text(d.get("dateValue"))).collect();
+    let mut places = camp["locations"].as_array().into_iter().flatten();
     dates.len() == days.len()
+        && !places.any(|l| text(l.get("id")).contains('|'))
         && own(&camp["groups"])
         && own(&camp["activities"])
         && days.iter().all(|d| own(&d["groups"]) && own(&d["blocks"]))
