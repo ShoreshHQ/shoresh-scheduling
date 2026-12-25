@@ -15,9 +15,9 @@ import { make } from "./dom.ts";
 import { drawDay } from "./grid-view.ts";
 
 const NAMES: Readonly<Record<Action, string>> = {
-  generate: "Generate a schedule",
+  generate: "Generate a Schedule",
   cancel: "Cancel",
-  saveAgain: "Save again",
+  saveAgain: "Save Again",
   reload: "Reload"
 };
 const BUSY = { building: "Generating…", saving: "Saving…" };
@@ -198,7 +198,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   const start = make(
     "div",
     { class: "start" },
-    make("h3", { class: "start-title" }, "Let Shoresh propose one"),
+    make("h3", { class: "start-title" }, "Let Shoresh Propose a Schedule"),
     button("generate", "scheduler-item_primary")
   );
 

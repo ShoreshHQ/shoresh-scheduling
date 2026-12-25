@@ -517,6 +517,11 @@ describe("people and roles", () => {
       assert.equal(got.status, status, what);
       assert.equal(got.headers.get("cache-control"), "no-store", what);
       assert.equal(got.headers.get("x-content-type-options"), "nosniff", what);
+      assert.equal(
+        got.headers.get("cross-origin-resource-policy"),
+        "same-origin",
+        what
+      );
       assert.match(got.headers.get("content-type") ?? "", /^application\/json/);
     }
   });
@@ -536,6 +541,10 @@ describe("people and roles", () => {
       assert.equal(got.text, '{"failure":{"kind":"unexplained"}}');
       assert.equal(got.headers.get("cache-control"), "no-store");
       assert.equal(got.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(
+        got.headers.get("cross-origin-resource-policy"),
+        "same-origin"
+      );
       await wait(500);
       assert.match(broken.log(), /A request failed \(SyntaxError\)\./);
       assert.doesNotMatch(broken.log(), /@camp|not valid JSON/);

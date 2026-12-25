@@ -173,7 +173,7 @@ export function openWeek(
   const listeners = new Set<() => void>();
   let state: WeekState = { is: "opening", can: [] };
   let week: Week | undefined;
-  /** The week last built, as Save again sends it. */
+  /** The week last built, as Save Again sends it. */
   let unsaved: Change | undefined;
   /** Counts the builds started and stopped, so what one finds out after Cancel is dropped. */
   let latest = 0;
