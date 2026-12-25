@@ -145,7 +145,16 @@ function withLocked(
 }
 
 /** "Monday", or "Day 1" in a season that numbers its days (Apex DayWords.say). */
-const dayWords = ({ season, programs }: SeasonSetup, date: string): string =>
+export const dayWords = (
+  {
+    season,
+    programs
+  }: {
+    readonly season: Pick<SeasonSetup["season"], "numberedDays" | "startDate">;
+    readonly programs: SeasonSetup["programs"];
+  },
+  date: string
+): string =>
   season.numberedDays
     ? `Day ${String(((weekdayIndex(date) - (campFirstDay(programs, season.startDate) - 1) + 7) % 7) + 1)}`
     : weekdayOf(date);

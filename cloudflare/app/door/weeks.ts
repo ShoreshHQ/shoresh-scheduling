@@ -1,5 +1,11 @@
 /** A week built, opened, compared with setup and started over; and Roots. */
-import { refusalFromServer, refuseTheRest, thrown } from "./errors.ts";
+import {
+  CHANGED_SINCE,
+  refusalFromServer,
+  refuseTheRest,
+  thrown,
+  UNREADABLE
+} from "./errors.ts";
 import {
   daysFrom,
   glimpse,
@@ -10,7 +16,7 @@ import {
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import { restoreInto } from "./restore.ts";
+import { restoreInto, seenBy } from "./restore.ts";
 import {
   changedSince,
   changedSinceStart,
@@ -19,18 +25,19 @@ import {
   type SetupThen
 } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
+import { startOver } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
+import {
+  changedSince as changedSinceFailure,
+  type Answer
+} from "../../../screens/records/failure.ts";
+import type { BuiltWeekSave, Saved } from "../../../screens/records/records.ts";
+import type { KeptRow } from "./camp.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
 import type { Here, Row } from "./here.ts";
 
-// ScheduleDaySaves.CHANGED_SINCE.
-const CHANGED_SINCE =
-  "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
-// GeneratedFrames.unreadable.
-const UNREADABLE =
-  "That change could not be read. Reload the page and try again.";
 /** All a build sends: with its days, the time blocks and groups they were started with. */
 const REQUEST = [
   "programId",
@@ -155,6 +162,21 @@ export function weeks(here: Here): Family {
     });
   };
 
+  /** Once a week is built, only someone else's change to the week itself stops a save (WeekTickets). */
+  const seenOnDraft = async (draft: string, seen: unknown): Promise<string> =>
+    (await schedules()).some(({ id }) => id === draft)
+      ? seenBy(await ofSchedule(draft), seen)
+      : String(seen);
+
+  const startedOver = async (
+    ...sent: [BuiltWeekSave, readonly KeptRow[]]
+  ): Promise<Answer<Saved>> => {
+    const seen = await startOver(camp, ...sent);
+    return seen === null
+      ? changedSinceFailure("weekChangedSince", {})
+      : { answer: { seen } };
+  };
+
   return {
     parts: {
       seasonSetup: async () => ({
@@ -192,19 +214,21 @@ export function weeks(here: Here): Family {
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
         const kept = await keptFirst(asked);
-        const answer = await camp.records.save(
-          {
-            what: "builtWeek",
-            season: season.id,
-            program,
-            week: weekId,
-            seen: String(asked["revision"]),
-            option: Number(asked["option"]),
-            days: daysFrom(asked["days"]),
-            notes
-          },
-          [...(kept?.rows ?? []), await startedFrom(camp, draft)]
-        );
+        const beside = [...(kept?.rows ?? []), await startedFrom(camp, draft)];
+        const change = {
+          what: "builtWeek" as const,
+          season: season.id,
+          program,
+          week: weekId,
+          seen: await seenOnDraft(draft, asked["revision"]),
+          option: Number(asked["option"]),
+          days: daysFrom(asked["days"]),
+          notes
+        };
+        const answer =
+          asked["action"] === "StartOver"
+            ? await startedOver(change, beside)
+            : await camp.records.save(change, beside);
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
             return {

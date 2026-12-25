@@ -1,7 +1,6 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
-import type { Day } from "../../../screens/records/records.ts";
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
-import { refusalFromServer, thrown } from "./errors.ts";
+import { refusalFromServer } from "./errors.ts";
 import { draftOf, type Here, type Week } from "./here.ts";
 import { startedAs } from "./since.ts";
 import {
@@ -12,6 +11,7 @@ import {
   withoutSchedule,
   type Listed
 } from "./version-rows.ts";
+import { isWeekOf, lockPlaced } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
 
 /**
@@ -21,6 +21,13 @@ import { inSentence } from "./words.ts";
 export const asSeen = ({ seen }: Week, ticket: unknown): boolean =>
   typeof ticket === "string" &&
   ticket.split(".").at(-1) === seen.split(".").at(-1);
+
+/**
+ * What a screen's ticket says it saw, `week` being the week now: setup alone having moved on is no one
+ * else's change to a week already built (WeekTickets), so then it is as seen.
+ */
+export const seenBy = (week: Week, ticket: unknown): string =>
+  asSeen(week, ticket) ? week.seen : String(ticket);
 
 /** A version of this program's week, or refused. */
 export function versionOf(here: Here, week: Week, versionId: unknown): Listed {
@@ -59,79 +66,40 @@ export function deleteVersion(
   here.camp.keep(withoutSchedule(here.camp, id));
 }
 
-/** A day's time blocks, groups and locked cells: `placed`, every activity someone placed is locked. */
-function frameOf(day: Day, placed: boolean): string {
-  const locked = day.rows.map((row, g) => {
-    const locks = (day.locks[g] ?? "").split(",");
-    let kind: string | undefined;
-    return row.split(",").map((cell, b) => {
-      kind = cell === "^" ? kind : day.items[Number(cell) - 1]?.kind;
-      const byHand = kind !== undefined && kind !== "F" && kind !== "R";
-      return locks[b] === "1" || (placed && byHand);
-    });
-  });
-  const blocks = day.blocks.map(({ id, startTime, endTime }) => [
-    id,
-    startTime,
-    endTime
-  ]);
-  return JSON.stringify([
-    day.date,
-    day.groups.map(({ id }) => id),
-    blocks,
-    locked
-  ]);
-}
-
-/** The built week here has its own days, time blocks and locks, and can take on no others. */
-function refuseOtherFrame(version: Listed, week: Week): void {
-  const placed = version.origin !== "Generated";
-  const theirs = version.days.map((day) => frameOf(day, placed));
-  const ours = week.schedule.days.map((day) => frameOf(day, false));
-  if (JSON.stringify(theirs) !== JSON.stringify(ours)) {
-    throw refusalFromServer(
-      `This copy can't bring "${version.name ?? ""}" into Generated Schedule yet: its locks or its time blocks aren't this ${inSentence(week, "Week")}'s. Nothing was changed.`
-    );
-  }
-}
-
-/** Into the built week, with everything else kept beside it; false: someone saved the week since. */
+/**
+ * Into the built week, whole, with everything else kept beside it; false: someone saved the week since.
+ * What Generated Schedule didn't build was placed by a person: it comes back locked.
+ */
 async function intoGenerated(
   { camp }: Here,
   week: Week,
   version: Listed,
   keptFirst: ReturnType<typeof newSchedule>["rows"]
 ): Promise<boolean> {
-  refuseOtherFrame(version, week);
-  const answer = await camp.records.save(
-    {
-      what: "builtWeek",
-      season: week.season.id,
-      program: week.program.id,
-      week: week.week.id,
-      seen: week.seen,
-      // A week not generated yet starts at 1 (GeneratedDrafts.startFrom).
-      option: version.option ?? week.schedule.option ?? 1,
-      days: version.days.map(({ date, items, rows }) => ({
-        date,
-        items,
-        rows
-      })),
-      // The engine's notes were about the week it replaces.
-      notes: null
-    },
-    [
-      ...keptFirst,
-      startedAs(camp, version.id, draftOf(week.program.id, week.week.id))
-    ]
+  const { season, program, week: which, seen } = week;
+  const replaced = await camp.records.replace(
+    { season: season.id, program: program.id, week: which.id },
+    (now) =>
+      isWeekOf(seen, now)
+        ? {
+            week: {
+              // A week not generated yet starts at 1 (GeneratedDrafts.startFrom).
+              option: version.option ?? now.option ?? 1,
+              days:
+                version.origin === "Generated"
+                  ? version.days
+                  : lockPlaced(version.days),
+              // The engine's notes were about the week it replaces.
+              notes: null
+            },
+            beside: [
+              ...keptFirst,
+              startedAs(camp, version.id, draftOf(program.id, which.id))
+            ]
+          }
+        : null
   );
-  if (!("failure" in answer)) {
-    return true;
-  }
-  if (answer.failure.kind === "changedSince") {
-    return false;
-  }
-  throw thrown(answer.failure);
+  return replaced !== null;
 }
 
 /** Restore or Undo, the week as it was kept as `keptAs`; false: someone saved the week since. */
