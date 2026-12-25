@@ -16,7 +16,11 @@ case "$1" in
       echo "Not yours: held by $(holder)" >&2
       exit 1
     fi
-    echo "$2 ($3, since $(date +%H:%M))" >"$LOCK.owner"
+    # One line, so release reads the name back; no name written, no lock left behind.
+    if ! echo "$2 (${3//$'\n'/ }, since $(date +%H:%M))" >"$LOCK.owner"; then
+      rmdir "$LOCK.lock"
+      exit 1
+    fi
     ;;
   release)
     # No name yet means someone took it this moment, or by hand: not ours either.
