@@ -421,6 +421,17 @@ describe("the bar above a schedule, walked", () => {
             [1],
             about
           );
+          // One of its days goes to that bunk's schedule, on that day.
+          const bunk = await rows.nth(1).locator("span").first().innerText();
+          await day.first().click();
+          const cell = week.within.locator("c-schedule-grid [data-cell]:focus");
+          await cell.waitFor();
+          assert.ok(
+            (await week.within.locator(".bar-choice").innerText()).includes(
+              bunk
+            ),
+            `${bunk}'s own schedule`
+          );
           await page.reload();
           await week.cells.first().waitFor();
         }

@@ -272,7 +272,7 @@ These never bend for Shoresh.
   look at (Greg, 2026-12-25). Each group with a day of two or more changes of area has one row for
   the week, "Wolves: 14 changes of area. Monday: 3, Tuesday: 2, Wednesday: 4, Thursday: 3, Friday: 2.",
   the most first, then the groups' own order (on the bar the group and its number, its days open under
-  it one group at a time; the coordinator's call from Greg's "simple, clear, minimal", 2026-12-25); a day with fewer is neither shown nor in the total.
+  it one group at a time, and a day goes to that group's schedule on that day; the coordinator's call from Greg's "simple, clear, minimal", 2026-12-25); a day with fewer is neither shown nor in the total.
   A change is counted between one activity's place and the next one's that day. Once a camp gives
   one location an area, a location with none is "the rest of camp" (Greg, 2026-12-25). A fixed or
   recurring activity, or anything else placed that isn't an activity, starts the count again, since
