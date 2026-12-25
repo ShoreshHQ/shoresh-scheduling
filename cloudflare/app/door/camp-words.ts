@@ -83,7 +83,9 @@ const isSame = (one: unknown, other: unknown): boolean =>
 export async function wordsSaved(
   ask: Ask,
   campWords: SeasonSetup["campWords"],
-  rows: readonly Readonly<Partial<Record<"term" | "singular" | "plural" | "seen", unknown>>>[]
+  rows: readonly Readonly<
+    Partial<Record<"term" | "singular" | "plural" | "seen", unknown>>
+  >[]
 ): Promise<Saves> {
   const reply = await ask("campWordsSave", {
     words: campWords,

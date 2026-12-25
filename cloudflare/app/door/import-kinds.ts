@@ -251,7 +251,9 @@ export const IMPORT_KINDS = {
     // It is found by the day it starts.
     fixedPlain: ["StartDate"],
     undo: { keptBy: [["WeekException", "week"]] }
-  }
+  },
+  /** Never made by an import: only how it says its days is changed (WEEK-2.6). */
+  Season: { plain: {}, links: {}, undo: {} }
 } as const satisfies Partial<Record<Term, ImportKind>>;
 
 export type ImportTerm = keyof typeof IMPORT_KINDS;

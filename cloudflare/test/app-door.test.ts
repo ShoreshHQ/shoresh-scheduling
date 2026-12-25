@@ -452,10 +452,15 @@ describe("today's screens' door, over the camp in this tab", () => {
             term: "ActivityOffTime",
             id: "ot1",
             name: "Swim",
-            row: { id: "ot1" }
+            row: { id: "ot1" },
+            parts: []
           }
-        ]
-      }
+        ],
+        versions: [{ id: "v2", name: "Imported from week.csv" }],
+        left: [{ id: "a0", holds: "Swim" }],
+        open: [{ key: "kind|Lunch", title: "What is Lunch?" }]
+      },
+      importFiles: { id: "v1", text: "[]" }
     } satisfies Record<KeptKind, object>;
     const bad: [string, object][] = [
       ["schedules", { ...VERSION, days: null }],
@@ -466,6 +471,10 @@ describe("today's screens' door, over the camp in this tab", () => {
       ["learned", { ...good.learned, inBin: "no" }],
       ["learnedEvents", { ...good.learnedEvents, what: "invented" }],
       ["imports", { ...good.imports, made: [{ term: "Season" }] }],
+      ["imports", { ...good.imports, versions: ["v2"] }],
+      ["imports", { ...good.imports, left: null }],
+      ["imports", { ...good.imports, open: [{ key: "x" }] }],
+      ["importFiles", { id: "v1", text: null }],
       ["imports", { ...good.imports, changed: [{ what: "other" }] }],
       ...Object.entries(good).flatMap(([kind, row]): [string, object][] => [
         [kind, { ...row, more: 1 }],

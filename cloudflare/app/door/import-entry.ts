@@ -68,6 +68,15 @@ export class Keys {
     }
     return added?.id ?? key;
   }
+
+  /** The same, for a row that can't do without it. */
+  must(key: unknown, ...terms: readonly Term[]): string {
+    const id = this.of(key, ...terms);
+    if (id === null) {
+      throw this.notHere();
+    }
+    return id;
+  }
 }
 
 const CLOCK = /^([01]?\d|2[0-4]):([0-5]\d)$/;

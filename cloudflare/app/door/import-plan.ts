@@ -65,9 +65,9 @@ export interface ImportPlan {
   readonly autoApplied: readonly Pick<Answered, "question" | "answer">[];
 }
 
-const isRow = (value: unknown): value is Row =>
+export const isRow = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const rowIn = (value: unknown): Row => {
+export const rowIn = (value: unknown): Row => {
   if (value === undefined || value === null) {
     return {};
   }
@@ -76,11 +76,11 @@ const rowIn = (value: unknown): Row => {
   }
   return value;
 };
-const rowsIn = (value: unknown): Row[] =>
+export const rowsIn = (value: unknown): Row[] =>
   (Array.isArray(value) ? (value as unknown[]) : []).map(rowIn);
 
 /** A plain value as text; null for none. */
-function textIn(value: unknown): string | null {
+export function textIn(value: unknown): string | null {
   if (value === undefined || value === null) {
     return null;
   }
@@ -92,7 +92,7 @@ function textIn(value: unknown): string | null {
   }
   throw unreadable();
 }
-const textsIn = (value: unknown): string[] =>
+export const textsIn = (value: unknown): string[] =>
   (Array.isArray(value) ? (value as unknown[]) : []).map(
     (one) => textIn(one) ?? ""
   );
@@ -126,7 +126,7 @@ function answeredIn(sent: Row): Answered {
 }
 
 /** A name as typed, or `unreadable`: a screen sends none that is blank or longer than it may be. */
-function wordIn(value: unknown): string {
+export function wordIn(value: unknown): string {
   const word = (textIn(value) ?? "").trim();
   if (word === "" || word.length > 80) {
     throw unreadable();
@@ -173,7 +173,7 @@ function wordsIn(sent: readonly Row[]): WordSent[] {
   return words;
 }
 
-function parsed(text: unknown): Row {
+export function parsed(text: unknown): Row {
   try {
     const read: unknown = JSON.parse(typeof text === "string" ? text : "");
     if (isRow(read)) {
@@ -185,8 +185,8 @@ function parsed(text: unknown): Row {
   throw unreadable();
 }
 
-export function planIn(text: unknown): ImportPlan {
-  const sent = parsed(text);
+/** What every import's plan has, whichever screen sent it. */
+export function planOf(sent: Row): ImportPlan {
   return {
     seasonId: textIn(sent["seasonId"]) ?? "",
     seen: textIn(sent["seen"]),
@@ -205,3 +205,5 @@ export function planIn(text: unknown): ImportPlan {
     })
   };
 }
+
+export const planIn = (text: unknown): ImportPlan => planOf(parsed(text));

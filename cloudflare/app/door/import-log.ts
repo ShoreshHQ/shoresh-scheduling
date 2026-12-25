@@ -3,6 +3,7 @@
  * values it wrote, so that its Undo can put the camp back as it was and tell what a person changed
  * since. Kept in the same step as the import itself.
  */
+import { day } from "../../../screens/records/records.ts";
 import {
   id,
   kindsOf,
@@ -17,7 +18,7 @@ import {
 } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
+import { TERMS, type Row } from "./fields.ts";
 import { UNDO_ORDER } from "./import-kinds.ts";
 import { nextId } from "./learned-book.ts";
 
@@ -59,7 +60,21 @@ export const change = kindsOf("what", {
     after: orNull(record({ singular: typed, plural: typed }))
   }),
   /** A row taken out, named as Undo names it when it can't come back. */
-  out: record({ what: oneOf("out"), ...about, row: fields })
+  out: record({
+    what: oneOf("out"),
+    ...about,
+    row: fields,
+    /** What belonged to it, and went and comes back with it. */
+    parts: list(record({ term: oneOf(...TERMS), row: fields }), MANY)
+  }),
+  /** One day of an earlier import's week, which lost the cells of what was taken out. */
+  cells: record({
+    what: oneOf("cells"),
+    id,
+    name: typed,
+    before: day,
+    after: day
+  })
 });
 export type Change = Of<typeof change>;
 export type Changed<W extends Change["what"]> = Extract<
@@ -77,7 +92,13 @@ export const imported = record({
   createdAt: typed,
   undoneAt: orNull(typed),
   made: list(made, MANY),
-  changed: list(change, MANY)
+  changed: list(change, MANY),
+  /** The weeks it brought in as versions, by the names it gave them. */
+  versions: list(record({ id, name: typed }), MANY),
+  /** The items that were the imports' own when it was done, with all each held then. */
+  left: list(record({ id, holds: typed }), MANY),
+  /** The questions its person left for later. */
+  open: list(record({ key: typed, title: typed }), MANY)
 });
 export type Imported = Of<typeof imported>;
 
@@ -116,7 +137,7 @@ const changedLength = (rows: readonly Change[]): number =>
 /** A new import's record, or `tooBig`: what can't be undone later is never saved (INGEST-5.10). */
 export function recordOf(
   camp: CampInTab,
-  one: Pick<Imported, "files" | "made" | "changed" | "createdAt">,
+  one: Omit<Imported, "id" | "undoneAt">,
   tooBig: string
 ): Imported {
   if (Math.max(madeLength(one.made), changedLength(one.changed)) > MOST_KEPT) {

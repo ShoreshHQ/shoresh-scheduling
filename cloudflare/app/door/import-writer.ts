@@ -7,9 +7,12 @@ import type { Row } from "./fields.ts";
 import type { Keys } from "./import-entry.ts";
 import { kindOf, type ImportTerm } from "./import-kinds.ts";
 import type { Change, Changed, Made } from "./import-log.ts";
+import type { Schedule } from "./schedules.ts";
 import type { Whole } from "./setup-edit.ts";
+
 import type { Draft } from "./setup-draft.ts";
 
+type Day = Schedule["days"][number];
 type Counts = Record<string, number>;
 const addTo = (counts: Counts, term: string): void => {
   counts[term] = (counts[term] ?? 0) + 1;
@@ -83,9 +86,23 @@ export class Writer {
   }
 
   /** A row taken out, `name` as Undo says it. */
-  takeOut(term: ImportTerm, row: Whole, name: string): void {
+  takeOut(
+    term: ImportTerm,
+    row: Whole,
+    name: string,
+    parts: Changed<"out">["parts"] = []
+  ): void {
     this.draft.takeOut(term, row.id);
-    this.#rest.push({ what: "out", term, id: row.id, name, row });
+    parts.forEach((one) => {
+      this.draft.takeOut(one.term, String(one.row["id"]));
+    });
+    this.#rest.push({ what: "out", term, id: row.id, name, row, parts });
+  }
+
+  /** A day of an earlier import's week, without the cells of what this import takes out. */
+  cellsOut({ id, name }: Schedule, before: Day, after: Day): Day {
+    this.#rest.push({ what: "cells", id, name: name ?? "", before, after });
+    return after;
   }
 
   /** The camp's words, as saving them changes them. */
@@ -118,6 +135,13 @@ export class Writer {
     [...changed, ...removed].forEach(() => {
       addTo(this.changed, "CampLabel");
     });
+  }
+
+  /** Last year's weeks, which are no rows of setup (import-versions.ts). */
+  countVersions(many: number): void {
+    if (many > 0) {
+      this.added["Version"] = many;
+    }
   }
 
   countRemoved(term: ImportTerm): void {

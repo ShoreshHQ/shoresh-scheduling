@@ -12,7 +12,7 @@ import {
 } from "../../../screens/setup/time-blocks.ts";
 import type { TimeBlock } from "../../../screens/setup/setup.ts";
 import { refusalFromServer } from "./errors.ts";
-import { TERMS, type Term } from "./fields.ts";
+import { listOf, TERMS, type Term } from "./fields.ts";
 import { rowsOf, type Edit, type Whole } from "./setup-edit.ts";
 import type { FullSetup } from "./setup-rows.ts";
 import type { Words } from "./words.ts";
@@ -77,6 +77,19 @@ export class Draft {
     const kept = asKept(term, row, this.#of(term).get(row.id));
     this.#of(term).set(row.id, kept);
     return kept;
+  }
+
+  /** Setup as this leaves it, for what is worked out from all of it. */
+  asSetup(): FullSetup {
+    return {
+      ...this.now,
+      ...Object.fromEntries(
+        TERMS.filter((term) => listOf(term) !== "seasons").map((term) => [
+          listOf(term),
+          this.rows(term)
+        ])
+      )
+    };
   }
 
   takeOut(term: Term, id: string): void {

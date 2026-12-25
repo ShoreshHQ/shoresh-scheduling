@@ -4,6 +4,7 @@
  * kept. A new kind is a line here; its shape stays in its family's own file.
  */
 import type { Shape } from "../../../screens/records/shape.ts";
+import { importFiles } from "./import-files.ts";
 import { imported } from "./import-log.ts";
 import { answer, event } from "./learned-book.ts";
 import { schedule } from "./schedules.ts";
@@ -23,7 +24,9 @@ export const KINDS = {
   learned: answer,
   learnedEvents: event,
   /** Each import, with what it made and changed. */
-  imports: imported
+  imports: imported,
+  /** The files of the last import, while it has questions open. */
+  importFiles
 } as const satisfies Readonly<Record<string, Shape<{ readonly id: string }>>>;
 
 export type KeptKind = keyof typeof KINDS;

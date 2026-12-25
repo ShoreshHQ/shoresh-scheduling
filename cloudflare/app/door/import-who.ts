@@ -13,6 +13,12 @@ const OWNED = {
     term: "Coverage",
     field: "recurringActivity",
     starts: { recurringActivity: null, electiveSet: null }
+  },
+  /** Who its time is for (ELECT-7.4). */
+  ElectiveSet: {
+    term: "Coverage",
+    field: "electiveSet",
+    starts: { recurringActivity: null, electiveSet: null }
   }
 } as const;
 export type Owner = keyof typeof OWNED;

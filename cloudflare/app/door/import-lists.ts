@@ -2,7 +2,7 @@
  * Saves a list imported on a setup screen (Apex ImportListSaves): the rows it adds and the fields the
  * person chose to change, the answers they gave, and what Undo needs, all in one step or none of it.
  */
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab, KeptWeek } from "./camp.ts";
 import { refusalFromServer } from "./errors.ts";
 import { wordRows, wordsSaved, type Saves } from "./camp-words.ts";
 import { answersKept, rememberedIn } from "./import-answers.ts";
@@ -18,7 +18,14 @@ import {
   NOT_KEPT_YET,
   type SavedTerm
 } from "./import-kinds.ts";
-import { importsOf, keptImport, recordOf } from "./import-log.ts";
+import {
+  importsOf,
+  keptImport,
+  recordOf,
+  type Imported
+} from "./import-log.ts";
+import { filesKept } from "./import-files.ts";
+import { leftBy, untouchedIn } from "./import-standing.ts";
 import {
   planIn,
   unreadable,
@@ -65,26 +72,82 @@ const reviewed = (camp: CampInTab, now: FullSetup): string =>
     importsOf(camp).map(({ id, undoneAt }) => [id, undoneAt])
   ]);
 
+/** And for last year's files, every schedule: which weeks and cells there are (withSchedules). */
+export const reviewedLastYear = (
+  camp: CampInTab,
+  now: FullSetup,
+  built: readonly KeptWeek[]
+): string =>
+  JSON.stringify([reviewed(camp, now), built, camp.kept("schedules")]);
+
 /** The stamp of the setup as it is, which a review's save sends back (AgentImportStamp). */
 export const stampNow = async (camp: CampInTab): Promise<string> =>
   printOf(reviewed(camp, fullSetup(await camp.setup(), camp)));
+export const stampLastYear = async (camp: CampInTab): Promise<string> =>
+  printOf(
+    reviewedLastYear(
+      camp,
+      fullSetup(await camp.setup(), camp),
+      await camp.weeks()
+    )
+  );
 
 const quoted = (name: unknown): string => `“${String(name)}”`;
 const MOST_NAMES = 6;
-/** Refuses a list with a kind of row this copy can't keep yet, naming each, so it can be left out. */
-function refuseNotKept({ records }: ImportPlan, words: Words): void {
-  const kinds = NOT_KEPT_YET.filter((term) =>
-    records.some(({ kind }) => kind === term)
-  );
-  if (kinds.length === 0) {
+interface NotKept {
+  readonly term: string;
+  readonly name: string;
+}
+/** Refuses an import with a kind of row this copy can't keep yet, naming each, so it can be left out. */
+export function refuseNotKept(rows: readonly NotKept[], words: Words): void {
+  if (rows.length === 0) {
     return;
   }
-  const names = records
-    .filter(({ kind }) => kinds.some((term) => term === kind))
-    .map(({ fields }) => quoted(fields["Name"] ?? ""));
+  const kinds = [...new Set(rows.map(({ term }) => term))];
+  const names = rows.map(({ name }) => quoted(name));
   const more = names.length - MOST_NAMES;
   throw refusalFromServer(
     `This copy can't keep ${kinds.map((term) => words.pIn(term)).join(" or ")} yet. Leave out ${names.slice(0, MOST_NAMES).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}, and save again.`
+  );
+}
+const notKeptIn = ({ records }: ImportPlan): NotKept[] =>
+  NOT_KEPT_YET.flatMap((term) =>
+    records
+      .filter(({ kind }) => kind === term)
+      .map(({ fields }) => ({
+        term,
+        name: typeof fields["Name"] === "string" ? fields["Name"] : ""
+      }))
+  );
+
+/** An import is into the season this copy holds, and no other. */
+export function refuseOtherSeason(
+  { seasonId }: Pick<ImportPlan, "seasonId">,
+  now: FullSetup
+): void {
+  if (seasonId !== now.season.id) {
+    throw refusalFromServer(
+      "That season was not found, or you do not have access to it."
+    );
+  }
+}
+
+/** An import's record, with all its Undo needs, or its refusal when that is too much to keep. */
+export function recorded(
+  camp: CampInTab,
+  { draft, made, changes }: Writer,
+  untouched: ReadonlySet<string>,
+  {
+    tooBig,
+    ...more
+  }: Pick<Imported, "files" | "createdAt" | "versions" | "open"> & {
+    readonly tooBig: string;
+  }
+): Imported {
+  return recordOf(
+    camp,
+    { ...more, made, changed: changes, left: leftBy(draft, made, untouched) },
+    tooBig
   );
 }
 
@@ -274,17 +337,14 @@ export async function saveList(
       ? await wordsSaved(askerOf(camp), reviewedNow.campWords, plan.campWords)
       : NO_WORDS;
   const { answer } = await changing(camp, ({ now, built, words, edit }) => {
-    if (plan.seasonId !== now.season.id) {
-      throw refusalFromServer(
-        "That season was not found, or you do not have access to it."
-      );
-    }
-    refuseNotKept(plan, words);
+    refuseOtherSeason(plan, now);
+    refuseNotKept(notKeptIn(plan), words);
     // As the review read it, and nothing changed while this waited its turn.
     if (!isAsSeen || reviewed(camp, now) !== read) {
       throw changedSince();
     }
     const draft = new Draft(now);
+    const untouched = untouchedIn(camp, draft);
     const writer = new Writer(draft);
     const saving = { draft, keys: new Keys(draft, words), writer };
     if (which === "worksheet") {
@@ -297,19 +357,20 @@ export async function saveList(
       [...built, ...camp.kept("schedules")],
       words
     );
-    const record = recordOf(
-      camp,
-      {
-        files: plan.files,
-        createdAt: clock().toISOString(),
-        made: writer.made,
-        changed: writer.changes
-      },
+    const record = recorded(camp, writer, untouched, {
+      files: plan.files,
+      createdAt: clock().toISOString(),
+      versions: [],
+      open: [],
       tooBig
-    );
+    });
     draft.into(edit, words);
     edit.rows.push(...wordRows(campWords));
-    edit.beside.push(keptImport(record), ...answersKept(camp, plan, clock));
+    edit.beside.push(
+      keptImport(record),
+      ...filesKept(camp),
+      ...answersKept(camp, plan, clock)
+    );
     const { added, changed, removed } = writer;
     return {
       added,

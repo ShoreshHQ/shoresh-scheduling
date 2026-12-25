@@ -4,9 +4,14 @@ import type { Family } from "./door.ts";
 import { named } from "./fields.ts";
 import type { Here } from "./here.ts";
 import { answersFor } from "./import-answers.ts";
-import { saveList, stampNow } from "./import-lists.ts";
+import { openFiles, openText } from "./import-files.ts";
+import { saveList, stampLastYear, stampNow } from "./import-lists.ts";
 import { importsOf } from "./import-log.ts";
+import { saveSetup } from "./import-setup.ts";
+import { standingOf, untouchedIn } from "./import-standing.ts";
 import { undoImport } from "./import-undo.ts";
+import { Draft } from "./setup-draft.ts";
+import { fullSetup } from "./setup-rows.ts";
 import { CAMP } from "./translate.ts";
 
 export const imports = (
@@ -23,6 +28,9 @@ export const imports = (
           CreatedDate: last.createdAt,
           ...(last.files !== null && {
             [named(FIELD, "Import", "Files")]: last.files
+          }),
+          ...(last.open.length > 0 && {
+            [named(FIELD, "Import", "Open")]: openText(last.open)
           })
         };
   };
@@ -33,6 +41,23 @@ export const imports = (
         const seen = await stampNow(camp);
         return { ...(await whole("seasonSetup", await camp.setup())), seen };
       },
+      "ImportController.getLastYearToReview": async () => {
+        const seen = await stampLastYear(camp);
+        return { ...(await whole("seasonSetup", await camp.setup())), seen };
+      },
+      "ImportController.getImported": async () => {
+        const [now, built] = [await camp.setup(), await camp.weeks()];
+        const draft = new Draft(fullSetup(now, camp));
+        return standingOf(
+          draft,
+          untouchedIn(camp, draft),
+          built,
+          camp.kept("schedules")
+        );
+      },
+      "ImportController.getOpenFiles": async ({ importId }) =>
+        Promise.resolve(openFiles(camp, importId)),
+      "ImportController.saveSetup": ({ plan }) => saveSetup(camp, clock, plan),
       "ImportController.getAnswers": ({ campId }) =>
         Promise.resolve(campId === CAMP ? answersFor(camp) : []),
       "ImportController.saveList": ({ plan }) => saveList(camp, clock, plan),

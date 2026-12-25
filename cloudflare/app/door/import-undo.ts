@@ -17,6 +17,8 @@ import {
   type Made
 } from "./import-log.ts";
 import { isMarked, itemOf } from "./import-marks.ts";
+import { filesKept } from "./import-files.ts";
+import { Versions } from "./import-versions.ts";
 import { putBackWords } from "./import-words.ts";
 import { usedBy } from "./import-uses.ts";
 import {
@@ -73,7 +75,7 @@ const pointsAtNothing = (draft: Draft, term: Term, row: Row): boolean =>
 /** What it took out, back as it was, unless what it belonged to is gone. */
 function putBackOut(
   draft: Draft,
-  { term, name, row }: Changed<"out">,
+  { term, name, row, parts }: Changed<"out">,
   undone: Undone
 ): void {
   const whole = row as Whole;
@@ -93,7 +95,49 @@ function putBackOut(
     return;
   }
   draft.put(term, whole);
+  for (const part of parts) {
+    if (!pointsAtNothing(draft, part.term, part.row)) {
+      draft.put(part.term, part.row as Whole);
+    }
+  }
   undone.restored += 1;
+}
+
+/** An earlier import's day, with the cells taken out of it, unless it was changed since. */
+function putBackCells(
+  versions: Versions,
+  { id, name, before, after }: Changed<"cells">,
+  undone: Undone
+): void {
+  const version = versions.row(id);
+  const day = version?.days.find(({ date }) => date === after.date);
+  if (version === undefined || day === undefined) {
+    undone.gone.push(name);
+  } else if (!isSame(day, after)) {
+    undone.keptEdited.push(name);
+  } else {
+    versions.put({
+      ...version,
+      days: version.days.map((one) => (one === day ? before : one))
+    });
+    undone.restored += 1;
+  }
+}
+
+/** The weeks it brought in go with it, but for one a person has named since. */
+function takeOutVersions(
+  versions: Versions,
+  brought: Imported["versions"],
+  undone: Undone
+): void {
+  for (const { id, name } of brought) {
+    const now = versions.row(id);
+    if (now !== undefined && now.name !== name) {
+      undone.keptEdited.push(now.name ?? "");
+    } else {
+      versions.takeOut(id);
+    }
+  }
 }
 
 /**
@@ -362,6 +406,7 @@ export async function undoImport(
       const done = lastOf(camp, importId);
       const draft = new Draft(now);
       const undone = new Undone();
+      const versions = new Versions(camp);
       const changed = <W extends Change["what"]>(what: W): Changed<W>[] =>
         done.changed.filter((one): one is Changed<W> => one.what === what);
       const [weeksOn, taken] = [
@@ -370,6 +415,9 @@ export async function undoImport(
       ];
       taken.forEach((one) => {
         putBackOut(draft, one, undone);
+      });
+      changed("cells").forEach((one) => {
+        putBackCells(versions, one, undone);
       });
       changed("values").forEach((one) => {
         putBackValues(draft, one, undone);
@@ -380,12 +428,15 @@ export async function undoImport(
       weeksOn.forEach((one) => {
         putBackOut(draft, one, undone);
       });
-      const used = usedBy([...built, ...camp.kept("schedules")], draft);
+      takeOutVersions(versions, done.versions, undone);
+      const used = usedBy([...built, ...versions.all()], draft);
       new TakingAway(draft, done.made, used, undone).run();
       draft.into(edit, words);
       putBackWords(edit, now.campWords, changed("word"), undone);
       edit.beside.push(
-        keptImport({ ...done, undoneAt: clock().toISOString() })
+        keptImport({ ...done, undoneAt: clock().toISOString() }),
+        ...filesKept(camp),
+        ...versions.changes()
       );
       isPlanned = true;
       return undone;
