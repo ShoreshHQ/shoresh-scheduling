@@ -306,6 +306,67 @@ describe("on a phone, and in high contrast", () => {
   });
 });
 
+describe("a slow font", () => {
+  /** Where everything pressable is, as the page shows it now. */
+  const where = (page: Page): Promise<unknown> =>
+    page.run(`JSON.stringify([...document.querySelectorAll("a[href], button")]
+      .filter((one) => one.checkVisibility())
+      .map((one) => { const r = one.getBoundingClientRect(); return [one.textContent.trim().slice(0, 20), r.x, r.y, r.width, r.height]; }))`);
+
+  for (const [name, at, pressable] of [
+    ["the choice", "", "a.choice"],
+    ...CAMPS.map(({ name, key }) => [name, `${key}/`, GENERATE] as const)
+  ]) {
+    it(`${name}: nothing pressable moves when the font arrives, at 320 wide`, async () => {
+      const page = await browser.page();
+      await page.size(320, 640);
+      await page.late(".woff2", 1500);
+      // Not `goto`, which waits for the page to be loaded: that waits for the font too.
+      await page.run(`location.href = ${JSON.stringify(address(at))}`);
+      await page.until(
+        `document.querySelector("${pressable}")?.checkVisibility() === true && [...document.fonts].some((font) => font.status === "loading")`
+      );
+      const first = await where(page);
+      assert.equal(
+        await page.run(
+          `[...document.fonts].some((font) => font.status === "loaded")`
+        ),
+        false,
+        "the font is still on its way when it is first shown"
+      );
+      await page.until(
+        `[...document.fonts].some((font) => font.status === "loaded")`
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // As far as a finger can tell: a font's own widths change a button's edges by a pixel or so.
+      type Boxes = [string, number, number, number, number][];
+      const moved = (before: Boxes, after: Boxes): number[] =>
+        before.flatMap(([, ...box], one) =>
+          box.map((value, at) =>
+            Math.abs(
+              value -
+                ((after[one]?.slice(1)[at] as number | undefined) ??
+                  Number.POSITIVE_INFINITY)
+            )
+          )
+        );
+      const later = await where(page);
+      assert.equal(
+        (JSON.parse(String(later)) as unknown[]).length,
+        (JSON.parse(String(first)) as unknown[]).length
+      );
+      assert.ok(
+        moved(
+          JSON.parse(String(first)) as Boxes,
+          JSON.parse(String(later)) as Boxes
+        ).every((by) => by <= 2),
+        `${String(first)} then ${String(later)}`
+      );
+      await page.close();
+    });
+  }
+});
+
 describe(
   "pictures",
   { skip: process.env["TRIAL_PICTURES"] === undefined },

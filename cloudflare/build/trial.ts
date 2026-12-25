@@ -52,11 +52,18 @@ const ESCAPED: Readonly<Record<string, string>> = {
 const escaped = (text: string): string =>
   text.replace(/[&<>"]/g, (letter) => ESCAPED[letter] ?? "");
 
+/** The fonts the first view is drawn in: asked for with the page, not when the text is first drawn. */
+const PRELOADED = [
+  "files/inter-latin-400-normal.woff2",
+  "files/inter-latin-600-normal.woff2"
+];
+
 const HEAD = (title: string, up: string): string => `<meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escaped(title)} · Shoresh</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="${up}page.css" />`;
+    <link rel="stylesheet" href="${up}page.css" />
+    ${PRELOADED.map((file) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${up}${file}" />`).join("\n    ")}`;
 
 /** At the bottom of every page, small and quiet, and the only thing the trial says about itself. */
 const PREVIEW = `<footer class="preview"><p>This is a preview</p></footer>`;

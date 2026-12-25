@@ -41,6 +41,7 @@ export class Page {
   /** Every address this page and what it started asked for, in order. */
   readonly requests: string[] = [];
   #troubles: { address: string; trouble: Trouble }[] = [];
+  #late: { address: string; ms: number }[] = [];
 
   constructor(send: (method: string, params?: Fields) => Promise<Fields>) {
     this.#send = send;
@@ -68,6 +69,10 @@ export class Page {
   async #passOn(params: Fields): Promise<void> {
     const { url } = params["request"] as { url: string };
     const { requestId } = params;
+    const late = this.#late.find(({ address }) => url.endsWith(address));
+    if (late !== undefined && params["responseStatusCode"] === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, late.ms));
+    }
     const isReply = params["responseStatusCode"] !== undefined;
     const met = this.#troubles.find(({ address }) => url.endsWith(address));
     const stops =
@@ -92,6 +97,14 @@ export class Page {
         urlPattern: `*${address}`,
         requestStage
       }))
+    });
+  }
+
+  /** Every request to an address ending so is answered this many milliseconds late, from here on. */
+  async late(address: string, ms: number): Promise<void> {
+    this.#late.push({ address, ms });
+    await this.#send("Fetch.enable", {
+      patterns: [{ urlPattern: `*${address}`, requestStage: "Request" }]
     });
   }
 
