@@ -112,6 +112,11 @@ export interface Todays {
   ) => View;
   /** A neutral camp as today's engine takes it (rulebook/js/adapter.js). */
   readonly engineInput: (camp: object) => object;
+  /** Today's engine builds a week, as the screens set the season's day names first. */
+  readonly generateWeek: (input: object) => object;
+  readonly inSeason: <T>(camp: object, run: () => T) => T;
+  /** A week written as the rulebook compares it: keys in order, no spaces. */
+  readonly canonical: (week: object) => string;
   /** The week checked and measured as Generated Schedule does when it is opened. */
   readonly counterWeek: (
     loaded: Loaded,
@@ -171,7 +176,9 @@ export { counterWeek } from "${LWC}/generatedSchedule/counter.js";
 export { weekMeasure } from "${LWC}/weekEditor/measure.js";
 export { counterWords } from "${LWC}/weekChecks/lines.js";
 export { namesOf, progressLine } from "${LWC}/generatedSchedule/progressWords.js";
-export { engineInput } from "${REPO}/rulebook/js/adapter.js";
+export { engineInput, inSeason } from "${REPO}/rulebook/js/adapter.js";
+export { canonical } from "${REPO}/rulebook/js/canonical.js";
+export { generateWeek } from "c/engine";
 import { dailyGrid } from "c/scheduleViews";
 import WeekEditor from "${LWC}/weekEditor/weekEditor.js";
 import ScheduleGrid from "${LWC}/scheduleGrid/scheduleGrid.js";

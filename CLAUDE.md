@@ -43,10 +43,14 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   wait until no "Scratch org deploy and Apex tests" job is running.
 - **Salesforce skills** in `.claude/skills/` are a vetted copy of Salesforce's sf-skills
   (`.claude/skills/SOURCES.md`). Each starts with "Shoresh overrides (these win)": those lines,
-  this file and `.claude/rules/` beat the skill text. Never install sf-skills plugins.
+  this file and `.claude/rules/` beat the skill text. Never install sf-skills plugins. The links
+  beside them lead to our own skills in `skills/`.
 - **Apex and field-name lessons are in `.claude/rules/`** (`apex.md`, `names.md`); they load when
   matching files are touched. If they haven't loaded, read them before changing those files. Every
   reviewer reads them in full alongside the diff.
-- **Every PR also gets the `salesforce-reviewer` agent** (`.claude/agents/salesforce-reviewer.md`,
-  read-only) alongside the general review: AppExchange security items, user mode and system-mode
-  justification, package hygiene, accessibility, design-guide wording.
+- **A PR Salesforce can see also gets the `salesforce-reviewer` agent**
+  (`.claude/agents/salesforce-reviewer.md`, read-only) alongside the general review: AppExchange
+  security items, user mode and system-mode justification, package hygiene, accessibility,
+  design-guide wording. One whose org check says `docs` skips it (Greg, 2026-12-24) and still gets
+  its independent review; anything online also gets a security and accessibility review. In doubt,
+  it gets the Salesforce review.

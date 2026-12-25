@@ -123,7 +123,7 @@ export async function campUnderTest(place: Place): Promise<CampUnderTest> {
         ]
       });
     },
-    setLunch: async () => {
+    setLunch: async (periods = 1) => {
       const day = firstDayOf(camp);
       await local.run({
         query: `UPDATE "scheduleDay" SET "items" = ?, "rows" = ? WHERE "date" = ?`,
@@ -132,7 +132,13 @@ export async function campUnderTest(place: Place): Promise<CampUnderTest> {
           JSON.stringify(
             day.groups.map((_, g) =>
               day.blocks
-                .map((_block, b) => (g === 0 && b === 1 ? "1" : ""))
+                .map((_block, b) =>
+                  g === 0 && b === 1
+                    ? "1"
+                    : g === 0 && b > 1 && b < 1 + periods
+                      ? "^"
+                      : ""
+                )
                 .join(",")
             )
           ),

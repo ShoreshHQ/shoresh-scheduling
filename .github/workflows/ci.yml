@@ -129,6 +129,10 @@ jobs:
         # scripts/apex-name-clash.js: Apex ignores case, so a local `scheduleUses` beside class
         # ScheduleUses fails only in the org (#46, #48).
         run: npm run check:name-clash
+      - name: Every refusal of a setup save is on the conversion list
+        # scripts/setup-refusals.js: counts the refusals in force-app against
+        # docs/conversion/setup-refusals.json (moved, or left under a register row).
+        run: npm run check:setup-refusals
       - name: No Apex name that is a reserved word
         # scripts/apex-reserved-words.js: `Integer number` fails only in the org's compiler (#46).
         run: npm run check:reserved-words
@@ -350,8 +354,11 @@ jobs:
           cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown -- -D warnings
           cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown --features live -- -D warnings
       - name: Build the WebAssembly
+        # With no path of the builder's inside (core/build-wasm.sh), as the Worker and the page need it.
         working-directory: core
-        run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+        env:
+          DENY_WARNINGS: 1
+        run: ./build-wasm.sh
       - name: Load it bare and ask it the rulebook's cell, at-camp, rules and seat cases and one whole week
         run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
       - run: npm ci
@@ -404,11 +411,16 @@ jobs:
             core/target
           key: core-wasm-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
       - name: Build the WebAssembly
+        # With no path of the builder's inside (core/build-wasm.sh), as the Worker and the page need it.
         working-directory: core
-        run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+        env:
+          DENY_WARNINGS: 1
+        run: ./build-wasm.sh
       - name: Build the browser's own copy, which says how a Generate is going as it goes
         working-directory: core
-        run: cargo build --locked --release --lib -p engine --features live --target wasm32-unknown-unknown --target-dir target/live
+        env:
+          DENY_WARNINGS: 1
+        run: ./build-wasm.sh --features live --target-dir target/live
       - run: npm ci
       - name: Strict TypeScript
         run: npm run types
