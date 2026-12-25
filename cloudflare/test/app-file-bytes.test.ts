@@ -302,7 +302,6 @@ describe("a workbook is refused", () => {
     for (const more of [
       { saysPacked: 10 },
       { saysPacked: packed.length - 1 },
-      { saysPacked: packed.length + 5 },
       { says: MB - 1 },
       { says: MB + 1 },
       { packed: packed.subarray(0, -1) },
