@@ -1200,6 +1200,50 @@ describe("Versions on the Generated Schedule screen", () => {
       });
     });
 
+    it("after a Rebuild and a saved hand edit, Undo takes back the edit and then nothing: the Rebuild stays", async () => {
+      const element = await render(week());
+      saveWeekOnServer.mockImplementationOnce(
+        keeping({
+          conflict: false,
+          scheduleId: SCHEDULE,
+          revision: STARTED_AT,
+          versionId: KEPT,
+          locks: []
+        })
+      );
+      action(element, "Rebuild").click();
+      await until(() => !q(element, '[data-id="busy"]'));
+      const undo = () => editorRoot(element).querySelector('[data-id="undo"]');
+      expect(undo().title).toBe("Undo: Rebuilt Week 1");
+      const saves = (revision, row) =>
+        saveSlots.mockResolvedValueOnce({
+          conflicts: [],
+          revision,
+          schedule: {
+            schedule: { id: SCHEDULE },
+            days: week().days.map((day) => ({ ...day, rows: [row], locks: [] }))
+          }
+        });
+      const settled = async (count) => {
+        await until(() => saveSlots.mock.calls.length === count);
+        await until(() => q(element, '[data-id="week-editor"]').settled);
+        await flush();
+      };
+      saves("2026-06-29:3", "1,");
+      await press(cellAt(element, "0-1"), "Delete");
+      await settled(1);
+      expect(undo().title).toMatch(/Swim|Cleared/);
+      saves("2026-06-29:4", "1,2");
+      undo().click();
+      await settled(2);
+      expect(cellAt(element, "0-1").textContent).toContain("Swim");
+      expect(undo().disabled).toBe(true);
+      undo().click();
+      await flush();
+      expect(undoBuild).not.toHaveBeenCalled();
+      expect(saveSlots).toHaveBeenCalledTimes(2);
+    });
+
     // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the schedule it replaces as a version, with Undo.
     it("Rebuild goes at once and offers Undo, which brings back the schedule it kept", async () => {
       const element = await render(week({ locked: true }));
