@@ -65,14 +65,14 @@ const CAMP: Camp = {
   groups: [
     {
       id: "g2",
-      name: "bears",
+      name: "Bears",
       division: "d1",
       availability: "MorningOnly",
       sortOrder: 1
     },
     {
       id: "g1",
-      name: "Ants",
+      name: "ants",
       division: "d1",
       availability: "AllDay",
       sortOrder: 1
@@ -199,8 +199,8 @@ const CAMP: Camp = {
           { id: "b2", name: "Late", startTime: "13:05", endTime: "14:00" }
         ],
         groups: [
-          { id: "g1", name: "Ants" },
-          { id: "g2", name: "bears" },
+          { id: "g1", name: "ants" },
+          { id: "g2", name: "Bears" },
           { id: "g3", name: "Crows" }
         ],
         items: [{ kind: "A", id: "a1", name: "Swim" }],
@@ -269,14 +269,14 @@ const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const ANTS = {
   Id: "g1",
-  Name: "Ants",
+  Name: "ants",
   Division__c: "d1",
   Availability__c: "AllDay",
   SortOrder__c: 1
 };
 const BEARS = {
   Id: "g2",
-  Name: "bears",
+  Name: "Bears",
   Division__c: "d1",
   Availability__c: "MorningOnly",
   SortOrder__c: 1
@@ -561,8 +561,8 @@ describe("one camp, as today's screens are sent it", () => {
             }
           ],
           groups: [
-            { id: "g1", name: "Ants", gone: false },
-            { id: "g2", name: "bears", gone: false },
+            { id: "g1", name: "ants", gone: false },
+            { id: "g2", name: "Bears", gone: false },
             { id: "g3", name: "Crows", gone: false }
           ],
           items: [{ kind: "A", id: "a1", name: "Swim", gone: false }],

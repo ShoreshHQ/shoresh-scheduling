@@ -477,7 +477,7 @@ describe("the app, walked", () => {
             .join("\n");
         });
         assert.match(shown, says);
-        assert.doesNotMatch(shown, /Needs a look/);
+        assert.doesNotMatch(shown, /changed since/);
       }
     }));
 
