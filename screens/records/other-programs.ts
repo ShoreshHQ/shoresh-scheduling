@@ -26,7 +26,7 @@ export interface PublishedWeek {
   >[];
 }
 
-/** The core's question, or null when the season has no other program: then there is nothing to ask. */
+/** The core's question (which leaves the week's own program out), or null when the season has no other program: then there is nothing to ask. */
 export function otherProgramsRequest(
   setup: SetTimesOf & Pick<SeasonSetup, "activities">,
   { program, week }: { readonly program: string; readonly week: string },
@@ -47,18 +47,16 @@ export function otherProgramsRequest(
         location
       }))
     },
-    published: published
-      .filter((one) => one.program !== program)
-      .map((one) => ({
-        program: one.program,
-        days: one.days.map(({ date, blocks, groups, items, rows }) => ({
-          date,
-          blocks,
-          groups,
-          items,
-          rows
-        }))
+    published: published.map((one) => ({
+      program: one.program,
+      days: one.days.map(({ date, blocks, groups, items, rows }) => ({
+        date,
+        blocks,
+        groups,
+        items,
+        rows
       }))
+    }))
   });
 }
 

@@ -262,10 +262,12 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 
 | Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
 | ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
-| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.2      | 5.3                   |
-| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
-| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
+| Small  | 60    | 32              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.2      | 5.3                   |
+| Medium | 330   | 59              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
+| Large  | 840   | 87              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
 
+- **A second program costs about 1 ms more to open a week.** Its one swim at a shared place: 80, 130 and 186 rows read
+  instead of 32, 59 and 87, and 0.8 to 1.0 ms (on a Mac, 2026-12-25). A season of one program asks nothing more.
 - **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
   (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
   week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of

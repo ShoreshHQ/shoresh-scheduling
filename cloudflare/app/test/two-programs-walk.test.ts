@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
-import { go, weekOn } from "./week-screens.ts";
+import { go as chosen, weekOn } from "./week-screens.ts";
 
 const SIZES: readonly (readonly [string, Size])[] = [
   ["1440", { width: 1440, height: 900 }],
@@ -22,6 +22,35 @@ const BADGERS = "1-1";
 type Cells = Readonly<Record<string, string>>;
 const inPlace = (cells: Cells, at: 0 | 1): number =>
   new Set(Object.keys(cells).map((key) => key.split("-")[at])).size;
+
+/** To a screen by the menu, opened first where it is folded away. */
+async function go(page: Page, screen: string): Promise<void> {
+  if (!(await page.locator("c-menu").isVisible())) {
+    await page.getByRole("button", { name: /^Menu/ }).tap();
+  }
+  await chosen(page, screen);
+}
+
+/** The week's lines to look at that name the Teens' swim. */
+async function besideTeens(
+  page: Page,
+  { within }: ReturnType<typeof weekOn>,
+  pictured?: string
+): Promise<string[]> {
+  await within.locator('[data-id="counter"] [data-id="button"]').click();
+  const lines = await within
+    .locator('[data-id="counter"] .look-row')
+    .allInnerTexts();
+  if (pictured !== undefined) {
+    await within
+      .locator('[data-id="counter"] .look-row')
+      .last()
+      .scrollIntoViewIfNeeded();
+    await picture(page, pictured);
+  }
+  await page.keyboard.press("Escape");
+  return lines.filter((line) => line.includes("in use by Teen Swim"));
+}
 
 describe("a season with two programs, walked", () => {
   let chrome: Chrome;
@@ -94,17 +123,20 @@ describe("a season with two programs, walked", () => {
         );
         assert.deepEqual(beside, []);
         // What a person chose is shown to them, and why.
-        assert.match(
-          (await week.at(ACORNS).getAttribute("title")) ?? "",
-          /Lake Dock.*in use by Teen Swim/s
+        const before = await besideTeens(page, week);
+        assert.ok(
+          before.some((line) => line.includes("Acorns")),
+          String(before)
         );
         await picture(page, `two-1-built-${name}`);
         await week.type(BADGERS, "Swim");
         await week.shows(cells, { [BADGERS]: "Swim*" });
-        assert.match(
-          (await week.at(BADGERS).getAttribute("title")) ?? "",
-          /in use by Teen Swim/
+        const now = await besideTeens(page, week, `two-2-said-${name}`);
+        assert.ok(
+          now.some((line) => line.includes("Badgers")),
+          String(now)
         );
+        assert.equal(now.length, before.length + 1);
         await picture(page, `two-2-by-hand-${name}`);
 
         const main = await week.all();
@@ -133,7 +165,7 @@ describe("a season with two programs, walked", () => {
         await page.waitForTimeout(1500);
         const next = await week.all();
         assert.equal(next[BADGERS], "Swim*");
-        assert.deepEqual(Object.keys(next), Object.keys(main));
+        assert.equal(inPlace(next, 1), 6);
         await picture(page, `two-4-next-week-${name}`);
 
         await go(page, "schedules");
@@ -159,9 +191,10 @@ describe("a season with two programs, walked", () => {
           if (program === "Day Camp") {
             await week.type(BADGERS, "Swim");
             await week.shows(cells, { [BADGERS]: "Swim" });
-            assert.match(
-              (await week.at(BADGERS).getAttribute("title")) ?? "",
-              /in use by Teen Swim/
+            const lines = await besideTeens(page, week);
+            assert.ok(
+              lines.some((line) => line.includes("Badgers")),
+              String(lines)
             );
           }
           await picture(

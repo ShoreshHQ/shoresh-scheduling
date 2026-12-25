@@ -17,6 +17,7 @@ import {
   SWIM,
   TWO,
   type Screen,
+  type WeekId,
   type Weeks
 } from "./app-weeks.ts";
 
@@ -59,12 +60,16 @@ const idsOf = (rows: unknown): unknown[] =>
   (rows as Rows).map((row) => row["Id"] ?? row["id"]);
 
 /** One screen's week, published as it is now. */
-async function publish(weeks: Weeks, screen: Screen): Promise<void> {
+async function publish(
+  weeks: Weeks,
+  screen: Screen,
+  week: WeekId = ONE
+): Promise<void> {
   const controller =
     screen === "Manual"
       ? "ManualBuildController"
       : "GeneratedScheduleController";
-  const scheduleId = weeks.draft(screen, ONE);
+  const scheduleId = weeks.draft(screen, week);
   const { revisions, published } = (await ask(`${controller}.previewPublish`, {
     scheduleId
   })) as { revisions: string; published: { id: string } | null };
@@ -177,6 +182,12 @@ describe("a published week of the other program", () => {
       canoeing,
       { ...canoeing, dateValue: TUESDAY }
     ]);
+  });
+
+  it("counts in its own week only", async () => {
+    await teens.start("Manual", TWO);
+    await publish(teens, "Manual", TWO);
+    assert.deepEqual(await othersOf(PROGRAM), [TEEN_SWIM]);
   });
 
   it("published while this one is open: this one's save is still taken, as in Salesforce", async () => {
