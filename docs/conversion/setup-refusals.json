@@ -1,5 +1,5 @@
 {
-  "about": "What became of each refusal of a setup save. Counted by scripts/setup-refusals.js; M = moved to screens/setup and tested, R = left, with the register row (docs/conversion/register.md). Edit with the script's counts.",
+  "about": "What became of each refusal of a setup save. Counted by scripts/setup-refusals.js; M = moved to screens/setup and tested, R = left, with the register row (docs/conversion/register.md). Edit with the script's counts. A class marked follow:false is counted but its own neighbours are not followed (they are the connector's, the delete piece's or the saving doorway's, each its own piece).",
   "files": {
     "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls": {
       "sites": 1,
@@ -328,6 +328,111 @@
     "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml": {
       "sites": 1,
       "mark": "M week-exceptions.ts (weekExceptionRefusal)"
+    },
+    "force-app/main/default/classes/ActivityDetails.cls": {
+      "sites": 6,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/ActivityLeaders.cls": {
+      "sites": 4,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/SetTimeWho.cls": {
+      "sites": 3,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RowSaves.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RunsIn.cls": {
+      "sites": 2,
+      "mark": "R row 196 (deletes)"
+    },
+    "force-app/main/default/classes/SeenRequired.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RowExtras.cls": {
+      "sites": 1,
+      "mark": "R rows 191 and 198 (who rows over facts; the doorway)"
+    },
+    "force-app/main/default/classes/OutsideOwned.cls": {
+      "sites": 4,
+      "mark": "R row 152 (staff outside fields not in the records)"
+    },
+    "force-app/main/default/classes/PublishedHistory.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes)"
+    },
+    "force-app/main/default/classes/SetupDelete.cls": {
+      "sites": 5,
+      "mark": "R row 196 (deletes)",
+      "follow": false
+    },
+    "force-app/main/default/classes/SetupTablesController.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway: wraps a failure for the screen)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentAskFirst.cls": {
+      "sites": 1,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentWeeks.cls": {
+      "sites": 6,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentRunsIn.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/FoundByName.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/OutgoingRows.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/IncomingBatch.cls": {
+      "sites": 2,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/UserModeWrites.cls": {
+      "sites": 1,
+      "mark": "R row 202 (wraps the platform's refusal in plain words)",
+      "follow": false
+    },
+    "force-app/main/default/classes/PublishedGuard.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes: a season or week with published history)",
+      "follow": false
+    },
+    "force-app/main/default/classes/ImportedWeekGuard.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes: a season or week with imported weeks)",
+      "follow": false
     }
+  },
+  "notASetupSave": {
+    "force-app/main/default/classes/SetupGuessForget.cls": "forgets what an import learned about the camp's setup, asked for by its own screen; it refuses its own access and save-only requests, not a row of setup",
+    "force-app/main/default/classes/PackageSchema.cls": "says the package's own schema is missing, a fault of the install, not of a save",
+    "force-app/main/default/classes/ProgramReads.cls": "reads a program's records for a schedule; its refusals are of a read",
+    "force-app/main/default/classes/LinkedChoiceTriggers.cls": "the rules of linked choices, which are not setup kinds",
+    "force-app/main/default/classes/ScheduleDaySaves.cls": "saving a day of a schedule, not a setup row",
+    "force-app/main/default/classes/ScheduleDays.cls": "the schedule grid's own checks",
+    "force-app/main/default/classes/FailureKind.cls": "gives an error the kind of failure it already had; it refuses nothing of its own",
+    "force-app/main/default/classes/SpecialDates.cls": "special days, left whole (register row 199)",
+    "force-app/main/default/classes/SpecialNamed.cls": "special days, left whole (register row 199)",
+    "force-app/main/default/classes/SpecialDayPlacing.cls": "placing a special day on a day (register row 199)",
+    "force-app/main/default/classes/GeneratedDrafts.cls": "drafts of a generated schedule, not a setup row",
+    "force-app/main/default/classes/ManualDrafts.cls": "drafts of a hand-made schedule, not a setup row"
   }
 }

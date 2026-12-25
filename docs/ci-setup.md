@@ -296,9 +296,10 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `addError(` and `throw` in the non-test Apex of force-app, and each validation rule, in every
   trigger, every `*TriggerHandler` and the classes the list names, and fails when a file has a
   number of them other than the list's, or a handler or rule is missing from it. Each entry says
-  whether the rule moved to `screens/setup` or which register row holds it. It cannot see a new
-  helper class that nobody listed: a change that adds a class a setup save goes through adds it to
-  the list.
+  whether the rule moved to `screens/setup` or which register row holds it. A class that can refuse and that a listed class names in its code must be listed
+  too, or given a reason under `notASetupSave`; one marked `follow: false` is counted but its own
+  neighbours are not followed. What it cannot see: a refusing class reached only through a class
+  that is not listed, so a change that adds one a setup save goes through adds it to the list.
 - **No Apex name that is a reserved word** (`npm run check:reserved-words`,
   `scripts/apex-reserved-words.js`): a local, parameter, field, class, interface or enum named
   with one of Salesforce's Apex reserved keywords, ignoring case (`Integer number`, #46;

@@ -1,7 +1,12 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { sitesOfApex, scan, problems } = require("../setup-refusals");
+const {
+  sitesOfApex,
+  scan,
+  problems,
+  namedButUnlisted
+} = require("../setup-refusals");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const CLASSES = "force-app/main/default/classes";
@@ -84,13 +89,55 @@ describe("setup refusals list", () => {
     expect(scan(dir, new Set())).toEqual({});
   });
 
+  it("fails for a class that can refuse, a listed class names, and nobody listed", () => {
+    const listed = `${CLASSES}/Listed.cls`;
+    const other = `${CLASSES}/Other.cls`;
+    const dir = camp({
+      [listed]: "public class Listed { void f() { Other.go(); } }",
+      [other]: "public class Other { static void go() { throw new X(); } }"
+    });
+    const list = { [listed]: { sites: 0, mark: "M" } };
+    expect(namedButUnlisted(dir, list, {})).toEqual({ [other]: ["Listed"] });
+    // listed, or given a reason, it passes; apex ignores case; a comment or string is no naming
+    expect(
+      namedButUnlisted(dir, { ...list, [other]: { mark: "M" } }, {})
+    ).toEqual({});
+    expect(
+      namedButUnlisted(dir, list, { [other]: "not a setup save" })
+    ).toEqual({});
+    fs.writeFileSync(
+      path.join(dir, listed),
+      "class Listed { void f() { other.go(); } }"
+    );
+    expect(namedButUnlisted(dir, list, {})).toEqual({ [other]: ["Listed"] });
+    fs.writeFileSync(
+      path.join(dir, listed),
+      "class Listed { // Other.go()\n String s = 'Other'; }"
+    );
+    expect(namedButUnlisted(dir, list, {})).toEqual({});
+  });
+
+  it("does not follow a class marked follow:false", () => {
+    const listed = `${CLASSES}/Edge.cls`;
+    const other = `${CLASSES}/Beyond.cls`;
+    const dir = camp({
+      [listed]: "public class Edge { void f() { Beyond.go(); } }",
+      [other]: "public class Beyond { static void go() { throw new X(); } }"
+    });
+    const list = { [listed]: { sites: 0, mark: "R", follow: false } };
+    expect(namedButUnlisted(dir, list, {})).toEqual({});
+  });
+
   it("holds for force-app as it is, against docs/conversion/setup-refusals.json", () => {
     const list = JSON.parse(
       fs.readFileSync(
         path.join(ROOT, "docs/conversion/setup-refusals.json"),
         "utf8"
       )
-    ).files;
-    expect(problems(scan(ROOT, new Set(Object.keys(list))), list)).toEqual([]);
+    );
+    expect(
+      problems(scan(ROOT, new Set(Object.keys(list.files))), list.files)
+    ).toEqual([]);
+    expect(namedButUnlisted(ROOT, list.files, list.notASetupSave)).toEqual({});
   });
 });

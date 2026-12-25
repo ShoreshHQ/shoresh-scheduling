@@ -15,8 +15,15 @@
  * found: a new refusal in a new helper class is the one thing this cannot see, so a PR that adds a
  * class a setup save goes through adds it to the list.
  *
+ * Closing that gap: a class that can refuse, is named directly (in code, not a comment or string)
+ * by a listed class, and is not listed, fails too. Each is either listed with its mark, or put in
+ * `notASetupSave` with the reason it is not part of a setup save. Only direct naming is followed,
+ * one step from the list; an entry marked `"follow": false` is counted but not followed (its
+ * neighbours belong to another piece), so the search stops there.
+ *
  * Fails when: a family file has sites and is not on the list; a listed file has another number of
- * sites; a listed file is gone; a list entry has no mark.
+ * sites; a listed file is gone; a list entry has no mark; a class a listed one names can refuse and
+ * is in neither place.
  *
  * Usage: node scripts/setup-refusals.js         (exit 1, listing each problem)
  *        node scripts/setup-refusals.js --total (prints the totals and the files by family)
@@ -108,8 +115,59 @@ function problems(found, list) {
   return out;
 }
 
+/** Every non-test Apex class under root that has a refusal site: { "<Name>": "<path>" }. */
+function refusingClasses(root) {
+  const by = {};
+  for (const file of walk(path.join(root, SOURCE))) {
+    if (!/\.cls$/.test(file)) continue;
+    if (sitesOfApex(fs.readFileSync(file, "utf8")) > 0) {
+      by[path.basename(file, ".cls")] = path
+        .relative(root, file)
+        .split(path.sep)
+        .join("/");
+    }
+  }
+  return by;
+}
+
+/**
+ * The classes a listed class names in its code that can refuse and are neither listed nor in
+ * `notASetupSave`: { "<path>": ["<listed class that names it>", ...] }.
+ */
+function namedButUnlisted(root, list, notASetupSave) {
+  const refusing = refusingClasses(root);
+  const lowered = new Map(
+    Object.entries(refusing).map(([n, f]) => [n.toLowerCase(), f])
+  );
+  const found = {};
+  for (const file of Object.keys(list)) {
+    const full = path.join(root, file);
+    if (
+      !/\.cls$/.test(file) ||
+      !fs.existsSync(full) ||
+      list[file].follow === false
+    )
+      continue;
+    const { code } = lexApex(fs.readFileSync(full, "utf8"));
+    // Apex ignores case in names.
+    for (const word of new Set(code.match(/\b[A-Za-z_]\w*\b/g) ?? [])) {
+      const target = lowered.get(word.toLowerCase());
+      if (
+        target !== undefined &&
+        target !== file &&
+        list[target] === undefined &&
+        notASetupSave[target] === undefined
+      ) {
+        (found[target] ??= []).push(path.basename(file, ".cls"));
+      }
+    }
+  }
+  return found;
+}
+
 function main() {
-  const list = JSON.parse(fs.readFileSync(path.join(ROOT, LIST), "utf8")).files;
+  const whole = JSON.parse(fs.readFileSync(path.join(ROOT, LIST), "utf8"));
+  const list = whole.files;
   const found = scan(ROOT, new Set(Object.keys(list)));
   if (process.argv.includes("--total")) {
     const by = {};
@@ -122,6 +180,13 @@ function main() {
     return;
   }
   const bad = problems(found, list);
+  for (const [file, by] of Object.entries(
+    namedButUnlisted(ROOT, list, whole.notASetupSave ?? {})
+  )) {
+    bad.push(
+      `${file} can refuse and is named by ${by.sort().join(", ")}: list it with its mark, or give the reason it is not a setup save under "notASetupSave"`
+    );
+  }
   if (bad.length > 0) {
     console.error(
       `The setup refusals list (${LIST}) is out of date:\n- ${bad.join("\n- ")}`
@@ -134,4 +199,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { sitesOfApex, scan, problems };
+module.exports = { sitesOfApex, scan, problems, namedButUnlisted };

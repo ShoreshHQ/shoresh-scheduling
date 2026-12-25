@@ -23,7 +23,9 @@ export const TOO_LONG =
  * Why a name is too long, said with the name as typed (a row already saved: with the name it has,
  * `savedName`): `"<80 characters and one more>": Something typed is too long. Shorten it and save
  * again.` One rule for every kind. Asked first of a save: nothing else of the row is looked at
- * once a value does not fit (the order is not proved; Apex was not run).
+ * once a value does not fit. Salesforce probably checks length after the before-save triggers, so
+ * a week that also starts on a taken day would be told that first there ("Another week already
+ * starts on that date."): not proved, to check when the org is next used.
  */
 export function nameTooLong(name: string, savedName?: string): string | null {
   return name.length > MOST_NAME ? named(savedName ?? name, TOO_LONG) : null;
