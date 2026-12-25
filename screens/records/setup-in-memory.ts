@@ -1,7 +1,7 @@
 /**
  * A whole camp kept in the browser: plain, in memory, and written as text to whatever keeps it
  * (`Keeping`; a tab's own storage), so it is still there after a reload and gone when the tab
- * closes. Nothing here decides anything: `in-browser.ts` answers a screen from it.
+ * closes. Nothing here decides anything: `camp-in-browser.ts` answers a screen from it.
  */
 import type { Day, Notes } from "./records.ts";
 import type { SeasonSetup, SetupSaved } from "./setup.ts";

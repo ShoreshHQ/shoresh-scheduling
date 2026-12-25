@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { campInThisBrowser } from "../../screens/records/in-browser.ts";
+import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   setupWordsIn,

@@ -97,7 +97,7 @@ A second doorway beside it, `CampSetup` (`screens/records/setup.ts`), reads a se
 saves a change to it: every kind of record, the season with its programs and weeks, and the camp's
 words. What a save does is written once (`setup-plan.ts`, `setup-store.ts`), and each place brings only
 where its rows are kept: here `src/camp-setup.ts`, in the browser `setup-in-memory.ts` (opened through
-`in-browser.ts`, which answers the camp's weeks from the same place). Both are held
+`camp-in-browser.ts`, which answers the camp's weeks from the same place). Both are held
 to the same cases (`screens/records/test/setup-cases.ts`).
 
 - **A change is a list of rows** to add, change or delete, in any order, all or none.

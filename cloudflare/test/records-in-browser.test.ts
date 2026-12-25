@@ -6,8 +6,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import {
-  campInThisBrowser,
   recordsInThisBrowser,
   type Keeping
 } from "../../screens/records/in-browser.ts";
