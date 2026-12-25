@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { deflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
 import { workbookWith } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
@@ -340,6 +341,16 @@ describe("a list imported in Chrome", () => {
           "a workbook is inside it": workbookWith([
             { name: "Index.zip", holds: workbookWith([enormous]) }
           ]),
+          "a part goes on after its end": workbookWith([
+            {
+              name: "xl/worksheets/sheet1.xml",
+              packed: Buffer.concat([
+                deflateRawSync("<worksheet/>"),
+                Buffer.alloc(5)
+              ]),
+              says: "<worksheet/>".length
+            }
+          ]),
           "it has 60,000 parts": workbookWith(
             Array.from({ length: 60_000 }, (_, i) => ({
               name: `xl/media/${String(i)}`
@@ -364,11 +375,12 @@ describe("a list imported in Chrome", () => {
       {
         // The support code of each that is only broken, as the screen gives any unexplained error one.
         allowed: [
-          "a part isn't where it is listed",
-          "its list stops too soon",
-          "it is another kind of file"
+          "Not a whole workbook: a part isn't where it is listed",
+          "Not a whole workbook: its list stops too soon",
+          "Not a whole workbook: it is another kind of file",
+          "TypeError: Junk found after end of compressed data"
         ].flatMap((why) => [
-          new RegExp(`^Shoresh \\S+: .*Not a whole workbook: ${why}`),
+          new RegExp(`^Shoresh \\S+: .*${why}`),
           /^Shoresh \S+: not kept in this camp's Salesforce\.$/
         ])
       }
