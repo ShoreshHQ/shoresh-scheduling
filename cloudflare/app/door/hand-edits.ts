@@ -62,8 +62,12 @@ async function refusal(
     return refusalFromServer(await lockedWords(here, week, failure.problem));
   }
   if (says === "notSetUp") {
+    // What Apex names: a special event, an elective set, or (the rest) an activity.
+    const term =
+      { S: "SpecialEvent", E: "ElectiveSet" }[failure.problem["kind"] ?? ""] ??
+      "Activity";
     return refusalFromServer(
-      `That ${inSentence(week, "Activity")} was not found. It may have been deleted.`
+      `That ${inSentence(week, term)} was not found. It may have been deleted.`
     );
   }
   if (field.endsWith(".date")) {

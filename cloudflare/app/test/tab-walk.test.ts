@@ -1,0 +1,220 @@
+/**
+ * How long a preview camp lives (door/tab.ts), in a real Chrome with real tabs: through a reload, Back and
+ * Forward, a copy and the browser's own sleep; not through its tab being closed, nor longer than a day.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Page } from "playwright-core";
+import { focused, picture } from "./chrome.ts";
+import {
+  camps,
+  FIRST,
+  firstBunk,
+  isFirst,
+  isFresh,
+  MEDIUM,
+  PAST_A_MINUTE,
+  RealTabs,
+  rename,
+  SENTENCE,
+  up
+} from "./real-tabs.ts";
+
+describe("how long a preview camp lives", () => {
+  it("goes on through a reload, Back and Forward, the first page, and a copy of the tab", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      await page.reload();
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      const back = (): Promise<void> =>
+        page.evaluate(() => {
+          history.back();
+        });
+      // By way of the first page, where another camp is opened.
+      await page.getByRole("link", { name: "All Camps" }).click();
+      await page.getByRole("link", { name: /Small Camp/ }).click();
+      await up(page);
+      await back();
+      await page.waitForURL(FIRST);
+      await back();
+      await page.waitForURL(MEDIUM);
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      // By way of another site.
+      await page.goto("data:text/html,elsewhere");
+      await back();
+      await page.waitForURL(MEDIUM);
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      const copy = await real.copyOf(page);
+      assert.equal(await firstBunk(copy), "Acorn Owls");
+      // A new visit, in a tab of its own, has none of it.
+      await isFresh(await real.camp());
+    }));
+
+  /** From now on this tab's clock is this many hours on, through a reload too. */
+  async function later(page: Page, hours: number): Promise<void> {
+    const turn = (ms: number): void => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + ms;
+      const { timeOrigin } = performance;
+      Object.defineProperty(performance, "timeOrigin", {
+        configurable: true,
+        value: timeOrigin + ms
+      });
+    };
+    const ms = hours * 3_600_000;
+    await page.addInitScript(turn, ms);
+    await page.evaluate(turn, ms);
+  }
+  const comesBackToIt = (page: Page): Promise<void> =>
+    page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+  it("starts over a day after it was chosen, however much it is used, and says so once", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      // A minute to go: nothing happens, whatever is done.
+      await later(page, 24 - 1 / 60);
+      await comesBackToIt(page);
+      await rename(page, "Oak Owls");
+      await page.reload();
+      assert.equal(await firstBunk(page), "Oak Owls");
+      // A copy has the first one's day, not one of its own.
+      const copy = await real.copyOf(page);
+      assert.equal(await firstBunk(copy), "Oak Owls");
+      await later(copy, 24);
+      await comesBackToIt(copy);
+      await isFirst(copy, true);
+      // Up: the next save goes to the first page, which says why.
+      await later(page, 2 / 60);
+      const field = page
+        .locator('[data-screen="groups"] lightning-input input')
+        .first();
+      await field.fill("Too Late");
+      await field.press("Enter");
+      await isFirst(page, true);
+      assert.match(await focused(page), /^H1 .*Choose a Camp/);
+      assert.equal(
+        await page.locator("h1").evaluate((el) => {
+          const id = el.getAttribute("aria-describedby") ?? "";
+          return document.getElementById(id)?.textContent;
+        }),
+        SENTENCE
+      );
+      await picture(page, "room-day-over");
+      await page.reload();
+      await isFirst(page);
+      await page.getByRole("link", { name: /Medium Camp/ }).click();
+      await up(page);
+      assert.notEqual(await firstBunk(page), "Oak Owls");
+    }));
+
+  it("starts over at a reload just after the day, in a tab that slept through it, and in one left on another camp", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      await later(page, 24);
+      await page.reload();
+      await isFirst(page, true);
+
+      const asleep = await real.camp();
+      await rename(asleep, "Acorn Owls");
+      await asleep.evaluate(() => {
+        // As if it fell asleep a day ago: nothing says it was here since.
+        Storage.prototype.setItem = () => undefined;
+        sessionStorage["app-here"] = String(Date.now() - 25 * 3_600_000);
+      });
+      const wakes = await real.sleeps(asleep);
+      await isFirst(await wakes(), true);
+    }));
+
+  it("takes a clock set back for no time gone by", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      await later(page, -48);
+      await comesBackToIt(page);
+      await rename(page, "Oak Owls");
+      await page.reload();
+      assert.equal(await firstBunk(page), "Oak Owls");
+    }));
+});
+
+describe(
+  "a preview camp after more than a minute",
+  { concurrency: true },
+  () => {
+    it("goes on in a sleeping tab, and in one left on the first page; closed and opened again, it starts over", () =>
+      RealTabs.walked(async (real) => {
+        const [asleep, first, closed] = [
+          await real.camp(),
+          await real.camp(),
+          await real.camp("small")
+        ];
+        for (const one of [asleep, first, closed]) {
+          await one.bringToFront();
+          await rename(one, "Acorn Owls");
+        }
+        await first.getByRole("link", { name: "All Camps" }).click();
+        await first.waitForURL(FIRST);
+        await closed.close();
+        const wakes = await real.sleeps(asleep);
+        await real.tabs.waitForTimeout(PAST_A_MINUTE);
+
+        const woken = await wakes();
+        assert.equal(await firstBunk(woken), "Acorn Owls");
+        assert.equal(
+          await woken.evaluate(
+            () => (document as { wasDiscarded?: boolean }).wasDiscarded
+          ),
+          true
+        );
+        await first.bringToFront();
+        await first.getByRole("link", { name: /Medium Camp/ }).click();
+        assert.equal(await firstBunk(first), "Acorn Owls");
+
+        const reopened = await real.reopen("small");
+        await isFirst(reopened);
+        await reopened.getByRole("link", { name: /Small Camp/ }).click();
+        await isFresh(reopened);
+      }));
+
+    it("starts over when the browser was closed and opens again with all it had", () =>
+      RealTabs.walked(async (real) => {
+        for (const name of ["medium", "small"]) {
+          await rename(await real.camp(name), "Acorn Owls");
+        }
+        await real.restarts("closed", PAST_A_MINUTE);
+        const one = await real.pageAt();
+        const other = await real.pageAt([one]);
+        for (const page of [one, other]) {
+          await page.bringToFront();
+          await isFirst(page);
+        }
+        // And none of it is on the disk, once a page of the app has looked: at once, and each minute.
+        for (let n = 0; (await camps(one)) > 0; n++) {
+          assert.ok(n < 80, "it was never deleted");
+          await one.waitForTimeout(1_000);
+        }
+      }));
+
+    it("goes on after a crash when it is back within the minute, and starts over later", () =>
+      RealTabs.walked(async (real) => {
+        const page = await real.camp();
+        await rename(page, "Acorn Owls");
+        // Chrome writes what a tab keeps to its disk every few seconds.
+        await page.waitForTimeout(12_000);
+        await real.restarts("crashed", 0);
+        const back = await real.pageAt();
+        await back.bringToFront();
+        assert.equal(await firstBunk(back), "Acorn Owls");
+        await back.waitForTimeout(12_000);
+        await real.restarts("crashed", PAST_A_MINUTE);
+        const late = await real.pageAt();
+        await late.bringToFront();
+        await isFirst(late);
+      }));
+  }
+);

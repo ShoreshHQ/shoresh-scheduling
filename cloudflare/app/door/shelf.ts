@@ -2,8 +2,9 @@
  * Where one camp in one tab is kept: this browser's IndexedDB, which has room for any summer.
  *
  * IndexedDB outlives the tab, so all that is written there is sealed with a key only the tab's
- * sessionStorage has: once the tab is gone, nobody can read it. What is left is deleted when the app
- * is next open, a day after it was last used (`tidy`).
+ * sessionStorage has: a new tab, or another visitor, can't read it. The browser gives a closed tab it opens
+ * again its key back, and may leave the key in its own files for a while, so how long a camp may still be
+ * read is door/tab.ts's. What no tab may read any more is deleted by any page of the app (`tidy`).
  *
  * It is a log. A save adds one record of the rows it changed, writes the camp over the one before if
  * that changed, and says so in the head, in one step. Every record is sealed to its place, and the
@@ -12,6 +13,7 @@
  */
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import type { KeptRow } from "./kept.ts";
+import { DAY, DayOver, holdToItsDay, idsHere, signs, unsign } from "./tab.ts";
 
 /** What one save changes. */
 export interface Save {
@@ -36,6 +38,8 @@ export interface Shelf {
   readonly isLost: boolean;
   /** This browser keeps nothing, so a reload starts again. */
   readonly isForgetful: boolean;
+  /** When the camp was chosen. */
+  readonly started: number;
   /** Answers once it is written, all of it; else throws, and nothing of it is. One at a time. */
   readonly keep: (save: Save) => Promise<void>;
   /** Takes away all that was kept here. */
@@ -46,10 +50,8 @@ const LONGEST_OPENING = 5_000;
 const LONGEST_WRITE = 15_000;
 /** A reload may come just before the page it replaces lets go. */
 const LONGEST_HANDOVER = 1_000;
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
-/** Folded once it is this long, counted in records or in letters beyond what a fold would leave. */
-const LONG = { records: 200, letters: 4_000_000 };
+/** Folded once it is this long, counted in records or in bytes beyond what a fold would leave. */
+const LONG = { records: 200, bytes: 4_000_000 };
 /** Folded only when nothing was saved for this long. */
 const QUIET = 1_000;
 
@@ -61,7 +63,7 @@ interface Sealed {
   readonly data: ArrayBuffer;
 }
 interface Head extends Sealed {
-  /** When it was last used: all that anyone without the key can read. */
+  /** When it was last written: all that anyone without the key can read. */
   readonly used: number;
 }
 /** Which records there are: `first` up to `next`, and the save the camp was last written at. */
@@ -70,6 +72,8 @@ interface Which {
   readonly next: number;
   readonly camp: number;
   readonly file: string | null;
+  /** When the camp was chosen, in the tab this one was copied from too. */
+  readonly started: number;
 }
 interface Mine {
   readonly id: string;
@@ -86,10 +90,13 @@ const done = <T>(asked: IDBRequest<T>): Promise<T> =>
     };
   });
 
+/** The browser took too long: what is there may be whole. */
+export class TooSlow extends Error {}
+
 function inTime<T>(work: Promise<T>, most: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const late = setTimeout(() => {
-      reject(new Error("too long"));
+      reject(new TooSlow("too long"));
     }, most);
     work.then(resolve, reject).finally(() => {
       clearTimeout(late);
@@ -106,35 +113,37 @@ export function opened(): Promise<IDBDatabase> {
   return inTime(done(asked), LONGEST_OPENING);
 }
 
-/** One step: all that `doing` asks for, or none of it. */
-function step(
+/** One step: all that `doing` asks for, or none of it. It may wait only for what it asked here. */
+function step<T>(
   db: IDBDatabase,
-  doing: (heads: IDBObjectStore, records: IDBObjectStore) => void
-): Promise<void> {
+  doing: (heads: IDBObjectStore, records: IDBObjectStore) => Promise<T>
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const one = db.transaction([HEADS, RECORDS], "readwrite");
-    const late = setTimeout(() => {
+    let why: unknown;
+    const stop = (error: unknown): void => {
+      why ??= error;
       try {
         one.abort();
       } catch {
-        // It is being written after all: it says so itself.
+        // It is over already, and has said how it went.
       }
-    }, LONGEST_WRITE);
-    one.oncomplete = () => {
-      clearTimeout(late);
-      resolve();
     };
+    const late = setTimeout(() => {
+      stop(new TooSlow("too long"));
+    }, LONGEST_WRITE);
     one.onabort = () => {
       clearTimeout(late);
-      reject(one.error ?? new Error("not written"));
+      // Its own error first: `why` may only be that what it asked for was stopped.
+      const error: unknown = one.error ?? why;
+      reject(error instanceof Error ? error : new Error("not written"));
     };
-    try {
-      doing(one.objectStore(HEADS), one.objectStore(RECORDS));
-    } catch (error) {
-      // What it asked for before this would be written alone.
-      one.abort();
-      throw error;
-    }
+    const answer = doing(one.objectStore(HEADS), one.objectStore(RECORDS));
+    answer.catch(stop);
+    one.oncomplete = () => {
+      clearTimeout(late);
+      resolve(answer);
+    };
   });
 }
 
@@ -170,53 +179,101 @@ async function unsealed(
   return JSON.parse(new TextDecoder().decode(text));
 }
 
-/** Holds this id for as long as the page is there; false when another page has it. */
-function held(id: string): Promise<boolean> {
-  return new Promise((resolve, reject) => {
+const holding = new Map<
+  string,
+  { readonly granted: Promise<boolean>; readonly stop: AbortController }
+>();
+/** Holds this id for as long as the page is there, as soon as no other page does. */
+function hold(id: string): NonNullable<ReturnType<typeof holding.get>> {
+  const already = holding.get(id);
+  if (already !== undefined) {
+    return already;
+  }
+  const stop = new AbortController();
+  const granted = new Promise<boolean>((resolve, reject) => {
     navigator.locks
-      .request(
-        LOCK + id,
-        { signal: AbortSignal.timeout(LONGEST_HANDOVER) },
-        () => {
-          resolve(true);
-          return new Promise(() => undefined);
-        }
-      )
+      .request(LOCK + id, { signal: stop.signal }, () => {
+        resolve(true);
+        return new Promise(() => undefined);
+      })
       .catch((error: unknown) => {
-        const isHeld =
-          error instanceof DOMException && error.name === "TimeoutError";
-        if (isHeld) {
+        if (stop.signal.aborted) {
           resolve(false);
         } else {
           reject(new Error("no locks here", { cause: error }));
         }
       });
   });
+  const one = { granted, stop };
+  holding.set(id, one);
+  return one;
+}
+/** Whether this page has it; when another page goes on having it, this one waits no more. */
+async function held(id: string): Promise<boolean> {
+  const { granted, stop } = hold(id);
+  const late = setTimeout(() => {
+    // Nothing, once it is granted.
+    stop.abort();
+    holding.delete(id);
+  }, LONGEST_HANDOVER);
+  const isHeld = await granted;
+  if (isHeld) {
+    clearTimeout(late);
+  }
+  return isHeld;
+}
+/** All this tab keeps, the camps it isn't showing too: what a page holds, nobody deletes. */
+export function holdAll(): void {
+  try {
+    for (const id of idsHere()) {
+      hold(id).granted.catch(() => undefined);
+    }
+  } catch {
+    // A tab that keeps nothing has nothing to hold.
+  }
 }
 
-/** Deletes what no open tab holds and none used for a day, and says these are still used. */
-async function tidy(db: IDBDatabase, mine: string): Promise<void> {
-  const { held: locks = [] } = await navigator.locks.query();
-  const open = new Set(locks.map(({ name }) => name));
-  const now = Date.now();
-  await step(db, (heads, records) => {
-    const each = heads.openCursor();
-    each.onsuccess = () => {
-      const at = each.result;
-      if (at === null) {
-        return;
+/**
+ * Deletes what no page holds and no tab may read any more: signed for as its page was left, and not back in
+ * time; or never signed for, as when a tab sleeps or crashed, and a day old, which no camp outlives.
+ */
+export async function tidy(): Promise<void> {
+  const db = await opened();
+  try {
+    const { held: locks = [] } = await navigator.locks.query();
+    const open = new Set(locks.map(({ name }) => name));
+    await step(db, async (heads, records) => {
+      const [ids, all] = await Promise.all([
+        done(heads.getAllKeys()),
+        done(heads.getAll() as IDBRequest<Head[]>)
+      ]);
+      const now = Date.now();
+      const left = signs();
+      all.forEach(({ used }, at) => {
+        const id = ids[at] as string;
+        if (!open.has(LOCK + id) && now >= (left.get(id) ?? used + DAY)) {
+          heads.delete(id);
+          records.delete(allOf(id));
+        }
+      });
+      // A sign goes the time after what it was for.
+      for (const id of left.keys()) {
+        if (!ids.includes(id)) {
+          unsign(id);
+        }
       }
-      const id = at.key as string;
-      const head = at.value as Head;
-      if (id === mine) {
-        at.update({ ...head, used: now });
-      } else if (!open.has(LOCK + id) && Math.abs(now - head.used) >= DAY) {
-        at.delete();
-        records.delete(allOf(id));
-      }
-      at.continue();
-    };
-  });
+    });
+  } finally {
+    db.close();
+  }
+}
+/** Now, and every minute this page is open: one that fails is only tried again. */
+export function tidiesUp(): void {
+  const tidies = (): void => {
+    tidy().catch(() => undefined);
+  };
+  tidies();
+  setInterval(tidies, 60_000);
 }
 
 /** What the tab says of this camp: whose it is, and the key. */
@@ -250,6 +307,11 @@ interface Read {
   readonly which: Which;
   readonly camp: unknown;
   readonly rows: readonly unknown[];
+  /** The head's own nonce, which no other head has; null when nothing is written yet. */
+  readonly head: Uint8Array | null;
+  /** Bytes in the last whole record of rows, and in those after it. */
+  readonly whole: number;
+  readonly since: number;
 }
 
 /** All that is kept under this id, as it was at one moment; throws when any of it isn't as it was written. */
@@ -286,14 +348,52 @@ export async function readAll(db: IDBDatabase, mine: Mine): Promise<Read> {
       return read(place, place);
     })
   );
-  return { which, camp, rows: (rows as unknown[][]).flat() };
+  const bytes = (place: number): number =>
+    there.get(String(place))?.data.byteLength ?? 0;
+  let since = 0;
+  for (let place = which.first + 1; place < which.next; place += 1) {
+    since += bytes(place);
+  }
+  return {
+    which,
+    camp,
+    rows: (rows as unknown[][]).flat(),
+    head: head.nonce,
+    whole: bytes(which.first),
+    since
+  };
+}
+
+/** Once more before it counts as damage: a browser may fail to read what is whole. Not when it is slow. */
+async function readTwice(db: IDBDatabase, mine: Mine): Promise<Read> {
+  try {
+    return await readAll(db, mine);
+  } catch (error) {
+    if (error instanceof TooSlow) {
+      throw error;
+    }
+    return await readAll(db, mine);
+  }
 }
 
 /** Keeps it in memory only: for a browser that keeps nothing. */
-export const forgetful = (isLost: boolean): Shelf => ({
-  had: null,
+const EMPTY: Read = {
+  which: { first: 0, next: 0, camp: -1, file: null, started: 0 },
+  camp: null,
+  rows: [],
+  head: null,
+  whole: 0,
+  since: 0
+};
+
+const hadIn = ({ which, camp, rows }: Read): Shelf["had"] =>
+  camp === null && rows.length === 0 ? null : { file: which.file, camp, rows };
+
+export const forgetful = (isLost: boolean, read = EMPTY): Shelf => ({
+  had: hadIn(read),
   isLost,
   isForgetful: true,
+  started: read.which.started || Date.now(),
   keep: () => Promise.resolve(),
   clear: () => Promise.resolve()
 });
@@ -302,12 +402,15 @@ class InDatabase implements Shelf {
   readonly had: Shelf["had"];
   readonly isLost: boolean;
   readonly isForgetful = false;
+  readonly started: number;
   readonly #mine: Mine;
   #db: IDBDatabase | null = null;
   #which: Which;
+  /** The nonce of the head it wrote or read last: another there is another page's. */
+  #head: Uint8Array | null;
   /** Whether what is written is all there is: not after a write that failed, till one is whole. */
   #isSure = true;
-  /** Letters written since the last whole one, and in it. */
+  /** Bytes written since the last whole one, and in it. */
   #since = 0;
   #whole = 0;
   #last: Promise<unknown> = Promise.resolve();
@@ -319,20 +422,22 @@ class InDatabase implements Shelf {
     this.#mine = mine;
     this.#which = read.which;
     this.isLost = isLost;
-    const { camp, rows } = read;
-    this.had =
-      camp === null && rows.length === 0
-        ? null
-        : { file: read.which.file, camp, rows };
+    this.started = read.which.started;
+    this.#head = read.head;
+    this.#whole = read.whole;
+    this.#since = read.since;
+    this.had = hadIn(read);
   }
 
   readonly keep = (save: Save): Promise<void> => {
     clearTimeout(this.#fold);
     return this.#inTurn(async () => {
-      await (this.#isSure ? this.#add(save) : this.#writeWhole(save));
+      if (!this.#isSure || !(await this.#add(save))) {
+        await this.#writeWhole(save);
+      }
       if (
         this.#which.next - this.#which.first > LONG.records ||
-        this.#since > Math.max(LONG.letters, this.#whole)
+        this.#since > Math.max(LONG.bytes, this.#whole)
       ) {
         this.#foldLater(save);
       }
@@ -349,11 +454,6 @@ class InDatabase implements Shelf {
         all: () => []
       })
     );
-
-  readonly tidy = (): Promise<void> =>
-    this.#inTurn(async () => {
-      await tidy(await this.#open(), this.#mine.id);
-    });
 
   /** No two at once, whoever asks. */
   #inTurn(work: () => Promise<void>): Promise<void> {
@@ -376,6 +476,10 @@ class InDatabase implements Shelf {
     db.onclose = () => {
       this.#lose();
     };
+    // Another page wants the store gone, and waits for this one: the next save opens it again.
+    db.onversionchange = () => {
+      this.#lose();
+    };
     this.#db = db;
     return db;
   }
@@ -385,21 +489,23 @@ class InDatabase implements Shelf {
     this.#db = null;
   }
 
-  async #add({ camp, isCampNew, rows, file }: Save): Promise<void> {
+  /** False when what is there isn't what this wrote last, so nothing may go onto it. */
+  async #add({ camp, isCampNew, rows, file }: Save): Promise<boolean> {
     const { first, next } = this.#which;
-    const text = JSON.stringify(rows);
     const campText = isCampNew && camp !== null ? JSON.stringify(camp) : null;
-    await this.#write(
+    const bytes = await this.#write(
       {
         first,
         next: next + 1,
         camp: campText === null ? this.#which.camp : next,
-        file
+        file,
+        started: this.started
       },
-      text,
+      JSON.stringify(rows),
       campText
     );
-    this.#since += text.length;
+    this.#since += bytes ?? 0;
+    return bytes !== null;
   }
 
   /** All there is, in place of all that was. */
@@ -408,27 +514,33 @@ class InDatabase implements Shelf {
     isStill = () => true
   ): Promise<void> {
     const { next } = this.#which;
-    const text = JSON.stringify(all());
-    const isWritten = await this.#write(
-      { first: next, next: next + 1, camp: camp === null ? -1 : next, file },
-      text,
+    const bytes = await this.#write(
+      {
+        first: next,
+        next: next + 1,
+        camp: camp === null ? -1 : next,
+        file,
+        started: this.started
+      },
+      JSON.stringify(all()),
       camp === null ? null : JSON.stringify(camp),
       isStill
     );
-    if (!isWritten) {
+    if (bytes === null) {
       return;
     }
     this.#isSure = true;
     this.#since = 0;
-    this.#whole = text.length;
+    this.#whole = bytes;
   }
 
+  /** The bytes its rows took; null when it was not to be written after all. */
   async #write(
     which: Which,
     rows: string,
     camp: string | null,
     isStill = () => true
-  ): Promise<boolean> {
+  ): Promise<number | null> {
     const mine = this.#mine;
     const place = which.next - 1;
     const [head, record, campRecord] = await Promise.all([
@@ -437,15 +549,23 @@ class InDatabase implements Shelf {
       camp === null ? null : sealed(mine, `camp ${String(place)}`, camp)
     ]);
     if (!isStill()) {
-      return false;
+      return null;
     }
+    const isAdded = which.first < place;
     try {
       const db = await this.#open();
-      if (which.first < place && !this.#isSure) {
+      if (isAdded && !this.#isSure) {
         throw new Error("closed, so what it adds to may be gone");
       }
-      await step(db, (heads, records) => {
-        if (which.first === place) {
+      const isWritten = await step(db, async (heads, records) => {
+        if (isAdded) {
+          const now = await done(
+            heads.get(mine.id) as IDBRequest<Head | undefined>
+          );
+          if (now?.nonce.join() !== this.#head?.join()) {
+            return false;
+          }
+        } else {
           records.delete(allOf(mine.id));
         }
         records.put(record, [mine.id, place]);
@@ -453,13 +573,18 @@ class InDatabase implements Shelf {
           records.put(campRecord, [mine.id, "camp"]);
         }
         heads.put({ ...head, used: Date.now() }, mine.id);
+        return true;
       });
+      if (!isWritten) {
+        return null;
+      }
     } catch (error) {
       this.#lose();
       throw error;
     }
     this.#which = which;
-    return true;
+    this.#head = head.nonce;
+    return record.data.byteLength;
   }
 
   /** One whole record in place of the log, once nobody has saved for a while; a save goes first. */
@@ -475,64 +600,75 @@ class InDatabase implements Shelf {
   }
 }
 
-const EMPTY: Read = {
-  which: { first: 0, next: 0, camp: -1, file: null },
-  camp: null,
-  rows: []
-};
-
-/** `where`: the camp's own name in this tab. */
+/**
+ * `where`: the camp's own name in this tab (tab.ts, `nameOf`), once `comesBack` said it may be read. Throws
+ * `TooSlow` when the browser took too long to read it: it stays there, to be asked for again. Throws `DayOver` when its day is up.
+ */
 export async function openShelf(where: string): Promise<Shelf> {
+  let read = EMPTY;
   let isLost = false;
   try {
     const tab = sessionStorage;
-    isLost = tab.getItem(where) !== null;
-    const db = await opened();
-    let before: Mine | null = null;
-    let read: Read = EMPTY;
-    if (isLost) {
+    const isThere = tab.getItem(where) !== null;
+    let db: IDBDatabase;
+    try {
+      db = await opened();
+    } catch (error) {
+      if (isThere && error instanceof TooSlow) {
+        throw error;
+      }
+      return forgetful(isThere);
+    }
+    if (isThere) {
       try {
-        before = await fromTab(tab, where);
-        if (before !== null) {
-          read = await readAll(db, before);
+        const before = await fromTab(tab, where);
+        // First of all: what a page holds, no other page deletes.
+        const isMine = before !== null && (await held(before.id));
+        if (before === null) {
+          throw new Error("no key");
         }
-        isLost = false;
-      } catch {
-        before = null;
+        read = await readTwice(db, before);
+        holdToItsDay(read.which.started);
+        if (isMine) {
+          return new InDatabase(db, before, read, false);
+        }
+      } catch (error) {
+        if (error instanceof TooSlow || error instanceof DayOver) {
+          throw error;
+        }
+        read = EMPTY;
+        isLost = true;
         console.error("What this tab kept can't be read, so it isn't used.");
       }
-    }
-    if (before !== null && (await held(before.id))) {
-      return await ready(new InDatabase(db, before, read, false));
     }
     // New here; or a copy of a tab that is still open, which keeps its own from now on.
     const mine = await newOne();
     await held(mine.id);
+    const { file, started } = read.which;
     const shelf = new InDatabase(
       db,
       mine,
-      { ...read, which: { ...EMPTY.which, file: read.which.file } },
+      {
+        ...read,
+        head: null,
+        which: { ...EMPTY.which, file, started: started || Date.now() }
+      },
       isLost
     );
     await shelf.keep({
       camp: read.camp as KeptCamp | null,
       isCampNew: true,
       rows: read.rows as KeptRow[],
-      file: read.which.file,
+      file,
       all: () => read.rows as KeptRow[]
     });
     const key = await crypto.subtle.exportKey("jwk", mine.key);
     tab.setItem(where, JSON.stringify({ id: mine.id, key }));
-    return await ready(shelf);
-  } catch {
-    return forgetful(isLost);
+    return shelf;
+  } catch (error) {
+    if (error instanceof TooSlow || error instanceof DayOver) {
+      throw error;
+    }
+    return forgetful(isLost, read);
   }
-}
-
-async function ready(shelf: InDatabase): Promise<Shelf> {
-  await shelf.tidy();
-  setInterval(() => {
-    shelf.tidy().catch(() => undefined);
-  }, HOUR);
-  return shelf;
 }

@@ -3,10 +3,11 @@ import path from "node:path";
 import { build } from "esbuild";
 import type { Page } from "playwright-core";
 import type * as Shelves from "../door/shelf.ts";
+import type * as Tab from "../door/tab.ts";
 
 /** What the page of a walk has once `withShelves` is done. */
 export interface WithShelves {
-  readonly shelves: typeof Shelves;
+  readonly shelves: typeof Shelves & typeof Tab;
 }
 
 const DOOR = path.resolve(import.meta.dirname, "../door");
@@ -14,7 +15,7 @@ let code: Promise<string> | undefined;
 const bundled = (): Promise<string> =>
   (code ??= build({
     stdin: {
-      contents: `import * as shelves from "./shelf.ts"; globalThis.shelves = shelves;`,
+      contents: `import * as shelves from "./shelf.ts"; import * as tab from "./tab.ts"; globalThis.shelves = { ...shelves, ...tab };`,
       resolveDir: DOOR
     },
     bundle: true,
@@ -91,7 +92,10 @@ export async function keepFirst(
   await withShelves(page);
   await page.evaluate(
     async ([where, all]) => {
-      const { openShelf } = (globalThis as unknown as WithShelves).shelves;
+      const { comesBack, openShelf } = (globalThis as unknown as WithShelves)
+        .shelves;
+      // As a page of the app does: this tab is here.
+      comesBack();
       const shelf = await openShelf(where);
       await shelf.keep({
         camp: null,

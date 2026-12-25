@@ -8,7 +8,16 @@ import { hereIn } from "../door/here.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
-import { openShelf } from "../door/shelf.ts";
+import { holdAll, openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
+import {
+  comesBack,
+  DayOver,
+  endDay,
+  forItsDay,
+  nameOf,
+  staysHere,
+  toFirst
+} from "../door/tab.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
@@ -34,7 +43,31 @@ const say = (title: string): void => {
     })
   );
 };
-const opening = openShelf(`app-kept ${key}`).then(async (shelf) => {
+const name = nameOf(key);
+/** Nothing here goes on once the page is on its way to the first one. */
+const leaves = (): Promise<never> => {
+  toFirst();
+  return new Promise(() => undefined);
+};
+const endsDay = (): Promise<never> => {
+  endDay(name);
+  return leaves();
+};
+const isBack = comesBack();
+staysHere();
+holdAll();
+const opened = isBack
+  ? openShelf(name).catch((error: unknown) => {
+      if (error instanceof DayOver) {
+        return endsDay();
+      }
+      throw error;
+    })
+  : leaves();
+const opening = opened.then(async (kept) => {
+  const shelf = forItsDay(kept, () => {
+    void endsDay();
+  });
   const camp = campInThisTab(`../camps/${key}.json`, shelf, core.forSaves);
   answerWith(doorOver(camp));
   // Only once the door says what it answers.
@@ -42,6 +75,7 @@ const opening = openShelf(`app-kept ${key}`).then(async (shelf) => {
   buildsFrom(hereIn(camp).opened);
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
+  tidiesUp();
   return { isLost: camp.isLost, isForgetful: shelf.isForgetful };
 });
 dragByTouch(document);
@@ -62,7 +96,11 @@ opening.then(
       say("This browser won't keep your changes after a reload.");
     }
   },
-  () => {
-    sayItDidntOpen("Your camp didn't open");
+  (error: unknown) => {
+    // What the tab keeps is still there, so Reload may well open it.
+    sayItDidntOpen(
+      "Your camp didn't open",
+      error instanceof TooSlow ? "This browser took too long." : undefined
+    );
   }
 );

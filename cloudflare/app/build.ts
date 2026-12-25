@@ -27,7 +27,8 @@ import {
   fonts,
   LICENCES,
   pageScript,
-  pageStyles
+  pageStyles,
+  type Variant
 } from "../build/page.ts";
 import {
   choicePage,
@@ -298,6 +299,15 @@ export async function script(
   };
 }
 
+/** The choice of camp's script: the trial's own, and what it does for the camps this app keeps. */
+const CHOICE = 'import "../trial/choice.ts"; import "../app/page/first.ts";';
+const WITH_KEPT: Variant = {
+  ...VARIANT,
+  allowed: new RegExp(
+    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/(shelf|tab))\.ts$/.source}`
+  )
+};
+
 const text = (file: string): string => readFileSync(file, "utf8");
 
 export async function buildApp(): Promise<void> {
@@ -344,10 +354,13 @@ export async function buildApp(): Promise<void> {
   }
   // The choice of camp is the trial's own page, with its own files.
   put("index.html", choicePage(camps));
-  put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
+  put("choice.js", await pageScript(CHOICE, WITH_KEPT));
   put(
     "page.css",
-    await pageStyles(text(path.join(HERE, "../trial/trial.css")))
+    await pageStyles(
+      text(path.join(HERE, "../trial/trial.css")) +
+        text(path.join(HERE, "page/first.css"))
+    )
   );
   for (const name of fonts().files) {
     put(name, contents(name));

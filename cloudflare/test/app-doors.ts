@@ -95,6 +95,7 @@ function shelfIn(storage: Storage, where: string): Shelf {
     had,
     isLost,
     isForgetful: false,
+    started: 0,
     keep: async (save) => {
       // A disk takes a moment.
       await Promise.resolve();
