@@ -133,6 +133,7 @@ describe("the choice", () => {
 
   it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
     const page = await visit();
+    console.log("DIAG1", await page.run(`JSON.stringify([getComputedStyle(document.querySelector("a.choice")).visibility, document.querySelector(".choosing").className, [...document.fonts].map((f) => f.weight + f.status), Math.round(performance.now())])`));
     await page.press("Tab");
     assert.match(
       String(await focused(page)),
@@ -361,6 +362,11 @@ describe("the dot field", () => {
       await page.mouseTo(x, y);
     }
     await new Promise((resolve) => setTimeout(resolve, 120));
+    console.log("DIAG2", rest, await strongest(page), await page.run(`JSON.stringify([matchMedia("(hover: hover) and (pointer: fine)").matches, matchMedia("(prefers-reduced-motion: reduce)").matches, document.hidden])`));
+    for (const ms of [100, 300, 1000]) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      console.log("DIAG2 later", ms, await strongest(page));
+    }
     assert.ok(Number(await strongest(page)) > rest, "a dot is warm");
     await page.prefers("prefers-reduced-motion", "reduce");
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -455,6 +461,18 @@ describe("a cell of several groups, on a phone", () => {
                 text: cell.textContent.trim()
               };
             })()`)) as { shown: boolean; inside: boolean; text: string };
+            if (seen.shown && !seen.inside) {
+              console.log("DIAG3", day, share, JSON.stringify(await page.run(`(() => {
+                const scroller = document.querySelector(".frame-scroll");
+                const cell = document.querySelectorAll(".cell_wide")[${String(at)}];
+                const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.width].map(Math.round); };
+                return { scrollbar: [scroller.offsetWidth - scroller.clientWidth, scroller.offsetHeight - scroller.clientHeight],
+                  scroller: r(scroller), cell: r(cell), words: r(cell.querySelector(".cell-words")),
+                  scrollLeft: scroller.scrollLeft, scrollWidth: scroller.scrollWidth, clientWidth: scroller.clientWidth,
+                  fonts: [...document.fonts].map((f) => f.weight + f.status), font: getComputedStyle(cell).fontFamily.slice(0, 40),
+                  sticky: getComputedStyle(cell.querySelector(".cell-words")).left, head: getComputedStyle(document.documentElement).getPropertyValue("--scheduler-head-w") };
+              })()`)));
+            }
             if (seen.shown) {
               assert.equal(
                 seen.inside,

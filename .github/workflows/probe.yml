@@ -1,0 +1,35 @@
+name: Probe trial page on Linux (throwaway, do not merge)
+on:
+  pull_request:
+jobs:
+  probe:
+    name: trial-page.test.ts, many times
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - name: The Rust pinned in core/rust-toolchain.toml
+        working-directory: core
+        run: rustup toolchain install
+      - name: Build the browser's own copy of the core
+        working-directory: core
+        run: ./build-wasm.sh --features live --target-dir target/live
+      - run: npm ci
+      - name: trial-page.test.ts, 15 times
+        run: |
+          mkdir -p /tmp/runs
+          for i in $(seq 1 15); do
+            node --test --import ./test/limit.ts --test-concurrency=1 test/trial-page.test.ts > /tmp/runs/$i.log 2>&1 || true
+            echo "run $i: $(grep -c '^ *not ok' /tmp/runs/$i.log) not ok"
+            grep -E '^ *not ok|DIAG' /tmp/runs/$i.log | cut -c1-400 || true
+          done
+          echo "RUNS WITH A FAILURE: $(grep -l '^ *not ok' /tmp/runs/*.log | wc -l) of 15"
+          if grep -q '^ *not ok' /tmp/runs/*.log; then exit 1; fi
