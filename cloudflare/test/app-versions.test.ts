@@ -566,9 +566,7 @@ describe("versions of the generated week", () => {
     await rebuiltWithout();
     await assert.rejects(
       build([0], { action: "Rebuild" }),
-      refused(
-        "That didn't work, and nothing was changed. Reload the page and try again."
-      )
+      refused("That activity was not found. It may have been deleted.")
     );
     const week = await hereIn(camp).opened("p2", "w2");
     const [day] = week.schedule.days;

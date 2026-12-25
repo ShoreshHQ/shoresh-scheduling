@@ -13,6 +13,7 @@ import {
   scheduleRow,
   weekInputs
 } from "./translate.ts";
+import { refuseBySetup } from "./built-by-setup.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
@@ -194,7 +195,9 @@ export function weeks(here: Here): Family {
         const answer =
           asked["action"] === "StartOver"
             ? await startedOver(change, beside)
-            : await camp.records.save(change, beside);
+            : await camp.records.save(change, beside, (now, itsSetup) => {
+                refuseBySetup(now, itsSetup, change.days);
+              });
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
             return {

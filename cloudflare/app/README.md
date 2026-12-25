@@ -61,7 +61,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Say which season.** A camp may have several: `camp.setup(of)` and `camp.changeSetup(plan, { of })` take a season's
   id or any row's of it, and refuse one that is gone. With none, it is the season the screens open on. The camp's
   words are `camp.campWords()`. `camp.keep` refuses any row of an
-  archived season's schedules.
+  archived season's schedules, its built weeks too.
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
@@ -86,6 +86,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
+  What a build newly places is held to setup as it is in the save's own turn (`built-by-setup.ts`).
 - **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
   `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published

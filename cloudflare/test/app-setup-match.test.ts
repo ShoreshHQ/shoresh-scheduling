@@ -9,6 +9,7 @@ import { keptSchedules } from "../app/door/drafts.ts";
 import { scheduleRowOf } from "../app/door/version-rows.ts";
 import { ask, hereIn, OPEN_SEASON, tab } from "./app-doors.ts";
 import {
+  archived,
   ARCHERY,
   CANOE,
   changedMeanwhile,
@@ -16,6 +17,7 @@ import {
   DAYS,
   LUNCH,
   MUSIC,
+  NOTES,
   ONE,
   openWeeks,
   nextSeason,
@@ -536,6 +538,43 @@ for (const screen of ["Generated", "Manual"] as const) {
       );
     });
 
+    it("add the days before the week's first day ahead of it", async () => {
+      await weeks.change("weeks", ONE, { startDate: WEDNESDAY });
+      await updateAll(screen);
+      assert.equal((await weeks.days(screen, ONE))?.[0]?.dateValue, WEDNESDAY);
+      await put(0, "g00", 1, SWIM);
+      await weeks.change("weeks", ONE, { startDate: MONDAY });
+      const { changes } = await previewOf(screen);
+      assert.deepEqual(
+        changes.map(({ dateValue }) => dateValue),
+        [MONDAY, TUESDAY]
+      );
+      await updateAll(screen);
+      assert.deepEqual(
+        (await weeks.days(screen, ONE))?.map(({ dateValue }) => dateValue),
+        DAYS[ONE]
+      );
+      assert.equal((await row(2, "g00"))[1], SWIM + mark);
+    });
+
+    it("are still shown in an archived season, and none is made", async () => {
+      await put(0, "g00", 1, SWIM);
+      await weeks.setup({ do: "delete", kind: "activities", id: "a0" });
+      const before = await previewOf(screen);
+      const why = await archived(weeks);
+      assert.deepEqual(await previewOf(screen), before);
+      await assert.rejects(
+        update(
+          screen,
+          before.changes.map(({ key }) => key),
+          before.revisions
+        ),
+        refused(why)
+      );
+      assert.equal((await row(0, "g00"))[1], SWIM + mark);
+      assert.deepEqual(await weeks.versions(screen, ONE), []);
+    });
+
     it("say why a week can't be laid out from setup now, and update nothing", async () => {
       if (screen === "Manual") {
         // A week nobody is at camp in opens here only once its generated one is built.
@@ -773,6 +812,20 @@ describe("locks and Update to match setup", () => {
     assert.equal(done.kept, true);
     // The lock went with what it kept; the cell is a set time now, which has none.
     assert.equal((await weeks.row("Generated", ONE, 4, "g00"))[1], "R:rec1");
+  });
+
+  it("leave the engine's notes and option with the week", async () => {
+    assert.equal((await weeks.build(ONE, { notes: NOTES })).conflict, false);
+    await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
+    await weeks.setup({ do: "delete", kind: "activities", id: "a0" });
+    const stated = async () => {
+      const now = (await weeks.camp.weeks()).find(({ week }) => week === ONE);
+      return [now?.option, now?.notes];
+    };
+    const before = await stated();
+    assert.deepEqual(before, [1, NOTES]);
+    await updateAll("Generated");
+    assert.deepEqual(await stated(), before);
   });
 
   it("stay on everything a whole-day change carries over", async () => {

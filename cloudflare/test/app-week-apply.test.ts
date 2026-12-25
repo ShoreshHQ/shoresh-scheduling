@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { ask, tab } from "./app-doors.ts";
 import {
+  archived,
   ARCHERY,
   CANOE,
   changedMeanwhile,
@@ -14,6 +15,7 @@ import {
   LUNCH,
   MUSIC,
   nextSeason,
+  NOTES,
   ONE,
   openWeeks,
   PROGRAM,
@@ -323,6 +325,41 @@ for (const screen of ["Generated", "Manual"] as const) {
       assert.deepEqual(await weeks.versions(screen, TWO), []);
     });
 
+    it("isn't applied in an archived season", async () => {
+      await weeks.start(screen, TWO);
+      const { seen } = await previewOf(source);
+      const before = await weeks.days(screen, TWO);
+      const why = await archived(weeks);
+      await assert.rejects(apply(source, seen), refused(why));
+      assert.deepEqual(await weeks.days(screen, TWO), before);
+      assert.deepEqual(await weeks.versions(screen, TWO), []);
+    });
+
+    it("puts its own length in place of the same activity shorter or longer there", async () => {
+      await put(ONE, [0, "g01", 1], [CANOE, `^${CANOE}`]);
+      await put(ONE, [0, "g02", 1], [CANOE]);
+      await weeks.start(screen, TWO);
+      await put(TWO, [0, "g01", 1], [CANOE]);
+      await put(TWO, [0, "g02", 1], [CANOE, `^${CANOE}`]);
+      if (screen === "Generated") {
+        for (const groupId of ["g01", "g02"]) {
+          await weeks.lock(TWO, { action: "Unlock", groupId });
+        }
+      }
+      const { cellsChanging, leftOut } = await applied(source);
+      // Archery's cell, and one of each of these.
+      assert.equal(cellsChanging, 3);
+      assert.ok(!leftOut.some((line) => line.startsWith("Canoe")));
+      assert.deepEqual((await row(TWO, 0, "g01")).slice(1, 3), [
+        CANOE + locked,
+        `^${CANOE}${locked}`
+      ]);
+      assert.deepEqual((await row(TWO, 0, "g02")).slice(1, 3), [
+        CANOE + locked,
+        ""
+      ]);
+    });
+
     it("onto itself, or from nothing, is refused", async () => {
       for (const asked of [previewOf(source, ONE), apply(source, "1|1", ONE)]) {
         await assert.rejects(asked, refused("That is the Session itself."));
@@ -354,6 +391,15 @@ for (const screen of ["Generated", "Manual"] as const) {
     });
   });
 }
+
+it("a generated week applied onto one never built makes it Option 1", async () => {
+  await weeks.start("Generated", ONE);
+  await weeks.put("Generated", ONE, [0, "g00", 0], [ARCHERY]);
+  const done = await applied(`generated-${PROGRAM}-${ONE}`);
+  assert.deepEqual([done.startsDraft, done.applied], [true, true]);
+  const made = (await weeks.camp.weeks()).find(({ week }) => week === TWO);
+  assert.equal(made?.option, 1);
+});
 
 describe("a week applied onto Generated Schedule", () => {
   const source = `generated-${PROGRAM}-${ONE}`;
@@ -387,6 +433,16 @@ describe("a week applied onto Generated Schedule", () => {
       ]
     );
     assert.deepEqual(await weeks.days("Generated", TWO), before);
+  });
+
+  const generatedNow = async () =>
+    (await weeks.camp.weeks()).find(({ week }) => week === TWO);
+
+  it("drops the engine's notes, which were about the week it replaces", async () => {
+    assert.equal((await weeks.build(TWO, { notes: NOTES })).conflict, false);
+    assert.deepEqual((await generatedNow())?.notes, NOTES);
+    assert.equal((await applied(source)).applied, true);
+    assert.equal((await generatedNow())?.notes, null);
   });
 
   it("applied again keeps the cells it filled, for they are locked", async () => {
@@ -483,27 +539,33 @@ describe("a line said to be fine", () => {
     }
   });
 
+  for (const screen of ["Generated", "Manual"] as const) {
+    it(`isn't kept in an archived season (${screen}), and is once it is back`, async () => {
+      if (screen === "Manual") {
+        await weeks.start(screen, ONE);
+      }
+      const draft = weeks.draft(screen, ONE);
+      await accept(line("before"), draft);
+      const { season } = await weeks.camp.setup(ONE);
+      const why = await archived(weeks);
+      for (const again of [false, true]) {
+        if (again) {
+          weeks.reload();
+        }
+        await assert.rejects(accept(line("open"), draft), refused(why));
+        assert.equal(((await read(draft)) as unknown[]).length, 1);
+      }
+      await ask("SeasonArchive.bringBack", { seasonId: season.id });
+      await accept(line("open"), draft);
+      assert.equal(((await read(draft)) as unknown[]).length, 2);
+    });
+  }
+
   it("goes when the week is built again, and stays through a hand edit", async () => {
     await accept(line("open"));
     await weeks.put("Generated", ONE, [0, "g00", 0], [ARCHERY]);
     assert.equal(((await read()) as unknown[]).length, 1);
-    const days = (await weeks.days("Generated", ONE)) ?? [];
-    const built = (await ask("GeneratedScheduleController.saveWeek", {
-      request: {
-        programId: PROGRAM,
-        weekId: ONE,
-        scheduleId,
-        revision: await weeks.seen("Generated", ONE),
-        action: "Rebuild",
-        option: 1,
-        days: days.map(({ dateValue, items, rows }) => ({
-          dateValue,
-          items: items.map(({ kind, id, name }) => ({ kind, id, name })),
-          rows
-        })),
-        engineNotes: null
-      }
-    })) as { conflict: boolean };
+    const built = await weeks.build(ONE);
     assert.equal(built.conflict, false);
     assert.deepEqual(await read(), []);
   });

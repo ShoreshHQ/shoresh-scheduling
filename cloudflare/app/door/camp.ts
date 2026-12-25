@@ -155,10 +155,15 @@ export interface CampInTab {
   /** The camp's weeks, opened and saved one at a time. */
   readonly records: {
     readonly read: CampRecords["read"];
-    /** Saves the week and keeps these rows of a family's own with it: both, or neither. */
+    /**
+     * Saves the week and keeps these rows of a family's own with it: both, or neither. `check` is given
+     * the week and setup as they are when its turn comes, if the change was made from them, and throws
+     * what the person is to be told instead of saving.
+     */
     readonly save: (
       change: Change,
-      beside?: readonly KeptRow[]
+      beside?: readonly KeptRow[],
+      check?: (now: KeptWeek, setup: SeasonSetup) => void
     ) => ReturnType<CampRecords["save"]>;
     /**
      * The whole week as a person chose to have it, its locks, time blocks and groups too (Start over,
@@ -296,6 +301,10 @@ function asNamedThere<T extends DayCells>(
     )
   }));
 }
+
+/** What a screen says back of a week at this save, and of its season's setup, as the store says it. */
+const seenOf = ({ seasons }: KeptCamp, season: string, rev: number): string =>
+  `${seasons.find(({ setup }) => setup.season.id === season)?.revision ?? ""}.${String(rev)}`;
 
 const isWeek =
   ({ season, program, week }: WhichWeek) =>
@@ -564,11 +573,18 @@ export function campInThisTab(
       refuseArchived(setupOf(await campNow(), season), about);
     }
   };
-  /** Refuses any change to a schedule of an archived season, or to what is known of one (WEEK-1.10). */
+  /**
+   * Refuses any change to a schedule of an archived season, a built week too, or to what is known of
+   * one (WEEK-1.10).
+   */
   const refuseTheirSchedules = (rows: readonly KeptRow[]): void => {
     const ids = new Set(rows.map(({ id }) => id));
+    const built = (kept.camp?.schedules ?? []).map(({ program, week }) => ({
+      id: draftOf(program, week),
+      program
+    }));
     const programs = new Set(
-      [...keptOf(SCHEDULES), ...rowsOf(rows, SCHEDULES)]
+      [...built, ...keptOf(SCHEDULES), ...rowsOf(rows, SCHEDULES)]
         .filter(({ id }) => ids.has(id))
         .map(({ program }) => program)
     );
@@ -706,11 +722,18 @@ export function campInThisTab(
           store ??= storeOver(await campNow());
           return store.records.read(what);
         }),
-      save: (change, rows = []) =>
+      save: (change, rows = [], check?) =>
         inTurn(async () => {
           await refuseIfArchived(change);
           await startIfNew(change);
-          const there = weekThere(await campNow(), change);
+          const camp = await campNow();
+          const there = weekThere(camp, change);
+          if (
+            there !== undefined &&
+            change.seen === seenOf(camp, change.season, there.rev)
+          ) {
+            check?.(there, setupOf(camp, change.season));
+          }
           const named =
             change.what === "builtWeek" || change.what === "restoredWeek"
               ? {
@@ -759,10 +782,7 @@ export function campInThisTab(
           );
           started = started.filter((one) => !isThis(one.week));
           store = undefined;
-          const revision =
-            camp.seasons.find(({ setup }) => setup.season.id === which.season)
-              ?.revision ?? "";
-          return `${revision}.${String(next.rev)}`;
+          return seenOf(camp, which.season, next.rev);
         })
     },
     asSetUp: async (program, week) => {
