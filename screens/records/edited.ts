@@ -198,8 +198,14 @@ type Edited =
 /** What setup calls a record now, or undefined when it has none. */
 export type SetupName = (kind: Item["kind"], id: string) => string | undefined;
 
-/** The same, for a place that holds the whole of a camp's setup at once. */
-export function setupNameIn(camp: CampWeek): SetupName {
+/**
+ * The same, for a place that holds the whole of a camp's setup at once. A week holds no special events,
+ * so a place that has them says them, and a cell may be given one (the screen's drawer offers them).
+ */
+export function setupNameIn(
+  camp: CampWeek,
+  events: readonly { readonly id: string; readonly name: string }[] = []
+): SetupName {
   return (kind, id) => {
     const rows = {
       A: camp.activities,
@@ -207,7 +213,7 @@ export function setupNameIn(camp: CampWeek): SetupName {
       R: camp.recurringActivities,
       E: camp.electiveSets,
       D: [],
-      S: [],
+      S: events,
       T: []
     }[kind];
     return rows.find((one) => one.id === id)?.name;

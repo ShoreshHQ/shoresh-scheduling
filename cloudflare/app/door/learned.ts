@@ -37,7 +37,7 @@ import {
   standingOf
 } from "./learned-guesses.ts";
 import { keptAnswer, keptEvent } from "./learned-book.ts";
-import { fullSetup, linkedChoicesOf } from "./setup-rows.ts";
+import { fullSetup, knownToCamp, linkedChoicesOf } from "./setup-rows.ts";
 import { CAMP } from "./translate.ts";
 
 /** LearnedGuesses.MAX_ROWS and LearnedEvents.forCamp's limit. */
@@ -196,7 +196,11 @@ export const learned = (
         }
         mayLookAt(
           withLinked(
-            await camp.setup(recordId, refusalFromServer(NOT_FOUND)),
+            // A linked choice is kept beside setup: its season is its elective set's.
+            await camp.setup(
+              knownToCamp(camp, recordId),
+              refusalFromServer(NOT_FOUND)
+            ),
             camp
           ),
           recordId,
