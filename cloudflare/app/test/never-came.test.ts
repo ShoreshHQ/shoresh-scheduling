@@ -39,6 +39,12 @@ describe("the app, when a file never comes", () => {
         );
     assert.equal(await drawn("#opening h4", "color"), "rgb(38, 35, 27)");
     assert.equal(await drawn("body", "background-color"), "rgb(243, 245, 242)");
+    for (const words of ["All Camps", "This is a preview"]) {
+      const font = await page
+        .getByText(words, { exact: true })
+        .evaluate((el) => getComputedStyle(el).fontFamily);
+      assert.match(font, /Inter/, words);
+    }
   }
 
   /** The page says so, and its Reload opens it. */
