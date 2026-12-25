@@ -429,7 +429,8 @@ function compareGrids({ week, words }: Built): void {
     assert.deepEqual(day.name, { long: label, short, date: sub });
     assert.deepEqual(
       day.columns,
-      columns.map(({ label: name, note, name: own, division }) => ({
+      columns.map(({ label: name, note, name: own, division }, g) => ({
+        id: week.schedule.days[d]?.groups[g]?.id,
         label: name,
         twin:
           own === undefined || division === undefined
@@ -440,7 +441,8 @@ function compareGrids({ week, words }: Built): void {
     );
     assert.deepEqual(
       day.rows,
-      bodyRows.map(({ time, said, gone, slim }) => ({
+      bodyRows.map(({ time, said, gone, slim }, b) => ({
+        id: week.schedule.days[d]?.blocks[b]?.id,
         time,
         said,
         removed: gone,

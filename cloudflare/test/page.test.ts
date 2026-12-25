@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { CampWeek, Change } from "../../screens/records/records.ts";
+import type { BuiltWeekSave, CampWeek } from "../../screens/records/records.ts";
 import { startBrowser, type Browser, type Page } from "../local/browser.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import type { Statement } from "../local/tables.ts";
@@ -113,7 +113,7 @@ function spread(day: Seen[], groups: number, blocks: number): string[][] {
 }
 
 /** The same, straight from the rows the core gave. Nothing placed is "". */
-function given(day: Change["days"][number]): string[][] {
+function given(day: BuiltWeekSave["days"][number]): string[][] {
   return day.rows.map((row) => {
     let before = "";
     return row.split(",").map((cell) => {
@@ -124,7 +124,7 @@ function given(day: Change["days"][number]): string[][] {
   });
 }
 
-async function sameAsTheCore(page: Page, change: Change): Promise<void> {
+async function sameAsTheCore(page: Page, change: BuiltWeekSave): Promise<void> {
   for (const day of change.days) {
     await page.click(`[data-day="${day.date}"]`);
     const want = given(day);
@@ -148,7 +148,10 @@ async function sameAsTheCore(page: Page, change: Change): Promise<void> {
   }
 }
 
-async function builtFrom(local: LocalCamp, camp: CampWeek): Promise<Change> {
+async function builtFrom(
+  local: LocalCamp,
+  camp: CampWeek
+): Promise<BuiltWeekSave> {
   const read = await local.records.read(weekOf(camp));
   assert.ok("answer" in read);
   return generated(read.answer, 1);

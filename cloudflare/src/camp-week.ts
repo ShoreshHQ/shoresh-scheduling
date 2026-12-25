@@ -1,5 +1,5 @@
 /**
- * One program's week in the camp's tables: read whole, and a built week saved all or none
+ * One program's week in the camp's tables: read whole, and a change to it saved all or none
  * (migrations.ts has the tables; screens/records/ the shapes and what every adapter keeps to).
  */
 import {
@@ -8,10 +8,21 @@ import {
   type Answer
 } from "../../screens/records/failure.ts";
 import {
+  lockedAt,
+  lockGateRequest,
+  savedByHand,
+  seenAfter
+} from "../../screens/records/edited.ts";
+import {
   item,
   setupKinds,
+  type BuiltWeekSave,
   type Change,
+  type Day,
+  type HandEdit,
   type Item,
+  type LockChange,
+  type Notes,
   type Saved,
   type WhatToRead
 } from "../../screens/records/records.ts";
@@ -121,6 +132,18 @@ interface KeptDay {
   readonly items: Item[];
 }
 
+/** A kept day as every screen reads it. */
+function dayOf({ row, items }: KeptDay): Day {
+  return {
+    date: textIn(row["date"]),
+    blocks: kept(row["blocks"]) as Day["blocks"],
+    groups: kept(row["groups"]) as Day["groups"],
+    items,
+    rows: kept(row["rows"]) as Day["rows"],
+    locks: kept(row["locks"]) as Day["locks"]
+  };
+}
+
 /** The ids of a kept day's groups or time blocks. */
 function idsOf(value: SqlStorageValue | undefined): Set<string> {
   return new Set((kept(value) as { id: string }[]).map(({ id }) => id));
@@ -128,7 +151,7 @@ function idsOf(value: SqlStorageValue | undefined): Set<string> {
 
 /** The first note that isn't about this week's cells or the camp's activities, or null. */
 function problemWithNotes(
-  notes: Change["notes"],
+  notes: BuiltWeekSave["notes"],
   days: readonly KeptDay[],
   activities: ReadonlyMap<SqlStorageValue | undefined, string>
 ): Answer<Saved> | null {
@@ -266,8 +289,10 @@ export class CampWeeks {
     return days.some(({ format }) => Number(format) > FORMAT) ? null : days;
   }
 
-  /** Saves a built week, or says why not with nothing written. */
-  /** `person` is who saves it: sign-in has checked them, and that they may. */
+  /**
+   * Saves a change, or says why not with nothing written. `person` is who saves it: sign-in has checked
+   * them, and that they may.
+   */
   save(change: Change, person: Person): Answer<Saved> {
     // Anything thrown inside puts back every row it wrote.
     return this.#storage.transactionSync(() => this.#save(change, person));
@@ -295,6 +320,9 @@ export class CampWeeks {
       row,
       items: itemsOf(row["items"])
     }));
+    if (change.what !== "builtWeek") {
+      return this.#byHand(change, person, now, days);
+    }
     const names = new Map(
       this.#rows(
         `SELECT "id", "name" FROM "activity" WHERE "season" = ?`,
@@ -348,19 +376,7 @@ export class CampWeeks {
     if (problem !== null) {
       return problem;
     }
-    const revision = crypto.randomUUID();
-    this.#rows(
-      `UPDATE "schedule" SET "revision" = ?, "option" = ?, "notes" = ?, "savedBy" = ?, "savedAt" = ?
-       WHERE "season" = ? AND "program" = ? AND "week" = ?`,
-      revision,
-      change.option,
-      notes,
-      person.email,
-      new Date().toISOString(),
-      season,
-      program,
-      week
-    );
+    const revision = this.#newRevision(change, person, change.option, notes);
     written.forEach(({ items, rows }, d) => {
       this.#rows(
         `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?
@@ -377,6 +393,109 @@ export class CampWeeks {
     return { answer: { seen: `${textIn(now["setup"])}.${revision}` } };
   }
 
+  /** The schedule's own row, saved by this person now; gives its new revision. */
+  #newRevision(
+    { season, program, week }: Change,
+    person: Person,
+    option: SqlStorageValue,
+    notes: SqlStorageValue
+  ): string {
+    const revision = crypto.randomUUID();
+    this.#rows(
+      `UPDATE "schedule" SET "revision" = ?, "option" = ?, "notes" = ?, "savedBy" = ?, "savedAt" = ?
+       WHERE "season" = ? AND "program" = ? AND "week" = ?`,
+      revision,
+      option,
+      notes,
+      person.email,
+      new Date().toISOString(),
+      season,
+      program,
+      week
+    );
+    return revision;
+  }
+
+  /** A person's own change to the week as it is now (screens/records/edited.ts says what it makes). */
+  #byHand(
+    change: HandEdit | LockChange,
+    person: Person,
+    now: Row,
+    kepts: readonly KeptDay[]
+  ): Answer<Saved> {
+    const { season, program, week, seen } = change;
+    const { option = null } = now;
+    const was = {
+      days: kepts.map(dayOf),
+      option: option === null ? null : Number(option),
+      notes: kept(now["notes"]) as Notes | null,
+      setup: textIn(now["setup"]),
+      revision: textIn(now["week"]),
+      setupName: (kind: Item["kind"], id: string) =>
+        this.#setupName(season, kind, id)
+    };
+    const made = savedByHand(was, change);
+    if ("failure" in made) {
+      return made;
+    }
+    for (const row of made.gate) {
+      const cell = this.#keptCell(lockGateRequest(row));
+      if (cell !== null) {
+        return lockedAt(row, cell);
+      }
+    }
+    if (made.days === was.days) {
+      return { answer: { seen } };
+    }
+    const revision = this.#newRevision(
+      change,
+      person,
+      option,
+      made.notes && JSON.stringify(made.notes)
+    );
+    for (const { date, items, rows, locks } of made.days.filter(
+      (day, d) => day !== was.days[d]
+    )) {
+      this.#rows(
+        `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?, "locks" = ?
+         WHERE "season" = ? AND "program" = ? AND "week" = ? AND "date" = ?`,
+        FORMAT,
+        JSON.stringify(items),
+        JSON.stringify(rows),
+        JSON.stringify(locks),
+        season,
+        program,
+        week,
+        date
+      );
+    }
+    return { answer: { seen: seenAfter(was, seen, revision) } };
+  }
+
+  /** What setup calls one of the kinds a person places or moves, or undefined. */
+  #setupName(
+    season: string,
+    kind: Item["kind"],
+    id: string
+  ): string | undefined {
+    const tables: Partial<Record<Item["kind"], string>> = {
+      A: TABLES.activities,
+      F: TABLES.fixedActivities,
+      R: TABLES.recurringActivities,
+      E: TABLES.electiveSets
+    };
+    const table = tables[kind];
+    const [row] =
+      table === undefined
+        ? []
+        : this.#rows(
+            `SELECT "name" FROM "${table}" WHERE "season" = ? AND "id" = ?`,
+            season,
+            id
+          );
+    return row && textIn(row["name"]);
+  }
+
   /**
    * What stops a week made from the camp's latest copy from being kept, or null. The core built it
    * from that same setup, so its rules aren't all checked again: only that it is this week's grid,
@@ -384,7 +503,7 @@ export class CampWeeks {
    */
   #problemWith(
     days: readonly KeptDay[],
-    sent: Change["days"],
+    sent: BuiltWeekSave["days"],
     activities: ReadonlyMap<SqlStorageValue | undefined, string>
   ): Answer<Saved> | null {
     if (
@@ -460,14 +579,20 @@ export class CampWeeks {
 
   /** The first locked cell the change would alter: the core's one lock gate (LOCK-4.13). */
   #lockedCell(was: string[], now: string[], locks: string): number | null {
-    if (!locks.includes("1")) {
-      return null;
-    }
-    const { kind, json } = this.#core.ask(
-      new TextEncoder().encode(
-        JSON.stringify({ call: "lockGate", was, now, locked: locks.split(",") })
-      )
-    );
+    return locks.includes("1")
+      ? this.#keptCell(
+          JSON.stringify({
+            call: "lockGate",
+            was,
+            now,
+            locked: locks.split(",")
+          })
+        )
+      : null;
+  }
+
+  #keptCell(request: string): number | null {
+    const { kind, json } = this.#core.ask(new TextEncoder().encode(request));
     const reply = JSON.parse(new TextDecoder().decode(json)) as {
       answer: { kept: number | null };
     };

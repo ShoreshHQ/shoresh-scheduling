@@ -5,8 +5,8 @@
  */
 import assert from "node:assert/strict";
 import type {
+  BuiltWeekSave,
   CampRecords,
-  Change,
   DayCells,
   Item,
   Notes,
@@ -23,7 +23,7 @@ export interface CampUnderTest {
   /** The same records down a line nothing gets through. */
   readonly unreachable: CampRecords;
   /** A week Generate could have built from it: `option` 1, 2 and 3 are different weeks. */
-  readonly built: (opened: OpenedWeek, option: number) => Change;
+  readonly built: (opened: OpenedWeek, option: number) => BuiltWeekSave;
   /** Locks a group's first cell on a day, each by where it is in the week, as a person does. */
   readonly lock: (day: number, group: number) => Promise<void>;
   /** Puts Lunch, a Fixed activity, in the first group's second time block on the first day. */
@@ -56,7 +56,7 @@ async function unchanged(
 /** Each of these saves is refused for this, and leaves the week as it was. */
 async function refusedEach(
   camp: CampUnderTest,
-  saves: readonly (readonly [string, Change, object])[]
+  saves: readonly (readonly [string, BuiltWeekSave, object])[]
 ): Promise<void> {
   await unchanged(camp, async () => {
     for (const [what, change, problem] of saves) {
@@ -71,9 +71,9 @@ async function refusedEach(
 
 /** The change with its first day's cells changed. */
 function firstDay(
-  change: Change,
+  change: BuiltWeekSave,
   spoil: (day: DayCells) => Partial<DayCells>
-): Change {
+): BuiltWeekSave {
   return {
     ...change,
     days: change.days.map((day, d) =>
@@ -181,7 +181,7 @@ export const cases: Readonly<
       group: day?.groups[0]?.id,
       timeBlock: day?.blocks[1]?.id
     };
-    const put = (one: Partial<Item>): Change =>
+    const put = (one: Partial<Item>): BuiltWeekSave =>
       firstDay(built, ({ items }) => ({
         items: items.map((item) =>
           item === lunch ? { ...item, ...one } : item
@@ -217,7 +217,7 @@ export const cases: Readonly<
     const wide = (days[0]?.rows[0] ?? "").split(",").length;
     const rowOf = (...cells: string[]): string =>
       Array.from({ length: wide }, (_, b) => cells[b] ?? "").join(",");
-    const rows = (spoil: (row: string) => string): Change =>
+    const rows = (spoil: (row: string) => string): BuiltWeekSave =>
       firstDay(built, (day) => ({ rows: day.rows.map(spoil) }));
     const whole = { says: "notThisWeek", field: "days" };
     const firstRow = { says: "notThisWeek", field: "days[0].rows[0]" };
@@ -256,7 +256,7 @@ export const cases: Readonly<
 
   "refused: an activity that isn't set up": async (camp) => {
     const built = camp.built(await open(camp), 1);
-    const adding = (id: string | null): Change =>
+    const adding = (id: string | null): BuiltWeekSave =>
       firstDay(built, ({ items }) => ({
         items: [...items, { kind: "A", id, name: "Nobody's" }]
       }));
@@ -278,7 +278,7 @@ export const cases: Readonly<
       day?.blocks[0]?.id ?? "",
       "full"
     ];
-    const noting = (...row: string[]): Change => ({
+    const noting = (...row: string[]): BuiltWeekSave => ({
       ...built,
       notes: {
         v: 1,

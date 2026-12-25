@@ -8,7 +8,7 @@ import {
   type BuiltWeek
 } from "../../screens/records/generate.ts";
 import type {
-  Change,
+  BuiltWeekSave,
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
@@ -37,7 +37,7 @@ export function answerTo(ask: string): unknown {
 }
 
 /** What a browser does: builds the week it opened, asks why, and makes the save of it. */
-export function generated(opened: OpenedWeek, option: number): Change {
+export function generated(opened: OpenedWeek, option: number): BuiltWeekSave {
   const built = answerTo(generateRequest(opened, option)) as BuiltWeek;
   const { notes } = answerTo(whyOfBuilt(opened, option, built)) as {
     notes: Notes | null;
