@@ -36,7 +36,10 @@ interface Here extends WithShelves {
 }
 
 /** The tab opens its shelf, as the app does; answers what was there. */
-async function open(page: Page): Promise<{
+async function open(
+  page: Page,
+  isStaying = true
+): Promise<{
   names: Record<string, string>;
   /** The camp's name, and its file's print. */
   camp: string | null;
@@ -45,52 +48,57 @@ async function open(page: Page): Promise<{
   isForgetful: boolean;
 }> {
   await withShelves(page);
-  return page.evaluate(async (where) => {
-    const here = globalThis as unknown as Here;
-    // As the app's own page does (page/start.ts): so the next one is known for the same tab.
-    here.shelves.comesBack();
-    here.shelves.staysHere();
-    here.shelf = await here.shelves.openShelf(where);
-    const { had, isLost, isForgetful } = here.shelf;
-    const rows = (had?.rows ?? []) as KeptRow[];
-    here.all = new Map(rows.map((one) => [one.id, one]));
-    here.camp = (had?.camp ?? null) as Here["camp"];
-    here.file = (had?.file ?? null) as string | null;
-    here.save = (words, camp) => {
-      if (camp !== undefined) {
-        here.camp = { name: camp };
-        here.file = `print of ${camp}`;
+  return page.evaluate(
+    async ([where, stays]) => {
+      const here = globalThis as unknown as Here;
+      // As the app's own page does (page/start.ts): so the next one is known for the same tab.
+      if (stays) {
+        here.shelves.comesBack();
+        here.shelves.staysHere();
       }
-      const changed = words.map(([id, name]) => ({
-        kind: "locationTypes" as const,
-        id,
-        row: name === null ? null : { id, name }
-      }));
-      for (const one of changed) {
-        here.all.set(one.id, one);
-      }
-      const now = [...here.all.values()];
-      return here.shelf.keep({
-        camp: here.camp as never,
-        isCampNew: camp !== undefined,
+      here.shelf = await here.shelves.openShelf(where);
+      const { had, isLost, isForgetful } = here.shelf;
+      const rows = (had?.rows ?? []) as KeptRow[];
+      here.all = new Map(rows.map((one) => [one.id, one]));
+      here.camp = (had?.camp ?? null) as Here["camp"];
+      here.file = (had?.file ?? null) as string | null;
+      here.save = (words, camp) => {
+        if (camp !== undefined) {
+          here.camp = { name: camp };
+          here.file = `print of ${camp}`;
+        }
+        const changed = words.map(([id, name]) => ({
+          kind: "locationTypes" as const,
+          id,
+          row: name === null ? null : { id, name }
+        }));
+        for (const one of changed) {
+          here.all.set(one.id, one);
+        }
+        const now = [...here.all.values()];
+        return here.shelf.keep({
+          camp: here.camp as never,
+          isCampNew: camp !== undefined,
+          file: here.file,
+          rows: changed,
+          all: () => now
+        });
+      };
+      here.raw = () => here.shelves.opened();
+      return {
+        names: Object.fromEntries(
+          [...here.all.values()].flatMap(({ id, row }) =>
+            row === null ? [] : [[id, (row as { name: string }).name]]
+          )
+        ),
+        camp: here.camp?.name ?? null,
         file: here.file,
-        rows: changed,
-        all: () => now
-      });
-    };
-    here.raw = () => here.shelves.opened();
-    return {
-      names: Object.fromEntries(
-        [...here.all.values()].flatMap(({ id, row }) =>
-          row === null ? [] : [[id, (row as { name: string }).name]]
-        )
-      ),
-      camp: here.camp?.name ?? null,
-      file: here.file,
-      isLost,
-      isForgetful
-    };
-  }, WHERE);
+        isLost,
+        isForgetful
+      };
+    },
+    [WHERE, isStaying] as const
+  );
 }
 const save = (
   page: Page,
@@ -235,7 +243,7 @@ describe("where a camp is kept", () => {
       assert.equal((await isThere("Two"))["c"], "Barn");
       // Folded.
       await page.evaluate(async () => {
-        // All asked at once: a slow computer's pause between two would fold the log before the last.
+        // All asked at once, the last one is still what is folded.
         await Promise.all(
           Array.from({ length: 205 }, (_, n) =>
             (globalThis as unknown as Here).save([["a", String(n)]])
@@ -570,7 +578,10 @@ describe("where a camp is kept", () => {
       await withShelves(page);
       await room(page, false);
       assert.equal((await open(page)).isForgetful, true);
-      assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+      assert.equal(
+        await page.evaluate((where) => sessionStorage.getItem(where), WHERE),
+        null
+      );
       await page.reload();
       const next = await open(page);
       assert.deepEqual([next.isLost, next.isForgetful], [false, false]);
@@ -806,7 +817,8 @@ describe("where a camp is kept", () => {
         for (const isOpen of [false, true]) {
           const one = await page.context().newPage();
           await one.goto(page.url());
-          await open(one);
+          // It signs for nothing as it goes: this says when each was left.
+          await open(one, false);
           await save(one, ["a", "Campers"]);
           ids.push(
             await one.evaluate(

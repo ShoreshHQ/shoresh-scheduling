@@ -398,6 +398,8 @@ class InDatabase implements Shelf {
   readonly keep = (save: Save): Promise<void> => {
     clearTimeout(this.#fold);
     return this.#inTurn(async () => {
+      // Again: a save asked for before this one, and written since, may have set it. It would fold without this one.
+      clearTimeout(this.#fold);
       if (!this.#isSure || !(await this.#add(save))) {
         await this.#writeWhole(save);
       }
