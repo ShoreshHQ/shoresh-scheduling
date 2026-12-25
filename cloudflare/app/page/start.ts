@@ -5,11 +5,13 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
+import { rootsSeats } from "../door/seat-counts.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
+import { rootsSeatsFrom } from "./roots-seats.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
 import { showToasts } from "./toast.ts";
 import { dragByTouch } from "./touch-drag.ts";
@@ -37,7 +39,9 @@ const camp = campInThisTab(
   core.forSaves
 );
 answerWith(doorOver(camp));
-buildsFrom(hereIn(camp).opened);
+const here = hereIn(camp);
+buildsFrom(here.opened);
+rootsSeatsFrom(async (season) => rootsSeats(here, await here.setup(season)));
 dragByTouch(document);
 showToasts(document);
 leaveOutWhatIsntSo(document);

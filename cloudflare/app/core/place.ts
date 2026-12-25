@@ -3,8 +3,9 @@
  * worker: the same call, and the same answer as today's engine gives. app/build.ts puts it in that
  * file's place, so the screen is unchanged.
  */
+import { answerOf } from "../door/elective-core.ts";
 import { core } from "./core.ts";
-import { seatsFrom } from "./seats.ts";
 
+/** Who sits where, and what did not run, for a run's input (seats.js engineInput). */
 export const placeSeats = (input: object): Promise<object> =>
-  seatsFrom(core, input);
+  answerOf({ askCore: core.forSaves }, { call: "assignSeats", input });

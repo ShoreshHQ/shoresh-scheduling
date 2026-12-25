@@ -1,14 +1,15 @@
 /**
- * The app's elective seats are the Rust core's (app/core/seats.ts), while the screen still explains a
+ * The app's elective seats are the Rust core's (app/core/place.ts), while the screen still explains a
  * linked choice with today's own linkedSetPlan. Over every shared case (rulebook/cases/seats), what it
- * explains is what the core seated; and a core that never answers is given up on.
+ * explains is what the core seated; and the core's own answer, or why it gave none, reaches the screen.
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
-import { seatsFrom } from "../app/core/seats.ts";
-import type { CoreInBackground } from "../page/core-in-background.ts";
+import { answerOf } from "../app/door/elective-core.ts";
+import { thrown } from "../app/door/errors.ts";
+import { CoreNotStarted } from "../../screens/week/open-week.ts";
 import { answerTo, replyTo } from "./engine.ts";
 import {
   todaysSeats,
@@ -87,51 +88,26 @@ describe("a linked choice, explained and seated", () => {
 });
 
 describe("the core, asked for seats", () => {
-  const INPUT = cases[0]?.input ?? { times: [] };
-  const coreThat = (
-    forSaves: CoreInBackground["forSaves"]
-  ): CoreInBackground & { stops: number } => {
-    const core = {
-      stops: 0,
-      forSaves,
-      forBuilds: {
-        ask: forSaves,
-        stop: () => {
-          core.stops += 1;
-        }
-      }
-    };
-    return core;
-  };
-
-  it("answers as today's engine does, and is left running", async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const core = coreThat((request) => Promise.resolve(replyTo(request)));
+  it("answers as today's engine does, and a core that never came says so", async () => {
+    const INPUT = cases[0]?.input ?? { times: [] };
+    const request = { call: "assignSeats", input: INPUT };
     const today = await todaysSeats();
-    assert.deepEqual(await seatsFrom(core, INPUT), today.assignSeats(INPUT));
-    t.mock.timers.tick(120_000);
-    assert.equal(core.stops, 0);
-  });
-
-  it("is given up on after a minute, in the words of a week that never came, and stopped", async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const core = coreThat(() => new Promise(() => undefined));
-    const asked = seatsFrom(core, INPUT);
-    let isOver = false;
-    const over = asked.catch((error: unknown) => {
-      isOver = true;
-      return error as { body: { message: string } };
-    });
-    t.mock.timers.tick(59_999);
-    await Promise.resolve();
-    assert.deepEqual([isOver, core.stops], [false, 0]);
-    t.mock.timers.tick(1);
-    const error = await over;
-    assert.equal(core.stops, 1);
-    const never = await seatsFrom(
-      coreThat(() => Promise.reject(new Error("it broke"))),
-      INPUT
-    ).catch((why: unknown) => why);
-    assert.deepEqual(error, never);
+    assert.deepEqual(
+      await answerOf(
+        { askCore: (text) => Promise.resolve(replyTo(text)) },
+        request
+      ),
+      today.assignSeats(INPUT)
+    );
+    // The reason it didn't start is said, not only that nothing answered.
+    const saidOf = (why: Error): Promise<unknown> =>
+      answerOf({ askCore: () => Promise.reject(why) }, request).catch(
+        (error: unknown) => error
+      );
+    const broken = { kind: "unexplained" } as const;
+    const nothing = { kind: "noAnswer" } as const;
+    assert.deepEqual(await saidOf(new CoreNotStarted(broken)), thrown(broken));
+    assert.deepEqual(await saidOf(new Error("it broke")), thrown(nothing));
+    assert.notDeepEqual(thrown(broken), thrown(nothing));
   });
 });

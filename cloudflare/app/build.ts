@@ -43,10 +43,20 @@ const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
-const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
-const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
-const SEATS = path.join(LWC, "electiveSeats/electiveSeats.js");
-const TODAYS_SEATS = path.join(LWC, "electiveSeats/place.js");
+/** The one place where a screen's own file gives way to this page's, which asks the Rust core. */
+const GIVE_WAY = [
+  // The week's builder, in place of c/engine.
+  { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
+  // Its elective seats, in place of c/electiveEngine.
+  { screen: "electiveSeats", file: "place", here: "core/place.ts" },
+  // Roots, which shows its table before the core has counted its seats.
+  { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
+].map(({ screen, file, here }) => ({
+  asks: path.join(LWC, screen, `${screen}.js`),
+  as: `./${file}`,
+  todays: path.join(LWC, screen, `${file}.js`),
+  here: path.join(HERE, here)
+}));
 export const BUILT = path.join(HERE, "built");
 /** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
 const APP = path.join(BUILT, DEFAULT_BASE);
@@ -215,13 +225,11 @@ const typescript: Plugin = {
     if (instead !== undefined) {
       return path.join(HERE, "words", instead);
     }
-    // The one place the week's builder is chosen: the Rust core, in place of c/engine.
-    if (id === "./pieces" && from?.split("?")[0] === GENERATED) {
-      return path.join(HERE, "core/pieces.ts");
-    }
-    // And of its elective seats.
-    if (id === "./place" && from?.split("?")[0] === SEATS) {
-      return path.join(HERE, "core/place.ts");
+    const given = GIVE_WAY.find(
+      ({ asks, as }) => as === id && asks === from?.split("?")[0]
+    );
+    if (given !== undefined) {
+      return given.here;
     }
     return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
       ? path.resolve(path.dirname(from), id)
@@ -283,11 +291,10 @@ export async function script(
   });
   const { output } = await bundle.generate({ format: "iife" });
   const from = output[0].moduleIds;
-  if (from.some((id) => id.startsWith(TODAYS_BUILDER))) {
-    throw new Error("Generated Schedule still builds with today's engine.");
-  }
-  if (from.some((id) => id.startsWith(TODAYS_SEATS))) {
-    throw new Error("Elective seats are still placed by today's engine.");
+  for (const { todays } of GIVE_WAY) {
+    if (from.some((id) => id.startsWith(todays))) {
+      throw new Error(`This page still has today's ${todays}.`);
+    }
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");
