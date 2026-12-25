@@ -1,0 +1,249 @@
+/**
+ * EXPERIMENT (README.md here): today's Lightning web components, c/app and everything it draws, as a
+ * plain web page. The components are compiled as they are by Salesforce's own compiler; only what
+ * Salesforce itself would supply is ours: `lightning-*` (lwc/lightning/), its small modules
+ * (lwc/salesforce/), and the answers to Apex calls (door/).
+ *
+ *   built/index.html, app.js, app.css, camp.json, _headers, table.css, fonts/
+ */
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { transform } from "esbuild";
+import type { Plugin } from "rollup";
+import { HEADERS, POLICY } from "../src/policy.ts";
+
+const HERE = import.meta.dirname;
+const REPO = path.resolve(HERE, "../..");
+const FORCE = path.join(REPO, "force-app/main/default");
+const LWC = path.join(FORCE, "lwc");
+const CAMP = path.join(REPO, "cloudflare/trial/camps/medium.json");
+export const BUILT = path.join(HERE, "built");
+
+/** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
+const fromRepo = createRequire(path.join(REPO, "package.json"));
+const { rollup } = fromRepo("rollup") as typeof import("rollup");
+const lwc = (
+  fromRepo("@lwc/rollup-plugin") as { default: (options: object) => Plugin }
+).default;
+const { packageDir } = fromRepo("./scripts/build-connect.js") as {
+  packageDir: (name: string, from: string) => string;
+};
+const engine = (name: string): string =>
+  path.join(packageDir(name, packageDir("lwc", REPO)), "dist/index.js");
+
+/** Which shadow DOM: Salesforce's own imitation, as an org runs it, or the browser's. */
+export type Shadow = "imitation" | "native";
+
+/**
+ * The engine's three ways of writing a style that the page's policy refuses ("written into the
+ * page"), each done instead through the browser's own style objects, which the policy lets a script
+ * of ours use. So the policy isn't loosened at all. A new engine that no longer reads so stops the
+ * build.
+ */
+const STYLES_BY_SCRIPT: readonly (readonly [string, string])[] = [
+  // Each component's sheet, page-wide under the imitation shadow: was a <style>.
+  [
+    "insertStyleElement(content, document.head, cacheData, signal);",
+    "insertConstructableStylesheet(content, document, cacheData, signal);"
+  ],
+  [
+    "const cacheData = getCacheData(content, false);",
+    "const cacheData = getCacheData(content, true);"
+  ],
+  // A template's style={…}: was the attribute's text.
+  ["setAttribute(elm, 'style', newStyle);", "elm.style.cssText = newStyle;"]
+];
+
+const stylesByScript: Plugin = {
+  name: "styles by script",
+  transform(code, id) {
+    if (id !== engine("@lwc/engine-dom")) {
+      return null;
+    }
+    return STYLES_BY_SCRIPT.reduce((now, [from, to]) => {
+      if (now.split(from).length !== 2) {
+        this.error(`The engine no longer has, once: ${from}`);
+      }
+      return now.replace(from, to);
+    }, code);
+  }
+};
+
+/** Every component by its own folder: `c/…` as in an org, `lightning/…` ours. */
+function modulesIn(folder: string, namespace: string): object[] {
+  return readdirSync(folder)
+    .flatMap((name) => ["js", "css"].map((ext) => [name, ext] as const))
+    .map(([name, ext]) => ({
+      name: `${namespace}/${name}`,
+      path: path.join(folder, name, `${name}.${ext}`)
+    }))
+    .filter(({ path: file }) => existsSync(file))
+    .filter(
+      ({ name }, i, all) => all.findIndex((one) => one.name === name) === i
+    );
+}
+
+/** A `lightning-*` we haven't made: it stops, by name, rather than draw nothing. */
+const made = (name: string): boolean =>
+  ["lightning", "salesforce"].some((folder) =>
+    existsSync(path.join(HERE, "lwc", folder, name))
+  );
+/** Where such a one is said to be: a place, so the compiler finds `lwc` from it. */
+const NOT_MADE = path.join(HERE, "lwc/not-made");
+const RESOURCES: Readonly<Record<string, string>> = {
+  Fonts: "fonts",
+  Table: "table.css"
+};
+
+const salesforce: Plugin = {
+  name: "salesforce",
+  resolveId: (id) => {
+    const missing = /^lightning\/(\w+)$/.exec(id)?.[1];
+    if (missing !== undefined && !made(missing)) {
+      return path.join(NOT_MADE, missing);
+    }
+    return id.startsWith("@salesforce/") ? `\0${id}` : null;
+  },
+  load(id) {
+    if (path.dirname(id) === NOT_MADE) {
+      const name = path.basename(id);
+      return `import { LightningElement } from "lwc";
+export default class extends LightningElement {
+  constructor() { super(); throw new Error("lightning/${name} isn't made for this page yet."); }
+}`;
+    }
+    const [, kind, name = ""] = /^\0@salesforce\/(\w+)\/(.+)$/.exec(id) ?? [];
+    switch (kind) {
+      case undefined:
+        return null;
+      case "apex":
+        return `import { apexCall } from "app/calls"; export default apexCall(${JSON.stringify(name)});`;
+      case "schema": {
+        const [objectApiName, fieldApiName] = name.split(".");
+        return `export default ${JSON.stringify(fieldApiName === undefined ? { objectApiName } : { objectApiName, fieldApiName })};`;
+      }
+      case "resourceUrl":
+        return `export default ${JSON.stringify(RESOURCES[name] ?? `not-here/${name}`)};`;
+      case "i18n":
+        return "export default undefined;";
+      default:
+        this.error(`${id.slice(1)} has nothing to stand in for it`);
+    }
+  }
+};
+
+const typescript: Plugin = {
+  name: "typescript",
+  resolveId(id, from) {
+    if (id === "app/calls") {
+      return path.join(HERE, "door/calls.ts");
+    }
+    return id.endsWith(".ts") && id.startsWith(".") && from !== undefined
+      ? path.resolve(path.dirname(from), id)
+      : null;
+  },
+  async transform(code, id) {
+    return id.endsWith(".ts")
+      ? (await transform(code, { loader: "ts", target: "es2024" })).code
+      : null;
+  }
+};
+
+const production: Plugin = {
+  name: "production",
+  transform: (code) =>
+    code.includes("process.env.NODE_ENV")
+      ? code.replace(/process\.env\.NODE_ENV/g, '"production"')
+      : null
+};
+
+async function script(shadow: Shadow): Promise<string> {
+  const bundle = await rollup({
+    input: path.join(HERE, "page/start.ts"),
+    plugins: [
+      typescript,
+      salesforce,
+      stylesByScript,
+      lwc({
+        rootDir: REPO,
+        exclude: ["**/*.ts", "**/not-made/*"],
+        modules: [
+          ...modulesIn(LWC, "c"),
+          ...modulesIn(path.join(HERE, "lwc/lightning"), "lightning"),
+          ...modulesIn(path.join(HERE, "lwc/salesforce"), "lightning")
+        ],
+        // A style="…" kept as HTML is refused too; without this it is set by script.
+        enableStaticContentOptimization: false,
+        disableSyntheticShadowSupport: shadow === "native",
+        defaultModules: [{ name: "lwc", path: engine("@lwc/engine-dom") }]
+      }),
+      production
+    ],
+    onwarn(warning) {
+      throw new Error(`The app can't be built: ${warning.message}`);
+    }
+  });
+  const { output } = await bundle.generate({ format: "iife" });
+  // The imitation must be in place before the engine's first line.
+  const first =
+    shadow === "imitation"
+      ? readFileSync(engine("@lwc/synthetic-shadow"), "utf8")
+          .replace(/process\.env\.NODE_ENV/g, '"production"')
+          .replace(/^export .*$/gm, "")
+      : "";
+  return (
+    await transform(`(()=>{${first}})();\n${output[0].code}`, {
+      minify: true,
+      target: "es2024"
+    })
+  ).code;
+}
+
+const text = (file: string): string => readFileSync(file, "utf8");
+
+export async function buildApp(shadow: Shadow = "imitation"): Promise<void> {
+  rmSync(BUILT, { recursive: true, force: true });
+  mkdirSync(BUILT, { recursive: true });
+  const put = (name: string, content: string): void => {
+    writeFileSync(path.join(BUILT, name), content);
+  };
+  const code = await script(shadow);
+  put("app.js", code);
+  put("app.css", text(path.join(HERE, "page/page.css")));
+  put("index.html", text(path.join(HERE, "page/index.html")));
+  put("camp.json", text(CAMP));
+  // The two sheets the app asks Salesforce for by name (loadStyle), as they are.
+  put("table.css", text(path.join(FORCE, "staticresources/Table.css")));
+  cpSync(path.join(FORCE, "staticresources/Fonts"), path.join(BUILT, "fonts"), {
+    recursive: true
+  });
+  const headers = {
+    "content-security-policy": POLICY,
+    // Nothing between here and the browser may rewrite a file.
+    "cache-control": "no-cache, no-transform",
+    ...HEADERS
+  };
+  put(
+    "_headers",
+    `/*\n${Object.entries(headers)
+      .map(([name, value]) => `  ${name}: ${value}`)
+      .join("\n")}\n`
+  );
+  console.log(
+    `${shadow} shadow, app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
+  );
+}
+
+if (process.argv[1] === import.meta.filename) {
+  await buildApp(process.argv[2] === "native" ? "native" : "imitation");
+}

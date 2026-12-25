@@ -11,6 +11,10 @@
     "local",
     "bench",
     "build",
+    "app/build.ts",
+    "app/serve.ts",
+    "app/walk.ts",
+    "app/types.d.ts",
     "../screens",
     // The files a Worker can import (src/page.ts).
     "src/wasm.d.ts"

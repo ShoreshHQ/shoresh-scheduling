@@ -1,0 +1,29 @@
+.spinner {
+  position: absolute;
+  inset: 0;
+  z-index: 9050;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+}
+
+.ring {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--scheduler-edge);
+  border-top-color: var(--scheduler-color-highlight);
+  border-radius: 50%;
+  animation: turn 900ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: none;
+  }
+}

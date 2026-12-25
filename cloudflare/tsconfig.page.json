@@ -5,5 +5,11 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["page", "trial/where.ts"]
+  "include": [
+    "page",
+    "trial/where.ts",
+    "app/page",
+    "app/door",
+    "app/types.d.ts"
+  ]
 }
