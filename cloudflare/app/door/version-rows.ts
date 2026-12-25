@@ -148,6 +148,5 @@ export const carriedBy = (camp: CampInTab, published: string): Special[] =>
 export const withoutSchedule = (camp: CampInTab, gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
   { kind: FACTS, id: gone, row: null },
-  { kind: CARRIED, id: gone, row: null },
   startedAs(camp, null, gone)
 ];

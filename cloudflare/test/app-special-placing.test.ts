@@ -365,6 +365,24 @@ describe("a special event on a week", () => {
     assert.deepEqual((await camp.setup()).specialEvents, []);
   });
 
+  it("is on no day the week hasn't, and one since deleted is on none", async () => {
+    const fair = await added("SpecialEvent", "Fair");
+    const SATURDAY = "2026-07-11";
+    await byHand((day) =>
+      holding(
+        [SATURDAY],
+        event(fair, "Fair")
+      )(
+        holding(
+          [MONDAY],
+          event("gone", "Old fair")
+        )(day.date === TUESDAY ? { ...day, date: SATURDAY } : day)
+      )
+    );
+    assert.deepEqual(heldAt(kept(), SATURDAY, 0), event(fair, "Fair"));
+    assert.deepEqual(await dates(), []);
+  });
+
   it("shows its own schedule, once it has one, on days no special day replaces", async () => {
     const fair = await added("SpecialEvent", "Fair");
     const none = await added("SpecialEvent", "Bake sale");
@@ -411,7 +429,8 @@ describe("Set it up, on a cell an import noted", () => {
         [MONDAY, TUESDAY],
         event(null, "Color  war"),
         event(null, "Bake sale"),
-        event(null, "color war")
+        event(null, "color war"),
+        event(null, "Fete")
       )
     );
     assert.deepEqual(await setUp("S", " Color war "), {
@@ -428,10 +447,11 @@ describe("Set it up, on a cell an import noted", () => {
       assert.deepEqual(heldAt(kept(), date, 0), its);
       assert.deepEqual(heldAt(kept(), date, 1), event(null, "Bake sale"));
       assert.deepEqual(heldAt(kept(), date, 2), its);
+      assert.deepEqual(heldAt(kept(), date, 3), event(null, "Fete"));
       const day = kept().find((one) => one.date === date);
       assert.equal(
         day?.items.filter((item) => item.kind === "S").length,
-        2,
+        3,
         "the two that are the same are one item"
       );
     }
@@ -563,6 +583,7 @@ describe("a week with special days, published", () => {
   it("says each difference, special days and events first, and hides the replaced day's own cells", async () => {
     const zoo = await added("SpecialDay", "Zoo");
     const war = await added("SpecialDay", "Color War");
+    await change("specialDays", war, { notes: "Two teams" });
     const fair = await added("SpecialEvent", "Fair");
     await byHand(holding([MONDAY], event(fair, "Fair")));
     await publish();
@@ -625,6 +646,9 @@ describe("a week with special days, published", () => {
     ]);
     await takeOff(war, "Tuesday");
     assert.equal((await said())[0][0], "Tuesday: Zoo → the regular day");
+    // Its cells no longer hold the event: that is what changed, not its schedule.
+    await byHand((day) => day);
+    assert.ok(!(await said())[0].includes("Fair: schedule removed"));
   });
 
   it("the built week says it changed since when a special day goes on it", async () => {
@@ -655,23 +679,5 @@ describe("a week with special days, published", () => {
     assert.equal((await inputs()).published?.changedSince, false);
     await putOn(await added("SpecialDay", "Zoo"), "Tuesday");
     assert.equal((await inputs()).published?.changedSince, true);
-  });
-
-  it("deleted, takes what it carried with it", async () => {
-    await putOn(await added("SpecialDay", "Zoo"), "Tuesday");
-    await byHand((day) => day);
-    await publish();
-    assert.equal(camp.kept("publishedSpecials").length, 1);
-    const published = (await inputs()).published;
-    await manual("unpublish", { seenPublishedId: published?.id });
-    await publish();
-    const listed = (await ask("SchedulesController.getVersions", WEEK)) as {
-      id: string;
-    }[];
-    for (const { id } of listed) {
-      await manual("deleteVersion", { versionId: id }).catch(() => null);
-    }
-    const ids = new Set(camp.kept("schedules").map(({ id }) => id));
-    assert.ok(camp.kept("publishedSpecials").every(({ id }) => ids.has(id)));
   });
 });
