@@ -95,7 +95,8 @@ describe("the most and least an activity's numbers can be", () => {
     ["length", 1, 99],
     ["timesPerWeekMin", 0, 99],
     ["timesPerWeekMax", 0, 99],
-    ["groupsAtOnce", 1, 999]
+    ["groupsAtOnce", 1, 999],
+    ["earlyWeekCount", 1, 99]
   ] as const;
   const camp = benchCamp("small");
   /** Whether a week is read when its first activity has this number. */

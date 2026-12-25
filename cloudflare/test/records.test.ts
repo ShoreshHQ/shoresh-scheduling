@@ -809,6 +809,11 @@ describe("the tables' own rules", () => {
       /cannot store TEXT/
     ],
     [
+      "an early-week count of 0",
+      `UPDATE "activity" SET "earlyWeekCount" = 0`,
+      /CHECK/
+    ],
+    [
       "two seasons of one name",
       `INSERT INTO "season" SELECT 's2', upper("name"), "startDate", "endDate", 0, 0, 'r' FROM "season"`,
       /UNIQUE/
