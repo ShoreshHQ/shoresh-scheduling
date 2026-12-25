@@ -995,7 +995,8 @@ describe("the bar", () => {
   it("the folded view list shows the same views, and picks one", async () => {
     const element = await render({ view: assignedView() });
     const picker = $(element, 'c-rail-picker[data-id="view-picker"]');
-    expect(picker.options.map(({ label }) => label)).toEqual(
+    // Without "By", so a phone has room for which week it is.
+    expect(picker.options.map(({ label }) => `By ${label}`)).toEqual(
       $$(element, "button[data-view]").map(text)
     );
     picker.dispatchEvent(
