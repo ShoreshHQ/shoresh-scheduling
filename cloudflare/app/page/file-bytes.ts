@@ -2,8 +2,8 @@
  * The bytes of a file a person gives an import screen, measured before SheetJS sees them. An .xlsx is
  * a zip, and SheetJS unpacks all of it, on the page's own thread, before today's limits on sheets, rows
  * and cells can look: a file of 10 MB may unpack to 10 GB, and the page would hang. So it is unpacked
- * here first, as a stream that is counted and let go, and refused as soon as it comes to too much. What
- * the file says of its own sizes is never believed.
+ * here first, as a stream that is counted and let go, and refused as soon as it comes to too much. How
+ * large the file says it is unpacked is never believed.
  *
  * The app's build puts this where today's `readImportFile` reads a workbook (build.ts).
  */
@@ -29,6 +29,7 @@ const tooMuch = (): Error =>
 
 interface Entry {
   readonly isDeflated: boolean;
+  /** As packed. */
   readonly length: number;
   readonly from: number;
 }
@@ -58,7 +59,7 @@ function* entriesIn(file: DataView): Generator<Entry> {
     ) {
       yield {
         isDeflated: file.getUint16(entry + 8, true) === DEFLATED,
-        length: file.getUint32(entry + 18, true),
+        length: file.getUint32(at + 20, true),
         from:
           entry +
           ENTRY_LENGTH +
@@ -74,25 +75,24 @@ function* entriesIn(file: DataView): Generator<Entry> {
   }
 }
 
-/** How much this unpacks to, counting no further than `most`. */
+/**
+ * How much this unpacks to, counting no further than `most`. A part that doesn't end where the file
+ * says it does is refused as any broken file is: SheetJS would unpack it all before it noticed.
+ */
 async function unpackedLength(packed: Blob, most: number): Promise<number> {
   const reader = packed
     .stream()
     .pipeThrough(new DecompressionStream("deflate-raw"))
     .getReader();
   let length = 0;
-  try {
-    while (length <= most) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      length += value.length;
+  while (length <= most) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return length;
     }
-  } catch {
-    // Where it ends isn't known, so what follows it is read as more of it, and is none.
+    length += value.length;
   }
-  await reader.cancel().catch(() => undefined);
+  await reader.cancel();
   return length;
 }
 
@@ -102,7 +102,9 @@ export async function bytesOf(file: Blob): Promise<Uint8Array> {
   for (const { isDeflated, length, from } of entriesIn(
     new DataView(bytes.buffer)
   )) {
-    left -= isDeflated ? await unpackedLength(file.slice(from), left) : length;
+    left -= isDeflated
+      ? await unpackedLength(file.slice(from, from + length), left)
+      : length;
     if (left < 0) {
       throw tooMuch();
     }
