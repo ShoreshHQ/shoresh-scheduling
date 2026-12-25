@@ -138,8 +138,10 @@ hold setup no camp can have, or a deleted group's row.
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
 
-- **Starting a week** (its days, time blocks, groups and set times): only Salesforce does it. Until
-  the core does, a week has to be put in already started, as the made-up camp is.
+- **Starting a week** (its days, time blocks, groups and set times): the core now does it
+  (`startWeek`, `core/engine/src/set_times/`), but the records don't hold when a set time meets yet
+  (`core-shape.md`, section 4). Until they do, a week with set times has to be put in already
+  started, as the made-up camp is.
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.

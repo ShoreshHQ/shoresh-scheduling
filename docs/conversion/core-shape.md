@@ -145,6 +145,39 @@ coordinator, who decides it in its step and reports it to Greg; a larger change 
 a new kind of failure, anything a camp would plan around) goes to Greg first (Greg, 2026-12-16,
 the plan's "Decided at the stopping point").
 
+## 4. What setup holds for set times
+
+What `startWeek`, `startSpecialDay` and `setTimeClash` read (`core/engine/src/set_times/`), so also
+what a camp's records have to hold: when a fixed or recurring activity and an elective set meet, who
+they are for, and what a special day replaces. One `setup` holds one season. Every list is there,
+even when empty, in any order: the core puts it in setup's order. `?` marks a field that may be
+null or left out, with what that means. What a list holds beyond these fields is ignored.
+
+| List | Fields |
+|---|---|
+| `programs` | `id`, `name`, `days`, `sortOrder?` |
+| `weeks` | `id`, `name`, `startDate`, `endDate`, `sortOrder?` |
+| `divisions` | `id`, `name`, `program`, `sortOrder?` |
+| `groups` | `id`, `name`, `division`, `availability?` (`AllDay` when blank, `MorningOnly`, `AfternoonOnly`), `sortOrder?` |
+| `timeBlocks` | `id`, `name`, `program`, `startTime`, `endTime`, `partOfDay` (`Morning`, `Afternoon`), `sortOrder?` |
+| `locations` | `id`, `groupsThatFit?` (blank is 1, CORE-3.6) |
+| `activities` | Anything: only whether there is one is read |
+| `fixedActivities` | `id`, `name`, `program`, `timeBlock?`, `length?` (time blocks, blank is 1), `location?`, `sortOrder?`, and its early day (CORE-3.7): `earlyDay?` and `earlyBlocks?`, how many blocks earlier. It meets every day its program runs, for every group |
+| `recurringActivities` | `id`, `name`, `program`, `timeBlock?`, `length?`, `days`, `location?`, `sortOrder?` |
+| `electiveSets` | `id`, `name`, `timeBlock?` (blank: it has no time, and is placed by hand), `lastTimeBlock?` (ELECT-7.5), `days` |
+| `coverages` | Who a time is for: one of `recurringActivity` or `electiveSet`, and one of `division` or `group`. No row for it is every group (CORE-3.5, ELECT-7.4) |
+| `weekExceptions` | Off for a week: `week`, and one of `group`, `location`, `activity`, `fixedActivity` or `recurringActivity` (CLOSE-4.1 to 4.4) |
+| `specialDates` | What a special day replaces: `week`, `day`, `specialDay`. It takes the place of the week's first date on that weekday (SPECIAL-1.1). A special event is not one, and is not sent |
+
+- `days` is a list of weekday names (`"Monday"`), `day` and `earlyDay` one of them; a date is
+  `"2026-07-06"`, a time `"09:45"`, and every number a whole one.
+- A `program`, `division`, `timeBlock` or `lastTimeBlock` must be one the setup holds, or the
+  request is refused naming the field (section 2). A set time whose block is another program's is
+  read, never placed, and is a clash (`pastEnd`), as on Salesforce.
+- Placement is worked out from these each time and never kept with them. What a week keeps is the
+  week itself, as `startWeek` answers it: the day a special day replaces is laid down under it, so
+  it is there when the special day is taken off (GEN-2.8).
+
 ## What a helper checks against this page
 
 - No platform field name, Id shape, or platform word in the core.

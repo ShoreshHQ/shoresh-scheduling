@@ -9,9 +9,6 @@ const { FILE, made } = require("../harvest/makeSetTimes");
 
 describe("the set-time cases", () => {
   it("are the ones made from their sources (npm run rulebook:setTimes)", () => {
-    // Compared as records: the file is laid out by prettier.
-    expect(JSON.parse(fs.readFileSync(FILE, "utf8"))).toEqual(
-      JSON.parse(made())
-    );
+    expect(fs.readFileSync(FILE, "utf8")).toBe(made());
   });
 });

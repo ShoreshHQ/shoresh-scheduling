@@ -147,7 +147,12 @@ const startWeek = (setup, week = "w1") => ({
   week
 });
 const started = (setup, laid, more = {}, away = []) => ({
-  answer: { days: days(setup, laid, away), notPlaced: [], replaced: [], ...more }
+  answer: {
+    days: days(setup, laid, away),
+    notPlaced: [],
+    replaced: [],
+    ...more
+  }
 });
 const refusal = (says) => ({
   failure: { kind: "refused", problem: { says } }
@@ -181,7 +186,10 @@ function weekCases() {
           FIRST,
           [f],
           ["1,,", "1,,", "1,,"],
-          [[f, R("rest", "Rest")], ["1,,", "1,,", "1,,2"]]
+          [
+            [f, R("rest", "Rest")],
+            ["1,,", "1,,", "1,,2"]
+          ]
         )
       )
     );
@@ -264,7 +272,7 @@ function weekCases() {
     add(
       "week-005",
       "Set times past the last block and earlier than the first are cut at the ends of the day",
-      ["CORE-3.8"],
+      ["CORE-3.7"],
       "Read from SetTimePlan.Item.span",
       startWeek(setup),
       started(
@@ -389,7 +397,10 @@ function weekCases() {
           dates,
           [f],
           ["1,,", "1,,", "1,,"],
-          [[f, R("rest", "Rest")], ["1,,2", "1,,2", "1,,2"]]
+          [
+            [f, R("rest", "Rest")],
+            ["1,,2", "1,,2", "1,,2"]
+          ]
         )
       )
     );
@@ -430,7 +441,10 @@ function weekCases() {
         who({ electiveSet: "bechirot" }, { group: "gc" })
       ]
     },
-    [[E("bechirot", "Bechirot"), chugim], [",2,", ",2,", "1,,"]]
+    [
+      [E("bechirot", "Bechirot"), chugim],
+      [",2,", ",2,", "1,,"]
+    ]
   );
   electiveCase(
     "week-014",
@@ -456,7 +470,10 @@ function weekCases() {
       ],
       coverages: [who({ recurringActivity: "rest" }, { group: "ga" })]
     },
-    [[R("rest", "Rest"), chugim], [",1,", "2,^,", "2,^,"]],
+    [
+      [R("rest", "Rest"), chugim],
+      [",1,", "2,^,", "2,^,"]
+    ],
     [{ kind: "E", id: "chugim", group: "ga", date: "2026-07-06" }]
   );
   electiveCase(
@@ -811,7 +828,8 @@ function exampleReply(example) {
     return { answer: null };
   }
   const named = (name) => ({
-    kind: example.items.find((i) => i.name === name).kind === "fixed" ? "F" : "R",
+    kind:
+      example.items.find((i) => i.name === name).kind === "fixed" ? "F" : "R",
     id: name
   });
   const { kind, item, other, ...rest } = first;

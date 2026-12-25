@@ -24,6 +24,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts, Assign's save checks (a rules area, below)                             |
 | `cases/patterns/cases.json`       | The patterns in remembered answers and what they suggest, from JS, MEMO-3.1 to 3.4, 4.1, 4.5, 5.1, 6.5, 6.9 to 6.11 (a rules area, below) |
 | `cases/learnedScreen/cases.json`  | "What Shoresh has learned" in camp words, from JS, MEMO-6.7, 6.8, 7.2, 7.5, 7.6 (a rules area, below)                                     |
+| `cases/setTimes/cases.json`       | What setup puts in a new week and a new special day, and set times that clash (a rules area, below)                                       |
 | `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                                                        |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                                                    |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`)                                     |
@@ -226,6 +227,7 @@ each, `cases/<area>/cases.json`:
 | `seatRules`     | 119   | `seatLimit`, `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`, `placeClashes`, `clearEarlier`, `linkedChoiceEdit` | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `ElectiveSeatSaveCases`, `RulebookIds`); `ElectiveSeatReadCasesTest` (the last five, with `ElectiveSeatReadCases`, `ElectivePlaceCases`, `ElectiveClearEarlierCases`, `LinkedChoiceEditCases`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness`, `ElectiveLinkedSeats`, `ElectiveSeatDifference`, `AssignSeatsChange`, `ElectivePlaceOthers`, `ElectivePlaceClashes`, `ElectiveClearEarlier`, `LinkedChoiceChecks`, `LinkedChoiceDivisionChecks` |
 | `patterns`      | 288   | `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn`         | none: JS (`__tests__/patterns.test.js`, through `js/patternCalls.js`; made by `npm run rulebook:patterns`)                                                                                                                                                                             | none: the screens' `c/patterns` (with `campWords.js`), `c/terms` listed and shortDate, and `c/importEngine` names.js                                                                                                                                                                                     |
 | `learnedScreen` | 325   | `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`                                         | none: JS (`__tests__/learnedScreen.test.js`, through `js/learnedScreenCalls.js`; made by `npm run rulebook:learnedScreen`, which also writes the core's `headings.rs`)                                                                                                                 | none: the screens' `c/learned` (kinds.js, view.js, builtIn.js, history.js), with `c/lists` headings and `c/terms`                                                                                                                                                                                        |
+| `setTimes`      | 43    | `startWeek`, `startSpecialDay`, `setTimeClash`                                                                                                                         | none yet (register 175; made by `npm run rulebook:setTimes`, which `__tests__/setTimes.test.js` holds it to). The clash cases are `RuleExamples.json`'s, passed by `SetTimeClashExamplesTest` and importEngine's `ruleExamples.test.js`                                                | `BlankWeek`, `BlankDay`, `SetTimePlan`, `ElectiveSetPlacing`, `SpecialDaySeed`, `SpecialDayStart`, `SetTimeClashes`                                                                                                                                                                                      |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
@@ -239,6 +241,10 @@ test, `ElectiveSeatReadCasesTest`: each rule's pure part is given what its reads
 memory (register 116). The rules that still need the run's records (Assign's over-the-seats
 refusal, a seat's offered-then check, the fingerprint's hash, the words for a day that can't be
 read) stay in Apex for now.
+
+`setTimes` cases carry `from`: the Apex test whose camp and answer the case is, or "Read from" and
+the Apex that was read where no test holds it. Today's Apex passes the clash cases as the shared
+examples they are made from; the others are not run against it yet (register 175).
 
 ## A seat case
 
