@@ -30,16 +30,16 @@ global with sharing class AgentRestoreVersion implements AgentRequest.Change {
     AgentWeeks.Week week = AgentSchedules.placeOfEither(body);
     ScheduleViews.VersionRow version = AgentVersions.named(week, body);
     AgentScreenVersions.requireDraftToRestore(week);
-    Boolean done;
+    List<String> notPlaced;
     try {
-      done = AgentScreenVersions.restoreVersion(week, version.id);
+      notPlaced = AgentScreenVersions.restoreVersion(week, version.id);
     } catch (Exception e) {
       throw AgentVersions.failed(
         version.name + ' wasn\'t restored. Nothing was changed.',
         e
       );
     }
-    if (!done) {
+    if (notPlaced == null) {
       throw new AgentWeeks.ConflictException(
         'Someone else changed this ' +
           AgentSchedules.campWordsOf(week).singularInSentence('Week') +
@@ -53,6 +53,9 @@ global with sharing class AgentRestoreVersion implements AgentRequest.Change {
           .naming(ManualVersions.BEFORE_RESTORE)
       );
     }
-    return 'Restored ' + version.name + '.';
+    return 'Restored ' +
+      version.name +
+      '.' +
+      ScheduleDays.notPlacedSaid(notPlaced);
   }
 }

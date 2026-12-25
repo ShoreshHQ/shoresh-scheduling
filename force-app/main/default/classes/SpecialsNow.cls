@@ -80,6 +80,11 @@ public with sharing class SpecialsNow {
             plan.grid,
             groupIdsOf(byDate.get(special.dateValue))
           );
+      special.notPlaced = WeekSpecials.noRoomSaid(
+        special.grid,
+        plan,
+        special.dateValue
+      );
     }
     result.addAll(events(eventNames, plans));
     ScheduleSpecials.sort(result);
@@ -130,6 +135,7 @@ public with sharing class SpecialsNow {
         special.name = eventNames.get(eventId);
         special.grid = plan.grid;
         special.problem = plan.problem;
+        special.notPlaced = ScheduleGridJoins.said(plan.leftOut, null);
         result.add(special);
       }
     }

@@ -33,8 +33,8 @@ public with sharing class GeneratedInputs {
     public Integer option;
     @AuraEnabled
     public List<ScheduleViews.DayView> days = new List<ScheduleViews.DayView>();
-    // A blank week only: fixed or recurring activities whose slot was taken ("Rest · Bunk 3 ·
-    // Monday").
+    // A blank week: fixed or recurring activities whose slot was taken ("Rest · Bunk 3 ·
+    // Monday"). A draft: what its days had no room for (ScheduleDays.notPlaced).
     @AuraEnabled
     public List<String> notPlaced = new List<String>();
     @AuraEnabled
@@ -140,6 +140,7 @@ public with sharing class GeneratedInputs {
       named.addAll(inputs.fixedActivities);
       named.addAll(inputs.recurringActivities);
       new ManualBuildNamesNow(named, setup.blocks).applyTo(days);
+      inputs.notPlaced = ScheduleDays.notPlaced(days);
       inputs.scheduleId = draft.Id;
       inputs.revision = WeekTickets.stamp(days);
       inputs.option = draft.EngineOption__c == null

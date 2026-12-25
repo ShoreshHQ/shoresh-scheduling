@@ -57,6 +57,7 @@ public with sharing class AgentRequest {
     Savepoint before = Database.setSavepoint();
     String message;
     AgentUndoHeld.forget();
+    NotPlacedUnsaid.forget();
     AgentAskFirst.asked = null;
     SeasonAsked.forget();
     AgentRefusal.forAgent = true;
@@ -76,7 +77,9 @@ public with sharing class AgentRequest {
         ? AgentAskFirst.taken(body)
         : null;
       AgentFields.requireKnown(body.keySet(), change.fields());
-      message = AgentAskFirst.run(change, body, confirm);
+      message = NotPlacedUnsaid.addedTo(
+        AgentAskFirst.run(change, body, confirm)
+      );
       response.statusCode = 200;
     } catch (Exception e) {
       Database.rollback(before);

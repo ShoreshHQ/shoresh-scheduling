@@ -73,7 +73,8 @@ function readResponse(stdout) {
  * conflict or a refusal reaches the agent as the same plain sentence a person sees (API-1.9).
  * A read's answer also has about (what the answer is and is not, API-1.27), and a schedule
  * read's has weekView: what Shoresh's own view of the week draws (API-1.26), when it could be read,
- * and specialDays: the special days it names over a day (API-1.149), null when it couldn't be read.
+ * and specialDays: the special days it names over a day (API-1.149), null when it couldn't be read;
+ * and notPlaced: what its joined cells had no room for (INGEST-4.20), null likewise.
  */
 async function call(name, input, options = {}) {
   // Which season Shoresh used (API-1.108): the last one any of the call's requests said.
@@ -275,6 +276,7 @@ async function actAs(
       loadViews: () => (loaders.views ?? loadViews)(namespace)
     });
   }
+  if (capability.showsWeek) done.notPlaced = notPlacedOf(weekView);
   if (input.as_csv) return done;
   done.about = capability.about;
   if (capability.showsWeek) {
@@ -310,6 +312,22 @@ function specialDaysOf(view) {
   }
   return [...days.values()].sort((a, b) =>
     String(a.date).localeCompare(String(b.date))
+  );
+}
+
+/**
+ * What the published week had no room for, as the Schedules screen lists it (INGEST-4.20): its days'
+ * and its special days' and events' lines, each naming its program when there are several; null
+ * when the view couldn't be read.
+ */
+function notPlacedOf(view) {
+  if (!view || !Array.isArray(view.programs)) return null;
+  const several = view.programs.length > 1;
+  return view.programs.flatMap((program) =>
+    [
+      ...(program?.view?.notPlaced || []),
+      ...(program?.view?.specials?.notPlaced || [])
+    ].map((line) => (several ? `${line} (${program.program})` : line))
   );
 }
 

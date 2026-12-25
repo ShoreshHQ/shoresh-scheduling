@@ -82,7 +82,9 @@ const TENT = (/<svg[\s\S]*?<\/svg>/.exec(
   .replace(/ class="empty-icon" data-id="empty-icon"/, ' class="empty-icon"');
 
 /** What the choice offers: a made-up camp, or one with nothing in it yet, which has no size. */
-type Choice = Pick<TrialCamp, "key" | "name"> & Partial<TrialCamp>;
+type Choice = Pick<TrialCamp, "key" | "name"> & {
+  readonly camp?: Pick<TrialCamp["camp"], "groups" | "activities">;
+};
 
 /** Where a camp is chosen. app/build.ts gives the same page, with a camp to start from blank. */
 export function choicePage(camps: readonly Choice[]): string {

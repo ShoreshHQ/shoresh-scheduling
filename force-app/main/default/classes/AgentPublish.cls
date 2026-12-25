@@ -32,10 +32,12 @@ global with sharing class AgentPublish implements AgentRequest.Change {
     AgentWeeks.Week week = AgentSchedules.eitherToPublish(body);
     String weekWord = AgentSchedules.campWordsOf(week)
       .singularInSentence('Week');
+    SchedulePublish.Preview seen;
     SchedulePublish.Result result;
     try {
       // Each screen's own Publish (API-1.43).
-      result = AgentSchedules.publish(week, AgentSchedules.preview(week));
+      seen = AgentSchedules.preview(week);
+      result = AgentSchedules.publish(week, seen);
     } catch (Exception e) {
       throw AgentRefusal.wrapped(week.name + ' was not published. ', e);
     }
@@ -50,8 +52,14 @@ global with sharing class AgentPublish implements AgentRequest.Change {
           ' at the same moment, so nothing was published.'
       );
     }
-    return result.unchanged
-      ? week.name + ' is already published as it is.'
-      : 'Published ' + week.name + '.';
+    // The week's days, then its special days' and events' own schedules, which it carries.
+    List<String> notPlaced = NotPlacedUnsaid.of(week.draft.Id);
+    for (ScheduleSpecials.Special special : seen.shown.specials) {
+      notPlaced.addAll(special.notPlaced);
+    }
+    return (result.unchanged
+        ? week.name + ' is already published as it is.'
+        : 'Published ' + week.name + '.') +
+      ScheduleDays.notPlacedSaid(notPlaced);
   }
 }

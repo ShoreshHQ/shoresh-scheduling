@@ -188,6 +188,27 @@ describe("c-special-schedule", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("CORE-6.1: lists what a day saved with a bunk twice had no room for, and nothing otherwise", async () => {
+    const { element: plain } = await render(dayPlan());
+    expect(q(plain, '[data-id="not-placed"]')).toBeNull();
+    const plan = dayPlan();
+    const { element } = await render({
+      ...plan,
+      schedule: {
+        ...plan.schedule,
+        notPlaced: ["Art · Cedar · Opening", "Art · Cedar · Opening"]
+      }
+    });
+    const list = q(element, '[data-id="not-placed"]');
+    expect(list.getAttribute("role")).toBe("status");
+    // Two groups can share a name: both are listed.
+    expect(
+      [...list.querySelectorAll("li")].map((li) => li.textContent)
+    ).toEqual(["Art · Cedar · Opening", "Art · Cedar · Opening"]);
+    expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
+    await expect(element).toBeAccessible();
+  });
+
   it("a name typed into a cell is saved as Manual Build saves it", async () => {
     const { element, heard } = await render(dayPlan());
     saveCells.mockResolvedValue({

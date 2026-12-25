@@ -44,7 +44,8 @@ public with sharing class WeekApply {
     // What can't go, and why ("Swim · Bunk 3 · Day 3: not at camp then").
     @AuraEnabled
     public List<String> leftOut = new List<String>();
-    // A new draft's fixed or recurring activity whose slot was taken ("Rest · Bunk 3 · Day 1").
+    // A new draft's fixed or recurring activity whose slot was taken ("Rest · Bunk 3 · Day 1"), or
+    // what a draft's days had no room for (ScheduleDays.notPlaced).
     @AuraEnabled
     public List<String> notPlaced = new List<String>();
     // The week has no draft on this screen yet: it gets one.
@@ -226,6 +227,8 @@ public with sharing class WeekApply {
     List<ScheduleDays.DayGrid> days
   ) {
     if (days != null) {
+      // The other week's own, not on the screen this is applied from.
+      outcome.notPlaced = ScheduleDays.notPlaced(days);
       return days;
     }
     BlankWeek.Week blank = setup.blankWeek();
