@@ -22,7 +22,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "miniflare": "5.20261217.1",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "typescript-eslint": "8.77.0",
     "wrangler": "4.177.0"
   }
