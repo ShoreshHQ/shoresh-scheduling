@@ -8,6 +8,7 @@ import type { Sent } from "./calls.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import type { Term } from "./fields.ts";
 import type { Built, Here } from "./here.ts";
+import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { whyInUse } from "./setup-in-use.ts";
 import {
@@ -136,9 +137,17 @@ function whyKept(
   words: Words,
   term: Term,
   row: Whole,
+<<<<<<< HEAD
   schedules: readonly Built[]
 ): string | null {
   if (!schedules.some(({ status }) => status === "Published")) {
+=======
+  schedules: readonly Listed[]
+): string | null {
+  const isHistory = ({ status, publishedAt }: Listed): boolean =>
+    status === "Published" || publishedAt !== null;
+  if (!schedules.some(isHistory)) {
+>>>>>>> origin/feat/app-versions
     return null;
   }
   const says = `"${String(row["name"])}" has ${words.pIn("PublishedSchedule")}, which are kept as history, so this ${words.sIn(term)} can't be deleted.`;
@@ -146,12 +155,21 @@ function whyKept(
 }
 
 /** The schedules that go with a season, program or week; none with anything else. */
+<<<<<<< HEAD
 const schedulesOf = (
   now: FullSetup,
   term: Term,
   id: string,
   all: readonly Built[]
 ): Built[] =>
+=======
+const schedulesOf = <T extends Pick<Built, "program" | "week">>(
+  now: FullSetup,
+  term: Term,
+  id: string,
+  all: readonly T[]
+): T[] =>
+>>>>>>> origin/feat/app-versions
   all.filter(({ program, week }) =>
     term === "Season"
       ? now.programs.some((one) => one.id === program)
@@ -238,9 +256,17 @@ export async function deleteRecord(
   const about = { of: sent["recordId"], gone: gone(), named: "" };
   await changing(camp, about, ({ now, words, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
+<<<<<<< HEAD
     const why =
       whyInUse(now, words, term, row.id) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, all));
+=======
+    // Asked in the change's own turn, so nothing is published in between. The question before it
+    // doesn't say so of a program or a week: today only the delete does.
+    const why =
+      whyInUse(now, words, term, row.id) ??
+      whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
+>>>>>>> origin/feat/app-versions
     if (why !== null) {
       throw refusalFromServer(why);
     }

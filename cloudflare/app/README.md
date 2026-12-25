@@ -72,8 +72,15 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
   saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
-- **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
-  published is that family's part (`weekInputs.published`), and a build answers with it.
+- **Publishing and versions** (`versions.ts`, over `version-rows.ts`, `publish.ts`, `restore.ts` and
+  `open-schedule.ts`). What replaces a week keeps it as a version first: ask `newSchedule` for its rows and keep them
+  in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
+  has a `publishedAt` in `listed(camp)`, and keeps its week and program from being deleted (`setup-deletes.ts`); with
+  none, `camp.changeSetup` takes away every row under the id of a schedule whose week or program goes. A week that gets its own special days has them carried into a published copy
+  by that family; until then Publish refuses such a week.
+- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
+- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
+  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and

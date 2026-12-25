@@ -1177,10 +1177,15 @@ describe("the app, walked", () => {
         ]) {
           assert.doesNotMatch(says, untrue);
         }
-        // The one step that works here: the walk by mouse is its clicks.
+        // The two steps that work here: the walks by mouse are their clicks.
         assert.deepEqual(
           await page.locator("c-guide [data-click]").allInnerTexts(),
-          ["Generated Schedule", "Generate a schedule"]
+          [
+            "Generated Schedule",
+            "Generate a schedule",
+            "Generated Schedule",
+            "Publish"
+          ]
         );
         assert.equal(
           await page.locator("c-about .notes-rule").isVisible(),
