@@ -324,6 +324,25 @@ describe("a week started from another", () => {
     ]);
   });
 
+  it("goes by its own season's setup, when the screens open on another", async () => {
+    await put("g00", 1, [SWIM]);
+    await setup(off({ activity: "a1" }));
+    const [now] = await camp.seasons();
+    await ask("SeasonSetupController.copySeason", {
+      seasonId: now?.season.id,
+      newName: "Next summer",
+      newStartDate: "2027-07-05"
+    });
+    assert.notEqual((await camp.setup()).season.id, now?.season.id);
+    const [source] = await sources(TWO);
+    assert.equal(source?.id, "manual-p2-w2");
+    const started = await from(source.id);
+    assert.equal(row(started, 0, "g00")[1], SWIM);
+    assert.deepEqual(started.leftOut, [
+      "Archery · Acorns · Day 1: not running this Session"
+    ]);
+  });
+
   it("never puts one over a set time of its own, whole or in part", async () => {
     await put("g01", 3, [CANOE, `^${CANOE}`], { before: ["", "F:fix1"] });
     const started = await from("manual-p2-w2");
