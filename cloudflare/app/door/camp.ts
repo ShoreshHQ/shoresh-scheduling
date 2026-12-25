@@ -334,9 +334,11 @@ const rowsOf = <K extends KeptKind>(
 export function campInThisTab(
   file: string,
   tab: Storage,
-  askCore: (request: string) => Promise<string>
+  askCore: (request: string) => Promise<string>,
+  /** What the tab keeps it by: the same through every version of the page, which names its files anew. */
+  name = file
 ): CampInTab {
-  const kept = new KeptInTab(tab, `${KEPT} ${file}`);
+  const kept = new KeptInTab(tab, `${KEPT} ${name}`);
   // Each was held to its kind's shape as it was kept, or as this page opened.
   const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
     rowsOf(kept.rows, kind);

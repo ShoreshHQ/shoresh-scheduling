@@ -9,12 +9,12 @@
  */
 import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -37,6 +37,7 @@ import {
   VARIANT
 } from "../build/trial.ts";
 import { appCamps } from "./camps.ts";
+import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
 const HERE = import.meta.dirname;
@@ -46,8 +47,8 @@ const LWC = path.join(FORCE, "lwc");
 const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
 export const BUILT = path.join(HERE, "built");
-/** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
-const APP = path.join(BUILT, DEFAULT_BASE);
+/** What the `open-trial` Worker serves (trial/wrangler.jsonc). */
+export const ONLINE = path.join(REPO, "cloudflare/trial/built");
 
 /** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
 const fromRepo = createRequire(path.join(REPO, "package.json"));
@@ -120,13 +121,13 @@ const made = (name: string): boolean =>
 const NOT_MADE = path.join(HERE, "lwc/not-made");
 /** The app's own files that it asks Salesforce for by name, and where each is here, from a camp's page. */
 const RESOURCES: Readonly<Record<string, string>> = {
-  Fonts: "../fonts",
+  Fonts: "fonts",
   // The app's own licence, and everyone else's after it (licences.ts).
-  License: "../licences.txt",
-  Print: "../print.css",
-  SampleCamp: "../sample-camp",
-  SheetJS: "../sheetjs.js",
-  Table: "../table.css"
+  License: "licences.txt",
+  Print: "print.css",
+  SampleCamp: "sample-camp",
+  SheetJS: "sheetjs.js",
+  Table: "table.css"
 };
 const inForce = (resource: string): string => {
   const folder = path.join(FORCE, "staticresources");
@@ -164,7 +165,7 @@ export default class extends LightningElement {
         return `export default ${JSON.stringify(fieldApiName === undefined ? { objectApiName } : { objectApiName, fieldApiName })};`;
       }
       case "resourceUrl":
-        return `export default ${JSON.stringify(RESOURCES[name] ?? `not-here/${name}`)};`;
+        return `export default ${JSON.stringify(RESOURCES[name] === undefined ? `not-here/${name}` : `${ASSETS}${RESOURCES[name]}`)};`;
       case "i18n":
         return "export default undefined;";
       default:
@@ -300,12 +301,54 @@ export async function script(
 
 const text = (file: string): string => readFileSync(file, "utf8");
 
-export async function buildApp(): Promise<void> {
-  rmSync(BUILT, { recursive: true, force: true });
+/** Every file under a folder, by its path from it. */
+function filesIn(folder: string, from = folder): [string, Uint8Array][] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(folder, entry.name);
+    return entry.isDirectory()
+      ? filesIn(file, from)
+      : [
+          [path.relative(from, file), readFileSync(file)] as [
+            string,
+            Uint8Array
+          ]
+        ];
+  });
+}
+
+/** The files that carry the build's name, which is put in them once it is known. */
+const WORDS = /\.(?:js|css|html|txt)$/;
+
+/**
+ * The build's name: what its files are, so that two builds with any difference between them never
+ * share one, and the same files are always the same build. 12 hex digits, plenty for the few that
+ * are ever up at once.
+ */
+export function nameOf(
+  files: ReadonlyMap<string, string | Uint8Array>
+): string {
+  const hash = createHash("sha256");
+  for (const name of [...files.keys()].sort()) {
+    hash
+      .update(`${name}\0`)
+      .update(files.get(name) ?? "")
+      .update("\0");
+  }
+  return hash.digest("hex").slice(0, 12);
+}
+
+/**
+ * The app as files a static host gives out, in `into` (the one the app's own tests use, or the open
+ * trial's, `trial/built`, which the `open-trial` Worker serves). Returns the build's name.
+ */
+export async function buildApp(into = BUILT): Promise<string> {
+  rmSync(into, { recursive: true, force: true });
+  const out = path.join(into, DEFAULT_BASE);
+  /** Everything but the pages: in one folder, named for the build (page/assets.ts). */
+  const kept = new Map<string, string | Uint8Array>();
+  const pages = new Map<string, string>();
   const put = (name: string, content: string | Uint8Array): void => {
-    const file = path.join(APP, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
+    kept.set(name, content);
   };
   const core = coreForPage();
   const made = await script(path.join(HERE, "page/start.ts"));
@@ -331,19 +374,19 @@ export async function buildApp(): Promise<void> {
     target: "es2024",
     write: false
   });
-  put("opening.js", outputFiles[0]?.contents ?? "");
+  put("opening.js", new TextDecoder().decode(outputFiles[0]?.contents));
   put("app.css", text(path.join(HERE, "page/page.css")));
   const page = text(path.join(HERE, "page/index.html"));
   const camps = appCamps();
   for (const { key, name, file } of camps) {
-    put(
+    pages.set(
       `${key}/index.html`,
       page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
     );
     put(`camps/${key}.json`, JSON.stringify(file));
   }
   // The choice of camp is the trial's own page, with its own files.
-  put("index.html", choicePage(camps));
+  pages.set("index.html", choicePage(camps, `v/${BUILD_ID}/`));
   put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
   put(
     "page.css",
@@ -361,22 +404,59 @@ export async function buildApp(): Promise<void> {
     if (name === "License") {
       continue;
     }
-    cpSync(inForce(name), path.join(APP, path.basename(as)), {
-      recursive: true
-    });
+    const folder = inForce(name);
+    if (statSync(folder).isDirectory()) {
+      for (const [file, content] of filesIn(folder)) {
+        put(path.join(as, file), content);
+      }
+    } else {
+      put(as, readFileSync(folder));
+    }
+  }
+  const id = nameOf(kept);
+  const named = (
+    content: string | Uint8Array,
+    file: string
+  ): string | Uint8Array =>
+    typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
+      ? content.replaceAll(BUILD_ID, id)
+      : content;
+  for (const [file, content] of kept) {
+    const to = path.join(out, "v", id, file);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, named(content, file));
+  }
+  for (const [file, content] of pages) {
+    const to = path.join(out, file);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, named(content, file));
   }
   writeFileSync(
-    path.join(BUILT, "_headers"),
+    path.join(into, "_headers"),
     headersFor(
       DEFAULT_BASE,
-      camps.map(({ key }) => key)
+      camps.map(({ key }) => key),
+      true
     )
   );
   console.log(
-    `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
+    `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB, build ${id}`
   );
+  return id;
+}
+
+/** The folder of the build's own files, in a folder `buildApp` made. */
+export function versionIn(into = BUILT): string {
+  const [one, ...more] = readdirSync(path.join(into, DEFAULT_BASE, "v"));
+  if (one === undefined || more.length > 0) {
+    throw new Error(
+      "There should be one build's files here, and there aren't."
+    );
+  }
+  return path.join(into, DEFAULT_BASE, "v", one);
 }
 
 if (process.argv[1] === import.meta.filename) {
-  await buildApp();
+  // `online`: into what the open-trial Worker serves, in place of the trial's own files.
+  await buildApp(process.argv[2] === "online" ? ONLINE : BUILT);
 }

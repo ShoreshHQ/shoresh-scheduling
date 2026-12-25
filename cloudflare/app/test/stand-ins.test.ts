@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { BUILT, script } from "../build.ts";
+import { BUILT, script, versionIn } from "../build.ts";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 
 const HERE = import.meta.dirname;
@@ -55,7 +55,10 @@ describe("the lightning-* stand-ins", () => {
       `<!doctype html><html lang="en"><title>Stand-ins</title><link rel="icon" href="data:,"><script src="app.js" defer></script><body><link rel="stylesheet" href="app.css"></body></html>`
     );
     copyFileSync(path.join(BUILT, "_headers"), path.join(folder, "_headers"));
-    copyFileSync(path.join(BUILT, "try/app.css"), path.join(folder, "app.css"));
+    copyFileSync(
+      path.join(versionIn(), "app.css"),
+      path.join(folder, "app.css")
+    );
     chrome = await startChrome(folder);
   });
   after(async () => {

@@ -4,5 +4,9 @@
  * cancelled stops it: a save waiting for it then asks the fresh one (`forSaves`).
  */
 import { coreInBackground } from "../../page/core-in-background.ts";
+import { ASSETS } from "../page/assets.ts";
 
-export const core = coreInBackground("../engine.wasm", "../core-worker.js");
+export const core = coreInBackground(
+  `${ASSETS}engine.wasm`,
+  `${ASSETS}core-worker.js`
+);

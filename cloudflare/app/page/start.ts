@@ -8,6 +8,7 @@ import { hereIn } from "../door/here.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
+import { ASSETS } from "./assets.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
@@ -32,9 +33,11 @@ const LOST = {
   variant: "error"
 };
 const camp = campInThisTab(
-  `../camps/${key}.json`,
+  `${ASSETS}camps/${key}.json`,
   sessionStorage,
-  core.forSaves
+  core.forSaves,
+  // What the tab keeps it by is the same through every version of this page (assets.ts).
+  `../camps/${key}.json`
 );
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);

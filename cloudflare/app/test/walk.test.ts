@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { BUILT } from "../build.ts";
+import { BUILT, versionIn } from "../build.ts";
 import { notYet } from "../../test/app-doors.ts";
 import {
   focused,
@@ -1068,9 +1068,11 @@ describe("the app, walked", () => {
     ));
 
   it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
-    const file = (name: string): string =>
-      readFileSync(path.join(BUILT, name), "utf8");
-    const [whole, html] = [file("try/app.js"), file("try/medium/index.html")];
+    const file = (name: string): string => readFileSync(name, "utf8");
+    const [whole, html] = [
+      file(path.join(versionIn(), "app.js")),
+      file(path.join(BUILT, "try/medium/index.html"))
+    ];
     const BLANKS = [
       "[WEBSITE]",
       "[EFFECTIVE DATE]",
