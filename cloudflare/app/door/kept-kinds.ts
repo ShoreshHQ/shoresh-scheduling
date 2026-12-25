@@ -4,6 +4,9 @@
  * kept. A new kind is a line here; its shape stays in its family's own file.
  */
 import type { Shape } from "../../../screens/records/shape.ts";
+import { answer, event } from "./learned-book.ts";
+import { accepted } from "./accepted-lines.ts";
+import { rainMarks } from "./rain-marks.ts";
 import {
   camper,
   camperChoices,
@@ -22,15 +25,19 @@ import {
   locationType,
   more
 } from "./setup-rows.ts";
-import { started } from "./since.ts";
+import { carriedSpecials } from "./week-specials.ts";
 
 export const KINDS = {
   /** What a schedule is, whichever family made it. */
   schedules: schedule,
   /** When and why one was saved, and when it was published. */
   scheduleFacts: facts,
-  /** Setup as it was when a schedule was started or built. */
-  startedFrom: started,
+  /** The special days and events one was published with. */
+  publishedSpecials: carriedSpecials,
+  /** What a rainy day left on a schedule's days. */
+  rainMarks,
+  /** What a person said is fine in a schedule, under its id. */
+  acceptedLines: accepted,
   campNamed,
   archivedSeasons: archivedSeason,
   copiedFrom,
@@ -38,6 +45,9 @@ export const KINDS = {
   goneHolders: goneHolder,
   /** What else is known of a location, an activity or a person. */
   setupMore: more,
+  /** What the camp remembers, and what happened to it. */
+  learned: answer,
+  learnedEvents: event,
   /** The season's campers, and what each chose in one set's week (a run). */
   campers: camper,
   electiveRuns: electiveRun,

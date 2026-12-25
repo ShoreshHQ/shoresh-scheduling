@@ -675,6 +675,7 @@
       "recurringActivity": "rec2"
     }
   ],
+  "replacedDates": [],
   "schedule": {
     "option": null,
     "days": [

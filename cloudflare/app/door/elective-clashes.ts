@@ -53,7 +53,7 @@ function doingThen({ days, live }: RunNow): Doing[] {
  * Answers ", in use by Teen Swim" by time and place.
  */
 async function addOthers(
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   { setup, run, program, days, live }: RunNow,
   schedules: readonly Built[],
   taken: (At & { readonly place: string | null })[]
@@ -106,7 +106,7 @@ async function addOthers(
 
 /** "Pool, Tuesday, Period 3": each place over what fits, in the order of the week. */
 export async function clashesOf(
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   now: RunNow,
   schedules: readonly Built[]
 ): Promise<string[]> {

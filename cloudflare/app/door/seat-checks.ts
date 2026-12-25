@@ -7,6 +7,7 @@ import {
   archivedRefusal,
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import type { ElectiveTime } from "./elective-core.ts";
 import type { ElectiveRun, Seat } from "./elective-rows.ts";
@@ -18,7 +19,6 @@ import {
   type FromServer
 } from "./errors.ts";
 import type { Here } from "./here.ts";
-import { dayWords } from "./start-week.ts";
 import { setupWordsOf, type Words } from "./words.ts";
 
 export const notSent = (what: string): FromServer =>
@@ -180,7 +180,7 @@ export const timeIn = (
 export const timeWords = (
   setup: RunNow["setup"],
   { day, blockName }: ElectiveTime
-): string => `${dayWords(setup, day)}, ${blockName}`;
+): string => `${sayDay(setup, day)}, ${blockName}`;
 
 /**
  * A seat with the time its camper takes there. Refused when they have none, or when it doesn't offer what the seat is in.

@@ -32,7 +32,7 @@ export const seatedBy = (
 ): Seated => ({ day: date, blockId: timeBlock, group, offering });
 
 export const countsOf = (
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   times: readonly ElectiveTime[],
   {
     seated = [],
@@ -54,7 +54,7 @@ export const countsOf = (
 
 /** An offering's seats, and those free beside these locked ones; null for no limit. */
 export const limitOf = (
-  camp: Pick<CampInTab, "askCore">,
+  camp: Pick<CampInTab, "askCoreRaw">,
   offering: SeasonSetup["offerings"][number] | undefined,
   locked = 0
 ): Promise<{ readonly limit: number | null; readonly free: number | null }> =>

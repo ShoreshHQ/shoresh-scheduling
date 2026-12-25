@@ -51,9 +51,12 @@ registerHooks({
 const { answerWith, apexCall, isAnswered } =
   await import("../app/door/calls.ts");
 const door = await import("../app/door/camp.ts");
+/** Said where a test means the season the screens open on. */
+export const OPEN_SEASON = door.OPEN_SEASON;
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");
+const { learned } = await import("../app/door/learned.ts");
 const { FILES } = await import("../app/door/table.ts");
 /** The camp in a tab, over the core itself unless the test gives another. */
 export const campInThisTab = (
@@ -62,7 +65,7 @@ export const campInThisTab = (
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
   door.campInThisTab(file, storage, askCore);
-export { answerWith, doorOver, FAMILIES, FILES, hereIn, rootsSeats };
+export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
 
 type Call = (sent?: object) => Promise<unknown>;
 /** Asks the door, as a screen asks it. */

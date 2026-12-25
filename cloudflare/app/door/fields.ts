@@ -125,6 +125,11 @@ const DESCRIBED = {
       "FixedActivity",
       "RecurringActivity"
     ]
+  },
+  SpecialDay: { list: "specialDays", fields: ["Notes", "SortOrder"] },
+  SpecialEvent: {
+    list: "specialEvents",
+    fields: ["Location", "Notes", "SortOrder"]
   }
 } as const satisfies Record<string, Described>;
 export type Term = keyof typeof DESCRIBED;

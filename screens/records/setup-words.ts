@@ -20,6 +20,7 @@ const TERMS = Object.keys({
   RecurringActivity: true,
   ElectiveSet: true,
   SpecialDay: true,
+  SpecialEvent: true,
   Location: true,
   LocationType: true,
   RainPlan: true,

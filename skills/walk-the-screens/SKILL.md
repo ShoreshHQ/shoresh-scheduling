@@ -21,4 +21,6 @@ public repository, no secrets, nothing goes online.
 
 Report the run's id and commit. A walk proves only the commit it ran on.
 
+A new or changed walk is run at least once, and seen passing, before its branch is called ready: one never run has only been written (2026-12-25: a walk waited for a "Saved" its screen never shows, and two branches failed on it).
+
 On the Mac, under the lock, run only the one walk you are writing or fixing, for minutes at a time.

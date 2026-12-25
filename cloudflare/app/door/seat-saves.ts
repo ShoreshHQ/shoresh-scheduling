@@ -13,6 +13,7 @@ import {
   typed,
   whole
 } from "../../../screens/records/shape.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { answerOf, asked } from "./elective-core.ts";
 import { fingerprint, type RunNow } from "./elective-run.ts";
@@ -33,7 +34,6 @@ import {
 } from "./seat-checks.ts";
 import { countsOf, limitOf, seatedBy } from "./seat-counts.ts";
 import { newId } from "./setup-edit.ts";
-import { dayWords } from "./start-week.ts";
 import type { Words } from "./words.ts";
 
 const MANY = 100_000;
@@ -175,7 +175,7 @@ async function refuseOver(
     if (free !== null && placed > free) {
       const at = times.find(({ key }) => key === time);
       throw refusalFromServer(
-        `"${activityOf(now, offering)}" has more campers than ${words.pIn("Seats")} on ${dayWords(now.setup, at?.day ?? "")}, ${at?.blockName ?? ""}. Assign again.`
+        `"${activityOf(now, offering)}" has more campers than ${words.pIn("Seats")} on ${sayDay(now.setup, at?.day ?? "")}, ${at?.blockName ?? ""}. Assign again.`
       );
     }
   }

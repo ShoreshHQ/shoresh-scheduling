@@ -21,6 +21,7 @@ export function setupUnderTest(
     (await local.run({ query: text, values }))[0]?.rows ?? [];
   return {
     setup: local.setup,
+    records: local.records,
     again: async () => {
       await local.restart();
       return local.setup;

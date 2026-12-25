@@ -8,6 +8,7 @@
  */
 import {
   KINDS,
+  MOST_NOTES,
   type Kind,
   type SeasonSetup,
   type SentChange,
@@ -38,6 +39,10 @@ import {
   seasonSaveRefusal
 } from "../setup/season.ts";
 import { setTimeRefusals } from "../setup/set-times.ts";
+import {
+  specialDateRefusal,
+  specialItemRefusal
+} from "../setup/special-items.ts";
 import { timeBlockRefusal } from "../setup/time-blocks.ts";
 import { weekExceptionRefusal } from "../setup/week-exceptions.ts";
 import { weekRefusal } from "../setup/weeks.ts";
@@ -139,6 +144,30 @@ function setTimeBroken(
     first: each(all.slice(0, all.length - fields.length)),
     then: each(fields)
   };
+}
+
+/** A special day or a special event. */
+function specialItemBroken(
+  term: "SpecialDay" | "SpecialEvent",
+  { id, name, notes }: SentRow<"specialDays"> | SentRow<"specialEvents">,
+  { next, words }: About,
+  savedName: string | undefined
+): Broken {
+  if (notes !== null && notes.length > MOST_NOTES) {
+    return {
+      first: [{ about: "notes", words: named(savedName ?? name, TOO_LONG) }]
+    };
+  }
+  const rows = term === "SpecialDay" ? next.specialDays : next.specialEvents;
+  const others = rows.filter((row) => row.id !== id).map((row) => row.name);
+  const taken = specialItemRefusal(
+    term,
+    name,
+    others,
+    words().words,
+    savedName
+  );
+  return { first: taken === null ? [] : [{ about: "name", words: taken }] };
 }
 
 const REFUSALS: {
@@ -325,7 +354,14 @@ const REFUSALS: {
     return {
       first: one(weekExceptionRefusal(row, season, () => season, words().words))
     };
-  }
+  },
+  specialDays: (row, about, savedName) =>
+    specialItemBroken("SpecialDay", row, about, savedName),
+  specialEvents: (row, about, savedName) =>
+    specialItemBroken("SpecialEvent", row, about, savedName),
+  specialDates: (row, { next, words }) => ({
+    first: one(specialDateRefusal(row, next, words().words))
+  })
 };
 
 /** Whether two rows of a kind say the same, whatever order their fields are in. */

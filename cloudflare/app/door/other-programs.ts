@@ -20,7 +20,7 @@ interface Use {
   readonly groups: 1;
   readonly names: readonly string[];
 }
-type Camp = Pick<CampInTab, "askCore">;
+type Camp = Pick<CampInTab, "askCoreRaw">;
 
 /** What is placed at once, never an elective set, a trip or a cell left open. */
 const SET_UP = new Set(["A", "F", "R"]);
@@ -109,7 +109,7 @@ export async function otherProgramsUse(
       (await laidDown(
         setup,
         { season, program: other.id, week },
-        camp.askCore
+        camp.askCoreRaw
       ));
     uses.push(...days.flatMap((day) => usesOn(day, setup, isOff)));
   }

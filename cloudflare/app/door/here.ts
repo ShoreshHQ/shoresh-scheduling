@@ -1,10 +1,11 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
 import type { Day, OpenedWeek } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
+import { seasonOrOpen, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
+import { rainOf, type RainDays } from "./rain-marks.ts";
 import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
@@ -21,7 +22,20 @@ const scheduleGone = (): ReturnType<typeof refusalFromServer> =>
   refusalFromServer("That schedule wasn't found. Reload the page.");
 
 export type { Row };
-export type Week = OpenedWeek;
+
+/** The rows a screen sent, each as one: what is no row at all has nothing in it, so it is refused as that. */
+export const rowsSent = (value: unknown): Row[] =>
+  Array.isArray(value)
+    ? value.map((one: unknown) =>
+        typeof one === "object" && one !== null ? (one as Row) : {}
+      )
+    : [];
+/** A week, and the season's special days and events with the days they are on. */
+export type Week = OpenedWeek &
+  Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates"> & {
+    /** What rainy days left on its days. */
+    readonly rain: RainDays;
+  };
 /** A schedule there is, whichever family has it. */
 export type Built = Omit<Schedule, "revision" | "days"> & {
   readonly days: readonly Schedule["days"][number][];
@@ -120,7 +134,7 @@ export function hereIn(
   const opened = async (program?: unknown, week?: unknown): Promise<Week> => {
     const { sIn: word } = setupWordsOf(await camp.campWords());
     const now = await setup(
-      week ?? program,
+      seasonOrOpen(week ?? program),
       refusalFromServer(`That ${word("Week")} wasn't found. Reload the page.`)
     );
     const { season, programs, weeks, campWords } = now;
@@ -140,7 +154,14 @@ export function hereIn(
     if ("failure" in read) {
       throw thrown(read.failure);
     }
-    return namedNow(weekInOrder(read.answer, now));
+    const { specialDays, specialEvents, specialDates } = now;
+    return namedNow({
+      ...weekInOrder(read.answer, now),
+      specialDays,
+      specialEvents,
+      specialDates,
+      rain: rainOf(camp, draftOf(read.answer.program.id, read.answer.week.id))
+    });
   };
 
   const schedules = async (): Promise<Built[]> => [
@@ -166,6 +187,7 @@ export function hereIn(
       return namedNow({
         ...week,
         schedule: { option, notes, days },
+        rain: rainOf(camp, kept.id),
         seen: String(revision)
       });
     }

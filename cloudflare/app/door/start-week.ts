@@ -11,11 +11,7 @@ import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { KeptWeek } from "../../../screens/records/setup-in-memory.ts";
 import { startWeek } from "../../../screens/records/start.ts";
 import { groupsAway } from "../../../screens/setup/week-exceptions.ts";
-import {
-  campFirstDay,
-  weekdayIndex,
-  weekdayOf
-} from "../../../screens/setup/weekdays.ts";
+import { sayDay } from "../../../screens/setup/day-words.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { setupWordsOf } from "./words.ts";
 
@@ -32,8 +28,7 @@ function whyNot(
       groupsAway: groupsAway(setup.weekExceptions),
       fixedActivities: [],
       recurringActivities: [],
-      electiveSets: [],
-      specialDays: []
+      electiveSets: []
     },
     program,
     week,
@@ -44,23 +39,39 @@ function whyNot(
     : null;
 }
 
-const requestFor = (setup: SeasonSetup, { program, week }: WhichWeek): string =>
-  JSON.stringify({
-    call: "startWeek",
-    program,
-    week,
-    setup: {
-      ...setup,
-      fixedActivities: setup.fixedActivities.map((one) => ({
-        ...one,
-        // None, said as a number; the core reads only 1 or more.
-        earlyBlocks: one.earlyBlocks === 0 ? null : one.earlyBlocks
-      })),
-      coverages: setup.whoRows,
-      // Special days are another family's, which has none here yet.
-      specialDates: []
-    }
-  });
+/** A season's setup as the core's set times read it (docs/conversion/core-shape.md, section 4). */
+export const setupForCore = (
+  setup: Pick<SeasonSetup, "fixedActivities" | "whoRows" | "specialDates">
+): object => ({
+  ...setup,
+  fixedActivities: setup.fixedActivities.map((one) => ({
+    ...one,
+    // None, said as a number; the core reads only 1 or more.
+    earlyBlocks: one.earlyBlocks === 0 ? null : one.earlyBlocks
+  })),
+  coverages: setup.whoRows,
+  // An event replaces no day.
+  specialDates: setup.specialDates.filter(
+    ({ specialDay }) => specialDay !== null
+  )
+});
+
+/** The core's answer to one request; no reply, or what it refuses, is thrown. */
+export async function askedOf(
+  askCore: AskCore,
+  request: Readonly<Record<string, unknown>>
+): Promise<unknown> {
+  let reply: Answer<unknown>;
+  try {
+    reply = JSON.parse(await askCore(JSON.stringify(request))) as typeof reply;
+  } catch {
+    throw thrown({ kind: "noAnswer" });
+  }
+  if ("failure" in reply) {
+    throw thrown(reply.failure);
+  }
+  return reply.answer;
+}
 
 /** One locked placement: the time blocks it is in, and what it is (null: locked Open). */
 interface Locked {
@@ -144,15 +155,6 @@ function withLocked(
   return { day: { ...day, items, rows, locks }, left };
 }
 
-/** "Monday", or "Day 1" in a season that numbers its days (Apex DayWords.say). */
-export const dayWords = (
-  { season, programs }: Pick<SeasonSetup, "season" | "programs">,
-  date: string
-): string =>
-  season.numberedDays
-    ? `Day ${String(((weekdayIndex(date) - (campFirstDay(programs, season.startDate) - 1) + 7) % 7) + 1)}`
-    : weekdayOf(date);
-
 interface CoreWeek {
   readonly days: readonly Omit<Day, "locks">[];
   /** Each set time whose cells were taken already. */
@@ -163,22 +165,17 @@ interface CoreWeek {
   }[];
 }
 
-async function askedOf(
+const laidByCore = async (
   setup: SeasonSetup,
-  which: WhichWeek,
+  { program, week }: WhichWeek,
   askCore: AskCore
-): Promise<CoreWeek> {
-  let reply: Answer<CoreWeek>;
-  try {
-    reply = JSON.parse(await askCore(requestFor(setup, which))) as typeof reply;
-  } catch {
-    throw thrown({ kind: "noAnswer" });
-  }
-  if ("failure" in reply) {
-    throw thrown(reply.failure);
-  }
-  return reply.answer;
-}
+): Promise<CoreWeek> =>
+  (await askedOf(askCore, {
+    call: "startWeek",
+    program,
+    week,
+    setup: setupForCore(setup)
+  })) as CoreWeek;
 
 /** The fixed and recurring activities where a blank week puts them; nothing for one that can't be started. */
 export const laidDown = async (
@@ -187,7 +184,7 @@ export const laidDown = async (
   askCore: AskCore
 ): Promise<CoreWeek["days"]> =>
   whyNot(setup, which) === null
-    ? (await askedOf(setup, which, askCore)).days
+    ? (await laidByCore(setup, which, askCore)).days
     : [];
 
 export async function startedWeek(
@@ -200,12 +197,13 @@ export async function startedWeek(
   if (why !== null) {
     throw refusalFromServer(why);
   }
-  const { days, notPlaced } = await askedOf(setup, which, askCore);
+  const { program, week } = which;
+  const { days, notPlaced } = await laidByCore(setup, which, askCore);
   const had = before.find(
-    ({ season, program, week }) =>
-      season === which.season &&
-      program === which.program &&
-      week === which.week
+    (one) =>
+      one.season === which.season &&
+      one.program === program &&
+      one.week === week
   );
   const activities = new Set(setup.activities.map(({ id }) => id));
   const names = new Map(
@@ -230,7 +228,7 @@ export async function startedWeek(
     return {
       day: whole,
       left: [...taken, ...left].map(
-        (line) => `${line} · ${dayWords(setup, day.date)}`
+        (line) => `${line} · ${sayDay(setup, day.date)}`
       )
     };
   });

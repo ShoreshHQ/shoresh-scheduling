@@ -94,14 +94,14 @@ describe("the core, asked for seats", () => {
     const today = await todaysSeats();
     assert.deepEqual(
       await answerOf(
-        { askCore: (text) => Promise.resolve(replyTo(text)) },
+        { askCoreRaw: (text) => Promise.resolve(replyTo(text)) },
         request
       ),
       today.assignSeats(INPUT)
     );
     // The reason it didn't start is said, not only that nothing answered.
     const saidOf = (why: Error): Promise<unknown> =>
-      answerOf({ askCore: () => Promise.reject(why) }, request).catch(
+      answerOf({ askCoreRaw: () => Promise.reject(why) }, request).catch(
         (error: unknown) => error
       );
     const broken = { kind: "unexplained" } as const;

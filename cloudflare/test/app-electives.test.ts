@@ -15,6 +15,7 @@ import {
   doorOver,
   fileOf,
   hereIn,
+  OPEN_SEASON,
   tab
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
@@ -122,7 +123,9 @@ const setUp = async (
     readonly id?: string;
   }[]
 ): Promise<void> => {
-  await camp.changeSetup(() => ({ rows: rows as readonly RowChange[] }));
+  await camp.changeSetup(() => ({ rows: rows as readonly RowChange[] }), {
+    of: OPEN_SEASON
+  });
 };
 const keepRow = (
   kind: "campers" | "electiveRuns" | "seats" | "camperChoices",
