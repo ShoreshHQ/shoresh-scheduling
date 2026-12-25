@@ -358,6 +358,32 @@ Each rule is clue, meaning, example, test.
     `ManualWeekPlacements.noRoomFor`; `connect/client.js`
     `notPlacedOf`, `connect/exports.js` `notPlacedIn`.
 
+21. **Back to back is judged within the regular day** (coordinator, 2026-12-25).
+    Clue: a program whose timetable also holds a day's own blocks (rule 3): Friday on 8:00-8:30,
+    8:40-9:10, beside a regular 8:00-8:45, 8:50-9:35.
+    Meaning: the time block after a regular one is the next regular one; another day's own blocks
+    never come between, in a double period (ADR 0006 §23), an elective set's time (ELECT-7.2), or
+    how long a fixed or recurring activity runs. A real gap in the day (lunch, more than ten
+    minutes) still ends the run. A special day's own block is no time block of the program, so it
+    is never a linked choice's or an elective set's time.
+    Example: Hiking, Fishing, Kayaking over Tuesday's first two periods is a linked choice each,
+    whether or not Friday is short.
+    Test: `ownTimes.test.js`. Code: `structure.js` `buildTimetables` (the regular blocks first),
+    `electives.js` `doublePeriods`, `setTime`; `version.js` `gridOf` puts a special day's in time
+    order.
+
+22. **The same files again meet the special day they made** (coordinator, 2026-12-25).
+    Clue: rule 11, and the camp's special day on that day has exactly the times the files' special
+    day would have, whatever it is called now.
+    Meaning: it is that special day, with the other program's groups in it. So their day is left
+    out of their week as it was the first time, its cells listed as not placed ("already has
+    …"), and the week kept last time is the same one, not kept twice. A special day of any
+    other times is the camp's own, and the other program's day stays under it (rule 11). A
+    single-day file's special day (rule 16) already there: the week file's own day stays
+    underneath, as the first time.
+    Test: "INGEST-4.22: the same files again bring in the same weeks: …"; its counter-case. Code:
+    `version.js` `isTheFilesDay`.
+
 ## Known limits
 
 - A day whose blocks differ in some weeks and not others, on several weekdays, still reads as a

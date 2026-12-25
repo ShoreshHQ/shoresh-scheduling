@@ -758,6 +758,13 @@ export function buildTimetables(pages, placements, answers = {}) {
     t.blocks.forEach((b) => {
       b.ownDay = !!(t.ownKeys && t.ownKeys.has(b.key));
     });
+    // INGEST-4.21: the regular day's blocks first, so the next one is the next of that day.
+    const { aliases } = t.blocks;
+    t.blocks = [
+      ...t.blocks.filter((b) => !b.ownDay),
+      ...t.blocks.filter((b) => b.ownDay)
+    ];
+    t.blocks.aliases = aliases;
     delete t.ownKeys;
     for (const [key, value] of blockAt) {
       if (

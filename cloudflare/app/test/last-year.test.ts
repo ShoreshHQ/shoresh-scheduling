@@ -233,13 +233,17 @@ describe("last year's schedules in Chrome", () => {
       assert.equal(undone.versions, 2);
     }));
 
-  // Two files: with a day of other times in one, the review offers no linked choices (importEngine).
+  // A day of other times beside them never comes between a double period's two blocks (INGEST-4.21).
   for (const { what, shot, friday, brings } of [
     {
       what: "a short Friday as a special day",
       shot: "short-friday",
       friday: ["8:00-8:30", "8:40-9:10", "9:20-9:50"],
-      brings: { specialDays: ["Week 1 Friday"], dates: ["Friday"], linked: [] }
+      brings: {
+        specialDays: ["Week 1 Friday"],
+        dates: ["Friday"],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
     },
     {
       what: "double periods as linked choices",
@@ -302,11 +306,6 @@ describe("last year's schedules in Chrome", () => {
           .getByText("Import undone. Removed what it added", { exact: false })
           .first()
           .waitFor();
-        // Until Roots reads its table again after an Undo (branch fix/double-periods-own-times).
-        await page.locator('c-menu [data-screen="activities"]').click();
-        await offered.waitFor({ state: "hidden" });
-        await page.locator('c-menu [data-screen="roots"]').click();
-        await page.locator('c-roots [data-card="weeks"]').waitFor();
         await offered.waitFor({ state: "detached" });
         await picture(page, `${shot}-5-undone`);
         assert.deepEqual(await keptOf(page), nothing);

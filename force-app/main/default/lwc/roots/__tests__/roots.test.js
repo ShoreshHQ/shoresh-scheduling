@@ -419,6 +419,25 @@ describe("c-roots: the hand, what needs a look (slice R2)", () => {
     expect(calm.textContent).toBe("Nothing needs a look");
   });
 
+  it("reads its table again when the season is read again while it is shown, as after an Undo pressed there", async () => {
+    const element = await render(SETUP, {
+      table: { ...TABLE, noted: [{ kind: "T", name: "Zoo Trip" }] }
+    });
+    const shown = () => handCards(element).map((c) => c.dataset.hand);
+    const trip = shown().find((key) => /Zoo Trip/i.test(key));
+    expect(trip).toBeTruthy();
+    getTable.mockResolvedValue(TABLE);
+    // The page hands over the season as it is now: the trip went with the import.
+    element.setup = nsRecord({ ...SETUP });
+    await flush();
+    expect(getTable).toHaveBeenCalledTimes(2);
+    expect(shown()).not.toContain(trip);
+    // Drawn again with the same season, it asks nothing.
+    element.problems = [...element.problems];
+    await flush();
+    expect(getTable).toHaveBeenCalledTimes(2);
+  });
+
   it("holds still while Roots is away, and changes on the next visit once the table is read", async () => {
     const element = await render();
     const before = handCards(element).map((c) => c.dataset.hand);
