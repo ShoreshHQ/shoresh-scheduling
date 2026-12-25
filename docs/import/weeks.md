@@ -340,12 +340,13 @@ Each rule is clue, meaning, example, test.
     A week imported before this rule still holds the block or group twice. It is joined as it is
     read, and the stored version is never changed: a locked cell stays before an unlocked one, else
     the first. What had no room is listed when the week is restored or opened, on the Schedules
-    page, in a special day's own schedule and to an AI that reads the draft: "Not placed: the cell
-    was taken" (CORE-6.1). A day with either one twice is refused when it is saved.
+    page, in a special day's own schedule and to an AI that reads the draft or the published
+    week: "Not placed: the cell was taken" (CORE-6.1). A day with either one twice is refused when
+    it is saved.
     Test: `joined.test.js`; `ScheduleGridJoinsTest` and the shared cases
     `staticresources/JoinExamples.json`, which the Rust core builds in `joined-day.test.ts`. Code:
-    `version.js` `gridOf`; `ScheduleGridJoins`,
-    `ScheduleDays.readDay`, `ScheduleDaySaves`.
+    `version.js` `gridOf`; `ScheduleGridJoins`, `ScheduleDays.readDay`, `ScheduleDaySaves`;
+    `connect/client.js` `notPlacedOf`.
 
 ## Known limits
 
