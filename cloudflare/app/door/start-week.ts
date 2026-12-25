@@ -163,6 +163,33 @@ interface CoreWeek {
   }[];
 }
 
+async function askedOf(
+  setup: SeasonSetup,
+  which: WhichWeek,
+  askCore: AskCore
+): Promise<CoreWeek> {
+  let reply: Answer<CoreWeek>;
+  try {
+    reply = JSON.parse(await askCore(requestFor(setup, which))) as typeof reply;
+  } catch {
+    throw thrown({ kind: "noAnswer" });
+  }
+  if ("failure" in reply) {
+    throw thrown(reply.failure);
+  }
+  return reply.answer;
+}
+
+/** The fixed and recurring activities where a blank week puts them; nothing for one that can't be started. */
+export const laidDown = async (
+  setup: SeasonSetup,
+  which: WhichWeek,
+  askCore: AskCore
+): Promise<CoreWeek["days"]> =>
+  whyNot(setup, which) === null
+    ? (await askedOf(setup, which, askCore)).days
+    : [];
+
 export async function startedWeek(
   setup: SeasonSetup,
   which: WhichWeek,
@@ -173,15 +200,7 @@ export async function startedWeek(
   if (why !== null) {
     throw refusalFromServer(why);
   }
-  let reply: Answer<CoreWeek>;
-  try {
-    reply = JSON.parse(await askCore(requestFor(setup, which))) as typeof reply;
-  } catch {
-    throw thrown({ kind: "noAnswer" });
-  }
-  if ("failure" in reply) {
-    throw thrown(reply.failure);
-  }
+  const { days, notPlaced } = await askedOf(setup, which, askCore);
   const had = before.find(
     ({ season, program, week }) =>
       season === which.season &&
@@ -197,7 +216,6 @@ export async function startedWeek(
       ...setup.electiveSets
     ].map(({ id, name }) => [id, name])
   );
-  const { days, notPlaced } = reply.answer;
   const made = days.map((day) => {
     const { day: whole, left } = withLocked(
       day,

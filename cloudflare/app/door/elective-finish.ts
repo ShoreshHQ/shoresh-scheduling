@@ -101,20 +101,13 @@ async function refuseOver(
 }
 
 async function refuseClashes(
-  camp: CampInTab,
-  now: RunNow,
-  words: Words
+  { camp, schedules }: Here,
+  now: RunNow
 ): Promise<void> {
-  const clashes = await clashesOf(camp, now);
+  const clashes = await clashesOf(camp, now, await schedules());
   if (clashes.length > 0) {
     throw refusalFromServer(
       `Double-booked on the schedule (${clashes.join("; ")}). Fix it, then finalize.`
-    );
-  }
-  if (now.setup.programs.length > 1) {
-    // Another program may be at the same place then (ELECT-5.13), which this copy can't read yet.
-    throw refusalFromServer(
-      `This copy can't finalize ${words.pIn("Seats")} yet when the ${words.sIn("Season")} has more than one ${words.sIn("Program")}.`
     );
   }
 }
@@ -152,7 +145,7 @@ export async function finalizeRun(
       const { run } = now;
       await refuseUnready(here, now, words);
       await refuseOver(camp, now, words);
-      await refuseClashes(camp, now, words);
+      await refuseClashes(here, now);
       const kept = newSchedule(camp, asStored(await here.schedules(), run), {
         name: `${words.p("Elective")} finalized: ${run.name}`.slice(0, LONGEST),
         reason: "ElectivesFinalized"

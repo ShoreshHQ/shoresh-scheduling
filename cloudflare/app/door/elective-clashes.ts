@@ -5,6 +5,8 @@
 import type { CampInTab } from "./camp.ts";
 import { answerOf, electiveTimes, type ElectiveTime } from "./elective-core.ts";
 import type { RunNow } from "./elective-run.ts";
+import type { Built } from "./here.ts";
+import { heldBy, othersAt, otherProgramsUse } from "./other-programs.ts";
 import { timeWords } from "./seat-checks.ts";
 
 interface At {
@@ -25,14 +27,10 @@ function doingThen({ days, live }: RunNow): Doing[] {
   const slots = new Set(live.times.map((at) => slotOf(at.day, at.blockId)));
   return days.flatMap((day) =>
     day.groups.flatMap((group, g) => {
-      const cells = (day.rows[g] ?? "").split(",");
+      const held = heldBy(day, g);
       return day.blocks.flatMap((block, b): Doing[] => {
-        let from = b;
-        while (from > 0 && cells[from] === "^") {
-          from -= 1;
-        }
-        const item = day.items[Number(cells[from]) - 1];
-        return item === undefined ||
+        const item = held[b] ?? null;
+        return item === null ||
           item.id === null ||
           !slots.has(slotOf(day.date, block.id))
           ? []
@@ -50,10 +48,67 @@ function doingThen({ days, live }: RunNow): Doing[] {
   );
 }
 
+/**
+ * Other programs' groups at the places this run's groups use at its times are taken too (ELECT-5.13).
+ * Answers ", in use by Teen Swim" by time and place.
+ */
+async function addOthers(
+  camp: Pick<CampInTab, "askCore">,
+  { setup, run, program, days, live }: RunNow,
+  schedules: readonly Built[],
+  taken: (At & { readonly place: string | null })[]
+): Promise<Map<string, string>> {
+  const said = new Map<string, string>();
+  if (setup.programs.length < 2) {
+    return said;
+  }
+  const uses = await otherProgramsUse(camp, setup, schedules, {
+    season: run.season,
+    program,
+    week: run.week
+  });
+  const slots = new Map(
+    live.times.map(({ day, blockId }) => [
+      slotOf(day, blockId),
+      { day, block: blockId }
+    ])
+  );
+  for (const [slot, { day, block }] of slots) {
+    const at = days
+      .find(({ date }) => date === day)
+      ?.blocks.find(({ id }) => id === block);
+    const places = new Set(
+      taken.flatMap((one) =>
+        one.place !== null && slotOf(one.day, one.block) === slot
+          ? [one.place]
+          : []
+      )
+    );
+    if (at === undefined || places.size === 0) {
+      continue;
+    }
+    const others = await othersAt(camp, uses, {
+      date: day,
+      block: { start: at.startTime, end: at.endTime },
+      places
+    });
+    for (const { place, groups, inUseBy } of others) {
+      taken.push(
+        ...Array.from({ length: groups }, () => ({ day, block, place }))
+      );
+      if (inUseBy.length > 0) {
+        said.set(`${slot}|${place}`, `, in use by ${inUseBy.join(", ")}`);
+      }
+    }
+  }
+  return said;
+}
+
 /** "Pool, Tuesday, Period 3": each place over what fits, in the order of the week. */
 export async function clashesOf(
   camp: Pick<CampInTab, "askCore">,
-  now: RunNow
+  now: RunNow,
+  schedules: readonly Built[]
 ): Promise<string[]> {
   const { setup, live } = now;
   const doing = doingThen(now);
@@ -109,6 +164,7 @@ export async function clashesOf(
       }
     }
   }
+  const inUseBy = await addOthers(camp, now, schedules, taken);
   const { over } = await answerOf<{
     readonly over: readonly (At & { readonly place: string })[];
   }>(camp, {
@@ -128,7 +184,9 @@ export async function clashesOf(
     const place = setup.locations.find(({ id }) => id === one.place);
     return at === undefined || place === undefined
       ? []
-      : [`${place.name}, ${timeWords(setup, at)}`];
+      : [
+          `${place.name}, ${timeWords(setup, at)}${inUseBy.get(`${slotOf(one.day, one.block)}|${place.id}`) ?? ""}`
+        ];
   });
 }
 

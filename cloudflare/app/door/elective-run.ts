@@ -62,6 +62,8 @@ type Group = SeasonSetup["groups"][number];
 export interface RunNow {
   readonly run: ElectiveRun;
   readonly setup: SeasonSetup;
+  /** Its schedule's. */
+  readonly program: string;
   /** The program's groups, in setup's order. */
   readonly groups: readonly Group[];
   /** The set's, by their activity's name. */
@@ -122,6 +124,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   return {
     run,
     setup,
+    program: itsSchedule.program,
     groups,
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
