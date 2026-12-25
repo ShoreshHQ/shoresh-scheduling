@@ -3,7 +3,7 @@
  * today's screens read, whose names all come from `c/schema`. A blank field is left out, as
  * Salesforce leaves it out; a time is milliseconds since midnight, as Salesforce sends it.
  */
-import { PARENT } from "c/schema";
+import { FIELD, PARENT } from "c/schema";
 import type {
   BuiltWeekSave,
   Day,
@@ -131,8 +131,21 @@ const exceptionRows = (
 ): Row[] => rows.map((one) => asRecord("WeekException", one));
 
 /** The setup's own part of SeasonSetupReader.SeasonSetup; other families give theirs. */
-export const setupRows = (camp: FullSetup, isArchived: boolean): Row => ({
-  season: seasonRow(camp, isArchived),
+export const setupRows = (
+  camp: FullSetup,
+  isArchived: boolean,
+  copiedFrom: { readonly id: string; readonly name: string } | null
+): Row => ({
+  season: {
+    ...seasonRow(camp, isArchived),
+    ...(copiedFrom !== null && {
+      [named(FIELD, "Season", "CopiedFrom")]: copiedFrom.id,
+      [named(PARENT, "Season", "CopiedFrom")]: {
+        Id: copiedFrom.id,
+        Name: copiedFrom.name
+      }
+    })
+  },
   weeks: camp.weeks.map((one) => asRecord("Week", one)),
   weekExceptions: exceptionRows(camp.weekExceptions),
   programs: camp.programs.map((program) => {

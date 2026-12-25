@@ -158,7 +158,12 @@ export function asKept(camp: Camp): KeptCamp {
           groups: camp.groups,
           timeBlocks: camp.timeBlocks.map((one) => ({ ...one, program })),
           locations: camp.locations,
-          activities: camp.activities,
+          // A blank "how many at once" builds as 1 (docs/engine/protocol.md 1.5), but no screen saves one.
+          activities: camp.activities.map((one) =>
+            one.groupsAtOnce === null && !one.noGroupLimit
+              ? { ...one, groupsAtOnce: 1 }
+              : one
+          ),
           eligibilities: camp.eligibilities,
           offTimes: camp.offTimes,
           staffMembers: camp.staffMembers,
