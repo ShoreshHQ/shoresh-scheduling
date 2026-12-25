@@ -41,5 +41,56 @@
       "days": ["Wednesday"]
     }
   ],
-  "coverages": []
+  "places": [{ "id": "loc5", "groupsThatFit": 12 }],
+  "coverages": [
+    {
+      "id": "cov1",
+      "recurringActivity": "rec1",
+      "electiveSet": null,
+      "division": null,
+      "group": "g00"
+    },
+    {
+      "id": "cov2",
+      "recurringActivity": "rec1",
+      "electiveSet": null,
+      "division": null,
+      "group": "g01"
+    },
+    {
+      "id": "cov3",
+      "recurringActivity": "rec1",
+      "electiveSet": null,
+      "division": null,
+      "group": "g02"
+    },
+    {
+      "id": "cov4",
+      "recurringActivity": null,
+      "electiveSet": "a0K5g00000Chug1",
+      "division": "div1",
+      "group": null
+    },
+    {
+      "id": "cov5",
+      "recurringActivity": null,
+      "electiveSet": "a0K5g00000Chug1",
+      "division": "div2",
+      "group": null
+    },
+    {
+      "id": "cov6",
+      "recurringActivity": null,
+      "electiveSet": "a0K5g00000Chug1",
+      "division": null,
+      "group": "g08"
+    },
+    {
+      "id": "cov7",
+      "recurringActivity": null,
+      "electiveSet": "a0K5g00000Chug1",
+      "division": null,
+      "group": "g10"
+    }
+  ]
 }

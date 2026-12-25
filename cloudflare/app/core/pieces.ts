@@ -26,14 +26,14 @@ export async function buildInPieces(
   const wanted = (): boolean => {
     if (!stopped && !stillWanted()) {
       stopped = true;
-      core.stop();
+      core.forBuilds.stop();
     }
     return !stopped;
   };
   const asking = setInterval(wanted, ASK_MS);
   try {
     const week = weekIn(
-      await core.ask(await requestFor(input), (part, said) => {
+      await core.forBuilds.ask(await requestFor(input), (part, said) => {
         if (wanted()) {
           now = said === null ? now : JSON.parse(said);
           onProgress(part, now);

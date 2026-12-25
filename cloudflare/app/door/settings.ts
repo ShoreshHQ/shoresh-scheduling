@@ -16,5 +16,5 @@ export const settings = ({ setup }: Here): Family => ({
     // A support code's detail isn't kept: the console has it (c/errors says so).
     "ErrorCodes.keepFromScreen": () => Promise.resolve(false)
   },
-  parts: { seasonSetup: (week) => ({ labels: labelsOf(week) }) }
+  parts: { seasonSetup: (setup) => ({ labels: labelsOf(setup) }) }
 });
