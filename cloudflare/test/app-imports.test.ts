@@ -8,14 +8,17 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import { answerRow, keptAnswer } from "../app/door/learned-book.ts";
 import {
   answerWith,
   ask,
   campInThisTab,
   doorOver,
   fileOf,
+  hereIn,
   tab
 } from "./app-doors.ts";
+import { generated } from "./engine.ts";
 
 const CAMP = campWithTimes("medium");
 const MEDIUM = fileOf(CAMP);
@@ -145,6 +148,30 @@ const CHANGED =
 
 const opened = (): void => {
   camp = campInThisTab(MEDIUM, storage);
+  answerWith(doorOver(camp));
+};
+/** The same camp with a second week. */
+const twoWeeks = (): void => {
+  const file = JSON.parse(
+    decodeURIComponent(MEDIUM.slice(MEDIUM.indexOf(",") + 1))
+  ) as {
+    seasons: {
+      setup: { season: { endDate: string }; weeks: { id: string }[] };
+    }[];
+  };
+  const [season] = file.seasons;
+  const [week] = season?.setup.weeks ?? [];
+  assert.ok(season && week);
+  season.setup.season.endDate = "2026-07-17";
+  season.setup.weeks.push({
+    ...week,
+    id: "w3",
+    ...{ name: "Week 2", startDate: "2026-07-13", endDate: "2026-07-17" }
+  });
+  camp = campInThisTab(
+    `data:application/json,${encodeURIComponent(JSON.stringify(file))}`,
+    storage
+  );
   answerWith(doorOver(camp));
 };
 beforeEach(() => {
@@ -396,6 +423,35 @@ describe("a list saved", () => {
     );
   });
 
+  it("takes a time block's part of day as the file has it, and works it out when it has none", async () => {
+    const block = (Name: string, more: Fields): Sent => ({
+      kind: "TimeBlock",
+      key: Name,
+      fields: { Name, StartTime__c: "16:00", EndTime__c: "16:45", ...more },
+      refs: { Program__c: "p2" }
+    });
+    await save([block("One", { PartOfDay__c: "Morning" }), block("Two", {})]);
+    const { timeBlocks } = await camp.setup();
+    assert.equal(named(timeBlocks, "One").partOfDay, "Morning");
+    assert.equal(named(timeBlocks, "Two").partOfDay, "Afternoon");
+  });
+
+  it("adds no second mark for a week an item is off already, and one for another week", async () => {
+    twoWeeks();
+    const off = (week: string): Sent => ({
+      kind: "WeekException",
+      key: `WeekException:g06:${week}`,
+      refs: { Week__c: week, Group__c: "g06" }
+    });
+    const { added, importId } = await save([off("w2"), off("w3")]);
+    assert.deepEqual(added, { WeekException: 1 });
+    undid(await undo(importId), { removed: 1 });
+    assert.equal(
+      (await camp.setup()).weekExceptions.length,
+      CAMP.weekExceptions.length
+    );
+  });
+
   it("moves the weeks with a program's new days, and Undo puts both back", async () => {
     const { weeks: before } = await camp.setup();
     const { weeksFollowed, changed, importId } = await save([
@@ -606,22 +662,65 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     });
   });
 
-  it("when something changes while it waits its turn", async () => {
+  it("when something changes while it waits its turn", async (t) => {
     const { seen } = await review();
-    const mine = sendPlan({ seen, records: [good] });
-    const theirs = byHand(
-      "Location",
-      "loc1",
-      { Area__c: "Main Building" },
-      { Area__c: "Hill" }
+    const { subtle } = globalThis.crypto;
+    const digest = subtle.digest.bind(subtle);
+    // The setup is read, its stamp is being worked out, and just then someone saves.
+    t.mock.method(
+      subtle,
+      "digest",
+      async (...how: Parameters<typeof digest>) => {
+        t.mock.restoreAll();
+        const made = await digest(...how);
+        await byHand(
+          "Location",
+          "loc1",
+          { Area__c: "Main Building" },
+          { Area__c: "Hill" }
+        );
+        return made;
+      }
     );
-    const [one] = await Promise.allSettled([mine, theirs]);
-    const { locations } = await camp.setup();
-    assert.equal(named(locations, "Gym").area, "Hill");
-    assert.equal(
-      locations.some(({ name }) => name === "Brand New"),
-      one.status === "fulfilled"
+    await refused(sendPlan({ seen, records: [good] }), CHANGED);
+    assert.equal(named((await camp.setup()).locations, "Gym").area, "Hill");
+  });
+
+  it("when an answer or an import came since it was reviewed", async () => {
+    const { seen } = await review();
+    const [row] = [answerRow({ id: "learned-1", question: "q", answer: "a" })];
+    camp.keep([keptAnswer(row)]);
+    await assert.rejects(sendPlan({ seen, records: [good] }), says(CHANGED));
+    const { seen: before } = await review();
+    // The setup is as it was, but the last import isn't.
+    const area: Sent = {
+      kind: "Location",
+      id: "loc1",
+      fields: { Area__c: "Hill" },
+      seen: { fields: { Area__c: "Main Building" } }
+    };
+    await undo((await save([area])).importId);
+    await assert.rejects(
+      sendPlan({ seen: before, records: [good] }),
+      says(CHANGED)
     );
+  });
+
+  it("when what it would write over is too long to be undone later", async () => {
+    const notes = (text: string, was: string | null): Sent[] =>
+      CAMP.activities.map(({ id }) => ({
+        kind: "Activity",
+        id,
+        fields: { Notes__c: text },
+        seen: { fields: { Notes__c: was } }
+      }));
+    const [long, other] = ["a".repeat(32_000), "b".repeat(32_000)];
+    const { importId } = await save(notes(long, null));
+    await assert.rejects(
+      save(notes(other, long)),
+      says(/^This list is too long to be undone later/)
+    );
+    assert.equal((await review()).lastImport?.["Id"], importId);
   });
 
   it("when it holds what this copy can't keep yet, naming each", async () => {
@@ -682,7 +781,7 @@ describe("the answers an import was given", () => {
       remember: [
         { key: "q1", answer: "old" },
         { key: "q1", answer: "a", shape: "camp", suggested: true },
-        { key: "q2", answer: "x".repeat(300) }
+        { key: "q2", answer: "x".repeat(300), shape: "s".repeat(70) }
       ],
       autoApplied: [
         { key: "p", answer: "same" },
@@ -705,6 +804,10 @@ describe("the answers an import was given", () => {
         .length,
       255
     );
+    assert.equal(
+      String((await known()).find(({ key }) => key === "q2")?.["shape"]).length,
+      64
+    );
     const first = happened();
     assert.deepEqual(first.map((one) => (one as string[])[0]).sort(), [
       "answered",
@@ -720,7 +823,7 @@ describe("the answers an import was given", () => {
     );
     await save([place("Three")], {
       remember: [{ key: "q1", answer: "b" }],
-      forget: ["q2", "q2", "never asked"]
+      forget: ["q2", "q2", "never asked", "q1"]
     });
     assert.deepEqual(
       (await known()).map(({ key, answer }) => [key, answer]),
@@ -736,6 +839,15 @@ describe("the answers an import was given", () => {
         ["forgotten", "q2"]
       ]
     );
+  });
+
+  it("are never what Shoresh only guessed", async () => {
+    camp.keep([
+      keptAnswer(
+        answerRow({ id: "g1", question: "g", answer: "5", guess: "loc1|x" })
+      )
+    ]);
+    assert.deepEqual(await known(), []);
   });
 
   it("stay when it is undone, and are only this camp's", async () => {
@@ -858,7 +970,7 @@ describe("Undo", () => {
   });
 
   it("keeps an item's weeks and times with it, unsaid, when it stays", async () => {
-    const { importId } = await save([
+    const { importId, changed } = await save([
       activity("Cricket", { key: "c", who: ["div1"] }),
       {
         kind: "WeekException",
@@ -872,6 +984,8 @@ describe("Undo", () => {
         refs: { Activity__c: "c", TimeBlock__c: "b1" }
       }
     ]);
+    // It is new, so what belongs to it is no change to it.
+    assert.deepEqual(changed, {});
     const { id } = named((await camp.setup()).activities, "Cricket");
     await byHand("Activity", id, { Length__c: 1 }, { Length__c: 2 });
     undid(await undo(importId), { keptEdited: ["Cricket"] });
@@ -1050,5 +1164,137 @@ describe("Undo", () => {
       "Pitch"
     ]);
     assert.equal(result.removed, 3);
+  });
+
+  it("names what it took out when what that was of is gone", async () => {
+    const mark = CAMP.weekExceptions.find((one) => one.activity !== null);
+    const { importId } = await save([
+      { kind: "ActivityOffTime", id: "ot3", remove: true },
+      { kind: "WeekException", id: mark?.id ?? "", remove: true }
+    ]);
+    for (const recordId of ["a4", "w2"]) {
+      await ask("SeasonSetupController.deleteRecord", { recordId });
+    }
+    undid(await undo(importId), { gone: ["Canoeing", "Woodshop (Week 1)"] });
+  });
+
+  it("puts back who one was for, but for one deleted since, and names it", async () => {
+    const { importId } = await save([
+      { kind: "RecurringActivity", id: "rec1", who: ["g05"] }
+    ]);
+    const was = CAMP.coverages.filter(
+      ({ recurringActivity }) => recurringActivity === "rec1"
+    );
+    const [lost] = was;
+    await ask("SeasonSetupController.deleteRecord", {
+      recordId: lost?.group ?? lost?.division
+    });
+    undid(await undo(importId), { restored: 1, gone: ["Cabin Clean-Up"] });
+    const now = (await camp.setup()).whoRows.filter(
+      ({ recurringActivity }) => recurringActivity === "rec1"
+    );
+    assert.equal(now.length, was.length - 1);
+  });
+
+  it("keeps a group, an elective and a rain plan a schedule uses, whole", async () => {
+    const { importId } = await save([
+      {
+        kind: "Group",
+        key: "g",
+        fields: { Name: "Yaks" },
+        refs: { Division__c: "div1" }
+      },
+      activity("Chess"),
+      {
+        kind: "WeekException",
+        key: "w",
+        refs: { Week__c: "w2", Activity__c: "Activity:Chess" }
+      },
+      activity("Cricket", { refs: { RainPlan__c: "Activity:Chess" } }),
+      activity("Kites"),
+      {
+        kind: "Offering",
+        key: "o",
+        fields: { Seats__c: 5 },
+        refs: {
+          ElectiveSet__c: "a0K5g00000Chug1",
+          Activity__c: "Activity:Kites"
+        }
+      }
+    ]);
+    const { activities, groups } = await camp.setup();
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "v1",
+        row: {
+          id: "v1",
+          program: "p2",
+          week: "w2",
+          status: "Version",
+          origin: "Generated",
+          name: "Mine",
+          revision: 1,
+          option: null,
+          notes: null,
+          days: [
+            {
+              date: "2026-07-06",
+              blocks: [
+                {
+                  id: "b0",
+                  name: "Period 1",
+                  startTime: "08:00",
+                  endTime: "08:45"
+                }
+              ],
+              groups: [{ id: named(groups, "Yaks").id, name: "Yaks" }],
+              items: [
+                { kind: "A", id: named(activities, "Cricket").id, name: "x" },
+                { kind: "E", id: "a0K5g00000Chug1", name: "Chugim" }
+              ],
+              rows: ["1"],
+              locks: []
+            }
+          ]
+        }
+      }
+    ]);
+    undid(await undo(importId), {
+      keptInUse: ["Kites", "Chess", "Cricket", "Kites", "Yaks"]
+    });
+    assert.equal(
+      (await camp.setup()).weekExceptions.length,
+      CAMP.weekExceptions.length + 1
+    );
+  });
+
+  it("keeps what a week generated since uses", async () => {
+    const { importId } = await save([
+      {
+        kind: "Group",
+        key: "g",
+        fields: { Name: "Yaks" },
+        refs: { Division__c: "div1" }
+      }
+    ]);
+    const WEEK = { programId: "p2", weekId: "w2" };
+    const { revision } = (await ask(
+      "GeneratedScheduleController.getInputs",
+      WEEK
+    )) as { revision: string };
+    const { days, notes } = generated(await hereIn(camp).opened(), 1);
+    await ask("GeneratedScheduleController.saveWeek", {
+      request: {
+        ...WEEK,
+        revision,
+        scheduleId: null,
+        action: "Generate",
+        option: 1,
+        days: days.map(({ date, ...day }) => ({ ...day, dateValue: date })),
+        engineNotes: JSON.stringify(notes)
+      }
+    });
+    undid(await undo(importId), { keptInUse: ["Yaks"] });
   });
 });

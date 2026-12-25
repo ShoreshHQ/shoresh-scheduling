@@ -1,7 +1,7 @@
 /**
  * What the season's schedules use, so that an Undo never takes it from under them (Apex
- * ImportUndoBuiltWeeks): each group, time block and item a day names, where those are, and what an
- * elective set or an activity brings with it.
+ * ImportUndoBuiltWeeks): each group, time block and item a day names, an elective set's offerings and an
+ * activity's rain plan.
  */
 import type { Schedule } from "./schedules.ts";
 import type { Draft } from "./setup-draft.ts";
@@ -29,21 +29,10 @@ export function usedBy(schedules: readonly Used[], draft: Draft): Set<string> {
       });
     }
   }
-  for (const term of [
-    "Activity",
-    "FixedActivity",
-    "RecurringActivity"
-  ] as const) {
-    for (const { id, location } of draft.rows(term)) {
-      if (used.has(id)) {
-        add(location);
-      }
-    }
-  }
-  for (const { id, electiveSet, activity } of draft.rows("Offering")) {
+  // Where it is, and an offering's activity, stay for what stays there (`keptBy`).
+  for (const { id, electiveSet } of draft.rows("Offering")) {
     if (used.has(String(electiveSet))) {
       add(id);
-      add(activity);
     }
   }
   // Only the rain plan itself: not the rain plan's own.

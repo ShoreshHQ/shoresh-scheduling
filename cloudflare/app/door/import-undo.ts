@@ -237,10 +237,6 @@ class TakingAway {
       if (row === undefined) {
         return [];
       }
-      if (row["noDivision"] === true && !this.#holdsAGroup(id)) {
-        // It went with the group it held.
-        return [row];
-      }
       if (!holds(row, wrote)) {
         this.#keep(row);
         this.#undone.keptEdited.push(nameOf(this.#draft, term, row));
@@ -253,10 +249,6 @@ class TakingAway {
       }
       return [row];
     });
-  }
-
-  #holdsAGroup(id: string): boolean {
-    return this.#draft.rows("Group").some(({ division }) => division === id);
   }
 
   /** Whether a schedule uses it, or a row that isn't the import's is in it or names it. */
