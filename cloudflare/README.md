@@ -22,8 +22,9 @@ account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
 # 1. Build the core (from core/): the Worker's copy, and the page's, which says how a Generate is going
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown --features live --target-dir target/live
+# (core/build-wasm.sh is cargo build -j 2 with the builder's folders written as /core, /cargo, /rustc)
+./build-wasm.sh
+./build-wasm.sh --features live --target-dir target/live
 
 # 2. Start the Worker (from cloudflare/)
 npm ci

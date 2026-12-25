@@ -142,18 +142,74 @@ main {
   gap: var(--scheduler-s2);
 }
 
-.start-title {
-  font-size: 16px;
+/*
+ * The blank state (today's emptyState on today's dotField, read as they are) is where the week is
+ * read, where it waits to be built and where it is built, so nothing moves between them: the tent, the
+ * title, and a place for what can be done that is as tall as the tallest of them.
+ */
+.blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--scheduler-s6) * 8);
 }
 
-/* The one thing on the page while the week is read, and only if that takes a moment. */
+/* The place for what can be done is as wide as the bar needs, whatever the words above it. */
+.blank > .empty-state {
+  box-sizing: border-box;
+  width: min(100%, calc(var(--scheduler-s6) * 14));
+}
+
+.blank {
+  container-type: inline-size;
+}
+
+/* Narrow, the title may wrap in one font and not in another: it always has room for two lines, so
+   nothing under it moves when the font arrives. */
+@container (max-width: 24rem) {
+  .blank .empty-title {
+    min-height: 2lh;
+  }
+}
+
+.empty-title_waiting {
+  visibility: hidden;
+}
+
+.blank-action {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: calc(var(--scheduler-control-h) * 2 + var(--scheduler-s2));
+  padding-top: var(--scheduler-s4);
+}
+
+.blank-action .busy {
+  width: 100%;
+}
+
+/* Narrow, as on a phone: what it is working on goes under the bar, so the bar keeps its length. */
+.blank-action .busy-row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.blank-action .busy-now {
+  flex-basis: 100%;
+  order: 1;
+  text-align: center;
+}
+
+/* The one thing in the blank state while the week is read, and only if that takes a moment. */
 .opening {
-  padding: 60px 16px;
+  width: 100%;
   animation: appear 0s 300ms both;
 }
 
 .opening .progress {
-  max-width: 20rem;
+  max-width: calc(var(--scheduler-s6) * 7);
   margin: 0 auto;
 }
 
@@ -291,5 +347,51 @@ main {
   .list:focus-visible {
     outline: 3px solid Highlight;
     outline-offset: 2px;
+  }
+}
+
+/*
+ * A cell of several groups is wider than a phone, so words centred in it can be out of sight. On a
+ * narrow screen they start at its left edge and stay at the left of the screen while the grid scrolls
+ * under them, until the cell ends. Wider screens keep them centred, as today's screen does.
+ * (docs/conversion/register.md)
+ */
+.frame-scroll {
+  container-type: inline-size;
+}
+
+/* The words are one piece, centred as the cell centred them; they set their own direction. */
+.cell_wide .cell-inner {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+
+.cell_wide .cell-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Beside the times, which stay at the left on a phone (below). */
+  position: sticky;
+  left: calc(var(--scheduler-head-w) + var(--scheduler-s2));
+}
+
+.cell_set-time.cell_wide .cell-words {
+  flex-direction: row;
+  gap: var(--scheduler-s2);
+}
+
+@container (max-width: 40rem) {
+  .cell_wide .cell-inner {
+    justify-content: flex-start;
+  }
+
+  .cell_wide .cell-words {
+    align-items: flex-start;
+    text-align: left;
+    max-width: calc(
+      100cqw - var(--scheduler-head-w) - 2 * var(--scheduler-s2) - 6px
+    );
   }
 }

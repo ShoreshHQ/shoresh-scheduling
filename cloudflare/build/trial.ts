@@ -37,7 +37,7 @@ export const DEFAULT_BASE = "/try";
  * screens share but the records behind a web address (`web.ts`) and the camp's own Worker's folder.
  */
 const ALLOWED =
-  /^(page\/(?!where\.)[\w-]+\.ts|trial\/where\.ts|src\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
+  /^(page\/(?!where\.)[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|trial\/(where|choice)\.ts|src\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
 export const VARIANT: Variant = {
   allowed: ALLOWED,
   instead: { "page/where.ts": "trial/where.ts" }
@@ -68,6 +68,19 @@ const HEAD = (title: string, up: string): string => `<meta charset="utf-8" />
 /** At the bottom of every page, small and quiet, and the only thing the trial says about itself. */
 const PREVIEW = `<footer class="preview"><p>This is a preview</p></footer>`;
 
+/** Today's tent, as the blank state draws it: read from its own file, so it is the same picture. */
+const TENT = (/<svg[\s\S]*?<\/svg>/.exec(
+  readFileSync(
+    path.join(
+      FOLDER,
+      "../force-app/main/default/lwc/emptyState/emptyState.html"
+    ),
+    "utf8"
+  )
+) ?? [""])[0]
+  .replace(/\s+/g, " ")
+  .replace(/ class="empty-icon" data-id="empty-icon"/, ' class="empty-icon"');
+
 function choicePage(camps: readonly TrialCamp[]): string {
   const choices = camps
     .map(({ key, name, camp }) => {
@@ -83,10 +96,14 @@ function choicePage(camps: readonly TrialCamp[]): string {
 <html lang="en">
   <head>
     ${HEAD("Choose a Camp", "")}
+    <script src="choice.js" defer></script>
   </head>
   <body>
     <main class="choosing">
-      <h1>Choose a Camp</h1>
+      <div class="empty-state">
+        ${TENT}
+        <h1 class="empty-title">Choose a Camp</h1>
+      </div>
       <ul class="choices">
         ${choices}
       </ul>
@@ -124,15 +141,19 @@ function campPage({ key, name, camp }: TrialCamp): string {
 }
 
 /** The headers a static host gives every file under the base path: the real page's own. */
-export function headersFor(base: string): string {
+export function headersFor(base: string, camps: readonly string[]): string {
   const all: Record<string, string> = {
     "content-security-policy": POLICY,
     "x-frame-options": "DENY",
     ...HEADERS
   };
-  return `${base}/*\n${Object.entries(all)
+  const every = `${base}/*\n${Object.entries(all)
     .map(([name, value]) => `  ${name}: ${value}`)
     .join("\n")}\n`;
+  // The pages only, one rule each: Cloudflare must add no script to a page. Not on every file, which
+  // would stop it compressing the core.
+  const pages = [`${base}/`, ...camps.map((key) => `${base}/${key}/`)];
+  return `${every}${pages.map((page) => `\n${page}\n  cache-control: no-transform\n`).join("")}`;
 }
 
 export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
@@ -147,6 +168,7 @@ export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
   };
   const camps = trialCamps();
   put("index.html", choicePage(camps));
+  put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
   for (const one of camps) {
     put(`${one.key}/index.html`, campPage(one));
     put(`camps/${one.key}.json`, one.text);
@@ -160,14 +182,26 @@ export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
     "core-worker.js",
     await pageScript('import "./core-worker.ts";', VARIANT)
   );
-  put("engine.wasm", readFileSync(LIVE_CORE));
+  const core = readFileSync(LIVE_CORE);
+  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
+    throw new Error(
+      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
+    );
+  }
+  put("engine.wasm", core);
   for (const name of fonts().files) {
     put(name, contents(name));
   }
   for (const name of LICENCES) {
     put(`files/${name}`, contents(name));
   }
-  writeFileSync(path.join(BUILT, "_headers"), headersFor(base));
+  writeFileSync(
+    path.join(BUILT, "_headers"),
+    headersFor(
+      base,
+      camps.map(({ key }) => key)
+    )
+  );
 }
 
 if (process.argv[1] === import.meta.filename) {

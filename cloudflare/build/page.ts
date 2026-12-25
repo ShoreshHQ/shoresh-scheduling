@@ -32,7 +32,10 @@ const STYLES: readonly (readonly [file: string, host: string])[] = [
   ["generatedSchedule", ".week-editor"],
   ["scheduleGrid", ".week-grid"],
   ["railPop", ".rail-pop"],
-  ["weekChecks", ".week-checks"]
+  ["weekChecks", ".week-checks"],
+  // The blank state, and the living dot field it sits on (page/dot-field.ts).
+  ["emptyState", ".empty-state"],
+  ["dotField", ".field"]
 ];
 const SCRIPT = "text/javascript; charset=utf-8";
 
@@ -58,7 +61,7 @@ async function small(css: string): Promise<string> {
  * so does what keeps a camp's records in a visitor's browser (the open trial's, build/trial.ts).
  */
 const ALLOWED =
-  /^(page\/[\w-]+\.ts|src\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
+  /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|src\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
 /** What esbuild calls the code it is given here. */
 const GIVEN = "<stdin>";
 

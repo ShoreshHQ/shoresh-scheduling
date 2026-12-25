@@ -42,6 +42,7 @@ describe("the trial's files", () => {
     assert.deepEqual(
       files,
       [
+        "choice.js",
         "core-worker.js",
         "engine.wasm",
         "index.html",
@@ -54,8 +55,43 @@ describe("the trial's files", () => {
     assert.deepEqual(readdirSync(BUILT).sort(), ["_headers", "try"]);
   });
 
+  it("style the choice with the app's own tokens, and no colour, size or shadow of their own", () => {
+    const css = readFileSync(
+      new URL("../trial/trial.css", import.meta.url),
+      "utf8"
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    // Forced colours (the last block) must name the system's colours and widths itself.
+    const own = css.split("@media (forced-colors")[0] ?? "";
+    assert.doesNotMatch(own, /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i, "a colour");
+    assert.doesNotMatch(own, /\d\.?\d*(?:px|rem|em)\b/, "a size");
+    assert.match(css, /--scheduler-color-highlight/);
+    assert.match(css, /--scheduler-card-lift/);
+  });
+
+  it("name no one's computer or folder, in any file", () => {
+    const names = (folder: string): string[] =>
+      readdirSync(folder, { withFileTypes: true }).flatMap((one) =>
+        one.isDirectory()
+          ? names(path.join(folder, one.name))
+          : [path.join(folder, one.name)]
+      );
+    for (const file of names(BUILT)) {
+      const content = readFileSync(file).toString("latin1");
+      assert.doesNotMatch(content, /\/(?:Users|home)\//, file);
+    }
+  });
+
+  it("say what language they are in, for a screen reader", () => {
+    for (const file of [
+      "index.html",
+      ...trialCamps().map(({ key }) => `${key}/index.html`)
+    ]) {
+      assert.match(text(file), /^<!doctype html>\s*<html lang="en"[ >]/i, file);
+    }
+  });
+
   it("have no records address, no sign-in and no Worker of ours", () => {
-    for (const file of ["page.js", "core-worker.js"]) {
+    for (const file of ["page.js", "choice.js", "core-worker.js"]) {
       const script = text(file);
       // The address the real records are asked at (screens/records/web.ts), and sign-in's header.
       assert.doesNotMatch(
@@ -65,7 +101,7 @@ describe("the trial's files", () => {
       );
       assert.doesNotMatch(script, /credentials:\s*"include"|\.cookie/, file);
     }
-    assert.match(text("page.js"), /shoresh-trial-/);
+    assert.match(text("page.js"), /trial-camp-/);
   });
 
   it("have no script inside a page, and no link or file outside the base path", () => {
@@ -106,8 +142,17 @@ describe("the trial's files", () => {
 
   it("are given the real page's headers, and the strict policy", () => {
     const headers = readFileSync(path.join(BUILT, "_headers"), "utf8");
-    assert.equal(headers, headersFor("/try"));
-    const [first, ...rest] = headers.trimEnd().split("\n");
+    const keys = trialCamps().map(({ key }) => key);
+    assert.equal(headers, headersFor("/try", keys));
+    const [every = "", ...pages] = headers.trimEnd().split("\n\n");
+    assert.deepEqual(
+      pages,
+      ["/try/", ...keys.map((key) => `/try/${key}/`)].map(
+        (page) => `${page}\n  cache-control: no-transform`
+      ),
+      "no-transform on each page, and on nothing else"
+    );
+    const [first, ...rest] = every.split("\n");
     assert.equal(first, "/try/*");
     const given = new Map(
       rest.map((line) => {
@@ -186,7 +231,7 @@ describe("the trial's script and the real page's", () => {
     const real = Buffer.from(await pageScript('import "./page.ts";')).toString(
       "utf8"
     );
-    assert.doesNotMatch(real, /shoresh-trial-|sessionStorage/);
+    assert.doesNotMatch(real, /trial-camp-|sessionStorage/);
   });
 });
 
@@ -196,6 +241,23 @@ describe("the trial's settings", () => {
     readFileSync(path.join(FOLDER, SETTINGS), "utf8")
   ) as { config: Record<string, unknown> };
   const raw = readFileSync(path.join(FOLDER, SETTINGS), "utf8");
+
+  it("are exactly this list of settings, so a new one (a route, a binding, a variable) is seen", () => {
+    assert.deepEqual(config, {
+      $schema: "../node_modules/wrangler/config-schema.json",
+      name: "open-trial",
+      compatibility_date: "2026-12-17",
+      assets: {
+        directory: "./built",
+        html_handling: "force-trailing-slash",
+        not_found_handling: "none"
+      },
+      workers_dev: false,
+      preview_urls: false,
+      send_metrics: false,
+      build: { command: "node local/only-local.ts" }
+    });
+  });
 
   it("are for static files only, with no web address of their own", () => {
     assert.equal(config["workers_dev"], false);

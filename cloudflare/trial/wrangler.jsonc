@@ -2,7 +2,7 @@
 // `npm run trial` (README.md, "The open trial"); going online is a decision of its own.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "shoresh-trial",
+  "name": "open-trial",
   "compatibility_date": "2026-12-17",
   // The files `npm run trial:build` makes: the page, its scripts, the core and the made-up camps.
   // /try and /try/ are the same address, with the slash added, which the page's own links need.

@@ -12,6 +12,7 @@ import { after, before, describe, it } from "node:test";
 import { trialCamps } from "../build/trial-camps.ts";
 import { startBrowser, type Browser, type Page } from "../local/browser.ts";
 import { startTrial, type TrialServer } from "../local/server.ts";
+import { HEADERS, POLICY } from "../src/policy.ts";
 import { PROBLEMS } from "./looks.ts";
 
 const GENERATE = "[data-action=generate]";
@@ -19,6 +20,7 @@ const GENERATE = "[data-action=generate]";
 const CAMPS = trialCamps();
 const FIRST = CAMPS[0]?.key ?? "";
 const LAST = CAMPS.at(-1)?.key ?? "";
+const LAST_NAME = CAMPS.at(-1)?.name ?? "";
 
 let server: TrialServer;
 let browser: Browser;
@@ -102,7 +104,7 @@ async function isPreview(page: Page): Promise<void> {
 const path_ = (page: Page): Promise<unknown> => page.run("location.pathname");
 
 describe("the choice", () => {
-  it("is at /try, with and without the slash, and offers the two camps and nothing else", async () => {
+  it("is at /try, with and without the slash, and offers the camps there are and nothing else", async () => {
     for (const where of ["", "/"]) {
       const page = await browser.page();
       await page.goto(`${server.url}/try${where}`);
@@ -132,9 +134,12 @@ describe("the choice", () => {
   it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
     const page = await visit();
     await page.press("Tab");
-    assert.match(String(await focused(page)), /^Small Camp/);
+    assert.match(
+      String(await focused(page)),
+      new RegExp(`^${CAMPS[0]?.name ?? ""}`)
+    );
     await page.press("Tab");
-    assert.match(String(await focused(page)), /^Medium Camp/);
+    assert.match(String(await focused(page)), new RegExp(`^${LAST_NAME}`));
     await page.press("Tab", true);
     await page.press("Enter");
     await arrived(page, `/try/${FIRST}/`);
@@ -171,6 +176,10 @@ for (const { key, name } of CAMPS) {
         await waitForGenerate(page);
         assert.equal(await isBuilt(page), false);
         assert.match(await page.text("h1"), new RegExp(`^${name}`));
+        assert.match(
+          String(await page.run("document.title")),
+          new RegExp(name)
+        );
         assert.equal(await page.text(".trial-bar"), "All Camps");
         await isPreview(page);
         assert.deepEqual(page.complaints, []);
@@ -201,8 +210,9 @@ for (const { key, name } of CAMPS) {
       await page.run("history.forward()");
       await arrived(page, `/try/${key}/`);
       await waitForWeek(page);
-      // Another tab starts with nothing.
-      const other = await visit(`${key}/`);
+      // Another tab starts with nothing, even in the same browser: the week is kept by the tab.
+      const other = await browser.page(page);
+      await other.goto(address(`${key}/`));
       await waitForGenerate(other);
       assert.equal(await isBuilt(other), false);
       await other.close();
@@ -285,6 +295,26 @@ describe("on a phone, and in high contrast", () => {
     });
   }
 
+  it("by keyboard, the card in focus has the design system's focus ring, and the others don't", async () => {
+    const page = await visit();
+    await page.press("Tab");
+    // Its lift is a transition: the ring is read when that is over.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const [ring, on, off] = (await page.run(`(() => {
+      const probe = document.createElement("div");
+      probe.style.boxShadow = "var(--scheduler-focus-ring)";
+      document.body.append(probe);
+      const ring = getComputedStyle(probe).boxShadow;
+      probe.remove();
+      const [first, second] = document.querySelectorAll("a.choice");
+      return [ring, getComputedStyle(first).boxShadow, getComputedStyle(second).boxShadow];
+    })()`)) as string[];
+    assert.ok(ring && ring !== "none");
+    assert.ok(on?.includes(ring), `focused: ${String(on)}`);
+    assert.ok(!off?.includes(ring), `not focused: ${String(off)}`);
+    await page.close();
+  });
+
   it("in high contrast, focus is seen on the choices and the way back", async () => {
     const page = await visit();
     await page.prefers("forced-colors", "active");
@@ -303,6 +333,135 @@ describe("on a phone, and in high contrast", () => {
     assert.equal(await focused(page), "All Camps");
     assert.equal(await ring(), true);
     await page.close();
+  });
+});
+
+describe("a cell of several groups, on a phone", () => {
+  for (const { name, key } of CAMPS) {
+    it(`${name}: its words are in view at the start, the middle and the end of the scroll`, async () => {
+      const page = await visit(`${key}/`);
+      await page.size(320, 640);
+      await generate(page);
+      let wide = 0;
+      const days = (await page.run(
+        `[...document.querySelectorAll("[data-day]")].map((one) => one.dataset.day)`
+      )) as string[];
+      for (const day of days) {
+        await page.click(`[data-day='${day}']`);
+        const found = (await page.run(
+          `document.querySelectorAll(".cell_wide").length`
+        )) as number;
+        for (let at = 0; at < found; at += 1) {
+          for (const share of [0, 0.5, 1]) {
+            // Where the words are, against the screen's edges, when the grid is scrolled this far.
+            const seen = (await page.run(`(() => {
+              const scroller = document.querySelector(".frame-scroll");
+              scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * ${String(share)};
+              const cell = document.querySelectorAll(".cell_wide")[${String(at)}];
+              const edge = scroller.getBoundingClientRect();
+              const box = cell.getBoundingClientRect();
+              const words = cell.querySelector(".cell-words").getBoundingClientRect();
+              return {
+                shown: box.right > edge.left + 1 && box.left < edge.right - 1,
+                inside: words.left >= edge.left - 1 && words.right <= edge.right + 1,
+                text: cell.textContent.trim()
+              };
+            })()`)) as { shown: boolean; inside: boolean; text: string };
+            if (seen.shown) {
+              assert.equal(
+                seen.inside,
+                true,
+                `${day}, "${seen.text}", scrolled ${String(share)}`
+              );
+            }
+          }
+          wide += 1;
+        }
+      }
+      assert.ok(wide > 0, "this camp has a cell of several groups");
+      await page.close();
+    });
+  }
+});
+
+describe("the headers, as really served", () => {
+  const pages = ["/try/", ...CAMPS.map(({ key }) => `/try/${key}/`)];
+  const others = [
+    "/try/page.js",
+    "/try/choice.js",
+    "/try/core-worker.js",
+    "/try/page.css",
+    "/try/engine.wasm",
+    `/try/camps/${FIRST}.json`
+  ];
+
+  for (const where of [...pages, ...others]) {
+    it(`${where}: the strict policy, the real page's headers, and nothing more`, async () => {
+      const reply = await fetch(`${server.url}${where}`);
+      assert.equal(reply.status, 200, where);
+      await reply.arrayBuffer();
+      const { headers } = reply;
+      assert.equal(headers.get("content-security-policy"), POLICY);
+      assert.equal(headers.get("x-frame-options"), "DENY");
+      for (const [name, value] of Object.entries(HEADERS)) {
+        assert.equal(headers.get(name), value, name);
+      }
+      for (const never of [
+        "set-cookie",
+        "report-to",
+        "nel",
+        "strict-transport-security"
+      ]) {
+        assert.equal(headers.get(never), null, never);
+      }
+      // Cloudflare adds no script to a page, and may still compress anything that isn't one.
+      assert.equal(
+        headers.get("cache-control")?.includes("no-transform") ?? false,
+        pages.includes(where),
+        `${where}: ${String(headers.get("cache-control"))}`
+      );
+    });
+  }
+});
+
+/** Waits of half a minute and more take a second here. */
+const HURRIED = `(() => {
+  const wait = window.setTimeout;
+  const soon = (ms) => (ms >= 10000 ? ms / 50 : ms);
+  window.setTimeout = (then, ms, ...rest) => wait(then, soon(ms), ...rest);
+  AbortSignal.timeout = (ms) => {
+    const control = new AbortController();
+    wait(() => control.abort(), soon(ms));
+    return control.signal;
+  };
+})()`;
+
+describe("a file that doesn't come", () => {
+  it("the camp's file never arrives: it says so, and Reload opens it once it does", async () => {
+    const page = await browser.page();
+    await page.first(HURRIED);
+    await page.trouble(`camps/${FIRST}.json`, "waits for ever");
+    await page.goto(address(`${FIRST}/`));
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.match(
+      await page.text("[role=alert]"),
+      /^Shoresh didn't answer, so the week couldn't be opened\./
+    );
+    await page.click("[data-action=reload]");
+    await waitForGenerate(page);
+  });
+
+  it("the core is sent elsewhere: it says it didn't answer, and never asks for a sign-in", async () => {
+    const page = await browser.page();
+    await page.redirect("/engine.wasm");
+    await page.goto(address(`${FIRST}/`));
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    const said = await page.text("[role=alert]");
+    assert.match(
+      said,
+      /^Shoresh didn't answer, so the week couldn't be opened\./
+    );
+    assert.doesNotMatch(said, /sign/i);
   });
 });
 
@@ -326,6 +485,8 @@ describe("a slow font", () => {
       await page.until(
         `document.querySelector("${pressable}")?.checkVisibility() === true && [...document.fonts].some((font) => font.status === "loading")`
       );
+      // The blank state's own 220 ms fade-lift is over (it is not the font arriving).
+      await new Promise((resolve) => setTimeout(resolve, 400));
       const first = await where(page);
       assert.equal(
         await page.run(
@@ -381,12 +542,17 @@ describe(
         const page = await visit();
         await page.size(width, height);
         const shot = async (what: string): Promise<void> => {
+          // After the blank state's own fade in has ended.
+          await new Promise((resolve) => setTimeout(resolve, 400));
           writeFileSync(
             path.join(folder, `${size}-${what}.png`),
             await page.picture()
           );
         };
         await page.until("document.querySelector('.choice') !== null");
+        // With the pointer over a card, which lifts, shows forest, and warms the dots near it.
+        await page.point(`a[href='${FIRST}/']`);
+        await new Promise((resolve) => setTimeout(resolve, 600));
         await shot("1-choice");
         await page.click(`a[href='${FIRST}/']`);
         await waitForGenerate(page);
@@ -406,7 +572,7 @@ describe(
         await page.until("document.querySelector('.notice') !== null");
         await waitForWeek(page);
         // The day the elective set is on.
-        await page.click("[data-day='2026-07-08']");
+        await page.click("[data-day]:nth-of-type(3)");
         await shot("6-built-with-electives");
         await page.close();
       }

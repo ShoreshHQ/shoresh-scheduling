@@ -111,7 +111,11 @@ export const setupKinds = {
     division: orNull(id),
     group: orNull(id)
   }),
-  /** When an activity doesn't run: a day, a time block, or a time block on a day. */
+  /**
+   * When an activity doesn't run: one box of its When it runs grid, a time block on a day. A row with
+   * only a day or only a time block is ignored, as today's setup ignores it (ActivityOffTimes.of); it
+   * is never written, and is not refused when read.
+   */
   offTimes: record({
     id,
     activity: id,

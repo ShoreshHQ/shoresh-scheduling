@@ -120,6 +120,10 @@ cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
 
+A `.wasm` that is published (the open trial, `cloudflare/README.md`) is built with `./build-wasm.sh` instead of
+the `cargo build` line above: the same build, with the builder's own folders written as `/core`, `/cargo` and
+`/rustc`, so the file names no one's computer. The trial's build refuses a core that does.
+
 The long proofs (the old build against the new on thousands of fresh seeds, and deliberate mistakes
 that the tests must catch) need not queue for the Mac: `gh workflow run engine-proof.yml` runs them in
 parallel on GitHub's Linux runners (`scripts/engine-proof.sh`, `skills/engine-proof/SKILL.md`).

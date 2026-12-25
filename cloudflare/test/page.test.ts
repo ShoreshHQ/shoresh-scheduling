@@ -163,7 +163,7 @@ describe("opening a week and generating it", () => {
     await page.until(`document.querySelector("${GENERATE}") !== null`);
     assert.match(
       await page.text(),
-      /Summer 2026[^]*Week 1[^]*Let Shoresh propose one/
+      /Summer 2026[^]*Week 1[^]*Let Shoresh Propose a Schedule/
     );
     await generate(page);
     assert.match(
@@ -806,7 +806,7 @@ describe("everyone can use it", () => {
       }).observe(status, { childList: true });
       new MutationObserver(() => {
         lines.add(document.querySelector(".busy-now")?.textContent ?? "");
-      }).observe(document.querySelector(".messages"), { childList: true, subtree: true });
+      }).observe(document.querySelector("main"), { childList: true, subtree: true });
     })()`);
     await page.click(GENERATE);
     await page.until(

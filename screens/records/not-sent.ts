@@ -44,8 +44,12 @@ export function isSentToSignIn({ status, type }: Response): boolean {
 }
 
 /** Why one of Shoresh's own files didn't come, from the reply that came instead of it. */
-export async function whyNotSent(response: Response): Promise<Failure> {
-  if (isSentToSignIn(response)) {
+export async function whyNotSent(
+  response: Response,
+  hasSignIn = true
+): Promise<Failure> {
+  // Where there is no sign-in (the open trial), a redirect is only a reply that isn't ours.
+  if (hasSignIn && isSentToSignIn(response)) {
     return refused("signInNeeded").failure;
   }
   const reply: unknown = await response.json().catch(() => null);

@@ -42,9 +42,17 @@ export class Page {
   readonly requests: string[] = [];
   #troubles: { address: string; trouble: Trouble }[] = [];
   #late: { address: string; ms: number }[] = [];
+  #redirected: string[] = [];
 
-  constructor(send: (method: string, params?: Fields) => Promise<Fields>) {
+  /** The browser this page is in, whose storage its other tabs share. */
+  readonly context: string;
+
+  constructor(
+    send: (method: string, params?: Fields) => Promise<Fields>,
+    context = ""
+  ) {
     this.#send = send;
+    this.context = context;
   }
 
   /** What the browser tells about this page. */
@@ -73,6 +81,15 @@ export class Page {
     if (late !== undefined && params["responseStatusCode"] === undefined) {
       await new Promise((resolve) => setTimeout(resolve, late.ms));
     }
+    if (this.#redirected.some((address) => url.endsWith(address))) {
+      // As a camp's sign-in sends a file elsewhere once it has ended.
+      await this.#send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 302,
+        responseHeaders: [{ name: "Location", value: "/sign-in" }]
+      }).catch(() => undefined);
+      return;
+    }
     const isReply = params["responseStatusCode"] !== undefined;
     const met = this.#troubles.find(({ address }) => url.endsWith(address));
     const stops =
@@ -97,6 +114,14 @@ export class Page {
         urlPattern: `*${address}`,
         requestStage
       }))
+    });
+  }
+
+  /** Every request to an address ending so is answered by sending it to a sign-in page. */
+  async redirect(address: string): Promise<void> {
+    this.#redirected.push(address);
+    await this.#send("Fetch.enable", {
+      patterns: [{ urlPattern: `*${address}`, requestStage: "Request" }]
     });
   }
 
@@ -257,8 +282,11 @@ export class Page {
 }
 
 export interface Browser {
-  /** A new page, sharing nothing with the others. */
-  readonly page: () => Promise<Page>;
+  /**
+   * A new page, sharing nothing with the others, or, given one, another tab of that page's own
+   * browser: the same storage and cookies, as a person's second tab has.
+   */
+  readonly page: (sameBrowserAs?: Page) => Promise<Page>;
   /** The processes running the pages and their workers. */
   readonly renderers: () => Promise<number[]>;
   readonly stop: () => Promise<void>;
@@ -350,8 +378,10 @@ export async function startBrowser(): Promise<Browser> {
     });
 
   return {
-    page: async () => {
-      const { browserContextId } = await send("Target.createBrowserContext");
+    page: async (sameBrowserAs) => {
+      const browserContextId =
+        sameBrowserAs?.context ??
+        String((await send("Target.createBrowserContext"))["browserContextId"]);
       const { targetId } = await send("Target.createTarget", {
         url: "about:blank",
         browserContextId
@@ -361,7 +391,10 @@ export async function startBrowser(): Promise<Browser> {
         flatten: true
       });
       const session = String(sessionId);
-      const page = new Page((method, params) => send(method, params, session));
+      const page = new Page(
+        (method, params) => send(method, params, session),
+        browserContextId
+      );
       pages.set(session, page);
       await page.start();
       return page;

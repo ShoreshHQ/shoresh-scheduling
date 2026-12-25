@@ -256,11 +256,28 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   the camp's store (what a save answers, the revision handed back, "changed since") and passes the same
   shared tests (`screens/records/test/cases.ts`). A built week is kept in the tab (`sessionStorage`)
   through a reload, and is gone when the tab closes. Where the browser keeps nothing or is full, it
-  still works and forgets on a reload. It does not enforce locks or set times: nothing here can make a
-  save that breaks one, as hand edits don't exist yet; the shared cases for them are left out and say so.
+  still works and forgets on a reload. A set time stays where it is, as in the camp's store. The one
+  shared case it skips is the lock gate (which cell a lock holds is the core's to say, and the camp's
+  Worker asks it): nothing here can make a save that breaks a lock, as hand edits don't exist yet.
 - **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
   (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
-  policy. At the bottom of every page it says "This is a preview", and nothing more.
+  policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and
+  only a page, also has `cache-control: no-transform` (one rule per page), so Cloudflare adds no script
+  to it; on every file it would stop the core being compressed. `test/trial-page.test.ts` reads the
+  headers of each kind of file as really served.
+- **It looks like the app:** the choice is today's blank state (`emptyState`) on today's dot field
+  (`dotField/field.js`, `dotField.css`, `emptyState.css`, `emptyState.html`), read from `force-app` at
+  build, not copied; only the pointer and drawing listener is rewritten for a page without LWC
+  (`page/dot-field.ts`). Each camp is a raised card as in Roots. All colours, spaces, shadows and sizes
+  are the tokens' (`test/trial-build.test.ts` fails on a literal in `trial/trial.css`). A week not yet
+  built, and one being read or built, is that same blank state, in the shared page, so a real camp's
+  page has it too, and nothing moves between them.
+- **A file that doesn't come** (the camp's data, the core): the page says Shoresh didn't answer and
+  offers Reload; it never waits for ever (30 seconds for the camp's file, 60 for the core) and never
+  says to sign in, since there is none (`HAS_SIGN_IN` in `where.ts`).
+- **The core's file names no one's computer:** it is built with `core/build-wasm.sh`, which writes the
+  builder's folders as `/core`, `/cargo` and `/rustc`; the trial's build refuses one that doesn't, and
+  a test reads every published file for `/Users/` and `/home/`.
 - **The camps are plain data files** (`cloudflare/trial/camps/*.json`, a week as camp records hold
   it), separate from the code: a file put in is offered, a file taken out is not, and a replacement set
   needs no code change. `test/trial-camps.test.ts` holds whatever is there to the records, to the
@@ -274,9 +291,18 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   imported weeks. They are left out, not faked; they come when the records hold them.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own, no routes, no account, domain, address or secret (the
-  repository is public). It stops every command that would upload it, as the Worker's do. When it goes
-  online, a route is added for the shared site's `/try*` path, pointing at this static-only Worker;
-  which site and account is not written here.
+  repository is public). It stops every command that would upload it, as the Worker's do; a test holds
+  the file to its exact list of settings. Names in it and in the page's storage key carry no old name.
+- **Going online, when Greg decides** (a checklist, in general terms; no host or account is written here):
+  - Two routes, exactly `<host>/try` and `<host>/try/*`, never `/try*` (which would take `/tryouts`
+    from the other site), pointing at this static-only Worker.
+  - The settings file keeps no `main`, no bindings, no `vars`, no observability and no `base_path`.
+  - The upload guard is lifted for this settings file only, not for the Worker's.
+  - For that path: Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email Obfuscation off;
+    HTTPS redirect on; no Access application over it; no HSTS on a hostname another site shares.
+  - After it is live, check: the headers on each kind of file (page, script, style, core, camp data,
+    font); no `set-cookie`, `report-to` or `nel`; no script injected into a page; and that `/tryouts`
+    is still the other site's.
 - **What is separate, and proven:** the trial's scripts hold none of the real records' web code or
   sign-in, and the real page holds none of the trial's records (`test/trial-build.test.ts`; the build
   itself refuses a file that is not on each one's list).

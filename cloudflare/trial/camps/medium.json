@@ -4,7 +4,7 @@
     "name": "Medium Camp",
     "startDate": "2026-07-06",
     "endDate": "2026-07-10",
-    "numberedDays": false,
+    "numberedDays": true,
     "shrinkShortWeek": false
   },
   "program": {
@@ -183,14 +183,14 @@
     {
       "id": "loc0",
       "name": "Arts Barn",
-      "groupsThatFit": 3,
+      "groupsThatFit": 4,
       "area": "Main Building",
       "sortOrder": 1
     },
     {
       "id": "loc1",
       "name": "Gym",
-      "groupsThatFit": 2,
+      "groupsThatFit": 4,
       "area": "Main Building",
       "sortOrder": 2
     },
@@ -204,16 +204,23 @@
     {
       "id": "loc3",
       "name": "Lake Dock",
-      "groupsThatFit": 2,
+      "groupsThatFit": 3,
       "area": "Lakefront",
       "sortOrder": 4
     },
     {
       "id": "loc4",
       "name": "Main Field",
-      "groupsThatFit": 4,
+      "groupsThatFit": 5,
       "area": "Upper Fields",
       "sortOrder": 5
+    },
+    {
+      "id": "loc5",
+      "name": "Dining Hall",
+      "groupsThatFit": null,
+      "area": "Main Building",
+      "sortOrder": 6
     }
   ],
   "activities": [
@@ -223,7 +230,7 @@
       "location": "loc3",
       "length": 1,
       "timesPerWeekMin": 2,
-      "timesPerWeekMax": 3,
+      "timesPerWeekMax": 4,
       "noWeeklyMax": false,
       "groupsAtOnce": 3,
       "noGroupLimit": false,
@@ -241,7 +248,7 @@
       "location": "loc4",
       "length": 1,
       "timesPerWeekMin": 2,
-      "timesPerWeekMax": 3,
+      "timesPerWeekMax": 4,
       "noWeeklyMax": false,
       "groupsAtOnce": 4,
       "noGroupLimit": false,
@@ -259,7 +266,7 @@
       "location": "loc1",
       "length": 1,
       "timesPerWeekMin": 1,
-      "timesPerWeekMax": 3,
+      "timesPerWeekMax": 5,
       "noWeeklyMax": false,
       "groupsAtOnce": null,
       "noGroupLimit": true,
@@ -277,7 +284,7 @@
       "location": "loc0",
       "length": 1,
       "timesPerWeekMin": 1,
-      "timesPerWeekMax": 1,
+      "timesPerWeekMax": 4,
       "noWeeklyMax": false,
       "groupsAtOnce": 2,
       "noGroupLimit": false,
@@ -295,7 +302,7 @@
       "location": "loc1",
       "length": 1,
       "timesPerWeekMin": 0,
-      "timesPerWeekMax": 3,
+      "timesPerWeekMax": 5,
       "noWeeklyMax": false,
       "groupsAtOnce": 3,
       "noGroupLimit": false,
@@ -331,7 +338,7 @@
       "location": null,
       "length": 1,
       "timesPerWeekMin": 1,
-      "timesPerWeekMax": 2,
+      "timesPerWeekMax": 3,
       "noWeeklyMax": false,
       "groupsAtOnce": 4,
       "noGroupLimit": false,
@@ -349,7 +356,7 @@
       "location": "loc4",
       "length": 2,
       "timesPerWeekMin": 0,
-      "timesPerWeekMax": 1,
+      "timesPerWeekMax": 2,
       "noWeeklyMax": false,
       "groupsAtOnce": 3,
       "noGroupLimit": false,
@@ -402,8 +409,8 @@
       "name": "Drama",
       "location": "loc1",
       "length": 1,
-      "timesPerWeekMin": 0,
-      "timesPerWeekMax": 3,
+      "timesPerWeekMin": 1,
+      "timesPerWeekMax": 4,
       "noWeeklyMax": false,
       "groupsAtOnce": 2,
       "noGroupLimit": false,
@@ -436,6 +443,12 @@
       "group": null
     },
     {
+      "id": "a2-e1",
+      "activity": "a2",
+      "division": "div3",
+      "group": null
+    },
+    {
       "id": "a6-e0",
       "activity": "a6",
       "division": "div3",
@@ -445,7 +458,19 @@
       "id": "a9-e0",
       "activity": "a9",
       "division": null,
-      "group": "g08"
+      "group": "g04"
+    },
+    {
+      "id": "a9-e1",
+      "activity": "a9",
+      "division": "div3",
+      "group": null
+    },
+    {
+      "id": "a9-e2",
+      "activity": "a9",
+      "division": "div1",
+      "group": null
     },
     {
       "id": "a10-e0",
@@ -458,6 +483,12 @@
       "activity": "a10",
       "division": "div2",
       "group": null
+    },
+    {
+      "id": "a10-e2",
+      "activity": "a10",
+      "division": "div3",
+      "group": null
     }
   ],
   "offTimes": [
@@ -465,12 +496,12 @@
       "id": "ot1",
       "activity": "a0",
       "day": "Wednesday",
-      "timeBlock": null
+      "timeBlock": "b0"
     },
     {
       "id": "ot2",
       "activity": "a5",
-      "day": null,
+      "day": "Monday",
       "timeBlock": "b0"
     },
     {
@@ -478,6 +509,12 @@
       "activity": "a4",
       "day": "Friday",
       "timeBlock": "b4"
+    },
+    {
+      "id": "ot4",
+      "activity": "a4",
+      "day": "Friday",
+      "timeBlock": "b5"
     }
   ],
   "staffMembers": [
@@ -538,8 +575,14 @@
     {
       "id": "fix1",
       "name": "Lunch",
-      "location": null,
+      "location": "loc5",
       "sortOrder": 1
+    },
+    {
+      "id": "fix2",
+      "name": "Flag Raising",
+      "location": null,
+      "sortOrder": 2
     }
   ],
   "recurringActivities": [
@@ -613,6 +656,14 @@
       "location": "loc2",
       "group": null,
       "fixedActivity": null,
+      "recurringActivity": null
+    },
+    {
+      "id": "we4",
+      "activity": null,
+      "location": null,
+      "group": null,
+      "fixedActivity": "fix2",
       "recurringActivity": null
     }
   ],
@@ -724,7 +775,7 @@
           ",,,,2,",
           ",,,,2,",
           ",,,,2,",
-          ",,,,2,",
+          ",,,,,",
           ",,,,2,",
           ",,,,,",
           ",,,,2,",
@@ -849,7 +900,7 @@
           ",,,,1,",
           ",,,,1,",
           ",,,,1,",
-          ",,,,1,",
+          ",,,,,",
           ",,,,1,",
           ",,,,,",
           ",,,,1,",
@@ -979,7 +1030,7 @@
           ",,1,,2,",
           ",,1,,2,",
           ",,1,3,2,",
-          ",,1,,2,",
+          ",,,,,",
           ",,1,,2,",
           ",,1,,,",
           ",,,,2,",
@@ -1099,13 +1150,25 @@
           ",,,,1,",
           ",,,,1,",
           ",,,,1,",
-          ",,,,1,",
+          ",,,,,",
           ",,,,1,",
           ",,,,,",
           ",,,,1,",
           ",,,,1,"
         ],
-        "locks": []
+        "locks": [
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,1",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,"
+        ]
       },
       {
         "date": "2026-07-10",
@@ -1212,7 +1275,7 @@
           ",,,,1,2",
           ",,,,1,2",
           ",,,,1,2",
-          ",,,,1,2",
+          ",,,,,",
           ",,,,1,2",
           ",,,,,",
           ",,,,1,2",
