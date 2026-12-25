@@ -648,6 +648,41 @@ describe("versions of the generated week", () => {
       ["First"]
     );
     assert.equal((await inputs()).published?.id, live.id);
+    // The other week to copy from: its built week, what is published, then its versions.
+    interface Source {
+      readonly weekName: string;
+      readonly name: string;
+      readonly isVersion: boolean;
+      readonly isPublished: boolean;
+      readonly savedAt: string | null;
+    }
+    const sources = await of<Source[]>("WeekApplyController.getWeekSources")(
+      other
+    );
+    assert.deepEqual(
+      sources.map((one) => [one.name, one.isVersion, one.isPublished]),
+      [
+        ["Generated Schedule", false, false],
+        ["Published schedule", false, true],
+        ["First", true, false]
+      ]
+    );
+    assert.deepEqual(
+      sources.map(({ savedAt }) => savedAt),
+      [null, live.publishedAt, (await versions())[0]?.savedAt]
+    );
+    // Manual Build's lists this week's own saved ones too, week by week.
+    assert.deepEqual(
+      (await of<Source[]>("ManualBuildController.getWeekSources")(other)).map(
+        (one) => [one.weekName, one.name]
+      ),
+      [
+        ["Week 1", "Published schedule"],
+        ["Week 1", "First"],
+        ["Session 2", "Published schedule"],
+        ["Session 2", "Theirs"]
+      ]
+    );
     assert.equal(
       (await view("generated-p2-w3")).days[0]?.dateValue,
       "2026-07-13"
