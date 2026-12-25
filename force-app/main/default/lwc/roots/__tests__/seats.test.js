@@ -45,6 +45,14 @@ beforeEach(async () => {
 afterEach(() => {
   document.body.removeChild(element);
 });
+const nameOf = (key) =>
+  element.shadowRoot
+    .querySelector(`[data-card="${key}"]`)
+    .getAttribute("aria-label");
+const calmWords = () =>
+  element.shadowRoot
+    .querySelector('[data-id="roots-hand"]')
+    .shadowRoot.querySelector('[data-id="calm"]').textContent;
 const wordsOn = (key) =>
   [
     ...element.shadowRoot
@@ -66,6 +74,32 @@ it("draws the schedules at once, then the seats, or says on their card that they
   await flush();
   expect(wordsOn("electiveSeats")).toEqual(["Couldn't be read"]);
   expect(wordsOn("schedules").join()).toContain("Friday swap");
+});
+
+it("says the seats couldn't be read in their card's name, and in no other", async () => {
+  const [[, table, show]] = showWithSeats.mock.calls;
+  show({ ...table, ...SEATS });
+  await flush();
+  const name = nameOf("electiveSeats");
+  show({ ...table, seatsUnread: true });
+  await flush();
+  expect(nameOf("electiveSeats")).toBe(`${name}. Couldn't be read.`);
+  expect(nameOf("schedules")).not.toContain("read");
+});
+
+it("doesn't say nothing needs a look until the seats are read", async () => {
+  const [[, table, show]] = showWithSeats.mock.calls;
+  // Nothing else needs one: every week is built.
+  for (const [more, said] of [
+    [{ seatsComing: true }, ""],
+    [{ seatsUnread: true }, ""],
+    [SEATS, "Nothing needs a look"]
+  ]) {
+    show({ ...table, ...more });
+    // eslint-disable-next-line no-await-in-loop
+    await flush();
+    expect(calmWords()).toBe(said);
+  }
 });
 
 it("never shows seats that come once another season is open", async () => {

@@ -13,7 +13,8 @@ import {
   nameWidth,
   pictureSize,
   readCamp,
-  smallOf
+  smallOf,
+  spokenName
 } from "c/rootsFaces";
 import { createMotion, smooth, W_MOVE } from "c/motion";
 import { looksOf } from "c/rootsLooks";
@@ -281,6 +282,7 @@ export default class Roots extends LightningElement {
             return {
               key: item.key,
               label: item.label,
+              spoken: spokenName(item.key, item.label, camp),
               small,
               glimpse: this.faceOf(item.key, camp, f)
             };
@@ -352,6 +354,11 @@ export default class Roots extends LightningElement {
       this.handSig = sig;
       this.hand = next;
     }
+  }
+
+  /** Whether a card may still come: seats not read yet, or that couldn't be (seats.js). */
+  get handWaits() {
+    return !!(this.table?.seatsComing || this.table?.seatsUnread);
   }
 
   get handEl() {

@@ -1595,6 +1595,13 @@ export function glimpseOf(key, camp, f = 0) {
   return draw ? draw(camp, f) : glimpse([]);
 }
 
+/** A card's name as a screen reader says it: with what its picture says in words alone. */
+export function spokenName(key, label, camp) {
+  return key === "electiveSeats" && camp.seatsUnread
+    ? `${label}. ${SEATS_UNREAD}.`
+    : label;
+}
+
 /** The small mono tag beside a card's name: the season's year, the week a schedule shows. */
 export function smallOf(key, camp, t) {
   if (key === "weeks" && camp.year) {
