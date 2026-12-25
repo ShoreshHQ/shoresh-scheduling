@@ -234,7 +234,13 @@ Greg asked for the walking lines to leave the Why list and be kept as a list of 
   2026-12-25). It was passed over before, so a camp that named only its waterfront saw nothing.
 - **A fixed or recurring activity starts the count again**, and its own place isn't counted: no
   schedule can save that walk. This was the coordinator's call, not Greg's; Greg was told on
-  2026-12-25 and hadn't objected when it was written here. Events, electives and trips do the same.
+  2026-12-25 and hadn't objected when it was written here. Events, electives and trips do the same,
+  also our call.
+- **The build's last tie-break (GEN-4.6) counts differently, on purpose for now.** It still passes over
+  a location with no area, and still counts the walk to and from fixed and recurring activities.
+  Counting as the notes do was built and measured on 16 study weeks: about a fifth fewer changes of
+  area, but a group had the same activity on back-to-back days more often (up 15% and 12%). Whether
+  that matters more than walking is a choice about the camp's week, so the build was left as it was.
 
 **Choices that are hard to undo after release:** the field `Location__c.Area__c` as free text
 (not a list of areas); areas compared with capitals and spacing aside; the AI's field name

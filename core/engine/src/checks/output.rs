@@ -140,7 +140,10 @@ pub fn write(checked: &Checked, days: &[ShownDay], when_none: WhenNone) -> Map<S
     if !walks.is_empty() || when_none == WhenNone::Empty {
         put(
             "walks",
-            walks.iter().map(|row| row.fields().into()).collect(),
+            walks
+                .iter()
+                .map(|row| Value::Object(row.fields()))
+                .collect(),
         );
     }
     put("stillNeeded", needed.into());
