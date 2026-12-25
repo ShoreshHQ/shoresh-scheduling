@@ -26,10 +26,10 @@ describe("a week, another week and setup, walked", () => {
   });
   after(() => chrome.stop());
 
-  /** One that is nothing else's rain plan, so setup lets it be deleted. */
+  /** One that is no rain plan and in no elective set, so setup lets it be deleted. */
   for (const [key, gone] of [
     ["small", "Dance"],
-    ["medium", "Drama"]
+    ["medium", "Swim"]
   ] as const) {
     const walked = (walk: (page: Page) => Promise<void>) => (): Promise<void> =>
       chrome.walked(
@@ -71,22 +71,52 @@ describe("a week, another week and setup, walked", () => {
         await box.waitFor();
         await page.waitForTimeout(1200);
         await picture(page, `31-${key}-apply-preview`);
-        const next = box.locator(".week").first();
-        assert.match(await next.innerText(), /Another one/);
-        console.log(await box.innerText());
+        assert.match(
+          await box.locator(".week").first().innerText(),
+          /Another one/
+        );
         await box.locator('[data-id="yes"]').click();
         await box.locator('[data-id="close"]').waitFor();
+        assert.match(await box.innerText(), /\d+ cells changed/);
         await picture(page, `32-${key}-applied`);
-        console.log(await box.innerText());
         await box.locator('[data-id="close"]').click();
         const first = await week.all();
-        await week.within.locator('[data-id="week"]').first().click();
-        await page.waitForTimeout(500);
-        await picture(page, `32-${key}-week-picker`);
-        console.log(
-          await week.within.locator('[data-id="week"]').first().innerHTML(),
-          first
-        );
+        const next = '[data-id="week"] [data-id="next"]';
+        await week.within.locator(next).click();
+        await page.waitForTimeout(1500);
+        // All that could go there is there, and locked: only a set time stands in its way.
+        const second = await week.all();
+        const column = Object.keys(first).filter((at) => at.startsWith("0-"));
+        for (const at of column) {
+          const name = (first[at] ?? "").replace("*", "");
+          assert.match(
+            second[at] ?? "",
+            new RegExp(`^(${name}\\*|Lunch|Flag Raising)$`)
+          );
+        }
+        assert.ok(column.some((at) => second[at]?.endsWith("*")));
+        await picture(page, `39-${key}-next-week`);
+
+        await go(page, "manualBuild");
+        const manual = weekOn(page, "manual-build");
+        const begin = manual.within.locator('[data-id="start-week"] button');
+        await begin.waitFor();
+        await begin.click();
+        await manual.cells.first().waitFor();
+        await page.waitForTimeout(1200);
+        const blank = await manual.all();
+        const open = Object.keys(blank).filter((at) => blank[at] === "Open");
+        const [cell = ""] = open.slice(-1);
+        await manual.type(cell, gone);
+        await manual.shows(blank, { [cell]: gone });
+        await manual.within.locator(next).click();
+        await page.waitForTimeout(800);
+        await manual.within.locator('[data-id="start-from"] button').click();
+        await manual.within.getByRole("menuitem", { name: /Week 1/ }).click();
+        await manual.cells.first().waitFor();
+        await page.waitForTimeout(1200);
+        assert.equal((await manual.all())[cell], gone);
+        await picture(page, `39-${key}-started-from-another-week`);
       })
     );
 
@@ -159,9 +189,6 @@ describe("a week, another week and setup, walked", () => {
           .click();
         await page.waitForTimeout(500);
         await picture(page, `37-${key}-lines`);
-        console.log(
-          await week.within.locator('[data-id="counter-list"]').innerText()
-        );
       })
     );
   }
