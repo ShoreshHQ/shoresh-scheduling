@@ -351,6 +351,11 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   (a file and its exact count: it fails if the count rises, and if it falls with the list not
   lowered, so a restyled file leaves the list). Restyle a file by mapping each value to the token
   Generated Schedule uses for the same job (`skills/style-drift`).
+  **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
+  sizes, line heights, border widths, `top`/`left` and the like, `z-index`, animation times, or how a
+  screen is laid out (overlap, cut words, a sideways page, a message that moves the grid). Only the
+  five kinds of value above, and the colours, are read. Whether a screen looks right is judged
+  from pictures at 1440 and 390 wide, beside Generated Schedule.
 - **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
   rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
   "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the

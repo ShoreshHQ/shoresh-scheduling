@@ -75,16 +75,8 @@
   gap: var(--scheduler-space-in-group);
 }
 
-.import-lines {
-  margin: 0 0 var(--scheduler-s3);
-  padding: 0;
-  list-style: none;
-  color: var(--scheduler-text-2);
-}
-
-/* Both sit under the grid now, level with the time blocks' own margin. */
-.not-placed,
-.import-lines {
+/* What had no room sits under the grid now, level with the time blocks' own margin. */
+.not-placed {
   margin-top: var(--scheduler-s3);
   margin-right: var(--scheduler-space-page-margin);
   margin-left: var(--scheduler-space-page-margin);

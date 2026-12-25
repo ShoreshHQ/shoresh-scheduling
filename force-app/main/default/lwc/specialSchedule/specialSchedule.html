@@ -104,6 +104,13 @@
           </template>
         </div>
       </template>
+      <!-- What the file brought, in the message place of the bar (c/barNote): one line, cut with
+           "…" and whole on hover and focus, and read out whole. -->
+      <template lwc:if={hasImportLines}>
+        <c-bar-note class="notice" slot="status" data-id="import-note"
+          >{importNote}</c-bar-note
+        >
+      </template>
       <div slot="outcome">
         <template lwc:if={emptyMessage}>
           <c-empty-state title={emptyMessage} data-id="empty"></c-empty-state>
@@ -111,8 +118,9 @@
       </div>
     </c-week-editor>
 
-    <!-- Under the grid, never above it: what a file brought and what had no room never move the grid
-         (a message never moves the screen). -->
+    <!-- What had no room sits under the grid, never above it: it never moves the grid (a message
+         never moves the screen). What a file brought is a message, in the bar's own place for one
+         (above), where it is in view however long the day is. -->
     <template lwc:if={notPlaced}>
       <div class="not-placed" role="status" data-id="not-placed">
         <c-dot
@@ -126,13 +134,6 @@
           </template>
         </ul>
       </div>
-    </template>
-    <template lwc:if={hasImportLines}>
-      <ul class="import-lines" data-id="import-lines">
-        <template for:each={importLines} for:item="line">
-          <li key={line}>{line}</li>
-        </template>
-      </ul>
     </template>
 
     <!-- Under the grid: its own time blocks (and an event's stations) added, changed, moved and
@@ -238,18 +239,23 @@
               ></lightning-input>
             </template>
             <div class="form-buttons">
-              <lightning-button
-                label="Cancel"
+              <button
+                type="button"
+                class="scheduler-item scheduler-raised"
                 onclick={handleFormCancel}
                 data-id="form-cancel"
-              ></lightning-button>
-              <lightning-button
-                variant="brand"
-                label={formSaveLabel}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="scheduler-item scheduler-item_primary"
                 disabled={busy}
                 onclick={handleFormSave}
                 data-id="form-save"
-              ></lightning-button>
+              >
+                {formSaveLabel}
+              </button>
             </div>
           </div>
         </template>

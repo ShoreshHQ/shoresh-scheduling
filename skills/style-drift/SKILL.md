@@ -28,3 +28,8 @@ are in `scripts/style-drift-lists.json`. The look to match is Generated Schedule
    sheet's black and points may be an "exception": one entry per value, with its reason.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2` on the screen's own tests, then look at the screen at
    1440 and 390 wide, beside Generated Schedule.
+
+What the check does not see: widths, heights, minimum and maximum sizes, line heights, border widths,
+`top`/`left` offsets, `z-index`, animation times, and layout (overlap, cut words, a message that
+moves the grid, a Salesforce button where we have our own). A green run does not mean the screen
+looks right: step 5 is not optional.

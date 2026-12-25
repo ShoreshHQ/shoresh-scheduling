@@ -648,16 +648,53 @@ describe("c-special-schedule", () => {
     await flush();
     expect(importPlan).toHaveBeenCalledTimes(1);
     expect(importPlan.mock.calls[0][0].imported.replaceEdited).toBe(false);
-    const lines = [
-      ...element.shadowRoot.querySelectorAll('[data-id="import-lines"] li')
-    ].map((li) => li.textContent);
+    const lines = q(element, '[data-id="import-note"]').textContent.trim();
     // Every change to the frame is named where what it replaced is.
-    expect(lines).toEqual([
-      "Imported Color War.csv: 1 cell placed.",
-      "Replaced by the file: Lunch.",
-      "Periods renamed by the file: Opening to 9:00 AM – 9:45 AM.",
-      "Periods removed by the file: Lunch."
-    ]);
+    expect(lines).toBe(
+      [
+        "Imported Color War.csv: 1 cell placed.",
+        "Replaced by the file: Lunch.",
+        "Periods renamed by the file: Opening to 9:00 AM – 9:45 AM.",
+        "Periods removed by the file: Lunch."
+      ].join(" ")
+    );
+  });
+
+  // Greg, 2026-11-12: a message never moves the screen. What a file said is in the bar's message
+  // place, in view on a long day without scrolling; only what had no room goes under the grid.
+  it("what an import said is in the bar's message place, never under the grid", async () => {
+    const { element } = await render(dayPlan([",", ","]));
+    importPlan.mockResolvedValue({
+      plan: dayPlan([",", ","]),
+      added: [],
+      notGroups: [],
+      placed: 2,
+      replaced: []
+    });
+    await chooseFile(element, "Sports Day.csv", "Time,Cedar\n9:00-9:45,Relays");
+    const note = q(element, '[data-id="import-note"]');
+    expect(note).not.toBeNull();
+    expect(note.tagName.toLowerCase()).toBe("c-bar-note");
+    expect(note.getAttribute("slot")).toBe("status");
+    expect(note.parentElement).toBe(editor(element));
+    expect(note.textContent).toContain("Imported Sports Day.csv");
+    // Not a list after the grid, and nothing of it in the outcome slot above the grid.
+    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+    expect(
+      element.shadowRoot.querySelector(
+        '[slot="outcome"] [data-id="import-note"]'
+      )
+    ).toBeNull();
+  });
+
+  it("a refused file's message is in the bar's message place too", async () => {
+    const { element } = await render(dayPlan([",", ","]));
+    importPlan.mockRejectedValue(new Error("refused"));
+    await chooseFile(element, "Sports Day.csv", "Time,Cedar\n9:00-9:45,Relays");
+    const refusal = q(element, '[data-id="error"]');
+    expect(refusal).not.toBeNull();
+    expect(refusal.getAttribute("slot")).toBe("status");
+    expect(refusal.parentElement).toBe(editor(element));
   });
 
   /** Chooses a file for Import, as the director does. */
@@ -711,7 +748,7 @@ describe("c-special-schedule", () => {
       "This can't be undone."
     ]);
     expect(ask.confirmLabel).toBe("Import");
-    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+    expect(q(element, '[data-id="import-note"]')).toBeNull();
 
     ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
     await flush();
@@ -722,15 +759,15 @@ describe("c-special-schedule", () => {
       imported: { ...first.imported, replaceEdited: true }
     });
     expect(second.revision).toBe(4);
-    const lines = [
-      ...element.shadowRoot.querySelectorAll('[data-id="import-lines"] li')
-    ].map((li) => li.textContent);
-    expect(lines).toEqual([
-      "Imported Sports Day.csv: 1 cell placed.",
-      "Periods renamed by the file: Relays to Stations.",
-      "Stations removed by the file: Gold.",
-      "Stations added by the file: Green."
-    ]);
+    const lines = q(element, '[data-id="import-note"]').textContent.trim();
+    expect(lines).toBe(
+      [
+        "Imported Sports Day.csv: 1 cell placed.",
+        "Periods renamed by the file: Relays to Stations.",
+        "Stations removed by the file: Gold.",
+        "Stations added by the file: Green."
+      ].join(" ")
+    );
   });
 
   it("no to replacing what the director changed imports nothing", async () => {
@@ -743,7 +780,7 @@ describe("c-special-schedule", () => {
     await flush();
     expect(importPlan).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="ask"]')).toBeNull();
-    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+    expect(q(element, '[data-id="import-note"]')).toBeNull();
     expect(editor(element).shadowRoot.activeElement).toBe(
       inEditor(element, '[data-id="edit-menu"]')
     );
@@ -857,7 +894,7 @@ describe("c-special-schedule", () => {
     );
     await flush();
     expect(importPlan).toHaveBeenCalledTimes(1);
-    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+    expect(q(element, '[data-id="import-note"]')).toBeNull();
   });
 
   it("an event's schedule is imported from a file, and what it did is said", async () => {
@@ -890,14 +927,14 @@ describe("c-special-schedule", () => {
       { name: "Blue", cells: ["Opening ceremony"] },
       { name: "Gold", cells: ["Opening ceremony"] }
     ]);
-    const lines = [
-      ...element.shadowRoot.querySelectorAll('[data-id="import-lines"] li')
-    ].map((li) => li.textContent);
-    expect(lines).toEqual([
-      "Imported Sports Day.csv: 3 cells placed.",
-      "Added to activities: Opening ceremony.",
-      "Left out, no times: Period 2."
-    ]);
+    const lines = q(element, '[data-id="import-note"]').textContent.trim();
+    expect(lines).toBe(
+      [
+        "Imported Sports Day.csv: 3 cells placed.",
+        "Added to activities: Opening ceremony.",
+        "Left out, no times: Period 2."
+      ].join(" ")
+    );
   });
 
   it("INGEST-2.7: a line read as no schedule's is said as left out", async () => {
@@ -921,9 +958,7 @@ describe("c-special-schedule", () => {
     Object.defineProperty(input, "files", { value: [file] });
     input.dispatchEvent(new CustomEvent("change"));
     await flush();
-    const lines = [
-      ...element.shadowRoot.querySelectorAll('[data-id="import-lines"] li')
-    ].map((li) => li.textContent);
+    const lines = q(element, '[data-id="import-note"]').textContent.trim();
     expect(lines).toContain("Left out: “* Bring water”, “DRAFT v3”.");
   });
 

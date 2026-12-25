@@ -72,6 +72,8 @@
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
     "playwright-core": "1.65.2",
+    "postcss": "8.5.34",
+    "postcss-value-parser": "4.2.0",
     "prettier": "^3.10.2",
     "prettier-plugin-apex": "^2.4.0",
     "rollup": "^4.70.1",

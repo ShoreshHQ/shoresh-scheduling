@@ -706,6 +706,11 @@ export default class SpecialSchedule extends LightningElement {
     return this.importLines.length > 0;
   }
 
+  /** The lines a file's import said, as the one sentence the bar's message place holds. */
+  get importNote() {
+    return this.importLines.join(" ");
+  }
+
   // ---------- time blocks and stations ----------
 
   get blocks() {

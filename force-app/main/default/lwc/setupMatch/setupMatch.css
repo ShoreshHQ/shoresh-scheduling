@@ -43,8 +43,14 @@
 }
 
 .update-one {
-  min-height: 24px;
-  min-width: 24px;
+  flex: none;
+}
+
+/* Our own buttons in Salesforce's footer: side by side at its right, a gap between. */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--scheduler-s2);
 }
 
 .notice {
