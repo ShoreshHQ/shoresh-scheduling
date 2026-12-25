@@ -402,6 +402,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       startedFrom: { id: "v1", setup },
       campNamed: { id: "v1", name: "Maple Grove" },
       archivedSeasons: { id: "v1" },
+      copiedFrom: { id: "v1", season: "s0" },
       locationTypes: {
         id: "v1",
         season: "season",
