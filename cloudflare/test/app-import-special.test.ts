@@ -548,7 +548,7 @@ describe("last year's day with its own time blocks", () => {
     const many = Array.from({ length: 151 }, (_, i) => ({
       key: `G|${String(i)}`,
       id: null,
-      divisionKey: "div1",
+      divisionKey: "D|Big",
       name: `Bunk ${String(i)}`
     }));
     const wide = (blocks: number, groups: number): object => ({
@@ -564,6 +564,9 @@ describe("last year's day with its own time blocks", () => {
     });
     const having = (blocks: number, groups: number, name = "Friday") =>
       saveSetup({
+        // A program of their own, where no lunch has to fit them.
+        programs: [{ key: "PM", id: null, name: "Big", days: ["Monday"] }],
+        divisions: [{ key: "D|Big", id: null, programKey: "PM", name: "Big" }],
         groups: many,
         specialDays: [day({ grid: wide(blocks, groups), name })]
       });
