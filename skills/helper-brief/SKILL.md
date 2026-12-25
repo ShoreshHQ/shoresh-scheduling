@@ -1,0 +1,54 @@
+---
+name: helper-brief
+description: Write the brief for a helper (agent or session) that builds, fixes or reviews something in Shoresh, so it starts at once and nothing costs an extra round. Use before starting any helper, and when a builder reports back and its review is next.
+---
+
+# Brief a helper
+
+The helper knows nothing of this conversation. The brief holds only what is particular to the piece;
+everything every helper must know is in [helper-rules.md](helper-rules.md), which it reads itself.
+Don't copy those rules into the brief.
+
+## Steps
+
+1. **Cut the piece.** One outcome a camp or the next piece can use, small enough to review in one
+   sitting. Pieces that touch different files start now, side by side.
+2. **Write the brief**, in this order:
+   - First line: "Read `skills/helper-brief/helper-rules.md` in full and follow it", with the path
+     in a checkout that has it.
+   - The goal, and what done looks like to the person using it.
+   - The exact commit to start from or review, copied from git's output, and the worktree and branch name.
+   - What to read, as paths, and what is already decided or ruled out.
+   - Which skills, at most three, from the table below.
+   - What not to touch, and which other pieces are being built beside it.
+   - Where this piece is most likely to go wrong.
+3. **Pick the model.** Sonnet or Haiku for docs, small well-described fixes, second looks and
+   searches. The top model for design, proofs, and the first review of tricky logic.
+4. **For a review**, add:
+   - A fresh helper that built none of it, told what the change is for. The builder's results are
+     claims to check, never the conclusion.
+   - Core: follow `.claude/agents/core-reviewer.md`. Salesforce: `.claude/agents/salesforce-reviewer.md`.
+     Anything online: a second reviewer for security, beside the first.
+   - What the builder already proved, so the reviewer hunts elsewhere, and about ten mistakes of its own.
+   - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
+     into before merging and later.
+5. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new
+   push replaces the older run, so nobody waits for one that no longer counts. Findings go to the
+   builder as each reviewer finishes; the builder pushes once, with all of them fixed.
+
+Done when a stranger could start from the brief alone, and every line in it is about this piece.
+
+## Skills by kind of work
+
+| Work | Skills |
+|---|---|
+| Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
+| A new module, or its doorway | `codebase-design`, `clean-architecture` |
+| New behaviour | `tdd` |
+| Records, saving, syncing | `ddia-systems`, `release-it` |
+| Sign-in, permissions, anything online | `security-review`, `release-it` |
+| A bug, or something slow | `diagnosing-bugs` |
+| Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
+| Salesforce | the matching skill in `.claude/skills/` |
+
+When two disagree, the simpler result wins; none of them widens a change beyond its task.
