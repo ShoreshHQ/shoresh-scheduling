@@ -29,8 +29,13 @@
   gap: var(--scheduler-space-cell-gap);
 }
 
+/* The names over the columns stay in view as the week scrolls down, over the cells and times. */
 .grid_header {
-  margin-bottom: var(--scheduler-space-cell-gap);
+  position: sticky;
+  z-index: 7;
+  top: 0;
+  padding-bottom: var(--scheduler-space-cell-gap);
+  background: var(--scheduler-surface-shelf);
 }
 
 /* Rows keep their cells in the screen reader's tree without a box of their own. */

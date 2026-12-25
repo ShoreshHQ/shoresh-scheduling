@@ -182,6 +182,79 @@ describe("names, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("of the bunks stay in view as a tall week scrolls down, on every schedule", () =>
+    chrome.walked(
+      { width: 1100, height: 560 },
+      async (page) => {
+        const inView = async (within: Locator, at: string): Promise<void> => {
+          const seen = await within.locator(".below").evaluate((zone) => {
+            zone.scrollTop = 200;
+            const top = zone.getBoundingClientRect().top;
+            const grid = zone.querySelector("c-schedule-grid");
+            const root = grid?.shadowRoot ?? grid;
+            const names = [
+              ...(root?.querySelectorAll(".grid_header .head") ?? [])
+            ];
+            const name = names[2];
+            const box = name?.getBoundingClientRect() ?? new DOMRect();
+            const over = name?.getRootNode() as ShadowRoot;
+            return {
+              moved: zone.scrollTop,
+              off: box.top - top,
+              over: name?.contains(
+                over.elementFromPoint(
+                  box.left + box.width / 2,
+                  box.top + box.height / 2
+                )
+              ),
+              page: document.scrollingElement?.scrollTop
+            };
+          });
+          await picture(page, `bunks-in-view-${at}`);
+          assert.ok(seen.moved > 40, `${at}: it scrolls`);
+          assert.ok(
+            seen.off >= 0 && seen.off <= 4,
+            `${at}: ${String(seen.off)}`
+          );
+          assert.ok(seen.over, `${at}: nothing lies over a name`);
+        };
+        const { within, out } = await built(page);
+        await inView(within, "generated");
+        await page.setViewportSize({ width: 390, height: 560 });
+        await page.waitForTimeout(400);
+        await inView(within, "generated-390");
+        await page.setViewportSize({ width: 1100, height: 560 });
+        // The keys bring a cell out from under the names.
+        const cell = within.locator("c-schedule-grid [data-cell]").nth(25);
+        await within.locator(".below").evaluate((zone) => {
+          zone.scrollTop = 9999;
+        });
+        await cell.focus();
+        const clear = await cell.evaluate((each) => {
+          const head = (each.getRootNode() as ShadowRoot).querySelector(
+            ".grid_header"
+          );
+          return (
+            each.getBoundingClientRect().top -
+            (head?.getBoundingClientRect().bottom ?? 0)
+          );
+        });
+        assert.ok(clear >= -1, `${String(clear)} under the names`);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await go(page, "schedules");
+        const saved = page.locator("c-schedules");
+        await saved.locator("c-schedule-grid").first().waitFor();
+        await inView(saved, "saved");
+      },
+      { at: "try/medium/" }
+    ));
+
   it("of the season has the room there is, and is whole once pressed", () =>
     chrome.walked(
       { width: 1440, height: 900 },
