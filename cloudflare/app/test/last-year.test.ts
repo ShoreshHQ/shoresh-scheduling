@@ -425,6 +425,7 @@ describe("last year's schedules in Chrome", () => {
         /^The imported Session \("Imported from last year\.xlsx"\) no longer matches this Session's days, time blocks or Bunks, so it wasn't compared\.$/
       );
       await said.first().waitFor();
+      await said.first().scrollIntoViewIfNeeded();
       await picture(page, "imported-week-not-compared");
     }));
 
