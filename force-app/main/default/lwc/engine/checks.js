@@ -727,7 +727,8 @@ export function countedCells(ctx, days) {
 /**
  * A staff member leading two different activities placed in the same time block of a day
  * (CORE-6.20): one line per person, day and time block, by day and time block, the activities in the
- * order the day's groups first have them. Shown, never fixed: the build never reads Who leads it. The same
+ * order the day's groups first have them. Shown, never fixed: the build only takes care that its
+ * last tie-breaks add none (weekTies.js). The same
  * activity with several groups at once is no conflict.
  */
 function leading(ctx, words) {

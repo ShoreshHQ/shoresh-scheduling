@@ -959,6 +959,11 @@ function* solve(
 
 // ── The search, day by day ─────────────────────────────────────────────────
 
+/** Whether day d is filled to its limit, once that is worked out (dayHoldsMost). */
+const atItsLimit = (st, d) =>
+  st.freeByDay[d].filter((s) => st.assigned.has(st.keyOf(s))).length >=
+  st.dayLimit.get(d);
+
 /**
  * Whether day d already holds the most it can, proven without search: as many cells filled as
  * the smaller of two limits on the whole day, each group's day on its own (groupDayMost) added
@@ -968,7 +973,6 @@ function* solve(
  */
 function* dayHoldsMost(st, d, at) {
   const free = st.freeByDay[d];
-  const filled = free.filter((s) => st.assigned.has(st.keyOf(s))).length;
   // Both limits read only what never moves (free cells, kept cells, other programs), so each
   // day's is worked out once, pausing between groups, its work charged to the build's.
   if (!st.dayLimit.has(d)) {
@@ -994,7 +998,7 @@ function* dayHoldsMost(st, d, at) {
     }
     st.dayLimit.set(d, Math.min(byGroup, byBlock));
   }
-  return filled >= st.dayLimit.get(d);
+  return atItsLimit(st, d);
 }
 
 /** A cell nothing can go in on its own: kept time overlaps it, nothing is for the group, no length fits. */
@@ -1004,6 +1008,24 @@ function plainlyOpen(st, s) {
     !s.eligibleActs.length ||
     !fitsAlone(st, s)
   );
+}
+
+/**
+ * The days a cell is left Open on because of how that very day was searched. A reason that rests on
+ * what never moves (nothing fits the cell alone, the day holds the most it ever could), or is no
+ * proof (the search ran out of work, a trade for a minimum), holds however the other cells of the
+ * week are arranged; these days' reasons hold only while each group keeps the day's activities.
+ */
+export function daysProvenAsTheyAre(st) {
+  const days = new Set();
+  for (const { key, why } of st.openCells) {
+    const s = st.freeSlotByKey.get(key);
+    const byItsDay = [OVERLAP, SEARCHED, FULL, MIN_COST].includes(why);
+    if (byItsDay && !plainlyOpen(st, s) && !atItsLimit(st, s.dayIndex)) {
+      days.add(s.dayIndex);
+    }
+  }
+  return days;
 }
 
 /** Whether any activity set up for the group fits this cell's gap at its full length, alone. */

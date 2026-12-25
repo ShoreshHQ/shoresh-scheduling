@@ -151,8 +151,8 @@ rather than the boxes ticked; the AI's word "whenever".
   day and time block, among the lines to look at, never fixed. Said by the time block's name, as
   every other Why line names a time, rather than the clock time the plan's example used. It
   checks one program's week, as the Why list does; a person leading in two programs at once is
-  not seen yet. The generator never reads Who leads it: the engine suite passes unchanged and 60
-  random camps build byte for byte the same with and without leaders.
+  not seen yet. The generator places activities without reading Who leads it. Only its
+  last tie-breaks do, and only to add no line here (GEN-8.33).
 - **AI and command line:** staff are a setup kind (add, rename, notes, delete; the Staff list's
   import and download), and `read_activity_details` / `change_activity_details` gain
   `who_leads_it` (names A to Z, or "nobody"), saved through the panel's own save (API-1.158,
@@ -208,7 +208,8 @@ approved by Greg on 2026-11-26.
   whole engine suite (golden, ported and desktop-differential weeks) passes unchanged, and 60
   random camps build byte for byte the same with no areas and with every place in one area. The
   repairs and the search (step 8) don't weigh areas: they run only to fill cells and meet
-  minimums, which come first.
+  minimums, which come first. Once the week is built, two of a group's cells may still trade for
+  fewer changes of area, where nothing else changes (GEN-8.34).
 - **The Why list** (CORE-6.21): "Bunk 4 changes area 3 times on Monday", once per group and day
   that changes area **two or more** times, among the lines to look at, never fixed. One change
   (the lakefront in the morning, the fields in the afternoon) is a camp's usual plan, so it is

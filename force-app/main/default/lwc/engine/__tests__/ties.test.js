@@ -1,0 +1,151 @@
+/**
+ * The last tie-breaks (protocol GEN-8.33, 8.34; Greg, 2026-12-25): once the week is built, and only
+ * where nothing else changes, a group has the same activity on back-to-back days less often, then
+ * changes area of camp less often.
+ */
+import { generateWeek } from "c/engine";
+import { activity, at, block, camp, dateAt, group } from "./data/camp";
+
+const CAMPS = Array.from({ length: 12 }, (_, i) => `p${i}`);
+const any = { atOnce: null };
+
+/** What one group has each day, in a camp of one time block, for 12 camps with their own tie keys. */
+function weeksOf(spec) {
+  return CAMPS.map((programId) => {
+    const days = spec.days || 4;
+    const result = generateWeek(
+      camp({ programId, groups: [group("g1")], ...spec, days })
+    );
+    const count = typeof days === "number" ? days : days.length;
+    return Array.from({ length: count }, (_, d) => at(result, d, "g1", 0)).join(
+      " "
+    );
+  });
+}
+
+const TWICE_EACH = [
+  activity("Swim", { ...any, min: 2, max: 2 }),
+  activity("Arts", { ...any, min: 2, max: 2 })
+];
+
+describe("The last tie-breaks", () => {
+  // GEN-8.33
+  it("the same activity isn't on back-to-back days when two cells can trade", () => {
+    const weeks = new Set(weeksOf({ activities: TWICE_EACH }));
+    expect([...weeks].sort()).toEqual([
+      "Arts Swim Arts Swim",
+      "Swim Arts Swim Arts"
+    ]);
+  });
+
+  // GEN-8.33: Friday and the Monday after are not back-to-back.
+  it("days with a weekend between them aren't back-to-back", () => {
+    const days = [3, 4, 7, 8].map(dateAt);
+    const weeks = weeksOf({ activities: TWICE_EACH, days });
+    weeks.forEach((week) => {
+      const [thu, fri, mon, tue] = week.split(" ");
+      expect([thu === fri, mon === tue]).toEqual([false, false]);
+    });
+    expect(weeks.some((week) => /^(\w+) (\w+) \2 \1$/.test(week))).toBe(true);
+  });
+
+  // GEN-8.33: an early-week goal is never given up for it.
+  it("an early-week goal keeps its days", () => {
+    const [swim, arts] = TWICE_EACH;
+    const early = { count: 2, day: "Tuesday" };
+    const weeks = weeksOf({ activities: [{ ...swim, early }, arts] });
+    expect(new Set(weeks)).toEqual(new Set(["Swim Swim Arts Arts"]));
+  });
+
+  // GEN-8.33: what the director placed stays, back-to-back or not.
+  it("a hand-placed activity never moves", () => {
+    const weeks = weeksOf({
+      mode: "fillOpen",
+      activities: TWICE_EACH,
+      cells: [0, 1].map((day) => ({
+        day,
+        group: "g1",
+        block: "b0",
+        act: "Swim"
+      }))
+    });
+    expect(new Set(weeks)).toEqual(new Set(["Swim Swim Arts Arts"]));
+  });
+
+  // GEN-8.33, CORE-6.20: Dana leads Swim, and Archery on the two days another group has it. A trade that
+  // has her lead both at once is refused; with nobody leading, the same camps trade.
+  it("a trade never has someone lead two activities at once", () => {
+    const weeks = (leaders) =>
+      weeksOf({
+        mode: "fillOpen",
+        groups: [group("g1"), group("g2")],
+        activities: [
+          { ...TWICE_EACH[0], leaders },
+          TWICE_EACH[1],
+          activity("Archery", { eligible: ["g2"], leaders, max: 0 })
+        ],
+        cells: [1, 2].map((day) => ({
+          day,
+          group: "g2",
+          block: "b0",
+          act: "Archery"
+        }))
+      });
+    const backToBack = "Swim Arts Arts Swim";
+    expect(weeks([])).not.toContain(backToBack);
+    expect(weeks([{ id: "s1", name: "Dana" }])).toContain(backToBack);
+  });
+
+  // GEN-8.33: a cell left Open doesn't stop two others trading, when its reason stays true.
+  it("cells trade on a day with a cell left Open", () => {
+    const input = (programId) =>
+      camp({
+        programId,
+        groups: [group("g1"), group("g2")],
+        days: 4,
+        activities: TWICE_EACH.map((a) => ({ ...a, eligible: ["g1"] }))
+      });
+    const weeks = CAMPS.map((programId) => {
+      const result = generateWeek(input(programId));
+      expect(result.openCells.map((c) => c.groupId)).toEqual(
+        Array(4).fill("g2")
+      );
+      return [0, 1, 2, 3].map((d) => at(result, d, "g1", 0)).join(" ");
+    });
+    expect([...new Set(weeks)].sort()).toEqual([
+      "Arts Swim Arts Swim",
+      "Swim Arts Swim Arts"
+    ]);
+  });
+
+  // GEN-8.34: high priority goes in first, a lakefront and a fields activity on Monday, so the low
+  // ones leave Tuesday split too, until two cells trade.
+  it("then the group changes area less often, when two cells can trade", () => {
+    const once = (id, location, priority) =>
+      activity(id, { ...any, location, priority, min: 1, max: 1 });
+    const lake = ["Swim", "Canoe"];
+    const changes = CAMPS.map((programId) => {
+      const result = generateWeek(
+        camp({
+          programId,
+          groups: [group("g1")],
+          blocks: [block(0), block(1)],
+          days: 2,
+          locations: [
+            { id: "lake", fit: 10, area: "Lakefront" },
+            { id: "field", fit: 10, area: "Fields" }
+          ],
+          activities: [
+            once("Swim", "lake", "High"),
+            once("Soccer", "field", "High"),
+            once("Canoe", "lake", "Low"),
+            once("Tag", "field", "Low")
+          ]
+        })
+      );
+      const inLake = (d, b) => lake.includes(at(result, d, "g1", b));
+      return [0, 1].filter((d) => inLake(d, 0) !== inLake(d, 1)).length;
+    });
+    expect(changes).toEqual(CAMPS.map(() => 0));
+  });
+});

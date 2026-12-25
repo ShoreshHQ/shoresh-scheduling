@@ -25,7 +25,7 @@ pub use fillable::fillable;
 pub use held::{busy_at, head_of};
 pub use shortfall::{ShortCounts, Shortfall, short_counts, short_pairs, shortfall};
 pub use ties::{draw_tie_keys, tie_of};
-pub use walks::walks_added;
+pub use walks::{area_at, walks_added};
 
 #[cfg(test)]
 mod tests {
