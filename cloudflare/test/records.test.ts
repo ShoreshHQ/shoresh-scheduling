@@ -317,6 +317,27 @@ describe("the same save twice", () => {
     assert.deepEqual(await local.run(kept), before);
   });
 
+  it("a week kept with no reasons, saved again with none: nothing is written", async () => {
+    const camp = benchCamp("small");
+    const built = generated({ ...camp, seen: "" }, 1);
+    const { local, opened: first } = await put({
+      ...camp,
+      schedule: {
+        option: 1,
+        notes: null,
+        days: camp.schedule.days.map((day, d) => ({
+          ...day,
+          items: built.days[d]?.items ?? [],
+          rows: built.days[d]?.rows ?? []
+        }))
+      }
+    });
+    assert.deepEqual(
+      await local.records.save({ ...built, seen: first.seen, notes: null }),
+      { answer: { seen: first.seen } }
+    );
+  });
+
   it("after setup changed: nothing is saved, and it isn't told of a setup it never saw", async () => {
     const under = await campUnderTest(place);
     const old = await open(under);
@@ -786,6 +807,11 @@ describe("the tables' own rules", () => {
       "text for a number",
       `UPDATE "activity" SET "length" = 'two'`,
       /cannot store TEXT/
+    ],
+    [
+      "an early-week count of 0",
+      `UPDATE "activity" SET "earlyWeekCount" = 0`,
+      /CHECK/
     ],
     [
       "two seasons of one name",
