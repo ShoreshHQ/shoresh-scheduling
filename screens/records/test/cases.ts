@@ -385,6 +385,58 @@ export const cases: Readonly<
     ]);
   },
 
+  "refused, several things wrong: the days, each day's cells, the notes, then what stays, day by day":
+    async (camp) => {
+      const before = await open(camp);
+      const unlocked = camp.built(before, 1);
+      await camp.setLunch();
+      await camp.lock(1, 0);
+      const opened = await open(camp);
+      const { days } = opened.schedule;
+      const last = days.length - 1;
+      const shut = { seen: opened.seen, option: 1 };
+      const note = (group: string): Notes => ({
+        v: 1,
+        open: [
+          [days[0]?.date ?? "", group, days[0]?.blocks[0]?.id ?? "", "full"]
+        ],
+        blank: [],
+        floor: null,
+        cut: 0
+      });
+      // Made before Lunch and the lock were there: it moves both.
+      const moves = { ...unlocked, ...shut, notes: note("nobody") };
+      const short = {
+        ...moves,
+        days: moves.days.map((day, d) =>
+          d === last ? { ...day, rows: day.rows.slice(1) } : day
+        )
+      };
+      await refusedEach(camp, [
+        [
+          "all of it",
+          { ...short, days: short.days.toReversed() },
+          { says: "notThisWeek", field: "days" }
+        ],
+        [
+          "the last day's cells",
+          short,
+          { says: "notThisWeek", field: `days[${String(last)}].rows` }
+        ],
+        ["the notes", moves, { says: "notThisWeek", field: "notes.open[0]" }],
+        [
+          "the first day's set time, before the second's lock",
+          { ...moves, notes: null },
+          {
+            says: "staysWhereItIs",
+            day: days[0]?.date,
+            group: days[0]?.groups[0]?.id,
+            timeBlock: days[0]?.blocks[1]?.id
+          }
+        ]
+      ]);
+    },
+
   "refused: a week that isn't there": async (camp) => {
     const { program } = camp.week;
     const missing = { ...camp.week, week: "nobody" };

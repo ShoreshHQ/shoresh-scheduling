@@ -65,7 +65,7 @@ export function changeOf(
   return { what: "setup", season: opened.season.id, seen: opened.seen, rows };
 }
 
-function answerOf<T>(answer: Answer<T>): T {
+export function answerOf<T>(answer: Answer<T>): T {
   assert.ok("answer" in answer, JSON.stringify(answer));
   return answer.answer;
 }
@@ -118,7 +118,7 @@ const activity = (id: string, name: string): SentRow<"activities"> => ({
   sortOrder: null
 });
 
-const NO_MARK = {
+export const NO_MARK = {
   activity: null,
   location: null,
   group: null,
@@ -199,9 +199,9 @@ export const EVERY_KIND: readonly RowChange[] = [
     id: "shabbat",
     program: PROGRAM,
     name: "Shabbat",
-    days: ["Friday"],
-    timeBlock: "second",
-    lastTimeBlock: "second",
+    days: ["Thursday"],
+    timeBlock: "first",
+    lastTimeBlock: "first",
     length: 1,
     location: null,
     sortOrder: 1
@@ -329,7 +329,7 @@ async function startable(camp: SetupUnderTest): Promise<OpenedSetup> {
   return open(camp.setup);
 }
 
-async function saved(
+export async function saved(
   camp: SetupUnderTest,
   from: OpenedSetup,
   ...rows: RowChange[]
@@ -338,7 +338,7 @@ async function saved(
 }
 
 /** Each of these is refused for this, and leaves the setup and every started week as they were. */
-async function refusedEach(
+export async function refusedEach(
   camp: SetupUnderTest,
   each: readonly (readonly [string, RowChange[], object])[]
 ): Promise<void> {
@@ -356,7 +356,7 @@ async function refusedEach(
 }
 
 /** A rule's sentence, for a row of a kind. */
-const notAllowed = (
+export const notAllowed = (
   kind: Kind,
   id: string,
   words: string,
@@ -1083,12 +1083,13 @@ export const setupCases: Readonly<
       const last = async (id = "lunch"): Promise<string | null | undefined> =>
         (await open(camp.setup)).fixedActivities.find((one) => one.id === id)
           ?.lastTimeBlock;
-      // Longer than the day: cut short at its end. What was sent for it makes no difference.
-      const long = { ...lunch, timeBlock: "first", length: 5 };
+      // What was sent for it makes no difference. (One longer than the day is refused: clash-cases.ts.)
+      const daily = { ...lunch, earlyDay: null, earlyBlocks: null };
       await saved(
         camp,
         before,
-        put("fixedActivities", { ...long, lastTimeBlock: null }),
+        gone("recurringActivities", "shabbat"),
+        put("fixedActivities", { ...daily, lastTimeBlock: null }),
         // In the same save, and first in the day though last in the order it was made.
         add("timeBlocks", {
           id: "zero",
@@ -1100,7 +1101,7 @@ export const setupCases: Readonly<
           sortOrder: 9
         }),
         add("fixedActivities", {
-          ...long,
+          ...daily,
           id: "flag",
           name: "Flag",
           timeBlock: "zero",
@@ -1131,15 +1132,75 @@ export const setupCases: Readonly<
       assert.equal(await last("flag"), "first");
     },
 
+  "a change of length alone moves where a fixed activity ends, and so does keeping what it covers now (Apex `rememberLastBlocks`)":
+    async (camp) => {
+      const before = await full(camp);
+      const [lunch] = before.fixedActivities;
+      assert.ok(lunch);
+      const flag = {
+        ...lunch,
+        id: "flag",
+        name: "Flag",
+        timeBlock: "zero",
+        lastTimeBlock: null,
+        length: 1,
+        earlyDay: null,
+        earlyBlocks: null
+      };
+      const early = (
+        id: string,
+        startTime: string,
+        endTime: string
+      ): RowChange =>
+        add("timeBlocks", {
+          id,
+          program: PROGRAM,
+          name: id,
+          startTime,
+          endTime,
+          partOfDay: null,
+          sortOrder: null
+        });
+      const last = async (...rows: RowChange[]): Promise<unknown> => {
+        await saved(camp, await open(camp.setup), ...rows);
+        return (await open(camp.setup)).fixedActivities.find(
+          ({ id }) => id === "flag"
+        )?.lastTimeBlock;
+      };
+      const changed = (change: object): RowChange =>
+        put("fixedActivities", { ...flag, ...change });
+      assert.equal(
+        await last(
+          gone("recurringActivities", "shabbat"),
+          gone("fixedActivities", "lunch"),
+          early("zero", "07:00", "07:45"),
+          early("half", "08:00", "08:45"),
+          add("fixedActivities", flag)
+        ),
+        "zero"
+      );
+      // As it is kept, but longer.
+      const two = { length: 2, lastTimeBlock: "zero" };
+      assert.equal(await last(changed(two)), "half");
+      // A new time block inside it: what it covered when it was set stays, until that is changed.
+      assert.equal(await last(early("quarter", "07:45", "08:00")), "half");
+      const kept = { length: 2, lastTimeBlock: "half" };
+      assert.equal(await last(changed({ ...kept, name: "Flagpole" })), "half");
+      assert.equal(
+        await last(changed({ ...kept, lastTimeBlock: "quarter" })),
+        "quarter"
+      );
+    },
+
   "a time block something starts in can't be deleted; where something only ends, it is left with none":
     async (camp) => {
       const before = await full(camp);
       const [lunch] = before.fixedActivities;
       const [shabbat] = before.recurringActivities;
       assert.ok(lunch && shabbat);
-      const usedBy = (by: Kind, row: string): object => ({
+      const usedBy = (id: string, by: Kind, row: string): object => ({
         kind: "timeBlocks",
-        id: "second",
+        id,
         by,
         row,
         says: "inUse"
@@ -1148,12 +1209,12 @@ export const setupCases: Readonly<
         [
           "fixed",
           [gone("timeBlocks", "second")],
-          usedBy("fixedActivities", "lunch")
+          usedBy("second", "fixedActivities", "lunch")
         ],
         [
           "recurring",
-          [gone("timeBlocks", "second"), gone("fixedActivities", "lunch")],
-          usedBy("recurringActivities", "shabbat")
+          [gone("timeBlocks", "first"), gone("fixedActivities", "lunch")],
+          usedBy("first", "recurringActivities", "shabbat")
         ],
         [
           "a set given it in the same save",
@@ -1173,7 +1234,17 @@ export const setupCases: Readonly<
         camp,
         before,
         gone("recurringActivities", "shabbat"),
-        put("fixedActivities", { ...lunch, timeBlock: "first", length: 2 })
+        put("fixedActivities", { ...lunch, timeBlock: "first", length: 2 }),
+        // After the one that goes, so Lunch still fits in the day.
+        add("timeBlocks", {
+          id: "third",
+          program: PROGRAM,
+          name: "Third",
+          startTime: "14:00",
+          endTime: "14:45",
+          partOfDay: "Afternoon",
+          sortOrder: 3
+        })
       );
       await saved(camp, await open(camp.setup), gone("timeBlocks", "second"));
       const after = await open(camp.setup);
@@ -1340,6 +1411,137 @@ export const setupCases: Readonly<
       );
     },
 
+  "ELECT-7.4: a set with no time, given another program's, must be for that program (Apex `ElectiveSetMoves`)":
+    async (camp) => {
+      const before = await full(camp);
+      const teens = { program: "teens", sortOrder: null };
+      await saved(
+        camp,
+        before,
+        add("programs", {
+          id: "teens",
+          name: "Teens",
+          days: ["Monday"],
+          sortOrder: 2
+        }),
+        add("divisions", {
+          ...teens,
+          id: "cit",
+          name: "CIT",
+          noDivision: false
+        }),
+        add("timeBlocks", {
+          ...teens,
+          id: "teens-first",
+          name: "First",
+          startTime: "09:00",
+          endTime: "09:45",
+          partOfDay: "Morning"
+        }),
+        put("electiveSets", { ...CHUGIM, ...NO_TIME })
+      );
+      const given = put("electiveSets", {
+        ...CHUGIM,
+        timeBlock: "teens-first",
+        lastTimeBlock: null
+      });
+      await refusedEach(camp, [
+        [
+          "still for Bunk 2 of Main",
+          [given],
+          notAllowed(
+            "electiveSets",
+            "chugim",
+            '"Chugim": Choose Who for Teens in the same change.',
+            "timeBlock"
+          )
+        ]
+      ]);
+      await saved(
+        camp,
+        await open(camp.setup),
+        given,
+        put("whoRows", {
+          id: "for-bunk-2",
+          recurringActivity: null,
+          electiveSet: "chugim",
+          division: "cit",
+          group: null
+        })
+      );
+      const [chugim] = (await open(camp.setup)).electiveSets;
+      assert.equal(chugim?.timeBlock, "teens-first");
+    },
+
+  "who it is for: a second row for the same division or group is left out, unsaid (Apex `SetTimeWho.rowsFor`)":
+    async (camp) => {
+      const before = await full(camp);
+      const [forBunk2, forJuniors] = before.whoRows;
+      assert.ok(forBunk2?.group === "bunk-2" && forJuniors);
+      // One there already: nothing changes.
+      const answer = await saved(
+        camp,
+        before,
+        add("whoRows", { ...forJuniors, id: "again" })
+      );
+      assert.equal(answer.seen, before.seen);
+      const forBunk1 = { ...forBunk2, id: "for-bunk-1", group: "bunk-1" };
+      await saved(
+        camp,
+        before,
+        // Twice in one save, and the same group for something else.
+        add("whoRows", forBunk1),
+        add("whoRows", { ...forBunk1, id: "for-bunk-1-again" }),
+        add("whoRows", {
+          ...forJuniors,
+          id: "shabbat-for-bunk-1",
+          division: null,
+          group: "bunk-1"
+        })
+      );
+      const now = await open(camp.setup);
+      assert.deepEqual(idsOf(now.whoRows), [
+        "for-bunk-1",
+        "for-bunk-2",
+        "for-juniors",
+        "shabbat-for-bunk-1"
+      ]);
+      // One changed to say what another does goes; one put in place of one taken away stays.
+      await saved(
+        camp,
+        now,
+        put("whoRows", { ...forBunk1, group: "bunk-2" }),
+        gone("whoRows", "for-juniors"),
+        add("whoRows", { ...forJuniors, id: "for-juniors-now" })
+      );
+      assert.deepEqual(idsOf((await open(camp.setup)).whoRows), [
+        "for-bunk-2",
+        "for-juniors-now",
+        "shabbat-for-bunk-1"
+      ]);
+      // Both saying nothing: the first is refused, as one alone is.
+      const nobody = { ...forBunk1, id: "nobody", group: null };
+      await refusedEach(camp, [
+        [
+          "for nobody, twice",
+          [
+            add("whoRows", nobody),
+            add("whoRows", { ...nobody, id: "nobody-again" })
+          ],
+          notAllowed(
+            "whoRows",
+            "nobody",
+            "Each row names one elective set and one division or Tzrif."
+          )
+        ],
+        [
+          "one that is there already, added by its own id",
+          [add("whoRows", forBunk2)],
+          { kind: "whoRows", id: "for-bunk-2", says: "alreadyThere" }
+        ]
+      ]);
+    },
+
   "an activity is offered once in a set, to at least one camper (Apex `offeringsSaving`)":
     async (camp) => {
       const before = await full(camp);
@@ -1471,6 +1673,10 @@ export const setupCases: Readonly<
         ),
         refusedFor(
           word("x".repeat(81), "Sessions"),
+          "Something typed is too long. Shorten it and save again."
+        ),
+        refusedFor(
+          word("Session", "x".repeat(81)),
           "Something typed is too long. Shorten it and save again."
         )
       ]);
@@ -1852,7 +2058,6 @@ export const setupCases: Readonly<
       };
       await full(camp);
       await goes([gone("staffMembers", "sam")], { leaders: [] });
-      await goes([gone("timeBlocks", "first")], { offTimes: ["no-friday"] });
       await goes([gone("fixedActivities", "lunch")], {
         weekExceptions: [
           "off-activity",
@@ -1865,6 +2070,7 @@ export const setupCases: Readonly<
         weekExceptions: ["off-activity", "off-group", "off-place"],
         whoRows: ["for-bunk-2"]
       });
+      await goes([gone("timeBlocks", "first")], { offTimes: ["no-friday"] });
       const [chugim] = (await open(camp.setup)).electiveSets;
       // Its time went with the time block, and a set with no time has no last one.
       assert.deepEqual(chugim, { ...CHUGIM, ...NO_TIME, days: CHUGIM.days });
@@ -1951,6 +2157,45 @@ export const setupCases: Readonly<
       "swim"
     ]);
   },
+
+  "a group or division named only in who something is for can't be deleted (Apex `CoverageTriggerHandler`)":
+    async (camp) => {
+      const all = await full(camp);
+      const inUse = (kind: Kind, id: string, row: string): object => ({
+        kind,
+        id,
+        by: "whoRows",
+        row,
+        says: "inUse"
+      });
+      const juniors = [
+        gone("eligibilities", "juniors-swim"),
+        gone("eligibilities", "bunk-1-art")
+      ];
+      await refusedEach(camp, [
+        [
+          "a group, by an elective set",
+          [gone("groups", "bunk-2")],
+          inUse("groups", "bunk-2", "for-bunk-2")
+        ],
+        [
+          "a division, by a recurring activity",
+          [
+            ...juniors,
+            gone("whoRows", "for-bunk-2"),
+            gone("divisions", "juniors")
+          ],
+          inUse("divisions", "juniors", "for-juniors")
+        ]
+      ]);
+      await saved(
+        camp,
+        all,
+        gone("whoRows", "for-bunk-2"),
+        gone("groups", "bunk-2")
+      );
+      assert.deepEqual(idsOf((await open(camp.setup)).groups), ["bunk-1"]);
+    },
 
   "a program with fixed or recurring activities can't be deleted": async (
     camp
@@ -2159,6 +2404,46 @@ export const setupCases: Readonly<
         "Week 1, Week 2, Week 3 now run Monday to Saturday. Week 4 stops at the season's last day."
       );
       assert.deepEqual(await camp.schedules(), weeks);
+    },
+
+  "WEEK-2.7: two programs' days changed in one save: the weeks follow both, once":
+    async (camp) => {
+      const before = await startable(camp);
+      const [main] = before.programs;
+      assert.ok(main);
+      const teens = {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday"],
+        sortOrder: 2
+      } satisfies SentRow<"programs">;
+      await saved(camp, before, add("programs", teens));
+      const { weeksFollowed } = await saved(
+        camp,
+        await open(camp.setup),
+        put("programs", { ...main, days: ["Tuesday", "Wednesday"] }),
+        put("programs", { ...teens, days: ["Thursday", "Saturday"] })
+      );
+      const after = await open(camp.setup);
+      assert.deepEqual(
+        after.programs.map(({ days }) => days),
+        [
+          ["Tuesday", "Wednesday"],
+          ["Thursday", "Saturday"]
+        ]
+      );
+      assert.deepEqual(
+        after.weeks.map(({ startDate, endDate }) => [startDate, endDate]),
+        [
+          ["2026-06-30", "2026-07-04"],
+          ["2026-07-07", "2026-07-11"],
+          ["2026-07-14", "2026-07-18"],
+          // Its Saturday is after the season's last day, and nothing runs on Fridays.
+          ["2026-07-21", "2026-07-23"]
+        ]
+      );
+      assert.ok(weeksFollowed !== null && "moved" in weeksFollowed);
+      assert.equal(weeksFollowed.moved.length, 4);
     },
 
   "WEEK-2.7: no week moves off a day its schedule holds, or when there would be more or fewer; why is said":

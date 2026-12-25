@@ -60,15 +60,19 @@ function tableOf(kind: Kind): Table {
   );
 }
 
-/** The core's words for a camp, asked in the Worker that keeps it. */
-export function campWordsNow(
-  core: Core,
-  campWords: SeasonSetup["campWords"]
-): CampWordsNow {
-  const ask = (request: string): Answer<unknown> =>
+/** The core's reply to one request, asked in the Worker that keeps the camp. */
+export const askIn =
+  (core: Core) =>
+  (request: string): Answer<unknown> =>
     JSON.parse(
       new TextDecoder().decode(core.ask(new TextEncoder().encode(request)).json)
     ) as Answer<unknown>;
+
+/** The core's words for a camp. */
+export function campWordsNow(
+  ask: (request: string) => Answer<unknown>,
+  campWords: SeasonSetup["campWords"]
+): CampWordsNow {
   const reply = ask(setupWordsRequest(campWords));
   if ("failure" in reply) {
     throw new Error("the core refused the camp's words");

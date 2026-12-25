@@ -12,12 +12,22 @@ import {
   setupWordsRequest,
   type SetupWordsAnswer
 } from "../../screens/records/setup-words.ts";
-import type { CampRecords } from "../../screens/records/records.ts";
+import type { Answer } from "../../screens/records/failure.ts";
+import type { AskCore } from "../../screens/records/in-browser.ts";
+import type {
+  CampRecords,
+  Change,
+  OpenedWeek,
+  Saved
+} from "../../screens/records/records.ts";
 import type {
   CampSetup,
   OpenedSetup,
-  SetupChange
+  SetupChange,
+  SetupSaved
 } from "../../screens/records/setup.ts";
+import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { clashCases } from "../../screens/records/test/clash-cases.ts";
 import {
   add,
   aSeason,
@@ -46,11 +56,12 @@ const { words } = setupWordsIn(
   () => assert.fail("no word is saved here")
 );
 
-const askCore = (request: string): Promise<string> =>
-  Promise.resolve(replyTo(request));
+const askCore: AskCore = (request) => Promise.resolve(replyTo(request));
 
 /** A tab's storage: text under one name. */
-function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
+function inBrowser(
+  core: AskCore = askCore
+): SetupUnderTest & { readonly records: CampRecords } {
   let text: string | null = null;
   const keeping = {
     read: () => text,
@@ -59,7 +70,7 @@ function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
     }
   };
   const opened = (): ReturnType<typeof campInThisBrowser> =>
-    campInThisBrowser(keeping, askCore);
+    campInThisBrowser(keeping, core);
   let camp = opened();
   const kept = (): KeptCamp => JSON.parse(text ?? "null") as KeptCamp;
   return {
@@ -196,10 +207,169 @@ async function startedWeek(camp: {
   );
 }
 
+const AT_ONCE =
+  "a save of setup and a save of a week at the same moment: neither is made over the other";
+
+/** Setup and a week of one camp saved together, whichever is asked first and wherever they are kept. */
+async function savedAtOnce(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  const about = { season: SEASON, program: "main", week: "week-1" };
+  const read = async (): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...about });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  await camp.setup.startWeek({ what: "startWeek", ...about });
+  assert.ok("answer" in (await camp.records.save(generated(await read(), 1))));
+  /** Each group's first cell on Monday emptied, or filled: over a lock the core is asked about. */
+  const byHand = (
+    { seen, schedule: { days } }: OpenedWeek,
+    after: string
+  ): Change => ({
+    what: "handEdit",
+    ...about,
+    seen,
+    runs: (days[0]?.groups ?? []).flatMap(({ id: group }, g) =>
+      days.slice(0, 1).map((day) => ({
+        date: day.date,
+        group,
+        timeBlocks: day.blocks.map(({ id }) => id),
+        before: slotsIn(day, g),
+        after: day.blocks.map((_, b) => (b === 0 ? after : "")),
+        locked: locksIn(day, g),
+        leaves: day.blocks.map((_, b) => b === 1)
+      }))
+    ),
+    items: after === "" ? [] : [{ kind: "A", id: "art", name: "Art" }]
+  });
+  assert.ok(
+    "answer" in (await camp.records.save(byHand(await read(), "A:art")))
+  );
+  /** Both sent before either is answered, in this order. */
+  const together = async (
+    isSetupFirst: boolean,
+    setupChanges: SetupChange,
+    week: Change
+  ): Promise<{ setup: Answer<SetupSaved>; week: Answer<Saved> }> => {
+    if (isSetupFirst) {
+      const setup = camp.setup.save(setupChanges);
+      const saved = camp.records.save(week);
+      return { setup: await setup, week: await saved };
+    }
+    const saved = camp.records.save(week);
+    const setup = camp.setup.save(setupChanges);
+    return { setup: await setup, week: await saved };
+  };
+  let named = 0;
+  for (const isSetupFirst of [true, false]) {
+    const rename = async (): Promise<{ name: string; change: SetupChange }> => {
+      const now = await open(camp.setup);
+      const games = now.activities.find(({ id }) => id === "games");
+      assert.ok(games);
+      const name = `Games ${String(++named)}`;
+      return {
+        name,
+        change: changeOf(now, put("activities", { ...games, name }))
+      };
+    };
+    const nameNow = async (): Promise<string | undefined> =>
+      (await open(camp.setup)).activities.find(({ id }) => id === "games")
+        ?.name;
+    // By hand: both are kept, since a change to setup doesn't stop one (GEN-9.9).
+    for (const after of ["", "A:art"]) {
+      const { name, change } = await rename();
+      const replies = await together(
+        isSetupFirst,
+        change,
+        byHand(await read(), after)
+      );
+      assert.ok("answer" in replies.setup, JSON.stringify(replies));
+      assert.ok("answer" in replies.week, JSON.stringify(replies));
+      const now = await read();
+      const [day] = now.schedule.days;
+      assert.ok(day);
+      assert.equal(slotsIn(day, 0)[0], after);
+      assert.equal(await nameNow(), name);
+    }
+    // Built: kept with the setup it was made from, or refused because that changed first.
+    const before = await read();
+    const { name, change } = await rename();
+    const built = generated(before, before.schedule.option === 2 ? 3 : 2);
+    const replies = await together(isSetupFirst, change, built);
+    assert.ok("answer" in replies.setup, JSON.stringify(replies));
+    assert.equal(await nameNow(), name);
+    const now = await read();
+    if ("answer" in replies.week) {
+      assert.equal(now.schedule.option, built.option);
+      assert.notEqual(
+        now.seen,
+        replies.week.answer.seen,
+        "setup came after it"
+      );
+    } else {
+      assert.deepEqual(replies.week.failure, {
+        kind: "changedSince",
+        problem: {
+          program: "main",
+          week: "week-1",
+          says: "setupChangedSince"
+        }
+      });
+      assert.deepEqual(now.schedule, before.schedule);
+    }
+  }
+  // The week deleted while it is saved: it is gone, and the save doesn't bring its schedule back.
+  const last = byHand(await read(), "");
+  const { setup } = await together(
+    false,
+    changeOf(await open(camp.setup), gone("weeks", "week-1")),
+    last
+  );
+  assert.ok("answer" in setup, JSON.stringify(setup));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      add("weeks", {
+        id: "week-1",
+        name: "Week 1",
+        startDate: "2026-06-29",
+        endDate: "2026-07-03",
+        sortOrder: 1
+      })
+    )
+  );
+  assert.deepEqual(await camp.records.read({ what: "week", ...about }), {
+    failure: {
+      kind: "refused",
+      problem: { program: "main", week: "week-1", says: "weekNotStarted" }
+    }
+  });
+}
+
+/** The core as a page has it, in a worker: it answers a while after it is asked. */
+const inItsOwnTime: AskCore = async (request) => {
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  return replyTo(request);
+};
+
 describe("setup kept in the browser", () => {
   it(STARTED_WEEK, () => startedWeek(inBrowser()));
+  it(AT_ONCE, () => savedAtOnce(inBrowser()));
+  it(`${AT_ONCE}, the core answering in its own time`, () =>
+    savedAtOnce(inBrowser(inItsOwnTime)));
 
-  for (const [name, run] of Object.entries(setupCases)) {
+  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
     it(name, () => run(inBrowser()));
   }
 
@@ -293,7 +463,7 @@ describe("setup kept in the camp's own tables", () => {
   });
   after(() => place.stop());
 
-  for (const [name, run] of Object.entries(setupCases)) {
+  for (const [name, run] of Object.entries({ ...setupCases, ...clashCases })) {
     it(name, () => run(setupUnderTest(place, words)));
   }
 
@@ -470,6 +640,7 @@ describe("setup kept in the camp's own tables", () => {
   });
 
   it(STARTED_WEEK, () => startedWeek(place.camp()));
+  it(AT_ONCE, () => savedAtOnce(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {
     const local = place.camp();

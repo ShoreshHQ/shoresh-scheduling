@@ -11,12 +11,12 @@ import {
   lockedAt,
   lockGateRequest,
   savedByHand,
-  seenAfter
+  seenAfter,
+  type ChangedRow
 } from "../../screens/records/edited.ts";
 import {
   item,
   setupKinds,
-  type BuiltWeekSave,
   type Change,
   type Day,
   type HandEdit,
@@ -28,12 +28,10 @@ import {
 } from "../../screens/records/records.ts";
 import { list, readAs } from "../../screens/records/shape.ts";
 import {
-  builtSlots,
-  cellsOf,
-  firstWrongNote,
-  movedSetTime,
+  builtRows,
+  hasLock,
   named as namedItems,
-  readable
+  staysIn
 } from "../../screens/records/week-checks.ts";
 import type { Core } from "./core.ts";
 import type { Person } from "./people.ts";
@@ -114,29 +112,6 @@ function dayOf({ row, items }: KeptDay): Day {
     rows: kept(row["rows"]) as Day["rows"],
     locks: kept(row["locks"]) as Day["locks"]
   };
-}
-
-/** The ids of a kept day's groups or time blocks. */
-function idsOf(value: SqlStorageValue | undefined): Set<string> {
-  return new Set((kept(value) as { id: string }[]).map(({ id }) => id));
-}
-
-/** The first note that isn't about this week's cells or the camp's activities, or null. */
-function problemWithNotes(
-  notes: BuiltWeekSave["notes"],
-  days: readonly KeptDay[],
-  activities: ReadonlyMap<SqlStorageValue | undefined, string>
-): Answer<Saved> | null {
-  const cells = new Map(
-    days.map(({ row }) => [
-      row["date"],
-      { groups: idsOf(row["groups"]), blocks: idsOf(row["blocks"]) }
-    ])
-  );
-  const wrong = firstWrongNote(notes?.open ?? [], cells, activities);
-  return wrong === -1
-    ? null
-    : refused("notThisWeek", { field: `notes.open[${String(wrong)}]` });
 }
 
 const itemsKept = list(item, Infinity);
@@ -328,11 +303,15 @@ export class CampWeeks {
     if (seenSetup !== now["setup"]) {
       return changedSince("setupChangedSince", about);
     }
-    const problem =
-      this.#problemWith(days, sent, names) ??
-      problemWithNotes(change.notes, days, names);
-    if (problem !== null) {
-      return problem;
+    const made = builtRows(days.map(dayOf), sent, change.notes, names);
+    if ("failure" in made) {
+      return made;
+    }
+    for (const row of made.rows) {
+      const stays = staysIn(row, this.#keptIn(row));
+      if (stays !== null) {
+        return stays;
+      }
     }
     const revision = this.#newRevision(change, person, change.option, notes);
     written.forEach(({ items, rows }, d) => {
@@ -397,7 +376,7 @@ export class CampWeeks {
       return made;
     }
     for (const row of made.gate) {
-      const cell = this.#keptCell(lockGateRequest(row));
+      const cell = this.#keptIn(row);
       if (cell !== null) {
         return lockedAt(row, cell);
       }
@@ -454,108 +433,20 @@ export class CampWeeks {
     return row && textIn(row["name"]);
   }
 
-  /**
-   * What stops a week made from the camp's latest copy from being kept, or null. The core built it
-   * from that same setup, so its rules aren't all checked again: only that it is this week's grid,
-   * that it names what is there, and that what a person or setup put there stayed.
-   */
-  #problemWith(
-    days: readonly KeptDay[],
-    sent: BuiltWeekSave["days"],
-    activities: ReadonlyMap<SqlStorageValue | undefined, string>
-  ): Answer<Saved> | null {
-    if (
-      sent.length !== days.length ||
-      sent.some(({ date }, d) => date !== days[d]?.row["date"])
-    ) {
-      return refused("notThisWeek", { field: "days" });
+  /** The locked cell of a row that the core's one lock gate says stays, or null (LOCK-4.13). */
+  #keptIn(row: ChangedRow): number | null {
+    if (!hasLock(row)) {
+      return null;
     }
-    for (const [d, { date, items, rows }] of sent.entries()) {
-      const day = days[d];
-      if (day === undefined) {
-        throw new Error("the week has as many days as were sent");
-      }
-      // One no longer set up, or only noted from a file, may stay in a day that has it already.
-      const unknown = items.find(
-        ({ kind, id, name }) =>
-          kind === "A" &&
-          !activities.has(id ?? undefined) &&
-          !day.items.some((was) => was.id === id && was.name === name)
-      );
-      if (unknown !== undefined) {
-        return refused("notSetUp", { activity: unknown.id ?? unknown.name });
-      }
-      const groups = kept(day.row["groups"]) as { id: string }[];
-      const blocks = kept(day.row["blocks"]) as { id: string }[];
-      const before = kept(day.row["rows"]) as string[];
-      const locks = kept(day.row["locks"]) as string[];
-      if (rows.length !== groups.length) {
-        return refused("notThisWeek", { field: `days[${String(d)}].rows` });
-      }
-      const used = new Set<string>();
-      for (const [g, row] of rows.entries()) {
-        const cells = cellsOf(row, blocks.length);
-        if (cells.length !== blocks.length || !readable(cells, items.length)) {
-          return refused("notThisWeek", {
-            field: `days[${String(d)}].rows[${String(g)}]`
-          });
-        }
-        cells.forEach((cell) => used.add(cell));
-        const was = builtSlots(
-          cellsOf(before[g] ?? "", blocks.length),
-          day.items
-        );
-        const now = builtSlots(cells, items);
-        const at = (b: number): Record<string, string> => ({
-          day: date,
-          group: groups[g]?.id ?? "",
-          timeBlock: blocks[b]?.id ?? ""
-        });
-        const locked = this.#lockedCell(was, now, locks[g] ?? "");
-        if (locked !== null) {
-          return refused("cellLocked", at(locked));
-        }
-        // Only setup and people place anything but an activity.
-        const moved = movedSetTime(was, now);
-        if (moved !== -1) {
-          return refused("staysWhereItIs", at(moved));
-        }
-      }
-      // Every cell's was checked above, so only one in no cell could be made up.
-      const unused = items.findIndex(
-        ({ kind }, i) => kind !== "A" && !used.has(String(i + 1))
-      );
-      if (unused !== -1) {
-        return refused("notThisWeek", {
-          field: `days[${String(d)}].items[${String(unused)}]`
-        });
-      }
-    }
-    return null;
-  }
-
-  /** The first locked cell the change would alter: the core's one lock gate (LOCK-4.13). */
-  #lockedCell(was: string[], now: string[], locks: string): number | null {
-    return locks.includes("1")
-      ? this.#keptCell(
-          JSON.stringify({
-            call: "lockGate",
-            was,
-            now,
-            locked: locks.split(",")
-          })
-        )
-      : null;
-  }
-
-  #keptCell(request: string): number | null {
-    const { kind, json } = this.#core.ask(new TextEncoder().encode(request));
-    const reply = JSON.parse(new TextDecoder().decode(json)) as {
-      answer: { kept: number | null };
-    };
+    const { kind, json } = this.#core.ask(
+      new TextEncoder().encode(lockGateRequest(row))
+    );
     if (kind !== "answer") {
       throw new Error("the core refused the lock gate's question");
     }
-    return reply.answer.kept;
+    const { answer } = JSON.parse(new TextDecoder().decode(json)) as {
+      answer: { kept: number | null };
+    };
+    return answer.kept;
   }
 }

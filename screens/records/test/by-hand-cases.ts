@@ -264,6 +264,35 @@ export const byHandCases: Readonly<
       }
     },
 
+  "by hand: over two groups at once, a lock in the second alone stops both (LOCK-4.13)":
+    async (camp) => {
+      const { opened, one } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, [], 1, [])));
+      await saved(
+        camp,
+        editOf(await open(camp), runOf(await open(camp), ["", one], 1))
+      );
+      const now = await open(camp);
+      assert.deepEqual(
+        [0, 1].map((g) => shown(rowOf(now, g))[1].slice(0, 3)),
+        ["---", "-1-"]
+      );
+      const { day, group } = rowOf(now, 1);
+      await refuses(
+        camp,
+        editOf(now, runOf(now, ["", one]), runOf(now, [one], 1)),
+        {
+          kind: "refused",
+          problem: {
+            says: "cellLocked",
+            day: day.date,
+            group,
+            timeBlock: day.blocks[1]?.id
+          }
+        }
+      );
+    },
+
   "by hand: one part that names its locks doesn't take the rest past a lock (LOCK-4.13)":
     async (camp) => {
       const { opened, one, other } = await begun(camp, (a) => [a]);

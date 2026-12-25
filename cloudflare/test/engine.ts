@@ -18,9 +18,9 @@ const WASM = path.resolve(
   import.meta.dirname,
   "../../core/target/wasm32-unknown-unknown/release/engine.wasm"
 );
-const core = new Core(() =>
-  startEngine(new WebAssembly.Module(readFileSync(WASM)))
-);
+export const wasm = (): WebAssembly.Module =>
+  new WebAssembly.Module(readFileSync(WASM));
+const core = new Core(() => startEngine(wasm()));
 
 /** The core's reply, whole. */
 export function replyTo(ask: string): string {

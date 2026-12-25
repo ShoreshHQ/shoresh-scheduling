@@ -167,7 +167,7 @@
     },
     "force-app/main/default/classes/SetTimeGuard.cls": {
       "sites": 2,
-      "mark": "R row 190 (the core's clash check)"
+      "mark": "M set-time-clash.ts (setTimeClashSays)"
     },
     "force-app/main/default/classes/SetTimeItemTriggerHandler.cls": {
       "sites": 2,

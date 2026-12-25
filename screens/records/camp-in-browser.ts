@@ -112,7 +112,7 @@ function setupRecords(
   const ask = async (request: string): Promise<Answer<unknown>> =>
     JSON.parse(await askCore(request)) as Answer<unknown>;
 
-  /** The core answers in its own time, so all it will be asked is asked before the save begins. */
+  /** The core answers in its own time, so what its words are asked for is asked before the save begins. */
   async function wordsFor(sent: readonly CampWord[]): Promise<CampWordsNow> {
     const campWords = camp.campWords();
     const reply = await ask(setupWordsRequest(campWords));
@@ -128,7 +128,7 @@ function setupRecords(
   async function reply<T, R>(
     shape: Shape<T>,
     sent: T,
-    work: (store: SetupStore, asked: T) => Answer<R>,
+    work: (store: SetupStore, asked: T) => Answer<R> | Promise<Answer<R>>,
     /** The camp words among it; null for what never says a sentence. */
     wordsSent: ((asked: T) => readonly CampWord[]) | null
   ): Promise<Answer<R>> {
@@ -151,8 +151,13 @@ function setupRecords(
       }
       return words;
     });
-    // A copy: what a screen does to its own must not reach what is kept.
-    return structuredClone(work(store, asked.answer));
+    try {
+      // A copy: what a screen does to its own must not reach what is kept.
+      return structuredClone(await work(store, asked.answer));
+    } catch {
+      // As at the camp's own door: nothing was kept, and the same save can be sent again.
+      return { failure: { kind: "unexplained" } };
+    }
   }
 
   return {
@@ -168,7 +173,7 @@ function setupRecords(
         reply(
           setupChange,
           sent,
-          (store, asked) => store.save(asked, print),
+          (store, asked) => store.saveInTurn(asked, print, ask),
           campWordsSent
         )
       );

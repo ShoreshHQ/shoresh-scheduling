@@ -134,7 +134,12 @@ to the same cases (`screens/records/test/setup-cases.ts`).
   name. `uses` says how many schedules it is in, so a screen can ask first (decision 15).
 - **Every rule of `screens/setup` is asked** of what the save leaves, in today's order and words
   (`setup-refusals.ts`). A second week-off mark is left out, and where a fixed or recurring activity
-  ends is worked out and kept, as today.
+  ends is worked out and kept, as today. So is a second row for the same division or group in who
+  something is for.
+- **Two fixed or recurring activities that can't both happen are refused**, whichever side the change
+  comes from (`setup-clash.ts`). The core finds the clash (`setTimeClash`), asked last, about the whole
+  season as the save would leave it, and only when the change could make one. If the core can't be
+  asked, nothing is saved: the answer is `unexplained`, in the camp's store and in the tab.
 - **The weeks follow a program's new days** in the same save (WEEK-2.7), or stay and why is said. If a
   week can't be saved with its new dates, nothing is.
 - **A new season** comes with its program and its weeks (`new-season.ts`).
@@ -143,7 +148,7 @@ to the same cases (`screens/records/test/setup-cases.ts`).
 Rows are written a kind at a time, each from one JSON text, so a season's worth is a few statements and
 never meets SQLite's limit on values. Each statement leaves every link whole.
 
-What today's app refuses or keeps and this doesn't yet is in the register (184, 190).
+What today's app refuses or keeps and this doesn't yet is in the register (184).
 
 ### When the tables change
 
@@ -196,10 +201,10 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 - **Starting a week** (its days, time blocks, groups and set times): Salesforce's `BlankWeek` does it.
   `screens/records/start.ts` does it for a program's week that holds no fixed or recurring activity (at a
   time block, not off that week), elective set or special day, and refuses one that does, saying so
-  in the camp's words. The core now places those too (`startWeek`, `core/engine/src/set_times/`), but
-  the records don't hold when a set time meets yet (`core-shape.md`, section 4), so the records' start
-  still refuses them. Until the records hold it, a week with set times has to be put in already started,
-  as the made-up camp is.
+  in the camp's words. The core now places those too (`startWeek`, `core/engine/src/set_times/`), and
+  setup's records now hold when each one meets, but the records' start doesn't ask the core yet, so it
+  still refuses them. Until it does, a week with set times has to be put in already started, as the
+  made-up camp is.
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.
@@ -218,6 +223,8 @@ that it is made from the camp's latest copy; that it is this week's days, groups
 that every activity is set up; that locked cells stay (the core's own lock gate, LOCK-4.13); that
 set times, electives, special events and trips stay, by the same name, with none added; and that the
 notes are about this week's cells, for a reason the core gives. An activity's name is always setup's.
+When several are wrong, the first is said, in one order wherever the week is kept: each day's cells, then
+the notes, then what must stay, day by day (`builtRows` and `staysIn` in `week-checks.ts`).
 
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.

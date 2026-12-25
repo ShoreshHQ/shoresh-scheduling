@@ -13,7 +13,7 @@ import {
   weekToStart
 } from "../../screens/records/setup.ts";
 import { printOf, SetupStore } from "../../screens/records/setup-store.ts";
-import { CampSetupRows, campWordsNow } from "./camp-setup.ts";
+import { askIn, CampSetupRows, campWordsNow } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
 import { logFailure } from "./log.ts";
@@ -66,9 +66,10 @@ export class Camp extends DurableObject {
   ): Promise<string> {
     // Worked out first: from here on nothing else runs until the reply is ready.
     const print = action === "save" ? await printOf(request) : "";
+    const ask = askIn(core);
     const store = new SetupStore(
       new CampSetupRows(this.#storage, person),
-      (words) => campWordsNow(core, words)
+      (words) => campWordsNow(ask, words)
     );
     switch (action) {
       case "read":
@@ -77,7 +78,7 @@ export class Camp extends DurableObject {
         return this.#reply(request, usesToRead, (of) => store.uses(of));
       case "save":
         return this.#reply(request, setupChange, (change) =>
-          store.save(change, print)
+          store.save(change, print, ask)
         );
       case "start-week":
         return this.#reply(request, weekToStart, (week) =>
