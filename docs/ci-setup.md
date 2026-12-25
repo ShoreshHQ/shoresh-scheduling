@@ -498,6 +498,8 @@ The build itself stops when Salesforce's engine no longer has the three lines it
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
 pictures it took are the run's `real-screens-pictures`. It runs when the core jobs do and also when
 any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
+Its steps are in `.github/workflows/walk-screens.yml`, which anyone can also start alone on a pushed
+branch (`skills/walk-the-screens`).
 
 ## Real-browser accessibility check (by hand, not in CI)
 

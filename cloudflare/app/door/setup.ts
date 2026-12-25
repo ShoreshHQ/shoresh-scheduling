@@ -7,7 +7,7 @@ import {
 } from "./setup-details.ts";
 import { mergeLocations } from "./setup-merge.ts";
 import { groupPlacements, placedInWeeks } from "./setup-placed.ts";
-import { fullSetup } from "./setup-rows.ts";
+import { copiedFromOf, fullSetup } from "./setup-rows.ts";
 import { saveRecords, saveRow } from "./setup-saves.ts";
 import { addWeeksFromSeasonDates, putWeeksBack } from "./setup-weeks.ts";
 import { copySeason, previewCopy } from "./season-copy.ts";
@@ -20,8 +20,12 @@ export function setup(here: Here): Family {
   const { camp, whole } = here;
   return {
     parts: {
-      seasonSetup: (now) =>
-        setupRows(fullSetup(now, camp), camp.isArchived(now.season.id))
+      seasonSetup: async (now) =>
+        setupRows(
+          fullSetup(now, camp),
+          camp.isArchived(now.season.id),
+          await copiedFromOf(camp, now.season.id)
+        )
     },
     answers: {
       "SeasonSetupController.getCamps": () => campRows(camp),
