@@ -14,8 +14,10 @@ import {
 import { recordsInThisBrowser } from "../../screens/records/in-browser.ts";
 import type { CampRecords, OpenedWeek } from "../../screens/records/records.ts";
 import { slotsIn } from "../../screens/records/slots.ts";
-import type { CoreAtWork } from "../../screens/week/open-week.ts";
-import { askForSave, coreInBackground } from "../page/core-in-background.ts";
+import {
+  coreInBackground,
+  type CoreInBackground
+} from "../page/core-in-background.ts";
 import type { FromCore, ToCore } from "../page/messages.ts";
 import { handCamp } from "./by-hand.ts";
 import { replyTo } from "./engine.ts";
@@ -67,12 +69,15 @@ describe("a build is cancelled while a save waits for the core", () => {
   const { Worker: worker } = globalThis;
   let fetches = 0;
   let isReached = true;
+  /** The core's file, while it is still coming. */
+  let coming: Promise<object> = Promise.resolve({});
 
   beforeEach((t) => {
     workers = [];
     isBusy = false;
     fetches = 0;
     isReached = true;
+    coming = Promise.resolve({});
     Object.assign(globalThis, { Worker: MadeUpWorker });
     const { mock } = t as TestContext;
     mock.method(globalThis, "fetch", () => {
@@ -81,7 +86,7 @@ describe("a build is cancelled while a save waits for the core", () => {
         ? Promise.resolve(new Response())
         : Promise.reject(new Error("nothing answers"));
     });
-    mock.method(WebAssembly, "compileStreaming", () => Promise.resolve({}));
+    mock.method(WebAssembly, "compileStreaming", () => coming);
   });
   afterEach(() => {
     Object.assign(globalThis, { Worker: worker });
@@ -92,7 +97,7 @@ describe("a build is cancelled while a save waits for the core", () => {
    * core is asked about. The page's core, as the page asks it.
    */
   async function saving(): Promise<{
-    readonly core: CoreAtWork;
+    readonly core: CoreInBackground;
     readonly read: () => Promise<OpenedWeek>;
     readonly save: () => ReturnType<CampRecords["save"]>;
   }> {
@@ -108,7 +113,7 @@ describe("a build is cancelled while a save waits for the core", () => {
     const records = recordsInThisBrowser(
       () => Promise.resolve(kept),
       { read: () => null, write: () => undefined },
-      (request) => askForSave(core, request)
+      core.forSaves
     );
     const read = async (): Promise<OpenedWeek> => {
       const reply = await records.read(weekOf(kept));
@@ -154,7 +159,7 @@ describe("a build is cancelled while a save waits for the core", () => {
     const reply = save();
     await until(() => workers[0]?.asked.length === 1);
     isBusy = false;
-    core.stop();
+    core.forBuilds.stop();
     assert.ok("answer" in (await reply));
     assert.equal(secondCell(await read()), "A:art");
     const [first, second] = workers;
@@ -170,7 +175,7 @@ describe("a build is cancelled while a save waits for the core", () => {
     const reply = save();
     for (const times of [1, 2]) {
       await until(() => workers[times - 1]?.asked.length === 1);
-      core.stop();
+      core.forBuilds.stop();
     }
     assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
     assert.equal(workers.length, 2);
@@ -187,5 +192,60 @@ describe("a build is cancelled while a save waits for the core", () => {
     assert.deepEqual(await save(), { failure: { kind: "noAnswer" } });
     assert.equal(fetches, 1);
     assert.deepEqual(await read(), before);
+  });
+
+  it("a save stopped while the core's file is still coming is asked once it is there", async () => {
+    const { promise, resolve } = Promise.withResolvers<object>();
+    coming = promise;
+    const { core, read, save } = await saving();
+    const reply = save();
+    await until(() => fetches === 1);
+    core.forBuilds.stop();
+    resolve({});
+    assert.ok("answer" in (await reply));
+    assert.equal(secondCell(await read()), "A:art");
+    // One file, one worker, asked once: the question that was stopped never reached it.
+    assert.equal(fetches, 1);
+    assert.deepEqual(
+      workers.map(({ asked }) => asked.length),
+      [1]
+    );
+  });
+
+  it("a build stopped while the core's file is still coming goes no further", async () => {
+    const { promise, resolve } = Promise.withResolvers<object>();
+    coming = promise;
+    const { forBuilds } = coreInBackground("engine.wasm", "core-worker.js");
+    const reply = forBuilds.ask("a week");
+    await until(() => fetches === 1);
+    forBuilds.stop();
+    resolve({});
+    await assert.rejects(reply, /the core was stopped/);
+    assert.equal(workers.length, 0);
+  });
+
+  it("a core that breaks once it has started leaves nobody waiting", async () => {
+    const { core, read, save } = await saving();
+    const before = await read();
+    isBusy = true;
+    const build = assert.rejects(
+      core.forBuilds.ask("a week"),
+      /the core was stopped/
+    );
+    const reply = save();
+    // The save asks a fresh one, which breaks too.
+    for (const [times, asked] of [
+      [1, 2],
+      [2, 1]
+    ] as const) {
+      await until(() => workers[times - 1]?.asked.length === asked);
+      workers[times - 1]?.dispatchEvent(new Event("error"));
+    }
+    await build;
+    assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
+    assert.ok(workers.every(({ isStopped }) => isStopped));
+    assert.deepEqual(await read(), before);
+    isBusy = false;
+    assert.ok("answer" in (await save()));
   });
 });

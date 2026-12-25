@@ -5,7 +5,6 @@ import { rememberPlace } from "c/place";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
-import { askForSave } from "../../page/core-in-background.ts";
 import { core } from "../core/core.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
@@ -32,9 +31,7 @@ const LOST = {
   message: "",
   variant: "error"
 };
-const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, (request) =>
-  askForSave(core, request)
-);
+const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, core.forSaves);
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);
 dragByTouch(document);
