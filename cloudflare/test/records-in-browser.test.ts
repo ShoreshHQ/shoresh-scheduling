@@ -10,7 +10,12 @@ import {
   recordsInThisBrowser,
   type Keeping
 } from "../../screens/records/in-browser.ts";
-import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
+import {
+  campWeek,
+  type CampRecords,
+  type CampWeek
+} from "../../screens/records/records.ts";
+import { readAs } from "../../screens/records/shape.ts";
 import {
   cases,
   open,
@@ -34,6 +39,23 @@ function tab(): Keeping & { text: string | null } {
     },
     get text() {
       return kept.text;
+    }
+  };
+}
+
+/** The camp with one day of its week changed. */
+function withDay(
+  camp: CampWeek,
+  d: number,
+  change: (day: CampWeek["schedule"]["days"][number]) => object
+): CampWeek {
+  return {
+    ...camp,
+    schedule: {
+      ...camp.schedule,
+      days: camp.schedule.days.map((day, at) =>
+        at === d ? { ...day, ...change(day) } : day
+      )
     }
   };
 }
@@ -63,8 +85,40 @@ function made(keeping: Keeping = tab()): {
       save: () => Promise.resolve({ failure: { kind: "noAnswer" } })
     },
     built: generated,
-    lock: () => Promise.reject(new Error("not here")),
-    setLunch: () => Promise.reject(new Error("not here")),
+    // What a person at the page's own screens can't do, done to the made-up camp's setup instead.
+    lock: (d, group) => {
+      setup = withDay(setup, d, (day) => ({
+        locks: day.groups.map((_, g) =>
+          day.blocks
+            .map((_b, b) => (g === group && b === 0 ? "1" : ""))
+            .join(",")
+        )
+      }));
+      return Promise.resolve();
+    },
+    setLunch: (periods = 1) => {
+      setup = {
+        ...setup,
+        fixedActivities: [
+          { id: "lunch", name: "Lunch", location: null, sortOrder: null }
+        ]
+      };
+      setup = withDay(setup, 0, (day) => ({
+        items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+        rows: day.groups.map((_, g) =>
+          day.blocks
+            .map((_b, b) =>
+              g === 0 && b === 1
+                ? "1"
+                : g === 0 && b > 1 && b < 1 + periods
+                  ? "^"
+                  : ""
+            )
+            .join(",")
+        )
+      }));
+      return Promise.resolve();
+    },
     changeSetup: () => {
       setup = {
         ...setup,
@@ -80,27 +134,171 @@ function made(keeping: Keeping = tab()): {
 }
 
 /**
- * Cases that need what only a camp with people at several screens has. Nothing in this page can
- * lock a cell or put a set time in a week, so nothing here has to keep one from being moved: the
- * core's own lock gate, which the Worker asks, is for that.
+ * The one case these records skip. Which cell a lock holds, and what moving an item out of it
+ * means, is the core's own lock gate (the camp's Worker asks it, CORE-4.8); this page has no
+ * hand edits to a cell, only Generate, which the engine keeps locks through (trial-camps.test.ts
+ * builds a camp with one). A set time that stays is checked here, and its case runs.
  */
-const NOT_HERE: Readonly<Record<string, string>> = {
-  "refused: a locked cell stays, whichever day and group it is in":
-    "no cell can be locked here",
-  "refused: a set time stays where it is and as it is":
-    "no set time can be put in a week here"
-};
+const LOCK_GATE =
+  "refused: a locked cell stays, whichever day and group it is in";
 
 describe("what every place that keeps camp records does", () => {
   for (const [name, run] of Object.entries(cases)) {
-    it(name, { skip: name in NOT_HERE }, async () => {
+    it(name, { skip: name === LOCK_GATE }, async () => {
       await run(made().camp);
     });
   }
-  it("leaves out only what nothing here can do", () => {
-    for (const name of Object.keys(NOT_HERE)) {
-      assert.ok(name in cases, `${name} is no longer a case`);
+  it("skips a case only if it is still one", () => {
+    assert.ok(LOCK_GATE in cases);
+  });
+});
+
+describe("what it refuses that the shared cases don't reach", () => {
+  it("a camp with an off time that has only a day, or only a time block, isn't a camp", () => {
+    const [first] = trialCamps();
+    assert.ok(first);
+    const [off] = first.camp.offTimes;
+    assert.ok(off);
+    for (const half of [
+      { ...off, timeBlock: null },
+      { ...off, day: null }
+    ]) {
+      const read = readAs(campWeek, {
+        ...first.camp,
+        offTimes: [half]
+      });
+      assert.ok("failure" in read);
     }
+    assert.ok("answer" in readAs(campWeek, first.camp));
+  });
+
+  it("an item no cell uses, which only people and setup place, is not kept", async () => {
+    const { camp, records } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    const [first, ...rest] = built.days;
+    assert.ok(first);
+    const extra = { kind: "F", id: "unused", name: "Unused" } as const;
+    const sent = {
+      ...built,
+      days: [{ ...first, items: [...first.items, extra] }, ...rest]
+    };
+    assert.deepEqual(await records.save(sent), {
+      failure: {
+        kind: "refused",
+        problem: {
+          says: "notThisWeek",
+          field: `days[0].items[${String(first.items.length)}]`
+        }
+      }
+    });
+    assert.deepEqual(await open(camp), opened);
+  });
+
+  it("an activity is kept under the name setup gives it, whatever the save called it", async () => {
+    const { camp, records } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    const sent = {
+      ...built,
+      days: built.days.map((day) => ({
+        ...day,
+        items: day.items.map((item) =>
+          item.kind === "A" ? { ...item, name: "Called Something Else" } : item
+        )
+      }))
+    };
+    assert.ok("answer" in (await records.save(sent)));
+    const kept = await open(camp);
+    const named = new Map(opened.activities.map(({ id, name }) => [id, name]));
+    for (const { items } of kept.schedule.days) {
+      for (const item of items.filter(({ kind }) => kind === "A")) {
+        assert.equal(item.name, named.get(item.id ?? ""));
+      }
+    }
+  });
+
+  it("the same save sent again after an activity was renamed is still the same save", async () => {
+    const { camp, records } = made();
+    const built = camp.built(await open(camp), 1);
+    const first = await records.save(built);
+    assert.ok("answer" in first);
+    await camp.changeSetup();
+    const again = await records.save(built);
+    assert.ok("answer" in again, JSON.stringify(again));
+  });
+
+  it("a week of another season, program or week is not here, to read or to save over, and nothing is kept", async () => {
+    const { camp, records, keeping } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    for (const [what, other] of [
+      ["season", { season: "another" }],
+      ["program", { program: "another" }],
+      ["week", { week: "another" }]
+    ] as const) {
+      const gone = {
+        failure: {
+          kind: "refused",
+          problem: {
+            says: "noSuchWeek",
+            program: other.program ?? camp.week.program,
+            week: other.week ?? camp.week.week
+          }
+        }
+      };
+      assert.deepEqual(
+        await records.read({ ...camp.week, ...other }),
+        gone,
+        `read, another ${what}`
+      );
+      assert.deepEqual(
+        await records.save({ ...built, ...other }),
+        gone,
+        `save, another ${what}`
+      );
+    }
+    assert.equal(keeping.read(), null, "nothing kept");
+    assert.deepEqual(await open(camp), opened);
+  });
+
+  it("what it hands out is its own copy: changing a reply, or what was sent, changes nothing kept", async () => {
+    const { camp, records } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    assert.ok("answer" in (await records.save(built)));
+    // A snapshot, not a reference: a copy shared with the records would change with them.
+    const kept = JSON.parse(JSON.stringify(await open(camp))) as unknown;
+    // A reply changed by whoever got it.
+    const reply = await open(camp);
+    reply.schedule.days[0]?.rows.push("spoilt");
+    reply.schedule.days[0]?.items.push({ kind: "F", id: "x", name: "x" });
+    assert.deepEqual(await open(camp), kept);
+    // What was sent, changed by whoever sent it, after the save.
+    built.days[0]?.rows.push("spoilt");
+    built.days[0]?.items.push({ kind: "F", id: "x", name: "x" });
+    assert.deepEqual(await open(camp), kept);
+  });
+
+  it("a save while the camp's file hasn't come is no answer, and nothing is kept", async () => {
+    const { camp } = made();
+    const built = camp.built(await open(camp), 1);
+    const keeping = tab();
+    const lost = recordsInThisBrowser(
+      () => Promise.reject(new Error("the file didn't come")),
+      keeping
+    );
+    assert.deepEqual(await lost.save(built), {
+      failure: { kind: "noAnswer" }
+    });
+    assert.equal(keeping.text, null);
+  });
+
+  it("a save that isn't a save is refused whole, saying where", async () => {
+    const { records } = made();
+    const answer = await records.save({ nonsense: true } as never);
+    assert.ok("failure" in answer);
+    assert.equal(answer.failure.kind, "refused");
   });
 });
 
@@ -143,6 +341,44 @@ describe("what it keeps in the tab", () => {
     }
   });
 
+  it("a week of the right shape for another camp's groups is ignored, and so is one whose notes name groups that aren't here", async () => {
+    const [small, other] = trialCamps();
+    assert.ok(small && other && trialCamps().length > 1);
+    // The other camp's built week, kept by a tab, then read by the first camp's records.
+    const keeping = tab();
+    const there = recordsInThisBrowser(
+      () => Promise.resolve(other.camp),
+      keeping
+    );
+    const opened = await there.read(weekOf(other.camp));
+    assert.ok("answer" in opened);
+    const saved = await there.save(generated(opened.answer, 1));
+    assert.ok("answer" in saved);
+    assert.notEqual(keeping.text, null);
+    const here = made(keeping).camp;
+    assert.equal((await open(here)).schedule.option, null);
+    // Notes about a group this camp hasn't: the week it was kept with is not this one.
+    const own = made().camp;
+    const week = await open(own);
+    const built = own.built(week, 1);
+    const kept = made(keeping).keeping;
+    assert.ok(kept === keeping);
+    const text = JSON.stringify({
+      rev: 1,
+      option: 1,
+      notes: {
+        v: 1,
+        open: [[week.schedule.days[0]?.date, "no-such-group", "b0", "full"]],
+        blank: [],
+        floor: null,
+        cut: 0
+      },
+      days: built.days.map(({ date, items, rows }) => ({ date, items, rows }))
+    });
+    const { camp } = made({ read: () => text, write: () => undefined });
+    assert.equal((await open(camp)).schedule.option, null);
+  });
+
   it("the setup is not kept: a camp that changed under it is read as changed", async () => {
     const { camp } = made();
     const old = await open(camp);
@@ -166,7 +402,7 @@ describe("when the browser keeps nothing", () => {
 
   it("every case still passes, as the week is held until the tab is reloaded", async () => {
     for (const [name, run] of Object.entries(cases)) {
-      if (!(name in NOT_HERE)) {
+      if (name !== LOCK_GATE) {
         await run(made(refusing).camp);
       }
     }

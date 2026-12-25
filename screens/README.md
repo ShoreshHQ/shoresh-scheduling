@@ -14,8 +14,54 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 | `not-sent.ts`   | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)          |
 | `in-browser.ts` | Camp records kept in the visitor's own browser tab (the open trial): same answers, no locks or set times   |
 | `generate.ts`   | A week opened from records as the core's `generate` request, and the week it builds as a save              |
+| `start.ts`      | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words |
 | `shape.ts`      | Reads what came from outside into those types, or says which field was wrong                               |
 | `test/cases.ts` | What every place must do: saved, refused (locks, set times, another week's grid), changed since, no answer |
+
+`setup/` is what setting a camp up knows, with no page and nothing saved: what a new row starts with, why
+a row is refused (in today's words), what a week still needs, and the weeks a season's dates make. A
+camp's records are read and saved through `records/`; nothing here reads or saves.
+
+| File                 | What it does                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `setup.ts`           | What a season's setup holds that this version sets up, as plain records                                      |
+| `weekdays.ts`        | The days a camp runs, and where its week starts (WEEK-1.2)                                                   |
+| `season.ts`          | A season as typed: what is needed, and what the box, the validation rule and the camp's names refuse         |
+| `program.ts`         | The days a new program starts on, and a program that runs no day (PROG-1.2, PROG-1.3)                        |
+| `weeks.ts`           | The weeks a season's dates make, and a week that is refused (WEEK-2.1, WEEK-1.3)                             |
+| `groups.ts`          | A group in no division, held alone in a division of its own (DIV-1.1)                                        |
+| `time-blocks.ts`     | A block's name from its times, its part of day, and its end after its start (CORE-1.6, PROG-1.4)             |
+| `activities.ts`      | Why an activity's numbers are refused                                                                        |
+| `new-rows.ts`        | What a new activity starts with, and the order a new row takes                                               |
+| `needed.ts`          | What a week still needs before it can be built, its sentence, and the menu's marks                           |
+| `names.ts`           | A refused row named once, and the names flagged as the same                                                  |
+| `words.ts`           | The camp's words, as setup's sentences need them                                                             |
+| `locations.ts`       | A location's groups that fit, its type's season, and a location type's name                                  |
+| `activity-links.ts`  | An activity's location and rain plan: its own, outdoor, another season's                                     |
+| `who-can-do.ts`      | Who can do an activity: exactly one of a division or a group, and none is everyone                           |
+| `off-times.ts`       | When an activity doesn't run: the boxes that count, the boxes a save may send, another season's block        |
+| `staff.ts`           | A leader of another season's staff                                                                           |
+| `set-times.ts`       | Fixed and recurring activities: their time block's program and location's season, length, time block, days   |
+| `electives.ts`       | An elective set's name and time blocks (and a move), an offering's activity, minimum and seats               |
+| `who-rows.ts`        | Who a recurring activity or an elective set is for: its season and program, one owner, one target            |
+| `week-exceptions.ts` | What is off in a week: exactly one target, none of another season, one mark for a target and a week          |
+| `camp-words.ts`      | A camp's one word for a term, its standard word and plural (setup's own; `week/camp-words.ts` is the core's) |
+| `links.ts`           | The one sentence for a link across seasons                                                                   |
+
+Today's JavaScript and Apex say each of these too. `test/cases/*.json` are the cases both the
+TypeScript (`cloudflare/test/setup-rules.test.ts`) and the JavaScript
+(`force-app/.../setupRules/__tests__/setupCases.test.js`) run. What only Salesforce holds is in
+`apex-recorded.json` and `more-recorded.json`, each case citing the Apex test or rule it was drawn from; nothing
+here ran Apex.
+
+The order of a save, as Salesforce meets it: first the two refusals made before anything is written
+(an activity that is its own rain plan, and a season's name another season has: `ScreenSaves`), then
+anything archived (`archivedRefusal`), then the record's before-save triggers (its links to another
+season or program, its name taken), then the required fields, then the validation rules. A function
+that holds more than one of these gives them in that order and says which is first in its own header;
+where a kind has them in separate functions (a location's type season, then its groups that fit; an
+offering's activity, then its fields) the header says so too. A save that writes several kinds is
+checked by the clash rule of fixed and recurring activities once at its end (register 190).
 
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 

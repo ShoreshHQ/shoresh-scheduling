@@ -139,8 +139,6 @@ export function drawChecks(checks: Checks): HTMLElement {
       class: "scheduler-pop pop pop_right",
       attributes: {
         id: "checks",
-        role: "group",
-        "aria-label": words,
         hidden: ""
       }
     },
@@ -148,7 +146,8 @@ export function drawChecks(checks: Checks): HTMLElement {
       "div",
       {
         class: "list",
-        attributes: { tabindex: "0", role: "region", "aria-label": words }
+        // The button has just said how many are placed.
+        attributes: { tabindex: "0", role: "region", "aria-label": "Checks" }
       },
       ...(filled === null ? [] : howFull(filled)),
       ...counts.map(count),

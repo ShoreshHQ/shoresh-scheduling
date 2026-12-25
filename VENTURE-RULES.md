@@ -11,17 +11,20 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 
 ## Goal and the check that decides "done"
 
-- A change is done when CI passes on its latest commit, an independent review and the
-  `salesforce-reviewer` agent have read it, and it behaves the way a camp director expects.
+- A change is done when CI passes on its latest commit, an independent review has read it (and
+  the `salesforce-reviewer` agent, when Salesforce can see the change), and it behaves the way a
+  camp director expects.
   The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
 - A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
   (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was
-  loosened anyway, tell Greg in plain words before the batch merges (Greg, 2026-11-27).
+  loosened anyway, tell Greg in plain words before it merges (Greg, 2026-11-27).
 - Finish the piece before reporting: its known rough spots and leftovers get fixed, and a
   helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
-  be done, and why (2026-10-24, 11-13). Hands-on checks in the test org come after the batch
-  merges, one at a time, run by the coordinator; a single-change helper uses the org only for the
-  compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
+  be done, and why (2026-10-24, 11-13). If Greg is waiting, send the helper back and give the
+  finished report once, when nothing you can do is left; don't pass on the leftovers meanwhile. Hands-on checks in the test org come
+  after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
+  only for the compile dry run and, on its turn, the test classes it wrote or changed (the repo's
+  `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
 
@@ -42,31 +45,24 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   (Greg, 2026-10-16).
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
   needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
-  helpers whose heavy work runs on GitHub, or who only read, don't count. Each brief states the
-  goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+  helpers whose heavy work runs on GitHub, or who only read, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
   the code is operating is working as expected and improving it"). Run `skills/architecture-check`
   when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
   starts it unasked; it runs beside other work and stops it only for a real mistake.
-- **Every brief names the skills for its work, and the helper loads them before starting** (Greg,
-  2026-12-24: installed since 2026-12-13, but the conversion's helpers weren't loading them). At most
-  three each; the report says which were loaded and what each changed, and the coordinator checks.
-
-  | Work | Skills |
-  |---|---|
-  | Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
-  | A new module, or its doorway | `codebase-design`, `clean-architecture` |
-  | New behaviour | `tdd` |
-  | Records, saving, syncing | `ddia-systems`, `release-it` |
-  | Sign-in, permissions, anything online | `security-review`, `release-it` |
-  | A bug, or something slow | `diagnosing-bugs` |
-  | Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
-  | Salesforce | the matching skill in `.claude/skills/` |
-
-  When two disagree, the simpler result wins; none of them widens a change beyond its task.
-- Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
-  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
+- **Every helper starts from `skills/helper-brief`**: how to brief it, which skills it loads (at most
+  three; Greg, 2026-12-24) and its rules. A helper whose brief doesn't name them reads
+  `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
+  says what each skill changed.
+- A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
+  sat unseen for 4 hours). While work runs, Greg gets one plain line at least every 45 minutes:
+  what finished, what is running, and what it is waiting for (2026-12-24: Greg had to ask three
+  times in a week).
+- **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
+  failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
+  right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
+  (Greg, 2026-12-24).
 - A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
   check has reported and passed (2026-11-06, #300).
 - A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,

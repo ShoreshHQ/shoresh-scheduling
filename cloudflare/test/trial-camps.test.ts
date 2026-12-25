@@ -12,9 +12,12 @@ import type { CampWeek } from "../../screens/records/records.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { brokenLink } from "../local/made-up.ts";
 import { generated, replyTo } from "./engine.ts";
+import { withSalesforceIds } from "./sf-ids.ts";
 import { todays, type Todays } from "./todays.ts";
 
 const camps = trialCamps();
+/** A copy a test may take things out of. */
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 /** The most a save may hold (src/records-door.ts). */
 const MOST_BYTES = 512 * 1024;
 
@@ -33,12 +36,8 @@ const KINDS: Readonly<Record<string, (camp: CampWeek) => boolean>> = {
     c.eligibilities.some(({ division }) => division !== null),
   "who can do it, by group": (c) =>
     c.eligibilities.some(({ group }) => group !== null),
-  "a day it doesn't run": (c) =>
-    c.offTimes.some(({ day, timeBlock }) => day !== null && timeBlock === null),
-  "a time block it doesn't run": (c) =>
-    c.offTimes.some(({ day, timeBlock }) => day === null && timeBlock !== null),
-  "a day and time block it doesn't run": (c) =>
-    c.offTimes.some(({ day, timeBlock }) => day !== null && timeBlock !== null),
+  // A box of the When it runs grid: a time block on a day (the records hold no half of one).
+  "a time block on a day an activity doesn't run": (c) => c.offTimes.length > 0,
   "a high priority": (c) => c.activities.some((a) => a.priority === "High"),
   "a low priority": (c) => c.activities.some((a) => a.priority === "Low"),
   "an early-week goal": (c) =>
@@ -69,6 +68,35 @@ const KINDS: Readonly<Record<string, (camp: CampWeek) => boolean>> = {
   "a group away this week": (c) =>
     c.weekExceptions.some((e) => e.group !== null),
   "the camp's own words": (c) => c.campWords.length > 0,
+  "numbered days": (c) => c.season.numberedDays,
+  "a short week that shrinks": (c) =>
+    c.season.shrinkShortWeek && c.schedule.days.length < c.program.days.length,
+  "a group with no division": (c) =>
+    c.divisions.some(
+      (d) => d.noDivision && c.groups.some(({ division }) => division === d.id)
+    ),
+  "a fixed activity with a place": (c) =>
+    c.fixedActivities.some(({ location }) => location !== null),
+  "a recurring activity with a place": (c) =>
+    c.recurringActivities.some(({ location }) => location !== null),
+  "a fixed activity off this week": (c) =>
+    c.weekExceptions.some((e) => e.fixedActivity !== null),
+  "a recurring activity off this week": (c) =>
+    c.weekExceptions.some((e) => e.recurringActivity !== null),
+  "a place with no limit": (c) =>
+    c.locations.some(({ groupsThatFit }) => groupsThatFit === null),
+  "groups at once left blank": (c) =>
+    c.activities.some((a) => a.groupsAtOnce === null && !a.noGroupLimit),
+  "a cell locked empty": (c) =>
+    c.schedule.days.some(({ rows, locks }) =>
+      locks.some((lock, g) =>
+        lock
+          .split(",")
+          .some(
+            (one, b) => one === "1" && (rows[g]?.split(",")[b] ?? "") === ""
+          )
+      )
+    ),
   "an activity already placed": (c) => hasItem(c, "A"),
   "a locked cell": (c) =>
     c.schedule.days.some(({ locks }) => locks.some((l) => l.includes("1")))
@@ -146,7 +174,7 @@ describe("what the engine builds from them", () => {
     for (const option of [1, 2, 3]) {
       it(`${key}, option ${String(option)}: the Rust core and today's engine build the same week, ruleChecks and all`, () => {
         const request = generateRequest(
-          { ...camp, seen: "x" } as CampWeek,
+          { ...withSalesforceIds(camp), seen: "x" } as CampWeek,
           option
         );
         const rust = rustAnswer(request);
@@ -154,6 +182,117 @@ describe("what the engine builds from them", () => {
         assert.equal(rust, jsAnswer(request));
       });
     }
+
+    it(`${key}: every off time is a whole box, and nothing is placed in one`, () => {
+      // Whole by what the records are (a half row can't be written), so each is a box to place around.
+      const built = generated({ ...withSalesforceIds(camp), seen: "x" }, 1);
+      let checked = 0;
+      for (const [d, day] of built.days.entries()) {
+        const shown = camp.schedule.days[d];
+        const weekday = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(
+          "en-US",
+          { weekday: "long", timeZone: "UTC" }
+        );
+        for (const off of camp.offTimes) {
+          const at = shown?.blocks.findIndex(({ id }) => id === off.timeBlock);
+          if (off.day !== weekday || at === undefined || at < 0) {
+            continue;
+          }
+          checked += 1;
+          for (const row of day.rows) {
+            const cell = row.split(",")[at] ?? "";
+            const item =
+              cell === "" || cell === "^" ? null : day.items[Number(cell) - 1];
+            assert.notEqual(
+              item?.id,
+              off.activity,
+              `${off.id} on ${weekday} is not off`
+            );
+          }
+        }
+      }
+      assert.equal(checked > 0, camp.offTimes.length > 0);
+    });
+
+    it(`${key}: builds with no cell left open`, () => {
+      const built = generated({ ...withSalesforceIds(camp), seen: "x" }, 1);
+      assert.equal(built.notes?.open.length ?? 0, 0);
+    });
+
+    it(`${key}: each piece of setup that can change the week does, taken out`, () => {
+      const week = (edit: (one: Mutable<CampWeek>) => void): string => {
+        const copy = JSON.parse(JSON.stringify(camp)) as Mutable<CampWeek>;
+        edit(copy);
+        return JSON.stringify(
+          generated({ ...withSalesforceIds(copy), seen: "x" }, 1)
+        );
+      };
+      const base = week(() => undefined);
+      const same: string[] = [];
+      const taken = (
+        what: string,
+        edit: (one: Mutable<CampWeek>) => void
+      ): void => {
+        checked.push(what);
+        if (week(edit) === base) {
+          same.push(what);
+        }
+      };
+      const checked: string[] = [];
+      // Every off time.
+      for (const { id } of camp.offTimes) {
+        taken(`off time ${id}`, (one) => {
+          one.offTimes = one.offTimes.filter((row) => row.id !== id);
+        });
+      }
+      // The exceptions on ordinary activities, groups and places. Those on a fixed or recurring
+      // activity only decide what a blank week places, which this page doesn't run: only present.
+      for (const {
+        id,
+        fixedActivity,
+        recurringActivity
+      } of camp.weekExceptions) {
+        if (fixedActivity === null && recurringActivity === null) {
+          taken(`exception ${id}`, (one) => {
+            one.weekExceptions = one.weekExceptions.filter(
+              (row) => row.id !== id
+            );
+          });
+        }
+      }
+      // The place of a fixed or recurring activity: it counts against the place's limit.
+      for (const { id, location } of [
+        ...camp.fixedActivities,
+        ...camp.recurringActivities
+      ]) {
+        if (location !== null) {
+          taken(`the place of ${id}`, (one) => {
+            for (const row of [
+              ...one.fixedActivities,
+              ...one.recurringActivities
+            ]) {
+              if (row.id === id) {
+                row.location = null;
+              }
+            }
+          });
+        }
+      }
+      // A place with no limit: given one, the week is different.
+      for (const { id, groupsThatFit } of camp.locations) {
+        if (groupsThatFit === null) {
+          taken(`no limit at ${id}`, (one) => {
+            for (const row of one.locations) {
+              if (row.id === id) {
+                row.groupsThatFit = 1;
+              }
+            }
+          });
+        }
+      }
+      assert.ok(checked.length > 0);
+      assert.deepEqual(same, [], "taken out, these change nothing");
+    });
 
     it(`${key}: is kept by the trial's records, opened again whole, and its save is small enough`, async () => {
       let kept: string | null = null;

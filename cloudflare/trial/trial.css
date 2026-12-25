@@ -36,28 +36,44 @@ main {
   color: var(--scheduler-text-2);
 }
 
+/* The choice is the blank state on the living dot field (the page is the field), with a card for each camp. */
 .choosing {
+  box-sizing: border-box;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--scheduler-s4);
-  max-width: 44rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--scheduler-s3);
+  padding: var(--scheduler-s5) var(--scheduler-space-page-margin);
 }
 
-.choosing h1 {
-  font-size: var(--scheduler-font-size-title);
-  font-weight: 600;
+/* The cards wait for the page's font (choice.ts), or three seconds, so they never move under a finger. */
+.choosing:not(.ready) .choices {
+  visibility: hidden;
+  animation: reveal 0s 3s forwards;
+}
+
+@keyframes reveal {
+  to {
+    visibility: visible;
+  }
 }
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--scheduler-s3);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--scheduler-s6) * 9)), 1fr)
+  );
+  gap: var(--scheduler-s4);
+  width: min(100%, calc(var(--scheduler-s6) * 18));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Large to tap, and the same item as everywhere: the focus ring and the raised look are its own. */
+/* A raised card on the field (Roots, ADR 0020): it lifts under the pointer and on focus, and forest shows there. */
 a.scheduler-item.choice {
   box-sizing: border-box;
   display: flex;
@@ -66,23 +82,43 @@ a.scheduler-item.choice {
   justify-content: center;
   gap: var(--scheduler-s2);
   height: auto;
-  min-height: 7rem;
+  min-height: calc(var(--scheduler-s6) * 3);
   padding: var(--scheduler-s4);
   border-radius: var(--scheduler-radius-piece);
-  background: var(--scheduler-surface-shelf);
-  box-shadow: var(--scheduler-piece-edge);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-card-rest);
   color: var(--scheduler-text-1);
   text-decoration: none;
   white-space: normal;
+  transition:
+    transform var(--scheduler-t-lift) var(--scheduler-flow),
+    box-shadow var(--scheduler-t-lift) var(--scheduler-flow);
+}
+
+a.scheduler-item.choice:hover,
+a.scheduler-item.choice:focus-visible {
+  transform: translateY(calc(var(--scheduler-s1) * -2));
+  box-shadow: var(--scheduler-card-lift);
+  background: var(--scheduler-color-primary-50);
 }
 
 a.scheduler-item.choice:focus-visible {
-  box-shadow: var(--scheduler-piece-edge), var(--scheduler-focus-ring);
+  box-shadow: var(--scheduler-card-lift), var(--scheduler-focus-ring);
+}
+
+a.scheduler-item.choice:active {
+  transform: translateY(calc(var(--scheduler-s1) * -1));
 }
 
 .choice-name {
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
+  transition: color var(--scheduler-t-lift) var(--scheduler-flow);
+}
+
+a.scheduler-item.choice:hover .choice-name,
+a.scheduler-item.choice:focus-visible .choice-name {
+  color: var(--scheduler-color-highlight);
 }
 
 .choice-size {
@@ -90,8 +126,21 @@ a.scheduler-item.choice:focus-visible {
 }
 
 .choice-size b {
-  color: var(--scheduler-text-1);
+  color: var(--scheduler-color-highlight);
   font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.scheduler-item.choice,
+  .choice-name {
+    transition: none;
+  }
+
+  a.scheduler-item.choice:hover,
+  a.scheduler-item.choice:focus-visible,
+  a.scheduler-item.choice:active {
+    transform: none;
+  }
 }
 
 @media (forced-colors: active) {

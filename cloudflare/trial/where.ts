@@ -8,6 +8,8 @@
  * stays where the person was.
  */
 import type { Opening } from "../page/where.ts";
+
+export const HAS_SIGN_IN = false;
 import { recordsInThisBrowser } from "../../screens/records/in-browser.ts";
 import { campWeek, type CampWeek } from "../../screens/records/records.ts";
 import { readAs } from "../../screens/records/shape.ts";
@@ -15,10 +17,15 @@ import { readAs } from "../../screens/records/shape.ts";
 /** The camps' pages are one folder in: the page's files are above them. */
 const FILES = "../";
 
+/** The longest the camp's file may take to come. */
+const WAIT_MS = 30_000;
+
 async function fetched(file: string): Promise<CampWeek> {
+  // Never for ever: a file that doesn't come is no answer, which the page says and offers Reload for.
   const reply = await fetch(new URL(file, location.href), {
     credentials: "omit",
-    referrerPolicy: "no-referrer"
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(WAIT_MS)
   });
   if (!reply.ok) {
     throw new Error("the camp didn't come");
@@ -33,7 +40,7 @@ async function fetched(file: string): Promise<CampWeek> {
 export function opening(): Opening {
   const { camp, season, program, week } = document.documentElement.dataset;
   let there: Promise<CampWeek> | undefined;
-  const name = `shoresh-trial-${camp ?? ""}`;
+  const name = `trial-camp-${camp ?? ""}`;
   return {
     files: FILES,
     what: {

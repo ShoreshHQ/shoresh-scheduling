@@ -315,6 +315,27 @@ describe("the same save twice", () => {
     assert.deepEqual(await local.run(kept), before);
   });
 
+  it("a week kept with no reasons, saved again with none: nothing is written", async () => {
+    const camp = benchCamp("small");
+    const built = generated({ ...camp, seen: "" }, 1);
+    const { local, opened: first } = await put({
+      ...camp,
+      schedule: {
+        option: 1,
+        notes: null,
+        days: camp.schedule.days.map((day, d) => ({
+          ...day,
+          items: built.days[d]?.items ?? [],
+          rows: built.days[d]?.rows ?? []
+        }))
+      }
+    });
+    assert.deepEqual(
+      await local.records.save({ ...built, seen: first.seen, notes: null }),
+      { answer: { seen: first.seen } }
+    );
+  });
+
   it("after setup changed: nothing is saved, and it isn't told of a setup it never saw", async () => {
     const under = await campUnderTest(place);
     const old = await open(under);
@@ -786,6 +807,11 @@ describe("the tables' own rules", () => {
       /cannot store TEXT/
     ],
     [
+      "an early-week count of 0",
+      `UPDATE "activity" SET "earlyWeekCount" = 0`,
+      /CHECK/
+    ],
+    [
       "two seasons of one name",
       `INSERT INTO "season" SELECT 's2', upper("name"), "startDate", "endDate", 0, 0, 'r' FROM "season"`,
       /UNIQUE/
@@ -798,4 +824,26 @@ describe("the tables' own rules", () => {
       assert.deepEqual(await opened(local, camp), first);
     });
   }
+
+  describe("an off time is a whole box of the When it runs grid", () => {
+    it("one with only a day, or only a time block, is never stored: today's setup can't make one", async () => {
+      const camp = benchCamp("small");
+      const { local } = await put(camp);
+      const [activity] = camp.activities;
+      const [block] = camp.timeBlocks;
+      assert.ok(activity && block);
+      const halves: [string | null, string | null][] = [
+        ["Monday", null],
+        [null, block.id]
+      ];
+      for (const [day, timeBlock] of halves) {
+        await assert.rejects(
+          local.run({
+            query: `INSERT INTO "offTime" ("season", "id", "activity", "day", "timeBlock") VALUES (?, 'half', ?, ?, ?)`,
+            values: [camp.season.id, activity.id, day, timeBlock]
+          })
+        );
+      }
+    });
+  });
 });

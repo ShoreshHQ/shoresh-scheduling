@@ -5,7 +5,7 @@
     "startDate": "2026-07-06",
     "endDate": "2026-07-08",
     "numberedDays": false,
-    "shrinkShortWeek": false
+    "shrinkShortWeek": true
   },
   "program": {
     "id": "p6",
@@ -37,6 +37,12 @@
       "name": "Upper Camp",
       "noDivision": false,
       "sortOrder": 2
+    },
+    {
+      "id": "div3",
+      "name": "No Division",
+      "noDivision": true,
+      "sortOrder": 3
     }
   ],
   "groups": [
@@ -64,7 +70,7 @@
     {
       "id": "g03",
       "name": "Dragonflies",
-      "division": "div2",
+      "division": "div3",
       "availability": "MorningOnly",
       "sortOrder": 4
     }
@@ -224,10 +230,10 @@
       "location": null,
       "length": 1,
       "timesPerWeekMin": 1,
-      "timesPerWeekMax": 2,
+      "timesPerWeekMax": 3,
       "noWeeklyMax": false,
       "groupsAtOnce": null,
-      "noGroupLimit": true,
+      "noGroupLimit": false,
       "sameDivisionOnly": false,
       "priority": "Low",
       "earlyWeekCount": null,
@@ -251,10 +257,40 @@
       "group": null
     },
     {
+      "id": "a0-e1",
+      "activity": "a0",
+      "division": "div2",
+      "group": null
+    },
+    {
+      "id": "a1-e1",
+      "activity": "a1",
+      "division": "div2",
+      "group": null
+    },
+    {
+      "id": "a1-e2",
+      "activity": "a1",
+      "division": null,
+      "group": "g03"
+    },
+    {
       "id": "a5-e0",
       "activity": "a5",
       "division": "div2",
       "group": null
+    },
+    {
+      "id": "a5-e1",
+      "activity": "a5",
+      "division": "div1",
+      "group": null
+    },
+    {
+      "id": "a5-e2",
+      "activity": "a5",
+      "division": null,
+      "group": "g03"
     }
   ],
   "offTimes": [
@@ -262,7 +298,7 @@
       "id": "ot1",
       "activity": "a3",
       "day": "Monday",
-      "timeBlock": null
+      "timeBlock": "b2"
     }
   ],
   "staffMembers": [
@@ -287,7 +323,14 @@
       "sortOrder": 1
     }
   ],
-  "recurringActivities": [],
+  "recurringActivities": [
+    {
+      "id": "rec1",
+      "name": "Rest Time",
+      "location": "loc0",
+      "sortOrder": 1
+    }
+  ],
   "electiveSets": [],
   "offerings": [],
   "weekExceptions": [
@@ -424,12 +467,17 @@
         ],
         "items": [
           {
+            "kind": "R",
+            "id": "rec1",
+            "name": "Rest Time"
+          },
+          {
             "kind": "F",
             "id": "fix1",
             "name": "Lunch"
           }
         ],
-        "rows": [",,,1,", ",,,1,", ",,,1,", ",,,1,"],
+        "rows": [",1,,2,", ",,,2,", ",,,2,", ",,,2,"],
         "locks": []
       },
       {
@@ -486,12 +534,17 @@
         ],
         "items": [
           {
+            "kind": "R",
+            "id": "rec1",
+            "name": "Rest Time"
+          },
+          {
             "kind": "F",
             "id": "fix1",
             "name": "Lunch"
           }
         ],
-        "rows": [",,,1,", ",,,1,", ",,,1,", ",,,1,"],
+        "rows": [",1,,2,", ",,,2,", ",,,2,", ",,,2,"],
         "locks": []
       }
     ],

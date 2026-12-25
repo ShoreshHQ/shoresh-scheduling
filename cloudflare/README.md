@@ -3,7 +3,7 @@
 A small program (a Cloudflare "Worker") that builds a camp's week with the same Rust core every
 other place uses, and keeps the camp's records in its own database (a "Durable Object"). Send it a
 made-up camp; it sends back the week, byte for byte what the shared rulebook expects. Or open the
-made-up camp's week as a page: press **Generate a schedule**, watch it being built, and find it still
+made-up camp's week as a page: press **Generate a Schedule**, watch it being built, and find it still
 there after a reload.
 
 **On Cloudflare a camp's week will be worked out in the person's browser**, as it is in Salesforce
@@ -22,8 +22,9 @@ account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
 # 1. Build the core (from core/): the Worker's copy, and the page's, which says how a Generate is going
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown --features live --target-dir target/live
+# (core/build-wasm.sh is cargo build -j 2 with the builder's folders written as /core, /cargo, /rustc)
+./build-wasm.sh
+./build-wasm.sh --features live --target-dir target/live
 
 # 2. Start the Worker (from cloudflare/)
 npm ci
@@ -86,6 +87,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `base-path.test.ts`          | It answers only inside its own part of a site                                                                                                                                                            |
 | `core.test.ts`               | If the core breaks part way, a fresh one is asked once more                                                                                                                                              |
 | `time-limit.test.ts`         | A test file that never ends, even in its clean-up, is stopped after 3 minutes and named, with its Chrome and Worker ended; only `local/browser.ts` and `local/server.ts` start those (the lint holds it) |
+| `ports.test.ts`              | The local Worker starts even when another program takes one of its ports first; a port asked for by number, or any other failure, still stops it at once                                                 |
 | `not-online.test.ts`         | It can't go online by accident                                                                                                                                                                           |
 | `strict.test.ts`             | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                                                                                         |
 | `sign-in.test.ts`            | Nobody gets in without a genuine sign-in, a place on the list and a role that allows it ("What is defended")                                                                                             |
@@ -102,6 +104,12 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `who-may.test.ts`            | Who may open and save the records: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                       |
 
 ## What is here
+
+A browser test waits for the thing itself (the card can be pressed, a frame was drawn, the font arrived),
+never for a guessed time (the one exception is a wait to see that nothing moves, which has no event to watch and so keeps a fixed window), and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
+`startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three trial tests failed
+there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
+computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
 
 | Path                                                           | What it does                                                                                                                                                                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -172,7 +180,7 @@ For the go-live step; nothing can be put online yet. Screen names are from Cloud
 2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
    **Self-hosted and private**, **Add public hostname**: choose the domain. A real camp gets a hostname
    of its own (`docs/conversion/cloudflare.md`, "Before a real camp uses it"); a path (`try`, for
-   `BASE_PATH` `/try`) is only for the rehearsal with made-up camps.
+   `BASE_PATH` `/try`) is only for the open trial with made-up camps, never the real app.
 3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
    Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
 4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the

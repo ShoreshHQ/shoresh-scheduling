@@ -1,7 +1,7 @@
 # Weekly update pull requests for the npm packages (package.json) and the GitHub Actions the
 # workflow uses: minor and patch updates grouped, one pull request a week for each; every major
 # update its own pull request, so each is judged on its own (2026-11-29: #623 grouped five majors
-# and failed npm ci). Each joins a batch like any single change (docs/ci-setup.md). A pdfjs-dist,
+# and failed npm ci). Each goes in like any single change (docs/ci-setup.md). A pdfjs-dist,
 # xlsx, lwc or @lwc/rollup-plugin update must rebuild the connector in the same pull request
 # (node scripts/build-connect.js), since each ships inside it or compiles what does (#719); an
 # @salesforce/sfdx-lwc-jest update moves package.json's overrides to its LWC. A major pdfjs-dist
@@ -12,6 +12,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Every entry: main moving on leaves an open update alone. On 2026-12-24 the full checks of up to
+    # three of them started again minutes after some merges to main, ahead of work people waited for.
+    # One is still brought up to current main, and passes every check, before it merges: comment
+    # "@dependabot rebase" on it. That is untried with this setting: try it on the first new one.
+    # (GitHub keeps updating one opened before this setting until it is 30 days old.)
+    rebase-strategy: "disabled"
     groups:
       npm:
         patterns: ["*"]
@@ -32,6 +38,7 @@ updates:
     directory: /cloudflare
     schedule:
       interval: weekly
+    rebase-strategy: "disabled"
     groups:
       cloudflare:
         patterns: ["*"]
@@ -40,6 +47,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    rebase-strategy: "disabled"
     groups:
       actions:
         patterns: ["*"]

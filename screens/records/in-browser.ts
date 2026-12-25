@@ -17,13 +17,20 @@ import {
   type CampWeek,
   type Change,
   type DayCells,
-  type Item,
   type Notes,
   type OpenedWeek,
   type Saved,
   type WhatToRead
 } from "./records.ts";
 import { list, orNull, readAs, record, whole } from "./shape.ts";
+import {
+  cellsOf,
+  firstWrongNote,
+  movedSetTime,
+  named as namedItems,
+  readable,
+  slotsOf
+} from "./week-checks.ts";
 
 /** What the tab keeps. It may throw, as a browser does when it keeps nothing. */
 export interface Keeping {
@@ -60,28 +67,6 @@ function setupName(camp: CampWeek): string {
   return hash.toString(36);
 }
 
-/** A day's row in its own cells; a day with no time blocks has none. */
-function cellsOf(row: string, blocks: number): string[] {
-  return blocks === 0 && row === "" ? [] : row.split(",");
-}
-
-/** Whether every cell names one of the day's items, or carries on from a cell that holds one. */
-function readable(cells: readonly string[], items: number): boolean {
-  return cells.every((cell, b) =>
-    cell === "^" ? b > 0 && cells[b - 1] !== "" : Number(cell) <= items
-  );
-}
-
-/** An activity is called what setup calls it, whatever was sent. */
-function named(camp: CampWeek, items: readonly Item[]): Item[] {
-  const names = new Map(camp.activities.map(({ id, name }) => [id, name]));
-  return items.map(({ kind, id, name }) => ({
-    kind,
-    id,
-    name: (kind === "A" && id !== null ? names.get(id) : undefined) ?? name
-  }));
-}
-
 interface Refusal {
   readonly failure: Failure;
 }
@@ -94,18 +79,15 @@ function problemWith(
   before: readonly DayCells[]
 ): Refusal | null {
   const week = camp.schedule.days;
-  if (
-    days.length !== week.length ||
-    days.some(({ date }, d) => date !== week[d]?.date)
-  ) {
+  const sent = week.flatMap((day, d) => {
+    const those = days[d];
+    return those?.date === day.date ? [{ day, ...those }] : [];
+  });
+  if (days.length !== week.length || sent.length !== week.length) {
     return refused("notThisWeek", { field: "days" });
   }
   const activities = new Set(camp.activities.map(({ id }) => id));
-  for (const [d, { items, rows }] of days.entries()) {
-    const day = week[d];
-    if (day === undefined) {
-      throw new Error("the week has as many days as were sent");
-    }
+  for (const [d, { day, items, rows }] of sent.entries()) {
     const was = before[d]?.items ?? [];
     const unknown = items.find(
       ({ kind, id, name }) =>
@@ -131,6 +113,18 @@ function problemWith(
         });
       }
       cells.forEach((cell) => used.add(cell));
+      // Only setup and people place anything but an activity, and Generate never moves it.
+      const moved = movedSetTime(
+        slotsOf(cellsOf(before[d]?.rows[g] ?? "", day.blocks.length), was),
+        slotsOf(cells, items)
+      );
+      if (moved !== -1) {
+        return refused("staysWhereItIs", {
+          day: day.date,
+          group: day.groups[g]?.id ?? "",
+          timeBlock: day.blocks[moved]?.id ?? ""
+        });
+      }
     }
     // Only an activity of setup is placed by Generate: any other item must be in some cell.
     const unused = items.findIndex(
@@ -142,25 +136,18 @@ function problemWith(
       });
     }
   }
-  const groups = new Map(
-    week.map(({ date, groups: here, blocks }) => [
-      date,
-      {
-        groups: new Set(here.map(({ id }) => id)),
-        blocks: new Set(blocks.map(({ id }) => id))
-      }
-    ])
-  );
-  const wrong = (about?.open ?? []).findIndex(
-    ([date, group, block, , shortGroup = group, shortActivity]) => {
-      const day = groups.get(date);
-      return !(
-        day?.groups.has(group) === true &&
-        day.blocks.has(block) &&
-        day.groups.has(shortGroup) &&
-        (shortActivity === undefined || activities.has(shortActivity))
-      );
-    }
+  const wrong = firstWrongNote(
+    about?.open ?? [],
+    new Map(
+      week.map(({ date, groups, blocks }) => [
+        date,
+        {
+          groups: new Set(groups.map(({ id }) => id)),
+          blocks: new Set(blocks.map(({ id }) => id))
+        }
+      ])
+    ),
+    activities
   );
   return wrong === -1
     ? null
@@ -283,14 +270,18 @@ export function recordsInThisBrowser(
       }
       const now = (state ??= begun(from));
       const [seenSetup = "", seenWeek] = change.seen.split(".");
-      const days = change.days.map((day) => ({
-        ...day,
-        items: named(from, day.items)
-      }));
+      const isCurrent =
+        seenSetup === setupName(from) && seenWeek === String(now.rev);
+      const names = new Map(from.activities.map(({ id, name }) => [id, name]));
+      const called = (days: readonly DayCells[]): DayCells[] =>
+        days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
+      const days = called(change.days);
       if (
         change.option === now.option &&
         same(change.notes, now.notes) &&
-        same(days, now.days)
+        // Made from the camp as it is now, a new name is a change to save. Sent again after an
+        // activity was renamed, it is still the same save.
+        same(days, isCurrent ? now.days : called(now.days))
       ) {
         // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
         return { answer: { seen: `${seenSetup}.${String(now.rev)}` } };

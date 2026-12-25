@@ -10,14 +10,16 @@ import {
 } from "../../screens/week/open-week.ts";
 import { drawChecks } from "./checks-view.ts";
 import { coreInBackground } from "./core-in-background.ts";
-import { make } from "./dom.ts";
+import { dotField } from "./dot-field.ts";
+import { make, tent } from "./dom.ts";
+import { fontFor, fontIn } from "./font.ts";
 import { drawDay } from "./grid-view.ts";
 import { opening } from "./where.ts";
 
 const NAMES: Readonly<Record<Action, string>> = {
-  generate: "Generate a schedule",
+  generate: "Generate a Schedule",
   cancel: "Cancel",
-  saveAgain: "Save again",
+  saveAgain: "Save Again",
   reload: "Reload"
 };
 const BUSY = { building: "Generating…", saving: "Saving…" };
@@ -109,7 +111,39 @@ function dayInAddress(days: OpenedState["days"]): number {
   return Math.max(at, 0);
 }
 
-function openedView(): (state: OpenedState) => HTMLElement {
+/**
+ * The blank state, which loading, "not built yet" and building all share, so nothing moves between
+ * them: today's (emptyState): the tent and a title over the living dot field, and under them what
+ * can be done, in a place of its own that is as tall as the tallest of them.
+ */
+const TITLE = "Let Shoresh Propose a Schedule";
+
+function blank(waiting: boolean, action: Node | null) {
+  const slot = make("div", { class: "blank-action" }, action);
+  const field = make(
+    "div",
+    { class: "blank" },
+    make(
+      "div",
+      { class: "empty-state" },
+      tent(),
+      // While the week is read the words are there but unseen, so they take their place already.
+      make(
+        "p",
+        {
+          class: waiting ? "empty-title empty-title_waiting" : "empty-title",
+          attributes: waiting ? { "aria-hidden": "true" } : {}
+        },
+        TITLE
+      ),
+      slot
+    )
+  );
+  return { field, slot };
+}
+
+/** The week's frame: its name, rail and messages, and the room for the week (or its blank state). */
+function weekFrame() {
   const season = make("h1");
   const program = make("p");
   const name = make("h2", {
@@ -121,7 +155,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
-  const notices = make("div", { class: "standing" });
+  const notice = make("div", { class: "standing" });
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
@@ -137,9 +171,34 @@ function openedView(): (state: OpenedState) => HTMLElement {
     ),
     make("div", { class: "scheduler-hairline" }),
     messages,
-    notices,
+    notice,
     work
   );
+  return {
+    whole,
+    season,
+    program,
+    name,
+    days,
+    counter,
+    messages,
+    notice,
+    work
+  };
+}
+
+function openedView(): (state: OpenedState) => HTMLElement {
+  const {
+    whole,
+    season,
+    program,
+    name,
+    days,
+    counter,
+    messages,
+    notice,
+    work
+  } = weekFrame();
 
   let state: OpenedState;
   let day: number | undefined;
@@ -184,17 +243,12 @@ function openedView(): (state: OpenedState) => HTMLElement {
       return isBuilt && one !== undefined ? drawDay(one) : null;
     }
   );
-  const standing = redrawn((shown: OpenedState["notices"]) => {
-    const all = document.createDocumentFragment();
-    all.append(...shown.map((one) => make("p", { class: "notice" }, one)));
-    return all;
-  });
-  const start = make(
-    "div",
-    { class: "start" },
-    make("h3", { class: "start-title" }, "Let Shoresh propose one"),
-    button("generate", "scheduler-item_primary")
+  const standing = redrawn((shown: OpenedState["notice"]) =>
+    shown === null ? null : make("p", { class: "notice" }, shown)
   );
+  const { field: start, slot: startSlot } = blank(false, null);
+  const generate = button("generate", "scheduler-item_primary");
+  let fielded = false;
 
   // Kept while a build goes on, so Cancel can be pressed and the bar moves smoothly.
   const bar = make("div", { class: "bar" });
@@ -233,10 +287,16 @@ function openedView(): (state: OpenedState) => HTMLElement {
       busyText.textContent = words;
       busyNow.textContent = now.line ?? "";
       cancel.hidden = !can.includes("cancel");
-      if (!messages.contains(busy)) {
-        messages.replaceChildren(busy);
+      // A week not built yet shows its building in the blank state it is already in.
+      const home = state.isBuilt ? messages : startSlot;
+      if (!home.contains(busy)) {
+        home.replaceChildren(busy);
+        (state.isBuilt ? startSlot : messages).replaceChildren();
       }
       return;
+    }
+    if (startSlot.contains(busy)) {
+      startSlot.replaceChildren();
     }
     if (said === null) {
       messages.replaceChildren();
@@ -267,19 +327,33 @@ function openedView(): (state: OpenedState) => HTMLElement {
     season.textContent = state.season;
     program.textContent = state.program;
     name.textContent = state.week;
-    document.title = `${state.week} · Shoresh`;
+    document.title = `${state.week} · ${state.season} · Shoresh`;
     days.hidden = !isBuilt;
     pills(days, state.days, day);
     checks(counter, state.checks);
     drawMessages();
-    standing(notices, state.notices);
+    standing(notice, state.notice);
     grid(work, state.days, day, isBuilt);
-    if (!isBuilt && state.can.includes("generate")) {
-      work.replaceChildren(start);
+    const blankNow =
+      !isBuilt && (state.can.includes("generate") || state.busy !== null);
+    if (blankNow) {
+      if (!work.contains(start)) {
+        work.replaceChildren(start);
+      }
+      if (!fielded) {
+        fielded = true;
+        dotField(start);
+      }
+      if (state.busy === null && !startSlot.contains(generate)) {
+        startSlot.replaceChildren(generate);
+      }
     } else if (!isBuilt && !work.contains(start)) {
       work.replaceChildren();
+    } else if (!isBuilt) {
+      // Where Generate can't be pressed now (the week is read again after something failed), its
+      // place stays and the button doesn't.
+      startSlot.replaceChildren();
     }
-    start.hidden = !state.can.includes("generate");
   }
 
   return (next) => {
@@ -340,9 +414,49 @@ function keepFocus(hadFocus: boolean): void {
 }
 
 let view: ((state: OpenedState) => HTMLElement) | undefined;
+let loading: HTMLElement | undefined;
+
+/** While the week is read: its frame and the blank state, with the bar where Generate will be. */
+function loadingView(): HTMLElement {
+  const { whole, work, season, name, days } = weekFrame();
+  // No heading with nothing in it: the week's own come when it is read.
+  season.hidden = true;
+  name.hidden = true;
+  days.hidden = true;
+  const { field } = blank(
+    true,
+    make("div", { class: "opening" }, progress(null, "Loading"))
+  );
+  work.replaceChildren(field);
+  // Drawn once the page has it, so the dots know where the words are.
+  queueMicrotask(() => {
+    dotField(field);
+  });
+  return whole;
+}
+
+let font: "not asked" | "asked" | "settled" = "not asked";
+
+async function settleFont(words: string): Promise<void> {
+  font = "asked";
+  await fontIn(words);
+  font = "settled";
+  draw();
+}
 
 function draw(): void {
   const { state } = week;
+  if (state.is !== "opening" && font !== "settled") {
+    if (font === "not asked") {
+      // A camp's own names can need letters of their own.
+      void settleFont(
+        state.is === "open"
+          ? `${state.season} ${state.program} ${state.week}`
+          : state.words
+      );
+    }
+    return;
+  }
   const hadFocus = root.contains(document.activeElement);
   if (state.is === "open") {
     view ??= openedView();
@@ -350,20 +464,24 @@ function draw(): void {
     if (!root.contains(shown)) {
       root.replaceChildren(shown);
     }
+  } else if (state.is === "opening") {
+    view = undefined;
+    loading ??= loadingView();
+    if (!root.contains(loading)) {
+      root.replaceChildren(loading);
+    }
   } else {
     view = undefined;
     root.replaceChildren(
       make(
         "div",
         { class: "piece" },
-        state.is === "opening"
-          ? make("div", { class: "opening" }, progress(null, "Loading"))
-          : make(
-              "div",
-              { class: "start", attributes: { role: "alert" } },
-              make("p", {}, state.words),
-              reload(state.needsFreshPage)
-            )
+        make(
+          "div",
+          { class: "start", attributes: { role: "alert" } },
+          make("p", {}, state.words),
+          reload(state.needsFreshPage)
+        )
       )
     );
   }
@@ -383,3 +501,5 @@ addEventListener("pageshow", ({ persisted }) => {
 });
 week.onChange(draw);
 draw();
+// Fetched while the week is read, so it is seldom waited for.
+void fontFor("Week");

@@ -30,16 +30,28 @@ export function startedBy(program: number): Running[] {
 
 /** Those of these programs that haven't ended. One that has, but nobody asked about yet, has. */
 export function stillRunning(pids: readonly number[]): number[] {
-  const { stdout } = spawnSync("ps", ["-axo", "pid=,stat="], {
+  const { status, stdout } = spawnSync("ps", ["-axo", "pid=,stat="], {
     encoding: "utf8"
   });
-  return stdout
-    .trim()
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/))
-    .filter(([, state]) => state?.startsWith("Z") === false)
-    .map(([pid]) => Number(pid))
-    .filter((pid) => pids.includes(pid));
+  const states = new Map(
+    (status === 0 ? stdout : "")
+      .trim()
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/))
+      .map(([pid, state]) => [Number(pid), state])
+  );
+  return pids.filter((pid) => {
+    const state = states.get(pid);
+    if (state !== undefined) {
+      return !state.startsWith("Z");
+    }
+    // Not listed, or nothing could be: the system can still say whether it is there.
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Every workerd this wrangler started (it runs one for the Worker and one in front of it). */

@@ -13,6 +13,9 @@ export interface Opening {
   readonly files: string;
 }
 
+/** Whether a file sent elsewhere means the camp's sign-in ended. The open trial has none. */
+export const HAS_SIGN_IN = true;
+
 export function opening(): Opening {
   const asked = new URLSearchParams(location.search);
   return {

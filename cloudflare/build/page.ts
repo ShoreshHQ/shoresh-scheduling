@@ -22,6 +22,17 @@ export const LIVE_CORE = path.join(
   REPO,
   "core/target/live/wasm32-unknown-unknown/release/engine.wasm"
 );
+
+/** The core, refused if it names a folder of whoever built it (it is public, and so is this page). */
+export function coreForPage(): Buffer {
+  const core = readFileSync(LIVE_CORE);
+  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
+    throw new Error(
+      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
+    );
+  }
+  return core;
+}
 export const BUILT = path.join(PAGE, "built/page.bin");
 
 /** Today's styles the page takes, and what stands for each component's own element. */
@@ -32,7 +43,10 @@ const STYLES: readonly (readonly [file: string, host: string])[] = [
   ["generatedSchedule", ".week-editor"],
   ["scheduleGrid", ".week-grid"],
   ["railPop", ".rail-pop"],
-  ["weekChecks", ".week-checks"]
+  ["weekChecks", ".week-checks"],
+  // The blank state, and the living dot field it sits on (page/dot-field.ts).
+  ["emptyState", ".empty-state"],
+  ["dotField", ".field"]
 ];
 const SCRIPT = "text/javascript; charset=utf-8";
 
@@ -58,7 +72,7 @@ async function small(css: string): Promise<string> {
  * so does what keeps a camp's records in a visitor's browser (the open trial's, build/trial.ts).
  */
 const ALLOWED =
-  /^(page\/[\w-]+\.ts|src\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
+  /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|src\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
 /** What esbuild calls the code it is given here. */
 const GIVEN = "<stdin>";
 
@@ -172,7 +186,7 @@ export async function buildPage(): Promise<void> {
         SCRIPT,
         await pageScript('import "./core-worker.ts";')
       ),
-      file("/engine.wasm", "application/wasm", readFileSync(LIVE_CORE)),
+      file("/engine.wasm", "application/wasm", coreForPage()),
       ...fonts().files.map((name) =>
         file(`/${name}`, "font/woff2", contents(name))
       ),

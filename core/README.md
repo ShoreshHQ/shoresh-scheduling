@@ -40,11 +40,11 @@ the old engine.
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cells.json`     | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
 | `atCamp.json`    | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
-| `week/*.json`    | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
-| `steps/*.json`   | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `week/*.json`    | Ported: 435 of 435 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
+| `steps/*.json`   | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,636 of 3,636 pass |
 | `seats/*.json`   | Ported: 597 of 597 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
-| `progress.json`  | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
-| `why/*.json`     | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
+| `progress.json`  | Ported: 435 of 435 pass, each Generate's points told to the screen                                                                                                                                                                      |
+| `why/*.json`     | Step 9 ported: 435 of 435 pass                                                                                                                                                                                                          |
 | `campWords/`     | Rules area from Apex: 30 of 30 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
 | `seatRules/`     | Rules area from Apex: 119 of 119 pass (door calls `seatLimit`, `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`, `placeClashes`, `clearEarlier`, `linkedChoiceEdit`)               |
 | `locks/`         | Rules area from Apex: 17 of 17 pass (door call `lockGate`)                                                                                                                                                                              |
@@ -52,15 +52,15 @@ the old engine.
 | `patterns/`      | Rules area from JavaScript: 288 of 288 pass (door calls `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn`)                 |
 | `learnedScreen/` | Rules area from JavaScript: 325 of 325 pass (door calls `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`)                                                 |
 
-Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
+Every protocol step is ported: 4,071 step cases (3,636 in `steps/`, 435 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
 build's steps 2 to 8.10-8.18, the floor), and `writeWhy` answers step 9; a ported step is listed in
 `rulebook/ported-steps.json` and the runner's `STEP_CALLS`. One door call, `generate`, runs a
-whole Generate and answers what `generateWeek` answers: the 434 week cases pass byte for byte,
+whole Generate and answers what `generateWeek` answers: the 435 week cases pass byte for byte,
 and the run's rule checks match `work.json`. Every id a call takes arrives as text, or the
 request is refused (`idNotText`, GEN-1.13). A third, `progress`, answers what that Generate tells the screen as it builds, pause by pause:
 the bar's share for each step, GEN-8.22's halves, and what the build is doing now
-(`progress.rs`); the 434 progress cases pass.
+(`progress.rs`); the 435 progress cases pass.
 
 ## Known differences from JavaScript
 
@@ -119,6 +119,10 @@ cargo run -j 2 -p engine --bin rulebook
 cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
+
+A `.wasm` that is published (the open trial, `cloudflare/README.md`) is built with `./build-wasm.sh` instead of
+the `cargo build` line above: the same build, with the builder's own folders written as `/core`, `/cargo` and
+`/rustc`, so the file names no one's computer. The trial's build refuses a core that does.
 
 The long proofs (the old build against the new on thousands of fresh seeds, and deliberate mistakes
 that the tests must catch) need not queue for the Mac: `gh workflow run engine-proof.yml` runs them in

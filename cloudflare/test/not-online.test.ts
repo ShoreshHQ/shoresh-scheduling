@@ -30,8 +30,9 @@ function answers(host: string, port: number): Promise<boolean> {
 }
 
 describe("not online by accident", () => {
-  // The Worker's settings, and the open trial's (trial/wrangler.jsonc): neither can be uploaded.
-  const SETTINGS = [[], ["-c", "trial/wrangler.jsonc"]];
+  // The Worker's settings can't be uploaded. The open trial's (trial/wrangler.jsonc) may be, by
+  // Greg's decision (trial-build.test.ts holds that it has no guard and the Worker's has).
+  const SETTINGS = [[]];
   for (const [command, settings] of [
     ["deploy"],
     ["versions", "upload"]
