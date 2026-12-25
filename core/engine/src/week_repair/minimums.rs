@@ -146,4 +146,19 @@ mod tests {
         remember_left(&mut st, &[own, empty, filled], swim, g1);
         assert_eq!(st.repairs.trade.keys().collect::<Vec<_>>(), [empty]);
     }
+
+    /// GEN-8.31: whose cell it is, its key says: "a|0"'s cells read as "a"'s, so they are no trade
+    /// of "a"'s.
+    #[test]
+    fn gen_8_31_a_cell_is_the_group_its_key_names() {
+        let swim = json!([{ "id": "swim", "name": "Swim" }]);
+        let mut st = ready(&["a", "a|0"], 1, 1, &swim);
+        let (swim, a, cell) = (
+            st.act_id("swim"),
+            st.group_id("a"),
+            st.cell_id("a|0", 0, "b0"),
+        );
+        remember_left(&mut st, &[cell], swim, a);
+        assert_eq!(st.repairs.trade.keys().next(), None);
+    }
 }
