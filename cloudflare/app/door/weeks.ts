@@ -26,6 +26,8 @@ import {
 } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { startBlankWeek, startFromWeek } from "./manual-start.ts";
+import { acceptedLines, acceptLine, noneAccepted } from "./week-accepts.ts";
+import { applyToWeek, previewApply } from "./week-apply.ts";
 import { weekSources } from "./week-sources.ts";
 import { startOver } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
@@ -182,7 +184,11 @@ export function weeks(here: Here): Family {
         const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
         const kept = await keptFirst(asked);
-        const beside = [...(kept?.rows ?? []), await startedFrom(camp, draft)];
+        const beside = [
+          ...(kept?.rows ?? []),
+          await startedFrom(camp, draft),
+          noneAccepted(draft)
+        ];
         const change = {
           what: "builtWeek" as const,
           season: season.id,
@@ -262,8 +268,11 @@ export function weeks(here: Here): Family {
         startBlankWeek(here, sent),
       "ManualBuildController.startFromWeek": (sent) =>
         startFromWeek(here, sent),
-      // Nothing here can make an accepted line yet: true, not made up.
-      "WeekAccepts.accepted": () => Promise.resolve("[]"),
+      "WeekApplyController.previewApply": (sent) => previewApply(here, sent),
+      "WeekApplyController.applyToWeek": (sent) => applyToWeek(here, sent),
+      "WeekAccepts.accepted": (sent) =>
+        Promise.resolve(acceptedLines(here, sent)),
+      "WeekAccepts.accept": (sent) => acceptLine(here, sent),
       // Any difference but a name is said, never worked out here (since.ts).
       "SetupMatchController.getSetupChanges": async ({ scheduleId }) => {
         const week = await ofSchedule(scheduleId);

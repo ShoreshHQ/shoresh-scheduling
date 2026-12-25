@@ -128,20 +128,18 @@ export const runOf = (
   };
 };
 
-interface Skip {
-  readonly places?: ReadonlySet<string>;
-  readonly groups?: ReadonlySet<string>;
-}
-
 /** `source` and `target` say names as lines should. What is copied is put in `target` as it goes. */
 export function copyInto(
   target: readonly Filling[],
   source: readonly Day[],
   rules: WeekRules,
   {
-    skip = {},
+    skipGroups = new Set(),
     noSuchDay = `not in this ${rules.words.sIn("Week")}`
-  }: { readonly skip?: Skip; readonly noSuchDay?: string } = {}
+  }: {
+    readonly skipGroups?: ReadonlySet<string>;
+    readonly noSuchDay?: string;
+  } = {}
 ): { readonly runs: Run[]; readonly leftOut: string[] } {
   const runs: Run[] = [];
   const leftOut: string[] = [];
@@ -183,7 +181,7 @@ export function copyInto(
   const copyGroup = (from: Day, sg: number, to: Placed<Filling>): void => {
     const { day, slots } = to.it;
     const group = from.groups[sg];
-    if (group === undefined || skip.groups?.has(group.id) === true) {
+    if (group === undefined || skipGroups.has(group.id)) {
       return;
     }
     const g = day.groups.findIndex(({ id }) => id === group.id);
@@ -213,7 +211,7 @@ export function copyInto(
   for (const [place, to] of byPlace(target, ({ day }) => day.date, rules)) {
     const day = from.get(place)?.it;
     from.delete(place);
-    if (day !== undefined && skip.places?.has(place) !== true) {
+    if (day !== undefined) {
       for (const sg of day.groups.keys()) {
         copyGroup(day, sg, to);
       }
