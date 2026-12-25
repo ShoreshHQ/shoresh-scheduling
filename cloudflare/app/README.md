@@ -179,8 +179,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (`learned-core.ts` asks it), and a guess whose field is no longer what was guessed is forgotten the next time
   anything reads guesses (`learned-guesses.ts`), where Salesforce does it in the record's own trigger.
 
-A season with more than one program opens in setup, but not its weeks: the store can't read the places another
-program fills yet, and would double-book them.
+A season with more than one program opens each program's weeks with only its own bunks and time blocks. What the
+others do at the same time and place is the core's answer (`screens/records/other-programs.ts`), asked each time a
+week opens: Generate keeps out of it, and a change by hand or Apply to other weeks is kept and shown, as in Salesforce.
 
 ## Before this goes online for people to use
 

@@ -131,6 +131,22 @@ describe("a week of either of two programs", () => {
   });
 });
 
+it("a special day of the whole camp says both programs' names as they are now, in either's week", async () => {
+  const { id } = (await ask("SetupTablesController.saveRow", {
+    record: { sobjectType: "SpecialDay__c", Season__c: "season", Name: "Zoo" }
+  })) as { id: string };
+  await ask("SpecialPlacingController.putOnDay", {
+    request: { specialDayId: id, weekId: ONE, day: "Monday", answer: null }
+  });
+  await main.change("fixedActivities", "fix1", { name: "Picnic" });
+  await main.change("groups", "teen-1", { name: "Oldest" });
+  for (const program of [PROGRAM, TEENS]) {
+    const said = JSON.stringify((await inputs(program))["specials"]);
+    assert.match(said, /"Picnic"/);
+    assert.doesNotMatch(said, /"Lunch"|"Teen 1"/);
+  }
+});
+
 describe("a published week of the other program", () => {
   beforeEach(async () => {
     await teens.start("Manual", ONE);

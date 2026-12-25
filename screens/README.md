@@ -20,6 +20,9 @@ week, and `CampSetup` for a season's setup:
 | `week-checks.ts`        | What every place that keeps a built week checks of it: its cells can be read, set times stayed, its notes are about this week; and in what order that is said |
 | `edited.ts`             | What a change by hand or a lock makes of a week, and why it can't be made. The one copy: every place that keeps records and the screen itself use it          |
 | `generate.ts`           | A week opened from records as the core's `generate` request, and the week it builds as a save                                                                 |
+| `other-programs.ts`     | What the season's other programs do in a week: when the core is asked, what it is sent, its answer                                                            |
+| `set-times-for-core.ts` | Setup's fixed and recurring activities as the core reads them, for every question about them                                                                  |
+| `rows-of-program.ts`    | Which of a season's setup is one program's own                                                                                                                |
 | `start.ts`              | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words                                                    |
 | `setup.ts`              | `CampSetup`: a season's whole setup read, a change to it saved, a week started, and what each promises                                                        |
 | `setup-plan.ts`         | What a change makes of the setup, or why it is refused: what is filled in, what goes with a delete, the order it is all asked in                              |

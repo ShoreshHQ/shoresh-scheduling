@@ -70,8 +70,8 @@ threats. What is only true there:
 ## Built: the camp's records
 
 A screen reads and saves through one doorway, `CampRecords` (`screens/records/records.ts`, with its
-own `screens/README.md`): `read` opens one program's week with all of its season's setup, in one
-request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
+own `screens/README.md`): `read` opens one program's week with that program's setup and what the
+season's other programs do in it, in one request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
 outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
 the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
 (`src/camp.ts`, `src/camp-week.ts`) answers.
@@ -186,14 +186,15 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **353 of the rulebook's 435 week cases are stored and opened the same.**
-- **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
-- **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
-  build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+- **382 of the rulebook's 435 week cases are stored and opened the same.**
+- **378 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **336 of those are built to the rulebook's own week.** The other 42 are compared only with a fresh full
+  build by the same core: 40 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
 - Only one case has an elective set in it, so electives are the least proven part.
 
-The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
+The other 53 are listed in the test, with why: 33 need what isn't kept yet (what another program published 14,
+imported weeks 14, special days 5) and 20
 hold setup no camp can have, or a deleted group's row (which `setup-store.test.ts` has a case of).
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
@@ -208,10 +209,15 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.
-- **Other programs' places** in the same week. A season with a second program is refused
-  (`otherProgramsNotReadYet`): built without them, two groups could be sent to one place unsaid.
 - **The notes kept with a week** (why a cell is Open) come from a second call, `writeWhy`, so the
   browser makes two.
+
+**A season's other programs** (PROG-4.3): what they do in the week is one question to the core
+(`otherProgramsUse`, asked by `screens/records/other-programs.ts`), and every place that opens a week
+asks it: from another program's published week, or, until there is one, from setup's own times. A season of one
+program never asks. This Worker keeps nothing published yet, so here the others always count by setup's times; the
+browser's tab has both. All 43 rulebook cases with other programs give the rulebook's week
+(`cloudflare/test/other-programs.test.ts`).
 
 **Before a camp uses it:** building a week again replaces the one that was there. Salesforce keeps
 "Before Rebuild" first; versions are a later piece and must come before this is used for real.
@@ -287,7 +293,7 @@ In the core's shape, as above. Read and save, 400 unless it says otherwise:
 | `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                        |
 | `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                                          |
 | `noSuchWeek`                                       | The season, program or week isn't there                                                                     |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                            |
+| `weekNotStarted`                                   | Above; read only                                                                                            |
 | `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                          |
 | `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away |
 | `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                      |
@@ -396,8 +402,8 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   the limit of Nature Center, which another exception closes anyway; and "Lunch is no longer set up
   here", which the real screens show after setup changes, and this page never shows, since its setup
   never changes. Another test holds that no cell is left open.
-- **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
-  imported weeks. They are left out, not faked; they come when the records hold them.
+- **Not in the made-up camps, because records can't hold it yet:** special days and
+  imported weeks. They are left out, not faked; they come when the records hold them. Each has one program.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
   no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
@@ -440,8 +446,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
   (above).
 - **The open preview's screens** say so when the tab couldn't keep a save: `setup-in-memory.ts` still
   answers saved, and the camp then lasts only until the page is reloaded.
-- **The rest of the records:** setup's screens, versions, publishing, imports, other
-  programs and special days, through the same doorway.
+- **The rest of the records:** setup's screens, versions, publishing, imports
+  and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).
