@@ -262,6 +262,33 @@ describe("c-week-editor", () => {
     expect(q(element, '[data-id="undo"]').disabled).toBe(false);
   });
 
+  it("Undo is for this visit's own steps first, then what the host can take back, never over a save", async () => {
+    let answer;
+    const saveRuns = jest.fn().mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    const { element } = await render(saveRuns);
+    const asked = jest.fn();
+    element.addEventListener("undobefore", asked);
+    element.undoBefore = "Rebuilt Week 1";
+    await flush();
+    const undo = () => q(element, '[data-id="undo"]');
+    expect(undo().title).toBe("Undo: Rebuilt Week 1");
+    await placeSwim(element);
+    expect(undo().title).toMatch(/^Undo: Placed Swim/);
+    undo().click();
+    await flush();
+    // Both saves are still on their way: the week is no longer as the Rebuild left it.
+    expect(undo().disabled).toBe(true);
+    expect(asked).not.toHaveBeenCalled();
+    answer({ status: "refused", message: "Not allowed." });
+    await flush();
+    undo().click();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it("a refusal from the saver says why, empties the queue, and asks the host to reload", async () => {
     const saveRuns = jest
       .fn()

@@ -73,18 +73,6 @@ describe("the bar's place for messages", () => {
     expect(shown()).toEqual(["Copied"]);
   });
 
-  it("one that holds the only way on keeps the place from an ordinary message, and comes back after a problem", () => {
-    const { note, shown } = place();
-    note("Rebuilt Week 1", false, true);
-    note("Copied");
-    expect(shown()).toEqual(["Rebuilt Week 1"]);
-    const failed = note("Couldn't publish", true);
-    expect(shown()).toEqual(["Couldn't publish"]);
-    failed.show(false);
-    failed.left();
-    expect(shown()).toEqual(["Rebuilt Week 1"]);
-  });
-
   it("a problem that holds the only way on keeps the place from a newer problem", () => {
     const { note, shown } = place();
     note("Nothing was restored", true, true);

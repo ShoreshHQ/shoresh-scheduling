@@ -488,6 +488,26 @@ describe("c-week-editor: elective sets", () => {
     );
   });
 
+  it("Set it up tried again takes away what stopped it last time", async () => {
+    const setUpWith = jest
+      .fn()
+      .mockRejectedValue({ body: { message: "No access." } });
+    const noted = { kind: "E", id: "", name: "Chugim", gone: false };
+    const { element } = await render([FLAGPOLE, noted], ["1,2,", "1,,"], {
+      setUpWith
+    });
+    const said = [];
+    element.addEventListener("errorchange", (e) => said.push(e.detail));
+    await fromGrid(element, "cellfocus", { key: "0-1" });
+    q(element, '[data-id="set-up"]').click();
+    await flush();
+    expect(said).toEqual([
+      { message: expect.stringMatching(/^Chugim wasn't set up\./) }
+    ]);
+    q(element, '[data-id="set-up"]').click();
+    expect(said[1]).toEqual({ message: null, was: said[0].message });
+  });
+
   it("is accessible with a set on the grid and in the drawer", async () => {
     const { element } = await render([FLAGPOLE, CHUGIM], ["1,2,", "1,2,"]);
     await expect(element).toBeAccessible();
