@@ -56,6 +56,9 @@ The real app is never put on this hostname, not even to rehearse it.
 
 ## D. Check straight after, in a private window
 
+The first time, `/try` may answer the site's old 404 for about a minute while the address spreads. Wait
+and look again before taking anything down.
+
 1. `/try` goes to `/try/`, and `/try/small` to `/try/small/`, on the same host. `http://` goes to `https://`.
 2. `/try/`, both camps, `page.js`, `page.css`, `engine.wasm`, a camp file and a font all carry the
    strict policy and `nosniff`. Pages also say `no-transform`.
