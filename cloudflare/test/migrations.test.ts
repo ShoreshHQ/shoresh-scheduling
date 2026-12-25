@@ -419,7 +419,7 @@ describe("a camp's tables brought up to date", () => {
     const first = await local.records.read(week);
     assert.ok("answer" in first);
     assert.equal(await asScheduler(), 200);
-    await local.run(query(`INSERT INTO "migration" VALUES (8, 'later')`));
+    await local.run(query(`INSERT INTO "migration" VALUES (9, 'later')`));
     await local.restart();
     // A newer list isn't read either, so only the owner gets as far as the records' own no.
     assert.equal(await asScheduler(), 500);
@@ -431,7 +431,7 @@ describe("a camp's tables brought up to date", () => {
     assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
       failure
     });
-    await local.run(query(`DELETE FROM "migration" WHERE "step" = 8`));
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 9`));
     await local.restart();
     assert.deepEqual(await local.records.read(week), first);
   });

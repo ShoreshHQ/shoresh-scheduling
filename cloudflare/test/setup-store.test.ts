@@ -683,8 +683,8 @@ describe("setup kept in the camp's own tables", () => {
     ...["season", "program", "week", "division", "group", "timeBlock"],
     ...["location", "activity", "eligibility", "offTime", "staffMember"],
     ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
-    ...["offering", "whoRow", "weekException", "campWord", "schedule"],
-    ...["scheduleDay", "specialDay", "specialEvent", "specialDate"]
+    ...["offering", "whoRow", "weekException", "campWord", "specialDay"],
+    ...["specialEvent", "specialDate", "schedule", "scheduleDay"]
   ];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
@@ -742,7 +742,7 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 38);
+    assert.equal(cut, 42);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);
