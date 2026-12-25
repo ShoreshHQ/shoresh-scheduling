@@ -162,6 +162,8 @@ export default class ListImport extends LightningElement {
   focusNext = null;
   // The file being read, named in the status line.
   readingName = null;
+  // Counts the reads, and each time it is opened or closed: only the latest read is shown.
+  readTicket = 0;
   // On the Electives list, the name of a file chosen that is camper choices, else null.
   choicesFile = null;
   // Columns opened or closed by the director, per list; otherwise open only when one needs a look.
@@ -356,6 +358,7 @@ export default class ListImport extends LightningElement {
   }
 
   reset() {
+    this.readTicket += 1;
     this.stage = "pick";
     this.columnsToggled = {};
     this.choicesFile = null;
@@ -439,8 +442,14 @@ export default class ListImport extends LightningElement {
     this.drafts = {};
     this.readingName = name;
     this.stage = "reading";
+    const ticket = ++this.readTicket;
+    const isOver = () => ticket !== this.readTicket;
     try {
-      this.file = await readIt();
+      const file = await readIt();
+      if (isOver()) {
+        return;
+      }
+      this.file = file;
       if (
         this.screenKey === "electives" &&
         isChoicesFile(this.file, this.setup)
@@ -455,6 +464,9 @@ export default class ListImport extends LightningElement {
       try {
         await this.readSetupToReview();
       } catch (e) {
+        if (isOver()) {
+          return;
+        }
         // A read, not the file: said as what couldn't be read.
         this.stage = "pick";
         this.focusNext = { selector: `[data-id="${button}"]` };
@@ -467,11 +479,18 @@ export default class ListImport extends LightningElement {
         );
         return;
       }
-      this.answers = await this.rememberedAnswers();
+      const answers = await this.rememberedAnswers();
+      if (isOver()) {
+        return;
+      }
+      this.answers = answers;
       this.sheet = null;
       this.recompute();
       this.stage = "review";
     } catch (e) {
+      if (isOver()) {
+        return;
+      }
       this.stage = "pick";
       this.focusNext = { selector: `[data-id="${button}"]` };
       refuseFile(this, refusedFile(e) || failed(unread, e));
