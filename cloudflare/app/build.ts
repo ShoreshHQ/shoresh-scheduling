@@ -24,9 +24,9 @@ import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
 import {
   contents,
+  coreForPage,
   fonts,
   LICENCES,
-  LIVE_CORE,
   pageScript,
   pageStyles
 } from "../build/page.ts";
@@ -320,7 +320,7 @@ export async function buildApp(): Promise<void> {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, content);
   };
-  const core = readFileSync(LIVE_CORE);
+  const core = coreForPage();
   const made = await script(path.join(HERE, "page/start.ts"));
   const parts = partsOf({
     files: made.from,
@@ -367,11 +367,6 @@ export async function buildApp(): Promise<void> {
   }
   for (const name of LICENCES) {
     put(`files/${name}`, contents(name));
-  }
-  if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
-    throw new Error(
-      "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
-    );
   }
   put("engine.wasm", core);
   put("core-worker.js", await pageScript('import "./core-worker.ts";'));
