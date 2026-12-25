@@ -126,19 +126,24 @@
   box-shadow: var(--scheduler-raise);
 }
 
-/* A long word in a narrow cell breaks with a hyphen, in the page's language ("Synchroni-
-   zed"); one the language can't hyphenate still breaks rather than spill out of the cell. */
+/* A name wraps between its words, never inside one. A word wider than the cell ends in "…", and is
+   whole on hover (the cell's title) and read out. */
 .cell-name {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 500;
   letter-spacing: -0.005em;
-  hyphens: auto;
-  overflow-wrap: anywhere;
 }
 
-/* A fixed or recurring activity: the lock before the name, on one line. */
+/* A fixed or recurring activity: the lock before the name, on one line, close in at the sides so a
+   word has the room. */
 .cell_set-time .cell-inner {
   flex-direction: row;
-  gap: var(--scheduler-s2);
+  gap: var(--scheduler-s1);
+  padding-left: var(--scheduler-s1);
+  padding-right: var(--scheduler-s1);
 }
 
 .set-lock {
@@ -191,8 +196,24 @@
 
 /* A row every bunk spends on the same fixed activity (Lunch, Assembly): one slim cell. */
 .cell_slim .cell-inner {
+  justify-content: flex-start;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+/* What a cell says; only a slim row's needs a box of its own. */
+.cell-said {
+  display: contents;
+}
+
+/* Its name stays in the middle of the bunks in view as the week scrolls sideways. */
+.cell_slim .cell-said {
+  position: sticky;
+  left: calc(50% + var(--scheduler-head-w) / 2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  transform: translateX(-50%);
 }
 
 /* Not set up yet: the raised cell with a dashed edge inside, so it reads as unfinished. */
@@ -486,6 +507,7 @@
 /* A special event (decision 47.3; mockup design-research/special-r1 placed.html): its quiet flag
    before the name, its place under it. One cell across the bunks side by side that hold it. */
 .event-name {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: var(--scheduler-s2);

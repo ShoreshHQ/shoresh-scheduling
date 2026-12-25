@@ -161,7 +161,7 @@ describe("c-schedule-grid", () => {
       // Nothing from the checks beside it (engine care plan Q18).
       expect(swim.querySelector("c-dot")).toBeNull();
       // Said as before: "Locked", then the name.
-      const inner = swim.querySelector(".cell-inner");
+      const inner = swim.querySelector(".cell-said");
       expect(inner.firstElementChild.className).toBe("cell-lock");
       expect(inner.textContent.trim()).toMatch(/^Locked\s*Swim/);
       // Locked empty: only the padlock shows; its words are for screen readers.
@@ -177,15 +177,17 @@ describe("c-schedule-grid", () => {
       await expect(element).toBeAccessible();
     });
 
-    // At 390, "Synchronized" broke as "Synchroniz / ed" with no hyphen (UI pass, 2026-11-10).
-    it("a long word in a cell breaks with a hyphen, never spilling out", () => {
+    // "Synchronized" broke as "Synchroniz / ed" at 390 (UI pass, 2026-11-10), "Morning" as
+    // "Mornin / g" at 1920 with 22 bunks (2026-12-25): never inside a word.
+    it("a name wraps between words, and a word wider than its cell ends in …", () => {
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "../scheduleGrid.css"),
         "utf8"
       );
       const name = css.match(/\.cell-name\s*{[^}]*}/)[0];
-      expect(name).toMatch(/hyphens: auto;/);
-      expect(name).toMatch(/overflow-wrap: anywhere;/);
+      expect(name).not.toMatch(/hyphens|overflow-wrap|word-break/);
+      expect(name).toMatch(/overflow: hidden;/);
+      expect(name).toMatch(/text-overflow: ellipsis;/);
     });
 
     it("the padlock sits in the bottom-right corner, and a lock draws no edge", () => {
