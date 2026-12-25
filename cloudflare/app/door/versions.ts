@@ -13,7 +13,12 @@ import type { Here, Row } from "./here.ts";
 import { CHANGED_SINCE, openManualDraft } from "./manual-draft.ts";
 import { openSchedule, versionRow } from "./open-schedule.ts";
 import { preview, publish, publishedState, unpublish } from "./publish.ts";
-import { deleteVersion, restoreInto, startFrom } from "./restore.ts";
+import {
+  deleteVersion,
+  noRoomSaid,
+  restoreInto,
+  startFrom
+} from "./restore.ts";
 import {
   checkedName,
   listed,
@@ -119,12 +124,16 @@ export const versions = (here: Here): Family => {
       "SchedulesController.renameSchedule": (sent) => rename(here, sent),
 
       "GeneratedScheduleController.saveVersion": generated.saveVersion,
-      "GeneratedScheduleController.restoreVersion": generated.restore,
+      "GeneratedScheduleController.restoreVersion": async (sent) =>
+        noRoomSaid(await generated.restore(sent)),
       "GeneratedScheduleController.restoreVersionAsNew": async ({
         programId,
         weekId,
         versionId
-      }) => startFrom(here, await opened(programId, weekId), versionId),
+      }) =>
+        noRoomSaid(
+          await startFrom(here, await opened(programId, weekId), versionId)
+        ),
       "GeneratedScheduleController.deleteVersion": generated.deleteVersion,
       "GeneratedScheduleController.previewPublish": generated.previewPublish,
       "GeneratedScheduleController.publish": generated.publish,
