@@ -40,13 +40,18 @@ import { LightningElement, api } from "lwc";
 // The choice's words, everywhere they show.
 const SHORT_WORDS = "Short of Goal";
 
+// Between the box and its list: clear of the box's focus ring.
+const APART = 8;
+
 /** Where the list goes, inside what shows of the window: under the box, or over it with no room. */
 function placeBy(box, list) {
   const view = window.visualViewport;
   const foot = view ? view.offsetTop + view.height : window.innerHeight;
-  const under = box.bottom + 4;
+  const under = box.bottom + APART;
   const top =
-    under + list.height > foot ? Math.max(4, box.top - 4 - list.height) : under;
+    under + list.height > foot
+      ? Math.max(4, box.top - APART - list.height)
+      : under;
   const side = document.documentElement.clientWidth - list.width - 4;
   return `top: ${top}px; left: ${Math.max(4, Math.min(box.left, side))}px;`;
 }

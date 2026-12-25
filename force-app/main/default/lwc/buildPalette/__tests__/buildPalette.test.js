@@ -333,9 +333,9 @@ describe("c-build-palette (the drawer)", () => {
 
     // The box is near a phone's foot; the list is wider than the times' column.
     it.each([
-      [{ bottom: 100, top: 76, left: 10 }, "top: 104px; left: 10px;"],
-      [{ bottom: 760, top: 736, left: 10 }, "top: 692px; left: 10px;"],
-      [{ bottom: 100, top: 76, left: 1000 }, "top: 104px; left: 820px;"]
+      [{ bottom: 100, top: 76, left: 10 }, "top: 108px; left: 10px;"],
+      [{ bottom: 760, top: 736, left: 10 }, "top: 688px; left: 10px;"],
+      [{ bottom: 100, top: 76, left: 1000 }, "top: 108px; left: 820px;"]
     ])("is all inside the window, the box at %j", async (at, style) => {
       const element = render();
       const wide = jest
