@@ -21,6 +21,14 @@ import {
   up
 } from "./real-tabs.ts";
 
+/** Back, once the page has answered: it is gone then. */
+const goesBack = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    setTimeout(() => {
+      history.back();
+    });
+  });
+
 describe("how long a preview camp lives", () => {
   it("goes on through a reload, Back and Forward, the first page, and a copy of the tab", () =>
     RealTabs.walked(async (real) => {
@@ -28,22 +36,18 @@ describe("how long a preview camp lives", () => {
       await rename(page, "Acorn Owls");
       await page.reload();
       assert.equal(await firstBunk(page), "Acorn Owls");
-      const back = (): Promise<void> =>
-        page.evaluate(() => {
-          history.back();
-        });
       // By way of the first page, where another camp is opened.
       await page.getByRole("link", { name: "All Camps" }).click();
       await page.getByRole("link", { name: /Small Camp/ }).click();
       await up(page);
-      await back();
+      await goesBack(page);
       await page.waitForURL(FIRST);
-      await back();
+      await goesBack(page);
       await page.waitForURL(MEDIUM);
       assert.equal(await firstBunk(page), "Acorn Owls");
       // By way of another site.
       await page.goto("data:text/html,elsewhere");
-      await back();
+      await goesBack(page);
       await page.waitForURL(MEDIUM);
       assert.equal(await firstBunk(page), "Acorn Owls");
       const copy = await real.copyOf(page);
@@ -192,9 +196,7 @@ describe("how long a preview camp lives", () => {
       await page.goto("data:text/html,elsewhere");
       // On the computer's own clock again, as the one that wakes is.
       await page.addInitScript(turn, 20);
-      await page.evaluate(() => {
-        history.back();
-      });
+      await goesBack(page);
       await page.waitForURL(MEDIUM);
       assert.equal(await firstBunk(page), "Acorn Owls");
       assert.equal(await firstBunk(await wakes()), "Acorn Owls");
@@ -306,6 +308,19 @@ describe("how long a preview camp lives", () => {
       assert.equal((await kept(page)).length, 1);
       await page.getByRole("link", { name: /Medium Camp/ }).click();
       assert.equal(await firstBunk(page), "Oak Owls");
+    }));
+
+  it("a camp goes on at a reload when another of its tab, chosen before it, has had its day", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp("small");
+      await later(page, 1);
+      await page.goto(real.url("medium"));
+      await up(page);
+      await rename(page, "Oak Owls");
+      await later(page, 23);
+      await page.reload();
+      assert.equal(await firstBunk(page), "Oak Owls");
+      assert.equal((await kept(page)).length, 1);
     }));
 
   it("takes a clock set back for no time gone by", () =>
