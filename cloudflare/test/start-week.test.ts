@@ -259,8 +259,128 @@ describe("a week refused, in BlankWeek's words and order", () => {
   });
 });
 
+describe("the order of a started day's blocks and groups (ProgramReads: SOQL's order)", () => {
+  const block = (id: string, sortOrder: number | null) => ({
+    id,
+    name: id,
+    startTime: "09:00",
+    endTime: "09:45",
+    partOfDay: "Morning" as const,
+    sortOrder,
+    program: "p1"
+  });
+  const division = (id: string, name: string, sortOrder: number | null) => ({
+    id,
+    name,
+    noDivision: false,
+    sortOrder,
+    program: "p1"
+  });
+  const group = (
+    id: string,
+    name: string,
+    d: string,
+    sortOrder: number | null
+  ) => ({
+    id,
+    name,
+    division: d,
+    availability: "AllDay" as const,
+    sortOrder
+  });
+
+  it("blocks at the same start: no order first, then the order, then the id without regard to capitals, then exactly", () => {
+    const given = [
+      block("x", 2),
+      block("TD", 1),
+      block("X", 2),
+      block("tc", 1),
+      block("ta", 1),
+      block("tb", null)
+    ];
+    // However they are given: the order is the data's, not the order they came in.
+    for (const timeBlocks of [given, given.toReversed()]) {
+      const [day] = days(startWeek(camp({ timeBlocks }), "p1", "w1", standard));
+      assert.deepEqual(
+        day?.blocks.map(({ id }) => id),
+        ["tb", "ta", "tc", "TD", "X", "x"]
+      );
+    }
+  });
+
+  it("groups: by their division's order (none last) and name, then their own order (none last), name and id", () => {
+    const divisions = [
+      division("dN", "0 Any", null),
+      division("d3", "Mid", 2),
+      division("dA", "Zed", 1),
+      division("dB", "alpha", 1)
+    ];
+    const given = [
+      group("g5", "G5", "dN", 1),
+      group("g4", "G4", "d3", 1),
+      group("gnull", "0", "dA", null),
+      group("g1", "b", "dA", 1),
+      group("g3", "a", "dA", 1),
+      group("g2", "A", "dA", 1),
+      group("gb1", "gb1", "dB", 1)
+    ];
+    for (const groups of [given, given.toReversed()]) {
+      for (const those of [divisions, divisions.toReversed()]) {
+        const [day] = days(
+          startWeek(camp({ divisions: those, groups }), "p1", "w1", standard)
+        );
+        assert.deepEqual(
+          day?.groups.map(({ id }) => id),
+          ["gb1", "g2", "g3", "g1", "gnull", "g4", "g5"]
+        );
+      }
+    }
+  });
+
+  it("two names that differ only by capitals are equal: the id decides, whichever way they are given (ProgramReads.groupsOf: ORDER BY ... Name, Id)", () => {
+    const given = [
+      group("g1", "bunk a", "d1", null),
+      group("g2", "Bunk A", "d1", null)
+    ];
+    for (const groups of [given, given.toReversed()]) {
+      const [day] = days(startWeek(camp({ groups }), "p1", "w1", standard));
+      assert.deepEqual(
+        day?.groups.map(({ id }) => id),
+        ["g1", "g2"]
+      );
+    }
+  });
+
+  it("two divisions whose names differ only by capitals are equal: their groups' own order decides, whichever way they are given (ORDER BY ... Name, Id)", () => {
+    const divisions = [division("d1", "Div A", 1), division("d2", "div a", 1)];
+    const given = [group("g1", "One", "d1", 2), group("g2", "Two", "d2", 1)];
+    for (const groups of [given, given.toReversed()]) {
+      for (const those of [divisions, divisions.toReversed()]) {
+        const [day] = days(
+          startWeek(camp({ divisions: those, groups }), "p1", "w1", standard)
+        );
+        assert.deepEqual(
+          day?.groups.map(({ id }) => id),
+          ["g2", "g1"]
+        );
+      }
+    }
+  });
+
+  it("groups with everything else the same are ordered by id", () => {
+    const from = camp({
+      groups: [group("gb", "Same", "d1", 1), group("ga", "Same", "d1", 1)]
+    });
+    const [day] = days(startWeek(from, "p1", "w1", standard));
+    assert.deepEqual(
+      day?.groups.map(({ id }) => id),
+      ["ga", "gb"]
+    );
+  });
+});
+
 describe("what is left out is refused, not left out unsaid", () => {
-  const fixed = { program: "p1", timeBlock: "t1", weeksOff: [] };
+  const fixed = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };
   const before: [string, Partial<StartFrom>, string][] = [
     [
       "a fixed activity",
@@ -274,7 +394,7 @@ describe("what is left out is refused, not left out unsaid", () => {
     ],
     [
       "an elective set",
-      { electiveSets: [{ program: "p1" }] },
+      { electiveSets: [{ timeBlock: "t1", days: MF }] },
       "Elective sets would have to be placed in Main's week, which a new week can't do yet."
     ],
     [
@@ -319,7 +439,10 @@ describe("what is left out is refused, not left out unsaid", () => {
       { recurringActivities: [{ ...fixed, weeksOff: ["w1"] }] },
       { fixedActivities: [{ ...fixed, timeBlock: null }] },
       { recurringActivities: [{ ...fixed, timeBlock: null }] },
-      { electiveSets: [{ program: "p2" }] },
+      { electiveSets: [{ timeBlock: "t2", days: MF }] },
+      { electiveSets: [{ timeBlock: null, days: MF }] },
+      { electiveSets: [{ timeBlock: "t1", days: ["Saturday"] }] },
+      { recurringActivities: [{ ...fixed, days: ["Saturday"] }] },
       { specialDays: [{ week: "w2" }] }
     ];
     for (const change of fine) {
@@ -686,6 +809,192 @@ describe("what a started day holds (BlankWeek, BlankDay)", () => {
       campWeekOf(from, days(startWeek(from, "p1", "w1", standard)))
     );
     assert.ok("answer" in whole, JSON.stringify(whole));
+  });
+});
+
+describe("only the days an item is ticked for count (BlankWeek.runningIn, runDays)", () => {
+  const wedToFri = [
+    {
+      id: "w1",
+      name: "Week 1",
+      startDate: "2026-07-01",
+      endDate: "2026-07-03",
+      sortOrder: 1
+    }
+  ];
+  const recurring = (days: Weekday[]) => ({
+    program: "p1",
+    timeBlock: "t1",
+    weeksOff: [],
+    days
+  });
+
+  it("a Monday-only recurring activity does not stop a Wednesday to Friday week", () => {
+    const from = camp({
+      weeks: wedToFri,
+      recurringActivities: [recurring(["Monday"])]
+    });
+    assert.ok("answer" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("one ticked for a day of the week does", () => {
+    const from = camp({
+      weeks: wedToFri,
+      recurringActivities: [recurring(["Monday", "Friday"])]
+    });
+    assert.ok("failure" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("an elective set meets on its ticked days only", () => {
+    const monday = camp({
+      weeks: wedToFri,
+      electiveSets: [{ timeBlock: "t1", days: ["Monday"] }]
+    });
+    assert.ok("answer" in startWeek(monday, "p1", "w1", standard));
+    const wednesday = camp({
+      weeks: wedToFri,
+      electiveSets: [{ timeBlock: "t1", days: ["Wednesday"] }]
+    });
+    assert.ok("failure" in startWeek(wednesday, "p1", "w1", standard));
+  });
+
+  it("a fixed activity runs on the program's days, so any day of the week", () => {
+    const from = camp({
+      weeks: wedToFri,
+      fixedActivities: [{ ...recurring(["Monday"]), days: null }]
+    });
+    assert.ok("failure" in startWeek(from, "p1", "w1", standard));
+  });
+
+  it("an elective set at another program's time block does not stop it, one at this program's does", () => {
+    const block = (id: string, program: string) => ({
+      id,
+      name: id,
+      startTime: "10:00",
+      endTime: "10:45",
+      partOfDay: "Morning" as const,
+      sortOrder: 2,
+      program
+    });
+    const [first] = camp().timeBlocks;
+    assert.ok(first);
+    const timeBlocks = [first, block("t2", "p2"), block("t3", "p1")];
+    const at = (timeBlock: string): StartFrom =>
+      camp({ timeBlocks, electiveSets: [{ timeBlock, days: MF }] });
+    assert.ok("answer" in startWeek(at("t2"), "p1", "w1", standard));
+    assert.ok("failure" in startWeek(at("t3"), "p1", "w1", standard));
+    assert.ok("failure" in startWeek(at("t1"), "p1", "w1", standard));
+  });
+
+  it("a day the program does not run in the week is not counted, for a set or a recurring activity", () => {
+    // Monday to Sunday: the program runs Monday to Friday, so Saturday and Sunday are no days of it.
+    const weekend = [
+      {
+        id: "w1",
+        name: "Week 1",
+        startDate: "2026-06-29",
+        endDate: "2026-07-05",
+        sortOrder: 1
+      }
+    ];
+    const set = (days: Weekday[]): Partial<StartFrom> => ({
+      weeks: weekend,
+      electiveSets: [{ timeBlock: "t1", days }]
+    });
+    assert.ok(
+      "answer" in startWeek(camp(set(["Saturday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "answer" in
+        startWeek(camp(set(["Saturday", "Sunday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "failure" in
+        startWeek(camp(set(["Saturday", "Friday"])), "p1", "w1", standard)
+    );
+    const recurring = (days: Weekday[]): Partial<StartFrom> => ({
+      weeks: weekend,
+      recurringActivities: [
+        { program: "p1", timeBlock: "t1", weeksOff: [], days }
+      ]
+    });
+    assert.ok(
+      "answer" in startWeek(camp(recurring(["Sunday"])), "p1", "w1", standard)
+    );
+    assert.ok(
+      "failure" in startWeek(camp(recurring(["Monday"])), "p1", "w1", standard)
+    );
+  });
+
+  it("each kind is said in the camp's own word for it", () => {
+    const own = wordsOf("setwords");
+    const base = { program: "p1", timeBlock: "t1", weeksOff: [], days: null };
+    const say = (change: Partial<StartFrom>): string =>
+      says(startWeek(camp(change), "p1", "w1", own));
+    assert.match(say({ fixedActivities: [base] }), /^Standings would/);
+    assert.match(say({ recurringActivities: [base] }), /^Dailies would/);
+    assert.match(
+      say({ electiveSets: [{ timeBlock: "t1", days: MF }] }),
+      /^Choices would/
+    );
+    assert.match(say({ specialDays: [{ week: "w1" }] }), /^Event days would/);
+  });
+});
+
+describe("how long a week can be (records.ts MOST_DAYS)", () => {
+  /** A program that runs every day, and a week of this many days. */
+  function longWeek(count: number): StartFrom {
+    return camp({
+      programs: [
+        {
+          id: "p1",
+          name: "Main",
+          days: [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+          ],
+          sortOrder: 1
+        }
+      ],
+      weeks: [
+        {
+          id: "w1",
+          name: "Week 1",
+          startDate: "2026-01-01",
+          endDate: dateOf(timeOf("2026-01-01") + (count - 1) * 86_400_000),
+          sortOrder: 1
+        }
+      ]
+    });
+  }
+
+  for (const count of [31, 32, 40, 366]) {
+    it(`a week of ${String(count)} running days is started, and the records open it`, () => {
+      const from = longWeek(count);
+      const started = days(startWeek(from, "p1", "w1", standard));
+      assert.equal(started.length, count);
+      const opened = readAs(campWeek, campWeekOf(from, started));
+      assert.ok("answer" in opened, JSON.stringify(opened).slice(0, 300));
+    });
+  }
+
+  it("the core builds a week of forty days", () => {
+    const from = longWeek(40);
+    const week = campWeekOf(from, days(startWeek(from, "p1", "w1", standard)));
+    const made = generated({ ...week, seen: "1" }, 1);
+    assert.equal(made.days.length, 40);
+  });
+
+  it("more than a year's days is refused in plain words", () => {
+    assert.equal(
+      says(startWeek(longWeek(367), "p1", "w1", standard)),
+      "Week 1 has 367 days Main runs on, and a week holds at most 366."
+    );
   });
 });
 

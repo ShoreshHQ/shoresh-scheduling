@@ -1,8 +1,12 @@
 /** The Worker's own answers, in the shapes the core answers in (core-shape.md, section 2). */
 
-/** On every answer: no browser keeps it, or takes it for anything but the JSON it says it is. */
+/**
+ * On every answer: no browser keeps it, or takes it for anything but the JSON it says it is, and no
+ * other site's page can load it.
+ */
 export const HEADERS = {
   "cache-control": "no-store",
+  "cross-origin-resource-policy": "same-origin",
   "x-content-type-options": "nosniff"
 };
 

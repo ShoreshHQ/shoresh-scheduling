@@ -49,7 +49,7 @@ after #831, which settles those names; until it is, check by hand that this prin
 
 How the coordinator puts a batch in:
 
-1. Each change is ready: its own pull request, quick checks green, both reviews done and fixed.
+1. Each change is ready: its own pull request, quick checks green, its reviews done and fixed.
 2. Make `batch/<yyyy-mm-dd>-<n>` from the latest main and merge each ready branch into it
    (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
    its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.
@@ -291,6 +291,15 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   (#46; also a local `targets` before `TARGETS.keySet()`, #48). Only uses with a dot count, and only
   under a different spelling. Opt out on the declaration's line, with a reason:
   `// apex-name-clash-ok: <why>`.
+- **Every refusal of a setup save is on the conversion list** (`npm run check:setup-refusals`,
+  `scripts/setup-refusals.js`, list in `docs/conversion/setup-refusals.json`). It counts each
+  `addError(` and `throw` in the non-test Apex of force-app, and each validation rule, in every
+  trigger, every `*TriggerHandler` and the classes the list names, and fails when a file has a
+  number of them other than the list's, or a handler or rule is missing from it. Each entry says
+  whether the rule moved to `screens/setup` or which register row holds it. A class that can refuse and that a listed class names in its code must be listed
+  too, or given a reason under `notASetupSave`; one marked `follow: false` is counted but its own
+  neighbours are not followed. What it cannot see: a refusing class reached only through a class
+  that is not listed, so a change that adds one a setup save goes through adds it to the list.
 - **No Apex name that is a reserved word** (`npm run check:reserved-words`,
   `scripts/apex-reserved-words.js`): a local, parameter, field, class, interface or enum named
   with one of Salesforce's Apex reserved keywords, ignoring case (`Integer number`, #46;

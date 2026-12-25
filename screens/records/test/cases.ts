@@ -26,8 +26,11 @@ export interface CampUnderTest {
   readonly built: (opened: OpenedWeek, option: number) => Change;
   /** Locks a group's first cell on a day, each by where it is in the week, as a person does. */
   readonly lock: (day: number, group: number) => Promise<void>;
-  /** Puts Lunch, a Fixed activity, in the first group's second time block on the first day. */
-  readonly setLunch: () => Promise<void>;
+  /**
+   * Puts Lunch, a Fixed activity, in the first group's second time block on the first day, lasting
+   * this many time blocks (one unless said).
+   */
+  readonly setLunch: (periods?: number) => Promise<void>;
   /** Changes the season's setup, as another person at another screen does: every activity's name. */
   readonly changeSetup: () => Promise<void>;
 }
@@ -130,7 +133,10 @@ export const cases: Readonly<
         change.days.map(({ items }) => items)
       );
       const names = new Set(activities.map(({ name }) => name));
-      const kept = schedule.days.flatMap(({ items }) => items);
+      // An activity is called what setup calls it; a fixed one or an elective set has its own name.
+      const kept = schedule.days
+        .flatMap(({ items }) => items)
+        .filter(({ kind }) => kind === "A");
       assert.ok(kept.length > 0);
       assert.deepEqual(
         kept.filter(({ name }) => !names.has(name)),
@@ -206,6 +212,72 @@ export const cases: Readonly<
           items: [...items, { ...lunch, id: "unused", name: "Unused" }]
         })),
         { says: "notThisWeek", field: `days[0].items[${String(extra)}]` }
+      ]
+    ]);
+    assert.ok("answer" in (await camp.records.save(built)));
+  },
+
+  "refused: a set time of two periods can't be shortened or split": async (
+    camp
+  ) => {
+    await camp.setLunch(2);
+    const opened = await open(camp);
+    const [day] = opened.schedule.days;
+    const built = camp.built(opened, 1);
+    const lunch =
+      (built.days[0]?.items.findIndex(({ kind }) => kind === "F") ?? -1) + 1;
+    assert.ok(lunch > 0, "Generate keeps it");
+    const cells = (built.days[0]?.rows[0] ?? "").split(",");
+    assert.deepEqual(cells.slice(1, 3), [String(lunch), "^"]);
+    const change = (second: string): Change =>
+      firstDay(built, ({ rows }) => ({
+        rows: rows.map((row, g) =>
+          g === 0
+            ? cells.map((cell, b) => (b === 2 ? second : cell)).join(",")
+            : row
+        )
+      }));
+    const stays = {
+      says: "staysWhereItIs",
+      day: day?.date,
+      group: day?.groups[0]?.id,
+      timeBlock: day?.blocks[2]?.id
+    };
+    await refusedEach(camp, [
+      ["shortened to one period", change(""), stays],
+      ["split in two, the second a new start", change(String(lunch)), stays]
+    ]);
+    assert.ok("answer" in (await camp.records.save(built)));
+  },
+
+  "refused: a set time can't be stretched over the cell after it": async (
+    camp
+  ) => {
+    await camp.setLunch();
+    const opened = await open(camp);
+    const [day] = opened.schedule.days;
+    const built = camp.built(opened, 1);
+    const lunch =
+      (built.days[0]?.items.findIndex(({ kind }) => kind === "F") ?? -1) + 1;
+    assert.ok(lunch > 0, "Generate keeps it");
+    const cells = (built.days[0]?.rows[0] ?? "").split(",");
+    assert.equal(cells[1], String(lunch));
+    assert.notEqual(cells[2], "^", "one period, as set");
+    const stretched = firstDay(built, ({ rows }) => ({
+      rows: rows.map((row, g) =>
+        g === 0 ? cells.map((cell, b) => (b === 2 ? "^" : cell)).join(",") : row
+      )
+    }));
+    await refusedEach(camp, [
+      [
+        "lunch carried on into the cell after it",
+        stretched,
+        {
+          says: "staysWhereItIs",
+          day: day?.date,
+          group: day?.groups[0]?.id,
+          timeBlock: day?.blocks[2]?.id
+        }
       ]
     ]);
     assert.ok("answer" in (await camp.records.save(built)));

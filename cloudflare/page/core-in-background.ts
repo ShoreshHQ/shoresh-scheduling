@@ -1,10 +1,11 @@
 /** The core as the open week wants it (screens/week/open-week.ts), in a background worker. */
 import type { Failure } from "../../screens/records/failure.ts";
-import { whyNotSent } from "../../screens/records/web.ts";
+import { whyNotSent } from "../../screens/records/not-sent.ts";
 import {
   CoreNotStarted,
   type CoreAtWork
 } from "../../screens/week/open-week.ts";
+import { HAS_SIGN_IN } from "./where.ts";
 import type { Heard } from "./live-core.ts";
 import type { FromCore, ToCore } from "./messages.ts";
 
@@ -39,7 +40,7 @@ async function file(address: string): Promise<Response> {
     throw new CoreNotStarted(noAnswer);
   });
   if (!reply.ok) {
-    throw new CoreNotStarted(await whyNotSent(reply));
+    throw new CoreNotStarted(await whyNotSent(reply, HAS_SIGN_IN));
   }
   return reply;
 }

@@ -1,9 +1,10 @@
 # Cloudflare part: what is only true there
 
-Citations: see `README.md`. **Four pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
+Citations: see `README.md`. **Five pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
 builds one week with the Rust core; sign-in with roles in front of it; the camp's records, which
-open a week and save a built one for the people the camp let in; and the first page, one week with
-Generate. All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
+open a week and save a built one for the people the camp let in; the first page, one week with
+Generate; and the open trial of that page, with made-up camps, for anyone and with no sign-in
+(below). All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
 is the plan (P, "The shape" and step 6), not drawn from built code.
 
 ## Built: one call, build a week
@@ -287,13 +288,91 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
   elective set, that setup moved or added, as camp records don't hold when those meet. It comes with
   setup's own records. The core takes this over when it gets "Update to match setup" (`core.md`).
 
+## Built: the open trial
+
+The same first page with made-up camps, for anyone: no sign-in, no account, nothing of anyone's
+kept anywhere but their own browser tab. It is a build of its own (`cloudflare/build/trial.ts`,
+`npm run trial:build`), not the real page switched into another mode, and runs on this computer only
+until Greg has it put online. `cloudflare/README.md`, "The open trial", says how to run it.
+
+- **Only static files:** the page, its scripts, the core's WebAssembly and the made-up camps, given out
+  as they are. None of our Worker code, no Durable Object, no records address, no cookie and no request
+  to another site. It lives under a path (`/try` for now; `npm run trial:build -- /other` for another)
+  and links nothing outside it. `/try` opens on a choice of camp; each camp has an address of its own
+  (`/try/<camp>/`), so a reload stays there.
+- **The records are the browser's own:** `screens/records/in-browser.ts` answers the same questions as
+  the camp's store (what a save answers, the revision handed back, "changed since") and passes the same
+  shared tests (`screens/records/test/cases.ts`). A built week is kept in the tab (`sessionStorage`)
+  through a reload, and is gone when the tab closes. Where the browser keeps nothing or is full, it
+  still works and forgets on a reload. A set time stays where it is, as in the camp's store. The one
+  shared case it skips is the lock gate (which cell a lock holds is the core's to say, and the camp's
+  Worker asks it): nothing here can make a save that breaks a lock, as hand edits don't exist yet.
+- **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
+  (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
+  policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and
+  only a page, also has `cache-control: public, max-age=0, must-revalidate, no-transform` (one rule per page), so Cloudflare adds no script
+  to it; on every file it would stop the core being compressed. `test/trial-page.test.ts` reads the
+  headers of each kind of file as really served.
+- **It looks like the app:** the choice is today's blank state (`emptyState`) on today's dot field
+  (`dotField/field.js`, `dotField.css`, `emptyState.css`, `emptyState.html`), read from `force-app` at
+  build, not copied; only the pointer and drawing listener is rewritten for a page without LWC
+  (`page/dot-field.ts`). Each camp is a raised card as in Roots. All colours, spaces, shadows and sizes
+  are the tokens' (`test/trial-build.test.ts` fails on a literal in `trial/trial.css`). A week not yet
+  built, and one being read or built, is that same blank state, in the shared page, so a real camp's
+  page has it too, and nothing moves between them.
+- **A file that doesn't come** (the camp's data, the core): the page says Shoresh didn't answer and
+  offers Reload; it never waits for ever (30 seconds for the camp's file, 60 for the core) and never
+  says to sign in, since there is none (`HAS_SIGN_IN` in `where.ts`).
+- **The core's file names no one's computer:** it is built with `core/build-wasm.sh`, which writes the
+  builder's folders as `/core`, `/cargo` and `/rustc`; the page's and the trial's builds refuse one that doesn't, and
+  a test reads every published file for `/Users/` and `/home/`.
+- **The camps are plain data files** (`cloudflare/trial/camps/*.json`, a week as camp records hold
+  it), separate from the code: a file put in is offered, a file taken out is not, and a replacement set
+  needs no code change. `test/trial-camps.test.ts` holds whatever is there to the records, to the
+  engine (the Rust core and today's JavaScript engine build the same week from each, byte for byte, as
+  `as-today.test.ts` also checks their grid and checks) and to every kind of setup the records hold.
+  The choice shows each camp's true numbers, counted from the file.
+- **What it costs (measured on this computer, 2026-12-24):** 20 files, 2.0 MB in all (745 KB if each is
+  compressed), most of it the core's WebAssembly (1.66 MB). A camp's own data is 11 KB (Small) and
+  26 KB (Medium). Generate takes about 60 ms for Small and 80 ms for Medium (the press to the grid
+  drawn), in Chrome, three runs each.
+- **What in the made-up camps changes the week, and what is only there:** a test
+  (`trial-camps.test.ts`, "each piece of setup that can change the week does, taken out") takes out,
+  one at a time, and sees the week change for each: every off time; every week exception on an
+  ordinary activity, group or place; the place of each fixed or recurring activity (Lunch, Rest Time,
+  Cabin Clean-Up); and, for each place with no limit, gives it one. That is all it covers. Present
+  only, tested to change nothing: the off exceptions on a fixed or recurring activity (Flag Raising,
+  Cabin Visit), which only decide what a blank week places, and this page doesn't run a blank week;
+  the limit of Nature Center, which another exception closes anyway; and "Lunch is no longer set up
+  here", which the real screens show after setup changes, and this page never shows, since its setup
+  never changes. Another test holds that no cell is left open.
+- **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
+  imported weeks. They are left out, not faked; they come when the records hold them.
+- **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
+  static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
+  no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
+  is public). It is the one settings file that may be put online, by Greg's decision: the real
+  Worker's settings keep their guard against every upload, and `test/trial-build.test.ts` holds both
+  facts and the trial's exact list of settings. Names in it and in the page's storage key carry no old
+  name.
+- **Going online, when Greg decides** has one home, the skill `skills/put-trial-online/SKILL.md`, in
+  working order: look first without changing anything, prepare, set, check straight after, take it down
+  fast. No host or account is written in it or here. The points that matter most: exactly two routes,
+  `<host>/try` and `<host>/try/*`, never `/try*` (which would take `/tryouts` from the other site);
+  the real app never on this hostname, not even to rehearse; only a core built with
+  `core/build-wasm.sh`; Bot Fight Mode and Network Error Logging are whole-site settings and Greg's call.
+- **What is separate, and proven:** the trial's scripts hold none of the real records' web code or
+  sign-in, and the real page holds none of the trial's records (`test/trial-build.test.ts`; the build
+  itself refuses a file that is not on each one's list).
+
 ## Before a real camp uses it
 
 Gates, not advice: until each is true, no real camp's data goes in.
 
 - **A hostname of its own** (`camp.example`, or a name under it that nothing else uses). Never a path
   on a domain shared with another site: any page on the same hostname can read what this one can, and
-  act as the person signed in. `BASE_PATH` is for the rehearsal with made-up camps.
+  act as the person signed in. `BASE_PATH` is for the open trial's made-up camps only, never for the real
+  app, not even to rehearse it.
 - **Always Use HTTPS is on** for it (Cloudflare dashboard, the domain, **SSL/TLS**, **Edge
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it

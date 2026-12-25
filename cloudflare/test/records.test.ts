@@ -826,4 +826,26 @@ describe("the tables' own rules", () => {
       assert.deepEqual(await opened(local, camp), first);
     });
   }
+
+  describe("an off time is a whole box of the When it runs grid", () => {
+    it("one with only a day, or only a time block, is never stored: today's setup can't make one", async () => {
+      const camp = benchCamp("small");
+      const { local } = await put(camp);
+      const [activity] = camp.activities;
+      const [block] = camp.timeBlocks;
+      assert.ok(activity && block);
+      const halves: [string | null, string | null][] = [
+        ["Monday", null],
+        [null, block.id]
+      ];
+      for (const [day, timeBlock] of halves) {
+        await assert.rejects(
+          local.run({
+            query: `INSERT INTO "offTime" ("season", "id", "activity", "day", "timeBlock") VALUES (?, 'half', ?, ?, ?)`,
+            values: [camp.season.id, activity.id, day, timeBlock]
+          })
+        );
+      }
+    });
+  });
 });

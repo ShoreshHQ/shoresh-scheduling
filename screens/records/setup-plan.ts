@@ -48,9 +48,10 @@ interface Link {
 }
 
 /**
- * Every link between setup's rows, each kind's after those of the kinds it points at. Salesforce blanks an off time's time block and a leader's staff
- * member when those are deleted, and then reads neither row again (`ActivityOffTimes.of`,
- * `ActivityLeaders.of`); here the row goes, since an off time with a day alone means the whole day.
+ * Every link between setup's rows, each kind's after those of the kinds it points at. Salesforce
+ * blanks an off time's time block and a leader's staff member when those are deleted, and then reads
+ * neither row again (`ActivityOffTimes.of`, `ActivityLeaders.of`); here the row goes, since what is
+ * left of it says nothing: an off time is a day and a time block.
  */
 const LINKS: readonly Link[] = [
   {
@@ -195,7 +196,6 @@ const TARGETS: readonly {
   readonly most: number;
 }[] = [
   { kind: "eligibilities", fields: ["division", "group"], most: 1 },
-  { kind: "offTimes", fields: ["day", "timeBlock"], most: 2 },
   {
     kind: "weekExceptions",
     fields: [

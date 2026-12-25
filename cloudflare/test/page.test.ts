@@ -163,7 +163,7 @@ describe("opening a week and generating it", () => {
     await page.until(`document.querySelector("${GENERATE}") !== null`);
     assert.match(
       await page.text(),
-      /Summer 2026[^]*Week 1[^]*Let Shoresh propose one/
+      /Summer 2026[^]*Week 1[^]*Let Shoresh Propose a Schedule[^]*Generate a Schedule/
     );
     await generate(page);
     assert.match(
@@ -560,6 +560,86 @@ describe("when something is in the way", () => {
     await generate(page);
   });
 
+  it("while the week is read again after that, Generate is not there to press, and comes back after", async () => {
+    const page = await cancelled();
+    await page.trouble("/core-worker.js", "never gets there");
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    await page.late("/records/read", 1500);
+    await page.click(RELOAD);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.equal(
+      await page.run(
+        `document.querySelector("${GENERATE}")?.checkVisibility() ?? false`
+      ),
+      false,
+      "nothing to press while it is read"
+    );
+    await page.until(
+      `document.querySelector("${GENERATE}")?.checkVisibility() === true`,
+      10
+    );
+    await generate(page);
+  });
+
+  it("while the week is read, no heading or group stands empty for a screen reader, and the bar is still read", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.late("/records/read", 2500);
+    await page.run("window.isBefore = true; location.reload()");
+    await page.until(
+      "!window.isBefore && document.querySelector('.progress') !== null",
+      10
+    );
+    // Whatever a screen reader would meet: not hidden, not display: none.
+    const empty =
+      await page.run(`[...document.querySelectorAll("main h1, main h2, main h3, main [role=group]")]
+      .filter((one) => one.checkVisibility() && !one.closest("[aria-hidden=true]") && one.textContent.trim() === "" && !one.hasAttribute("aria-label") || one.matches("[role=group]") && one.checkVisibility() && one.textContent.trim() === "")
+      .map((one) => one.outerHTML.slice(0, 80))`);
+    assert.deepEqual(empty, []);
+    assert.ok(
+      await page.run(
+        "document.querySelector('.progress')?.checkVisibility() === true && document.querySelector('.progress').closest('[aria-hidden=true]') === null"
+      ),
+      "the bar is read"
+    );
+    await page.until(`document.querySelector("${GENERATE}") !== null`, 10);
+    await generate(page);
+  });
+
+  it("the background worker breaks while it builds: says so, and it can be tried again", async () => {
+    const { open } = await put(benchCamp("large"));
+    const page = await open();
+    await page.first(`{
+      const Real = Worker;
+      window.workers = [];
+      window.Worker = class extends Real {
+        constructor(...all) {
+          super(...all);
+          workers.push(this);
+        }
+        terminate() {
+          this.isEnded = true;
+          super.terminate();
+        }
+      };
+    }`);
+    await page.reload();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await page.click(GENERATE);
+    await page.until("document.querySelector('.progress')?.ariaValueNow > 0");
+    // What a browser tells the page of a worker that fails outside its own answers.
+    await page.run(`workers.at(-1).dispatchEvent(new ErrorEvent("error"))`);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.equal(
+      await page.text("[role=alert]"),
+      "Week 1 wasn't generated. Try again."
+    );
+    assert.equal(await page.run("workers.every((one) => one.isEnded)"), true);
+    await generate(page);
+    assert.equal(await page.run("workers.length"), 2);
+  });
+
   it("the sign-in ends after Cancel: Generate says so, and Reload loads the page again", async () => {
     const page = await cancelled();
     await page.headers({});
@@ -599,7 +679,7 @@ describe("when something is in the way", () => {
   });
 
   for (const trouble of ["never gets there", "reply lost"] as const) {
-    it(`no answer to the save, which ${trouble}: can't tell, and Save again settles it`, async () => {
+    it(`no answer to the save, which ${trouble}: can't tell, and Save Again settles it`, async () => {
       const camp = benchCamp("small");
       const { local, open } = await put(camp);
       const want = await builtFrom(local, camp);
@@ -744,7 +824,7 @@ describe("everyone can use it", () => {
         "document.activeElement.getAttribute('aria-label') ?? document.activeElement.innerText"
       );
     await page.press("Tab");
-    assert.equal(await focused(), "Generate a schedule");
+    assert.equal(await focused(), "Generate a Schedule");
     await page.press("Enter");
     await page.until("document.querySelector('.notice') !== null");
     assert.match(String(await focused()), /^\d+ of \d+ placed/);
@@ -806,7 +886,7 @@ describe("everyone can use it", () => {
       }).observe(status, { childList: true });
       new MutationObserver(() => {
         lines.add(document.querySelector(".busy-now")?.textContent ?? "");
-      }).observe(document.querySelector(".messages"), { childList: true, subtree: true });
+      }).observe(document.querySelector("main"), { childList: true, subtree: true });
     })()`);
     await page.click(GENERATE);
     await page.until(
@@ -869,6 +949,53 @@ describe("everyone can use it", () => {
       cells.some(([, , columns]) => Number(columns) > 1),
       "one is wide"
     );
+  });
+
+  it("headings, buttons and titles capitalize each word but the small ones", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    const names = async (): Promise<string[]> =>
+      (await page.run(`[...document.querySelectorAll(".empty-title, [data-action]")]
+        .filter((one) => one.checkVisibility())
+        .map((one) => one.ariaLabel ?? one.textContent)`)) as string[];
+    const seen = new Set(await names());
+    await page.trouble("/records/save", "reply lost");
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null");
+    (await names()).forEach((name) => seen.add(name));
+    assert.deepEqual(
+      [...seen],
+      [
+        "Let Shoresh Propose a Schedule",
+        "Generate a Schedule",
+        "Save Again",
+        "Reload"
+      ]
+    );
+    await page.headers({});
+    await page.goto(place.server().url);
+    assert.equal(await page.run("document.title"), "Not Opened · Shoresh");
+  });
+
+  it("how many are placed is said once, by the button; the list has a name of its own", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    await page.click(".week-checks button");
+    const named = (await page.run(`[...document.querySelectorAll(
+      ".week-checks, .week-checks [role], .week-checks [aria-label], .week-checks button"
+    )].filter((one) => one.role !== null || one.ariaLabel !== null || one.tagName === "BUTTON")
+      .map((one) => [one.role ?? one.tagName, one.ariaLabel])`)) as [
+      string,
+      string | null
+    ][];
+    assert.equal(named.length, 2, JSON.stringify(named));
+    const [button, list] = named;
+    assert.equal(button?.[0], "BUTTON");
+    assert.match(button[1] ?? "", /^\d+ of \d+ placed/);
+    assert.deepEqual(list, ["region", "Checks"]);
   });
 
   it("the checks leave nothing listening once they are closed", async () => {
@@ -959,6 +1086,100 @@ describe("everyone can use it", () => {
       away: "hatched",
       legend: "hatched"
     });
+  });
+
+  for (const [when, trouble] of [
+    ["comes late", "comes late"],
+    ["never comes", "waits for ever"],
+    ["fails outright", "never gets there"]
+  ] as const) {
+    it(`nothing to press moves under a finger when the page's font ${when}`, async () => {
+      const { open } = await put(benchCamp("small"));
+      const page = await open();
+      await page.size(320, 640);
+      // A stand-in so wide that the heading wraps in it, and not in the page's own.
+      await page.first(`window.tops = [];
+        addEventListener("DOMContentLoaded", () => {
+          const wide = new CSSStyleSheet();
+          wide.replaceSync("body, button { font-family: Inter, 'Courier New', monospace }");
+          document.adoptedStyleSheets = [wide];
+        });
+        // Not by frames: a tab that Chrome takes for hidden draws none.
+        setInterval(() => {
+          const one = document.querySelector("${GENERATE}");
+          // Where it is laid out, not where the blank state's 220 ms fade-lift has it.
+          const place = (e) => (e ? e.offsetTop + place(e.offsetParent) : 0);
+          const top = one?.checkVisibility() ? place(one) : undefined;
+          if (top !== undefined && top !== tops.at(-1)) tops.push(top);
+        }, 5);`);
+      for (let i = 0; i < 3; i++) {
+        await page.trouble(".woff2", trouble);
+      }
+      // Not when all of it is loaded: a font that never comes holds that up for ever.
+      await page.run("window.isBefore = true; location.reload()");
+      await page.until(
+        `!window.isBefore && document.querySelector("${GENERATE}") !== null`,
+        10
+      );
+      await page.until("tops.length > 0");
+      await page.run("new Promise((resolve) => setTimeout(resolve, 600))");
+      assert.equal(((await page.run("tops")) as number[]).length, 1);
+      const isTwoLines = await page.run(
+        "document.querySelector('.blank .empty-title').getBoundingClientRect().height > 30"
+      );
+      if (trouble !== "never gets there") {
+        assert.equal(isTwoLines, trouble === "waits for ever");
+      }
+      await generate(page);
+    });
+  }
+
+  it("a font that arrives after the wait is over moves nothing: the page has the system's by then", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.size(320, 640);
+    await page.first(`window.boxes = [];
+      setInterval(() => {
+        const one = document.querySelector("${GENERATE}");
+        if (!one?.checkVisibility()) return;
+        const { left, width } = one.getBoundingClientRect();
+        const place = (e) => (e ? e.offsetTop + place(e.offsetParent) : 0);
+        const box = [place(one), left, width].join("|");
+        if (box !== boxes.at(-1)) boxes.push(box);
+      }, 5);`);
+    // Longer than the 3 seconds it is waited for.
+    await page.late(".woff2", 4500);
+    await page.run("window.isBefore = true; location.reload()");
+    await page.until(
+      `!window.isBefore && document.querySelector("${GENERATE}")?.checkVisibility() === true`,
+      10
+    );
+    await page.until(
+      "[...document.fonts].some((font) => font.status === 'loaded')",
+      10
+    );
+    await page.run("new Promise((resolve) => setTimeout(resolve, 500))");
+    assert.equal(((await page.run("boxes")) as string[]).length, 1);
+    assert.equal(
+      await page.run(
+        "getComputedStyle(document.documentElement).getPropertyValue('--scheduler-font-sans').includes('Inter')"
+      ),
+      false
+    );
+    await generate(page);
+  });
+
+  it("a press that lands on something else is told, not lost", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await ready(page);
+    await page.run(`(() => {
+      const cover = document.createElement("div");
+      cover.id = "cover";
+      cover.style.cssText = "position: fixed; inset: 0";
+      document.body.append(cover);
+    })()`);
+    await assert.rejects(page.click(GENERATE), /landed on .*id=.*cover/);
   });
 
   it("the longest names a camp can have wrap, on the smallest screen", async () => {

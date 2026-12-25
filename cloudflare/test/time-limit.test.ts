@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -19,6 +20,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { stillRunning } from "../local/processes.ts";
 import { startProgram, temporaryFolder } from "../local/program.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
@@ -52,14 +54,11 @@ function hanging(name: string, how: string): string {
     ${how}`;
 }
 
-function runs(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Not one that has ended and that the system hasn't cleared away yet: signalling it would still
+ * work, for the moment that takes once whoever started it has ended too.
+ */
+const runs = (pid: number): boolean => stillRunning([pid]).length > 0;
 
 /** Chromes whose profile is in this folder. */
 function chromesIn(folder: string): string[] {
@@ -250,8 +249,111 @@ it("what can't be deleted keeps no program running, nor any other folder", () =>
     assert.deepEqual([kept.pid, goes.pid].filter(runs), []);
     assert.equal(existsSync(kept.own), true, "it was to be undeletable");
     assert.equal(existsSync(goes.own), false);
-    chmodSync(path.join(kept.own, "in"), 0o700);
   } finally {
+    // Whatever failed above, or deleting would fail too and hide it.
+    for (const one of readdirSync(folder)) {
+      if (one.startsWith("kept-")) {
+        chmodSync(path.join(folder, one, "in"), 0o700);
+      }
+    }
     rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   }
 });
+
+it("a program that closes when asked leaves none of its own running", async () => {
+  const folder = temporaryFolder("closes-politely");
+  const started = path.join(folder, "started");
+  const polite = `
+    const { spawn } = require("node:child_process");
+    const { renameSync, writeFileSync } = require("node:fs");
+    const { pid } = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    process.on("SIGUSR2", () => process.exit(0));
+    writeFileSync(${JSON.stringify(`${started}-`)}, String(pid));
+    renameSync(${JSON.stringify(`${started}-`)}, ${JSON.stringify(started)});
+    setInterval(() => {}, 1000);`;
+  const { child, stop } = startProgram(
+    process.execPath,
+    ["-e", polite],
+    { stdio: "ignore" },
+    "SIGTERM",
+    folder
+  );
+  while (!existsSync(started)) {
+    await wait(20);
+  }
+  const helper = Number(readFileSync(started, "utf8"));
+  await stop(() => Promise.resolve(child.kill("SIGUSR2")));
+  assert.equal(child.exitCode, 0, "it closed by itself");
+  for (let i = 0; i < 20 && runs(helper); i++) {
+    await wait(50);
+  }
+  assert.equal(runs(helper), false);
+});
+
+it("when the system can't list what runs, a program is still ended", async () => {
+  const forever = ["-e", "setInterval(() => {}, 1000)"];
+  const { PATH } = process.env;
+  const { child, stop } = startProgram(
+    process.execPath,
+    forever,
+    { stdio: "ignore" },
+    "SIGTERM"
+  );
+  // Nowhere to find `ps`.
+  process.env["PATH"] = "/nowhere";
+  try {
+    await stop();
+  } finally {
+    process.env["PATH"] = PATH;
+  }
+  assert.equal(child.signalCode, "SIGTERM");
+  // And at the end of whoever started it.
+  const { stdout } = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { startProgram } from ${at("local/program.ts")};
+      const { child } = startProgram(process.execPath, ${JSON.stringify(forever)}, { stdio: "ignore" }, "SIGTERM");
+      console.log(child.pid);
+      process.env.PATH = "/nowhere";
+      process.exit(0);`
+    ],
+    { encoding: "utf8", timeout: 60_000 }
+  );
+  const pid = Number(stdout);
+  assert.ok(pid > 0, stdout);
+  assert.equal(runs(pid), false);
+});
+
+for (const [how, script] of [
+  ["fails", "exit 1"],
+  ["lists nothing", "exit 0"]
+] as const) {
+  it(`when ps ${how}, a program that runs still counts, and one that ended doesn't`, async () => {
+    const folder = temporaryFolder("no-list");
+    writeFileSync(path.join(folder, "ps"), `#!/bin/sh\n${script}\n`, {
+      mode: 0o755
+    });
+    const { child, stop } = startProgram(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      { stdio: "ignore" },
+      "SIGTERM",
+      folder
+    );
+    const { pid } = child;
+    assert.ok(pid !== undefined);
+    const { PATH } = process.env;
+    process.env["PATH"] = folder;
+    try {
+      assert.deepEqual(stillRunning([pid]), [pid]);
+      child.kill("SIGKILL");
+      await once(child, "exit");
+      assert.deepEqual(stillRunning([pid]), []);
+    } finally {
+      process.env["PATH"] = PATH;
+      await stop();
+    }
+  });
+}

@@ -17,7 +17,11 @@ const TERMS = Object.keys({
   FixedActivity: true,
   RecurringActivity: true,
   ElectiveSet: true,
-  SpecialDay: true
+  SpecialDay: true,
+  Location: true,
+  LocationType: true,
+  RainPlan: true,
+  StaffMember: true
 } satisfies Record<SetupTerm, true>);
 
 export interface CampWordsNow {

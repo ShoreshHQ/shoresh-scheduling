@@ -20,6 +20,7 @@ import {
 } from "./setup.ts";
 import { keyOf, planChange } from "./setup-plan.ts";
 import type { CampWordsNow } from "./setup-words.ts";
+import { WEEKDAYS } from "../setup/weekdays.ts";
 import { startWeek, type SetTimed } from "./start.ts";
 
 /** A started week as far as setup needs it: what its days name, by the names they were kept with. */
@@ -275,6 +276,7 @@ export class SetupStore {
         program: its,
         // When it meets isn't kept yet, so it is taken to have a time.
         timeBlock: "not kept yet",
+        days: null,
         weeksOff: setup.weekExceptions
           .filter((mark) => mark[kind] === id)
           .map(({ week: off }) => off)
@@ -292,7 +294,12 @@ export class SetupStore {
             setTimed(row, "recurringActivity")
           ),
           // Which program a set is for isn't kept yet, so it may be this one.
-          electiveSets: setup.electiveSets.map(() => ({ program })),
+          electiveSets: setup.electiveSets.map(() => ({
+            timeBlock:
+              setup.timeBlocks.find((block) => block.program === program)?.id ??
+              null,
+            days: WEEKDAYS
+          })),
           // None are kept yet.
           specialDays: []
         },

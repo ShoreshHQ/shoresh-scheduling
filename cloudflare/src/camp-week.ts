@@ -16,6 +16,14 @@ import {
   type WhatToRead
 } from "../../screens/records/records.ts";
 import { list, readAs } from "../../screens/records/shape.ts";
+import {
+  cellsOf,
+  firstWrongNote,
+  movedSetTime,
+  named as namedItems,
+  readable,
+  slotsOf
+} from "../../screens/records/week-checks.ts";
 import type { Core } from "./core.ts";
 import type { Person } from "./people.ts";
 
@@ -79,42 +87,6 @@ export function kept(value: SqlStorageValue | undefined): unknown {
   return typeof value === "string" ? JSON.parse(value) : null;
 }
 
-/** A day's row in its own cells; a day with no time blocks has none. */
-function cellsOf(row: string, blocks: number): string[] {
-  return blocks === 0 && row === "" ? [] : row.split(",");
-}
-
-/**
- * What an item is, for telling one from another. An activity set up is its id, called what setup
- * calls it; anything else, set up or only noted from a file, is its id and its name.
- */
-function nameOf({ kind, id, name }: Item): string {
-  return `${kind}:${JSON.stringify(kind === "A" && id !== null ? [id] : [id, name])}`;
-}
-
-/**
- * What a cell holds, as the core's lock gate compares them: "" Open, an item, or `^` and the item
- * it carries on. A damaged row that carries on from nothing is Open there, as every screen reads it.
- */
-function slotsOf(cells: readonly string[], items: readonly Item[]): string[] {
-  let owner = "";
-  return cells.map((cell) => {
-    if (cell === "^") {
-      return owner && `^${owner}`;
-    }
-    const held = items[Number(cell) - 1];
-    owner = held === undefined ? "" : nameOf(held);
-    return owner;
-  });
-}
-
-/** Whether every cell names one of the day's items, or carries on from a cell that holds one. */
-function readable(cells: readonly string[], items: number): boolean {
-  return cells.every((cell, b) =>
-    cell === "^" ? b > 0 && cells[b - 1] !== "" : Number(cell) <= items
-  );
-}
-
 /** A kept day's row, and its items read. */
 interface KeptDay {
   readonly row: Row;
@@ -138,17 +110,7 @@ function problemWithNotes(
       { groups: idsOf(row["groups"]), blocks: idsOf(row["blocks"]) }
     ])
   );
-  const wrong = (notes?.open ?? []).findIndex(
-    ([date, group, block, , shortGroup = group, shortActivity]) => {
-      const day = cells.get(date);
-      return !(
-        day?.groups.has(group) === true &&
-        day.blocks.has(block) &&
-        day.groups.has(shortGroup) &&
-        (shortActivity === undefined || activities.has(shortActivity))
-      );
-    }
-  );
+  const wrong = firstWrongNote(notes?.open ?? [], cells, activities);
   return wrong === -1
     ? null
     : refused("notThisWeek", { field: `notes.open[${String(wrong)}]` });
@@ -302,12 +264,7 @@ export class CampWeeks {
       ).map(({ id, name }) => [id, textIn(name)])
     );
     // An activity is called what setup calls it, whatever was sent.
-    const named = (items: readonly Item[]): Item[] =>
-      items.map(({ kind, id, name }) => ({
-        kind,
-        id,
-        name: (kind === "A" ? names.get(id) : undefined) ?? name
-      }));
+    const named = (items: readonly Item[]): Item[] => namedItems(items, names);
     const sent = change.days.map((day) => ({
       ...day,
       items: named(day.items)
@@ -436,11 +393,7 @@ export class CampWeeks {
           return refused("cellLocked", at(locked));
         }
         // Only setup and people place anything but an activity.
-        const moved = now.findIndex(
-          (slot, b) =>
-            slot !== was[b] &&
-            ![slot, was[b]].every((one) => /^(?:\^?A:|$)/.test(one ?? ""))
-        );
+        const moved = movedSetTime(was, now);
         if (moved !== -1) {
           return refused("staysWhereItIs", at(moved));
         }

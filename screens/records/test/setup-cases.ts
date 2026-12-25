@@ -188,12 +188,12 @@ export const EVERY_KIND: readonly RowChange[] = [
     id: "no-friday",
     activity: "swim",
     day: "Friday",
-    timeBlock: null
+    timeBlock: "second"
   }),
   add("offTimes", {
     id: "not-first",
     activity: "art",
-    day: null,
+    day: "Monday",
     timeBlock: "first"
   }),
   add("eligibilities", {
@@ -976,18 +976,6 @@ export const setupCases: Readonly<
         { kind: "weekExceptions", id: "none", says: "wrongTargets" }
       ],
       [
-        "off at no time",
-        [
-          add("offTimes", {
-            id: "never",
-            activity: "art",
-            day: null,
-            timeBlock: null
-          })
-        ],
-        { kind: "offTimes", id: "never", says: "wrongTargets" }
-      ],
-      [
         "added to an activity this change deletes",
         [
           gone("offerings", "offers-art"),
@@ -996,7 +984,7 @@ export const setupCases: Readonly<
             id: "late",
             activity: "art",
             day: "Monday",
-            timeBlock: null
+            timeBlock: "first"
           })
         ],
         nothing("offTimes", "late", "activity")

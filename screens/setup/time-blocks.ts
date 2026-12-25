@@ -6,7 +6,7 @@
  * Today's copies: `c/newRows` partOfDay (minutes), Apex `TimeBlockTriggerHandler` (the range, the
  * part of day, and a name that follows the times) and the validation rule `TimeBlock__c.EndAfterStart`.
  */
-import { named, REQUIRED_BLANK } from "./names.ts";
+import { named, nameTooLong, REQUIRED_BLANK } from "./names.ts";
 import type { TimeBlock } from "./setup.ts";
 
 export { REQUIRED_BLANK };
@@ -63,6 +63,10 @@ export function timeBlockRefusal(
 ): string | null {
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
+  const tooLong = nameTooLong(typed.name, savedName);
+  if (tooLong !== null) {
+    return tooLong;
+  }
   if (typed.startTime === "" || typed.endTime === "") {
     return says(REQUIRED_BLANK);
   }

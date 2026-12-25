@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { LIVE_CORE } from "../build/page.ts";
+import { coreForPage, LIVE_CORE } from "../build/page.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { liveCore } from "../page/live-core.ts";
 import { generateRequest } from "../../screens/records/generate.ts";
@@ -16,6 +16,14 @@ import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
 const module = new WebAssembly.Module(readFileSync(LIVE_CORE));
 
 describe("the core as the browser runs it", () => {
+  it("names no folder of whoever built it, and the build of a page refuses one that does", () => {
+    assert.doesNotMatch(
+      readFileSync(LIVE_CORE).toString("latin1"),
+      /\/(?:Users|home)\//
+    );
+    assert.equal(coreForPage().length, readFileSync(LIVE_CORE).length);
+  });
+
   it("builds every rulebook week byte for byte, saying what it is doing", () => {
     // A clock that jumps an hour each time it is read: everything is due, so all of it is heard.
     let time = 0;
