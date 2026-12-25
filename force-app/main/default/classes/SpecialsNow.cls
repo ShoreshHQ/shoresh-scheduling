@@ -74,6 +74,7 @@ public with sharing class SpecialsNow {
     for (ScheduleSpecials.Special special : result) {
       SpecialPlans.Plan plan = plans.get(Id.valueOf(special.itemId));
       special.problem = plan.problem;
+      special.notPlaced = plan.notPlaced;
       special.grid = plan.grid == null
         ? null
         : WeekSpecials.onlyGroups(
@@ -130,6 +131,7 @@ public with sharing class SpecialsNow {
         special.name = eventNames.get(eventId);
         special.grid = plan.grid;
         special.problem = plan.problem;
+        special.notPlaced = plan.notPlaced;
         result.add(special);
       }
     }

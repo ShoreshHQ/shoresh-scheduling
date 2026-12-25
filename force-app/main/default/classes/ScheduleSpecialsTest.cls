@@ -95,6 +95,63 @@ private class ScheduleSpecialsTest {
     return draft.Id;
   }
 
+  // CORE-6.1: Color War's own schedule saved with Blue twice (before INGEST-4.20) is shown joined,
+  // as it is now and as it was published, saying what had no room; what is stored stays.
+  @IsTest
+  static void aSpecialsScheduleSavedWithOneTwiceSaysWhatHadNoRoom() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      String twice = '{"b":[["b1","Relays","09:00","10:00"]],"g":[["s1","Blue"],["s1","Blue"]],"i":[["T","","Tug of war"],["T","","Sack race"]],"r":["1","2"]}';
+      Id eventId = ids.get('Color War');
+      publishNow(ids.get('Draft'));
+      Id publishedId = [
+        SELECT Id
+        FROM Schedule__c
+        WHERE Status__c = 'Published'
+        WITH SYSTEM_MODE
+      ]
+      .Id;
+      PlanPart__c plan = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialEvent__c = :eventId
+        WITH SYSTEM_MODE
+      ];
+      update new PlanPart__c(Id = plan.Id, Plan__c = twice);
+      // A copy published then, beside what this one carried (a copy is never changed).
+      PublishedGuard.allow();
+      insert new PublishedPlan__c(
+        Schedule__c = publishedId,
+        Kind__c = ScheduleSpecials.EVENT,
+        Item__c = ids.get('Field Day'),
+        Name = 'An older war',
+        Part__c = 1,
+        Revision__c = 1,
+        GridFormatVersion__c = 1,
+        Plan__c = twice
+      );
+      PublishedGuard.done();
+      Test.startTest();
+      List<ScheduleViews.ScheduleView> views = SchedulesController.openSchedules(
+        new List<Id>{ ids.get('Draft'), publishedId }
+      );
+      Test.stopTest();
+      for (ScheduleViews.ScheduleView view : views) {
+        Assert.areEqual(
+          new List<String>{ 'Sack race · Blue · Relays' },
+          view.specials.notPlaced
+        );
+        // The older war comes first by name; the draft has only Color War.
+        Assert.areEqual(1, view.specials.events[0].plan.groups.size());
+      }
+      Assert.areEqual(
+        twice,
+        [SELECT Plan__c FROM PlanPart__c WHERE Id = :plan.Id WITH SYSTEM_MODE]
+        .Plan__c
+      );
+    }
+  }
+
   // API-6.5: on a day a special day replaced, what goes out is its own schedule as published,
   // never the regular cells kept under it, and a group with no line in it goes out naming the
   // special day. A key reads it, in the bound a request must keep (one query for what's carried).

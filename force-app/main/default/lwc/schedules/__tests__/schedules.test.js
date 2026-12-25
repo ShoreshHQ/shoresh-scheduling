@@ -127,6 +127,31 @@ describe("c-schedules", () => {
     jest.clearAllMocks();
   });
 
+  it("CORE-6.1: lists what an old import's days and special days had no room for, and nothing otherwise", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    expect(q(await render(), '[data-id="not-placed"]')).toBeNull();
+    openSchedule.mockImplementation(async (asked) => ({
+      ...(await answerFor(asked)),
+      notPlaced: ["Art · Bunk 3 · Monday · Morning"],
+      specials: {
+        days: [],
+        events: [],
+        notPlaced: ["Relay · Bunk 3 · Tuesday · Opening"]
+      }
+    }));
+    const element = await render();
+    const list = q(element, '[data-id="not-placed"]');
+    expect(list.getAttribute("role")).toBe("status");
+    expect(
+      [...list.querySelectorAll("li")].map((li) => li.textContent)
+    ).toEqual([
+      "Art · Bunk 3 · Monday · Morning",
+      "Relay · Bunk 3 · Tuesday · Opening"
+    ]);
+    expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
+  });
+
   it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
     getVersions.mockResolvedValue(VERSIONS);
     openSchedule.mockImplementation(answerFor);
