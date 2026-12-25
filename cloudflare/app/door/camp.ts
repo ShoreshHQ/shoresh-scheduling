@@ -81,6 +81,8 @@ export interface CampInTab {
   readonly kept: <T>(kind: string, shape: Shape<T>) => T[];
   /** Every row of setup that isn't as the file has it. */
   readonly changes: () => Promise<readonly ChangedRow[]>;
+  /** The Rust core, asked as the camp's own store asks it. */
+  readonly askCore: (request: string) => Promise<string>;
 }
 
 const LONGEST_WAIT = 15_000;
@@ -368,6 +370,7 @@ export function campInThisTab(
           return read.answer;
         }),
     changes: async () =>
-      differences(setupOf(await asItCame()), setupOf(await campNow()))
+      differences(setupOf(await asItCame()), setupOf(await campNow())),
+    askCore
   };
 }
