@@ -230,6 +230,42 @@ describe("Shoresh in an AI chat", () => {
     );
   });
 
+  it("whatHadNoRoomIsSaidWithTheWeeksRows: a published week's read says what its joined cells had no room for, by program when there are several, and as a CSV too (INGEST-4.20)", async () => {
+    const program = (name, notPlaced, special = []) => ({
+      program: name,
+      view: { days: [], notPlaced, specials: { days: [], notPlaced: special } }
+    });
+    const said = async (programs, input = {}) => {
+      const answer = await callTool(
+        "read_group_schedule",
+        { week: "Week 1", ...input },
+        sfAnswering({
+          [`${V1}group_schedule`]: [200, '{"records":[]}'],
+          [`${V1}week_view`]: [
+            200,
+            programs ? JSON.stringify({ programs }) : "not JSON"
+          ]
+        })
+      );
+      return answer.result.content
+        .map((c) => c.text)
+        .filter((text) => /not placed/i.test(text));
+    };
+    const art = "Art · Bunk 3 · Monday · Morning";
+    const relay = "Relay · Blue · Tuesday · Opening";
+    const one = [program("Main", [art], [relay])];
+    const words = `Not placed, the cell was taken: ${art}; ${relay}. These are in no row: say so.`;
+    expect(await said(one)).toEqual([words]);
+    expect(await said(one, { as_csv: true })).toEqual([words]);
+    expect(await said([program("Main", [art]), program("Teens", [])])).toEqual([
+      `Not placed, the cell was taken: ${art} (Main). These are in no row: say so.`
+    ]);
+    expect(await said([program("Main", [])])).toEqual([]);
+    expect(await said(null)).toEqual([
+      "Whether this week has anything not placed because its cell was taken couldn't be read this time: Shoresh's Schedules screen lists it."
+    ]);
+  });
+
   it("theWeekIsShownInItsOwnView: a schedule read carries the Schedules screen's view, in Shoresh's own page", async () => {
     const shown = tools().filter((t) => t._meta);
     expect(shown.map((t) => t.name)).toEqual([
@@ -967,7 +1003,9 @@ describe("Shoresh in an AI chat", () => {
       // The API's records, said to an AI as rows (screenWords.js, API-1.6).
       '{"rows":[]}',
       // No view here, so its special days are said to be unread (API-1.149).
-      "Which days of this week a special day replaced couldn't be read this time: read_special_days says which days have one."
+      "Which days of this week a special day replaced couldn't be read this time: read_special_days says which days have one.",
+      // Nor what had no room (INGEST-4.20).
+      "Whether this week has anything not placed because its cell was taken couldn't be read this time: Shoresh's Schedules screen lists it."
     ]);
   });
 

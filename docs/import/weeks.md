@@ -329,6 +329,35 @@ Each rule is clue, meaning, example, test.
     cell, and the rest as read"; counter-case "files that agree raise nothing"). Code:
     `reading.js` `crossCheck`, `settleCells`; `questions.js` (the card).
 
+20. **Time blocks or groups kept as one are one** (coordinator, 2026-12-25; the import's answer
+    "keep").
+    Clue: two of the file's time blocks both answered "keep" the camp's Morning, or Bunk 3 of two
+    divisions both answered "keep" the camp's Bunk 3.
+    Meaning: the week has that block or group once. Each cell holds what either has there; the same
+    in both is no clash. Where they differ, the first in the file's order stays, and the other is
+    listed in the review: "something else is already in that cell". Example: 9:00-9:30 Swim and
+    9:30-10:00 Art, both kept as Morning, is Swim in Morning, and Art is listed. An activity over
+    several blocks keeps the ones that are free, and is listed once for what it lost: last year's
+    week is shown as far as it can be, as a hand edit that runs out of room is. (Rule 7.5 of the
+    engine, never shortened, is about what Shoresh places itself.)
+    A week imported before this rule still holds the block or group twice. It is joined as it is
+    read, and the stored version is never changed: a locked cell stays before an unlocked one, else
+    the first. What had no room is listed, once a cell and never what stayed (CORE-6.1): when the
+    week is opened, restored or undone, on the Schedules page and in a special day's own schedule
+    ("Not placed: the cell was taken"); when another week starts from it or it is applied to one
+    ("Soccer · Bunk 3 · Monday: Morning was taken", or "not at camp this week" with the rest of a
+    group's); and to an AI that reads, publishes, downloads or saves a version of it, or makes the
+    first change to it, after which it is stored nowhere (a day taken off the week included). A
+    special day's is said beside the weeks it is in too, and as a publish carries it, for the
+    program's own groups only. A day with either one twice is refused when it is saved: "This schedule can't be saved as it is
+    here. Reload the page."
+    Test: `joined.test.js`; `ScheduleGridJoinsTest` and the shared cases
+    `staticresources/JoinExamples.json`, which the Rust core builds in `joined-day.test.ts`. Code:
+    `version.js` `gridOf`; `ScheduleGridJoins`, `ScheduleDays.readDay`, `ScheduleDaySaves`,
+    `NotPlacedUnsaid` (an AI's change; `ScheduleDayTriggerHandler` tells it of every day deleted),
+    `ManualWeekPlacements.noRoomFor`; `connect/client.js`
+    `notPlacedOf`, `connect/exports.js` `notPlacedIn`.
+
 ## Known limits
 
 - A day whose blocks differ in some weeks and not others, on several weekdays, still reads as a

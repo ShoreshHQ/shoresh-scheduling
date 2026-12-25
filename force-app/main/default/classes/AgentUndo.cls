@@ -126,16 +126,16 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
     Map<String, Object> held
   ) {
     String label = AgentUndoRecord.labelOf(held);
-    Boolean done = GeneratedUndoController.undoBuild(
+    List<String> notPlaced = GeneratedUndoController.undoBuild(
       week.draft.Id,
       AgentUndoRecord.versionOf(held),
       AgentUndoRecord.seenOf(held)
     );
-    if (!done) {
+    if (notPlaced == null) {
       throw new AgentWeeks.ConflictException(ScheduleDaySaves.CHANGED_SINCE);
     }
     AgentUndoHeld.hold(AgentUndoRecord.undone(week.draft.Id, label));
-    return 'Undone: ' + label + '.';
+    return 'Undone: ' + label + '.' + ScheduleDays.notPlacedSaid(notPlaced);
   }
 
   /** Nothing changed through the connector since it started: as a page opened again, with no Undo. */

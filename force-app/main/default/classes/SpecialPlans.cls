@@ -18,6 +18,8 @@ public with sharing class SpecialPlans {
     public ScheduleGrid grid;
     public Integer revision;
     public String problem;
+    // What its joined cells had no room for (ScheduleGridJoins); almost always nothing.
+    public List<ScheduleGridJoins.LeftOut> leftOut = new List<ScheduleGridJoins.LeftOut>();
   }
 
   public static Plan read(Id itemId) {
@@ -41,6 +43,11 @@ public with sharing class SpecialPlans {
         plan.grid = read.grid;
         plan.revision = read.revision;
         plan.problem = read.problem;
+        plan.leftOut = read.leftOut;
+        NotPlacedUnsaid.wereRead(
+          itemId,
+          new List<ScheduleDays.DayGrid>{ read }
+        );
       }
       result.put(itemId, plan);
     }
@@ -80,6 +87,7 @@ public with sharing class SpecialPlans {
     try {
       Database.delete(toDelete, true, AccessLevel.USER_MODE);
       Database.upsert(toSave, true, AccessLevel.USER_MODE);
+      NotPlacedUnsaid.isGone(itemId, null);
     } catch (Exception e) {
       Database.rollback(beforeSave);
       throw e;
@@ -199,6 +207,7 @@ public with sharing class SpecialPlans {
     Integer revision
   ) {
     List<PlanPart__c> parts = new List<PlanPart__c>();
+    ScheduleGridJoins.check(grid);
     List<String> texts = ScheduleGridParts.split(grid);
     for (Integer i = 0; i < texts.size(); i++) {
       parts.add(

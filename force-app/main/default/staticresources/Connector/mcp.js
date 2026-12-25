@@ -122,6 +122,9 @@ function tools() {
   ];
 }
 
+const NOT_PLACED_UNREAD =
+  "Whether this week has anything not placed because its cell was taken couldn't be read this time: Shoresh's Schedules screen lists it.";
+
 /**
  * The answer as MCP gives it: what it is first, then Shoresh's answer, then the link that opens
  * the week on the Schedules screen in the camp's own Salesforce (API-1.28), then the view's data.
@@ -151,6 +154,15 @@ function toolResult(said) {
         .join(
           "; "
         )}. On those days the rows are only what the special day's own schedule has: say the day is that special day.`
+    });
+  }
+  // What the published week had no room for, as the Schedules screen lists it (INGEST-4.20).
+  if (answer.notPlaced === null) {
+    content.push({ type: "text", text: NOT_PLACED_UNREAD });
+  } else if (answer.notPlaced?.length) {
+    content.push({
+      type: "text",
+      text: `Not placed, the cell was taken: ${answer.notPlaced.join("; ")}. These are in no row: say so.`
     });
   }
   const opens = answer.weekView?.opens;

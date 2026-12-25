@@ -1131,12 +1131,7 @@ export default class CampSetup extends LightningElement {
    * page may not redraw, and a cursor move left waiting would jump at the next unrelated redraw.
    */
   openScreen(screen) {
-    // Another screen chosen mid-journey: the journey ends where it is.
-    if (this.travel) {
-      this.traveller?.finish();
-      this.travel = null;
-      this.travelNext = null;
-    }
+    this.endTravel();
     const already = this.currentScreen === screen;
     this.screen = screen;
     this.mode = "screens";
@@ -1253,6 +1248,15 @@ export default class CampSetup extends LightningElement {
       if (step === "home") {
         this.rootsElement?.focusCard(card);
       }
+    }
+  }
+
+  /** Something else chosen mid-journey (a screen, Copy season, a new one): it ends where it is. */
+  endTravel() {
+    if (this.travel) {
+      this.traveller?.finish();
+      this.travel = null;
+      this.travelNext = null;
     }
   }
 
@@ -2419,6 +2423,7 @@ export default class CampSetup extends LightningElement {
   }
 
   handleStartNewSeason() {
+    this.endTravel();
     this.newSeason = {};
     this.mode = "newSeason";
     this.focusAfter = '[data-id="new-season-title"]';
@@ -2475,6 +2480,7 @@ export default class CampSetup extends LightningElement {
   // ---------- copy ----------
 
   handleStartCopy() {
+    this.endTravel();
     this.mode = "copy";
   }
 

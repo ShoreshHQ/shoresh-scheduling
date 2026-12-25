@@ -9,7 +9,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { campDays, whyOfBuilt } from "../../screens/records/generate.ts";
+import {
+  campDays,
+  whyOfBuilt,
+  type BuiltWeek
+} from "../../screens/records/generate.ts";
 import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
 import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
 import { benchCamp } from "../local/made-up.ts";
@@ -284,7 +288,17 @@ describe("the placements a build is told the person locked", () => {
           }
         : day
     );
-    const built = { days: [], openCells: [], setupBlank: [], floor: {} };
+    const built: BuiltWeek = {
+      days: [],
+      openCells: [],
+      setupBlank: [],
+      floor: {
+        importedName: null,
+        imported: null,
+        built: 0,
+        reason: null
+      }
+    };
     const asked = JSON.parse(
       whyOfBuilt({ ...camp, schedule: { ...camp.schedule, days } }, 1, built)
     ) as { given: { locked: unknown } };

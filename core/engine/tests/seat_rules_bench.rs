@@ -145,7 +145,7 @@ fn requests(n: usize) -> Vec<(&'static str, Call, Value)> {
     let runs: Vec<Value> = (0..n)
         .map(|i| {
             json!({ "name": ids("Run ", i), "week": ids("w", pick(&mut r, places)),
-                    "program": ids("pr", pick(&mut r, 3)), "finalized": pick(&mut r, 3) > 0,
+                    "program": ids("pr", pick(&mut r, 3)), "stillWorkedOn": pick(&mut r, 3) > 0,
                     "earlier": pick(&mut r, 3) > 0 })
         })
         .collect();

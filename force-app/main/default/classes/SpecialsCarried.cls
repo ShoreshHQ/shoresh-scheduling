@@ -180,6 +180,9 @@ public with sharing class SpecialsCarried {
     ScheduleDays.DayGrid read = ScheduleDays.readDay(special.dateValue, asDays);
     special.grid = read.grid;
     special.problem = read.problem;
+    special.notPlaced = ScheduleDays.notPlaced(
+      new List<ScheduleDays.DayGrid>{ read }
+    );
   }
 
   /** Writes what a published copy carries. Called by Publish only, with PublishedGuard allowing it. */

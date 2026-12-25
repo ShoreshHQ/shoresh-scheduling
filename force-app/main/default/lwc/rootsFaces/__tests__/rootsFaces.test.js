@@ -226,6 +226,20 @@ describe("c/rootsFaces", () => {
     expect(words({ shapes: open })).toContain("\u221e");
   });
 
+  it("seats that couldn't be read say so on their own card, big or shrunk, and nowhere else", () => {
+    const unread = readCamp(SETUP, { ...TABLE, seatsUnread: true });
+    for (const size of [undefined, 14]) {
+      expect(words(glimpseOf("electiveSeats", unread, size))).toEqual([
+        "Couldn't be read"
+      ]);
+      for (const card of ["generatedSchedule", "schedules", "electives"]) {
+        expect(glimpseOf(card, unread, size)).toEqual(
+          glimpseOf(card, camp, size)
+        );
+      }
+    }
+  });
+
   it("draws the schedules as they stand: placed cells, the fixed row locked across, the director's locks", () => {
     const g = glimpseOf("generatedSchedule", camp);
     expect(g.shapes.filter((s) => s.cls === "g-lock").length).toBe(4);
