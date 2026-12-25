@@ -3,6 +3,7 @@
  * today's screens read, whose names all come from `c/schema`. A blank field is left out, as
  * Salesforce leaves it out; a time is milliseconds since midnight, as Salesforce sends it.
  */
+import { rainOn, type RainDays } from "./rain-marks.ts";
 import { FIELD, PARENT } from "c/schema";
 import type {
   BuiltWeekSave,
@@ -13,6 +14,7 @@ import { notes as notesShape } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { orNull, readAs } from "../../../screens/records/shape.ts";
 import { asRecord, named, record, type Row } from "./fields.ts";
+import type { LinkedChoice } from "./elective-rows.ts";
 import type { Built, Week } from "./here.ts";
 import type { FullSetup } from "./setup-rows.ts";
 
@@ -85,6 +87,24 @@ export const electiveRows = (camp: SeasonSetup): Row => ({
   ),
   offerings: camp.offerings.map((one) => asRecord("Offering", one))
 });
+
+export const linkedChoiceRows = (rows: readonly LinkedChoice[]): Row[] =>
+  rows.map((one) =>
+    asRecord("LinkedChoice", one, {
+      // Salesforce gives each a record of its own; here each is known by what it says.
+      Times: one.periods.map(({ weekday, timeBlock }) =>
+        record("LinkedChoiceTime", `${one.id}-${weekday}-${timeBlock}`, null, {
+          Weekday: weekday,
+          TimeBlock: timeBlock
+        })
+      ),
+      Coverages: one.divisions.map((division) =>
+        record("Coverage", `${one.id}-${division}`, null, {
+          Division: division
+        })
+      )
+    })
+  );
 
 export const scheduleRow = (one: Built): Row =>
   record("Schedule", one.id, null, {
@@ -165,7 +185,11 @@ const setTimeNames = (
   );
 
 /** `isGone`: whether the record is deleted. What was never one, an activity with no id, can't be. */
-export const dayView = (day: Day, isGone: (id: string) => boolean): Row => {
+export const dayView = (
+  day: Day,
+  isGone: (id: string) => boolean,
+  rain: RainDays = []
+): Row => {
   const marked = <T extends { readonly id: string | null }>(one: T) => ({
     ...one,
     gone: one.id !== null && isGone(one.id)
@@ -177,12 +201,12 @@ export const dayView = (day: Day, isGone: (id: string) => boolean): Row => {
     items: day.items.map(marked),
     rows: day.rows,
     locks: day.locks,
-    rain: []
+    rain: rainOn(rain, day.date)
   };
 };
 
 /** Whether a record a saved day names is deleted from this setup since. */
-export function goneFrom(setup: Week): (id: string) => boolean {
+export function goneFrom(setup: object): (id: string) => boolean {
   const there = new Set(
     Object.values(setup)
       .filter(Array.isArray)
@@ -208,7 +232,7 @@ export function weekInputs(
     // Opaque to the screen, which sends it back with the save.
     revision: camp.seen,
     option,
-    days: days.map((day) => dayView(day, isGone)),
+    days: days.map((day) => dayView(day, isGone, camp.rain)),
     notPlaced,
     // Groups away this week are left out, so the engine leaves their rows as they are.
     groups: camp.groups

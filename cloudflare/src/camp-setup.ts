@@ -48,8 +48,14 @@ const OTHER_TABLES: Readonly<Partial<Record<Kind, Table>>> = {
   programs: { table: "program", key: ["season", "id"] },
   weeks: { table: "week", key: ["season", "id"] },
   whoRows: { table: "whoRow", key: ["season", "id"] },
-  weekExceptions: { table: "weekException", key: ["season", "week", "id"] }
+  weekExceptions: { table: "weekException", key: ["season", "week", "id"] },
+  specialDays: { table: "specialDay", key: ["season", "id"] },
+  specialEvents: { table: "specialEvent", key: ["season", "id"] },
+  specialDates: { table: "specialDate", key: ["season", "id"] }
 };
+
+/** The fields kept as their own JSON text. */
+const AS_JSON = ["days", "plan"] as const;
 
 function tableOf(kind: Kind): Table {
   return (
@@ -103,13 +109,15 @@ export class CampSetupRows implements SetupKept {
        ${isCamps ? "" : `WHERE "season" = ?`} ORDER BY "${key.at(-1) ?? ""}"`,
       ...(isCamps ? [] : [season])
     ).map(withYesOrNo);
-    // Days are kept as their own JSON text.
-    return rowKinds[kind].fields.includes("days")
-      ? rows.map((row) => ({
-          ...row,
-          days: kept(textIn(row["days"] as string))
-        }))
-      : rows;
+    const asJson = AS_JSON.filter((name) =>
+      rowKinds[kind].fields.includes(name)
+    );
+    return rows.map((row) => ({
+      ...row,
+      ...Object.fromEntries(
+        asJson.map((name) => [name, kept(row[name] as SqlStorageValue)])
+      )
+    }));
   }
 
   // Anything thrown inside puts back every row it wrote.

@@ -303,6 +303,8 @@ const campWeekFields = {
   week: record({ id, name, startDate: date, endDate: date }),
   campWords: list(campWord, 100),
   ...kinds,
+  /** The week's dates a special day takes the place of, in order (SPECIAL-1.1): nothing is built there. */
+  replacedDates: list(date, 7),
   schedule: record({
     /** The option the week was built with; null until it is built. */
     option: orNull(option),

@@ -1,7 +1,7 @@
 /**
  * A made-up camp as this page is given it, in the shape a tab keeps one (door/kept.ts): the trial's
- * own file, and beside it when its set times meet, and where they fit and who they are for (camps/). One with no time
- * given stops the build.
+ * own file, and beside it when its set times meet, where they fit, who they are for, and its campers with
+ * what they chose (camps/). One with no time given stops the build.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,10 +13,20 @@ import {
   list,
   readAs,
   record,
+  recordAnd,
   whole,
   type Of
 } from "../../screens/records/shape.ts";
+import {
+  camper,
+  type CamperChoices,
+  type ElectiveRun
+} from "./door/elective-rows.ts";
+import type { campFile, KeptRow } from "./door/kept.ts";
+import { draftOf } from "./door/schedules.ts";
 import { trialCamps, type TrialCamp } from "../build/trial-camps.ts";
+
+type CampFile = Of<typeof campFile>;
 
 const fixed = rowKinds.fixedActivities.shapes;
 const recurring = rowKinds.recurringActivities.shapes;
@@ -57,12 +67,30 @@ export const setTimes = record({
   ),
   /** How many fit where a set time meets, when the trial's file leaves it blank: that is one (docs/engine/protocol.md 1.6). */
   places: list(record({ id, groupsThatFit: whole(1, 1000) }), MANY),
+  /** Activities the trial's file leaves out: one never built (0 times a week), for a rainy day to switch to. */
+  activities: list(rowKinds.activities, MANY),
   /** Who one is for: a division or a group. None: everyone. */
-  coverages: list(rowKinds.whoRows, MANY)
+  coverages: list(rowKinds.whoRows, MANY),
+  /** Its campers, none a real one, and the activities each chose in an elective set, best first. */
+  campers: list(
+    recordAnd(
+      {
+        shapes: {
+          id: camper.shapes.id,
+          name: camper.shapes.name,
+          camperNumber: camper.shapes.camperNumber,
+          comment: camper.shapes.comment
+        }
+      },
+      { group: id, electiveSet: id, choices: list(id, 100) }
+    ),
+    MANY
+  )
 });
 
 /** One week of a camp, with when its set times meet: what this page's two files say of it. */
-export type Camp = CampWeek & Omit<Of<typeof setTimes>, "places">;
+export type Camp = CampWeek &
+  Omit<Of<typeof setTimes>, "places" | "activities">;
 
 /** The names of those the camp has and no row says the time of: a screen would call them unset. */
 export function withNoTimes(camp: Camp): string[] {
@@ -87,10 +115,11 @@ export function campWithTimes(key: string): Camp {
   if (trial === undefined || "failure" in times) {
     throw new Error(`${file} doesn't give a trial camp's set times.`);
   }
-  const { places, ...meet } = times.answer;
+  const { places, activities, ...meet } = times.answer;
   const camp = {
     ...trial.camp,
     ...meet,
+    activities: [...trial.camp.activities, ...activities],
     locations: trial.camp.locations.map((one) => ({
       ...one,
       ...places.find(({ id }) => id === one.id)
@@ -165,7 +194,10 @@ export function asKept(camp: Camp): KeptCamp {
           weekExceptions: camp.weekExceptions.map((one) => ({
             ...one,
             week: week.id
-          }))
+          })),
+          specialDays: [],
+          specialEvents: [],
+          specialDates: []
         }
       }
     ],
@@ -175,6 +207,92 @@ export function asKept(camp: Camp): KeptCamp {
     saves: []
   };
 }
+
+/** When the made-up campers' choices came: the same in every build. */
+const CHOSEN_AT = "2026-06-22T14:00:00.000Z";
+
+/**
+ * Its campers and what they chose, as bringing in a sheet leaves them: seats still to assign, on the
+ * week's generated schedule, so they are there to see once a person builds it.
+ */
+export function startingRows(camp: Camp): KeptRow[] {
+  const { season, week, program, campers } = camp;
+  const nameOf = new Map(camp.activities.map(({ id, name }) => [id, name]));
+  const runOf = (set: string): string => `run-${set}`;
+  const runs = camp.electiveSets
+    .filter(({ id }) => campers.some(({ electiveSet }) => electiveSet === id))
+    .map(({ id, name }): ElectiveRun => ({
+      id: runOf(id),
+      season: season.id,
+      name: `${name} · ${week.name}`,
+      electiveSet: id,
+      week: week.id,
+      schedule: draftOf(program.id, week.id),
+      status: "Committed",
+      revision: 1,
+      createdAt: CHOSEN_AT,
+      sourceFile: null,
+      sourceFingerprint: null,
+      timesFingerprint: null,
+      dropped: [],
+      finalSchedule: null,
+      finalizedAt: null,
+      newVersionOf: null
+    }));
+  return [
+    ...campers.map(({ id, name, camperNumber, comment }) => ({
+      kind: "campers" as const,
+      id,
+      row: {
+        id,
+        season: season.id,
+        name,
+        camperNumber,
+        comment,
+        withdrawn: false
+      }
+    })),
+    ...runs.map((row) => ({
+      kind: "electiveRuns" as const,
+      id: row.id,
+      row
+    })),
+    ...campers.map(({ id: camper, group, electiveSet, choices }) => {
+      const chose = choices.map((a, at): CamperChoices["choices"][number] => {
+        const n = nameOf.get(a);
+        if (n === undefined) {
+          throw new Error(`${camper} chose ${a}, which isn't an activity.`);
+        }
+        return {
+          n,
+          a,
+          l: null,
+          add: null,
+          r: at + 1,
+          k: "ranked",
+          d: null,
+          p: null
+        };
+      });
+      const row: CamperChoices = {
+        id: `choices-${camper}`,
+        run: runOf(electiveSet),
+        camper,
+        group,
+        choices: chose,
+        importedChoices: chose,
+        manualChange: false
+      };
+      return { kind: "camperChoices" as const, id: row.id, row };
+    })
+  ];
+}
+
+/** The file a tab opens. */
+export const asFile = (camp: Camp): CampFile => ({
+  camp: asKept(camp),
+  rows: startingRows(camp)
+});
 
 /** A camp with nothing in it, for a person to begin their own. */
 const BLANK = { key: "blank", name: "Start From Blank" };
@@ -188,10 +306,10 @@ const blankCamp: KeptCamp = {
 
 /** Every camp this app opens, each at its own address, in the order the choice offers them. */
 export const appCamps = (): (Pick<TrialCamp, "key" | "name"> &
-  Partial<TrialCamp> & { readonly kept: KeptCamp })[] => [
+  Partial<TrialCamp> & { readonly file: CampFile })[] => [
   ...trialCamps().map((one) => ({
     ...one,
-    kept: asKept(campWithTimes(one.key))
+    file: asFile(campWithTimes(one.key))
   })),
-  { ...BLANK, kept: blankCamp }
+  { ...BLANK, file: { camp: blankCamp, rows: [] } }
 ];

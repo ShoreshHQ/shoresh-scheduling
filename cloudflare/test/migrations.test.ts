@@ -28,9 +28,10 @@ const AS_RELEASED = [
   "fe9fb9c581172ec0f855be70e915e52264fa8c9da3fcb192623e806a579fb7e6",
   "bf6cdfcd74319c95ace7b23d9e0b0c3a54d0005edaa8e17c5324217baac45283",
   "c17a28b588176e00de79ccbbb327b2f76fabdb374eb2a77666a91e187db91b73",
-  "8a457d47e75eb0314dacfc3ed149cd321bc54a669a0092ba2070385a4ae5ff6a"
+  "8a457d47e75eb0314dacfc3ed149cd321bc54a669a0092ba2070385a4ae5ff6a",
+  "48be8e1a5055b661e441736f09d75de541d3311af8c22626996c4e7985c5de74"
 ];
-const EVERY_STEP = [1, 2, 3, 4, 5, 6, 7];
+const EVERY_STEP = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const SCHEDULE = /"schedule(?:Day)?"/;
 const setup = statementsFor(camp).filter((one) => !SCHEDULE.test(one.query));
@@ -418,7 +419,7 @@ describe("a camp's tables brought up to date", () => {
     const first = await local.records.read(week);
     assert.ok("answer" in first);
     assert.equal(await asScheduler(), 200);
-    await local.run(query(`INSERT INTO "migration" VALUES (8, 'later')`));
+    await local.run(query(`INSERT INTO "migration" VALUES (9, 'later')`));
     await local.restart();
     // A newer list isn't read either, so only the owner gets as far as the records' own no.
     assert.equal(await asScheduler(), 500);
@@ -430,7 +431,7 @@ describe("a camp's tables brought up to date", () => {
     assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
       failure
     });
-    await local.run(query(`DELETE FROM "migration" WHERE "step" = 8`));
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 9`));
     await local.restart();
     assert.deepEqual(await local.records.read(week), first);
   });
