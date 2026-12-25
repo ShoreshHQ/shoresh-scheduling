@@ -1,49 +1,26 @@
 /**
- * A week changed by hand in a real Chrome, in both made-up camps: cells dragged, swapped, cleared,
- * typed, locked, undone and redone on Generated Schedule, and a schedule made by hand on Manual Build.
+ * A week changed by hand in a real Chrome, in both made-up camps: cells dragged, swapped, cleared, typed,
+ * locked, undone and redone on Generated Schedule, and a schedule made by hand on Manual Build.
  */
+import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { Locator, Page } from "playwright-core";
-import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
-import { dragTo } from "./gestures.ts";
+import type { Page } from "playwright-core";
+import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { go, twoOf, weekOn } from "./week-screens.ts";
 
-const DESK: Size = { width: 1440, height: 900 };
-const TABLET: Size = { width: 1024, height: 768, touch: true };
+const DESK = { width: 1440, height: 900 };
+const TABLET = { width: 1024, height: 768, touch: true };
 
-/** One of the two week screens, once its week is drawn. */
-const week = (page: Page, screen: string) => {
-  const within = page.locator(`[data-id="${screen}"]:visible`).first();
-  const cells = within.locator("c-schedule-grid [data-cell]");
-  const at = (key: string): Locator =>
-    within.locator(`c-schedule-grid [data-cell="${key}"]`);
-  const choose = async (menu: string, row: string): Promise<void> => {
-    await within
-      .locator(`[data-id="${menu}"] [data-id="button"]`)
-      .first()
-      .click();
-    await within.locator(`[data-id="${menu}"] ${row}`).click();
-  };
-  return {
-    within,
-    cells,
-    at,
-    choose,
-    /** Every cell by its key: its name, and "*" when it is locked. */
-    all: async (): Promise<Record<string, string>> =>
-      Object.fromEntries(
-        await cells.evaluateAll((all) =>
-          all.map((cell) => [
-            cell.getAttribute("data-cell") ?? "",
-            (cell.querySelector(".cell-name, [class*=name]")?.textContent ??
-              "") + (cell.querySelector(".cell-lock") ? "*" : "")
-          ])
-        )
-      )
-  };
+const opened = (page: Page): Promise<void> =>
+  page.locator('c-roots [data-card="weeks"]').waitFor();
+const generated = async (page: Page) => {
+  await go(page, "generatedSchedule");
+  await page.locator('[data-id="generate"] button').click();
+  const week = weekOn(page, "generated-schedule");
+  await week.cells.first().waitFor();
+  await page.waitForTimeout(1200);
+  return week;
 };
-
-const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
 
 describe("a week changed by hand, walked", () => {
   let chrome: Chrome;
@@ -52,38 +29,193 @@ describe("a week changed by hand, walked", () => {
   });
   after(() => chrome.stop());
 
-  it("looks", () =>
+  for (const key of ["small", "medium"] as const) {
+    it(`in the ${key} camp's generated week, by mouse`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await opened(page);
+          const week = await generated(page);
+          const { one, other } = twoOf(await week.all());
+          const built = await week.all();
+          const [first = "", second = ""] = [built[one], built[other]];
+
+          await week.drag(week.at(one), week.at(other));
+          const swapped = { [one]: `${second}*`, [other]: `${first}*` };
+          await week.shows(built, swapped);
+          await picture(page, `20-${key}-swapped-and-locked`);
+
+          await week.choose("edit-menu", '[data-id="undo"]');
+          await week.shows(built, {});
+          await week.choose("edit-menu", '[data-id="redo"]');
+          await week.shows(built, swapped);
+          await page.keyboard.press("ControlOrMeta+z");
+          await week.shows(built, {});
+
+          const name = (
+            await week.within
+              .locator("c-build-palette [draggable=true]")
+              .allInnerTexts()
+          )
+            .map((text) => text.split("\n")[0] ?? "")
+            .find(
+              (text) => /^(Dance|Swim|Music)$/.test(text) && text !== first
+            );
+          assert.ok(name);
+          await week.drag(week.tile(name), week.at(one));
+          await week.shows(built, { [one]: `${name}*` });
+
+          // A locked cell is refused in words, and stays.
+          await week.at(one).focus();
+          await page.keyboard.press("Enter");
+          const notice = week.within.locator('[data-id="notice"]');
+          await notice.waitFor();
+          assert.match(await notice.innerText(), /is locked\./);
+          await picture(page, `21-${key}-locked-is-refused`);
+          await page.keyboard.press("Delete");
+          await page.waitForTimeout(500);
+          await week.shows(built, { [one]: `${name}*` });
+
+          // Unlocked by the menu, then cleared.
+          await week.at(one).focus();
+          await week.choose("edit-menu", '[data-id^="lock-"] >> nth=0');
+          await week.shows(built, { [one]: name });
+          await week.at(one).focus();
+          await page.keyboard.press("Delete");
+          const cleared = { [one]: "Open" };
+          await week.shows(built, cleared);
+
+          await page.reload();
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          await week.shows(built, cleared);
+          await picture(page, `22-${key}-kept-after-a-reload`);
+        },
+        { at: `try/${key}/` }
+      ));
+
+    it(`in the ${key} camp's manual schedule, from blank to published`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await opened(page);
+          await go(page, "manualBuild");
+          const week = weekOn(page, "manual-build");
+          await week.within.locator('[data-id="start-week"] button').click();
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          const blank = await week.all();
+          const open = Object.keys(blank).filter(
+            (one) => blank[one] === "Open"
+          );
+          const [one = "", two = "", three = ""] = open;
+          assert.ok(three);
+          const tile = week.within.locator("c-build-palette [draggable=true]");
+          const name = (await tile.allInnerTexts())
+            .map((text) => text.split("\n")[0] ?? "")
+            .find((text) => /^(Dance|Swim|Music)$/.test(text));
+          assert.ok(name);
+          await week.drag(week.tile(name), week.at(one));
+          await week.shows(blank, { [one]: name });
+          // One that isn't in setup is added to it.
+          await week.type(two, "Kickball");
+          const placed = { [one]: name, [two]: "Kickball" };
+          await week.shows(blank, placed);
+          await picture(page, `23-${key}-manual-schedule`);
+
+          // A version, a change after it, and the version back.
+          const versions = week.within.locator('[data-id="versions-button"]');
+          const panel = week.within.locator('[data-id="versions-panel"]');
+          const line = panel.locator(".version").filter({
+            has: page.locator(".version-name", { hasText: "First go" })
+          });
+          await versions.click();
+          await panel.locator('[data-id="save-name"]').fill("First go");
+          await panel.locator('[data-id="save-button"] button').click();
+          await line.waitFor();
+          await picture(page, `24-${key}-manual-versions`);
+          await page.keyboard.press("Escape");
+          await week.type(three, name);
+          await week.shows(blank, { ...placed, [three]: name });
+          if (!(await panel.isVisible())) {
+            await versions.click();
+          }
+          await line.locator('[data-action="open"]').click();
+          await week.shows(blank, placed);
+
+          await page.keyboard.press("Escape");
+          await week.within.locator('[data-id="publish"]').click();
+          const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
+          const published = week.within.locator('[data-id="published-menu"]');
+          await ask.or(published).first().waitFor();
+          if (await ask.isVisible()) {
+            await ask.locator('[data-id="yes"]').click();
+          }
+          await published.waitFor();
+          await page.reload();
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          await week.shows(blank, placed);
+        },
+        { at: `try/${key}/` }
+      ));
+  }
+
+  it("by keyboard alone: placed, copied, locked, undone and redone", () =>
     chrome.walked(DESK, async (page) => {
-      await page.locator('c-roots [data-card="weeks"]').waitFor();
-      await go(page, "generatedSchedule");
-      await page.locator('[data-id="generate"] button').click();
-      const gen = week(page, "generated-schedule");
-      await gen.cells.first().waitFor();
-      await page.waitForTimeout(1500);
-      console.log(await gen.all());
-      await dragTo(
-        page,
-        page.locator("c-build-palette [draggable=true]").nth(1),
-        gen.cells.nth(0)
-      );
-      await page.waitForTimeout(800);
-      console.log(await gen.all());
-      await picture(page, "look-1");
-      await gen.within
-        .locator('[data-id="edit-menu"] [data-id="button"]')
-        .click();
-      await page.waitForTimeout(400);
-      console.log(
-        await gen.within.locator('[data-id="edit-menu"]').innerText()
-      );
-      await picture(page, "look-2");
-      await page.keyboard.press("Escape");
-      await go(page, "manualBuild");
-      await page.waitForTimeout(1200);
-      await picture(page, "look-3");
-      await page.locator('[data-id="start-week"] button').click();
-      await page.waitForTimeout(1500);
-      await picture(page, "look-4");
-      console.log(await week(page, "manual-build").all(), TABLET.width);
+      await opened(page);
+      const week = await generated(page);
+      const built = await week.all();
+      const { one, other } = twoOf(built);
+      await week.type(one, "Archery");
+      await week.shows(built, { [one]: "Archery*" });
+      assert.ok(await focused(page));
+      await page.keyboard.press("ControlOrMeta+c");
+      await week.at(other).focus();
+      await page.keyboard.press("ControlOrMeta+v");
+      const both = { [one]: "Archery*", [other]: "Archery*" };
+      await week.shows(built, both);
+      await page.keyboard.press("ControlOrMeta+z");
+      await page.keyboard.press("ControlOrMeta+z");
+      await week.shows(built, {});
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await week.shows(built, both);
+    }));
+
+  it("by finger, as by mouse", () =>
+    chrome.walked(TABLET, async (page) => {
+      await opened(page);
+      const week = await generated(page);
+      const built = await week.all();
+      const { one, other } = twoOf(built);
+      await week.drag(week.at(one), week.at(other), true);
+      await week.shows(built, {
+        [one]: `${built[other] ?? ""}*`,
+        [other]: `${built[one] ?? ""}*`
+      });
+      await picture(page, "25-swapped-by-finger");
+    }));
+
+  it("fills what is open around what is locked", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      const week = await generated(page);
+      const built = await week.all();
+      const { one, other } = twoOf(built);
+      await week.type(one, "Archery");
+      await week.shows(built, { [one]: "Archery*" });
+      await week.at(other).focus();
+      await page.keyboard.press("Delete");
+      await week.shows(built, { [one]: "Archery*", [other]: "Open" });
+      await week.choose("build-menu", '[data-action="FillOpen"]');
+      for (let n = 0; (await week.all())[other] === "Open"; n++) {
+        assert.ok(n < 100, "nothing filled it");
+        await page.waitForTimeout(100);
+      }
+      const filled = await week.all();
+      assert.equal(filled[one], "Archery*");
+      await week.shows(filled, { [one]: "Archery*" });
+      await picture(page, "26-filled");
     }));
 });

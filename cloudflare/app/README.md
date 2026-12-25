@@ -29,7 +29,8 @@ What Salesforce would supply, and who does here:
   answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
-- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
+- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
+  either way with `test/gestures.ts`.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
   whichever file never came.
@@ -66,9 +67,11 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   in the same save, `camp.keep`, or `camp.records.save(week, rows)` for the generated one. What was ever published
   has a `publishedAt` in `listed(camp)`. A week that gets its own special days has them carried into a published copy
   by that family; until then Publish refuses such a week.
-- **Manual Build's week** is `openManualDraft` (`manual-draft.ts`); starting and changing one isn't answered yet.
-- **Locks in the generated week** can't be kept here yet, so a version with choices made by hand isn't restored
-  into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
+- **Manual Build's week** is a kept schedule, opened by `openManualDraft` (`manual-draft.ts`) and started blank or
+  as another week by `manual-start.ts`, over `copy-week.ts` and `week-rules.ts` (why something can't go in a week).
+- **Changes made by hand** are `hand-edits.ts` on both screens. The generated week's go through `camp.records`, whose
+  rules decide them, locks included. To put whole days in its place use `camp.records.replace`, which is given the
+  week as it is when its turn comes and refuses it all when that isn't the week that was seen.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then.
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
