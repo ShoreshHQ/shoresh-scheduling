@@ -1,23 +1,11 @@
 /**
- * A camp's setup kept in the browser: plain, in memory, and written as text to whatever keeps it
+ * A whole camp kept in the browser: plain, in memory, and written as text to whatever keeps it
  * (`Keeping`; a tab's own storage), so it is still there after a reload and gone when the tab
- * closes. It reaches no web address.
- *
- * It keeps started weeks as they were started. A week's own records in the browser join it there:
- * they read the camp from `KeptCamp` and save the week's days back to its `schedules`.
+ * closes. Nothing here decides anything: `in-browser.ts` answers a screen from it.
  */
-import type { Answer } from "./failure.ts";
-import type { Day } from "./records.ts";
-import type { CampSetup, SeasonSetup, SetupSaved } from "./setup.ts";
-import { setupChange, setupToRead, usesToRead, weekToStart } from "./setup.ts";
-import { printOf, SetupStore, type SetupKept } from "./setup-store.ts";
-import {
-  setupWordsIn,
-  setupWordsRequest,
-  type CampWordsNow,
-  type SetupWordsAnswer
-} from "./setup-words.ts";
-import { readAs, type Shape } from "./shape.ts";
+import type { Day, Notes } from "./records.ts";
+import type { SeasonSetup, SetupSaved } from "./setup.ts";
+import type { SetupKept } from "./setup-store.ts";
 
 /**
  * What keeps the camp's text. It may throw, as a browser does when it keeps nothing: the camp then
@@ -34,18 +22,25 @@ interface KeptSeason {
   readonly revision: string;
 }
 
+/** One program's week, started and maybe built. */
+export interface KeptWeek {
+  readonly season: string;
+  readonly program: string;
+  readonly week: string;
+  /** How many times it has been saved since it was started. */
+  readonly rev: number;
+  readonly option: number | null;
+  readonly notes: Notes | null;
+  readonly days: readonly Day[];
+}
+
 /** The whole camp, as it is kept. */
 export interface KeptCamp {
   /** How it is written: a tab that kept it another way starts afresh. */
   readonly format: 1;
   readonly campWords: SeasonSetup["campWords"];
   readonly seasons: readonly KeptSeason[];
-  readonly schedules: readonly {
-    readonly season: string;
-    readonly program: string;
-    readonly week: string;
-    readonly days: readonly Day[];
-  }[];
+  readonly schedules: readonly KeptWeek[];
   readonly saves: readonly {
     readonly season: string;
     readonly from: string;
@@ -86,7 +81,7 @@ function remembered(saves: KeptCamp["saves"]): KeptCamp["saves"] {
 }
 
 /** The rows as they are, for `SetupStore`. */
-class InMemory implements SetupKept {
+export class InMemory implements SetupKept {
   readonly #keeping: Keeping;
   #camp: KeptCamp;
 
@@ -154,11 +149,19 @@ class InMemory implements SetupKept {
   };
 
   readonly start: SetupKept["start"] = ({ season, program, week }, days) => {
+    const started = { season, program, week, days };
+    this.keepWeek({ ...started, rev: 0, option: null, notes: null });
+  };
+
+  /** Keeps a week in place of the one it was. */
+  keepWeek(kept: KeptWeek): void {
+    const isIt = ({ season, program, week }: KeptWeek): boolean =>
+      season === kept.season && program === kept.program && week === kept.week;
     this.#keep({
       ...this.#camp,
-      schedules: [...this.#camp.schedules, { season, program, week, days }]
+      schedules: [...this.#camp.schedules.filter((one) => !isIt(one)), kept]
     });
-  };
+  }
 
   #keep(camp: KeptCamp): void {
     this.#camp = camp;
@@ -168,59 +171,4 @@ class InMemory implements SetupKept {
       // Kept for this page only: it is gone when the page is.
     }
   }
-}
-
-/** `askCore` sends the core one request and gives back its answer; it may be a worker's. */
-export function setupInThisBrowser(
-  keeping: Keeping,
-  askCore: (request: string) => Promise<unknown>
-): CampSetup {
-  const rows = new InMemory(keeping);
-
-  /** As at the camp's own door: what isn't a request is refused, saying which field is wrong. */
-  async function ask<T, R>(
-    shape: Shape<T>,
-    sent: T,
-    work: (store: SetupStore, asked: T) => Answer<R>,
-    saysWhy = false
-  ): Promise<Answer<R>> {
-    const asked = readAs(shape, sent);
-    if ("failure" in asked) {
-      return asked;
-    }
-    let words: CampWordsNow | undefined;
-    try {
-      if (saysWhy) {
-        // The core answers in its own time, and what follows must not wait half way.
-        const answer = await askCore(setupWordsRequest(rows.campWords()));
-        words = setupWordsIn(answer as SetupWordsAnswer);
-      }
-    } catch {
-      return { failure: { kind: "unexplained" } };
-    }
-    const store = new SetupStore(rows, () => {
-      if (words === undefined) {
-        throw new Error("a read has no sentence to say");
-      }
-      return words;
-    });
-    // A copy: what a screen does to its own must not reach what is kept.
-    return structuredClone(work(store, asked.answer));
-  }
-
-  return {
-    read: (what) => ask(setupToRead, what, (store, asked) => store.read(asked)),
-    uses: (of) => ask(usesToRead, of, (store, asked) => store.uses(asked)),
-    save: async (change) => {
-      const print = await printOf(JSON.stringify(change));
-      return ask(
-        setupChange,
-        change,
-        (store, asked) => store.save(asked, print),
-        true
-      );
-    },
-    startWeek: (week) =>
-      ask(weekToStart, week, (store, asked) => store.startWeek(asked), true)
-  };
 }

@@ -51,7 +51,7 @@ export interface Setup {
   readonly activities: readonly Activity[];
 }
 
-/** The other kinds of setup (`setupKinds`), and the fields their rules need that it doesn't hold yet. */
+/** The other kinds of setup, as they are kept (`rowKinds`): with what a week's records leave out. */
 export type Location = Of<typeof setupKinds.locations>;
 export type Eligibility = Of<typeof setupKinds.eligibilities>;
 export type OffTime = Of<typeof setupKinds.offTimes>;
@@ -60,10 +60,7 @@ export type Leader = Of<typeof setupKinds.leaders>;
 export type ElectiveSet = Of<typeof setupKinds.electiveSets>;
 export type WeekException = Of<typeof setupKinds.weekExceptions>;
 
-/**
- * A fixed activity as the rules see it: `setupKinds` holds its name, place and order only; its
- * length and time block are in Salesforce today (`FixedActivity__c`), so the rules ask for them here.
- */
+/** A fixed activity as the rules see it. */
 export interface FixedActivity {
   readonly id: string;
   readonly name: string;
@@ -78,7 +75,7 @@ export interface RecurringActivity extends FixedActivity {
   readonly days: readonly Weekday[];
 }
 
-/** An offering as the rules see it: `setupKinds` leaves out `minimumToRun`. */
+/** An offering as the rules see it. */
 export interface Offering {
   readonly id: string;
   readonly electiveSet: string;

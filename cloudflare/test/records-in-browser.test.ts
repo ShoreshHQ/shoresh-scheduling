@@ -7,14 +7,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  campInThisBrowser,
   recordsInThisBrowser,
   type Keeping
 } from "../../screens/records/in-browser.ts";
 import {
   campWeek,
   type CampRecords,
-  type CampWeek
+  type CampWeek,
+  type Day
 } from "../../screens/records/records.ts";
+import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { readAs } from "../../screens/records/shape.ts";
 import {
   cases,
@@ -133,6 +136,134 @@ function made(keeping: Keeping = tab()): {
   return { camp, records, keeping };
 }
 
+/** The same made-up camp kept whole in the tab, its setup too (`campInThisBrowser`). */
+function madeWhole(): CampUnderTest {
+  const from: CampWeek = trialCamps()[0]?.camp ?? never();
+  const week = weekOf(from);
+  const program = { program: from.program.id };
+  const noTime = { timeBlock: null, lastTimeBlock: null };
+  let kept: KeptCamp = {
+    format: 1,
+    campWords: from.campWords,
+    seasons: [
+      {
+        revision: "made-up",
+        setup: {
+          ...from,
+          campWords: [],
+          programs: [{ ...from.program, sortOrder: null }],
+          weeks: [{ ...from.week, sortOrder: null }],
+          divisions: from.divisions.map((row) => ({ ...row, ...program })),
+          timeBlocks: from.timeBlocks.map((row) => ({ ...row, ...program })),
+          fixedActivities: [],
+          recurringActivities: [],
+          electiveSets: from.electiveSets.map((row) => ({
+            ...row,
+            ...noTime,
+            days: []
+          })),
+          offerings: from.offerings.map((row) => ({
+            ...row,
+            minimumToRun: null
+          })),
+          whoRows: [],
+          weekExceptions: from.weekExceptions.map((row) => ({
+            ...row,
+            week: from.week.id
+          }))
+        }
+      }
+    ],
+    schedules: [
+      {
+        season: from.season.id,
+        ...program,
+        week: from.week.id,
+        rev: 0,
+        ...from.schedule
+      }
+    ],
+    saves: []
+  };
+  const opened = (): CampRecords =>
+    campInThisBrowser(
+      {
+        read: () => JSON.stringify(kept),
+        write: (text) => {
+          kept = JSON.parse(text) as KeptCamp;
+        }
+      },
+      () => assert.fail("a week asks the core nothing here")
+    ).records;
+  let records = opened();
+  /** Another person's change, straight into what is kept. */
+  const change = (
+    setup: (now: KeptCamp["seasons"][number]) => object,
+    day: (now: Day, d: number) => object = () => ({})
+  ): Promise<void> => {
+    kept = {
+      ...kept,
+      seasons: kept.seasons.map((one) => ({ ...one, ...setup(one) })),
+      schedules: kept.schedules.map((one) => ({
+        ...one,
+        days: one.days.map((now, d) => ({ ...now, ...day(now, d) }))
+      }))
+    };
+    records = opened();
+    return Promise.resolve();
+  };
+  return {
+    week,
+    get records() {
+      return records;
+    },
+    repliesLost: {
+      read: (what) => records.read(what),
+      save: async (sent) => {
+        await records.save(sent);
+        return { failure: { kind: "noAnswer" } };
+      }
+    },
+    unreachable: {
+      read: () => Promise.resolve({ failure: { kind: "noAnswer" } }),
+      save: () => Promise.resolve({ failure: { kind: "noAnswer" } })
+    },
+    built: generated,
+    lock: () => assert.fail("nothing here keeps a lock from being moved"),
+    setLunch: (periods = 1) =>
+      change(
+        () => ({}),
+        (day, d) =>
+          d === 0
+            ? {
+                items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+                rows: day.rows.map((row, g) =>
+                  g === 0
+                    ? row
+                        .split(",")
+                        .map((cell, b) =>
+                          b === 1 ? "1" : b > 1 && b < 1 + periods ? "^" : cell
+                        )
+                        .join(",")
+                    : row
+                )
+              }
+            : {}
+      ),
+    changeSetup: () =>
+      change(({ setup, revision }) => ({
+        revision: `${revision}-again`,
+        setup: {
+          ...setup,
+          activities: setup.activities.map((one) => ({
+            ...one,
+            name: `${one.name}!`
+          }))
+        }
+      }))
+  };
+}
+
 /**
  * The one case these records skip. Which cell a lock holds, and what moving an item out of it
  * means, is the core's own lock gate (the camp's Worker asks it, CORE-4.8); this page has no
@@ -147,6 +278,11 @@ describe("what every place that keeps camp records does", () => {
     it(name, { skip: name === LOCK_GATE }, async () => {
       await run(made().camp);
     });
+  }
+  for (const [name, run] of Object.entries(cases)) {
+    it(`a whole camp in the tab: ${name}`, { skip: name === LOCK_GATE }, () =>
+      run(madeWhole())
+    );
   }
   it("skips a case only if it is still one", () => {
     assert.ok(LOCK_GATE in cases);

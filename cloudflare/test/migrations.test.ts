@@ -27,12 +27,36 @@ const AS_RELEASED = [
   "96adbce3f88f71960dde153eaaf80a77d1561452353fb8b55b909602f04f522f",
   "fe9fb9c581172ec0f855be70e915e52264fa8c9da3fcb192623e806a579fb7e6",
   "bf6cdfcd74319c95ace7b23d9e0b0c3a54d0005edaa8e17c5324217baac45283",
-  "4b298842e4e49ec1eae44e78610654cb4a2bec43824151a993b3d04dd85d8136"
+  "4b298842e4e49ec1eae44e78610654cb4a2bec43824151a993b3d04dd85d8136",
+  "to be filled"
 ];
+const EVERY_STEP = [1, 2, 3, 4, 5, 6, 7];
 
 const SCHEDULE = /"schedule(?:Day)?"/;
 const setup = statementsFor(camp).filter((one) => !SCHEDULE.test(one.query));
 const schedule = statementsFor(camp).filter((one) => SCHEDULE.test(one.query));
+
+const everyTable = [
+  ...["season", "program", "week", "division", "group", "timeBlock"],
+  ...["location", "activity", "eligibility", "offTime", "staffMember"],
+  ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
+  ...["offering", "weekException", "campWord", "schedule", "scheduleDay"]
+];
+/** What each table has gained since step 5, as a row kept from before has it. */
+const NO_TIME = { timeBlock: null, lastTimeBlock: null };
+const GAINED: Readonly<Record<string, object>> = {
+  program: { sortOrder: null },
+  week: { sortOrder: null },
+  fixedActivity: {
+    ...NO_TIME,
+    length: null,
+    earlyBlocks: null,
+    earlyDay: null
+  },
+  recurringActivity: { ...NO_TIME, length: null, days: "[]" },
+  electiveSet: { ...NO_TIME, days: "[]" },
+  offering: { minimumToRun: null }
+};
 
 let place: Place;
 before(async () => {
@@ -98,7 +122,7 @@ describe("a camp's tables brought up to date", () => {
   it("from nothing: a camp just made", async () => {
     const local = place.camp();
     assert.equal(await says(local), "noSuchWeek");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
   });
 
   it("from step 1, with a camp's setup in it: every record is still there", async () => {
@@ -107,7 +131,7 @@ describe("a camp's tables brought up to date", () => {
     await local.run(...setup);
     await local.restart();
     assert.equal(await says(local), "weekNotStarted");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
     await local.run(...schedule);
     const read = await local.records.read(week);
     assert.ok("answer" in read);
@@ -125,7 +149,7 @@ describe("a camp's tables brought up to date", () => {
     await local.restart();
     const read = await local.records.read(week);
     assert.ok("answer" in read);
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
     assert.deepEqual(read.answer, { ...camp, seen: read.answer.seen });
     assert.deepEqual(await local.run(kept), before);
     // Nobody but the owner, until someone is put on it.
@@ -153,7 +177,7 @@ describe("a camp's tables brought up to date", () => {
     await local.restart();
     const read = await local.records.read(week);
     assert.ok("answer" in read, JSON.stringify(read));
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
     const [, ...kept] = counted;
     assert.deepEqual(read.answer, {
       ...camp,
@@ -166,24 +190,19 @@ describe("a camp's tables brought up to date", () => {
     const local = place.camp();
     await local.startAt(5);
     await local.run(...setup, ...schedule);
-    const everything = [
-      ...["season", "program", "week", "division", "group", "timeBlock"],
-      ...["location", "activity", "eligibility", "offTime", "staffMember"],
-      ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
-      ...["offering", "weekException", "campWord", "schedule", "scheduleDay"]
-    ].map((table) => query(`SELECT * FROM "${table}"`));
+    const everything = everyTable.map((table) =>
+      query(`SELECT * FROM "${table}"`)
+    );
     const before = await local.run(...everything);
     await local.restart();
     const what = { what: "setup", season: camp.season.id } as const;
     const read = await local.setup.read(what);
     assert.ok("answer" in read, JSON.stringify(read));
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
     assert.deepEqual(
       (await local.run(...everything)).map(({ rows }) => rows),
       before.map(({ rows }, i) =>
-        i === 1 || i === 2
-          ? rows.map((row) => ({ ...row, sortOrder: null }))
-          : rows
+        rows.map((row) => ({ ...row, ...GAINED[everyTable[i] ?? ""] }))
       )
     );
     const { seen, weeks } = read.answer;
@@ -204,6 +223,95 @@ describe("a camp's tables brought up to date", () => {
     assert.equal(again.answer.weeks[0]?.sortOrder, 7);
   });
 
+  it("from step 6, with set times and electives in it: none has a time yet, every link still holds, and one can be given", async () => {
+    const local = place.camp();
+    await local.startAt(6);
+    await local.run(...setup, ...schedule);
+    const season = camp.season.id;
+    const [activity] = camp.activities;
+    const [block] = camp.timeBlocks;
+    assert.ok(activity && block);
+    const put = (table: string, row: Record<string, unknown>): Statement => {
+      const columns = Object.keys(row);
+      return {
+        query: `INSERT INTO "${table}" (${columns.map((one) => `"${one}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        values: Object.values(row) as (string | number | null)[]
+      };
+    };
+    const timed = { season, program: camp.program.id, sortOrder: 1 };
+    await local.run(
+      put("fixedActivity", { ...timed, id: "kept-lunch", name: "Lunch" }),
+      put("recurringActivity", { ...timed, id: "kept-club", name: "Club" }),
+      put("electiveSet", { season, id: "kept-set", name: "Chugim" }),
+      put("offering", {
+        season,
+        id: "kept-offer",
+        electiveSet: "kept-set",
+        activity: activity.id,
+        proposed: 0,
+        seats: 9,
+        noSeatLimit: 0
+      }),
+      ...(["fixedActivity", "recurringActivity"] as const).map((target) =>
+        put("weekException", {
+          season,
+          week: camp.week.id,
+          id: `off-${target}`,
+          [target]: target === "fixedActivity" ? "kept-lunch" : "kept-club"
+        })
+      )
+    );
+    const everything = everyTable.map((table) =>
+      query(`SELECT * FROM "${table}"`)
+    );
+    const before = await local.run(...everything);
+    await local.restart();
+    const what = { what: "setup", season } as const;
+    const read = await local.setup.read(what);
+    assert.ok("answer" in read, JSON.stringify(read));
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
+    // The order of a table's columns is no part of what a row says.
+    assert.deepEqual(
+      (await local.run(...everything)).map(({ rows }) => rows),
+      before.map(({ rows }, i) => {
+        const table = everyTable[i] ?? "";
+        const gained = /^(?:program|week)$/.test(table) ? {} : GAINED[table];
+        return rows.map((row) => ({ ...row, ...gained }));
+      })
+    );
+    const left = await local.run(
+      query(`SELECT "name" FROM sqlite_schema WHERE "name" LIKE '%Was%'
+             OR "sql" LIKE '%Was"%'`),
+      query("PRAGMA foreign_key_check")
+    );
+    assert.deepEqual(
+      left.map(({ rows }) => rows),
+      [[], []]
+    );
+    const lunch = read.answer.fixedActivities.find(
+      ({ id }) => id === "kept-lunch"
+    );
+    assert.ok(lunch);
+    const saved = await local.setup.save({
+      ...what,
+      seen: read.answer.seen,
+      rows: [
+        {
+          do: "change",
+          kind: "fixedActivities",
+          row: { ...lunch, timeBlock: block.id, length: 1 }
+        }
+      ]
+    });
+    assert.ok("answer" in saved, JSON.stringify(saved));
+    const again = await local.setup.read(what);
+    assert.ok("answer" in again);
+    assert.deepEqual(
+      again.answer.fixedActivities.find(({ id }) => id === "kept-lunch"),
+      { ...lunch, timeBlock: block.id, lastTimeBlock: block.id, length: 1 }
+    );
+  });
+
   it("step 6 cut off half way: its columns are taken back with it, and it is run again whole", async () => {
     const local = place.camp();
     await local.startAt(5);
@@ -222,7 +330,7 @@ describe("a camp's tables brought up to date", () => {
     const read = await local.records.read(week);
     assert.ok("answer" in read, JSON.stringify(read));
     assert.deepEqual(read.answer, { ...camp, seen: read.answer.seen });
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
   });
 
   it("from the latest, with a built week in it: twice does nothing", async () => {
@@ -259,13 +367,13 @@ describe("a camp's tables brought up to date", () => {
     // Still awake: it isn't told to start again.
     await local.run(query(`DROP TABLE "scheduleDay"`));
     assert.equal(await says(local), "weekNotStarted");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(await stepsDone(local), EVERY_STEP);
   });
 
   it("tables a step couldn't finish are never read, even when they look right", async () => {
     const local = place.camp();
     await local.put(camp);
-    // As if only the last four steps' numbers were lost: running them again fails.
+    // As if only the last five steps' numbers were lost: running them again fails.
     await local.run(query(`DELETE FROM "migration" WHERE "step" >= 3`));
     await local.restart();
     assert.equal(await says(local), "unexplained");
@@ -285,7 +393,7 @@ describe("a camp's tables brought up to date", () => {
     const first = await local.records.read(week);
     assert.ok("answer" in first);
     assert.equal(await asScheduler(), 200);
-    await local.run(query(`INSERT INTO "migration" VALUES (7, 'later')`));
+    await local.run(query(`INSERT INTO "migration" VALUES (8, 'later')`));
     await local.restart();
     // A newer list isn't read either, so only the owner gets as far as the records' own no.
     assert.equal(await asScheduler(), 500);
@@ -297,7 +405,7 @@ describe("a camp's tables brought up to date", () => {
     assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
       failure
     });
-    await local.run(query(`DELETE FROM "migration" WHERE "step" = 7`));
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 8`));
     await local.restart();
     assert.deepEqual(await local.records.read(week), first);
   });

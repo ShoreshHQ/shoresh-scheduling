@@ -96,13 +96,14 @@ adapter is written. The first hand edit will want the finer answer.
 A second doorway beside it, `CampSetup` (`screens/records/setup.ts`), reads a season's whole setup and
 saves a change to it: every kind of record, the season with its programs and weeks, and the camp's
 words. What a save does is written once (`setup-plan.ts`, `setup-store.ts`), and each place brings only
-where its rows are kept: here `src/camp-setup.ts`, in the browser `setup-in-memory.ts`. Both are held
+where its rows are kept: here `src/camp-setup.ts`, in the browser `setup-in-memory.ts` (opened through
+`in-browser.ts`, which answers the camp's weeks from the same place). Both are held
 to the same cases (`screens/records/test/setup-cases.ts`).
 
 - **A change is a list of rows** to add, change or delete, in any order, all or none.
 - **Made from older setup, it is refused** (`setupChangedSince`), whichever rows either change touched.
 - **The same one sent again** gets the answer it got the first time, however much has changed since: each
-  save is kept with a short name for its text (`setupSave`, step 5), and who made it and when. The
+  save is kept with a short name for its text (`setupSave`, step 6), and who made it and when. The
   browser's copy remembers the last 50 and whatever made a season, as a tab's storage is small; an older
   one is refused as changed since.
 - **Text with half an emoji in it** is refused as a request that can't be read, in both places: the
@@ -112,14 +113,18 @@ to the same cases (`screens/records/test/setup-cases.ts`).
   uses is refused (`inUse`), saying what uses it.
 - **A group or an activity a built week has may be deleted**, as today: the week keeps its row and its
   name. `uses` says how many schedules it is in, so a screen can ask first (decision 15).
-- **The weeks follow a program's new days** in the same save (WEEK-2.7), or stay and why is answered.
+- **Every rule of `screens/setup` is asked** of what the save leaves, in today's order and words
+  (`setup-refusals.ts`). A second week-off mark is left out, and where a fixed or recurring activity
+  ends is worked out and kept, as today.
+- **The weeks follow a program's new days** in the same save (WEEK-2.7), or stay and why is said. If a
+  week can't be saved with its new dates, nothing is.
 - **A new season** comes with its program and its weeks (`new-season.ts`).
 - **A week is started here** too (`startWeek`), from `start.ts`; one already started is left as it is.
 
 Rows are written a kind at a time, each from one JSON text, so a season's worth is a few statements and
 never meets SQLite's limit on values. Each statement leaves every link whole.
 
-What today's app refuses or keeps and this doesn't yet is in the register (184, 185).
+What today's app refuses or keeps and this doesn't yet is in the register (184, 190).
 
 ### When the tables change
 
@@ -252,10 +257,10 @@ And of a season's setup, with the row's `kind` and `id`:
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `noSuchSeason`, `noSuchRow`, `alreadyThere`    | It isn't there, or a new row's id is taken                                                      |
 | `sameRowTwice`, `anotherSeason`, `seasonAlone` | One row twice in a change; another season's row; a season deleted along with anything else      |
-| `linkToNothing`, `wrongTargets`                | It points at what isn't there (`link` says which field), or at none, or at more than it may     |
+| `linkToNothing`                                | It points at what isn't there; `link` says which field                                          |
 | `holdsNoGroup`                                 | A holding division sent with no group for it to hold                                            |
 | `inUse`                                        | Still used, by the row in `by` and `row`                                                        |
-| `cantMove`, `heldAlone`                        | It can't move to another program or parent; a group in no division is held alone                |
+| `cantMove`, `heldAlone`                        | It can't move to another parent; a group in no division is held alone                           |
 | `notAllowed`, `noSuchTerm`                     | A record's own rule, in today's sentence (`words`); a camp word for a term Shoresh doesn't have |
 | `cantStartWeek`                                | The week can't be started, in today's sentence (`words`)                                        |
 | `setupChangedSince` (409)                      | Someone changed the season's setup, or a camp word, since it was read                           |

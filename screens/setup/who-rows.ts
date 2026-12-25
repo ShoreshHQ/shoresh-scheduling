@@ -3,8 +3,8 @@
  * group, kept in the activity's or set's own season and program. Today's copies:
  * `CoverageTriggerHandler` (a recurring activity's rows), `ElectiveSetWhoRows` (a set's), and the
  * validation rules `ExactlyOneOwner` and `ExactlyOneTarget`. A row is named by a number, so its
- * refusals are never named. The records (`setupKinds`) do not hold these rows yet, so a caller sends
- * the facts the rule reads (`WhoFacts`); a row owned by a linked choice is checked by the linked
+ * refusals are never named. A caller sends the facts the
+ * rule reads (`WhoFacts`); a row owned by a linked choice is checked by the linked
  * choice's own rules, which are not part of setup.
  *
  * The order, as Salesforce meets it: the owner's own checks (a before-save trigger), then the

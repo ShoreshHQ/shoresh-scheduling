@@ -5,16 +5,19 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import {
-  setupInThisBrowser,
-  type KeptCamp
-} from "../../screens/records/setup-in-memory.ts";
+import { campInThisBrowser } from "../../screens/records/in-browser.ts";
+import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   setupWordsIn,
   setupWordsRequest,
   type SetupWordsAnswer
 } from "../../screens/records/setup-words.ts";
-import type { OpenedSetup, SetupChange } from "../../screens/records/setup.ts";
+import type { CampRecords } from "../../screens/records/records.ts";
+import type {
+  CampSetup,
+  OpenedSetup,
+  SetupChange
+} from "../../screens/records/setup.ts";
 import {
   add,
   aSeason,
@@ -33,19 +36,21 @@ import type { LocalCamp } from "../local/camp.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import type { Statement } from "../local/tables.ts";
-import { answerTo, generated } from "./engine.ts";
+import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
 
 const { words } = setupWordsIn(
-  answerTo(setupWordsRequest([])) as SetupWordsAnswer
+  [],
+  answerTo(setupWordsRequest([])) as SetupWordsAnswer,
+  () => assert.fail("no word is saved here")
 );
 
-const askCore = (request: string): Promise<unknown> =>
-  Promise.resolve(answerTo(request));
+const askCore = (request: string): Promise<string> =>
+  Promise.resolve(replyTo(request));
 
 /** A tab's storage: text under one name. */
-function inBrowser(): SetupUnderTest {
+function inBrowser(): SetupUnderTest & { readonly records: CampRecords } {
   let text: string | null = null;
   const keeping = {
     read: () => text,
@@ -53,26 +58,29 @@ function inBrowser(): SetupUnderTest {
       text = kept;
     }
   };
-  const opened = (): SetupUnderTest["setup"] =>
-    setupInThisBrowser(keeping, askCore);
-  let setup = opened();
+  const opened = (): ReturnType<typeof campInThisBrowser> =>
+    campInThisBrowser(keeping, askCore);
+  let camp = opened();
   const kept = (): KeptCamp => JSON.parse(text ?? "null") as KeptCamp;
   return {
     get setup() {
-      return setup;
+      return camp.setup;
+    },
+    get records() {
+      return camp.records;
     },
     again: () => {
-      setup = opened();
-      return Promise.resolve(setup);
+      camp = opened();
+      return Promise.resolve(camp.setup);
     },
     words,
     schedules: () =>
       Promise.resolve(text === null ? [] : [...kept().schedules]),
     place: (week, { id, name }) => {
-      const camp = kept();
+      const now = kept();
       text = JSON.stringify({
-        ...camp,
-        schedules: camp.schedules.map((one) =>
+        ...now,
+        schedules: now.schedules.map((one) =>
           one.week === week
             ? {
                 ...one,
@@ -91,13 +99,96 @@ function inBrowser(): SetupUnderTest {
             : one
         )
       });
-      setup = opened();
+      camp = opened();
       return Promise.resolve();
     }
   };
 }
 
+const STARTED_WEEK =
+  "a started week opens as any week does, is saved, and is refused once setup changed";
+
+/** The setup and the weeks are one camp's, whichever place keeps it. */
+async function startedWeek(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  const about = { program: "main", week: "week-1" };
+  const week = { what: "week", season: SEASON, ...about } as const;
+  const refusedAs = (says: string, what: object = about): object => ({
+    failure: { kind: "refused", problem: { ...what, says } }
+  });
+  assert.deepEqual(await camp.records.read(week), refusedAs("weekNotStarted"));
+  assert.deepEqual(
+    await camp.records.read({ ...week, week: "week-9" }),
+    refusedAs("noSuchWeek", { ...about, week: "week-9" })
+  );
+  assert.ok(
+    "answer" in (await camp.setup.startWeek({ ...week, what: "startWeek" }))
+  );
+  const opened = await camp.records.read(week);
+  assert.ok("answer" in opened, JSON.stringify(opened));
+  assert.deepEqual(opened.answer.schedule.days[0]?.rows, [",", ","]);
+  const built = generated(opened.answer, 1);
+  assert.ok("answer" in (await camp.records.save(built)));
+  const reopened = await camp.records.read(week);
+  assert.ok("answer" in reopened);
+  assert.equal(reopened.answer.schedule.option, 1);
+  // What was built is in a schedule: a delete asks about it.
+  const placed = built.days.flatMap(({ items }) => items)[0]?.id ?? "";
+  assert.deepEqual(
+    await camp.setup.uses({
+      what: "uses",
+      season: SEASON,
+      kind: "activities",
+      id: placed
+    }),
+    { answer: { schedules: 1 } }
+  );
+  // A bunk goes: the built week keeps its row and its name, and an older build of it is refused.
+  await camp.setup.save(
+    changeOf(await open(camp.setup), gone("groups", "bunk-1"))
+  );
+  assert.deepEqual(await camp.records.save(generated(reopened.answer, 2)), {
+    failure: {
+      kind: "changedSince",
+      problem: { ...about, says: "setupChangedSince" }
+    }
+  });
+  const after = await camp.records.read(week);
+  assert.ok("answer" in after);
+  assert.deepEqual(after.answer.schedule, reopened.answer.schedule);
+  assert.equal(after.answer.groups.length, 1);
+  // Building without knowing which places another program fills would double-book them.
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      add("programs", {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday"],
+        sortOrder: 2
+      })
+    )
+  );
+  assert.deepEqual(
+    await camp.records.read(week),
+    refusedAs("otherProgramsNotReadYet", { program: "main" })
+  );
+}
+
 describe("setup kept in the browser", () => {
+  it(STARTED_WEEK, () => startedWeek(inBrowser()));
+
   for (const [name, run] of Object.entries(setupCases)) {
     it(name, () => run(inBrowser()));
   }
@@ -106,7 +197,7 @@ describe("setup kept in the browser", () => {
     const fails = (): never => {
       throw new Error("no storage here");
     };
-    const setup = setupInThisBrowser({ read: fails, write: fails }, askCore);
+    const { setup } = campInThisBrowser({ read: fails, write: fails }, askCore);
     const made = aSeason(words);
     assert.ok("answer" in (await setup.save(made)));
     assert.ok(
@@ -116,7 +207,7 @@ describe("setup kept in the browser", () => {
 
   it("only the latest saves are remembered, and what made a season always is", async () => {
     const written: string[] = [];
-    const setup = setupInThisBrowser(
+    const { setup } = campInThisBrowser(
       {
         read: () => null,
         write: (text) => {
@@ -168,7 +259,7 @@ describe("setup kept in the browser", () => {
 
   it("the core gives no words: nothing is saved", async () => {
     let isUp = false;
-    const setup = setupInThisBrowser(
+    const { setup } = campInThisBrowser(
       { read: () => null, write: () => undefined },
       (request) =>
         isUp ? askCore(request) : Promise.reject(new Error("it stopped"))
@@ -205,7 +296,8 @@ describe("setup kept in the camp's own tables", () => {
     ...["season", "program", "week", "division", "group", "timeBlock"],
     ...["location", "activity", "eligibility", "offTime", "staffMember"],
     ...["leader", "fixedActivity", "recurringActivity", "electiveSet"],
-    ...["offering", "weekException", "campWord", "schedule", "scheduleDay"]
+    ...["offering", "whoRow", "weekException", "campWord", "schedule"],
+    "scheduleDay"
   ];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
@@ -263,7 +355,7 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 36);
+    assert.equal(cut, 38);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);
@@ -367,48 +459,7 @@ describe("setup kept in the camp's own tables", () => {
     assert.equal(read.answer.seen, again.answer.seen);
   });
 
-  it("a started week opens as any week does, is saved, and is refused once setup changed", async () => {
-    const local = place.camp();
-    await local.setup.save(aSeason(words));
-    const [first] = (await open(local.setup)).programs;
-    assert.ok(first);
-    const rows = EVERY_KIND.filter(
-      (change) =>
-        "row" in change &&
-        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(
-          change.kind
-        )
-    );
-    await local.setup.save(changeOf(await open(local.setup), ...rows));
-    const week = { season: SEASON, program: first.id, week: "week-1" };
-    assert.ok(
-      "answer" in (await local.setup.startWeek({ what: "startWeek", ...week }))
-    );
-    const opened = await local.records.read({ what: "week", ...week });
-    assert.ok("answer" in opened, JSON.stringify(opened));
-    assert.deepEqual(opened.answer.schedule.days[0]?.rows, [",", ","]);
-    const built = generated(opened.answer, 1);
-    assert.ok("answer" in (await local.records.save(built)));
-    const reopened = await local.records.read({ what: "week", ...week });
-    assert.ok("answer" in reopened);
-    // A bunk goes: the built week keeps its row and its name, and an older build of it is refused.
-    const setup = await open(local.setup);
-    await local.setup.save(changeOf(setup, gone("groups", "bunk-1")));
-    assert.deepEqual(await local.records.save(generated(reopened.answer, 2)), {
-      failure: {
-        kind: "changedSince",
-        problem: {
-          program: first.id,
-          week: "week-1",
-          says: "setupChangedSince"
-        }
-      }
-    });
-    const after = await local.records.read({ what: "week", ...week });
-    assert.ok("answer" in after);
-    assert.deepEqual(after.answer.schedule, reopened.answer.schedule);
-    assert.equal(after.answer.groups.length, 1);
-  });
+  it(STARTED_WEEK, () => startedWeek(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {
     const local = place.camp();

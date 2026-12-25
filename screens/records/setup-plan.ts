@@ -2,276 +2,44 @@
  * What a change to a season's setup makes of it, or why it is refused: worked out whole before
  * anything is written, from the setup as it is and nothing else.
  *
- * The rules of one row are `setup/`'s, and `REFUSALS` is the only place they are called. What is
- * here is what holds between rows: what goes with a deleted row, what stops a delete, and that no
- * row points at nothing.
+ * Why one row is refused is setup-refusals.ts's. What is here is what holds between rows: what goes
+ * with a deleted row, what stops a delete, and that no row points at nothing.
  */
 import { refused, type Answer, type Failure } from "./failure.ts";
 import {
   KINDS,
   LIST_KINDS,
+  rowKinds,
   type Kind,
+  type RowChange,
   type RowOf,
   type SeasonSetup,
   type SentChange,
   type SetupChange
 } from "./setup.ts";
-import type { CampWordsNow } from "./setup-words.ts";
-import { activityRefusals } from "../setup/activities.ts";
-import { emptyHolders } from "../setup/groups.ts";
-import { daysRefusal } from "../setup/program.ts";
-import { seasonSaveRefusal } from "../setup/season.ts";
+import { LINKS } from "./setup-links.ts";
 import {
-  nameAfterTimesChange,
-  newTimeBlock,
-  timeBlockRefusal
-} from "../setup/time-blocks.ts";
-import { weeksFollow, type WeeksFollowed } from "../setup/weeks-follow.ts";
+  refusedAtOnce,
+  refusedByRule,
+  type RowRefused
+} from "./setup-refusals.ts";
+import type { CampWord, CampWordsNow } from "./setup-words.ts";
+import { readAs } from "./shape.ts";
+import { blocksOf } from "./start.ts";
+import { emptyHolders } from "../setup/groups.ts";
+import { lastBlockCovered } from "../setup/set-times.ts";
+import { nameAfterTimesChange, newTimeBlock } from "../setup/time-blocks.ts";
+import { marksToAdd } from "../setup/week-exceptions.ts";
+import {
+  weeksCouldNotFollow,
+  weeksFollow,
+  type WeeksFollowed
+} from "../setup/weeks-follow.ts";
 import { WEEKDAYS } from "../setup/weekdays.ts";
 import { weekRefusal } from "../setup/weeks.ts";
 
 type AnyRow = Readonly<Record<string, unknown>>;
 type Rows = { readonly [K in Kind]: Map<string, RowOf<K>> };
-
-interface Link {
-  readonly from: Kind;
-  readonly field: string;
-  readonly to: Kind;
-  /**
-   * What deleting the row it points at does: takes this row with it, or is refused because of it
-   * (Apex `InUse`, `SetTimeInUse` and `ElectivesInUse` for what refuses; `WeekExceptions`
-   * deleteWithWeeks and the master-detail fields for what goes).
-   */
-  readonly onDelete: "goes" | "refuses";
-  /** Whether this row is part of the one it points at, and so never moves to another. */
-  readonly partOf?: true;
-}
-
-/**
- * Every link between setup's rows, each kind's after those of the kinds it points at. Salesforce
- * blanks an off time's time block and a leader's staff member when those are deleted, and then reads
- * neither row again (`ActivityOffTimes.of`, `ActivityLeaders.of`); here the row goes, since what is
- * left of it says nothing: an off time is a day and a time block.
- */
-const LINKS: readonly Link[] = [
-  {
-    from: "divisions",
-    field: "program",
-    to: "programs",
-    onDelete: "goes",
-    partOf: true
-  },
-  { from: "groups", field: "division", to: "divisions", onDelete: "goes" },
-  {
-    from: "timeBlocks",
-    field: "program",
-    to: "programs",
-    onDelete: "goes",
-    partOf: true
-  },
-  {
-    from: "activities",
-    field: "location",
-    to: "locations",
-    onDelete: "refuses"
-  },
-  {
-    from: "activities",
-    field: "rainPlan",
-    to: "activities",
-    onDelete: "refuses"
-  },
-  {
-    from: "eligibilities",
-    field: "activity",
-    to: "activities",
-    onDelete: "goes",
-    partOf: true
-  },
-  {
-    from: "eligibilities",
-    field: "division",
-    to: "divisions",
-    onDelete: "refuses"
-  },
-  { from: "eligibilities", field: "group", to: "groups", onDelete: "refuses" },
-  {
-    from: "offTimes",
-    field: "activity",
-    to: "activities",
-    onDelete: "goes",
-    partOf: true
-  },
-  { from: "offTimes", field: "timeBlock", to: "timeBlocks", onDelete: "goes" },
-  {
-    from: "leaders",
-    field: "activity",
-    to: "activities",
-    onDelete: "goes",
-    partOf: true
-  },
-  {
-    from: "leaders",
-    field: "staffMember",
-    to: "staffMembers",
-    onDelete: "goes"
-  },
-  {
-    from: "fixedActivities",
-    field: "program",
-    to: "programs",
-    onDelete: "refuses",
-    partOf: true
-  },
-  {
-    from: "fixedActivities",
-    field: "location",
-    to: "locations",
-    onDelete: "refuses"
-  },
-  {
-    from: "recurringActivities",
-    field: "program",
-    to: "programs",
-    onDelete: "refuses",
-    partOf: true
-  },
-  {
-    from: "recurringActivities",
-    field: "location",
-    to: "locations",
-    onDelete: "refuses"
-  },
-  {
-    from: "offerings",
-    field: "electiveSet",
-    to: "electiveSets",
-    onDelete: "goes",
-    partOf: true
-  },
-  {
-    from: "offerings",
-    field: "activity",
-    to: "activities",
-    onDelete: "refuses"
-  },
-  {
-    from: "weekExceptions",
-    field: "week",
-    to: "weeks",
-    onDelete: "goes",
-    partOf: true
-  },
-  {
-    from: "weekExceptions",
-    field: "activity",
-    to: "activities",
-    onDelete: "goes"
-  },
-  {
-    from: "weekExceptions",
-    field: "location",
-    to: "locations",
-    onDelete: "goes"
-  },
-  { from: "weekExceptions", field: "group", to: "groups", onDelete: "goes" },
-  {
-    from: "weekExceptions",
-    field: "fixedActivity",
-    to: "fixedActivities",
-    onDelete: "goes"
-  },
-  {
-    from: "weekExceptions",
-    field: "recurringActivity",
-    to: "recurringActivities",
-    onDelete: "goes"
-  }
-];
-
-/** Kinds that say one thing about one of several others: how many of these fields must be given. */
-const TARGETS: readonly {
-  readonly kind: Kind;
-  readonly fields: readonly string[];
-  readonly most: number;
-}[] = [
-  { kind: "eligibilities", fields: ["division", "group"], most: 1 },
-  {
-    kind: "weekExceptions",
-    fields: [
-      "activity",
-      "location",
-      "group",
-      "fixedActivity",
-      "recurringActivity"
-    ],
-    most: 1
-  }
-];
-
-interface About {
-  /** The names of the camp's other seasons. */
-  readonly otherSeasons: readonly string[];
-  /** The setup as the change leaves it. */
-  readonly next: SeasonSetup;
-  readonly words: () => CampWordsNow;
-}
-
-interface Refusal {
-  /** Which field, when the rule says. */
-  readonly about?: string;
-  /** The sentence, in today's words. */
-  readonly words: string;
-}
-
-const one = (words: string | null): Refusal[] =>
-  words === null ? [] : [{ words }];
-
-/**
- * The seam to `setup/`: why one row added or changed is refused, by its kind. Today's app has rules
- * `setup/` doesn't yet, and each joins here when it does (register 185):
- * - a location that fits no group (validation rule `GroupsThatFitAtLeastOne`);
- * - a rain plan that is outdoors itself (`ActivityTriggerHandler.refuseOutdoorRainPlans`);
- * - an elective set with a name another has, and an activity offered twice in one
- *   (`ElectiveSetupTriggers`);
- * - a second mark for the same thing and week, which is left out (CLOSE-1.1);
- * - how a camp word may be written (`CampLabelSaves`; the core's `campWordsSave`).
- */
-const REFUSALS: {
-  readonly [K in Kind]?: (
-    row: RowOf<K>,
-    about: About,
-    /** The name it is saved under now, which a refused rename is said with. */
-    savedName: string | undefined
-  ) => Refusal[];
-} = {
-  seasons: (row, { otherSeasons, words }, savedName) => {
-    const wrong = seasonSaveRefusal(
-      row,
-      otherSeasons,
-      words().words,
-      savedName
-    );
-    return wrong === null ? [] : [{ about: wrong.field, words: wrong.says }];
-  },
-  programs: ({ days, name }, _about, savedName) =>
-    one(daysRefusal(days, name, savedName)),
-  weeks: (row, { next, words }, savedName) =>
-    one(
-      weekRefusal(
-        row,
-        next.weeks.filter(({ id }) => id !== row.id),
-        words().words,
-        savedName
-      )
-    ),
-  timeBlocks: (row, _about, savedName) => one(timeBlockRefusal(row, savedName)),
-  activities: (row, _about, savedName) =>
-    activityRefusals(row, savedName).map(({ field, says }) => ({
-      about: field,
-      words: says
-    }))
-};
 
 export interface PlanFrom {
   /** The setup now; null for a season that isn't there yet. */
@@ -344,12 +112,33 @@ function setupOf(rows: Rows): SeasonSetup | null {
       } as unknown as SeasonSetup);
 }
 
-/** The row as it is kept: a time block is named, and its part of day chosen, as Shoresh does. */
+/**
+ * The row as it is kept: a time block is named, and its part of day chosen, as Shoresh does; a
+ * location with a blank area has none; an elective set with no time has no last one either
+ * (`ElectiveSetSeasonBlocks`).
+ */
 function filledIn(change: SentChange, rows: Rows): object {
-  if (change.kind !== "timeBlocks") {
-    return change.row;
+  if (change.kind === "locations") {
+    const { row } = change;
+    return row.area?.trim() === "" ? { ...row, area: null } : row;
   }
-  const { row } = change;
+  if (change.kind === "electiveSets") {
+    const { row } = change;
+    return row.timeBlock === null ? { ...row, lastTimeBlock: null } : row;
+  }
+  return change.kind === "timeBlocks"
+    ? namedBlock(change.row, rows)
+    : change.row;
+}
+
+function namedBlock(
+  row: Extract<SentChange, { kind: "timeBlocks" }>["row"],
+  rows: Rows
+): object {
+  if (row.startTime === "" || row.endTime === "") {
+    // Nothing to name it by: its rule refuses it.
+    return row;
+  }
   const block = {
     ...row,
     ...newTimeBlock({
@@ -362,6 +151,106 @@ function filledIn(change: SentChange, rows: Rows): object {
   return was === undefined
     ? block
     : { ...block, name: nameAfterTimesChange(was, block) };
+}
+
+/**
+ * The last time block each fixed or recurring activity sent covers, once every time block is in
+ * place (`SetTimeItemTriggerHandler.rememberLastBlocks`): worked out when it is new or its time
+ * changed, and otherwise left, so what it covered when it was set can still be told from what it
+ * covers now.
+ */
+function fillInLastBlocks(
+  sent: readonly SentChange[],
+  was: Rows,
+  rows: Rows
+): void {
+  for (const { kind, row } of sent) {
+    if (kind !== "fixedActivities" && kind !== "recurringActivities") {
+      continue;
+    }
+    const before = was[kind].get(row.id);
+    if (
+      before?.timeBlock === row.timeBlock &&
+      before.length === row.length &&
+      before.lastTimeBlock === row.lastTimeBlock
+    ) {
+      continue;
+    }
+    const day = blocksOf([...rows.timeBlocks.values()], row.program);
+    const lastTimeBlock = lastBlockCovered(
+      day.map(({ id }) => id),
+      row
+    );
+    anyRows(rows, kind).set(row.id, { ...row, lastTimeBlock });
+  }
+}
+
+/**
+ * A second mark for the same thing and week is left out, unsaid, as today (CLOSE-1.1): what was
+ * marked before the change counts, even when this change takes that mark away.
+ */
+function withoutSecondMarks(change: SetupChange, was: Rows): SetupChange {
+  const added = change.rows.flatMap((one) =>
+    one.do === "add" && one.kind === "weekExceptions" ? [one.row] : []
+  );
+  const kept = new Set<object>(
+    marksToAdd([...was.weekExceptions.values()], added)
+  );
+  return {
+    ...change,
+    rows: change.rows.filter(
+      (one) =>
+        one.do !== "add" || one.kind !== "weekExceptions" || kept.has(one.row)
+    )
+  };
+}
+
+/**
+ * Camp words as the core would keep them: tidied, or taken away where what was typed is Shoresh's
+ * own word (CORE-1.34 to 1.37).
+ */
+function withWordsAsKept(
+  change: SetupChange,
+  words: () => CampWordsNow
+): Answer<SetupChange> {
+  const sent = campWordsSent(change);
+  if (sent.length === 0) {
+    return { answer: change };
+  }
+  const unknown = sent.find(({ term }) => !words().isTerm(term));
+  if (unknown !== undefined) {
+    return refused("noSuchTerm", { kind: "campWords", id: unknown.term });
+  }
+  const asKept = words().asKept(sent);
+  if ("failure" in asKept) {
+    return asKept;
+  }
+  const kept = new Map(asKept.answer.map((word) => [word.term, word]));
+  return {
+    answer: {
+      ...change,
+      rows: change.rows.flatMap((one): RowChange[] => {
+        if (one.do === "delete" || one.kind !== "campWords") {
+          return [one];
+        }
+        const { term } = one.row;
+        const row = kept.get(term);
+        if (row !== undefined) {
+          return [{ ...one, row }];
+        }
+        return one.do === "add"
+          ? []
+          : [{ do: "delete", kind: "campWords", id: term }];
+      })
+    }
+  };
+}
+
+/** The camp words a change adds or changes: the core is asked about them. */
+export function campWordsSent({ rows }: SetupChange): CampWord[] {
+  return rows.flatMap((one) =>
+    one.do !== "delete" && one.kind === "campWords" ? [one.row] : []
+  );
 }
 
 /** Puts the rows sent in `rows` and takes the deleted out, or says which can't be. */
@@ -397,22 +286,34 @@ function apply({ season, rows: changes }: SetupChange, rows: Rows): Refused {
 }
 
 /**
- * Takes out every row that goes with one no longer there. Once through is enough: `LINKS` has each
- * kind after the kinds it points at.
+ * Takes out every row that goes with one no longer there, and blanks a link that may point at none.
+ * Once through is enough: `LINKS` has each kind after the kinds it points at.
  */
 function takeWhatGoes(was: Rows, rows: Rows): void {
   for (const { from, field, to, onDelete } of LINKS) {
-    if (onDelete === "goes") {
-      for (const [id, row] of anyRows(rows, from)) {
-        const target = row[field];
-        if (
-          typeof target === "string" &&
-          !anyRows(rows, to).has(target) &&
-          anyRows(was, to).has(target)
-        ) {
-          anyRows(rows, from).delete(id);
-        }
+    if (onDelete === "refuses") {
+      continue;
+    }
+    for (const [id, row] of anyRows(rows, from)) {
+      const target = row[field];
+      if (
+        typeof target !== "string" ||
+        anyRows(rows, to).has(target) ||
+        !anyRows(was, to).has(target)
+      ) {
+        continue;
       }
+      if (onDelete === "goes") {
+        anyRows(rows, from).delete(id);
+      } else {
+        anyRows(rows, from).set(id, { ...row, [field]: null });
+      }
+    }
+  }
+  // A set with no time has no last one either.
+  for (const [id, set] of rows.electiveSets) {
+    if (set.timeBlock === null && set.lastTimeBlock !== null) {
+      rows.electiveSets.set(id, { ...set, lastTimeBlock: null });
     }
   }
 }
@@ -476,12 +377,16 @@ function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
       ? refused("holdsNoGroup", about)
       : refused("linkToNothing", { ...about, link: cut.field });
   }
-  const targets = TARGETS.find((one) => one.kind === kind);
-  if (targets !== undefined) {
-    const given = targets.fields.filter((field) => fields[field] !== null);
-    if (given.length < 1 || given.length > targets.most) {
-      return refused("wrongTargets", about);
-    }
+  // Deleted in the same change: said, not quietly left with none.
+  const blanked = LINKS.find(
+    ({ from, field, to, onDelete }) =>
+      from === kind &&
+      onDelete === "blanks" &&
+      typeof fields[field] === "string" &&
+      !anyRows(rows, to).has(fields[field])
+  );
+  if (blanked !== undefined) {
+    return refused("linkToNothing", { ...about, link: blanked.field });
   }
   const before = anyRows(was, kind).get(id);
   if (before === undefined) {
@@ -491,48 +396,50 @@ function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
     ({ from, field, partOf }) =>
       from === kind && partOf === true && before[field] !== fields[field]
   );
-  if (moved !== undefined) {
-    return refused("cantMove", { ...about, link: moved.field });
-  }
-  // A group moves only inside its own program (DIV-1.2).
-  const programOf = (all: Rows, group: AnyRow): string | undefined =>
-    all.divisions.get(String(group["division"]))?.program;
-  return kind === "groups" && programOf(was, before) !== programOf(rows, fields)
-    ? refused("cantMove", { ...about, link: "program" })
-    : null;
+  return moved === undefined
+    ? null
+    : refused("cantMove", { ...about, link: moved.field });
 }
 
-/** Why one row sent is refused by its kind's own rules, in today's words. */
-function refusedByRule(
-  { kind, row }: SentChange,
-  was: Rows,
-  about: About
-): Refused {
+/**
+ * Why a row can't be kept as it is: something in it is no value of its field. The rules have said
+ * what they have to say by now, so this is only what they let by.
+ */
+function unkeepable({ kind, row }: SentChange, rows: Rows): Refused {
   const id = keyOf(kind, row);
-  if (kind === "campWords" && !about.words().isTerm(id)) {
-    return refused("noSuchTerm", { kind, id });
-  }
-  const rule = REFUSALS[kind] as
-    ((row: object, about: About, savedName: unknown) => Refusal[]) | undefined;
-  const kept: readonly object[] =
-    kind === "seasons" ? [about.next.season] : about.next[kind];
-  const [first] =
-    rule?.(
-      kept.find((one) => keyOf(kind, one) === id) ?? row,
-      about,
-      anyRows(was, kind).get(id)?.["name"]
-    ) ?? [];
-  return first === undefined
+  const read = readAs<unknown>(rowKinds[kind], anyRows(rows, kind).get(id));
+  return "answer" in read || read.failure.kind !== "refused"
     ? null
-    : refused("notAllowed", { kind, id, ...first });
+    : refused(read.failure.problem.says, {
+        kind,
+        id,
+        field: read.failure.problem.field ?? ""
+      });
 }
+
+const said = (why: RowRefused | null): Refused =>
+  why === null ? null : refused("notAllowed", { ...why });
 
 export function planChange(
   from: PlanFrom,
-  change: SetupChange
+  asked: SetupChange
 ): Answer<Planned> {
   const was = rowsOf(from.now, from.campWords);
   const rows = rowsOf(from.now, from.campWords);
+  const first = refusedAtOnce(
+    sentIn(asked),
+    from.campWords,
+    from.otherSeasons,
+    from.words
+  );
+  if (first !== null) {
+    return refused("notAllowed", { ...first });
+  }
+  const worded = withWordsAsKept(withoutSecondMarks(asked, was), from.words);
+  if ("failure" in worded) {
+    return worded;
+  }
+  const change = worded.answer;
   const unapplied = apply(change, rows);
   if (unapplied !== null) {
     return unapplied;
@@ -540,37 +447,33 @@ export function planChange(
   if (from.now !== null && rows.seasons.size === 0) {
     return { answer: { next: null, weeksFollowed: null } };
   }
-  const sent = change.rows.filter((row) => row.do !== "delete");
+  const sent = sentIn(change);
+  fillInLastBlocks(sent, was, rows);
   takeWhatGoes(was, rows);
   takeEmptyHolders(rows);
   const next = setupOf(rows);
   if (next === null) {
     return refused("noSuchSeason", { season: change.season });
   }
-  const groups = new Set(
-    sent.flatMap(({ kind, row }) => (kind === "groups" ? [row.id] : []))
-  );
-  const about: About = {
-    otherSeasons: from.otherSeasons,
-    next,
-    words: from.words
-  };
+  const idsSent = (of: Kind): Set<string> =>
+    new Set(
+      sent.flatMap(({ kind, row }) => (kind === of ? [keyOf(kind, row)] : []))
+    );
   const problem =
     firstOf(sent, (row) => misplaced(row, was, rows)) ??
     brokenLink(was, rows) ??
-    wrongHolder(rows, groups) ??
-    firstOf(sent, (row) => refusedByRule(row, was, about));
-  if (problem !== null) {
-    return problem;
-  }
-  const followed = followDays(sent, was, next, from);
-  return {
-    answer: {
-      next:
-        followed !== null && "moved" in followed ? moved(next, followed) : next,
-      weeksFollowed: followed
-    }
-  };
+    said(
+      refusedByRule(sent, {
+        otherSeasons: from.otherSeasons,
+        was: from.now,
+        next,
+        whoSent: idsSent("whoRows"),
+        words: from.words
+      })
+    ) ??
+    wrongHolder(rows, idsSent("groups")) ??
+    firstOf(sent, (row) => unkeepable(row, rows));
+  return problem ?? followed(sent, was, next, from);
 }
 
 function firstOf(
@@ -586,38 +489,67 @@ function firstOf(
   return null;
 }
 
-/** WEEK-2.7: a program's days changed, and the change doesn't write the weeks itself. */
-function followDays(
+const sentIn = ({ rows }: SetupChange): SentChange[] =>
+  rows.filter((row) => row.do !== "delete");
+
+/** The program whose days this change changes, unless it writes the weeks itself (WEEK-2.7). */
+function programWithNewDays(
+  sent: readonly SentChange[],
+  was: Rows
+): string | null {
+  if (sent.some(({ kind }) => kind === "weeks")) {
+    return null;
+  }
+  for (const { kind, row } of sent) {
+    const days = kind === "programs" ? was.programs.get(row.id)?.days : null;
+    if (
+      kind === "programs" &&
+      days != null &&
+      WEEKDAYS.some((day) => days.includes(day) !== row.days.includes(day))
+    ) {
+      return row.id;
+    }
+  }
+  return null;
+}
+
+/**
+ * The setup with its weeks on a program's new days. They are saved with the days or not at all: a
+ * week that can't be saved refuses the days too, saying so before why (`WeeksFollowSave`).
+ */
+function followed(
   sent: readonly SentChange[],
   was: Rows,
   next: SeasonSetup,
-  { scheduled }: PlanFrom
-): WeeksFollowed | null {
-  const changed = sent.some(({ kind, row }) => {
-    if (kind !== "programs") {
-      return false;
-    }
-    const days = was.programs.get(row.id)?.days;
-    return (
-      days !== undefined &&
-      WEEKDAYS.some((day) => days.includes(day) !== row.days.includes(day))
-    );
+  { scheduled, words }: PlanFrom
+): Answer<Planned> {
+  const program = programWithNewDays(sent, was);
+  const weeksFollowed =
+    program === null
+      ? null
+      : weeksFollow(next.season, next.weeks, next.programs, scheduled);
+  if (
+    program === null ||
+    weeksFollowed === null ||
+    !("moved" in weeksFollowed)
+  ) {
+    return { answer: { next, weeksFollowed } };
+  }
+  const to = new Map(weeksFollowed.moved.map((week) => [week.week, week]));
+  const weeks = next.weeks.map((week) => {
+    const { startDate, endDate } = to.get(week.id) ?? week;
+    return { ...week, startDate, endDate };
   });
-  return changed && !sent.some(({ kind }) => kind === "weeks")
-    ? weeksFollow(next.season, next.weeks, next.programs, scheduled)
-    : null;
-}
-
-function moved(
-  setup: SeasonSetup,
-  { moved: weeks }: Extract<WeeksFollowed, { moved: unknown }>
-): SeasonSetup {
-  const to = new Map(weeks.map((week) => [week.week, week]));
-  return {
-    ...setup,
-    weeks: setup.weeks.map((week) => {
-      const { startDate, endDate } = to.get(week.id) ?? week;
-      return { ...week, startDate, endDate };
-    })
-  };
+  for (const week of weeks.filter(({ id }) => to.has(id))) {
+    const others = weeks.filter(({ id }) => id !== week.id);
+    const why = weekRefusal(week, others, words().words, week.name);
+    if (why !== null) {
+      return refused("notAllowed", {
+        kind: "programs",
+        id: program,
+        words: weeksCouldNotFollow(why, words().words)
+      });
+    }
+  }
+  return { answer: { next: { ...next, weeks }, weeksFollowed } };
 }

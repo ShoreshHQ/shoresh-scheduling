@@ -17,6 +17,7 @@ import {
   type Row
 } from "./camp-week.ts";
 import type { Person } from "./people.ts";
+import type { Answer } from "../../screens/records/failure.ts";
 import {
   LIST_KINDS,
   rowKinds,
@@ -46,6 +47,7 @@ const OTHER_TABLES: Readonly<Partial<Record<Kind, Table>>> = {
   campWords: { table: "campWord", key: ["term"] },
   programs: { table: "program", key: ["season", "id"] },
   weeks: { table: "week", key: ["season", "id"] },
+  whoRows: { table: "whoRow", key: ["season", "id"] },
   weekExceptions: { table: "weekException", key: ["season", "week", "id"] }
 };
 
@@ -63,16 +65,15 @@ export function campWordsNow(
   core: Core,
   campWords: SeasonSetup["campWords"]
 ): CampWordsNow {
-  const { kind, json } = core.ask(
-    new TextEncoder().encode(setupWordsRequest(campWords))
-  );
-  if (kind !== "answer") {
+  const ask = (request: string): Answer<unknown> =>
+    JSON.parse(
+      new TextDecoder().decode(core.ask(new TextEncoder().encode(request)).json)
+    ) as Answer<unknown>;
+  const reply = ask(setupWordsRequest(campWords));
+  if ("failure" in reply) {
     throw new Error("the core refused the camp's words");
   }
-  const { answer } = JSON.parse(new TextDecoder().decode(json)) as {
-    answer: SetupWordsAnswer;
-  };
-  return setupWordsIn(answer);
+  return setupWordsIn(campWords, reply.answer as SetupWordsAnswer, ask);
 }
 
 export class CampSetupRows implements SetupKept {
@@ -98,7 +99,8 @@ export class CampSetupRows implements SetupKept {
        ${isCamps ? "" : `WHERE "season" = ?`} ORDER BY "${key.at(-1) ?? ""}"`,
       ...(isCamps ? [] : [season])
     ).map(withYesOrNo);
-    return kind === "programs"
+    // Days are kept as their own JSON text.
+    return rowKinds[kind].fields.includes("days")
       ? rows.map((row) => ({
           ...row,
           days: kept(textIn(row["days"] as string))

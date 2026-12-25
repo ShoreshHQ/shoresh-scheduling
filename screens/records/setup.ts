@@ -31,9 +31,12 @@ import {
   id,
   list,
   oneOf,
+  orBlank,
   orNull,
   record,
   recordAnd,
+  text,
+  typed,
   whole,
   yes,
   type Of,
@@ -51,8 +54,22 @@ export interface CampSetup {
 }
 
 const ofProgram = { program: id };
+const length = orNull(whole(1, 99));
 
-/** Every kind of row setup has, as it is kept. A row is found by its `id`; a camp word by its `term`. */
+/** What a fixed and a recurring activity both have beside what a week needs of them. */
+const setTime = {
+  ...ofProgram,
+  /** Where it starts. A kept one may have none only if it was made before these were kept. */
+  timeBlock: orNull(id),
+  /** Where it ends: worked out from its length whenever that or its start changes. */
+  lastTimeBlock: orNull(id),
+  length
+};
+
+/**
+ * Every kind of row setup has, as it is kept. A row is found by its `id`; a camp word by its `term`.
+ * A program's week (`setupKinds`) needs only some of a row's fields: the others are here.
+ */
 export const rowKinds = {
   seasons: season,
   /** The camp's, not one season's: they are read and saved with any season of it. */
@@ -68,10 +85,33 @@ export const rowKinds = {
   offTimes: setupKinds.offTimes,
   staffMembers: setupKinds.staffMembers,
   leaders: setupKinds.leaders,
-  fixedActivities: recordAnd(setupKinds.fixedActivities, ofProgram),
-  recurringActivities: recordAnd(setupKinds.recurringActivities, ofProgram),
-  electiveSets: setupKinds.electiveSets,
-  offerings: setupKinds.offerings,
+  fixedActivities: recordAnd(setupKinds.fixedActivities, {
+    ...setTime,
+    /** CORE-3.7: on `earlyDay` it starts this many time blocks before its own. */
+    earlyBlocks: orNull(whole(0, 99)),
+    earlyDay: orNull(weekday)
+  }),
+  recurringActivities: recordAnd(setupKinds.recurringActivities, {
+    ...setTime,
+    days: list(weekday, 7)
+  }),
+  /** ELECT-7.1, 7.5: a set's time is a time block, a later last one for a double period, its days. */
+  electiveSets: recordAnd(setupKinds.electiveSets, {
+    timeBlock: orNull(id),
+    lastTimeBlock: orNull(id),
+    days: list(weekday, 7)
+  }),
+  offerings: recordAnd(setupKinds.offerings, {
+    minimumToRun: orNull(whole(1, 99999))
+  }),
+  /** Who a recurring activity or an elective set is for: a division or a group. None: everyone. */
+  whoRows: record({
+    id,
+    recurringActivity: orNull(id),
+    electiveSet: orNull(id),
+    division: orNull(id),
+    group: orNull(id)
+  }),
   weekExceptions: recordAnd(setupKinds.weekExceptions, { week: id })
 };
 export type Kind = keyof typeof rowKinds;
@@ -111,19 +151,63 @@ export const uses = record({ schedules: whole(0, 1_000_000) });
 export type Uses = Of<typeof uses>;
 
 /**
- * A time block as it is sent: one with no name is named by its times, and one with no part of day
- * gets the one its start is in (PROG-1.4).
+ * Rows as they are sent. What a person types may be blank, too long or too small: `setup/`'s rules
+ * say so in the camp's own words, and none of it is ever kept (setup-plan.ts).
  */
-const sentTimeBlock = record({
-  id,
-  program: id,
-  name: orNull(name),
-  startTime: clock,
-  endTime: clock,
-  partOfDay: orNull(oneOf("Morning", "Afternoon")),
-  sortOrder: order
-});
-const sentKinds = { ...rowKinds, timeBlocks: sentTimeBlock };
+const named = { name: typed };
+const count = (most: number): Shape<number | null> =>
+  orNull(whole(-most, most));
+const sentKinds = {
+  ...rowKinds,
+  seasons: recordAnd(rowKinds.seasons, {
+    ...named,
+    startDate: orBlank(date),
+    endDate: orBlank(date)
+  }),
+  campWords: recordAnd(rowKinds.campWords, { singular: typed, plural: typed }),
+  programs: recordAnd(rowKinds.programs, named),
+  weeks: recordAnd(rowKinds.weeks, {
+    ...named,
+    startDate: orBlank(date),
+    endDate: orBlank(date)
+  }),
+  divisions: recordAnd(rowKinds.divisions, named),
+  groups: recordAnd(rowKinds.groups, named),
+  /** One with no name is named by its times; one with no part of day gets its start's (PROG-1.4). */
+  timeBlocks: recordAnd(rowKinds.timeBlocks, {
+    name: orNull(typed),
+    startTime: orBlank(clock),
+    endTime: orBlank(clock),
+    partOfDay: orNull(oneOf("Morning", "Afternoon"))
+  }),
+  locations: recordAnd(rowKinds.locations, {
+    ...named,
+    groupsThatFit: count(9999),
+    area: orNull(typed)
+  }),
+  activities: recordAnd(rowKinds.activities, {
+    ...named,
+    length: count(99),
+    timesPerWeekMin: count(99),
+    timesPerWeekMax: count(99),
+    groupsAtOnce: count(999),
+    earlyWeekCount: count(99)
+  }),
+  staffMembers: recordAnd(rowKinds.staffMembers, named),
+  fixedActivities: recordAnd(rowKinds.fixedActivities, {
+    ...named,
+    length: count(99)
+  }),
+  recurringActivities: recordAnd(rowKinds.recurringActivities, {
+    ...named,
+    length: count(99)
+  }),
+  electiveSets: recordAnd(rowKinds.electiveSets, named),
+  offerings: recordAnd(rowKinds.offerings, {
+    seats: count(99999),
+    minimumToRun: count(99999)
+  })
+};
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 
 /** A row added or changed is sent whole: every field, as it should be. */
@@ -170,28 +254,34 @@ export const setupChange = record({
 });
 export type SetupChange = Of<typeof setupChange>;
 
+const moved = list(
+  record({
+    week: id,
+    wasStart: date,
+    wasEnd: date,
+    startDate: date,
+    endDate: date
+  }),
+  MANY
+);
+/** The sentence that says it, in the camp's words. */
+const said = text(100_000);
+
 /** What the season's weeks did when a program's days changed (WEEK-2.7, setup/weeks-follow.ts). */
-const weeksFollowed: Shape<WeeksFollowed> = (value, at) => {
+const weeksFollowed: Shape<WeeksFollowed & { readonly said: string }> = (
+  value,
+  at
+) => {
   if (hasField(value, "moved")) {
-    return record({
-      moved: list(
-        record({
-          week: id,
-          wasStart: date,
-          wasEnd: date,
-          startDate: date,
-          endDate: date
-        }),
-        MANY
-      )
-    })(value, at);
+    return record({ moved, said })(value, at);
   }
   return hasField(value, "week")
-    ? record({ left: oneOf("dayHeld"), week: id })(value, at)
+    ? record({ left: oneOf("dayHeld"), week: id, said })(value, at)
     : record({
         left: oneOf("otherCount"),
         now: whole(0, MANY),
-        would: whole(0, MANY)
+        would: whole(0, MANY),
+        said
       })(value, at);
 };
 

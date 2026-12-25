@@ -19,9 +19,11 @@ import {
   type WeekToStart
 } from "./setup.ts";
 import { keyOf, planChange } from "./setup-plan.ts";
+import { isSame } from "./setup-refusals.ts";
 import type { CampWordsNow } from "./setup-words.ts";
-import { WEEKDAYS } from "../setup/weekdays.ts";
 import { startWeek, type SetTimed } from "./start.ts";
+import { groupsAway } from "../setup/week-exceptions.ts";
+import { weeksFollowedSays } from "../setup/weeks-follow.ts";
 
 /** A started week as far as setup needs it: what its days name, by the names they were kept with. */
 export interface KeptSchedule {
@@ -95,18 +97,6 @@ export async function printOf(request: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0")
   ).join("");
-}
-
-/** Whether two rows of a kind say the same, whatever order their fields are in. */
-function isSame(a: object | undefined, b: object): boolean {
-  const before = a as Readonly<Record<string, unknown>> | undefined;
-  return (
-    before !== undefined &&
-    Object.entries(b).every(
-      ([field, value]) =>
-        JSON.stringify(before[field]) === JSON.stringify(value)
-    )
-  );
 }
 
 /** One kind's rows by key. */
@@ -233,7 +223,19 @@ export class SetupStore {
     if ("failure" in planned) {
       return planned;
     }
-    const { next, weeksFollowed } = planned.answer;
+    const { next, weeksFollowed: did } = planned.answer;
+    const weeksFollowed =
+      did === null || next === null
+        ? null
+        : {
+            ...did,
+            said: weeksFollowedSays(
+              did,
+              next.season,
+              now?.setup.weeks ?? [],
+              words().words
+            )
+          };
     const all = differences(now?.setup ?? { campWords }, next);
     const written = next === null ? withoutWords(all) : all;
     if (
@@ -269,37 +271,33 @@ export class SetupStore {
         return { answer: { started: false } };
       }
       const { setup } = now;
-      const setTimed = (
-        { id, program: its }: { readonly id: string; readonly program: string },
-        kind: "fixedActivity" | "recurringActivity"
-      ): SetTimed => ({
-        program: its,
-        // When it meets isn't kept yet, so it is taken to have a time.
-        timeBlock: "not kept yet",
-        days: null,
-        weeksOff: setup.weekExceptions
+      const weeksOff = (
+        kind: "fixedActivity" | "recurringActivity",
+        id: string
+      ): string[] =>
+        setup.weekExceptions
           .filter((mark) => mark[kind] === id)
-          .map(({ week: off }) => off)
-      });
+          .map(({ week: off }) => off);
       const started = startWeek(
         {
           ...setup,
-          groupsAway: setup.weekExceptions.flatMap(({ week: off, group }) =>
-            group === null ? [] : [{ week: off, group }]
+          groupsAway: groupsAway(setup.weekExceptions),
+          fixedActivities: setup.fixedActivities.map(
+            ({ id, program: its, timeBlock }): SetTimed => ({
+              program: its,
+              timeBlock,
+              weeksOff: weeksOff("fixedActivity", id),
+              days: null
+            })
           ),
-          fixedActivities: setup.fixedActivities.map((row) =>
-            setTimed(row, "fixedActivity")
+          recurringActivities: setup.recurringActivities.map(
+            ({ id, program: its, timeBlock, days }): SetTimed => ({
+              program: its,
+              timeBlock,
+              weeksOff: weeksOff("recurringActivity", id),
+              days
+            })
           ),
-          recurringActivities: setup.recurringActivities.map((row) =>
-            setTimed(row, "recurringActivity")
-          ),
-          // Which program a set is for isn't kept yet, so it may be this one.
-          electiveSets: setup.electiveSets.map(() => ({
-            timeBlock:
-              setup.timeBlocks.find((block) => block.program === program)?.id ??
-              null,
-            days: WEEKDAYS
-          })),
           // None are kept yet.
           specialDays: []
         },

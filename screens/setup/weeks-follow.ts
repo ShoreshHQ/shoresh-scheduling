@@ -4,12 +4,13 @@
  * dropped by it, and none loses a day its schedules hold: then every week stays as it is, and why
  * is said.
  *
- * Today's copy: Apex `SeasonWeeksFollow.followProgramDays`. Its sentences are not here: this says
- * what moved, or what stopped it, as data.
+ * Today's copy: Apex `SeasonWeeksFollow.followProgramDays`, and `WeeksFollowSave` for a week that
+ * can't be saved. What moved, or what stopped it, is said as data and as today's sentence.
  */
 import type { Program, Season, Week } from "./setup.ts";
-import { programDays } from "./weekdays.ts";
+import { programDays, timeOf, weekdayOf } from "./weekdays.ts";
 import { weeksOf } from "./weeks.ts";
+import type { SetupWords } from "./words.ts";
 
 export interface MovedWeek {
   readonly week: string;
@@ -90,4 +91,53 @@ export function weeksFollow(
       return now !== undefined && (date < now.startDate || date > now.endDate);
     });
   return held === undefined ? { moved } : { left: "dayHeld", week: held.week };
+}
+
+/**
+ * What the weeks did, in today's sentence (`SeasonWeeksFollow`). `weeks`: the season's, before any
+ * of them moved.
+ */
+export function weeksFollowedSays(
+  followed: WeeksFollowed,
+  season: Pick<Season, "endDate">,
+  weeks: readonly Week[],
+  words: SetupWords
+): string {
+  const nameOf = (id: string): string =>
+    weeks.find((week) => week.id === id)?.name ?? "";
+  if ("left" in followed) {
+    const why =
+      followed.left === "otherCount"
+        ? `on these days the ${words.sIn("Season")} would have ${String(followed.would)}, not ${String(followed.now)}`
+        : `${nameOf(followed.week)} has a schedule on a day it would no longer have`;
+    return `The ${words.pIn("Week")} were left as they are: ${why}. Change them on ${words.p("Week")}.`;
+  }
+  const { moved } = followed;
+  const length = (week: {
+    readonly startDate: string;
+    readonly endDate: string;
+  }): number => timeOf(week.endDate) - timeOf(week.startDate);
+  // The days of a whole week: the longest one moved, since a first or last week may be short.
+  const whole = moved.reduce((longest, week) =>
+    length(week) > length(longest) ? week : longest
+  );
+  const names = moved
+    .map(({ week }) => nameOf(week))
+    .join(moved.length === 2 ? " and " : ", ");
+  const said = `${names} now ${moved.length === 1 ? "runs" : "run"} ${weekdayOf(whole.startDate)} to ${weekdayOf(whole.endDate)}.`;
+  const last = weeks
+    .map((week) => ({
+      name: week.name,
+      ...(moved.find((one) => one.week === week.id) ?? week)
+    }))
+    .toSorted((a, b) => before(a.startDate, b.startDate))
+    .at(-1);
+  return last?.endDate === season.endDate && length(last) < length(whole)
+    ? `${said} ${last.name} stops at the ${words.sIn("Season")}'s last day.`
+    : said;
+}
+
+/** `WeeksFollowSave`: a week that can't be saved refuses the days with it. `why`: its own sentence. */
+export function weeksCouldNotFollow(why: string, words: SetupWords): string {
+  return `The ${words.pIn("Week")} couldn't follow the new days, so nothing was saved. ${why}`;
 }
