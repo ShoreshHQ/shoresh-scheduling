@@ -220,7 +220,7 @@ describe("special schedules and rainy days, walked", () => {
           .waitFor();
         await go(page, "generatedSchedule");
         await page.locator('[data-id="generate"] button').click();
-        await page.locator('[data-id="publish"]:visible').waitFor();
+        await weekOn(page, "generated-schedule").out.word.waitFor();
         await page.waitForTimeout(900);
         await go(page, "electiveSeats");
         const says = page.locator('[data-id="status"]:visible');
