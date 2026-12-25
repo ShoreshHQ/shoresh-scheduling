@@ -339,14 +339,14 @@ async function main([root, base, ...numbers]) {
     .filter((file) => file.endsWith(".test.ts") && file !== "strict.test.ts")
     .sort()
     .map((file) => `test/${file}`);
+  const testArgs = (file) => ["--test", "--test-concurrency=1", file];
   const ask = (file) => {
     // The local Worker's records: what one mistake wrote must not fail the next one's tests.
     rmSync(path.join(cloudflare, ".wrangler/state"), {
       recursive: true,
       force: true
     });
-    const args = ["--test", "--test-concurrency=1", file];
-    return run("node", args, cloudflare, limit);
+    return run("node", testArgs(file), cloudflare, limit);
   };
   const typesAllow = async () => {
     for (const name of readdirSync(cloudflare)) {
@@ -361,6 +361,12 @@ async function main([root, base, ...numbers]) {
   for (const file of tests) {
     const now = await ask(file);
     if (now !== "passed") {
+      // Once more in sight, or nobody could tell why.
+      spawnSync("node", testArgs(file), {
+        cwd: cloudflare,
+        stdio: "inherit",
+        timeout: limit
+      });
       throw new Error(`${file} ${now} with no mistake in it: nothing to learn`);
     }
   }
