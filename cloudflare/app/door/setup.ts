@@ -31,7 +31,7 @@ export function setup(here: Here): Family {
       "SeasonSetupController.saveRecords": (sent) => saveRecords(camp, sent),
       "SeasonSetupController.deletePreview": (sent) =>
         deletePreview(here, sent),
-      "SeasonSetupController.deleteRecord": (sent) => deleteRecord(here, sent),
+      "SeasonSetupController.deleteRecord": (sent) => deleteRecord(camp, sent),
       "SeasonSetupController.addWeeksFromSeasonDates": (sent) =>
         addWeeksFromSeasonDates(camp, sent),
       "SeasonSetupController.previewCopy": (sent) => previewCopy(camp, sent),

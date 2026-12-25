@@ -106,6 +106,17 @@ const build = async (): Promise<string> => {
   assert.ok("answer" in saved);
   return id;
 };
+/** What Generated Schedule asks about versions and publishing of that draft. */
+const ofDraft = (call: string, scheduleId: string, more: object = {}) =>
+  ask(`GeneratedScheduleController.${call}`, { scheduleId, ...more });
+const publish = async (draft: string): Promise<string> => {
+  const { revisions } = (await ofDraft("previewPublish", draft)) as Row;
+  const { published } = (await ofDraft("publish", draft, {
+    seenRevisions: revisions,
+    seenPublishedId: null
+  })) as { published: { id: string } };
+  return published.id;
+};
 const NOT_FOUND = "That was not found, or you do not have access to it.";
 
 beforeEach(() => {
@@ -276,6 +287,28 @@ describe("a new season", () => {
     const [added] = await seasons();
     assert.deepEqual((await setupOf(String(added?.["Id"]))).schedules, []);
     assert.equal((await setupOf(SEASON.id)).schedules.length, 1);
+  });
+});
+
+describe("two seasons", () => {
+  it("each have their own newest version on Roots, and their own week by hand", async () => {
+    const latest = async (seasonId: string): Promise<unknown> => {
+      const { latestVersion } = (await ask("RootsController.getTable", {
+        seasonId
+      })) as { latestVersion: Row | null };
+      return latestVersion?.["name"] ?? null;
+    };
+    await ofDraft("saveVersion", await build(), { name: "Mine" });
+    const other = await copy(SEASON.id, "2031-06-23", "Next Summer");
+    assert.equal(await latest(SEASON.id), "Mine");
+    assert.equal(await latest(other), null);
+    for (const id of [SEASON.id, other]) {
+      const { programs, weeks } = await camp.setup(id);
+      const [program, week] = [programs[0]?.id, weeks[0]];
+      assert.ok(program !== undefined && week);
+      const { days } = await camp.asSetUp(program, week.id);
+      assert.equal(days[0]?.date, week.startDate);
+    }
   });
 });
 
@@ -498,6 +531,56 @@ describe("an archived season", () => {
     await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
     await added("Activity", { Season__c: SEASON.id, Name: "Kites" });
     assert.equal((await seasons())[0]?.["Archived__c"], false);
+  });
+
+  it("keeps its versions and what is published as they are", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    const draft = await build();
+    const versionId = await ofDraft("saveVersion", draft, { name: "Mine" });
+    const seenPublishedId = await publish(draft);
+    const other = await copy(SEASON.id, "2031-06-23", "Next Summer");
+    await ask("SeasonArchive.archive", { seasonId: SEASON.id });
+    const before = camp.kept("schedules");
+    const { revisions } = (await ofDraft("previewPublish", draft)) as Row;
+    const changes: [string, object][] = [
+      ["saveVersion", { name: "Another" }],
+      ["deleteVersion", { versionId }],
+      ["restoreVersion", { versionId, seenRevisions: revisions }],
+      ["unpublish", { seenPublishedId }]
+    ];
+    // As it is, and once more as the page opens again.
+    for (let n = 0; n < 2; n++) {
+      for (const [call, more] of changes) {
+        await assert.rejects(ofDraft(call, draft, more), says(ARCHIVED), call);
+      }
+      await assert.rejects(
+        ask("SchedulesController.renameSchedule", {
+          scheduleId: versionId,
+          name: "Ours"
+        }),
+        says(ARCHIVED)
+      );
+      assert.deepEqual(camp.kept("schedules"), before);
+      open(MEDIUM);
+    }
+
+    // The other season's own are saved as ever.
+    const { programs, weeks } = await camp.setup(other);
+    const [program, week] = [programs[0]?.id, weeks[0]?.id];
+    assert.ok(program !== undefined && week !== undefined);
+    const [mine] = before;
+    const theirs = { ...mine, id: "theirs", program, week };
+    camp.keep([{ kind: "schedules", id: "theirs", row: theirs }]);
+    assert.equal(camp.kept("schedules").length, before.length + 1);
+
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    await ofDraft("unpublish", draft, { seenPublishedId });
+    // Published once, it is history: the season stays.
+    const asked = await question(SEASON.id);
+    assert.equal(asked["archivable"], true);
+    await assert.rejects(remove(SEASON.id), (error: { body: Row }) =>
+      String(error.body["message"]).includes('kept as history')
+    );
   });
 
   it("is the one named, and no other", async () => {

@@ -187,16 +187,7 @@ export function weeks(here: Here): Family {
         refuseTheRest(sent, ["request"]);
         const asked = sent["request"] as Sent;
         refuseTheRest(asked, REQUEST);
-<<<<<<< HEAD
-        if (!BUILDS.has(String(asked["action"]))) {
-          throw refusalFromServer(
-            "This copy can't keep versions yet, so it doesn't replace a built week."
-          );
-        }
         const { season } = await setup(asked["weekId"]);
-=======
-        const { season } = await setup();
->>>>>>> origin/feat/app-versions
         const [program, weekId] = [
           textOr(asked["programId"], ""),
           textOr(asked["weekId"], "")
@@ -215,11 +206,7 @@ export function weeks(here: Here): Family {
             days: daysFrom(asked["days"]),
             notes
           },
-<<<<<<< HEAD
-          [await startedFrom(camp, draft, weekId)]
-=======
-          [...(kept?.rows ?? []), await startedFrom(camp, draft)]
->>>>>>> origin/feat/app-versions
+          [...(kept?.rows ?? []), await startedFrom(camp, draft, weekId)]
         );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {

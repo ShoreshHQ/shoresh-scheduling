@@ -57,7 +57,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 
 - **Say which season.** A camp may have several: `camp.setup(of)` and `camp.changeSetup(plan, { of })` take a season's
   id or any row's of it, and refuse one that is gone. With none, it is the season the screens open on. The camp's
-  words are `camp.campWords()`. Your own `camp.keep` of a schedule must ask `camp.isArchived` first.
+  words are `camp.campWords()`. `camp.keep` refuses any row of an
+  archived season's schedules.
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
