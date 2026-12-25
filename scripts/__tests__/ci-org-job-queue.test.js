@@ -4,23 +4,23 @@ const yaml = require("js-yaml");
 
 // CI-8 (docs/ci-setup.md): the org job takes turns in one line, and a nightly or by-hand run
 // tests the branch as it is when the job starts.
-const TEXT = fs.readFileSync(
-  path.join(__dirname, "..", "..", ".github", "workflows", "ci.yml"),
-  "utf8"
-);
-const WORKFLOW = yaml.load(TEXT);
+const DIR = path.join(__dirname, "..", "..", ".github", "workflows");
+const load = (file) => yaml.load(fs.readFileSync(path.join(DIR, file), "utf8"));
+const WORKFLOW = load("ci-org.yml");
 const JOB = WORKFLOW.jobs["scratch-org"];
 
 describe("CI-8: the org job", () => {
   it("is the only job that touches the shared test org", () => {
-    const users = Object.entries(WORKFLOW.jobs)
-      .filter(([, job]) =>
-        /SFDX_AUTH_URL_CI|sf org login|shared-test-org/.test(
-          JSON.stringify(job)
+    const users = fs.readdirSync(DIR).flatMap((file) =>
+      Object.entries(load(file).jobs)
+        .filter(([, job]) =>
+          /SFDX_AUTH_URL_CI|sf org login|shared-test-org/.test(
+            JSON.stringify(job)
+          )
         )
-      )
-      .map(([id]) => id);
-    expect(users).toEqual(["scratch-org"]);
+        .map(([id]) => `${file} ${id}`)
+    );
+    expect(users).toEqual(["ci-org.yml scratch-org"]);
   });
 
   it("queues behind others in one shared group and never cancels one", () => {
@@ -43,12 +43,11 @@ describe("CI-8: the org job", () => {
   });
 
   it("never cancels or replaces a waiting nightly or by-hand run at the workflow level", () => {
-    // The workflow's group may cancel older pull request or push runs. A nightly or by-hand run
+    // The workflow's group may cancel older pull request runs. A nightly or by-hand run
     // has its own group (its run id): GitHub keeps one waiting run per group, so a shared group
     // would let a second by-hand run replace the first while it waits.
     const cancel = WORKFLOW.concurrency["cancel-in-progress"];
     expect(cancel).toContain("github.event_name == 'pull_request'");
-    expect(cancel).toContain("github.event_name == 'push'");
     expect(cancel).not.toContain("schedule");
     expect(cancel).not.toContain("workflow_dispatch");
     const group = WORKFLOW.concurrency.group;
@@ -86,5 +85,59 @@ describe("CI-8: the org job", () => {
       expect(names).toContain(n);
     }
     expect(JOB["timeout-minutes"]).toBe(90);
+  });
+});
+
+describe("which single changes need no batch", () => {
+  const { spawnSync } = require("child_process");
+  const os = require("os");
+  const step = WORKFLOW.jobs["pr-category"].steps.find(
+    (s) => s.id === "decide"
+  );
+  // Runs the workflow's own lines, with `judge` as the base branch's ci-pr-category.js.
+  const decide = (branch, judge, base = "main") => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-decide-"));
+    const git = judge === null ? "exit 1" : `cat "${dir}/judge.js"`;
+    fs.writeFileSync(path.join(dir, "judge.js"), judge || "");
+    fs.writeFileSync(path.join(dir, "git"), `#!/bin/sh\n${git}\n`, {
+      mode: 0o755
+    });
+    const out = path.join(dir, "out");
+    spawnSync("bash", ["-e", "-c", step.run], {
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_OUTPUT: out,
+        RUNNER_TEMP: dir,
+        BASE_REF: base,
+        HEAD_REF: branch
+      }
+    });
+    const text = fs.readFileSync(out, "utf8");
+    fs.rmSync(dir, { recursive: true, force: true });
+    return text.match(/^category=(.*)$/m)[1];
+  };
+  const says = (category) => `console.log("category=${category}\\nreason=x")`;
+
+  it("only one the org never sees", () => {
+    expect(decide("fix/a", says("docs"))).toBe("docs");
+    expect(decide("fix/a", says("screen"))).toBe("later");
+    expect(decide("fix/a", says("full"))).toBe("later");
+  });
+
+  it("not one stacked on another branch: its answer leaves out what that branch changes", () => {
+    expect(decide("fix/a", says("docs"), "feat/b")).toBe("later");
+  });
+
+  it("in doubt, it waits for a batch", () => {
+    expect(decide("fix/a", null)).toBe("later");
+    expect(decide("fix/a", "process.exit(1)")).toBe("later");
+  });
+
+  it("a batch gets what it needs, and everything in doubt", () => {
+    expect(decide("batch/1", says("screen"))).toBe("screen");
+    expect(decide("batch/1", says("full"))).toBe("full");
+    expect(decide("batch/1", null)).toBe("full");
   });
 });
