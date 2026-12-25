@@ -1955,18 +1955,27 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     }
   );
 
-  it.each([
-    ["a list", () => ["Activity", "Canoeing"].join("\n")],
-    ["one that can't be read", () => Promise.reject(new Error("gone"))]
-  ])(
-    "closed while a file was read, and opened again: that file, %s, says and shows nothing",
-    async (_, holds) => {
-      const element = await opened();
-      const slow = file("slow.csv", "");
+  describe("closed while a file was read, and opened again", () => {
+    const LIST = ["Activity", "Canoeing"].join("\n");
+    const slowly = (mock) => {
       let finish;
-      slow.text = () => new Promise((done) => (finish = done));
+      mock.mockReturnValueOnce(new Promise((done) => (finish = done)));
+      return (value) => finish(value);
+    };
+    const failing = () => Promise.reject(new Error("gone"));
+
+    /** Chooses the file, closes the list while `slow` waits, opens it again, then lets it answer. */
+    async function closedMeanwhile(
+      element,
+      slow,
+      { holds, answer, then = async () => {} }
+    ) {
+      const reading = jest.fn().mockResolvedValue(holds);
+      const finish = slowly(slow === "file" ? reading : slow);
       const input = $(element, 'input[data-id="file"]');
-      Object.defineProperty(input, "files", { value: [slow] });
+      Object.defineProperty(input, "files", {
+        value: [{ name: "slow.csv", text: reading }]
+      });
       input.dispatchEvent(new CustomEvent("change"));
       await flush();
       expect($(element, '[data-id="choose"]').disabled).toBe(true);
@@ -1974,16 +1983,65 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
       await flush();
       $(element, '[data-id="open"]').click();
       await flush();
-      finish(holds());
+      await then();
+      finish(answer);
       await flush();
       await flush();
-      expect($(element, '[data-id="error"]')).toBeNull();
-      expect($(element, '[data-id="save"]')).toBeNull();
+    }
+    const shownOf = (element) =>
+      ["error", "save", "choices-file"].filter((id) =>
+        $(element, `[data-id="${id}"]`)
+      );
+
+    it.each([
+      ["the file, a list", "file", () => LIST],
+      ["the file, one that can't be read", "file", failing],
+      ["the season's setup, which can't be read", getSetupToReview, failing],
+      ["what was answered before", getAnswers, () => []]
+    ])("shows nothing of it: %s", async (_, slow, answer) => {
+      const element = await opened();
+      await closedMeanwhile(element, slow, { holds: LIST, answer: answer() });
+      expect(shownOf(element)).toEqual([]);
       expect($(element, '[data-id="choose"]').disabled).toBe(false);
       await paste(element, ["Activity", "Hiking"].join("\n"));
       expect(rowsOf(element, "new")).toEqual(["Hiking"]);
-    }
-  );
+    });
+
+    it("never ends the read of the next file early", async () => {
+      const element = await opened();
+      let finishNext;
+      await closedMeanwhile(element, getAnswers, {
+        holds: LIST,
+        answer: [],
+        then: async () => {
+          finishNext = slowly(getAnswers);
+          await paste(element, ["Activity", "Hiking"].join("\n"));
+        }
+      });
+      expect(shownOf(element)).toEqual([]);
+      finishNext([]);
+      await flush();
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    });
+
+    it("doesn't say a file of camper choices is one", async () => {
+      const element = await openWith("", {
+        screenKey: "electives",
+        setup: SETUP
+      });
+      $(element, '[data-id="close"]').click();
+      await flush();
+      $(element, '[data-id="open"]').click();
+      await flush();
+      await closedMeanwhile(element, "file", {
+        answer: [
+          "Camper ID,Child's name,Chug choice 1,Chug choice 2",
+          "SYN-1,Maya Fernwood,Archery,Drama"
+        ].join("\n")
+      });
+      expect(shownOf(element)).toEqual([]);
+    });
+  });
 
   it("INGEST-1.6: pasted cells keep a file's limits: over 20,000 rows is refused", async () => {
     const element = await opened();
