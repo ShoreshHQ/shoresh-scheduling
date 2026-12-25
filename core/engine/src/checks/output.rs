@@ -51,7 +51,7 @@ fn lead_line(l: &LeadLine) -> Value {
 
 impl WalkRow {
     /// The row as the screens read it.
-    pub fn json(&self) -> Value {
+    pub fn fields(&self) -> Map<String, Value> {
         let Self {
             group,
             name,
@@ -62,7 +62,13 @@ impl WalkRow {
             .iter()
             .map(|(date, changes)| json!({ "dateValue": date, "changes": changes }))
             .collect();
-        json!({ "groupId": group, "name": name, "total": self.total(), "text": text, "days": days })
+        Map::from_iter([
+            ("groupId".to_owned(), group.clone()),
+            ("name".to_owned(), name.as_str().into()),
+            ("total".to_owned(), self.total().into()),
+            ("text".to_owned(), text.as_str().into()),
+            ("days".to_owned(), days.into()),
+        ])
     }
 }
 
@@ -132,7 +138,10 @@ pub fn write(checked: &Checked, days: &[ShownDay], when_none: WhenNone) -> Map<S
         put("leading", leading.iter().map(lead_line).collect());
     }
     if !walks.is_empty() || when_none == WhenNone::Empty {
-        put("walks", walks.iter().map(WalkRow::json).collect());
+        put(
+            "walks",
+            walks.iter().map(|row| row.fields().into()).collect(),
+        );
     }
     put("stillNeeded", needed.into());
     put("stillNeededBy", needed_by.into());

@@ -205,10 +205,11 @@ fn look(checked: &Checked) -> Vec<Value> {
 /// CORE-6.21: movement between areas of camp, noted beside what needs a look and never in it.
 fn movement(checked: &Checked) -> Vec<Value> {
     let rows = checked.walks.iter().map(|row| {
-        let mut out = row.json();
-        out["key"] = format!("walks|{}", text(Some(&row.group))).into();
-        out["kind"] = "walks".into();
-        out
+        let mut out = row.fields();
+        let key = format!("walks|{}", text(Some(&row.group)));
+        out.insert("key".into(), key.into());
+        out.insert("kind".into(), "walks".into());
+        Value::Object(out)
     });
     rows.collect()
 }
@@ -253,8 +254,8 @@ impl Measure<'_> {
         });
         // Only when there is some, so a camp with no areas reads as it did.
         let movement = movement(self.checked);
-        if !movement.is_empty() {
-            out["movement"] = movement.into();
+        if let (false, Some(out)) = (movement.is_empty(), out.as_object_mut()) {
+            out.insert("movement".into(), movement.into());
         }
         out
     }

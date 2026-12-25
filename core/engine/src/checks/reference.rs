@@ -1130,7 +1130,7 @@ impl<'a> Ctx<'a> {
                 ));
             }
         }
-        rows.sort_by(|a, b| b.0.cmp(&a.0));
+        rows.sort_by_key(|(total, _)| std::cmp::Reverse(*total));
         rows.into_iter().map(|(_, row)| row).collect()
     }
 
