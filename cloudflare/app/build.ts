@@ -48,7 +48,8 @@ const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
 export const BUILT = path.join(HERE, "built");
 /** What the `open-trial` Worker serves (trial/wrangler.jsonc). */
-export const ONLINE = path.join(REPO, "cloudflare/trial/built");
+/** What the `open-preview` Worker serves (trial/wrangler.app.jsonc): the app at the root of its own address. */
+export const ONLINE = path.join(REPO, "cloudflare/trial/built-app");
 
 /** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
 const fromRepo = createRequire(path.join(REPO, "package.json"));
@@ -341,9 +342,13 @@ export function nameOf(
  * The app as files a static host gives out, in `into` (the one the app's own tests use, or the open
  * trial's, `trial/built`, which the `open-trial` Worker serves). Returns the build's name.
  */
-export async function buildApp(into = BUILT): Promise<string> {
+export async function buildApp(
+  into = BUILT,
+  /** The path the app is given out under: "/try" for the tests, "" for an address of its own. */
+  base = DEFAULT_BASE
+): Promise<string> {
   rmSync(into, { recursive: true, force: true });
-  const out = path.join(into, DEFAULT_BASE);
+  const out = path.join(into, base);
   /** Everything but the pages: in one folder, named for the build (page/assets.ts). */
   const kept = new Map<string, string | Uint8Array>();
   const pages = new Map<string, string>();
@@ -434,7 +439,7 @@ export async function buildApp(into = BUILT): Promise<string> {
   writeFileSync(
     path.join(into, "_headers"),
     headersFor(
-      DEFAULT_BASE,
+      base,
       camps.map(({ key }) => key),
       true
     )
@@ -446,17 +451,17 @@ export async function buildApp(into = BUILT): Promise<string> {
 }
 
 /** The folder of the build's own files, in a folder `buildApp` made. */
-export function versionIn(into = BUILT): string {
-  const [one, ...more] = readdirSync(path.join(into, DEFAULT_BASE, "v"));
+export function versionIn(into = BUILT, base = DEFAULT_BASE): string {
+  const [one, ...more] = readdirSync(path.join(into, base, "v"));
   if (one === undefined || more.length > 0) {
     throw new Error(
       "There should be one build's files here, and there aren't."
     );
   }
-  return path.join(into, DEFAULT_BASE, "v", one);
+  return path.join(into, base, "v", one);
 }
 
 if (process.argv[1] === import.meta.filename) {
-  // `online`: into what the open-trial Worker serves, in place of the trial's own files.
-  await buildApp(process.argv[2] === "online" ? ONLINE : BUILT);
+  // `online`: into what the open-preview Worker serves, at the root of its own address.
+  await (process.argv[2] === "online" ? buildApp(ONLINE, "") : buildApp(BUILT));
 }

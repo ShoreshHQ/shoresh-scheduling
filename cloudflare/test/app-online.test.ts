@@ -62,9 +62,10 @@ describe("the app, built to be given out at /try/", () => {
 
   it("are Cloudflare's to take only as the Worker's own folder says", () => {
     const settings = readFileSync(
-      path.resolve(import.meta.dirname, "../trial/wrangler.jsonc"),
+      path.resolve(import.meta.dirname, "../trial/wrangler.app.jsonc"),
       "utf8"
     );
+    assert.match(settings, /"name":\s*"open-preview"/);
     assert.equal(
       path.resolve(
         path.resolve(import.meta.dirname, "../trial"),
@@ -74,7 +75,78 @@ describe("the app, built to be given out at /try/", () => {
     );
     assert.match(settings, /"html_handling":\s*"force-trailing-slash"/);
     assert.match(settings, /"not_found_handling":\s*"none"/);
-    assert.doesNotMatch(settings, /^\s*"(main|routes|vars|kv_namespaces)"/m);
+    assert.match(settings, /"workers_dev":\s*false/);
+    assert.doesNotMatch(
+      settings,
+      /^\s*"(main|routes|route|vars|kv_namespaces|account_id)"/m
+    );
+    // The present trial's own settings stay as they were, and serve another folder.
+    assert.notEqual(
+      /"name":\s*"([^"]+)"/.exec(
+        readFileSync(
+          path.resolve(import.meta.dirname, "../trial/wrangler.jsonc"),
+          "utf8"
+        )
+      )?.[1],
+      "open-preview"
+    );
+  });
+
+  it("is given out at the root of an address of its own, the same build, with the same strict rules", async () => {
+    const own = mkdtempSync(path.join(tmpdir(), "app-root-"));
+    try {
+      const again = await buildApp(own, "");
+      assert.equal(
+        again,
+        id,
+        "the build's name doesn't depend on where it is given out"
+      );
+      assert.deepEqual(readdirSync(own).sort(), [
+        "_headers",
+        "blank",
+        "index.html",
+        "medium",
+        "small",
+        "v"
+      ]);
+      const rules = readFileSync(path.join(own, "_headers"), "utf8");
+      assert.match(rules, /^\/\*\n/);
+      assert.doesNotMatch(rules, /\/try/);
+      assert.match(
+        rules,
+        /\n\/v\/\*\n {2}cache-control: public, max-age=31536000, immutable/
+      );
+      for (const page of ["/", "/small/", "/medium/", "/blank/"]) {
+        assert.match(
+          rules,
+          new RegExp(
+            `\\n${page}\\n {2}cache-control: public, max-age=0, must-revalidate, no-transform`
+          )
+        );
+      }
+      const server = await serveApp(0, own);
+      try {
+        const home = await fetch(server.url);
+        assert.equal(home.status, 200);
+        assert.equal(home.headers.get("content-security-policy"), POLICY);
+        assert.equal(
+          (await fetch(`${server.url}small`, { redirect: "manual" })).status,
+          307
+        );
+        assert.equal((await fetch(`${server.url}try/`)).status, 404);
+        assert.equal((await fetch(`${server.url}nothing/`)).status, 404);
+        assert.equal(
+          (await fetch(`${server.url}v/${id}/app.js`)).headers.get(
+            "cache-control"
+          ),
+          "public, max-age=31536000, immutable"
+        );
+      } finally {
+        await server.stop();
+      }
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   });
 
   it("name their build in every place a file is asked for, and leave none of its own words behind", () => {

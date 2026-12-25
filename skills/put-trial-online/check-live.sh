@@ -1,10 +1,13 @@
 #!/bin/sh
-# Looks at what a site gives out at /try/ and says what is wrong. It changes nothing.
-#   sh check-live.sh <host>          the host's name only, such as www.example.org
+# Looks at what an address gives out and says what is wrong. It changes nothing.
+#   sh check-live.sh <host>          the host's name only, such as try.example.org (the app at its root)
+#   PREFIX=/try sh check-live.sh <host>     the present trial, at /try/ of a site
+#   MAIN=www.example.org sh check-live.sh <host>   also looks that /try and /try/ of that site lead here
 # Needs curl. It prints one line for each thing looked at: ok, or WRONG with what it saw.
 # SCHEME=http (and a host with its port) is for trying this on this computer first (npm run app).
 host="$1"
 scheme="${SCHEME:-https}"
+p="${PREFIX-}"
 case "$host" in
   "" | */*) echo "Give the host's name only, such as www.example.org"; exit 2 ;;
   *:*) [ "$scheme" = http ] || { echo "Give the host's name only, such as www.example.org"; exit 2; } ;;
@@ -25,7 +28,7 @@ has() { printf '%s\n' "$1" | grep -q "$2"; }
 
 # The pages: strict policy, nothing may rewrite them, and they are looked at again each time.
 build=""
-for page in /try/ /try/small/ /try/medium/ /try/blank/; do
+for page in "$p/" "$p/small/" "$p/medium/" "$p/blank/"; do
   h="$(head_of "$page")"
   has "$h" '^http/[0-9.]* 200' && say ok "$page answers" || say WRONG "$page answers" "$(printf '%s' "$h" | head -1)"
   has "$h" "^content-security-policy: default-src 'none'" && say ok "$page has the strict policy" || say WRONG "$page has the strict policy" "none"
@@ -35,16 +38,16 @@ for page in /try/ /try/small/ /try/medium/ /try/blank/; do
 done
 
 # Every file a page asks for is in one folder for one build, and is kept for a year.
-curl -sS "$base/try/small/" > "$tmp/small.html"
+curl -sS "$base$p/small/" > "$tmp/small.html"
 build="$(grep -o 'v/[0-9a-f]\{12\}/' "$tmp/small.html" | sort -u)"
 [ "$(printf '%s\n' "$build" | grep -c .)" = 1 ] && say ok "the camp's page names one build ($build)" || say WRONG "the camp's page names one build" "$build"
-for other in /try/ /try/medium/ /try/blank/; do
+for other in "$p/" "$p/medium/" "$p/blank/"; do
   now="$(curl -sS "$base$other" | grep -o 'v/[0-9a-f]\{12\}/' | sort -u)"
   [ "$now" = "$build" ] && say ok "$other names the same build" || say WRONG "$other names the same build" "$now"
 done
 id="$(printf '%s' "$build" | sed 's#^v/##; s#/$##')"
 for file in app.js opening.js app.css core-worker.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
-  h="$(head_of "/try/v/$id/$file" -H 'accept-encoding: br, gzip')"
+  h="$(head_of "$p/v/$id/$file" -H 'accept-encoding: br, gzip')"
   has "$h" '^http/[0-9.]* 200' || { say WRONG "$file answers" "$(printf '%s' "$h" | head -1)"; continue; }
   has "$h" '^cache-control: public, max-age=31536000, immutable' && say ok "$file kept for a year" || say WRONG "$file cache-control" "$(printf '%s' "$h" | grep '^cache-control' | head -1)"
   has "$h" "^content-security-policy: default-src 'none'" || say WRONG "$file has the strict policy" "missing"
@@ -57,23 +60,33 @@ for file in app.js opening.js app.css core-worker.js engine.wasm camps/small.jso
 done
 
 # Addresses that are not there are 404, and the last slash is added.
-for none in /try/nothing-here /try/nothing-here/ /try/v/ "/try/v/$id/" "/try/v/000000000000/app.js" "/try/v/$id/nothing.js" /try/_headers; do
+for none in "$p/nothing-here" "$p/nothing-here/" "$p/v/" "$p/v/$id/" "$p/v/000000000000/app.js" "$p/v/$id/nothing.js" "$p/_headers" "$p/try/"; do
   h="$(head_of "$none")"
   has "$h" '^http/[0-9.]* 404' && say ok "$none is 404" || say WRONG "$none is 404" "$(printf '%s' "$h" | head -1)"
 done
-for slash in /try /try/small /try/medium /try/blank; do
+for slash in "$p/small" "$p/medium" "$p/blank"; do
   h="$(head_of "$slash")"
   has "$h" "^location: \(https://$host\)\?$slash/\$" && say ok "$slash goes to $slash/" || say WRONG "$slash goes to $slash/" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
 done
 if [ "$scheme" = https ]; then
-  curl -sS -o /dev/null -D - "http://$host/try/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || say WRONG "http goes to https" "no redirect"
+  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || say WRONG "http goes to https" "no redirect"
 fi
 
 # What the site itself keeps: its own home page is not ours.
-h="$(head_of /try/small/)"
+h="$(head_of "$p/small/")"
 for header in nel report-to; do
   has "$h" "^$header:" && echo "note   $header is set by the site itself; turning it off is Greg's choice"
 done
 
-[ "$bad" = 0 ] && echo "Everything looked at is as it should be." || echo "Something is WRONG (above): take /try down (part E) if it is more than a wording."
+# The site that used to hold it only leads here: /try and /try/ (not /tryouts) go to this address.
+if [ -n "${MAIN:-}" ]; then
+  for from in /try /try/; do
+    h="$(curl -sS -o /dev/null -D - "$scheme://$MAIN$from" | tr 'A-Z' 'a-z' | tr -d '\r')"
+    has "$h" "^location: $scheme://$host/\?\$" && say ok "$MAIN$from leads to $host" || say WRONG "$MAIN$from leads to $host" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
+  done
+  h="$(curl -sS -o /dev/null -D - "$scheme://$MAIN/tryouts" | tr 'A-Z' 'a-z' | tr -d '\r')"
+  has "$h" "^location: $scheme://$host" && say WRONG "$MAIN/tryouts is left alone" "it leads here" || say ok "$MAIN/tryouts is left alone"
+fi
+
+[ "$bad" = 0 ] && echo "Everything looked at is as it should be." || echo "Something is WRONG (above): take it down (part E or F8) if it is more than a wording."
 exit "$bad"

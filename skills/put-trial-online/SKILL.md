@@ -1,6 +1,6 @@
 ---
 name: put-trial-online
-description: Put Shoresh's open trial (the made-up camps at /try, static files only, no sign-in) online on a site's Cloudflare, check it, and take it down fast. Use only when Greg has decided to go online and named the site; never to rehearse, and never for the real app.
+description: Put Shoresh's open trial online on a site's Cloudflare (parts A to E: the made-up camps at /try, static files only), or the full app at its own subdomain (part F), check it, and take it down fast. Use only when Greg has decided to go online and named the site; never to rehearse, and never for the real app.
 ---
 
 # Put the open trial online
@@ -85,25 +85,59 @@ and look again before taking anything down.
 5. Nothing of anyone's is stored with us. Tabs already open keep working until closed.
 6. If the other site breaks, do step 1 first and look for the cause afterwards.
 
-## F. Putting the full app at /try/ instead of the present trial
+## F. The full app at its own address (try.shoreshscheduling.org)
 
-Same Worker, same two routes, same dry run; only what is built into `trial/built` differs.
+The full app is not put at `/try` of the main site. It is a Worker of its own, `open-preview`
+(`cloudflare/trial/wrangler.app.jsonc`), at the root of a subdomain of the domain Greg owns, so
+a page of the main site can't read a camp kept in the tab (each address keeps its own). The present
+trial and its Worker `open-trial` are not touched until part F8 says so. The address is written once,
+here, and everything below says `$PREVIEW_HOST`:
 
-1. Before building: run `npm run app:open-calls` (in `cloudflare/`) and read what still answers "That isn't
-   here yet"; the reviewers' lists must be done and the walks green on the commit you build.
-2. Build the engine for the browser: `core/build-wasm.sh --features live --target-dir target/live`.
-3. `cd cloudflare && npm run app:online` builds the app into `trial/built` (the three camps and the
-   choice page at `/try/`, every other file under `/try/v/<build id>/`, one `_headers`). Run
-   Then check it: `node --test --import ./test/limit.ts test/app-online.test.ts`.
-4. The dry run and the deploy are steps C4 and C5 above, unchanged.
-5. Check it live with `sh skills/put-trial-online/check-live.sh <host>` (pages' strict policy and
-   nosniff, one build id on every page, `/try/v/` files kept a year and compressed, 404s, redirects,
-   http to https, no cookie). Then D4 to D9 by hand, on a phone too.
-6. Go back to the present trial in one step: `npx wrangler rollback --config trial/wrangler.jsonc`
-   (not tried yet; try it once on the first deploy). If that fails: `npm run trial:build` and deploy
-   again with the same two routes.
-7. A tab open across a deploy asks only for its own build's folder. Once an old folder is gone it may say
-   a file didn't come; reloading fixes it. Kept work stays, as its key doesn't change between builds.
+    PREVIEW_HOST=try.shoreshscheduling.org
+    MAIN_HOST=shoreshscheduling.org
+
+Nothing here needs a paid plan or a second domain: a Worker's custom domain and a single redirect rule
+are free. If any screen asks to upgrade or to buy something, stop and tell Greg. No account id, key or
+address of a person goes in a file; Greg signs in to Cloudflare, an agent never does.
+
+1. **Look first, change nothing.** In the Cloudflare dashboard for the domain: no DNS record or Worker
+   already uses `$PREVIEW_HOST`; no Worker is called `open-preview`; `/try` and `/try/` on `$MAIN_HOST`
+   are served by `open-trial` (the present trial) and by nothing else; write down the redirect rules
+   that exist. Whole-site settings (Always Use HTTPS, HSTS, Bot Fight Mode, Network Error Logging,
+   Rocket Loader, Zaraz) are written down and left as they are.
+2. **Before building.** Run `npm run app:open-calls` (in `cloudflare/`) and read what still answers
+   "That isn't here yet"; the reviewers' lists are done and the walks are green on the commit built.
+3. **Build.** `core/build-wasm.sh --features live --target-dir target/live`, then `cd cloudflare &&
+   npm run app:online` (the app at the root of `trial/built-app`: the choice page, `/small/`, `/medium/`,
+   `/blank/`, and every other file under `/v/<build>/`). Check it:
+   `node --test --import ./test/limit.ts test/app-online.test.ts`.
+4. **Dry run.** `npx wrangler deploy --config trial/wrangler.app.jsonc --domain "$PREVIEW_HOST" --dry-run`.
+   It must name the Worker `open-preview`, show no bindings and no code of ours (a few hundred bytes), and
+   list the assets. If it shows anything else, stop.
+5. **Deploy.** The same command without `--dry-run`. Wrangler makes the DNS record for the custom domain.
+   Check at once: `sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` (pages' strict policy and
+   nosniff, one build everywhere, `/v/` files kept a year and squeezed, 404s, redirects, http to https,
+   no cookie). Then, in a private window, on a computer and a phone: choose a camp, Generate, reload, go
+   Back; the console shows no errors; no request leaves `$PREVIEW_HOST`; no `Cookie` header is sent with a
+   request (a cookie of the main site set for all its subdomains would be).
+6. **Lead people there.** Dashboard, Rules, Redirect Rules, one rule: when the host is `$MAIN_HOST` and
+   the path is exactly `/try` or exactly `/try/`, redirect (static) to `https://$PREVIEW_HOST/`, status
+   302 (301 only after Greg has seen it work for a while). Never "starts with /try": it would take
+   `/tryouts`. Redirect rules run before Workers, so `open-trial` stops answering those two paths and
+   nothing else. Check: `MAIN=$MAIN_HOST sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`.
+7. **Share** `https://$PREVIEW_HOST/`.
+8. **The way back, one step each.**
+   - Back to the present trial: disable that one redirect rule. `open-trial` still has its two routes
+     and answers `/try` again as before.
+   - Take the preview down: delete the Custom Domain of `open-preview` (Workers & Pages, `open-preview`,
+     Settings, Domains & Routes), which also removes its DNS record, then delete the Worker. The
+     preview address then answers nothing.
+   - Roll the preview back to its last build: `npx wrangler rollback --config trial/wrangler.app.jsonc`
+     (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again.
+9. A tab open across a deploy asks only for its own build's folder, so it can say a file didn't come
+   once the old folder is gone: reloading fixes it. Closing a tab erases its camp; a reload doesn't.
+10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
+    redirect has been seen working. That is a separate decision.
 
 ## Not covered here
 
