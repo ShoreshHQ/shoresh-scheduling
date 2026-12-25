@@ -201,7 +201,10 @@ export function weeks(here: Here): Family {
           asked["action"] === "StartOver"
             ? await startedOver(change, beside)
             : await camp.records.save(change, beside, (now, itsSetup) => {
-                refuseBySetup(now, itsSetup, change.days);
+                refuseBySetup(now, itsSetup, {
+                  days: change.days,
+                  onlyOpen: asked["action"] === "FillOpen"
+                });
               });
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {

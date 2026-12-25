@@ -18,8 +18,12 @@ What Salesforce would supply, and who does here:
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
 - **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
-  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
-  the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
+  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
+  real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
+  `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
+  camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
+  times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
+  addresses with the tests' camps, which every walk opens unless it asks for `BUILT`. A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
   (what deleting one takes with it). Undo last import, which undoes a copy on Roots, comes with the imports. An archived season takes no change, whoever asks: `camp.ts` refuses it.
@@ -68,7 +72,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
 - **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
-  rows there (`camps.ts`), beneath whatever the tab has kept since.
+  rows there (`camps/made-up.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
