@@ -525,6 +525,22 @@ describe("an archived season", () => {
     );
     const week = await hereIn(camp).opened();
     await assert.rejects(camp.records.save(generated(week, 1)), says(ARCHIVED));
+    const { days } = week.schedule;
+    const version = {
+      id: "mine",
+      program: CAMP.program.id,
+      week: CAMP.week.id,
+      status: "Version",
+      origin: "Generated",
+      name: "Mine",
+      revision: 1,
+      option: 1,
+      notes: null,
+      days
+    };
+    assert.throws(() => {
+      camp.keep([{ kind: "schedules", id: "mine", row: version }]);
+    }, says(ARCHIVED));
     assert.deepEqual(await camp.setup(SEASON.id), before);
     assert.deepEqual(await camp.weeks(), []);
 
@@ -579,7 +595,7 @@ describe("an archived season", () => {
     const asked = await question(SEASON.id);
     assert.equal(asked["archivable"], true);
     await assert.rejects(remove(SEASON.id), (error: { body: Row }) =>
-      String(error.body["message"]).includes('kept as history')
+      String(error.body["message"]).includes("kept as history")
     );
   });
 
