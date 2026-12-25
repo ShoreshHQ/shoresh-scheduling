@@ -7283,8 +7283,8 @@ describe("Shoresh for AI tools and the command line", () => {
       walkingDraft
     } = require("../../force-app/main/default/lwc/weekEditor/__tests__/data/draftFixture.js");
     const checks = async () => familyModules("checks");
-    const saidOf = async (schedule, areas) => {
-      const draft = walkingDraft(areas);
+    const saidOf = async (schedule, areas, draftOf = walkingDraft) => {
+      const draft = draftOf(areas);
       const inputs = {
         programId: "p1",
         weekId: "w1",
@@ -7309,12 +7309,51 @@ describe("Shoresh for AI tools and the command line", () => {
       );
       return JSON.parse(got.text);
     };
+    // Swim, Soccer, Boating, every cell filled and nothing short: movement alone never asks for
+    // a look.
+    const nothingElse = (areas) => {
+      const draft = walkingDraft(areas);
+      const [monday] = draft.schedule.days;
+      return {
+        ...draft,
+        activities: draft.activities.map((a) => ({
+          ...a,
+          length: 1,
+          minPerWeek: 0
+        })),
+        activityRecords: [
+          ...draft.activityRecords,
+          { Id: "a2", Name: "Boating", Location__c: "lake" }
+        ],
+        schedule: {
+          ...draft.schedule,
+          days: [
+            {
+              ...monday,
+              groups: monday.groups.slice(0, 1),
+              items: [
+                ...monday.items,
+                { kind: "A", id: "a2", name: "Boating", gone: false }
+              ],
+              rows: ["1,2,3"]
+            }
+          ]
+        }
+      };
+    };
+    const quiet = await saidOf(
+      "Manual Build",
+      ["Lakefront", "Fields"],
+      nothingElse
+    );
+    expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
+    expect(quiet.needs_a_look).toBe(false);
     for (const schedule of ["Manual Build", "Generated Schedule"]) {
       const { movement, ...rest } = await saidOf(schedule, [
         "Lakefront",
         "Fields"
       ]);
-      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday 2."]);
+      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
       expect(rest).toEqual(await saidOf(schedule, [null, null]));
     }
   });

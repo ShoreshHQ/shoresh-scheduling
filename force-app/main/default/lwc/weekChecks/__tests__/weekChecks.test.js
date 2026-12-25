@@ -358,7 +358,7 @@ describe("c-week-checks: the counter", () => {
               groupId: "g1",
               name: "Bunk 1",
               total: 3,
-              text: "Bunk 1: 3 changes of area. Monday 3.",
+              text: "Bunk 1: 3 changes of area. Monday: 3.",
               days: [{ dateValue: "2026-06-29", changes: 3 }]
             }
           ]
@@ -376,7 +376,7 @@ describe("c-week-checks: the counter", () => {
       expect(await listed(moved)).toBe(await listed(MEASURE));
       // An AI reads it apart, and nothing else it reads moves.
       const { movement, ...read } = counterWords(moved, []);
-      expect(movement).toEqual(["Bunk 1: 3 changes of area. Monday 3."]);
+      expect(movement).toEqual(["Bunk 1: 3 changes of area. Monday: 3."]);
       expect(read).toEqual(counterWords(MEASURE, []));
     });
 

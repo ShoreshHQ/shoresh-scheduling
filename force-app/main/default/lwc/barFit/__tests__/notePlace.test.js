@@ -4,9 +4,10 @@ import { NotePlace } from "../notePlace";
 function place() {
   const all = new NotePlace();
   const shown = [];
-  const note = (words, alert = false) => {
+  const note = (words, alert = false, onlyWay = false) => {
     const one = {
       alert,
+      onlyWay,
       show: (is) => {
         shown[words] = is;
       }
@@ -47,5 +48,13 @@ describe("the bar's place for messages", () => {
     expect(shown()).toEqual(["Someone else saved this week"]);
     note("Couldn't save", true);
     expect(shown()).toEqual(["Couldn't save"]);
+  });
+
+  it("a problem that holds the only way on keeps the place from a newer problem", () => {
+    const { note, shown } = place();
+    note("Nothing was restored", true, true);
+    note("Couldn't download", true);
+    note("Copied");
+    expect(shown()).toEqual(["Nothing was restored"]);
   });
 });

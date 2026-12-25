@@ -161,6 +161,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api saveRuns;
   // True while the host is restoring or saving a version: edits wait (Restore would paint over them).
   @api restoring = false;
+  // What the host can take back once this visit's own steps are gone ("Rebuilt Week 1"), or null:
+  // Undo is then for it, asked with undobefore. A Rebuild's step can't be in the history: its week
+  // was built whole, and only the server's version kept first brings back its cells and its locks.
+  @api undoBefore = null;
   // The week's draft, where its accepted lines are kept (CORE-6.8), and what changes when the week
   // is shown fresh or rebuilt (c-week-checks scheduleId, resetKey).
   @api checksScheduleId;
@@ -396,7 +400,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   menu(id) {
     return this.template.querySelector(`[data-id="${id}-menu"]`);
   }
-  /** Movement (CORE-6.21): the measure's changes of area, a row for each group, or null. */
+  /**
+   * Movement (CORE-6.21): the measure's changes of area, a row for each group, its days shown
+   * under the one that is open; or null.
+   */
   get movement() {
     const rows = (this.showChecks && this.measure?.movement) || [];
     const short = new Map(
@@ -406,14 +413,37 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       ])
     );
     return rows.length
-      ? rows.map((row) => ({
-          ...row,
-          value: `movement:${row.groupId}`,
-          daysText: row.days
-            .map((day) => `${short.get(day.dateValue)} ${day.changes}`)
-            .join(" · ")
-        }))
+      ? rows.map((row) => {
+          const value = `movement:${row.groupId}`;
+          const open = this.openGroup === value;
+          return {
+            key: row.key,
+            value,
+            name: row.name,
+            total: row.total,
+            said: `${row.name}: ${row.total} changes of ${areaWord(this.terms)}`,
+            expanded: String(open),
+            shown: open
+              ? row.days.map(({ dateValue, changes }) => ({
+                  key: `${value}|${dateValue}`,
+                  name: short.get(dateValue),
+                  changes
+                }))
+              : []
+          };
+        })
       : null;
+  }
+  /** A group's days open under it, or close again; opened, they are read out. */
+  handleMovementRow(event) {
+    this.handleGroupRow(event);
+    const { shown = [] } =
+      this.movement.find((row) => row.value === this.openGroup) || {};
+    if (shown.length) {
+      this.announce(
+        shown.map(({ name, changes }) => `${name}: ${changes}`).join(", ")
+      );
+    }
   }
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
@@ -569,9 +599,25 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.dispatchEvent(new CustomEvent("edited"));
   }
 
-  /** Said to the host: the line for an error to show (null clears it). */
-  reportError(message) {
+  /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
+  reportError(message, tried = null) {
+    this.problem = tried ? { tried, message } : null;
     this.dispatchEvent(new CustomEvent("errorchange", { detail: { message } }));
+  }
+  // The last error reported, while it is one a new try takes away: { tried, message }.
+  problem = null;
+
+  /** Something is tried again: what it last said went wrong goes, if that is still shown (was). */
+  trying(tried) {
+    const { problem } = this;
+    if (problem && problem.tried === tried) {
+      this.problem = null;
+      this.dispatchEvent(
+        new CustomEvent("errorchange", {
+          detail: { message: null, was: problem.message }
+        })
+      );
+    }
   }
 
   // ---------- what the host does with the week ----------
@@ -716,8 +762,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get cannotGetOut() {
     return !this.schedule || this.hasNoDays || !!this.restoring;
   }
+  handleOutStarting() {
+    this.trying("out");
+  }
   handleOutFailed(event) {
-    this.reportError(event.detail.message);
+    this.reportError(event.detail.message, "out");
   }
   get outInPublish() {
     return !this.readOnly;
@@ -2113,7 +2162,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // ---------- undo and redo ----------
 
   get canUndo() {
-    return this.historyVersion >= 0 && this.history.canUndo && !this.addedBusy;
+    return !!this.undoWhat && !this.addedBusy;
+  }
+  /** What Undo would take back: this visit's last step, else the host's (not over a save under way). */
+  get undoWhat() {
+    return (
+      (this.historyVersion >= 0 && this.history.undoLabel) ||
+      (this.busy ? null : this.undoBefore)
+    );
   }
   get cannotUndo() {
     return !this.canUndo;
@@ -2126,7 +2182,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     );
   }
   get undoTitle() {
-    return this.canUndo ? `Undo: ${this.history.undoLabel}` : "Undo";
+    return this.canUndo ? `Undo: ${this.undoWhat}` : "Undo";
   }
   get redoTitle() {
     return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
@@ -2235,7 +2291,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return rows;
   }
 
-  /** A row with rows under it (Copy day to…): they open, or close again. */
+  /** A row with rows under it (Copy day to…, a group's Movement): they open, or close again. */
   handleGroupRow(event) {
     const value = event.currentTarget.dataset.group;
     this.openGroup = this.openGroup === value ? null : value;
@@ -2252,10 +2308,6 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   handleMenuSelect(event) {
     this.openGroup = null;
     const value = String(event.detail.value);
-    if (value.startsWith("movement:")) {
-      this.showLine({ groupId: value.slice("movement:".length) });
-      return;
-    }
     if (value.startsWith("rainy:")) {
       runRainyDay(this, value.slice("rainy:".length));
       return;
@@ -2278,6 +2330,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   handleUndo() {
     if (!this.canUndo || this.refuseWhileRestoring()) {
+      return;
+    }
+    if (!this.history.canUndo) {
+      this.dispatchEvent(new CustomEvent("undobefore"));
       return;
     }
     const { step, runs } = this.history.undo();

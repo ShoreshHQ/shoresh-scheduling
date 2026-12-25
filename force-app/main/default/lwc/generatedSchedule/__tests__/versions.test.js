@@ -417,6 +417,43 @@ describe("Versions on the Generated Schedule screen", () => {
       expect(notice(element)).toBe("There is nothing to copy yet.");
     });
 
+    it("a problem solved in the editor leaves another one that has come since", async () => {
+      const element = await render();
+      const editor = q(element, '[data-id="week-editor"]');
+      const say = async (detail) => {
+        editor.dispatchEvent(new CustomEvent("errorchange", { detail }));
+        await flush();
+      };
+      const shown = () => q(element, '[data-id="build-error"]')?.textContent;
+      await say({ message: "Week 1 wasn't downloaded." });
+      await say({ message: "Swim wasn't placed." });
+      await say({ message: null, was: "Week 1 wasn't downloaded." });
+      expect(shown()).toContain("Swim wasn't placed.");
+      await say({ message: null, was: "Swim wasn't placed." });
+      expect(shown()).toBeUndefined();
+    });
+
+    it("WEEK-6.20: Copy tried again takes away what stopped it last time, so its answer shows", async () => {
+      getWeekSources.mockRejectedValueOnce({ body: { message: "No access" } });
+      getWeekSources.mockResolvedValue([]);
+      const element = await render(week(), TWO_WEEKS);
+      const copy = async () => {
+        await openList(element);
+        listRoot(element).querySelector('[data-id="copy-weeks"]').click();
+        await flush();
+      };
+      await copy();
+      expect(q(element, '[data-id="build-error"]').textContent).toContain(
+        "Other weeks couldn't be listed."
+      );
+      await copy();
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(notice(element)).toBe("There is nothing to copy yet.");
+      expect(q(element, '[data-id="notice"]').hasAttribute("data-behind")).toBe(
+        false
+      );
+    });
+
     it("WEEK-6.20: a week not generated yet offers Start from another week beside Generate, and the copy opens on the one chosen", async () => {
       getWeekSources.mockResolvedValue(SOURCES);
       const element = await render(notGenerated(), TWO_WEEKS);
@@ -738,18 +775,26 @@ describe("Versions on the Generated Schedule screen", () => {
     restoreVersion.mockResolvedValue(null);
     await restore(element);
     expect(getInputs).toHaveBeenCalledTimes(1);
-    // The quiet line Manual Build shows for it (not the alert box), read out once.
+    // The quiet line Manual Build shows for it (not the conflict box), an alert: read out there.
     expect(q(element, '[data-id="conflict"]')).toBeNull();
     const line = q(element, '[data-id="restore-refused"]');
     expect(line.textContent).toContain(
       "Someone else changed this week since you opened it, so nothing was restored."
     );
     await flush();
-    expect(q(element, '[data-id="announce"]').textContent).toContain(
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
       "nothing was restored."
     );
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="reload"]')
+    );
+    // Its Reload is the only way on: a newer message never takes its place.
+    q(element, '[data-id="week-editor"]').setNotice("Copied Flagpole.");
+    await flush();
+    expect(line.hasAttribute("data-behind")).toBe(false);
+    expect(q(element, '[data-id="notice"]').hasAttribute("data-behind")).toBe(
+      true
     );
     expect(versions(element).openId).toBeFalsy();
     // Builds and Versions wait until Reload shows the week as it is now.
@@ -1075,6 +1120,84 @@ describe("Versions on the Generated Schedule screen", () => {
       );
     });
 
+    describe.each([
+      ["Rebuild", "Rebuilt Week 1"],
+      ["StartOver", "Started Week 1 over"]
+    ])("after %s", (pressed, label) => {
+      const undoRow = (element) =>
+        editorRoot(element).querySelector('[data-id="undo"]');
+      const pressKey = async (target, key, extra = {}) => {
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            ...extra
+          })
+        );
+        await flush();
+      };
+      async function built() {
+        const inputs = week({ locked: true });
+        const element = await render(inputs);
+        saveWeekOnServer.mockImplementationOnce(
+          keeping({
+            conflict: false,
+            scheduleId: SCHEDULE,
+            revision: STARTED_AT,
+            versionId: KEPT,
+            locks: [
+              {
+                dateValue: inputs.days[0].dateValue,
+                groupId: inputs.groups[0].Id,
+                blockId: inputs.timeBlocks[1].Id
+              }
+            ]
+          })
+        );
+        expect(undoRow(element).disabled).toBe(true);
+        action(element, pressed).click();
+        await until(() => !q(element, '[data-id="busy"]'));
+        undoBuild.mockResolvedValue([]);
+        getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
+        return element;
+      }
+      async function undone(element) {
+        await until(() => !versions(element).busy);
+        expect(undoBuild).toHaveBeenCalledTimes(1);
+        expect(undoBuild).toHaveBeenCalledWith({
+          scheduleId: SCHEDULE,
+          versionId: KEPT,
+          seenRevisions: STARTED_AT
+        });
+        expect(notice(element)).toBe(`Undone: ${label}.`);
+        expect(undoRow(element).disabled).toBe(true);
+        expect(editorRoot(element).activeElement).toBe(
+          q(element, '[data-id="edit-menu"]')
+        );
+      }
+
+      it("what pressing a locked cell says is seen, and Edit's Undo still takes it back", async () => {
+        const element = await built();
+        await pressKey(cellAt(element, "0-1"), "Enter");
+        const line = editorRoot(element).querySelector('[data-id="notice"]');
+        expect(line.textContent).toMatch(/^Locked: Bunk 1 /);
+        expect(line.hasAttribute("data-behind")).toBe(false);
+        expect(startedLine(element).hasAttribute("data-behind")).toBe(true);
+        expect(undoRow(element).title).toBe(`Undo: ${label}`);
+        undoRow(element).click();
+        await undone(element);
+      });
+
+      it("the keyboard's Undo takes it back too", async () => {
+        const element = await built();
+        expect(undoRow(element).disabled).toBe(false);
+        await pressKey(cellAt(element, "0-1"), "z", { ctrlKey: true });
+        await undone(element);
+      });
+    });
+
     // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the schedule it replaces as a version, with Undo.
     it("Rebuild goes at once and offers Undo, which brings back the schedule it kept", async () => {
       const element = await render(week({ locked: true }));
@@ -1121,10 +1244,10 @@ describe("Versions on the Generated Schedule screen", () => {
       });
       expect(lockAt(element, "0-1")).toBe("Locked");
       expect(notice(element)).toBe("Undone: Started Week 1 over.");
-      // The line goes with the week it was about; focus goes back to Start over.
+      // The line goes with the week it was about; focus goes to Edit, where Undo is.
       expect(startedLine(element)).toBeNull();
       expect(editorRoot(element).activeElement).toBe(
-        q(element, '[data-id="build-menu"]')
+        q(element, '[data-id="edit-menu"]')
       );
     });
 

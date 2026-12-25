@@ -229,7 +229,7 @@ Greg asked for the changes of area to leave the Why list and be kept as a list o
 - **Its own result.** The engine gives movement beside what needs a look, never in it: no mark, no
   Accept, no effect on any count. Accepts kept for the old lines are read and do nothing.
 - **One row per group for the week**, with its days of two or more changes and their total: "Wolves:
-  14 changes of area. Monday 3, Tuesday 2, …". The most first, then the groups' own order.
+  14 changes of area. Monday: 3, Tuesday: 2, …". The most first, then the groups' own order.
 - **A location with no area is the rest of camp**, once the camp gives any location one (Greg,
   2026-12-25). It was passed over before, so a camp that named only its waterfront saw nothing.
 - **A fixed or recurring activity starts the count again**, and its own place isn't counted: no

@@ -53,6 +53,7 @@ function statementOf(message) {
 
 // The rail's Build menu, which is the week editor's: focus goes back to it once a build is done.
 const BUILD_MENU = '[data-id="build-menu"]';
+const EDIT_MENU = '[data-id="edit-menu"]';
 const PUBLISH_MENU = '[data-id="publish-menu"]';
 // While a week is built, the line saying what it is doing changes at most this often (ms), so it
 // can be read; and is said aloud to a screen reader at most this often.
@@ -316,7 +317,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (!this.focusAfterRender) {
       return;
     }
-    const { cellKey, selector, grid: toGrid, editMenu } = this.focusAfterRender;
+    const { cellKey, selector, grid: toGrid } = this.focusAfterRender;
+    const editMenu = this.focusAfterRender.editMenu || selector === EDIT_MENU;
     this.focusAfterRender = null;
     const editor = this.weekEditor;
     if (editor && (cellKey || toGrid)) {
@@ -1105,8 +1107,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   /**
    * Start over's or Rebuild's Undo: the version it kept first is restored (its cells, locks and option), the
-   * same way Restore does it, so someone else's newer save is never replaced unseen. Focus goes
-   * back to the Build menu (the line goes with the week it was about).
+   * same way Restore does it, so someone else's newer save is never replaced unseen. The line's
+   * Undo, Edit's and the keys' alike: focus goes to the Edit menu, where Undo is.
    */
   handleUndoStartOver() {
     const started = this.startedOver;
@@ -1114,7 +1116,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       return;
     }
     this.buildWeek.restore(started.versionId, `Undone: ${started.label}.`, {
-      focus: BUILD_MENU,
+      focus: EDIT_MENU,
       name: started.label,
       undo: true
     });
@@ -1638,8 +1640,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   handleEditorError(event) {
-    this.error = event.detail.message;
-    this.errorFromRead = false;
+    const { message, was } = event.detail;
+    if (!was || was === this.error) {
+      this.error = message;
+      this.errorFromRead = false;
+    }
   }
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
@@ -1764,6 +1769,10 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    */
   async handleCopy() {
     const heading = this.copyLabel;
+    // Tried again: what stopped it last time goes (any other error stays).
+    if (this.weekSourcesError && this.error === this.weekSourcesError) {
+      this.error = null;
+    }
     if (!(await this.loadWeekSources())) {
       if (this.weekSourcesError) {
         this.error = this.weekSourcesError;

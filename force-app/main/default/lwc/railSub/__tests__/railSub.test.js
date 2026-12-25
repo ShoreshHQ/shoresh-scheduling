@@ -11,22 +11,22 @@ const place = (row, pop, page = PAGE) =>
 describe("where a pop-over goes", () => {
   it("beside the menu on the right, level with its row, when it fits there", () => {
     expect(place(rowAt(764, 112), { width: 296, height: 360 })).toBe(
-      "left: 228px; right: auto; top: -4px"
+      "left: 228px; right: auto; top: -4px; --sub-room: 784px"
     );
   });
 
   it("on the left when the menu is at the page's right end (Publish)", () => {
     expect(place(rowAt(1184, 154), { width: 296, height: 200 })).toBe(
-      "left: auto; right: 228px; top: -4px"
+      "left: auto; right: 228px; top: -4px; --sub-room: 742px"
     );
   });
 
   it("moves up only as far as it must to stay on the page, never above its top", () => {
     expect(place(rowAt(764, 700), { width: 296, height: 360 })).toMatch(
-      /top: -168px$/
+      /top: -168px; --sub-room: \d+px$/
     );
     expect(place(rowAt(764, 700), { width: 296, height: 2000 })).toMatch(
-      /top: -692px$/
+      /top: -692px; --sub-room: \d+px$/
     );
   });
 });

@@ -275,6 +275,12 @@ describe("c-week-editor: special days and events", () => {
       /^Visiting Day wasn't taken off Tuesday\./
     );
     expect(q(element, '[data-id="special-line"]')).not.toBeNull();
+    // Tried again: what stopped it last time goes.
+    q(element, '[data-id="take-off-special"]').click();
+    expect(errors.mock.calls[1][0].detail).toEqual({
+      message: null,
+      was: errors.mock.calls[0][0].detail.message
+    });
   });
 
   it("CORE-6.25: with no answer it says Shoresh can't tell whether the special day was taken off", async () => {
