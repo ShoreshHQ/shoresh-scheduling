@@ -1,6 +1,6 @@
 ---
 name: put-trial-online
-description: Put Shoresh's open trial online on a site's Cloudflare (parts A to E: the made-up camps at /try, static files only), or the full app at its own subdomain (part F), check it, and take it down fast. Use only when Greg has decided to go online and named the site; never to rehearse, and never for the real app.
+description: Put Shoresh's open trial online on a site's Cloudflare (parts A to E: the made-up camps at /try, static files only), or the full app at its own subdomain (part F), check it, and take it down fast. Use only when Greg has decided to go online and named the site; never to rehearse, and never with real campers: only made-up camps go on these addresses.
 ---
 
 # Put the open trial online
@@ -13,7 +13,7 @@ straight after.
 
 Greg has decided to go online, at the site already named to the agent who does this; the steps
 need not ask that again, only who decides what is left (the routes, the settings, taking it down).
-The real app is never put on this hostname, not even to rehearse it.
+Only made-up camps go on this hostname (the present trial's or part F's), never real ones, not even to rehearse.
 
 ## A. Look first, change nothing
 
@@ -136,7 +136,10 @@ address of a person goes in a file; Greg signs in to Cloudflare, an agent never 
    - Roll the preview back to its last build: `npx wrangler rollback --config trial/wrangler.app.jsonc`
      (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again.
 9. A tab open across a deploy asks only for its own build's folder, so it can say a file didn't come
-   once the old folder is gone: reloading fixes it. Closing a tab erases its camp; a reload doesn't.
+   once the old folder is gone: reloading fixes it. The page asks for the engine and its worker as soon as
+   the camp is on screen, so a tab that stays open keeps them. A camp is kept in its tab: a reload keeps
+   it. Closing the tab does not always end it: Safari and Firefox may keep a closed tab's camp for up to a
+   day (the room's piece, which erases it on closing, is separate and not on this branch).
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
     redirect has been seen working. That is a separate decision.
 

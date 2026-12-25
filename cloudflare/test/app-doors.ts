@@ -61,9 +61,10 @@ const { FILES } = await import("../app/door/table.ts");
 export const campInThisTab = (
   file: string,
   storage: Storage,
-  askCore = (request: string) => Promise.resolve(replyTo(request))
+  askCore = (request: string) => Promise.resolve(replyTo(request)),
+  name = file
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, storage, askCore);
+  door.campInThisTab(file, storage, askCore, name);
 export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned };
 
 type Call = (sent?: object) => Promise<unknown>;

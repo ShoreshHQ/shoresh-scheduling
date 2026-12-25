@@ -63,13 +63,15 @@ done
 for none in "$p/nothing-here" "$p/nothing-here/" "$p/v/" "$p/v/$id/" "$p/v/000000000000/app.js" "$p/v/$id/nothing.js" "$p/_headers" "$p/try/"; do
   h="$(head_of "$none")"
   has "$h" '^http/[0-9.]* 404' && say ok "$none is 404" || say WRONG "$none is 404" "$(printf '%s' "$h" | head -1)"
+  # A file missing for a moment in a deploy must not be kept as missing.
+  has "$h" '^cache-control: .*\(immutable\|max-age=[1-9]\)' && say WRONG "$none (404) is not kept" "$(printf '%s' "$h" | grep '^cache-control')"
 done
 for slash in "$p/small" "$p/medium" "$p/blank"; do
   h="$(head_of "$slash")"
   has "$h" "^location: \(https://$host\)\?$slash/\$" && say ok "$slash goes to $slash/" || say WRONG "$slash goes to $slash/" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
 done
 if [ "$scheme" = https ]; then
-  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || say WRONG "http goes to https" "no redirect"
+  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || echo "note   http does not go to https here (a whole-site setting, left as it is: part F1)"
 fi
 
 # What the site itself keeps: its own home page is not ours.

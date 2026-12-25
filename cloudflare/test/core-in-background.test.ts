@@ -256,10 +256,11 @@ describe("a build is cancelled while a save waits for the core", () => {
     );
     warm();
     warm();
-    await until(() => fetches === 1);
+    // The engine's file and its worker's script, each once.
+    await until(() => fetches === 2);
     assert.equal(workers.length, 0, "nothing is asked, so no worker starts");
     await forBuilds.ask("a week");
-    assert.equal(fetches, 1, "the question found it there");
+    assert.equal(fetches, 2, "the question found them there");
   });
 
   it("warmed where nothing answers, it says nothing and is fetched again at the first question", async () => {
@@ -269,10 +270,10 @@ describe("a build is cancelled while a save waits for the core", () => {
       "core-worker.js"
     );
     warm();
-    await until(() => fetches === 1);
+    await until(() => fetches === 2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     isReached = true;
     await forBuilds.ask("a week");
-    assert.equal(fetches, 2);
+    assert.equal(fetches, 3, "only the engine's file is fetched again");
   });
 });

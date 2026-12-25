@@ -1,8 +1,9 @@
 /**
- * The full app as the `open-trial` Worker would give it out at /try/ (cloudflare/app/build.ts, "online"),
- * built and read here, and given out by the one server that imitates that Worker's rules (app/serve.ts),
+ * The full app as the `open-preview` Worker would give it out (cloudflare/app/build.ts, "online", at the
+ * root of its own address; here also under /try/, as the walks use it), built and read here, and given out
+ * by the one server that imitates that Worker's rules (app/serve.ts),
  * with nothing put online and no account touched. What this can't show, that Cloudflare itself does the
- * same, is checked by hand after it is online (skills/put-trial-online, part D).
+ * same, is checked by hand after it is online (skills/put-trial-online, parts D and F).
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -114,8 +115,11 @@ describe("the app, built to be given out at /try/", () => {
       assert.doesNotMatch(rules, /\/try/);
       assert.match(
         rules,
-        /\n\/v\/\*\n {2}cache-control: public, max-age=31536000, immutable/
+        new RegExp(
+          `\\n/v/${again}/\\*\\n {2}cache-control: public, max-age=31536000, immutable`
+        )
       );
+      assert.doesNotMatch(rules, /\n\/v\/\*/, "never for /v/ at large");
       for (const page of ["/", "/small/", "/medium/", "/blank/"]) {
         assert.match(
           rules,
@@ -246,13 +250,13 @@ describe("the app, built to be given out at /try/", () => {
 
   it("have the trial's strict headers on everything, and a year's keeping only for what a build named", () => {
     const text = read("_headers");
-    assert.equal(text, headersFor("/try", keys, true));
+    assert.equal(text, headersFor("/try", keys, id));
     const [every = "", kept = "", ...pages] = text.trimEnd().split("\n\n");
     // The strict rule is the trial's own, word for word.
     assert.equal(every, headersFor("/try", []).trimEnd().split("\n\n")[0]);
     assert.equal(
       kept,
-      "/try/v/*\n  cache-control: public, max-age=31536000, immutable"
+      `/try/v/${id}/*\n  cache-control: public, max-age=31536000, immutable`
     );
     assert.deepEqual(
       pages,
@@ -343,7 +347,14 @@ describe("the app, built to be given out at /try/", () => {
       "/try/..%2f_headers",
       `/try/v/${id}/app.js/`
     ]) {
-      assert.equal((await get(nothing)).status, 404, nothing);
+      const missing = await get(nothing);
+      assert.equal(missing.status, 404, nothing);
+      // A file missing for a moment in a deploy must not be remembered as missing.
+      assert.doesNotMatch(
+        missing.headers.get("cache-control") ?? "",
+        /max-age=[1-9]|immutable/,
+        nothing
+      );
     }
   });
 

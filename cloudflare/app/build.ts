@@ -47,7 +47,6 @@ const LWC = path.join(FORCE, "lwc");
 const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
 export const BUILT = path.join(HERE, "built");
-/** What the `open-trial` Worker serves (trial/wrangler.jsonc). */
 /** What the `open-preview` Worker serves (trial/wrangler.app.jsonc): the app at the root of its own address. */
 export const ONLINE = path.join(REPO, "cloudflare/trial/built-app");
 
@@ -339,8 +338,9 @@ export function nameOf(
 }
 
 /**
- * The app as files a static host gives out, in `into` (the one the app's own tests use, or the open
- * trial's, `trial/built`, which the `open-trial` Worker serves). Returns the build's name.
+ * The app as files a static host gives out, in `into`: a folder of the app's own tests (under /try),
+ * or `ONLINE`, which the `open-preview` Worker serves at the root of its own address (`base` ""). Returns
+ * the build's name.
  */
 export async function buildApp(
   into = BUILT,
@@ -441,7 +441,7 @@ export async function buildApp(
     headersFor(
       base,
       camps.map(({ key }) => key),
-      true
+      id
     )
   );
   console.log(

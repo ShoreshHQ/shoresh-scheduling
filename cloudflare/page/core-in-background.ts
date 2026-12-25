@@ -96,6 +96,7 @@ export function coreInBackground(
   script: string
 ): CoreInBackground {
   let compiled: Promise<WebAssembly.Module> | undefined;
+  let warmedScript: Promise<undefined> | undefined;
   let current: Started | undefined;
   let count = 0;
   let stops = 0;
@@ -201,6 +202,11 @@ export function coreInBackground(
 
   return {
     warm: () => {
+      // Its worker's script too: a tab left open across a deploy may find the old folder gone.
+      warmedScript ??= file(script).then(
+        () => undefined,
+        () => undefined
+      );
       compiled ??= compile(wasm);
       const warming = compiled;
       warming.catch(() => {
