@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
+import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
@@ -289,7 +290,274 @@ describe("a new season", () => {
   });
 });
 
+describe("with a newer season beside it, which the screens open on, a season", () => {
+  const WEEK = { programId: CAMP.program.id, weekId: CAMP.week.id };
+  const swim = "a0";
+  const change = (object: string, record: Row, seen: Row): Promise<unknown> =>
+    ask("SetupTablesController.saveRow", {
+      record: { sobjectType: `${object}__c`, ...record },
+      seen
+    });
+  const outOfRain = () =>
+    change("Activity", { Id: swim, Outdoor__c: false }, { Outdoor__c: true });
+  const opened = async (): Promise<string> =>
+    (
+      (await ask("GeneratedScheduleController.getInputs", WEEK)) as {
+        revision: string;
+      }
+    ).revision;
+  const save = async (revision: string): Promise<Row> => {
+    const week = await hereIn(camp).opened(WEEK.programId, WEEK.weekId);
+    const { days, notes } = generated(week, 1);
+    return (await ask("GeneratedScheduleController.saveWeek", {
+      request: {
+        ...WEEK,
+        revision,
+        scheduleId: null,
+        action: "Generate",
+        option: 1,
+        days: days.map(({ date, ...day }) => ({ ...day, dateValue: date })),
+        engineNotes: JSON.stringify(notes)
+      }
+    })) as Row;
+  };
+  const setupChanges = async (scheduleId: string): Promise<unknown> =>
+    (
+      (await ask("SetupMatchController.getSetupChanges", {
+        scheduleId
+      })) as Row
+    )["problem"];
+  const sources = async (call: string, weekId: string): Promise<unknown> =>
+    (
+      (await ask(`${call}.getWeekSources`, {
+        programId: WEEK.programId,
+        weekId
+      })) as Row[]
+    ).map(({ weekName, name }) => [weekName, name]);
+  const daysShorter = async (): Promise<Row> => {
+    await change(
+      "RecurringActivity",
+      { Id: "rec1", Friday__c: false, Thursday__c: true },
+      { Friday__c: true, Thursday__c: false }
+    );
+    const { weeksFollowed } = (await change(
+      "Program",
+      { Id: WEEK.programId, Friday__c: false },
+      { Friday__c: true }
+    )) as { weeksFollowed: Row };
+    return weeksFollowed;
+  };
+
+  /** What each call answers of that season, and what of the answer proves it was asked of that one. */
+  const calls: Readonly<
+    Record<string, readonly [() => Promise<unknown>, (said: string) => boolean]>
+  > = {
+    "says what changed in setup since a week was built": [
+      async () => {
+        await outOfRain();
+        const id = await build();
+        const none = await setupChanges(id);
+        // It has no name of its own, so it is said by its activity's.
+        const { offTimes } = await camp.setup(SEASON.id);
+        await ask("ActivitiesController.saveWhenItRuns", {
+          activityId: "a2",
+          offTimes: ["b0|Monday"],
+          seen: offTimes
+            .filter(({ activity }) => activity === "a2")
+            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
+        });
+        return [none, await setupChanges(id)];
+      },
+      (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
+    ],
+    "says what changed in setup since a week was opened": [
+      async () => {
+        const seen = await opened();
+        await outOfRain();
+        return save(seen);
+      },
+      (said) => said.includes("Swim changed since you opened this Session")
+    ],
+    "saves a week": [
+      async () => {
+        const { conflict, scheduleId } = await save(await opened());
+        return [conflict, scheduleId, (await setupOf(SEASON.id)).schedules];
+      },
+      (said) => said.includes("Draft")
+    ],
+    "says where a generated week can start from": [
+      async () => {
+        await build();
+        return sources("WeekApplyController", "another week");
+      },
+      (said) => said.includes(CAMP.week.name)
+    ],
+    "says where a week made by hand can start from": [
+      async () => {
+        await ofDraft("saveVersion", await build(), { name: "Mine" });
+        return sources("ManualBuildController", WEEK.weekId);
+      },
+      (said) => said.includes("Mine")
+    ],
+    "opens the draft made by hand": [
+      async () => {
+        const { schedule } = await hereIn(camp).opened(
+          WEEK.programId,
+          WEEK.weekId
+        );
+        const row = {
+          id: "by-hand",
+          program: WEEK.programId,
+          week: WEEK.weekId,
+          status: "Draft",
+          origin: "Manual",
+          name: null,
+          revision: 1,
+          option: null,
+          notes: null,
+          days: schedule.days
+        };
+        camp.keep([{ kind: "schedules", id: row.id, row }]);
+        return ask("ManualBuildController.getDraft", WEEK);
+      },
+      (said) => {
+        const draft = JSON.parse(said) as Record<string, unknown[]>;
+        return [
+          "fixedActivityRecords",
+          "recurringActivityRecords",
+          "setUpCells"
+        ].every((part) => (draft[part]?.length ?? 0) > 0);
+      }
+    ],
+    "says where a group is placed": [
+      async () => {
+        await build();
+        return ask("SetupTablesController.groupPlacements", { groupId: "g00" });
+      },
+      (said) => said.includes('"cells"')
+    ],
+    "says what is placed in a week": [
+      async () => {
+        await build();
+        const target = (await camp.setup(SEASON.id)).activities.find(
+          ({ id }) => id === swim
+        )?.location;
+        return ask("RunsInController.placedInWeeks", {
+          weeksOff: [{ target, week: WEEK.weekId }]
+        });
+      },
+      (said) => said.includes('"cells"')
+    ],
+    "merges its locations": [
+      async () => {
+        const place = { Season__c: SEASON.id, Name: "Dock" };
+        const [keepId, other] = [
+          await added("Location", place),
+          await added("Location", place)
+        ];
+        await ask("SetupTablesController.mergeLocations", {
+          keepId,
+          groupsThatFit: 2,
+          seen: [keepId, other].map((Id) => ({
+            Id,
+            Name: "Dock",
+            GroupsThatFit__c: 1
+          }))
+        });
+        return (await camp.setup(SEASON.id)).locations
+          .filter(({ name }) => name === "Dock")
+          .map(({ groupsThatFit }) => groupsThatFit);
+      },
+      (said) => said === "[2]"
+    ],
+    "says what its weeks did when a program's days changed": [
+      daysShorter,
+      (said) => said.includes(`"name":"${CAMP.week.name}"`)
+    ],
+    "puts its weeks back": [
+      async () => {
+        const { moved } = await daysShorter();
+        const shorter = (await camp.setup(SEASON.id)).weeks;
+        await ask("SeasonSetupController.putWeeksBack", {
+          moved: JSON.stringify(moved)
+        });
+        return [shorter, (await camp.setup(SEASON.id)).weeks].map((weeks) =>
+          weeks.map(({ endDate }) => endDate)
+        );
+      },
+      (said) => said === '[["2026-07-09"],["2026-07-10"]]'
+    ],
+    "saves an activity's details": [
+      async () => {
+        const answer = await ask("ActivitiesController.saveActivityDetails", {
+          rules: { Id: swim, Notes__c: "Bring towels" },
+          whoCanDoIt: null,
+          ticket: { seen: { Notes__c: null } }
+        });
+        const { activities } = await setupOf(SEASON.id);
+        return [answer, activities.find(({ Id }) => Id === swim)?.["Notes__c"]];
+      },
+      (said) => said.includes("Bring towels")
+    ]
+  };
+  for (const [does, [call, isOfThatSeason]] of Object.entries(calls)) {
+    it(does, async () => {
+      const alone = JSON.stringify(await call());
+      assert.ok(isOfThatSeason(alone), alone);
+
+      storage = tab();
+      open(MEDIUM);
+      const newer = await copy(SEASON.id, "2031-07-07", "Next Summer");
+      assert.equal((await camp.setup()).season.id, newer);
+      const before = await camp.setup(newer);
+      assert.equal(JSON.stringify(await call()), alone);
+      assert.deepEqual(await camp.setup(newer), before);
+    });
+  }
+});
+
 describe("two seasons", () => {
+  it("leave the camp its name", async () => {
+    for (const [name, start, end] of [
+      ["Before", "2020-06-01", "2020-06-05"],
+      ["After", "2031-06-23", "2031-06-27"]
+    ]) {
+      await startSeason({ Name: name, StartDate__c: start, EndDate__c: end });
+      open(MEDIUM);
+      assert.deepEqual(await ask("SeasonSetupController.getCamps"), [
+        { Id: "camp", Name: SEASON.name }
+      ]);
+    }
+  });
+
+  it("are made one after the other, each seeing the one before", async () => {
+    const [first, second] = await Promise.allSettled([
+      copy(SEASON.id, "2031-06-23", "Next"),
+      copy(SEASON.id, "2031-06-23", "Next")
+    ]);
+    assert.equal(first.status, "fulfilled");
+    assert.ok(second.status === "rejected");
+    says('There is already a season called "Next".')(second.reason);
+    assert.equal((await seasons()).length, 2);
+  });
+
+  it("are archived only once a save under way is done", async () => {
+    const week = await hereIn(camp).opened();
+    const order: string[] = [];
+    await Promise.all([
+      camp.records
+        .save(generated(week, 1))
+        .then((saved) => order.push("answer" in saved ? "saved" : "refused")),
+      ask("SeasonArchive.archive", { seasonId: SEASON.id }).then(() =>
+        order.push("archived")
+      )
+    ]);
+    assert.deepEqual(order, ["saved", "archived"]);
+    open(MEDIUM);
+    assert.equal((await camp.weeks()).length, 1);
+    assert.equal((await seasons())[0]?.["Archived__c"], true);
+  });
+
   it("each have their own newest version on Roots, and their own week by hand", async () => {
     const latest = async (seasonId: string): Promise<unknown> => {
       const { latestVersion } = (await ask("RootsController.getTable", {
@@ -386,6 +654,125 @@ describe("a season copied", () => {
     assert.ok("answer" in (await camp.records.save(generated(week, 1))));
   });
 
+  for (const { key } of trialCamps()) {
+    it(`is made of the ${key} camp, whose every activity can be changed`, async () => {
+      open(fileOf(campWithTimes(key)));
+      const { season, activities } = await camp.setup();
+      const id = await copy(season.id, "2031-06-23", "Again");
+      assert.equal((await camp.setup(id)).activities.length, activities.length);
+      for (const one of activities) {
+        await ask("SetupTablesController.saveRow", {
+          record: {
+            sobjectType: "Activity__c",
+            Id: one.id,
+            Name: `${one.name} 2`
+          },
+          seen: { Name: one.name }
+        });
+      }
+    });
+  }
+
+  it("keeps a rain plan made outdoors since, as the season had it", async () => {
+    // Dance is Swim's rain plan.
+    await ask("SetupTablesController.saveRow", {
+      record: { sobjectType: "Activity__c", Id: "a3", Outdoor__c: true },
+      seen: { Outdoor__c: false }
+    });
+    const id = await copy(SEASON.id, "2031-06-23", "Again");
+    const { activities } = await camp.setup(id);
+    const named = (name: string) => activities.find((one) => one.name === name);
+    assert.equal(named("Dance")?.outdoor, true);
+    assert.equal(named("Swim")?.rainPlan, named("Dance")?.id);
+  });
+
+  it("says which season it was copied from, by its name now, until that one is deleted", async () => {
+    const from = async (id: string): Promise<unknown[]> => {
+      const { season } = await setupOf(id);
+      return [season["CopiedFrom__c"], season["CopiedFrom__r"]];
+    };
+    const id = await copy(SEASON.id, "2031-06-23", "Again");
+    assert.deepEqual(await from(SEASON.id), [undefined, undefined]);
+    open(MEDIUM);
+    assert.deepEqual(await from(id), [
+      SEASON.id,
+      { Id: SEASON.id, Name: SEASON.name }
+    ]);
+    await ask("SetupTablesController.saveRow", {
+      record: { sobjectType: "Season__c", Id: SEASON.id, Name: "Last Summer" },
+      seen: { Name: SEASON.name }
+    });
+    assert.deepEqual(await from(id), [
+      SEASON.id,
+      { Id: SEASON.id, Name: "Last Summer" }
+    ]);
+    await remove(SEASON.id);
+    assert.deepEqual(await from(id), [undefined, undefined]);
+  });
+
+  it("has the notes on its staff", async () => {
+    const [person] = CAMP.staffMembers;
+    assert.ok(person);
+    await ask("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "StaffMember__c",
+        Id: person.id,
+        Notes__c: "Mornings only"
+      },
+      seen: { Notes__c: null }
+    });
+    const { staff } = await setupOf(
+      await copy(SEASON.id, "2031-06-23", "Again")
+    );
+    assert.equal(
+      (staff as Row[]).find(({ Name }) => Name === person.name)?.["Notes__c"],
+      "Mornings only"
+    );
+  });
+
+  it("can start earlier, and its first day is named from its own date", async () => {
+    const shown = async (newStartDate: string): Promise<unknown[]> => {
+      const { startDate, endDate, oldWeekday, newWeekday, weekdaysChange } =
+        (await ask("SeasonSetupController.previewCopy", {
+          seasonId: SEASON.id,
+          newStartDate
+        })) as Row;
+      return [startDate, endDate, oldWeekday, newWeekday, weekdaysChange];
+    };
+    assert.deepEqual(await shown("2025-07-07"), [
+      "2025-07-07",
+      "2025-07-11",
+      "Day 1",
+      "Day 1",
+      false
+    ]);
+    assert.deepEqual((await shown("2025-07-06")).slice(2), [
+      "Day 1",
+      "Day 7",
+      true
+    ]);
+    await ask("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "Season__c",
+        Id: SEASON.id,
+        NumberedDays__c: false
+      },
+      seen: { NumberedDays__c: true }
+    });
+    assert.deepEqual((await shown("2025-07-06")).slice(2), [
+      "Monday",
+      "Sunday",
+      true
+    ]);
+    const { season, weeks } = await camp.setup(
+      await copy(SEASON.id, "2025-07-07", "Last year")
+    );
+    assert.deepEqual(
+      [season.startDate, weeks[0]?.startDate, weeks[0]?.endDate],
+      ["2025-07-07", "2025-07-07", "2025-07-11"]
+    );
+  });
+
   it("shows its dates before it is made, and they are the ones it gets", async () => {
     const [week] = (await camp.setup()).weeks;
     assert.ok(week);
@@ -456,6 +843,8 @@ describe("a season copied", () => {
   it("is refused with no first day, no name, or another's, and nothing is made", async () => {
     for (const [start, name, why] of [
       ["", "Next", "Choose a start date for the new season."],
+      // Both missing: the date is asked for first (SeasonCopier).
+      ["", "", "Choose a start date for the new season."],
       ["2031-06-23", " ", "Give the new season a name."],
       [
         "2031-06-23",
@@ -692,6 +1081,23 @@ describe("a season deleted", () => {
     assert.ok(lines.includes(`${String(CAMP.activities.length)} Activities`));
   });
 
+  it("counts its own schedules and electives alone, and another's history doesn't keep it", async () => {
+    const other = await copy(SEASON.id, "2031-06-23", "Next");
+    const draft = await build();
+    await publish(draft);
+    const lines = (await question(other))["lines"] as string[];
+    assert.deepEqual(lines.slice(-2), [
+      "1 Elective set",
+      `${String(CAMP.offerings.length)} Electives`
+    ]);
+    await remove(other);
+    assert.deepEqual(
+      (await seasons()).map(({ Id }) => Id),
+      [SEASON.id]
+    );
+    assert.equal((await question(SEASON.id))["archivable"], true);
+  });
+
   it("takes everything of its own with it and nothing of the others'", async () => {
     const id = await copy(SEASON.id, "2031-06-23", "Next");
     const type = await added("LocationType", {
@@ -704,7 +1110,8 @@ describe("a season deleted", () => {
       LocationType__c: type,
       Notes__c: "Slippery"
     });
-    await build();
+    await ofDraft("saveVersion", await build(), { name: "Mine" });
+    assert.equal(camp.kept("scheduleFacts").length, 1);
     const other = await camp.setup(id);
     await remove(SEASON.id);
     open(MEDIUM);
@@ -718,6 +1125,7 @@ describe("a season deleted", () => {
         .filter(Array.isArray)
         .flat()
         .flatMap((row: Row) => row["id"] ?? [])
+        .concat(id)
     );
     assert.deepEqual(
       rows.filter(({ id: of, row }) => row !== null && !theirs.has(of)),
@@ -728,6 +1136,7 @@ describe("a season deleted", () => {
       { Id: "camp", Name: SEASON.name }
     ]);
     await remove(id);
+    assert.deepEqual(camp.kept("copiedFrom"), []);
     assert.deepEqual(await seasons(), []);
     await startSeason();
   });

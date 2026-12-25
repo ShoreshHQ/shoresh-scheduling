@@ -644,6 +644,9 @@ describe("the app, walked", () => {
       await picture(page, "26-copy-season");
       await page.locator('[data-id="copy"]').click();
       await season(page).getByText("Next Summer").first().waitFor();
+      await page.locator('[data-id="edit-season"]').click();
+      await page.getByText('Copied from "Medium Camp".').waitFor();
+      await page.locator('[data-id="edit-season"]').click();
       await menu(page, "groups").click();
       const first = page.locator(FIRST_GROUP).first();
       await first.fill("Acorn Owls");
@@ -984,6 +987,25 @@ describe("the app, walked", () => {
       await page.setViewportSize(DESK);
       assert.ok(await page.locator("c-menu").isVisible());
       assert.equal(await row(page).isVisible(), false);
+    }));
+
+  it("shows the form for a new season first on a phone, and for a copy", () =>
+    chrome.walked(PHONE, async (page) => {
+      await opened(page);
+      for (const [choice, form] of [
+        ["new-season", '[data-field="name"] input'],
+        ["copy-season", "c-copy-season input"]
+      ] as const) {
+        await row(page).tap();
+        await page.locator('[data-id="season-menu"]').tap();
+        await page.locator(`[data-id="${choice}"]`).tap();
+        const first = page.locator(form).first();
+        await first.waitFor();
+        assert.equal(await row(page).getAttribute("aria-expanded"), "false");
+        assert.ok(((await first.boundingBox())?.y ?? 999) < 400, choice);
+        await picture(page, `33-${choice}-390`);
+        await page.getByRole("button", { name: "Cancel" }).tap();
+      }
     }));
 
   it("says on the closed menu that something in it needs a look", () =>

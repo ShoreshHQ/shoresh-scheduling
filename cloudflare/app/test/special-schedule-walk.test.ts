@@ -81,7 +81,7 @@ describe("special schedules and rainy days, walked", () => {
           await plan.cells.first().waitFor();
           await plan.shows({}, { [cell]: "Face painting" });
 
-          await page.locator('[data-id="back"]').click();
+          await page.locator('c-special-schedule [data-id="back"]').click();
           await openNew(page, "special-events", "Sports Day");
           await page.locator('[data-id="import-file"]').setInputFiles({
             name: "sports-day.csv",
@@ -147,9 +147,10 @@ describe("special schedules and rainy days, walked", () => {
           const notice = week.within.locator('[data-id="tool-notice"]');
           await notice.waitFor();
           assert.match(await notice.innerText(), /^Rainy /);
-          const wet = await week.all();
-          assert.notDeepEqual(wet, dry);
           await picture(page, `special-9-rainy-${key}`);
+          await page.waitForTimeout(800);
+          const wet = await week.all();
+          assert.notDeepEqual(wet, dry, await notice.innerText());
 
           await page.reload();
           await week.cells.first().waitFor();

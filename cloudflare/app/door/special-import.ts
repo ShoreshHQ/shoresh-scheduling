@@ -269,7 +269,7 @@ function itemsFor(
   return { items, added };
 }
 
-/** What each cell of a column holds. "^" goes on only from something above it. */
+/** What each cell of a column holds. "^" goes on from what is above it; from nothing, `planOf` leaves it Open. */
 function slotsFrom(
   { cells }: Column,
   blocks: number,
@@ -279,7 +279,7 @@ function slotsFrom(
   return Array.from({ length: blocks }, (_, b) => {
     const cell = cells[b] ?? "";
     if (cell === "^") {
-      return above && `^${above}`;
+      return `^${above}`;
     }
     const item = items.get(loose(cell));
     above = item === undefined ? OPEN : called(item);

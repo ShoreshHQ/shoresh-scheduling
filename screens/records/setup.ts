@@ -237,10 +237,14 @@ const sentKinds = {
 };
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 
-/** A row added or changed is sent whole: every field, as it should be. */
+/**
+ * A row added or changed is sent whole: every field, as it should be. `copy`: an activity added to a
+ * season being made as a copy of another, which keeps its rain plan as it was there, even one made
+ * outdoors since (Apex `SetupWrite`, rule 2).
+ */
 export type SentChange = {
   readonly [K in Kind]: {
-    readonly do: "add" | "change";
+    readonly do: "add" | "change" | (K extends "activities" ? "copy" : never);
     readonly kind: K;
     readonly row: SentRow<K>;
   };
@@ -257,12 +261,19 @@ const puts = record({
   kind: aKind,
   row: (row: unknown) => row
 });
+const copies = record({
+  do: oneOf("copy"),
+  kind: oneOf("activities"),
+  row: (row: unknown) => row
+});
 const deletes = record({ do: oneOf("delete"), kind: aKind, id });
 const rowChange: Shape<RowChange> = (value, at) => {
   if (hasField(value, "id")) {
     return deletes(value, at);
   }
-  const { row, ...put } = puts(value, at);
+  const isCopy =
+    hasField(value, "do") && (value as { do: unknown }).do === "copy";
+  const { row, ...put } = (isCopy ? copies : puts)(value, at);
   // The row is read as its own kind's, so the pair is one of SentChange's.
   return {
     ...put,

@@ -178,6 +178,10 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
         [version?.id, version?.name],
         [id, "Before rainy Monday"]
       );
+      assert.equal(
+        weeks.camp.kept("scheduleFacts").find((one) => one.id === id)?.reason,
+        "AutoSaved"
+      );
       const long = `Before Clear ${"B".repeat(80)} · Monday`;
       await keep(long);
       const [newest] = await weeks.versions(screen, ONE);

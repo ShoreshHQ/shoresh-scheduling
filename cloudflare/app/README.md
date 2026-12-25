@@ -22,7 +22,7 @@ What Salesforce would supply, and who does here:
   the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
-  (what deleting one takes with it). An archived season takes no change, whoever asks: `camp.ts` refuses it.
+  (what deleting one takes with it). Undo last import, which undoes a copy on Roots, comes with the imports. An archived season takes no change, whoever asks: `camp.ts` refuses it.
 - **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
@@ -49,6 +49,8 @@ look up. It stops when any of them no longer reads as it did.
 
 `licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
 files, and stops the build at a notice or a library it has no licence for.
+
+**Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 
 ## Answering a family's calls
 

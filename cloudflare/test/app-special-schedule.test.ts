@@ -265,6 +265,14 @@ describe("cells", () => {
     assert.deepEqual(conflicts, [0]);
     assert.deepEqual(await nowIn(id), ["Blue: ,", "Gold: ,"]);
     assert.equal((await openPlan(id)).revision, 4);
+    // Beside one that can be made, it leaves nothing of itself either.
+    const some = await save(
+      id,
+      [run("s1", ["b2"], [""], [SWIM]), run("s2", ["b2"], [ARCHERY], [""])],
+      [run("s2", ["b2"], [""], [ARCHERY])]
+    );
+    assert.deepEqual(some.conflicts, [0]);
+    assert.deepEqual(await nowIn(id), ["Blue: ,", "Gold: Archery,"]);
   });
 
   it("an edit is a conflict at a station gone, time blocks moved, or in the middle of another", async () => {
@@ -275,6 +283,11 @@ describe("cells", () => {
     assert.deepEqual(await at(run("s1", ["b7"], [""], [SWIM])), [0]);
     assert.deepEqual(
       await at(run("s1", ["b1", "b2"], ["", ""], [SWIM, `^${SWIM}`])),
+      [0]
+    );
+    // It starts where it did, but its second time block isn't the one below any more.
+    assert.deepEqual(
+      await at(run("s1", ["b2", "b7"], ["", ""], [SWIM, `^${SWIM}`])),
       [0]
     );
     const long = [SWIM, `^${SWIM}`];
