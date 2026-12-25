@@ -9,6 +9,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Filter under a week can show only the activities short of their goal, each with how far; the
+  "3 short" beside it is gone (2026-12-25).
 - Your AI can look up a support code and explain it, and problems only the AI met get a code too
   (2026-11-29, #615 in #617).
 - Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,

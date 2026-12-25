@@ -1,0 +1,93 @@
+/** The drawer's Filter in a real browser: "Short of Goal", chosen from the list under the box (Greg 2026-12-25). */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Locator } from "playwright-core";
+import { type Chrome, picture, startChrome } from "./chrome.ts";
+import { go, weekOn } from "./week-screens.ts";
+
+/** Whether all of it shows: inside the window, with nothing over any corner. */
+const inFull = (list: Locator): Promise<boolean> =>
+  list.evaluate((each) => {
+    const { left, right, top, bottom } = each.getBoundingClientRect();
+    const root = each.getRootNode() as ShadowRoot;
+    const corners = [
+      [left + 6, top + 6],
+      [right - 6, top + 6],
+      [left + 6, bottom - 6],
+      [right - 6, bottom - 6]
+    ] as const;
+    return corners.every(([x, y]) => {
+      const over = root.elementFromPoint(x, y);
+      return over !== null && each.contains(over);
+    });
+  });
+
+describe("the drawer's Filter, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  for (const width of [1440, 390, 320]) {
+    it(`shows only what is short of its goal, at ${String(width)}`, () =>
+      chrome.walked(
+        { width: 1440, height: 900 },
+        async (page) => {
+          await go(page, "generatedSchedule");
+          await page.locator('[data-id="generate"] button').click();
+          const { within, cells } = weekOn(page, "generated-schedule");
+          await cells.first().waitFor();
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const drawer = within.locator("c-build-palette");
+          const box = drawer.locator('[data-id="palette-filter"]');
+          const list = drawer.locator('[data-id="filter-list"]');
+          const names = drawer.locator(".tile .tile-name");
+          const numbers = drawer.locator('.tile [data-id="tile-words"]');
+          const all = await names.allTextContents();
+          const at = String(width);
+          await box.scrollIntoViewIfNeeded();
+          await picture(page, `filter-rest-${at}`);
+
+          await box.click();
+          await list.waitFor();
+          await page.waitForTimeout(200);
+          await picture(page, `filter-open-${at}`);
+          assert.ok(await inFull(list), "all of the list shows");
+          const said = await list.innerText();
+          assert.match(said, /^Short of Goal\s+\d+$/);
+          const count = Number(/\d+/.exec(said)?.[0]);
+
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
+          const off = drawer.locator('[data-id="short-off"]');
+          await off.waitFor();
+          await page.waitForTimeout(200);
+          await picture(page, `filter-on-${at}`);
+          assert.equal(await names.count(), count);
+          assert.equal(await numbers.count(), count, "each says how far");
+          for (const words of await numbers.allTextContents()) {
+            const [placed, goal] = words.split(" of ").map(Number);
+            assert.ok((placed ?? 0) < (goal ?? 0), words);
+          }
+          const word = await off.locator("span").evaluate((each) => {
+            const { left, right } = each.getBoundingClientRect();
+            const head = each.closest(".head")?.getBoundingClientRect();
+            return left >= (head?.left ?? 0) && right <= (head?.right ?? 0);
+          });
+          assert.ok(word, "the box says it whole");
+
+          await page.keyboard.type("zzz");
+          await drawer.getByText("No matches").waitFor();
+          await page.keyboard.press("ControlOrMeta+z");
+          assert.equal(await off.isVisible(), true, "Undo is the box's own");
+          await box.fill("");
+          await off.click();
+          await off.waitFor({ state: "detached" });
+          assert.deepEqual(await names.allTextContents(), all);
+        },
+        { at: "try/medium/" }
+      ));
+  }
+});

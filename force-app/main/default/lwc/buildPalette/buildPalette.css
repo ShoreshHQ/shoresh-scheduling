@@ -23,42 +23,121 @@
   gap: var(--scheduler-space-cell-gap);
 }
 
-/* "7 under", set like a rail total, and the Filter box: in the time column. */
+/* The time column: it stays in view as the week scrolls sideways, as the times over it do, the
+   tiles passing under it (c/scheduleGrid's row-head). */
 .head {
-  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 1;
   flex: none;
+  align-self: stretch;
   width: var(--scheduler-head-w);
+  background: var(--scheduler-surface-shelf);
+  box-shadow: 0 0 0 calc(var(--scheduler-space-cell-gap) / 2)
+    var(--scheduler-surface-shelf);
+}
+
+/* Its list open: over the grid's own times and names. */
+.head_open {
+  z-index: 10;
+}
+
+/* The Filter box; or the events' word, quiet as a heading. */
+.head-in {
+  box-sizing: border-box;
   min-height: var(--scheduler-tile-h);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--scheduler-s1);
   padding-left: var(--scheduler-space-control-x);
   color: var(--scheduler-text-2);
 }
 
-.under {
-  display: inline-flex;
-  gap: var(--scheduler-space-word);
-  white-space: nowrap;
+/* One box: what it shows only, when chosen, then what is typed. */
+.box {
+  border-radius: var(--scheduler-s1);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
 }
 
-.under b {
+.box:has(.filter:focus-visible) {
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+/* "Short of Goal" and its ×: pressed, it comes off. */
+.short {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scheduler-s1);
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 var(--scheduler-s1);
+  border: 0;
+  border-radius: var(--scheduler-s1);
+  background: transparent;
   color: var(--scheduler-text-1);
+  font: inherit;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.short:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.short:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.short svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* The list under the box: over the window, so neither the tray nor the week's sideways scroll cuts
+   it (placed by the script). */
+.list {
+  position: fixed;
+  z-index: 9000;
+  width: max-content;
+}
+
+.list[hidden] {
+  display: none;
+}
+
+.list .scheduler-pop-row {
+  cursor: pointer;
+}
+
+.list .scheduler-pop-row:hover,
+.list .row_on {
+  background: var(--scheduler-surface-grid);
+}
+
+.list .row_on {
+  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 
 .filter {
   box-sizing: border-box;
+  display: block;
   width: 100%;
   height: 24px;
   margin: 0;
   padding: 0 var(--scheduler-s1);
   border: 0;
-  border-radius: var(--scheduler-s1);
-  background: var(--scheduler-surface-drawer);
-  box-shadow: var(--scheduler-well-in);
+  background: transparent;
   color: var(--scheduler-text-1);
   font: inherit;
 }
@@ -69,7 +148,6 @@
 
 .filter:focus-visible {
   outline: none;
-  box-shadow: var(--scheduler-focus-ring);
 }
 
 .tiles {
@@ -169,11 +247,6 @@
   margin: 0;
   align-self: center;
   color: var(--scheduler-text-2);
-}
-
-/* "Events": the section's word in the time column, quiet as a heading there. */
-.events-head {
-  justify-content: center;
 }
 
 /* An event's quiet flag before its name (decision 47.3), as on its cells. */

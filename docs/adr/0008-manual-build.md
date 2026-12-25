@@ -1200,9 +1200,8 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
    only those on the grid now (_not at camp_, _not set up yet_, _removed_), and none when there
    are none. The Schedules page's own legend goes too (it described the old colours).
 6. **The drawer** replaces the activity list on the left. It is its own zone under the grid,
-   below the hairline, on the grid's columns: the time column holds **N under** (set like a rail
-   total, `measureWeek`'s under count, the counter's number) and the Filter box; each column
-   holds a tile. **More activities than columns wrap** onto more rows of the same columns. Chosen
+   below the hairline, on the grid's columns: the time column holds the Filter box (until
+   2026-12-25 with _N short_ over it; now see **Short of Goal** below); each column holds a tile. **More activities than columns wrap** onto more rows of the same columns. Chosen
    over scrolling sideways because wrapping keeps every activity in view and in the Tab order,
    keeps each tile under a column, and needs no hidden scroll a director has to discover; a camp
    with many activities gets a taller drawer, and Filter narrows it. With many bunks the grid
@@ -1212,6 +1211,13 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      the counter's words (_3 of 4_; the counter's over row for one over, _4 of 3_; _2 placed_
      with no goal, or once past it, since _2 of 1_ would read as over). A screen reader hears
      the name, those words and _Over its weekly limit_ on the tile always.
+   - **Short of Goal** (Greg 2026-12-25: "can we just put that in the filter option?"). Pressing
+     into Filter opens one choice under it, _Short of Goal_ and how many activities are, only when
+     any is. Chosen, the box says so with a × that takes it off; the drawer holds only those
+     activities, each showing how far it is (_3 of 4_) without the pointer, no special event or
+     elective set; typing narrows them. The number is of activities, so it equals the tiles shown
+     (`measureWeek`'s under count adds up what each is missing). When the last one is placed it
+     takes itself off.
    - **Order:** activities under their goal first, then the rest, each by name (the desktop
      lists still needed first).
    - **What it counts:** Daily View the camp, by `measureWeek` (the counter's numbers: a bunk
@@ -1253,7 +1259,7 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
 Checked by Jest: `shoreshScheduleGrid.test.js` (times only with the block for screen readers,
 names only, the slim row and when it stays whole, Open's name, the marks' words, the quiet line,
 the corner, hover and focus outlines, a held activity's outlines and fits only on Open cells, Up
-and Down through a slim row), `shoreshBuildPalette.test.js` (N under, tiles on the columns, name
+and Down through a slim row), `shoreshBuildPalette.test.js` (Filter's list, tiles on the columns, name
 only, the corner, placed of goal on hover, focus and hold, every event, axe), `counts.test.js`
 (the order, the counter's words, over, one bunk, at the limit, past the goal, Filter),
 `shoreshWeekChecks.test.js` (Accept on each kind of line and none on a clash, it hides and says

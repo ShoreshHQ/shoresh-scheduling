@@ -1,18 +1,20 @@
 /**
  * The drawer's tiles (wiki decisions 38 and 41, ADR 0008 part 8): one per activity, its name
  * only. The numbers come from the week's measure (c/engine measureWeek), the same one
- * the rail's counter shows, so the drawer and the counter can never disagree: "N under" in the
- * drawer's time column is the measure's under count, an activity over its weekly limit carries
+ * the rail's counter shows, so the drawer and the counter can never disagree: Filter's "Short of
+ * Goal" counts the activities the counter lists as short, an activity over its weekly limit carries
  * the needs-a-look corner, and on hover or hold a tile shows "placed of goal" in the counter's
  * dropdown's words. Activities still under their goal come first, then the rest, each by name
  * (as the desktop's ActivityPalette lists still needed first).
  *
  * In Daily View the measure is the camp's; in Group View the page measures the one bunk shown
- * (the desktop's palette counts one group there), so its tiles and "N under" are that bunk's.
+ * (the desktop's palette counts one group there), so its tiles and what is short are that bunk's.
  */
 
 import { RULE, reasonFor } from "c/engine";
 import { loose } from "./nearNames";
+
+const NONE = { rows: [] };
 
 /**
  * "3 of 4": the counter dropdown's own row when the activity has one (under: what counts toward
@@ -40,9 +42,10 @@ function wordsFor(id, measure) {
 /**
  * The tiles: [{ id, name, length, under, over, words, said }]. measure: measureWeek's answer for
  * what the drawer counts. activities: those that can be placed ({ id, name, length }). filter:
- * what was typed in the drawer's Filter box.
+ * what was typed in the drawer's Filter box. shortOnly: only those short of their goal, each saying
+ * how far (one also over its limit for some bunk too).
  */
-export function drawerTiles(measure, activities, filter) {
+export function drawerTiles(measure, activities, filter, shortOnly = false) {
   const typed = loose(filter);
   const m = measure || {
     under: { rows: [] },
@@ -55,7 +58,7 @@ export function drawerTiles(measure, activities, filter) {
       const entry = m.byActivity && m.byActivity.get(a.id);
       const under = !!entry && entry.short > 0;
       const over = !!entry && entry.extra > 0;
-      const words = wordsFor(a.id, m);
+      const words = wordsFor(a.id, shortOnly ? { ...m, over: NONE } : m);
       return {
         id: a.id,
         name: a.name,
@@ -70,8 +73,12 @@ export function drawerTiles(measure, activities, filter) {
       };
     });
   const byName = (x, y) => x.name.localeCompare(y.name);
-  return [
-    ...tiles.filter((t) => t.under).sort(byName),
-    ...tiles.filter((t) => !t.under).sort(byName)
-  ];
+  const short = tiles.filter((t) => t.under).sort(byName);
+  return shortOnly
+    ? short
+    : [...short, ...tiles.filter((t) => !t.under).sort(byName)];
 }
+
+/** How many activities are short of their goal: the tiles shortOnly shows. */
+export const shortCount = (measure, activities) =>
+  drawerTiles(measure, activities, "", true).length;

@@ -7,20 +7,72 @@
     ondrop={handleDrop}
   >
     <div class="row">
-      <div class="head">
-        <span class="under" data-id="drawer-under"
-          ><b>{under}</b><span>short</span></span
-        >
-        <input
-          class="filter"
-          type="search"
-          placeholder="Filter"
-          aria-label={filterLabel}
-          value={filter}
-          oninput={handleFilter}
-          onkeydown={handleFilterKey}
-          data-id="palette-filter"
-        />
+      <div class={filterHeadClass}>
+        <div class="head-in">
+          <div class="box" data-id="filter-box">
+            <template lwc:if={shortOnly}>
+              <button
+                type="button"
+                class="short"
+                aria-label={shortOffName}
+                title={shortOffName}
+                onclick={handleShortOff}
+                data-id="short-off"
+              >
+                <span>{shortWords}</span>
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="m3 3 6 6M9 3 3 9"></path>
+                </svg>
+              </button>
+            </template>
+            <input
+              class="filter"
+              type="search"
+              role="combobox"
+              placeholder="Filter"
+              autocomplete="off"
+              aria-label={filterLabel}
+              aria-autocomplete="none"
+              aria-expanded={expanded}
+              aria-controls="filter-list"
+              aria-activedescendant={activeId}
+              value={filter}
+              oninput={handleFilter}
+              onkeydown={handleFilterKey}
+              onfocus={handleFilterFocus}
+              onclick={handleFilterPress}
+              onblur={handleFilterBlur}
+              data-id="palette-filter"
+            />
+          </div>
+          <div
+            class="scheduler-pop list"
+            id="filter-list"
+            role="listbox"
+            aria-label={filterLabel}
+            hidden={listClosed}
+            style={listStyle}
+            data-id="filter-list"
+          >
+            <template lwc:if={canChooseShort}>
+              <div
+                id="short-only"
+                class={shortRowClass}
+                role="option"
+                aria-selected={shortRowOn}
+                onmousedown={handleShortDown}
+                onclick={handleShortOn}
+                data-id="short-only"
+              >
+                <span>{shortWords}</span>
+                <span class="scheduler-pop-end">{short}</span>
+              </div>
+            </template>
+          </div>
+          <span class="slds-assistive-text" role="status" data-id="short-said"
+            >{shortSaid}</span
+          >
+        </div>
       </div>
       <template lwc:if={noMatches}>
         <p class="no-matches">No matches</p>
@@ -90,7 +142,7 @@
     <!-- The season's special events, their own section at the end (decision 47.2). -->
     <template lwc:if={hasEvents}>
       <div class="row" data-id="drawer-events">
-        <span class="head events-head">{eventsHeading}</span>
+        <div class="head"><span class="head-in">{eventsHeading}</span></div>
         <ul class="tiles" style={tilesStyle}>
           <template for:each={shownEvents} for:item="tile">
             <li key={tile.id}>
