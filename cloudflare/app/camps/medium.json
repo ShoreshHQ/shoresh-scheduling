@@ -45,7 +45,8 @@
     {
       "id": "loc5",
       "groupsThatFit": 12
-    }
+    },
+    { "id": "loc2", "groupsThatFit": 3 }
   ],
   "coverages": [
     {

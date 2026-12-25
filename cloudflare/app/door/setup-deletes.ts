@@ -6,13 +6,13 @@ import {
 } from "../../../screens/setup/season.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
+import { refusalFromServer, refuseTheRest, stillUsed } from "./errors.ts";
 import type { Term } from "./fields.ts";
 import type { Built, Here } from "./here.ts";
 import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { runsIn, schedulesIn } from "./elective-uses.ts";
-import { whyInUse } from "./setup-in-use.ts";
+import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
 import {
   copiedFromRow,
   fullSetup,
@@ -261,6 +261,9 @@ export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);
+    }
+    if (isWhoASetIsFor(now, term, row.id)) {
+      throw stillUsed();
     }
     edit.delete(term, row.id);
     if (term === "Season") {

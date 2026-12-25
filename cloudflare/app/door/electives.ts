@@ -1,8 +1,10 @@
 /** Elective seats and linked choices. */
 import { refuseTheRest } from "./errors.ts";
+import { clearElectives, clearPicture } from "./elective-clear.ts";
+import { runDownload } from "./elective-download.ts";
+import { finalizeRun, startNewVersion } from "./elective-finish.ts";
 import { runView, situation } from "./elective-run.ts";
 import { changeSeat } from "./seat-change.ts";
-import { rootsSeats } from "./seat-counts.ts";
 import { assignSeats } from "./seat-saves.ts";
 import { placesOf, saveLinkedChoice } from "./linked-choices.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
@@ -19,8 +21,7 @@ export const electives = (here: Here): Family => ({
           linkedChoicesOf(here.camp, setup.electiveSets)
         )
       }
-    }),
-    roots: (setup) => rootsSeats(here, setup)
+    })
   },
   answers: {
     "ElectiveSeatsController.seatsSetup": ({ seasonId }) =>
@@ -30,6 +31,16 @@ export const electives = (here: Here): Family => ({
       runView(here, await assignSeats(here, request)),
     "ElectiveSeatsController.changeSeat": async ({ request }) =>
       runView(here, await changeSeat(here, request)),
+    "ElectiveSeatsController.finalizeRun": async ({ runId, revision }) =>
+      runView(here, await finalizeRun(here, String(runId), revision)),
+    "ElectiveSeatsController.startNewVersion": async ({ runId }) =>
+      runView(here, await startNewVersion(here, runId)),
+    "ElectiveSeatsController.runDownload": ({ runId }) =>
+      runDownload(here, runId),
+    "ElectiveSeatsController.clearPicture": ({ seasonId }) =>
+      clearPicture(here, seasonId),
+    "ElectiveSeatsController.clearElectives": ({ request }) =>
+      clearElectives(here, request),
     "LinkedChoicesController.linkedChoicePlaces": ({ electiveSetId }) =>
       placesOf(here, electiveSetId),
     "LinkedChoicesController.saveLinkedChoice": (sent) => {

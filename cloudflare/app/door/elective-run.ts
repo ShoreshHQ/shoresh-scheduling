@@ -1,4 +1,5 @@
 /** Elective seats as their screen reads them: the season's runs, and one run whole (Apex ElectiveSeats, ElectiveRunState). */
+import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CampInTab } from "./camp.ts";
 import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
@@ -69,6 +70,8 @@ export interface RunNow {
   /** Where the set sits on the run's schedule now, and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
   readonly shown: ElectiveTimes;
+  /** The days `shown` is of. */
+  readonly days: readonly Day[];
   /** The campers' choices, by camper; none of one withdrawn. */
   readonly choices: readonly CamperChoices[];
   readonly seats: readonly Seat[];
@@ -103,10 +106,13 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       offerings
     });
   const live = await timesOf(itsSchedule);
-  const shown =
-    run.status === FINAL && run.finalSchedule !== null
-      ? await timesOf(await daysOf(here, setup, run.finalSchedule))
-      : live;
+  // As it was kept, names too: a final run never changes.
+  const final =
+    run.status === FINAL
+      ? schedules.find(({ id }) => id === run.finalSchedule)
+      : undefined;
+  const { days } = final ?? itsSchedule;
+  const shown = final === undefined ? live : await timesOf(final);
   const away = new Set(
     camp
       .kept("campers")
@@ -121,6 +127,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
     live,
     shown,
+    days,
     choices: byText(
       camp
         .kept("camperChoices")
@@ -135,8 +142,11 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
 }
 
 /** The same cells give the same text (ElectiveTimes.fingerprint). */
-export async function fingerprint({ cells }: ElectiveTimes): Promise<string> {
-  const bytes = new TextEncoder().encode(cells.join("\n"));
+export const fingerprint = ({ cells }: ElectiveTimes): Promise<string> =>
+  sha256(cells.join("\n"));
+
+export async function sha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -148,8 +158,10 @@ const written = (choices: CamperChoices["choices"]): string =>
   JSON.stringify(choices, (_key, value: unknown) => value ?? undefined);
 
 /** One run as the seats screen shows it (ElectiveSeats.RunView). */
-export async function runView(here: Here, runId: unknown): Promise<Row> {
-  const now = await runNow(here, runId);
+export const runView = async (here: Here, runId: unknown): Promise<Row> =>
+  viewOf(here, await runNow(here, runId));
+
+export async function viewOf(here: Here, now: RunNow): Promise<Row> {
   const { run, setup } = now;
   const isAssigned = run.timesFingerprint !== null;
   const nameOf = new Map(

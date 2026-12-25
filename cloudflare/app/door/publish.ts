@@ -4,14 +4,24 @@ import type { Draft } from "./drafts.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { changesFrom } from "./published-changes.ts";
 import { nameInHistory, publishedName } from "./published-names.ts";
+import { runsGoingTo } from "./published-runs.ts";
 import { asSeen } from "./restore.ts";
 import { changed, listedIn, newSchedule, type Listed } from "./version-rows.ts";
+import { andList, setupWordsOf } from "./words.ts";
 
 const NOTHING_YET =
   "There is nothing to publish yet, so nothing was published.";
 // What a published schedule would lose unsaid: no family here keeps them with it yet.
 const SPECIAL_DAYS =
   "This copy can't publish special days yet, so nothing was published.";
+
+const placeOf = ({
+  program,
+  week
+}: Week): { readonly program: string; readonly week: string } => ({
+  program: program.id,
+  week: week.id
+});
 
 const publishedIn = (
   { camp }: Pick<Here, "camp">,
@@ -126,24 +136,48 @@ export async function publish(
     name: publishedName(week),
     publishedAt: new Date().toISOString()
   });
+  const seats = runsGoingTo(camp, placeOf(week), { ...draft, id: copy.id });
   camp.keep([
     ...published.flatMap((one) => asHistory(one, week)),
-    ...copy.rows
+    ...copy.rows,
+    ...seats.rows
   ]);
   return { ...NOT_DONE, published: publishedState(here, week) };
 }
 
+/** Said of elective seats kept off the draft, which has its own (PublishedRuns.leftWords). */
+function leftWords(week: Week, left: ReadonlySet<string>): string | null {
+  const sets = week.electiveSets.filter(({ id }) => left.has(id));
+  return sets.length === 0
+    ? null
+    : `Published ${setupWordsOf(week.campWords).pIn("Seats")} for ${andList(sets.map(({ name }) => name))} come back when you publish again.`;
+}
+
 /** The week's published schedule, if it is still the one seen, becomes history: the week has none. */
-export function unpublish(
+export async function unpublish(
   here: Here,
-  { week }: Draft,
+  draft: Draft,
   seenPublishedId: unknown
-): Row {
+): Promise<Row> {
+  const { week } = draft;
+  const place = placeOf(week);
+  const drafts = (await here.schedules()).filter(
+    (one) =>
+      one.status === "Draft" &&
+      one.program === place.program &&
+      one.week === place.week
+  );
   const published = publishedIn(here, week);
   const [current] = published;
   if (current === undefined || current.id !== seenPublishedId) {
     return { ...NOT_DONE, publishedChanged: true };
   }
-  here.camp.keep(published.flatMap((one) => asHistory(one, week)));
-  return NOT_DONE;
+  // The draft it was published from, or with that one gone the one on screen.
+  const from = drafts.find(({ origin }) => origin === current.origin) ?? draft;
+  const seats = runsGoingTo(here.camp, place, from);
+  here.camp.keep([
+    ...published.flatMap((one) => asHistory(one, week)),
+    ...seats.rows
+  ]);
+  return { ...NOT_DONE, seatsLeft: leftWords(week, seats.left) };
 }

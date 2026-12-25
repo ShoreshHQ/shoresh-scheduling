@@ -1,7 +1,7 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
 import type { Day } from "../../../screens/records/records.ts";
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
-import { refusalFromServer, thrown } from "./errors.ts";
+import { refusalFromServer, stillUsed, thrown } from "./errors.ts";
 import { draftOf, type Here, type Week } from "./here.ts";
 import { startedAs } from "./since.ts";
 import {
@@ -55,6 +55,16 @@ export function deleteVersion(
     throw refusalFromServer(
       `"${name ?? ""}" is the ${inSentence(week, "Week")} as it was imported, which is kept as it came in, so it can't be deleted.`
     );
+  }
+  // What a final run is shown from.
+  if (
+    here.camp
+      .kept("electiveRuns")
+      .some(({ schedule, finalSchedule }) =>
+        [schedule, finalSchedule].includes(id)
+      )
+  ) {
+    throw stillUsed();
   }
   here.camp.keep(withoutSchedule(here.camp, id));
 }

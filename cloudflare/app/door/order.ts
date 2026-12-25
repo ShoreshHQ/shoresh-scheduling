@@ -4,7 +4,10 @@ import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
 
 type Key = string | number;
 /** Rows by what `keys` says of each, the first that differs deciding. */
-function by<T>(rows: readonly T[], keys: (row: T) => readonly Key[]): T[] {
+export function by<T>(
+  rows: readonly T[],
+  keys: (row: T) => readonly Key[]
+): T[] {
   const compare = (a: Key, b: Key): number => (a < b ? -1 : a > b ? 1 : 0);
   return rows
     .map((row) => ({ row, keys: keys(row) }))

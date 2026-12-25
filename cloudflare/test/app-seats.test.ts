@@ -14,6 +14,7 @@ import {
   doorOver,
   fileOf,
   hereIn,
+  rootsSeats,
   tab
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
@@ -155,6 +156,40 @@ const run = () => {
 const keepRun = (more: object): void => {
   camp.keep([{ kind: "electiveRuns", id: RUN, row: { ...run(), ...more } }]);
 };
+/** Changes what a camper is to the run: their group that week, or whether they left. */
+const changeCamper = (
+  camper: string,
+  { group, withdrawn }: { group?: string; withdrawn?: boolean }
+): void => {
+  camp.keep([
+    ...(["campers", "camperChoices"] as const).flatMap((kind) =>
+      camp.kept(kind).flatMap((row) => {
+        const isTheirs =
+          ("camper" in row ? row.camper : row.id) === camper &&
+          (kind === "campers" ? withdrawn : group) !== undefined;
+        const now = kind === "campers" ? { withdrawn } : { group };
+        return isTheirs
+          ? [{ kind, id: row.id, row: { ...row, ...now } as never }]
+          : [];
+      })
+    )
+  ]);
+};
+/** Changes rows of setup, as its screens do. */
+const changeRow = (
+  kind: "offerings" | "timeBlocks",
+  id: string,
+  more: object
+): Promise<unknown> =>
+  camp.changeSetup((setup) => ({
+    rows: [
+      {
+        do: "change",
+        kind,
+        row: { ...setup[kind].find((one) => one.id === id), ...more }
+      } as never
+    ]
+  }));
 const withWords = async (
   ...campWords: Camp["campWords"][number][]
 ): Promise<void> => {
@@ -262,6 +297,44 @@ describe("Assign seats", () => {
         byHand: false
       }
     ]);
+  });
+
+  it("puts a seat in the group its camper is in now, though the seat is the same", async () => {
+    const camper = oneIn("g08");
+    const sent = [sentSeat(camper)];
+    await send(request(sent));
+    changeCamper(camper, { group: "g10" });
+    const [before] = camp.kept("seats");
+    await send(request(sent, { revision: 2 }));
+    assert.deepEqual(camp.kept("seats"), [{ ...before, group: "g10" }]);
+  });
+
+  it("takes out the seat of a camper who left, but is refused while it is locked", async () => {
+    const [gone, stays] = campersIn(...UPPER);
+    assert.ok(gone && stays);
+    await change({ camperId: gone, offeringId: NATURE });
+    changeCamper(gone, { withdrawn: true });
+    const { revision } = await openRun();
+    const only = request([sentSeat(stays)], { revision });
+    await refused(
+      () => send(only),
+      "That camper is not in these seats. Reload the page."
+    );
+    // Said first, whatever else is wrong with what was sent.
+    await refused(
+      () => send(request([sentSeat(stays, { blockId: "b0" })], { revision })),
+      "That camper is not in these seats. Reload the page."
+    );
+    const [locked] = camp.kept("seats");
+    assert.ok(locked);
+    camp.keep([
+      { kind: "seats", id: locked.id, row: { ...locked, locked: false } }
+    ]);
+    const { seats } = await send(only);
+    assert.deepEqual(
+      seats.map(({ camperId }) => camperId),
+      [stays]
+    );
   });
 
   it("keeps what did not run, when it names a time and an activity of the run", async () => {
@@ -428,9 +501,8 @@ describe("Assign seats", () => {
     const view = await openRun();
     const sent = planned(view);
     open(() => Promise.reject(new Error("no core")));
-    const saves = camp.saves();
-    await assert.rejects(send(sent));
-    assert.equal(camp.saves(), saves);
+    // Known not to be saved: never "can't tell whether".
+    await refused(() => send(sent), "That didn't work. Try again.");
     let meanwhile: (() => void) | null = () => {
       keepRun({ revision: 2 });
     };
@@ -631,6 +703,49 @@ describe("one seat by hand", () => {
     assert.deepEqual((await openRun()).seats, locked.seats);
   });
 
+  it("is locked when its lock is sent with the offering they are already in", async () => {
+    const camper = oneIn(...UPPER);
+    await send(request([sentSeat(camper)]));
+    const view = await change({
+      camperId: camper,
+      offeringId: NATURE,
+      locked: true
+    });
+    // Not moved, so not by hand.
+    assert.deepEqual(
+      view.seats.map(({ offeringId, locked, byHand }) => [
+        offeringId,
+        locked,
+        byHand
+      ]),
+      [[NATURE, true, false]]
+    );
+  });
+
+  it("is the one on that day, when they have one on another", async () => {
+    const camper = oneIn(...UPPER);
+    await send(request([sentSeat(camper)]));
+    const [seat] = camp.kept("seats");
+    assert.ok(seat);
+    // First in the run's order, at the same hour of the day before.
+    const row = { ...seat, id: "day-before", date: "2026-07-07" };
+    camp.keep([{ kind: "seats", id: row.id, row }]);
+    await change({ camperId: camper, locked: true });
+    assert.deepEqual(
+      camp.kept("seats").flatMap(({ date, locked }) => (locked ? [date] : [])),
+      [WEDNESDAY]
+    );
+  });
+
+  it("is at a time block said by its name now", async () => {
+    await changeRow("timeBlocks", "b2", { name: "Late Morning" });
+    const { times } = await openRun();
+    assert.deepEqual(
+      [...new Set(times.map((one) => one["blockName"]))],
+      ["Late Morning"]
+    );
+  });
+
   it("may go over an offering's seats", async () => {
     const upper = campersIn(...UPPER).slice(0, 7);
     let view: View | undefined;
@@ -700,10 +815,8 @@ describe("Roots' elective seats", () => {
     readonly seats: readonly Row[];
     readonly shortSeats: readonly Row[];
   }
-  const roots = (): Promise<RootsSeats> =>
-    ask("RootsController.getTable", {
-      seasonId: SEASON
-    }) as Promise<RootsSeats>;
+  const roots = async (): Promise<RootsSeats> =>
+    (await rootsSeats(hereIn(camp), await camp.setup(SEASON))) as RootsSeats;
 
   it("are the shown week's, each with the most campers it has at one time", async () => {
     storage = tab();
@@ -746,19 +859,47 @@ describe("Roots' elective seats", () => {
     );
   });
 
-  it("say what is kept below its minimum, and only once someone is in it", async () => {
-    const ropes = (await camp.setup(SEASON)).offerings.find(
-      ({ id }) => id === ROPES
+  it("count nobody who left", async () => {
+    const [one, two] = campersIn(...UPPER);
+    assert.ok(one && two);
+    for (const camperId of [one, two]) {
+      await change({ camperId, offeringId: ROPES });
+    }
+    changeCamper(two, { withdrawn: true });
+    assert.equal((await roots()).seats[2]?.["taken"], 1);
+  });
+
+  it("are the first four, and every short one, past the fourth too", async () => {
+    // Drama, confirmed, is the fourth by name after Archery; Ropes Course is then last of five.
+    await changeRow("offerings", DRAMA, { proposed: false });
+    const another = CAMP.activities.find(
+      ({ id, name }) =>
+        name < "Ropes" &&
+        !CAMP.offerings.some(({ activity }) => activity === id)
     );
-    await camp.changeSetup(() => ({
+    assert.ok(another);
+    await camp.changeSetup(({ offerings }) => ({
       rows: [
         {
-          do: "change",
+          do: "add",
           kind: "offerings",
-          row: { ...ropes, minimumToRun: 2 }
+          row: { ...offerings[0], id: "fifth", activity: another.id }
         } as never
       ]
     }));
+    await changeRow("offerings", ROPES, { minimumToRun: 2 });
+    await change({ camperId: oneIn(...UPPER), offeringId: ROPES });
+    const { seats, shortSeats } = await roots();
+    assert.equal(seats.length, 4);
+    assert.ok(seats.every(({ name }) => name !== "Ropes Course"));
+    assert.deepEqual(
+      shortSeats.map(({ name }) => name),
+      ["Ropes Course"]
+    );
+  });
+
+  it("say what is kept below its minimum, and only once someone is in it", async () => {
+    await changeRow("offerings", ROPES, { minimumToRun: 2 });
     const short = async (): Promise<unknown[]> =>
       (await roots()).shortSeats.map(({ name }) => name);
     assert.deepEqual(await short(), []);
@@ -782,6 +923,32 @@ describe("Roots' elective seats", () => {
     };
     keepAgain();
     assert.equal((await roots())["seatsRunId"], RUN);
+    // One being worked on of another set, or on another schedule of the week, isn't beside it.
+    keepAgain({ electiveSet: "another" });
+    assert.equal((await roots())["seatsRunId"], "again");
+    const [built] = await hereIn(camp).schedules();
+    assert.ok(built);
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "published",
+        row: {
+          id: "published",
+          program: built.program,
+          week: built.week,
+          status: "Published",
+          origin: "Generated",
+          name: null,
+          revision: 1,
+          option: 1,
+          notes: null,
+          days: built.days
+        }
+      }
+    ]);
+    keepAgain({ schedule: "published" });
+    assert.equal((await roots())["seatsRunId"], "again");
+    keepAgain();
     keepRun({ status: "Final" });
     assert.equal((await roots())["seatsRunId"], "again");
     keepAgain({ status: "Committed" });

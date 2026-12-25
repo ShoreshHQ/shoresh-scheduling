@@ -14,6 +14,7 @@ import {
   campInThisTab,
   doorOver,
   hereIn,
+  rootsSeats,
   tab
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
@@ -662,7 +663,7 @@ describe("with two of everything, the seats screen", () => {
 
   it("is on Roots with the shown week's run made last, in a season of two programs", async () => {
     const roots = async (seasonId: string): Promise<Row> =>
-      (await ask("RootsController.getTable", { seasonId })) as Row;
+      rootsSeats(hereIn(camp), await camp.setup(seasonId));
     const table = await roots("season");
     // Made at once, the last by id. Only a week under way, or a draft, is shown before the first.
     assert.deepEqual(
@@ -678,6 +679,11 @@ describe("with two of everything, the seats screen", () => {
       ]
     );
     assert.equal((await roots("x-season"))["seatsRunId"], "x-run-w2");
+    // Never a week for being published: with nothing of the first week's, it is still the first.
+    for (const id of ["pub-w2", "pub-teens"]) {
+      keep({ kind: "schedules", id, row: null });
+    }
+    assert.deepEqual((await roots("season"))["seats"], []);
   });
 });
 
@@ -918,5 +924,186 @@ describe("a tab that is full", () => {
       says("This browser didn't keep it. Delete old versions to make room.")
     );
     assert.equal(linkedNamed("bows").name, "Arrows");
+  });
+});
+
+describe("with two of everything, Clear", () => {
+  interface Drawn extends Row {
+    readonly stamp: string;
+    readonly weeks: readonly Row[];
+  }
+  const draw = (seasonId = "season"): Promise<Drawn> =>
+    ask("ElectiveSeatsController.clearPicture", { seasonId }) as Promise<Drawn>;
+  const clear = async (weekId: string | null): Promise<Row> =>
+    (await ask("ElectiveSeatsController.clearElectives", {
+      request: JSON.stringify({
+        seasonId: "season",
+        weekId,
+        stamp: (await draw()).stamp
+      })
+    })) as Row;
+  const finish = (...ids: string[]): void => {
+    camp.keep(
+      camp
+        .kept("electiveRuns")
+        .filter(({ id }) => ids.includes(id))
+        .map((row, i) => ({
+          kind: "electiveRuns",
+          id: row.id,
+          row: {
+            ...row,
+            status: "Final",
+            finalizedAt: `2026-07-0${String(9 - i)}T09:00:00.000Z`
+          }
+        }))
+    );
+  };
+  const left = (kind: "electiveRuns" | "campers" | "seats"): string[] =>
+    camp
+      .kept(kind)
+      .map(({ id }) => id)
+      .filter((id) => !id.startsWith("x-"))
+      .sort();
+  const theirs = (): string =>
+    JSON.stringify(
+      (["electiveRuns", "campers", "camperChoices", "seats"] as const).map(
+        (kind) => camp.kept(kind).filter(({ id }) => id.startsWith("x-"))
+      )
+    );
+
+  it("draws each week of the season with its own", async () => {
+    const { weeks, ...drawn } = await draw();
+    assert.deepEqual(
+      weeks.map((week) => [
+        week["weekId"],
+        week["runs"],
+        week["campers"],
+        week["campersOnlyHere"],
+        week["camperName"],
+        week["choices"],
+        week["seats"]
+      ]),
+      [
+        // Ash, Birch and Cedar, the first two in no other week.
+        ["w2", 3, 3, 2, "Ash", 5, 2],
+        ["w3", 1, 1, 0, "Cedar", 1, 0]
+      ]
+    );
+    assert.equal(drawn["campers"], 3);
+    assert.equal((await draw("x-season"))["campers"], 4);
+    assert.deepEqual(drawn["linked"], ["Bows", "Walks"]);
+    assert.deepEqual(weeks[0]?.["working"], [
+      "Sports · Week 1",
+      "Chugim · Teens",
+      "Chugim · Week 1"
+    ]);
+  });
+
+  it("counts one sheet brought in for two schedules of a week once", async () => {
+    await camp.weeks();
+    const run = camp.kept("electiveRuns").find(({ id }) => id === "run-w2");
+    const choices = camp
+      .kept("camperChoices")
+      .find(({ id }) => id === "run-w2 ash");
+    camp.keep([
+      { kind: "electiveRuns", id: "again", row: { ...run, id: "again" } },
+      {
+        kind: "camperChoices",
+        id: "again ash",
+        row: { ...choices, id: "again ash", run: "again" }
+      }
+    ]);
+    const [week] = (await draw()).weeks;
+    assert.deepEqual([week?.["runs"], week?.["choices"]], [4, 5]);
+  });
+
+  it("clears one week, and only the campers no other week has", async () => {
+    await camp.weeks();
+    finish("run-w2", "run-sports", "run-teens");
+    const before = theirs();
+    const [week] = (await draw()).weeks;
+    assert.equal(week?.["lastFinalized"], "2026-07-09T09:00:00.000Z");
+    const done = await clear("w2");
+    assert.deepEqual([done["runs"], done["campers"]], [3, 2]);
+    assert.deepEqual(left("electiveRuns"), ["run-w3"]);
+    assert.deepEqual(left("campers"), ["cedar"]);
+    assert.deepEqual(left("seats"), []);
+    assert.deepEqual(
+      camp
+        .kept("camperChoices")
+        .filter(({ id }) => !id.startsWith("x-"))
+        .map(({ id }) => id),
+      ["run-w3 cedar"]
+    );
+    assert.equal(theirs(), before);
+  });
+
+  it("asks only of the weeks it clears whether seats are worked on", async () => {
+    await camp.weeks();
+    finish("run-w2", "run-sports", "run-teens");
+    await assert.rejects(
+      clear(null),
+      says(
+        '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+      )
+    );
+    await assert.rejects(
+      clear("w3"),
+      says(
+        '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+      )
+    );
+    finish("run-w3");
+    const before = theirs();
+    const done = await clear(null);
+    assert.deepEqual([done["runs"], done["campers"]], [4, 3]);
+    assert.deepEqual(left("campers"), []);
+    assert.equal(theirs(), before);
+  });
+
+  it("names every run worked on, in order", async () => {
+    await assert.rejects(
+      clear("w2"),
+      says(
+        '"Chugim · Teens", "Chugim · Week 1", "Sports · Week 1" are still being worked on. Finalize first, then clear.'
+      )
+    );
+  });
+});
+
+describe("with two of everything, who an elective set is for", () => {
+  it("keeps a group, its division and its program from being deleted, as Salesforce does", async () => {
+    await camp.changeSetup(
+      () =>
+        ({
+          rows: [
+            {
+              do: "add",
+              kind: "whoRows",
+              row: {
+                id: "for-owls",
+                recurringActivity: null,
+                electiveSet: SPORTS,
+                division: null,
+                group: "g07"
+              }
+            }
+          ],
+          beside: []
+        }) as never,
+      { of: "season" }
+    );
+    const [group] = (await camp.setup("season")).groups.filter(
+      ({ id }) => id === "g07"
+    );
+    assert.ok(group);
+    // The question before it doesn't say so today; the delete does.
+    assert.equal((await preview("g07"))["refusal"], null);
+    await assert.rejects(
+      remove("g07"),
+      says(
+        "This can't be deleted while something else still uses it. Change that first."
+      )
+    );
   });
 });
