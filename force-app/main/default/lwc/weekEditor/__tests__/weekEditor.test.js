@@ -493,14 +493,12 @@ describe("the rail's room", () => {
       "utf8"
     );
   const bar = () => read("scheduleBar/scheduleBar.css");
-  // Jest draws no layout, so this can only hold the rule in place. Measured in a real browser when
-  // it was made: the rail sits beside the menu, so a width-of-the-window rule let Publish run past
-  // the frame from 1201 to 1600 wide.
-  it("wraps whenever its parts don't fit, not at a width of the window", () => {
-    const rule = bar()
-      .split("@media")[0]
-      .match(/\n\.bar\s*{[^}]*}/)[0];
-    expect(rule).toMatch(/flex-wrap: wrap;/);
+  // Jest draws no layout, so this can only hold the rule in place: measured in a real browser by
+  // cloudflare/app/test/bar-walk.test.ts. Greg 2026-12-25: "no two lines".
+  it("is one line, folding when its parts don't fit (c/barFit), never wrapping", () => {
+    expect(bar()).not.toMatch(/flex-wrap/);
+    expect(read("weekEditor/weekEditor.js")).toContain("this.barFit.watch(");
+    expect(read("schedules/schedules.js")).toContain("this.barFit.watch(");
   });
 
   // Greg 2026-12-25: "all of the schedule bars needs to be synced".
@@ -512,25 +510,25 @@ describe("the rail's room", () => {
     }
   });
 
-  // The days keep their width while the bunk or the activity shows, so the views, Build and Edit
-  // stay where they are; the free room is the messages', so Publish stays at the right end.
-  it("holds the days' place whichever view shows, and gives the messages the free room", () => {
+  // The days keep their width while the bunk or the activity shows, and a message has its place
+  // with or without one, so nothing on the bar moves with either.
+  it("holds the days' place whichever view shows, and keeps a message's place", () => {
     const css = bar();
     expect(css.match(/\.bar-choice_held\s*{[^}]*}/)[0]).toMatch(
       /visibility: hidden;/
     );
-    expect(css.match(/\.bar-messages\s*{[^}]*}/)[0]).toMatch(/flex: 1 1 auto;/);
+    expect(css.match(/\.bar-messages\s*{[^}]*}/)[0]).toMatch(
+      /flex: 0 1 12rem;/
+    );
   });
 
   // A long special day's name on its day's pill pushed Week 2's rail 320px past a phone's edge
-  // (UI pass, 2026-11-10; measured in Chrome at 390): the name ends in "…", the days wrap.
-  it("a special day's long name on a day pill ends in …", () => {
-    const css = require("fs").readFileSync(
-      require("path").join(__dirname, "../weekEditor.css"),
-      "utf8"
-    );
-    const name = css.match(/\.pill-special\s*{[^}]*}/)[0];
-    expect(name).toMatch(/max-width: min\(16em, calc\(100vw - 14rem\)\);/);
+  // (UI pass, 2026-11-10): it takes only the width left beside the days, and ends in "…".
+  it("a special day's name on a day pill takes no room of its own", () => {
+    const name = read("weekEditor/weekEditor.css").match(
+      /\.pill-special\s*{[^}]*}/
+    )[0];
+    expect(name).toMatch(/flex: 1 1 0;/);
     expect(name).toMatch(/text-overflow: ellipsis;/);
   });
 

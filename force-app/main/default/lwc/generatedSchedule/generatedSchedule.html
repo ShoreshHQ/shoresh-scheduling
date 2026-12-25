@@ -41,9 +41,9 @@
            foot says so, with Update to match setup, as on Manual Build (ADR 0015 §9). Here
            only when it can't be compared, so that is never hidden. -->
       <template lwc:if={showSetupProblem}>
-        <p class="notice" slot="status" data-id="setup-problem">
+        <c-bar-note class="notice" slot="status" data-id="setup-problem">
           {setupProblem}
-        </p>
+        </c-bar-note>
       </template>
 
       <template lwc:if={busy}>
@@ -59,10 +59,14 @@
             >
               <div class="progress-fill" style={progressStyle}></div>
             </div>
-            <span class="busy-text">{busyText}</span>
             <!-- What the build is doing now, in camp words. Not a live region: it changes a few
                  times a second; a screen reader hears it every few seconds (announce). -->
-            <span class="busy-now" data-id="busy-now">{busyLine}</span>
+            <c-bar-note class="busy-words"
+              ><span class="busy-text">{busyText}</span
+              ><span class="busy-now" data-id="busy-now"
+                >{busyLine}</span
+              ></c-bar-note
+            >
             <template lwc:if={canStopBuild}>
               <button
                 type="button"
@@ -85,23 +89,24 @@
         ></lightning-spinner>
       </template>
       <template lwc:if={error}>
-        <p
+        <c-bar-note
           slot="status"
           class="scheduler-refusal"
           role="alert"
           data-id="build-error"
         >
           {error}
-        </p>
+        </c-bar-note>
       </template>
 
       <!-- Someone else saved this week first: nothing of ours was written. A refused Restore
            (nothing was changed) is the quiet line Manual Build shows for it. -->
       <template lwc:if={quietConflict}>
-        <p class="notice" slot="status" data-id="restore-refused">
+        <c-bar-note class="notice" slot="status" data-id="restore-refused">
           <span>{conflict.message} ·</span>
           <button
             type="button"
+            slot="action"
             class="slds-button tool-undo"
             disabled={reloadDisabled}
             onclick={handleReload}
@@ -109,13 +114,19 @@
           >
             Reload
           </button>
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:elseif={conflict}>
-        <div class="conflict" slot="status" role="alert" data-id="conflict">
-          <p>{conflict.message}</p>
+        <c-bar-note
+          class="conflict"
+          slot="status"
+          role="alert"
+          data-id="conflict"
+        >
+          <span>{conflict.message}</span>
           <button
             type="button"
+            slot="action"
             class="slds-button slds-button_brand"
             disabled={reloadDisabled}
             onclick={handleReload}
@@ -123,7 +134,7 @@
           >
             Reload
           </button>
-        </div>
+        </c-bar-note>
       </template>
 
       <template lwc:if={notPlaced}>
@@ -150,10 +161,11 @@
            Manual Build's Clear week offers Undo (Greg's decision 2, 2026-10-20; Rebuild, Greg
            2026-11-12). -->
       <template lwc:if={startedOverText}>
-        <p class="notice" slot="status" data-id="started-over">
+        <c-bar-note class="notice" slot="status" data-id="started-over">
           <span>{startedOverText} ·</span>
           <button
             type="button"
+            slot="action"
             class="slds-button tool-undo"
             data-id="start-over-undo"
             aria-label={startOverUndoLabel}
@@ -162,7 +174,7 @@
           >
             Undo
           </button>
-        </p>
+        </c-bar-note>
       </template>
 
       <!-- Before the week is generated, under the rail: what building still needs, or the
@@ -283,6 +295,7 @@
           label={weekLabel}
           value={weekId}
           options={weekOptions}
+          steady
           disabled={pickerDisabled}
           onchange={handleWeek}
           data-id="week"

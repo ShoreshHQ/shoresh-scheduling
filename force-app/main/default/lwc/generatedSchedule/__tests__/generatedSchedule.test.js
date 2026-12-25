@@ -1125,7 +1125,7 @@ describe("c-generated-schedule", () => {
     const box = q(element, '[data-id="conflict"]');
     expect(box.getAttribute("role")).toBe("alert");
     // The statement only: the Reload button is the way to act on it.
-    expect(box.querySelector("p").textContent).toBe(
+    expect(box.querySelector("span").textContent).toBe(
       "Someone else changed this schedule since you opened it."
     );
     expect(box.textContent).not.toContain("Open it again");

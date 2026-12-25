@@ -3,23 +3,25 @@
  * Generated Schedule, Manual Build, Saved versions, a special day's or event's own schedule, and
  * Elective seats. CSS only: import with @import "c/scheduleBar"; (after "c/tokens").
  *
- * One item tall plus the zone's inset. Its parts, each a bar-part, in this order:
+ * Always one line, one item tall plus the zone's inset, whatever shows on it. Its parts, each a
+ * bar-part, in this order:
  *   where: the week (and program), each a word with its arrow (c-rail-picker); or the special day's name
  *   what of it: the days, or in the same place the bunk or the activity (bar-choice, below)
  *   how to look at it: Daily, Bunk, Activity
  *   its menus: Build, then Edit (c-rail-pop; a row that opens a pop-over is a c-rail-sub)
- *   bar-messages: the free room, where a message shows. Always there: it holds the last part at the
- *     right end, and a message coming or going moves nothing (Greg 2026-11-12).
- *   getting it out: Publish, the green button, at the right end
+ *   bar-messages: the place kept for a message (c-bar-note), there with or without one
+ *   getting it out: Publish, the green button
  * A screen leaves out a part it has no use for. Every part between the first and the messages
- * starts with a scheduler-rail-line; a bar-group's items are 4 apart. The bar sits beside the
- * menu, so how much room it has isn't the window's width: parts that don't fit wrap, in order.
+ * starts with a scheduler-rail-line; a bar-group's items sit close.
+ *
+ * The first part is at the left edge and the last at the right; the free width is shared evenly
+ * between the groups, so the spaces grow and shrink with the window. Nothing else moves them:
+ * what can change (the bunk, the week's name, Publish becoming Published, a message) has its
+ * widest kept for it. Too narrow even with no free width, the bar folds (c/barFit, data-fold).
  */
 .bar {
   box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
-  row-gap: var(--scheduler-s2);
   align-items: center;
   min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
   padding: var(--scheduler-space-pad);
@@ -27,12 +29,41 @@
   font-size: var(--scheduler-font-size);
   line-height: 1.25;
   color: var(--scheduler-text-1);
+  /* Between the days, and between the views: a little more on a wide window, up to a limit. */
+  --bar-in-group: clamp(
+    var(--scheduler-space-in-group),
+    calc((100vw - 1100px) / 40),
+    var(--scheduler-s3)
+  );
 }
 
+/* Its line, then its group in the middle of what is left: the same space either side of a line. */
 .bar-part {
   display: flex;
-  flex: none;
+  flex: 2 0 auto;
   align-items: center;
+  justify-content: center;
+  gap: var(--scheduler-space-group-side);
+  padding-right: var(--scheduler-space-group-side);
+}
+
+.bar-part > .scheduler-rail-line {
+  margin: 0;
+}
+
+.bar-part > .scheduler-rail-line + * {
+  margin: 0 auto;
+}
+
+.bar-part:first-child {
+  flex-grow: 1;
+  justify-content: flex-start;
+}
+
+.bar-part:last-child {
+  flex-grow: 1;
+  justify-content: flex-end;
+  padding-right: 0;
 }
 
 /* A menu with no row now. */
@@ -43,15 +74,18 @@
 .bar-group {
   display: flex;
   align-items: center;
-  gap: var(--scheduler-space-in-group);
+  gap: var(--bar-in-group);
 }
 
 /* The days' place. The days keep their width there while the bunk or the activity shows instead
    (bar-choice_held), so nothing after them moves with the view. */
-.bar-choice {
+.bar-part_choice > .bar-choice {
   display: grid;
+  flex: 1 1 auto;
   align-items: center;
+  justify-items: center;
   min-width: 10.5rem;
+  margin: 0;
 }
 
 /* Never wider than the days: a long name ends in "…" there, and is whole in the menu. */
@@ -64,63 +98,86 @@
   visibility: hidden;
 }
 
-.bar-messages {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--scheduler-s1) var(--scheduler-s4);
-  min-width: 0;
-  padding: 0 var(--scheduler-s4);
+/* What the days, or the views, are once the bar has no room for them side by side. */
+.bar-folded {
+  display: none;
 }
 
-/* Narrow: a part wraps inside itself if it's wider than the frame. */
-@media (max-width: 75em) {
-  .bar-part {
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
+.bar-messages {
+  display: flex;
+  flex: 0 1 12rem;
+  align-items: center;
+  gap: var(--scheduler-s4);
+  box-sizing: border-box;
+  min-width: 6.5rem;
+  padding: 0 var(--scheduler-s2);
+}
 
-  .bar-choice > .bar-group {
-    flex-wrap: wrap;
-  }
+.bar:not([data-fold="0"]) .bar-choice > .bar-group {
+  display: none;
+}
+
+.bar:not([data-fold="0"]) .bar-choice {
+  min-width: 5.5rem;
+}
+
+.bar:not([data-fold="0"]) .bar-choice > * {
+  --scheduler-pop-label-max: 4rem;
+}
+
+.bar:not([data-fold="0"]) .bar-choice > .bar-folded {
+  display: inline-flex;
+}
+
+.bar[data-fold="2"] .bar-views > .bar-group,
+.bar[data-fold="3"] .bar-views > .bar-group {
+  display: none;
+}
+
+.bar[data-fold="2"] .bar-views > .bar-folded,
+.bar[data-fold="3"] .bar-views > .bar-folded {
+  display: inline-flex;
+}
+
+/* A phone. There is no width left for a message's place: it floats at the window's foot. */
+.bar[data-fold="3"] {
+  --scheduler-bar-item-x: 3px;
+  --scheduler-bar-primary-x: var(--scheduler-s2);
+}
+
+.bar[data-fold="3"] .bar-part {
+  gap: 0;
+  padding-right: 0;
+}
+
+.bar[data-fold="3"] .scheduler-rail-line {
+  display: none;
+}
+
+.bar[data-fold="3"] .bar-choice {
+  min-width: 0;
+}
+
+.bar[data-fold="3"] .bar-messages {
+  position: fixed;
+  z-index: 9000;
+  bottom: calc(
+    var(--scheduler-space-page-margin) + var(--scheduler-float-lift, 0px)
+  );
+  left: var(--scheduler-space-page-margin);
+  right: var(--scheduler-space-page-margin);
+  justify-content: center;
 }
 
 /* A phone: too narrow for a menu to open from its item, so the bar's open across it, under it
-   (c/railPop, c/versions). Only the bar's: a menu elsewhere stays by its own item. Two lines:
-   where and what of it (many days scroll), then the rest with no thin lines; a message under them. */
+   (c/railPop, c/versions). Only the bar's: a menu elsewhere stays by its own item. */
 @media (max-width: 40em) {
   .bar {
     position: relative;
-    justify-content: space-between;
     --scheduler-pop-host: static;
     --scheduler-pop-across: none;
     --scheduler-pop-left: 0;
     --scheduler-pop-right: 0;
     --scheduler-pop-width: auto;
-    --scheduler-bar-item-x: var(--scheduler-s1);
-    --scheduler-bar-primary-x: var(--scheduler-s2);
-    --scheduler-space-in-group: 0;
-  }
-
-  .bar-part,
-  .bar-choice > .bar-group {
-    flex-wrap: nowrap;
-  }
-
-  .bar-part_choice {
-    flex: 1 1 55%;
-    overflow-x: auto;
-  }
-
-  .bar-part_choice ~ .bar-part > .scheduler-rail-line {
-    display: none;
-  }
-
-  .bar-messages {
-    order: 1;
-    flex: 0 1 auto;
-    padding: 0;
   }
 }

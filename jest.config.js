@@ -39,8 +39,9 @@ module.exports = {
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",
-    // Pages used only by tests (a parent that slots rows into a rail menu).
-    "^c/(railPopFixture|pageFixture)$": "<rootDir>/jest/fixtures/lwc/$1/$1.js"
+    // Pages used only by tests (a parent that slots rows into a rail menu, or a message).
+    "^c/(railPopFixture|pageFixture|barNoteFixture)$":
+      "<rootDir>/jest/fixtures/lwc/$1/$1.js"
   },
   // Branch coverage of the three engines, checked whenever a run measures coverage: CI's LWC Jest
   // job does (`npm run test:unit:coverage`; docs/ci-setup.md). Each folder is held as a whole. The

@@ -66,7 +66,7 @@
 /* A line on the message row, as on Manual Build. */
 .problem-row {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--scheduler-space-in-group);
 }

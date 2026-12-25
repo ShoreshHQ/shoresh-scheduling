@@ -1,0 +1,44 @@
+@import "c/tokens";
+
+:host {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--scheduler-font-size);
+}
+
+.words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words:focus-visible {
+  outline: none;
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+/* The whole of cut words, under them. No gap, so the pointer can move onto it (WCAG 1.4.13). */
+.tip-area {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 60;
+  padding-top: var(--scheduler-s1);
+}
+
+.tip {
+  display: block;
+  width: max-content;
+  max-width: calc(var(--scheduler-u) * 72);
+  padding: var(--scheduler-s2) var(--scheduler-s3);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-pop-shadow);
+  color: var(--scheduler-text-1);
+}

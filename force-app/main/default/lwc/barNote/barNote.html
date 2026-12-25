@@ -1,0 +1,17 @@
+<template>
+  <span
+    class="words"
+    tabindex={tabIndex}
+    onmouseenter={handleEnter}
+    onfocus={handleEnter}
+    onblur={handleLeave}
+    data-id="words"
+    ><slot onslotchange={measure}></slot
+  ></span>
+  <slot name="action"></slot>
+  <template lwc:if={whole}>
+    <span class="tip-area" aria-hidden="true">
+      <span class="tip" data-id="whole">{whole}</span>
+    </span>
+  </template>
+</template>

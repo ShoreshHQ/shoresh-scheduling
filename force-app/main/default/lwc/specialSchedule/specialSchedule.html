@@ -66,13 +66,20 @@
       </div>
       <!-- On the message row (word walk W4): a refusal never moves the grid. -->
       <template lwc:if={error}>
-        <p slot="status" class="scheduler-refusal" role="alert" data-id="error">
+        <c-bar-note
+          slot="status"
+          class="scheduler-refusal"
+          role="alert"
+          data-id="error"
+        >
           {error}
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:if={problem}>
         <div slot="status" class="problem-row">
-          <p class="notice" role="alert" data-id="problem">{problem}</p>
+          <c-bar-note class="notice" role="alert" data-id="problem"
+            >{problem}</c-bar-note
+          >
           <template lwc:if={editable}>
             <button
               type="button"
