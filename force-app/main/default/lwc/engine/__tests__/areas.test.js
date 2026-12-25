@@ -143,7 +143,7 @@ describe("Areas of camp", () => {
     expect(changed).toEqual([]);
   });
 
-  /** A week whose groups' days are placed as given: days[group][day] = activity per block. */
+  /** A week whose groups' days are placed as given: days[group][day] = activity per block (or { act, kind }). */
   function placedWeek(byGroup, places = PLACES, more = {}) {
     const days = Object.values(byGroup);
     const blocks = Math.max(...days.flat().map((day) => day.length));
@@ -164,7 +164,12 @@ describe("Areas of camp", () => {
         cells: Object.entries(byGroup).flatMap(([g, week]) =>
           week.flatMap((day, d) =>
             day
-              .map((act, b) => ({ day: d, group: g, block: `b${b}`, act }))
+              .map((act, b) => ({
+                day: d,
+                group: g,
+                block: `b${b}`,
+                ...(typeof act === "string" ? { act } : act)
+              }))
               .filter((cell) => cell.act)
           )
         ),
@@ -216,14 +221,14 @@ describe("Areas of camp", () => {
     expect(placedWeek({ g1: [day] }, NO_AREAS).walks).toBeUndefined();
   });
 
-  // Lake, lake and fields is one change.
+  // Lake, fields and lake is two changes; then lake, lake and fields is one.
   it("CORE-6.21: an activity with no place is no change, and the one after it is counted from before it", () => {
-    expect(
-      placedWeek({ g1: [["Swim", "Song", "Canoe", "Soccer"]] }).walks
-    ).toBeUndefined();
     expect(
       totals(placedWeek({ g1: [["Swim", "Song", "Soccer", "Swim"]] }))
     ).toEqual([["g1", 2]]);
+    expect(
+      placedWeek({ g1: [["Swim", "Song", "Canoe", "Soccer"]] }).walks
+    ).toBeUndefined();
   });
 
   // No schedule can save the change to a set time, so the count starts again after it.
@@ -293,5 +298,19 @@ describe("Areas of camp", () => {
   it("CORE-6.21: no areas, no movement", () => {
     const result = generateWeek(swimThenOpen(NO_AREAS));
     expect(result.walks).toBeUndefined();
+  });
+
+  // Where these are isn't asked: the count starts again after one, as after a set time.
+  it.each([
+    ["an elective set", "E"],
+    ["a special event", "S"],
+    ["a trip", "T"]
+  ])("CORE-6.21: %s starts the count again", (name, kind) => {
+    const between = { act: "x1", kind };
+    const result = placedWeek({
+      g1: [["Swim", "Soccer", between, "Swim"]],
+      g2: [["Swim", between, "Soccer", "Swim", "Soccer"]]
+    });
+    expect(totals(result)).toEqual([["g2", 2]]);
   });
 });
