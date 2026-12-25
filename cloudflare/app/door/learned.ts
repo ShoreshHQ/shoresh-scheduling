@@ -171,11 +171,8 @@ export const learned = (
       inTurn(() => change(deps, campId, answerId, answer, namesIn(null))),
     "LearnedController.changeLearnedIn": ({ seasonId, answerId, answer }) =>
       inTurn(async () => {
-        // Any season of the camp, as Apex finds it by its Id; no other is one.
+        // Any season of the camp, as Apex finds it by its Id; a row's id or none (the open season) is no season.
         const cannot = refusalFromServer(CANNOT);
-        if (typeof seasonId !== "string") {
-          throw cannot;
-        }
         const season = await camp.setup(seasonId, cannot);
         if (season.season.id !== seasonId) {
           throw cannot;

@@ -12,11 +12,14 @@ import {
   doorOver,
   FAMILIES,
   fileOf,
+  hereIn,
   learned,
   tab,
   OPEN_SEASON
 } from "./app-doors.ts";
 import { FIELDS } from "../app/door/learned-guesses.ts";
+import { generated } from "./engine.ts";
+import { startedFrom } from "../app/door/since.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
@@ -1308,15 +1311,15 @@ describe("in a camp of two seasons, working in the older one", () => {
       { of: older }
     );
     plant(learnedAt(1, "a1", "similar|group|x|y|Oldname|Zebra Unit", "a"));
-    const changeIn = (seasonId: string) =>
-      ask("LearnedController.changeLearnedIn", {
-        seasonId,
-        answerId: "a1",
-        answer: "b"
-      });
+    const changeIn = (seasonId: string, answer: string, answerId = "a1") =>
+      ask("LearnedController.changeLearnedIn", { seasonId, answerId, answer });
     // Oldname is the older season's camp name, so there "b" is no choice; in the newer, nobody's.
-    await assert.rejects(changeIn(older), says(CANNOT));
-    assert.equal(typeof (await changeIn(newer)), "string");
+    await assert.rejects(changeIn(older, "b"), says(CANNOT));
+    assert.equal(typeof (await changeIn(older, "different")), "string");
+    assert.equal(
+      typeof (await changeIn(newer, "b", (await getLearned())[0]?.id ?? "")),
+      "string"
+    );
   });
 
   it("refuses a season that is none, and a record that is no season", async () => {
@@ -1401,6 +1404,46 @@ describe("a failed setup save", () => {
       "fits",
       "who"
     ]);
+    assert.deepEqual(await events(), []);
+  });
+
+  it("leaves nothing of itself for a week saved next", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { setup, location } = await records();
+    plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    full = true;
+    await assert.rejects(
+      camp.changeSetup(
+        ({ locations }) => {
+          const row = locations.find(({ id }) => id === location.id);
+          assert.ok(row);
+          return {
+            rows: [
+              {
+                do: "change",
+                kind: "locations",
+                row: { ...row, groupsThatFit: 77 }
+              }
+            ],
+            picked: [{ id: location.id, field: "fits" }]
+          };
+        },
+        { of: OPEN_SEASON }
+      ),
+      says(/didn't keep it/)
+    );
+    full = false;
+    const [program] = setup.programs;
+    const [week] = setup.weeks;
+    assert.ok(program && week);
+    const opened = await hereIn(camp).opened(program.id, week.id);
+    const id = `generated-${program.id}-${week.id}`;
+    const saved = await camp.records.save(
+      { ...generated(opened, 1), season: setup.season.id },
+      [await startedFrom(camp, id, week.id)]
+    );
+    assert.ok("answer" in saved);
+    assert.equal((await guessesOf()).length, 1);
     assert.deepEqual(await events(), []);
   });
 
