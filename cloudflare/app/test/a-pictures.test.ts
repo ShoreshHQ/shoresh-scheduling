@@ -3,7 +3,8 @@ import { startChrome } from "./chrome.ts";
 import { go } from "./week-screens.ts";
 const P = process.env["PICTURES"]!; mkdirSync(P, { recursive: true });
 const say = console.log; console.log = (...a: unknown[]) => { say(...a); appendFileSync(`${P}/log.txt`, a.map(String).join(" ") + "\n"); };
-const chrome = await startChrome();
+import { BUILT } from "../build.ts";
+const chrome = await startChrome(BUILT);
 const step = async (n: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.log("FAILED", n, String((e as Error).message).slice(0, 700)); } };
 async function openNew(page: any, table: string, name: string): Promise<void> {
   await go(page, "specialEvents");
@@ -59,7 +60,7 @@ await step("all", () => chrome.walked({ width: 1440, height: 900 }, async (page:
     const was = JSON.stringify(await parts()); console.log("W", w, was); await shot(`w${w}`);
     const cell = gen.locator("c-schedule-grid [data-cell]").nth(12); await cell.focus(); await page.keyboard.press("ControlOrMeta+c"); await page.waitForTimeout(500);
     const words = await gen.locator('[data-id="messages"]').innerText(); const now = JSON.stringify(await parts()); console.log("  message", JSON.stringify(words), now === was ? "nothing moved" : now); await page.evaluate(() => scrollTo(0, 0)); await shot(`w${w}-message`);
-    if (w >= 900) for (const v of ["group", "activity", "day"]) { const b = gen.locator(`[data-view="${v}"]`); await b.click(); await page.waitForTimeout(250); const n = JSON.stringify(await parts()); console.log("  view", v, n === was ? "nothing moved" : n); }
+    for (const v of ["group", "activity", "day"]) { const b = gen.locator(`[data-view="${v}"]`); if (await b.isVisible()) await b.click(); else { await gen.locator('[data-id="view-picker"] [data-id="button"]').click(); await gen.locator(`[data-id="view-picker"] [role="menuitemradio"]`).nth(["day", "group", "activity"].indexOf(v)).click(); } await page.waitForTimeout(250); const n = JSON.stringify(await parts()); console.log("  view", v, n === was ? "nothing moved" : n); }
   });
   await step("lengths", async () => { await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(300); console.log("MSG place at 900", await gen.locator('[data-id="messages"]').evaluate((m: any) => m.clientWidth - 2 * parseFloat(getComputedStyle(m).paddingLeft)));
     const all: [string, string][] = [["Published Week 2.", ""], ["Unpublished Week 2.", ""], ["Copied Swim.", ""], ["Copied Monday to Tuesday ·", "Undo"], ["Cleared Monday ·", "Undo"], ["Pasted 4 cells · Bunk 3 · Monday ·", "Undo"], ["Rebuilt Week 2 ·", "Undo"], ["Started Week 2 over ·", "Undo"], ["Stopped. Week 2 wasn't changed.", ""], ["Bunk 3 · Monday · Period 2 is locked.", ""], ["Swim stays where it is set up.", ""], ["Bunk 3 isn't at camp then.", ""], ["Longer activities don't swap.", ""], ["Swim doesn't fit there.", ""], ["Can’t swap with an elective or an event. Move it to an empty cell instead.", ""], ["Nothing to clear on Monday.", ""], ["Nothing to paste: Tuesday already matches.", ""], ["All other days already match Monday.", ""], ["Rainy Monday: 12 switched to rain plans, 3 full ·", "Undo"], ["One moment: the week is being saved or restored.", ""], ["Can't undo Moved Swim to Bunk 3 · Monday · Period 2: the week has changed.", ""], ["Your change wasn't saved: Moved Swim to Bunk 3 · Monday · Period 2. The week kept changing while it was saved. Try again.", ""], ["Carnival in a file: Special event ·", "Set it up"], ["Someone else saved Week 2 first. Nothing of yours was saved.", "Reload"], ["Generating…", "Cancel"], ["This week can't be compared with setup.", ""]];
@@ -79,4 +80,9 @@ await step("seven days", () => chrome.walked({ width: 1440, height: 900 }, async
   const rail = page.locator('[data-id="generated-schedule"]:visible [data-id="rail"]');
   for (const w of [1920, 1440, 1280, 1100, 1000, 900, 390, 360]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(300); console.log("seven days", w, await rail.evaluate((r: any) => r.dataset.fold), JSON.stringify(await rail.evaluate((r: any) => ({ h: r.getBoundingClientRect().height, right: r.getBoundingClientRect().right, parts: [...r.children].map((c: any) => { const b = c.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.right), c.querySelectorAll("button").length]; }) })))); if (w === 1440 || w === 390) await page.screenshot({ path: `${P}/19-seven-${w}.png` }); }
 }, { at: "try/small/" }));
+await step("copied day", () => chrome.walked({ width: 900, height: 900 }, async (page: any) => {
+  page.setDefaultTimeout(6000); await page.locator('c-roots [data-card="weeks"]').waitFor(); await page.waitForTimeout(1200); await go(page, "manualBuild"); const man = page.locator('[data-id="manual-build"]:visible').first(); await man.locator('[data-id="start-week"] button').click(); await page.waitForTimeout(1500);
+  await man.locator('[data-id="edit-menu"] [data-id="button"]').first().click(); await man.getByRole("menuitem", { name: "Clear Day" }).click(); await page.waitForTimeout(700); await page.screenshot({ path: `${P}/20-undo-900.png` });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); await page.screenshot({ path: `${P}/20-undo-390.png` });
+}, { at: "try/medium/" }));
 await chrome.stop();
