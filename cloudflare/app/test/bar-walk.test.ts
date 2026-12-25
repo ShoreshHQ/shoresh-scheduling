@@ -354,8 +354,42 @@ describe("the bar above a schedule, walked", () => {
             const clear =
               (after?.x ?? 0) - ((before?.x ?? 0) + (before?.width ?? 0));
             assert.ok(clear >= 4, `${String(width)}: ${String(clear)} apart`);
+            const arrow = await within
+              .locator('[data-id="week"] button .scheduler-chevron')
+              .first()
+              .boundingBox();
+            const middle = (box: typeof after): number =>
+              (box?.x ?? 0) + (box?.width ?? 0) / 2;
+            const off = Math.abs(middle(arrow) - middle(after));
+            assert.ok(off <= 1, `${String(width)}: its arrow ${String(off)}`);
+            // The program's name begins, but for the narrowest: its arrow alone.
+            const name = await program.locator(".label").boundingBox();
+            assert.equal((name?.width ?? 0) >= 24, width > 320, String(width));
           }
         }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("says a cut name in full once the keys are on it", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        await showView(within, "Bunk");
+        await page.setViewportSize({ width: 320, height: 900 });
+        await page.waitForTimeout(500);
+        const bunk = within.locator('[data-id="group-picker"]');
+        assert.equal(await isWhole(bunk.locator(".label")), false);
+        await within.locator('[data-id="week"] [data-id="button"]').focus();
+        await page.keyboard.press("Tab");
+        const whole = bunk.locator('[data-id="whole"]');
+        await whole.waitFor();
+        await picture(page, "whole-name-320");
+        const box = await whole.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
+        const name = await whole.innerText();
+        assert.equal(await bunk.locator(".label").innerText(), name);
       },
       { at: "try/medium/" }
     ));

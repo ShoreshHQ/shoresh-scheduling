@@ -108,10 +108,10 @@ describe("c/barFit", () => {
   it.each([
     ["a name with room is whole", [60], 90, ["90px", ""]],
     ["a longer one has what is left", [200], 90, ["90px", ""]],
-    ["no room for a few letters: its arrow alone", [200], 30, ["0px", ""]],
-    ["a short name fits even there", [22], 30, ["30px", ""]],
+    ["no room for its start: its arrow alone", [200], 20, ["0px", ""]],
+    ["a short name fits even there", [18], 20, ["20px", ""]],
     ["the week stays whole beside it", [200, 42], 100, ["58px", ""]],
-    ["and gives way once that name is gone", [200, 42], 30, ["0px", "0px"]],
+    ["and gives way once that name is gone", [200, 42], 20, ["0px", "0px"]],
     ["two of them share", [0, 90, 90], 120, ["0px", "60px"]]
   ])("%s", (_, [name, ...weeks], left, [gives, week]) => {
     const bar = barOf(200, NEEDS);
@@ -137,7 +137,18 @@ describe("c/barFit", () => {
 
   // On the narrowest phones the bar still says which week: the view's word gives way before it.
   it.each([
-    ["the week is whole beside a program: the view is too", [200, 42], 45, 0],
+    [
+      "the week and the program's start show: the view is whole",
+      [200, 42],
+      70,
+      0
+    ],
+    [
+      "no start of the program's name: the view's room is less",
+      [200, 42],
+      45,
+      1
+    ],
     ["the week wouldn't be: the view's room is less", [200, 42], 30, 1],
     ["the week alone would be its arrow only: the same", [60], 40, 1],
     ["the week alone shows a few letters: the view is whole", [60], 50, 0]
