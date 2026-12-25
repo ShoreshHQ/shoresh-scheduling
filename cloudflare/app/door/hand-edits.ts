@@ -1,4 +1,4 @@
 /** Cells changed by hand, locked, added and taken out. */
-import type { Door } from "./calls.ts";
+import type { Family } from "./door.ts";
 
-export const handEdits = (): Door => ({});
+export const handEdits = (): Family => ({ answers: {} });

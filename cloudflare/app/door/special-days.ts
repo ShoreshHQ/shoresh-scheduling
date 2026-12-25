@@ -1,4 +1,12 @@
 /** Special Days, Special events and Trips. */
-import type { Door } from "./calls.ts";
+import type { Family } from "./door.ts";
 
-export const specialDays = (): Door => ({});
+export const specialDays = (): Family => ({
+  answers: {},
+  parts: {
+    seasonSetup: () => ({
+      special: { specialDays: [], specialEvents: [], briefs: [] }
+    }),
+    weekInputs: () => ({ specials: { days: [] } })
+  }
+});

@@ -2,7 +2,8 @@
  * Dragging by touch. The screens listen for the browser's drag events, which a finger gives late, or
  * not at all, depending on the browser. Here a finger held still on something draggable picks it up,
  * and from then on makes the events a mouse makes: dragstart, dragenter, dragover, dragleave, drop,
- * dragend. A finger that moves at once scrolls, as ever. No screen knows the difference.
+ * dragend. A finger that moves at once scrolls, and one lifted without having moved taps, however long
+ * it was held, as ever. No screen knows the difference.
  */
 
 /** Held this long without moving picks it up: sooner than any browser's own long press. */
@@ -27,6 +28,8 @@ interface Drag {
   over: Element | null;
   /** The last dragover was taken (preventDefault): letting go here drops. */
   taken: boolean;
+  /** Picked up and put down where it was is a slow tap. */
+  moved: boolean;
 }
 
 /** The innermost thing at a point: each component's own root is asked in turn. */
@@ -198,7 +201,8 @@ export function dragByTouch(document: Document): void {
       offset: { x: at.clientX - box.left, y: at.clientY - box.top },
       at,
       over: null,
-      taken: false
+      taken: false,
+      moved: false
     };
     // A screen may refuse the drag, as with a mouse.
     if (send("dragstart", source, one)) {
@@ -254,6 +258,8 @@ export function dragByTouch(document: Document): void {
           { passive: false, signal: still.signal }
         );
       };
+      const isAway = ({ clientX, clientY }: At): boolean =>
+        Math.hypot(clientX - first.clientX, clientY - first.clientY) > WOBBLE;
       listen("touchmove", (moved) => {
         const [now] = moved.touches;
         if (!now || moved.touches.length > 1) {
@@ -262,23 +268,25 @@ export function dragByTouch(document: Document): void {
         } else if (drag) {
           moved.preventDefault();
           drag.at = { clientX: now.clientX, clientY: now.clientY };
+          drag.moved ||= isAway(now);
           place(drag);
           look(drag);
-        } else if (
-          Math.hypot(now.clientX - first.clientX, now.clientY - first.clientY) >
-          WOBBLE
-        ) {
+        } else if (isAway(now)) {
           clearTimeout(holding);
           still.abort();
         }
       });
       listen("touchend", (ended) => {
+        const tapped = drag?.moved === false;
         if (drag) {
-          // No click follows a drag.
+          // No click of the browser's own follows a drag, or a long hold.
           ended.preventDefault();
         }
-        end(true);
+        end(!tapped);
         still.abort();
+        if (tapped && finger instanceof HTMLElement) {
+          finger.click();
+        }
       });
       listen("touchcancel", () => {
         end(false);

@@ -5,7 +5,7 @@
  */
 import type { Door } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import { hereIn, type Here } from "./here.ts";
+import { hereIn, type Here, type Row, type Week, type Whole } from "./here.ts";
 import type { FILES } from "./table.ts";
 import { setup } from "./setup.ts";
 import { weeks } from "./weeks.ts";
@@ -17,8 +17,16 @@ import { electives } from "./electives.ts";
 import { learned } from "./learned.ts";
 import { settings } from "./settings.ts";
 
+/** One family: the calls it answers, and its own part of the answers several share. */
+export interface Family {
+  readonly answers: Door;
+  readonly parts?: Readonly<
+    Partial<Record<Whole, (week: Week) => Row | Promise<Row>>>
+  >;
+}
+
 export const FAMILIES: Readonly<
-  Record<keyof typeof FILES, (here: Here) => Door>
+  Record<keyof typeof FILES, (here: Here) => Family>
 > = {
   setup,
   weeks,
@@ -31,10 +39,32 @@ export const FAMILIES: Readonly<
   settings
 };
 
+const isRow = (value: unknown): value is Row =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Two parts in one: what both have must itself be made of parts. */
+function together(one: Row, other: Row): Row {
+  const out: Record<string, unknown> = { ...one };
+  for (const [name, value] of Object.entries(other)) {
+    const before = out[name];
+    if (before === undefined) {
+      out[name] = value;
+    } else if (isRow(before) && isRow(value)) {
+      out[name] = together(before, value);
+    } else {
+      throw new Error(`Two families both give ${name}.`);
+    }
+  }
+  return out;
+}
+
 export function doorOver(camp: CampInTab): Door {
-  const here = hereIn(camp);
-  return Object.assign(
-    {},
-    ...Object.values(FAMILIES).map((family) => family(here))
-  ) as Door;
+  const here = hereIn(camp, async (which, week) => {
+    const parts = await Promise.all(
+      families.map(async ({ parts }) => (await parts?.[which]?.(week)) ?? {})
+    );
+    return parts.reduce(together, {});
+  });
+  const families = Object.values(FAMILIES).map((family) => family(here));
+  return Object.assign({}, ...families.map(({ answers }) => answers)) as Door;
 }

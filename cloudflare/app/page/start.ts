@@ -3,6 +3,8 @@ import { createElement } from "lwc";
 import App from "c/app";
 import { answerWith } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
+import { hereIn } from "../door/here.ts";
+import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { menuInARow } from "./menu-row.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
@@ -12,6 +14,7 @@ import { dragByTouch } from "./touch-drag.ts";
 
 const camp = campInThisTab("camp.json", sessionStorage);
 answerWith(doorOver(camp));
+buildsFrom(hereIn(camp).opened);
 dragByTouch(document);
 showToasts(document);
 leaveOutWhatIsntSo(document);

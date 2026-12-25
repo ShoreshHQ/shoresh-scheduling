@@ -9,6 +9,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
+import { notYet } from "../../test/app-doors.ts";
 import {
   focused,
   picture,
@@ -83,12 +84,51 @@ const TABLET: Size = { width: 1024, height: 768, touch: true };
 const PHONE: Size = { width: 390, height: 844, touch: true };
 const GENERATE = '[data-id="generate"] button';
 
-/** What a drag asks to save, until the hand edits' own calls are answered (door/hand-edits.ts). */
-const NOT_YET = "Not answered here yet: GeneratedScheduleController.saveSlots";
-/** Settings' learned answers, until door/learned.ts answers them. */
-const NOT_LEARNED = ["getLearned", "getLearnedHistory"].map(
-  (call) => `Not answered here yet: LearnedController.${call}`
+/** What a drag asks to save, as the page says it until its family answers. */
+const SAVE_SLOTS = "GeneratedScheduleController.saveSlots";
+/** What Settings asks that this page can't answer yet. */
+const LEARNED = notYet(
+  "LearnedController.getLearned",
+  "LearnedController.getLearnedHistory"
 );
+
+/** A finger's own events, sent as the browser gets them from the glass. */
+async function finger(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const send = async (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    at?: { x: number; y: number }
+  ): Promise<void> => {
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at === undefined ? [] : [at]
+    });
+  };
+  return {
+    down: (at: { x: number; y: number }) => send("touchStart", at),
+    move: (at: { x: number; y: number }) => send("touchMove", at),
+    up: () => send("touchEnd"),
+    cancel: () => send("touchCancel"),
+    /** The long press's own menu, as a browser would open it now. */
+    pressLong: async ({ x, y }: { x: number; y: number }): Promise<void> => {
+      for (const type of ["mousePressed", "mouseReleased"] as const) {
+        await session.send("Input.dispatchMouseEvent", {
+          type,
+          x,
+          y,
+          button: "right",
+          clickCount: 1
+        });
+      }
+    }
+  };
+}
+
+const middle = async (what: Locator): Promise<{ x: number; y: number }> => {
+  const box = await what.boundingBox();
+  assert.ok(box);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
 
 describe("the app, walked", () => {
   let chrome: Chrome;
@@ -244,12 +284,7 @@ describe("the app, walked", () => {
         size,
         async (page) => {
           await opened(page);
-          const session = await page.context().newCDPSession(page);
-          const touch = (type: string, at?: { x: number; y: number }) =>
-            session.send("Input.dispatchTouchEvent", {
-              type: type as "touchStart",
-              touchPoints: at === undefined ? [] : [at]
-            });
+          const touch = await finger(page);
           const drag = async (from: Locator, to: Locator): Promise<void> => {
             await from.scrollIntoViewIfNeeded();
             const [a, z] = [await from.boundingBox(), await to.boundingBox()];
@@ -262,10 +297,10 @@ describe("the app, walked", () => {
               };
             };
             if (size.touch) {
-              await touch("touchStart", at(0));
+              await touch.down(at(0));
               await page.waitForTimeout(600);
               for (let n = 1; n <= 12; n++) {
-                await touch("touchMove", at(n / 12));
+                await touch.move(at(n / 12));
                 await page.waitForTimeout(25);
                 if (n === 9) {
                   await picture(
@@ -274,7 +309,7 @@ describe("the app, walked", () => {
                   );
                 }
               }
-              await touch("touchEnd");
+              await touch.up();
             } else {
               await page.mouse.move(at(0).x, at(0).y);
               await page.mouse.down();
@@ -319,7 +354,7 @@ describe("the app, walked", () => {
             );
           }
         },
-        { allowed: [NOT_YET, NOT_YET] }
+        { allowed: notYet(SAVE_SLOTS, SAVE_SLOTS) }
       );
       return all;
     };
@@ -329,6 +364,163 @@ describe("the app, walked", () => {
     assert.notEqual(byMouse[0], byMouse[1]);
     assert.deepEqual(await asked(TABLET), byMouse);
   });
+
+  it("takes a finger that scrolls, stretches, taps slowly or is cut off for what it is", () =>
+    chrome.walked(TABLET, async (page) => {
+      await opened(page);
+      await goByTouch(page, "generatedSchedule");
+      await page.locator(GENERATE).tap();
+      await built(page);
+      await page.evaluate(() => {
+        const heard: string[] = [];
+        Object.assign(window, { heard });
+        for (const kind of [
+          "dragstart",
+          "drop",
+          "dragend",
+          "click",
+          "contextmenu"
+        ]) {
+          document.addEventListener(kind, () => heard.push(kind));
+        }
+      });
+      const heard = (): Promise<string[]> =>
+        page.evaluate(() =>
+          (window as unknown as { heard: string[] }).heard.splice(0)
+        );
+      const touch = await finger(page);
+      const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
+      const from = await middle(cells.nth(0));
+      const to = await middle(cells.nth(1));
+
+      // Moved at once: a scroll, however long it stays.
+      await touch.down(from);
+      await touch.move({ x: from.x, y: from.y + 30 });
+      await page.waitForTimeout(600);
+      await touch.up();
+      assert.deepEqual(await heard(), []);
+
+      // Cut off by the system, over a cell that would take it: nothing is dropped.
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.move(to);
+      // Meanwhile the browser's own long press waits.
+      await touch.pressLong(to);
+      await touch.cancel();
+      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      await touch.pressLong({ x: 5, y: 5 });
+      assert.deepEqual(await heard(), ["contextmenu"]);
+
+      // The handle that stretches a cell has the finger to itself.
+      const handle = await page.evaluate(() => {
+        const all = (root: ParentNode): Element[] =>
+          [...root.querySelectorAll("*")].flatMap((el) => [
+            el,
+            ...(el.shadowRoot ? all(el.shadowRoot) : [])
+          ]);
+        const found = all(document).find((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            getComputedStyle(el).touchAction === "none" &&
+            box.width > 0 &&
+            el.closest("[draggable=true]") !== null
+          );
+        });
+        const box = found?.getBoundingClientRect();
+        return box === undefined
+          ? null
+          : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      });
+      assert.ok(handle, "no cell has a handle");
+      await touch.down(handle);
+      await page.waitForTimeout(600);
+      await touch.up();
+      assert.ok(!(await heard()).includes("dragstart"));
+
+      // Held a little long without moving, a tap is still a tap.
+      await page.keyboard.press("Escape");
+      await heard();
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.up();
+      assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
+    }));
+
+  it("says in setup when each set time meets, as the week has it", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      for (const [name, says] of [
+        ["Fixed activities", /Lunch[^]*Period 5/],
+        ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Fri/],
+        ["Electives", /Chugim[^]*Wed[^]*Period 3/]
+      ] as const) {
+        await page.locator("c-menu").getByText(name, { exact: true }).click();
+        await page.waitForTimeout(900);
+        await picture(page, `17-${name.toLowerCase().replace(" ", "-")}`);
+        // What a field holds is not in its page's text.
+        const shown = await page.evaluate(() => {
+          const all = (root: ParentNode): Element[] =>
+            [...root.querySelectorAll("*")].flatMap((el) => [
+              el,
+              ...(el.shadowRoot ? all(el.shadowRoot) : [])
+            ]);
+          return all(document)
+            .filter((el) => el.getClientRects().length > 0)
+            .map((el) =>
+              el instanceof HTMLInputElement
+                ? el.value
+                : el.children.length === 0
+                  ? el.textContent.trim()
+                  : ""
+            )
+            .filter((text) => text !== "")
+            .join("\n");
+        });
+        assert.match(shown, says);
+        assert.doesNotMatch(shown, /Needs a look/);
+      }
+    }));
+
+  it("shows how far a build is, and what it is doing", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "generatedSchedule").click();
+      await page.evaluate(() => {
+        const seen = { parts: [] as number[], says: [] as string[] };
+        Object.assign(window, { seen });
+        const all = (root: ParentNode): Element[] =>
+          [...root.querySelectorAll("*")].flatMap((el) => [
+            el,
+            ...(el.shadowRoot ? all(el.shadowRoot) : [])
+          ]);
+        const look = (): void => {
+          for (const el of all(document)) {
+            if (el.getAttribute("role") === "progressbar") {
+              seen.parts.push(Number(el.getAttribute("aria-valuenow")));
+            } else if ((el as HTMLElement).dataset["id"] === "busy-now") {
+              seen.says.push(el.textContent.trim());
+            }
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.locator(GENERATE).click();
+      await built(page);
+      const { parts, says } = await page.evaluate(
+        () =>
+          (window as unknown as { seen: { parts: number[]; says: string[] } })
+            .seen
+      );
+      assert.ok(
+        parts.some((part) => part > 0 && part < 100),
+        parts.join()
+      );
+      assert.ok(
+        says.some((one) => one !== ""),
+        "it never said what it was doing"
+      );
+    }));
 
   it("shows a screen's word in passing, and keeps a problem until it is closed", () =>
     chrome.walked(DESK, async (page) => {
@@ -460,7 +652,7 @@ describe("the app, walked", () => {
           }
         },
         {
-          allowed: NOT_LEARNED,
+          allowed: LEARNED,
           start: async (page) => {
             await page.route("**/app.js", (route) =>
               route.fulfill({
@@ -539,7 +731,7 @@ describe("the app, walked", () => {
           "licences.txt"
         );
       },
-      { allowed: NOT_LEARNED }
+      { allowed: LEARNED }
     ));
 
   it("offers no support code when something fails that it can't explain", () =>

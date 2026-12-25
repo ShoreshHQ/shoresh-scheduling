@@ -6,12 +6,10 @@
 import { coreInBackground } from "../../page/core-in-background.ts";
 import { CoreNotStarted } from "../../../screens/week/open-week.ts";
 import { thrown } from "../door/errors.ts";
-import { TERMS } from "../door/words.ts";
-import { generateRequest, weekIn } from "./engine-input.ts";
+import { requestFor, weekIn } from "./request.ts";
 
 /** How often the screen is asked whether it still wants the week (Cancel, or another week open). */
 const ASK_MS = 50;
-const WORDS = TERMS.map(([term]) => term);
 
 const core = coreInBackground("engine.wasm", "core-worker.js");
 
@@ -37,12 +35,13 @@ export async function buildInPieces(
   const asking = setInterval(wanted, ASK_MS);
   try {
     const week = weekIn(
-      await core.ask(generateRequest(input, WORDS), (part, said) => {
+      await core.ask(await requestFor(input), (part, said) => {
         if (wanted()) {
           now = said === null ? now : JSON.parse(said);
           onProgress(part, now);
         }
-      })
+      }),
+      input
     );
     if (!wanted()) {
       return null;

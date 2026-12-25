@@ -62,6 +62,33 @@
     read-only={off}
     onchange={hear}
   ></lightning-textarea>
+  <lightning-button
+    data-id="button"
+    label="Send"
+    disabled={off}
+    onclick={hear}
+  ></lightning-button>
+  <lightning-button-icon
+    data-id="iconButton"
+    icon-name="utility:close"
+    alternative-text="Put away"
+    disabled={off}
+    onclick={hear}
+  ></lightning-button-icon>
+  <lightning-input
+    data-id="date"
+    type="date"
+    label="First day"
+    value="2026-07-06"
+    onchange={hear}
+  ></lightning-input>
+  <lightning-input
+    data-id="time"
+    type="time"
+    label="Starts"
+    value="09:05:00.000"
+    onchange={hear}
+  ></lightning-input>
   <p data-id="day">
     <lightning-formatted-date-time
       value="2026-07-06"

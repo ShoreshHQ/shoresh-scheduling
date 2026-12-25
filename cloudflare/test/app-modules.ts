@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import type { CampWeek } from "../../screens/records/records.ts";
+import type { Camp } from "../app/door/set-times.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 const LWC = path.join(REPO, "force-app/main/default/lwc");
@@ -20,9 +20,12 @@ export interface AppModules {
   readonly stepsShown: (answered: readonly string[]) => string[];
   /** Generate's whole input for this camp's week, read through the door as the screen reads it. */
   readonly inputOf: (
-    camp: CampWeek,
+    camp: Camp,
     option: number
   ) => Promise<Readonly<Record<string, unknown>>>;
+  /** What the Rust core is asked for that input, over the camp inputOf was last given. */
+  readonly requestFor: (input: object) => Promise<string>;
+  readonly weekIn: (reply: string, input: object) => object | null;
 }
 
 const ENTRY = `
@@ -30,6 +33,9 @@ import { guideSteps } from "${APP}/words/guide.ts";
 import { answerWith, apexCall } from "${APP}/door/calls.ts";
 import { campInThisTab } from "${APP}/door/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
+import { hereIn } from "${APP}/door/here.ts";
+import { buildsFrom } from "${APP}/core/request.ts";
+export { requestFor, weekIn } from "${APP}/core/request.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
 import { buildTerms } from "c/terms";
 import { generateWeekSteps } from "c/engine";
@@ -48,7 +54,9 @@ export function stepsShown(answered) {
 export async function inputOf(camp, option) {
   const kept = new Map();
   const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-  answerWith(doorOver(campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab)));
+  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(camp)), tab);
+  answerWith(doorOver(held));
+  buildsFrom(hereIn(held).opened);
   const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));
   const setup = await apexCall("SeasonSetupController.getSeasonSetupInCamp")();
   const terms = buildTerms(await apexCall("SeasonSetupController.getLabels")());

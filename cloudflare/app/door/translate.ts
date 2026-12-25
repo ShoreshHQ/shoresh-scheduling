@@ -4,16 +4,12 @@
  * Salesforce leaves it out; a time is milliseconds since midnight, as Salesforce sends it.
  */
 import { CHILDREN, FIELD, PARENT } from "c/schema";
-import type {
-  CampWeek,
-  Change,
-  Day,
-  Notes
-} from "../../../screens/records/records.ts";
+import type { Change, Day, Notes } from "../../../screens/records/records.ts";
 import { notes as notesShape } from "../../../screens/records/records.ts";
 import { orNull, readAs } from "../../../screens/records/shape.ts";
+import type { Row, Schedule, Week } from "./here.ts";
+import type { Camp } from "./set-times.ts";
 
-type Row = Readonly<Record<string, unknown>>;
 type Name = readonly [kind: string, name: string];
 
 /** A name the schema has: a misspelt one stops here, never reaches a screen as "undefined". */
@@ -73,7 +69,7 @@ function milliseconds(clock: string): number {
 /** The records keep no camp of their own: a season's camp is this one. */
 export const CAMP = "camp";
 
-export const seasonRow = ({ season }: CampWeek): Row => ({
+export const seasonRow = ({ season }: Camp): Row => ({
   ...row("Season", season.id, season.name, {
     Camp: CAMP,
     StartDate: season.startDate,
@@ -85,7 +81,7 @@ export const seasonRow = ({ season }: CampWeek): Row => ({
   [named(PARENT, ["Season", "Camp"])]: { Id: CAMP }
 });
 
-const activityRows = (camp: CampWeek): Row[] =>
+const activityRows = (camp: Camp): Row[] =>
   camp.activities.map((a) =>
     row(
       "Activity",
@@ -130,33 +126,17 @@ const activityRows = (camp: CampWeek): Row[] =>
     )
   );
 
-interface OffTime {
-  readonly id: string;
-  readonly day: string | null;
-  readonly timeBlock: string | null;
-}
-/**
- * Today's screens and engine know a time block on a day only, so a whole day off is that day's every
- * time block, and a time block off is that block on every day.
- */
-const offTimeRows = (camp: CampWeek, activity: string): Row[] =>
+const offTimeRows = (camp: Camp, activity: string): Row[] =>
   camp.offTimes
     .filter((off) => off.activity === activity)
-    .flatMap((off: OffTime) =>
-      (off.day === null ? WEEKDAYS : [off.day]).flatMap((day) =>
-        (off.timeBlock === null
-          ? camp.timeBlocks.map(({ id }) => id)
-          : [off.timeBlock]
-        ).map((block) =>
-          row("ActivityOffTime", `${off.id}-${day}-${block}`, null, {
-            Day: day,
-            TimeBlock: block
-          })
-        )
-      )
+    .map((off) =>
+      row("ActivityOffTime", off.id, null, {
+        Day: off.day,
+        TimeBlock: off.timeBlock
+      })
     );
 
-const eligibilityRows = (camp: CampWeek): Row[] =>
+const eligibilityRows = (camp: Camp): Row[] =>
   camp.eligibilities.map((e) =>
     row("ActivityEligibility", e.id, null, {
       Activity: e.activity,
@@ -165,7 +145,7 @@ const eligibilityRows = (camp: CampWeek): Row[] =>
     })
   );
 
-const locationRows = (camp: CampWeek): Row[] =>
+const locationRows = (camp: Camp): Row[] =>
   camp.locations.map((l) =>
     row("Location", l.id, l.name, {
       GroupsThatFit: l.groupsThatFit,
@@ -174,14 +154,14 @@ const locationRows = (camp: CampWeek): Row[] =>
     })
   );
 
-const groupRow = (g: CampWeek["groups"][number]): Row =>
+const groupRow = (g: Camp["groups"][number]): Row =>
   row("Group", g.id, g.name, {
     Division: g.division,
     Availability: g.availability,
     SortOrder: g.sortOrder
   });
 
-const timeBlockRows = (camp: CampWeek): Row[] =>
+const timeBlockRows = (camp: Camp): Row[] =>
   camp.timeBlocks.map((b) =>
     row("TimeBlock", b.id, b.name, {
       Program: camp.program.id,
@@ -192,23 +172,120 @@ const timeBlockRows = (camp: CampWeek): Row[] =>
     })
   );
 
-/** When these meet isn't in the camp's records yet, so it isn't said (records.ts). */
-const setTimeRows = (
-  camp: CampWeek,
-  kind: "FixedActivity" | "RecurringActivity"
-): Row[] =>
-  (kind === "FixedActivity"
-    ? camp.fixedActivities
-    : camp.recurringActivities
-  ).map((one) =>
+const daysOf = (days: readonly string[]): Row =>
+  Object.fromEntries(WEEKDAYS.map((day) => [day, days.includes(day)]));
+
+type SetTimeKind = "FixedActivity" | "RecurringActivity";
+const listOf = (camp: Camp, kind: SetTimeKind) =>
+  kind === "FixedActivity" ? camp.fixedActivities : camp.recurringActivities;
+
+/** As Generate reads them: which there are, not when they meet (GeneratedInputs.readSetTime). */
+const setTimeNames = (camp: Camp, kind: SetTimeKind): Row[] =>
+  listOf(camp, kind).map((one) =>
     row(kind, one.id, one.name, {
-      Program: camp.program.id,
       Location: one.location,
       SortOrder: one.sortOrder
     })
   );
 
-const exceptionRows = (camp: CampWeek): Row[] =>
+/** Who a recurring activity or an elective set is for. None: everyone. */
+const coverageRows = (
+  camp: Camp,
+  of: "recurringActivity" | "electiveSet",
+  id: string
+): Row[] =>
+  camp.coverages
+    .filter((one) => one[of] === id)
+    .map((one) =>
+      row("Coverage", one.id, null, {
+        Division: one.division,
+        Group: one.group
+      })
+    );
+
+/** What a screen would say is unset, though the camp only didn't give it here. */
+function timesOf<T extends { readonly id: string }>(
+  times: readonly T[],
+  { id, name }: { readonly id: string; readonly name: string }
+): T {
+  const found = times.find((one) => one.id === id);
+  if (found === undefined) {
+    throw new Error(`Nothing says when ${name} meets.`);
+  }
+  return found;
+}
+
+const fixedRows = (camp: Camp): Row[] =>
+  camp.fixedActivities.map((one) => {
+    const times = timesOf(camp.fixedTimes, one);
+    return row("FixedActivity", one.id, one.name, {
+      Program: camp.program.id,
+      TimeBlock: times.timeBlock,
+      LastTimeBlock: times.lastTimeBlock,
+      Length: times.length,
+      EarlyDay: times.earlyDay,
+      EarlyBlocks: times.earlyBlocks,
+      Location: one.location,
+      SortOrder: one.sortOrder
+    });
+  });
+
+const recurringRows = (camp: Camp): Row[] =>
+  camp.recurringActivities.map((one) => {
+    const times = timesOf(camp.recurringTimes, one);
+    return row(
+      "RecurringActivity",
+      one.id,
+      one.name,
+      {
+        Program: camp.program.id,
+        TimeBlock: times.timeBlock,
+        LastTimeBlock: times.lastTimeBlock,
+        Length: times.length,
+        ...daysOf(times.days),
+        Location: one.location,
+        SortOrder: one.sortOrder
+      },
+      { Coverages: coverageRows(camp, "recurringActivity", one.id) }
+    );
+  });
+
+/** ElectiveMenus' sets and offerings. */
+export const electiveRows = (camp: Camp): Row => ({
+  sets: camp.electiveSets.map((one) => {
+    const times = timesOf(camp.electiveTimes, one);
+    return row(
+      "ElectiveSet",
+      one.id,
+      one.name,
+      {
+        TimeBlock: times.timeBlock,
+        LastTimeBlock: times.lastTimeBlock,
+        ...daysOf(times.days)
+      },
+      { Coverages: coverageRows(camp, "electiveSet", one.id) }
+    );
+  }),
+  offerings: camp.offerings.map((o) =>
+    row("Offering", o.id, null, {
+      ElectiveSet: o.electiveSet,
+      Activity: o.activity,
+      Seats: o.seats,
+      NoSeatLimit: o.noSeatLimit,
+      Proposed: o.proposed
+    })
+  )
+});
+
+export const scheduleRow = (one: Omit<Schedule, "revision">): Row =>
+  row("Schedule", one.id, null, {
+    Program: one.program,
+    Week: one.week,
+    Status: one.status,
+    Origin: one.origin
+  });
+
+const exceptionRows = (camp: Camp): Row[] =>
   camp.weekExceptions.map((e) =>
     row("WeekException", e.id, null, {
       Week: camp.week.id,
@@ -220,80 +297,46 @@ const exceptionRows = (camp: CampWeek): Row[] =>
     })
   );
 
-/** SeasonSetupReader.SeasonSetup. `draft`: the week's Generated draft, once it is built. */
-export function seasonSetup(
-  camp: CampWeek,
-  draft: string | null,
-  labels: readonly Row[]
-): Row {
-  const days = Object.fromEntries(
-    WEEKDAYS.map((day) => [day, camp.program.days.includes(day)])
-  );
-  return {
-    season: seasonRow(camp),
-    weeks: [
-      row("Week", camp.week.id, camp.week.name, {
-        StartDate: camp.week.startDate,
-        EndDate: camp.week.endDate
-      })
-    ],
-    weekExceptions: exceptionRows(camp),
-    programs: [
-      {
-        program: row("Program", camp.program.id, camp.program.name, days),
-        timeBlocks: timeBlockRows(camp),
-        divisions: camp.divisions.map((d) => ({
-          division: row("Division", d.id, d.name, {
-            Program: camp.program.id,
-            NoDivision: d.noDivision,
-            SortOrder: d.sortOrder
-          }),
-          groups: camp.groups
-            .filter(({ division }) => division === d.id)
-            .map(groupRow)
-        })),
-        fixedActivities: setTimeRows(camp, "FixedActivity"),
-        recurringActivities: setTimeRows(camp, "RecurringActivity")
-      }
-    ],
-    locationTypes: [],
-    locations: locationRows(camp),
-    staff: camp.staffMembers.map((s) =>
-      row("StaffMember", s.id, s.name, { SortOrder: s.sortOrder })
-    ),
-    activities: activityRows(camp),
-    schedules:
-      draft === null
-        ? []
-        : [
-            row("Schedule", draft, null, {
-              Program: camp.program.id,
-              Week: camp.week.id,
-              Status: "Draft",
-              Origin: "Generated"
-            })
-          ],
-    labels,
-    lastImport: null,
-    lastFromOutside: [],
-    failedSends: [],
-    guesses: [],
-    special: { specialDays: [], specialEvents: [], briefs: [] },
-    electives: {
-      sets: camp.electiveSets.map((s) => row("ElectiveSet", s.id, s.name, {})),
-      offerings: camp.offerings.map((o) =>
-        row("Offering", o.id, null, {
-          ElectiveSet: o.electiveSet,
-          Activity: o.activity,
-          Seats: o.seats,
-          NoSeatLimit: o.noSeatLimit,
-          Proposed: o.proposed
-        })
+/** The setup's own part of SeasonSetupReader.SeasonSetup; other families give theirs. */
+export const setupRows = (camp: Camp): Row => ({
+  season: seasonRow(camp),
+  weeks: [
+    row("Week", camp.week.id, camp.week.name, {
+      StartDate: camp.week.startDate,
+      EndDate: camp.week.endDate
+    })
+  ],
+  weekExceptions: exceptionRows(camp),
+  programs: [
+    {
+      program: row(
+        "Program",
+        camp.program.id,
+        camp.program.name,
+        daysOf(camp.program.days)
       ),
-      linkedChoices: []
+      timeBlocks: timeBlockRows(camp),
+      divisions: camp.divisions.map((d) => ({
+        division: row("Division", d.id, d.name, {
+          Program: camp.program.id,
+          NoDivision: d.noDivision,
+          SortOrder: d.sortOrder
+        }),
+        groups: camp.groups
+          .filter(({ division }) => division === d.id)
+          .map(groupRow)
+      })),
+      fixedActivities: fixedRows(camp),
+      recurringActivities: recurringRows(camp)
     }
-  };
-}
+  ],
+  locationTypes: [],
+  locations: locationRows(camp),
+  staff: camp.staffMembers.map((s) =>
+    row("StaffMember", s.id, s.name, { SortOrder: s.sortOrder })
+  ),
+  activities: activityRows(camp)
+});
 
 const dayView = (day: Day): Row => ({
   dateValue: day.date,
@@ -305,11 +348,8 @@ const dayView = (day: Day): Row => ({
   rain: []
 });
 
-/** GeneratedInputs.Inputs: the week as the engine and the screen read it. */
-export function weekInputs(
-  camp: CampWeek & { readonly seen: string },
-  draft: string | null
-): Row {
+/** The week's own part of GeneratedInputs.Inputs: what the engine and the screen read. */
+export function weekInputs(camp: Week, draft: string | null): Row {
   const away = new Set(camp.weekExceptions.map(({ group }) => group));
   const { option, days, notes } = camp.schedule;
   return {
@@ -327,16 +367,11 @@ export function weekInputs(
     activities: activityRows(camp),
     eligibilities: eligibilityRows(camp),
     locations: locationRows(camp),
-    fixedActivities: setTimeRows(camp, "FixedActivity"),
-    recurringActivities: setTimeRows(camp, "RecurringActivity"),
+    fixedActivities: setTimeNames(camp, "FixedActivity"),
+    recurringActivities: setTimeNames(camp, "RecurringActivity"),
     weekExceptions: exceptionRows(camp),
     otherPrograms: [],
-    published: null,
-    specials: { days: [] },
-    engine: {
-      imported: null,
-      notes: notes === null ? null : JSON.stringify(notes)
-    }
+    engine: { notes: notes === null ? null : JSON.stringify(notes) }
   };
 }
 

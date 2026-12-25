@@ -23,6 +23,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
 import { LIVE_CORE, pageScript } from "../build/page.ts";
+import { appCamp } from "./camps.ts";
 import { asText, partsOf } from "./licences.ts";
 import { HEADERS, POLICY } from "../src/policy.ts";
 
@@ -32,7 +33,7 @@ const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
 const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
-const CAMP = path.join(REPO, "cloudflare/trial/camps/medium.json");
+const CAMP = "medium";
 export const BUILT = path.join(HERE, "built");
 
 /** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
@@ -335,7 +336,7 @@ export async function buildApp(): Promise<void> {
   put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
   put("index.html", text(path.join(HERE, "page/index.html")));
-  put("camp.json", text(CAMP));
+  put("camp.json", JSON.stringify(appCamp(CAMP)));
   if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
     throw new Error(
       "The core names a folder of whoever built it. Build it with core/build-wasm.sh."

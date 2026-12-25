@@ -1,0 +1,23 @@
+{
+  "fixedTimes": [
+    {
+      "id": "fix1",
+      "timeBlock": "b3",
+      "lastTimeBlock": "b3",
+      "length": 1,
+      "earlyDay": null,
+      "earlyBlocks": null
+    }
+  ],
+  "recurringTimes": [
+    {
+      "id": "rec1",
+      "timeBlock": "b1",
+      "lastTimeBlock": "b1",
+      "length": 1,
+      "days": ["Tuesday", "Wednesday"]
+    }
+  ],
+  "electiveTimes": [],
+  "coverages": []
+}

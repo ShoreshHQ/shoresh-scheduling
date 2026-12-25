@@ -116,6 +116,98 @@ describe("the lightning-* stand-ins", () => {
     assert.deepEqual([...missing], []);
   });
 
+  it("draws every icon a screen names, and makes every kind of field one asks for", () => {
+    const missing = new Set<string>();
+    const outlines = readFileSync(path.join(OURS, "icon/icon.js"), "utf8");
+    const types = /TYPES = new Set\(([^)]*)\)/.exec(
+      readFileSync(path.join(OURS, "input/input.js"), "utf8")
+    )?.[1];
+    let icons = 0;
+    let fields = 0;
+    for (const component of readdirSync(LWC)) {
+      for (const kind of ["html", "js"]) {
+        const file = path.join(LWC, component, `${component}.${kind}`);
+        if (!existsSync(file)) {
+          continue;
+        }
+        const code = readFileSync(file, "utf8");
+        // In a script too: a template may take its icon's name from one.
+        for (const [name] of code.matchAll(/utility:\w+/g)) {
+          icons += 1;
+          if (!outlines.includes(`"${name}":`)) {
+            missing.add(`${name} (${component})`);
+          }
+        }
+        for (const [, given = ""] of code.matchAll(
+          /<lightning-input\s([^>]*)>/g
+        )) {
+          fields += 1;
+          const type = /\btype=("\w+"|\{\w+\})/.exec(given)?.[1] ?? '"text"';
+          if (types?.includes(type) !== true) {
+            missing.add(`lightning-input type ${type} (${component})`);
+          }
+        }
+      }
+    }
+    assert.ok(icons > 10 && fields > 20, `${String(icons)}, ${String(fields)}`);
+    assert.deepEqual([...missing], []);
+  });
+
+  it("a button is heard, and not at all when it is off", () =>
+    chrome.walked(SIZE, async (page) => {
+      /** Where it is, as a hand would: a disabled one takes it and says nothing. */
+      const press = async (id: string): Promise<void> => {
+        const box = await part(page, id).getByRole("button").boundingBox();
+        assert.ok(box);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      };
+      const both = async (): Promise<string[]> => {
+        await press("button");
+        await press("iconButton");
+        return heard(page);
+      };
+      assert.deepEqual(await both(), ["button click", "iconButton click"]);
+      await page.evaluate(() => {
+        (window as unknown as { turnOff: (off: boolean) => void }).turnOff(
+          true
+        );
+      });
+      assert.deepEqual(await both(), []);
+    }));
+
+  it("a day and a time are handed over when left, and a list's choice when made", () =>
+    chrome.walked(SIZE, async (page) => {
+      await part(page, "date").locator("input").focus();
+      await page.keyboard.type("07082026");
+      assert.deepEqual(await heard(page), []);
+      await part(page, "before").focus();
+      assert.deepEqual(await heard(page), ['date change "2026-07-08"']);
+      assert.equal(await ask(page, "date", "value"), "2026-07-08");
+      await part(page, "time").locator("input").focus();
+      await page.keyboard.type("0130PM");
+      await part(page, "before").focus();
+      assert.deepEqual(await heard(page), ['time change "13:30:00.000"']);
+
+      await part(page, "choice").getByRole("combobox").focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      const [chosen] = await heard(page);
+      assert.match(chosen ?? "", /^choice change "[abc]"$/);
+      assert.equal(
+        `choice change "${String(await ask(page, "choice", "value"))}"`,
+        chosen
+      );
+      // And by pointer, another.
+      await part(page, "choice").getByRole("combobox").click();
+      const box = await page
+        .getByRole("option", { name: "Another version" })
+        .boundingBox();
+      assert.ok(box);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      assert.deepEqual(await heard(page), ['choice change "c"']);
+    }));
+
   it("a button's menu opens, is moved in and chosen from by key", () =>
     chrome.walked(SIZE, async (page) => {
       const button = part(page, "menu").getByRole("button");

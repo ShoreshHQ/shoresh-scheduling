@@ -104,3 +104,10 @@ export function labelsOf(camp: CampWeek): Readonly<Record<string, unknown>>[] {
     };
   });
 }
+
+/** A term in the middle of a sentence: the camp's own word as it wrote it, a standard one in lower case. */
+export function inSentence(camp: CampWeek, term: string): string {
+  const own = camp.campWords.find((word) => word.term === term)?.singular;
+  const standard = TERMS.find(([one]) => one === term)?.[1] ?? term;
+  return own ?? standard.toLowerCase();
+}

@@ -13,11 +13,14 @@ What Salesforce would supply, and who does here:
 - **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
+- **The camp:** `door/camp.ts` keeps it in the tab: `camps.ts` puts the trial's camp and when its set times
+  meet (`camps/`) in one file.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
 - **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
 - **The week's builder:** `core/pieces.ts`, the Rust core in a background worker, in the place of
-  `generatedSchedule/pieces.js`. `../test/app-core.test.ts` holds its weeks to today's engine's.
+  `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
+  (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
@@ -26,6 +29,20 @@ What Salesforce would supply, and who does here:
   leaves out the terms and "What Shoresh has learned", because today's are about the app in Salesforce. A
   step of Getting started, and what is learned, come by themselves once every call they need is answered.
   The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
+
+## Answering a family's calls
+
+All of it goes in the family's own file in `door/`; no shared file changes.
+
+- **Keep what a save changes** with `camp.keep`: rows whole, all or none. A kind of setup (`groups`,
+  `fixedTimes`) is then in every read of the camp, in Salesforce's order; any other kind is yours, read back
+  with `camp.kept` and your own shape. A schedule is a row of the kind `schedules`, found by
+  `ofSchedule(id)`. Call `startedNow` when one is started, so what changed in setup since can be said.
+- **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
+  refused, never dropped.
+- **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
+  `roots`) under `parts`. Two families giving the same fact stops the call.
+- **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
 
 `build.ts` puts those in, and also swaps three lines of Salesforce's engine, so that it writes styles the
 way the page's policy allows, and one of `c/errors`, so that no support code is offered that nobody could

@@ -1,0 +1,83 @@
+/**
+ * What changed in setup since a week was opened or built, from the rows this tab keeps (camp.ts). A
+ * name alone is no difference to a built week, which says names as they are now (WEEK-6.21). How a
+ * week and setup differ, cell by cell (SetupMatch, about 2,000 lines), isn't here.
+ */
+import { list, record, text } from "../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "./camp.ts";
+
+/** Setup as it was at some moment: every row changed by then, as text. */
+export type SetupThen = ReadonlyMap<string, string>;
+
+const said = (row: object | null, names: boolean): string =>
+  JSON.stringify(
+    row === null
+      ? null
+      : Object.entries(row)
+          .filter(([field]) => names || field !== "name")
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+  );
+const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
+
+export const setupNow = async (camp: CampInTab): Promise<SetupThen> =>
+  new Map(
+    (await camp.changes()).map((one) => [keyOf(one), JSON.stringify(one.row)])
+  );
+
+/** The names of what changed since, each once: a row with none by what it is about. */
+export async function changedSince(
+  camp: CampInTab,
+  then: SetupThen,
+  { names }: { readonly names: boolean }
+): Promise<string[]> {
+  const known = new Map(
+    Object.values(await camp.setup())
+      .filter(Array.isArray)
+      .flat()
+      .filter(
+        (row): row is { id: string; name: string } =>
+          typeof row === "object" &&
+          row !== null &&
+          "id" in row &&
+          "name" in row
+      )
+      .map(({ id, name }) => [id, name])
+  );
+  const nameOf = (row: object): string =>
+    "name" in row
+      ? String(row.name)
+      : (Object.values(row)
+          .map((value) => known.get(String(value)))
+          .find((name) => name !== undefined) ?? "Setup");
+  const changed = (await camp.changes()).filter((one) => {
+    const text = then.get(keyOf(one));
+    const before =
+      text === undefined ? one.was : (JSON.parse(text) as object | null);
+    return said(one.row, names) !== said(before, names);
+  });
+  return [...new Set(changed.map(({ row, was }) => nameOf(row ?? was ?? {})))];
+}
+
+const STARTED = "startedFrom";
+const anyText = text(10_000_000);
+const started = record({
+  id: anyText,
+  setup: list(list(anyText, 2), 100_000)
+});
+
+/** Remembers setup as a schedule was started or built from it. */
+export async function startedNow(camp: CampInTab, id: string): Promise<void> {
+  camp.keep([
+    { kind: STARTED, id, row: { id, setup: [...(await setupNow(camp))] } }
+  ]);
+}
+
+/** What changed since that schedule was started or built, names aside. */
+export async function changedSinceStart(
+  camp: CampInTab,
+  id: unknown
+): Promise<string[]> {
+  const from = camp.kept(STARTED, started).find((one) => one.id === id);
+  const then = (from?.setup ?? []) as [string, string][];
+  return changedSince(camp, new Map(then), { names: false });
+}
