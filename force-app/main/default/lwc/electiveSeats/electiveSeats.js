@@ -1797,19 +1797,22 @@ export default class ElectiveSeats extends LightningElement {
     const scopes = [
       [
         "season",
-        `Whole season · ${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
+        "Whole season",
+        `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
       ]
     ];
     if (week) scopes.push([week.Id, week.Name]);
-    return scopes.map(([key, name]) => {
+    return scopes.map(([key, name, length]) => {
       const goes = campersGoing(this.clearData, key === "season" ? null : key);
-      const campers = goes ? countOf(this.t, goes, "Camper") : "";
+      const what = [length, goes ? countOf(this.t, goes, "Camper") : null]
+        .filter(Boolean)
+        .join(" · ");
       const on = key === this.clearScope;
       return {
         key,
         name,
-        campers,
-        label: campers ? `${name} · ${campers}` : name,
+        what,
+        label: what ? `${name} · ${what}` : name,
         pressed: String(on),
         className: on
           ? "scheduler-item view-button scheduler-raised"
@@ -1827,8 +1830,8 @@ export default class ElectiveSeats extends LightningElement {
       label: name
     }));
   }
-  get clearCampers() {
-    return this.clearScopes.find(({ key }) => key === this.clearScope).campers;
+  get clearWhat() {
+    return this.clearScopes.find(({ key }) => key === this.clearScope).what;
   }
   get clearView() {
     return this.clearData

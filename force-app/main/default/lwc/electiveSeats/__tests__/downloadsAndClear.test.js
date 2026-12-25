@@ -318,18 +318,18 @@ describe("end-of-season Clear", () => {
     const picker = $(element, '[data-id="clear-scope"]');
     expect(picker.value).toBe("season");
     expect(picker.options).toEqual([
-      { value: "season", label: "Whole season · 3 weeks" },
+      { value: "season", label: "Whole season" },
       { value: "w1", label: "Week 1" }
     ]);
     const pick = async (value) => {
       picker.dispatchEvent(new CustomEvent("change", { detail: { value } }));
       await flush();
     };
-    const campers = () => text($(element, '[data-id="clear-campers"]'));
-    expect(campers()).toBe("52 campers");
+    const what = () => text($(element, '[data-id="clear-what"]'));
+    expect(what()).toBe("3 weeks · 52 campers");
     await pick("w1");
     expect(picker.value).toBe("w1");
-    expect(campers()).toBe("4 campers");
+    expect(what()).toBe("4 campers");
     expect(going(element, "seats")).toEqual(["true", "false", ""]);
     await pick("season");
     expect(going(element, "seats")).toEqual(["true", "true", ""]);

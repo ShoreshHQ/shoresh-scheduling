@@ -351,7 +351,16 @@ table {
 .bar[data-fold="3"] .clear-out {
   --scheduler-bar-word-up: 0;
   --scheduler-bar-item-x: var(--scheduler-s2);
-  gap: var(--scheduler-s1);
+  gap: var(--scheduler-s2);
+}
+
+/* Its title is under the bar, so there is nothing before the line. */
+.bar[data-fold="2"] .clear-lead {
+  padding: 0;
+}
+
+.bar[data-fold="2"] .clear-lead + .bar-views > .scheduler-rail-line {
+  display: none;
 }
 
 /* A narrow bar has room for what to clear and the two buttons: the rest stands under it, whole. */
@@ -378,6 +387,11 @@ table {
   /* Starts where the labels under it do. */
   padding: 0 calc(var(--scheduler-space-control-x) + 3px);
   font-weight: 500;
+}
+
+/* A phone: the title has its own line, what goes and the warning the next. */
+.bar[data-fold="3"] ~ .clear-body .clear-below-title {
+  flex: 1 0 100%;
 }
 
 .clear-body {
