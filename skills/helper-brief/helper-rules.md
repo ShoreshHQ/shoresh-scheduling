@@ -20,6 +20,11 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
   work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
   safety check can refuse it inside a script), and never remove one you didn't make.
+- When you take the lock, write who you are, what for and when into a file named like the lock
+  with `.owner` in place of `.lock` in `/tmp`, beside it (not inside it, or `rmdir` fails), and
+  remove that file when you let go. Hold the lock
+  for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
+  looked abandoned for 16 minutes while three helpers waited).
 - Stop every program you started.
 - The Salesforce test org only on a turn the coordinator gives you, and only as
   `.claude/rules/apex.md` says.
@@ -32,6 +37,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Plant mistakes only in a clean copy, one at a time, never in working files. Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
+- Types, lint and the touched suites run on the committed tree, after the commit and before the
+  push, and the commit's own diff is read for anything planted (2026-12-25, #839: a planted mistake
+  was committed).
 - A test that starts a program has a time limit, and stops the program before deleting its files,
   pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
   minutes).
@@ -44,6 +52,9 @@ These take seconds and have each cost a full round when left to GitHub:
 - `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
 - the lint and types of the part you changed (`cloudflare/` has its own)
 - current `main` is merged in
+- on a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
+  take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
+  `docs/ci-setup.md` and `web.test.ts` dropped the branch below's additions without a clash)
 
 ## Finishing
 

@@ -109,6 +109,9 @@ export function notSaved(
     if (failure.problem.says === "cellLocked" && cell !== "") {
       return `${name} isn't saved. ${cell} is locked.`;
     }
+    if (failure.problem.says === "requestTooBig") {
+      return `${name} isn't saved. It holds more than Shoresh can save at once.`;
+    }
   }
   return `${name} isn't saved. ${whyOf(failure)}`;
 }

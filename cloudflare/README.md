@@ -22,8 +22,9 @@ account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
 # 1. Build the core (from core/): the Worker's copy, and the page's, which says how a Generate is going
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown
-cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown --features live --target-dir target/live
+# (core/build-wasm.sh is cargo build -j 2 with the builder's folders written as /core, /cargo, /rustc)
+./build-wasm.sh
+./build-wasm.sh --features live --target-dir target/live
 
 # 2. Start the Worker (from cloudflare/)
 npm ci
@@ -46,6 +47,22 @@ benchmark's small made-up camp:
 
 The week comes back as JSON. Ctrl+C stops the Worker; it stops by itself after an hour.
 
+## The open trial
+
+The same page with made-up camps, for anyone: no sign-in, no Worker of ours, nothing kept but in the
+visitor's own browser tab (`docs/conversion/cloudflare.md`, "Built: the open trial"). It is its own
+build, with its own settings (`trial/wrangler.jsonc`), and runs on this computer only.
+
+```sh
+npm run trial              # builds it into trial/built, and serves it at http://127.0.0.1:8788/try
+npm run trial:build -- /play   # only builds it, under another base path
+```
+
+`/try` opens on a choice of camp; each camp is a file in `trial/camps/` (plain data, no code to
+change). A week built in a camp stays through a reload and a trip back to the choice, and is gone when
+the tab closes. The tests (`trial-camps.test.ts`, `trial-page.test.ts`, `trial-build.test.ts`,
+`records-in-browser.test.ts`) are in the table below.
+
 ## Check it
 
 | Check                                          | Command           |
@@ -60,28 +77,39 @@ locally"; `docs/ci-setup.md`). The tests start the Worker in workerd, the progra
 runs Workers in, and talk to it over HTTP. The page's tests use the Chrome already on the computer
 (`CHROME_PATH` says where, if it is somewhere unusual), with a new empty profile each time:
 
-| Test                 | What it proves                                                                                                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `week.test.ts`       | Every week case in the shared rulebook, through the Worker, byte for byte                                                                                                                                |
-| `requests.test.ts`   | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards                                                                |
-| `records.test.ts`    | What every place that keeps records must do; every rulebook week they can hold, saved and read back; saves that are wrong, cut off by a crash, or sent twice                                             |
-| `migrations.test.ts` | Tables brought up to date from each earlier step with a camp in them; a failed step put back; a newer camp left alone                                                                                    |
-| `web.test.ts`        | What a browser hears when the reply isn't the camp's own                                                                                                                                                 |
-| `base-path.test.ts`  | It answers only inside its own part of a site                                                                                                                                                            |
-| `core.test.ts`       | If the core breaks part way, a fresh one is asked once more                                                                                                                                              |
-| `time-limit.test.ts` | A test file that never ends, even in its clean-up, is stopped after 3 minutes and named, with its Chrome and Worker ended; only `local/browser.ts` and `local/server.ts` start those (the lint holds it) |
-| `not-online.test.ts` | It can't go online by accident                                                                                                                                                                           |
-| `strict.test.ts`     | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                                                                                         |
-| `sign-in.test.ts`    | Nobody gets in without a genuine sign-in, a place on the list and a role that allows it ("What is defended")                                                                                             |
-| `uploaded.test.ts`   | What would be uploaded is `src/worker.ts`, with nothing from `local/` in it, and lets only the owner in until the camp lists someone                                                                     |
-| `open-week.test.ts`  | The open week by itself, with stand-in records: every state, two people saving at once, no answer, a sign-in that ended                                                                                  |
-| `as-today.test.ts`   | The new week says exactly what today's Salesforce screen says, for every rulebook week records can hold: today's own code is run beside it                                                               |
-| `live-core.test.ts`  | The page's copy of the core builds every rulebook week byte for byte, and says what it is doing no faster than a person can follow                                                                       |
-| `files.test.ts`      | The page's files come whole, only after sign-in, with the policy below                                                                                                                                   |
-| `page.test.ts`       | The page in a real Chrome: open, Generate, reload; changed since; no answer; signed out; keyboard, focus, names, contrast, phone width                                                                   |
-| `who-may.test.ts`    | Who may open and save the records: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                       |
+| Test                         | What it proves                                                                                                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `week.test.ts`               | Every week case in the shared rulebook, through the Worker, byte for byte                                                                                                                                |
+| `requests.test.ts`           | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards                                                                |
+| `records.test.ts`            | What every place that keeps records must do; every rulebook week they can hold, saved and read back; saves that are wrong, cut off by a crash, or sent twice                                             |
+| `migrations.test.ts`         | Tables brought up to date from each earlier step with a camp in them; a failed step put back; a newer camp left alone                                                                                    |
+| `web.test.ts`                | What a browser hears when the reply isn't the camp's own                                                                                                                                                 |
+| `base-path.test.ts`          | It answers only inside its own part of a site                                                                                                                                                            |
+| `core.test.ts`               | If the core breaks part way, a fresh one is asked once more                                                                                                                                              |
+| `time-limit.test.ts`         | A test file that never ends, even in its clean-up, is stopped after 3 minutes and named, with its Chrome and Worker ended; only `local/browser.ts` and `local/server.ts` start those (the lint holds it) |
+| `ports.test.ts`              | The local Worker starts even when another program takes one of its ports first; a port asked for by number, or any other failure, still stops it at once                                                 |
+| `not-online.test.ts`         | It can't go online by accident                                                                                                                                                                           |
+| `strict.test.ts`             | Each strict rule catches a deliberate mistake, and no comment can switch one off                                                                                                                         |
+| `sign-in.test.ts`            | Nobody gets in without a genuine sign-in, a place on the list and a role that allows it ("What is defended")                                                                                             |
+| `uploaded.test.ts`           | What would be uploaded is `src/worker.ts`, with nothing from `local/` in it, and lets only the owner in until the camp lists someone                                                                     |
+| `open-week.test.ts`          | The open week by itself, with stand-in records: every state, two people saving at once, no answer, a sign-in that ended                                                                                  |
+| `as-today.test.ts`           | The new week says exactly what today's Salesforce screen says, for every rulebook week records can hold: today's own code is run beside it                                                               |
+| `live-core.test.ts`          | The page's copy of the core builds every rulebook week byte for byte, and says what it is doing no faster than a person can follow                                                                       |
+| `files.test.ts`              | The page's files come whole, only after sign-in, with the policy below                                                                                                                                   |
+| `page.test.ts`               | The page in a real Chrome: open, Generate, reload; changed since; no answer; signed out; keyboard, focus, names, contrast, phone width                                                                   |
+| `records-in-browser.test.ts` | The trial's records (a camp kept in the visitor's tab) pass the same shared cases as the camp's store, and survive a reload, unreadable kept text, and a browser that keeps nothing                      |
+| `trial-camps.test.ts`        | Whatever camps are in `trial/camps/`: fit the records, no broken link, use every kind of setup between them, and the Rust core and today's engine build the same week from each                          |
+| `trial-page.test.ts`         | The trial in a real Chrome: the choice, each camp's address, Back, reload, the week kept in the tab, no request outside `/try`, phone width, high contrast, the note at the bottom                       |
+| `trial-build.test.ts`        | The trial's files, headers and settings: static only, strict policy, nothing of the real records' web code in it or of the trial's in the real page, no way to upload it by accident                     |
+| `who-may.test.ts`            | Who may open and save the records: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                       |
 
 ## What is here
+
+A browser test waits for the thing itself (the card can be pressed, a frame was drawn, the font arrived),
+never for a guessed time (the one exception is a wait to see that nothing moves, which has no event to watch and so keeps a fixed window), and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
+`startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three trial tests failed
+there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
+computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
 
 | Path                                                           | What it does                                                                                                                                                                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,6 +130,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `page/`                                                        | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                               |
 | `build/page.ts`                                                | Builds it into one file the Worker holds (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
 | `src/page.ts`, `src/packed.ts`                                 | Gives out the page's files with their headers; how they are packed                                                                                                                       |
+| `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts` | The open trial: its build, its camps (data), its settings and styles; the records kept in the visitor's tab                                                                              |
 | `bench/`                                                       | The measuring, and the three made-up camps it uses                                                                                                                                       |
 | `wrangler.jsonc`                                               | The Worker's settings                                                                                                                                                                    |
 | `src/engine.ts`, `src/body.ts`, `src/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                       |
@@ -151,7 +180,7 @@ For the go-live step; nothing can be put online yet. Screen names are from Cloud
 2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
    **Self-hosted and private**, **Add public hostname**: choose the domain. A real camp gets a hostname
    of its own (`docs/conversion/cloudflare.md`, "Before a real camp uses it"); a path (`try`, for
-   `BASE_PATH` `/try`) is only for the rehearsal with made-up camps.
+   `BASE_PATH` `/try`) is only for the open trial with made-up camps, never the real app.
 3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
    Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
 4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the

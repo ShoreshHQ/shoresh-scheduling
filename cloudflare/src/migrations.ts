@@ -294,7 +294,43 @@ ALTER TABLE "activity" DROP COLUMN "earlyWeekCount";
 ALTER TABLE "activity" RENAME COLUMN "atLeastOne" TO "earlyWeekCount";
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE, EARLY_WEEK_COUNT];
+/**
+ * An off time is one box of the When it runs grid, a time block on a day: today's setup can't make a
+ * row with only one (ActivityOffTimes.of ignores it), so none may be kept. A row with only one, which
+ * nothing here could have written, is left behind: it never made an activity not run.
+ *
+ * This step does drop such a row without a word, which the rule above ("takes nothing away that a camp
+ * typed") would forbid. It is allowed once, for this reason: no camp is stored anywhere yet (nothing
+ * has been released that could write a half row, and no store holds a camp's data), so there is no
+ * typed row to lose. Once a camp is stored, a step like this one must tell, not drop.
+ */
+const WHOLE_OFF_TIMES = `
+CREATE TABLE "offTimeWhole" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "day" TEXT NOT NULL,
+  "timeBlock" TEXT NOT NULL,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "activity") REFERENCES "activity" ON DELETE CASCADE,
+  FOREIGN KEY ("season", "timeBlock") REFERENCES "timeBlock"
+) STRICT, WITHOUT ROWID;
+
+INSERT INTO "offTimeWhole"
+  SELECT "season", "id", "activity", "day", "timeBlock" FROM "offTime"
+  WHERE "day" IS NOT NULL AND "timeBlock" IS NOT NULL;
+
+DROP TABLE "offTime";
+ALTER TABLE "offTimeWhole" RENAME TO "offTime";
+`;
+
+const STEPS: readonly string[] = [
+  SETUP,
+  SCHEDULE,
+  PEOPLE,
+  EARLY_WEEK_COUNT,
+  WHOLE_OFF_TIMES
+];
 
 export const LATEST = STEPS.length;
 
