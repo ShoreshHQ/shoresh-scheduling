@@ -556,6 +556,28 @@ describe("Set it up, on a cell an import noted", () => {
   });
 });
 
+interface Built {
+  readonly conflict: boolean;
+  readonly message?: string;
+}
+/** Saves a build of the week as it was opened. */
+const built = ({ revision, days }: Inputs): Promise<unknown> =>
+  ask("GeneratedScheduleController.saveWeek", {
+    request: {
+      ...WEEK,
+      scheduleId: null,
+      revision,
+      action: "Generate",
+      option: 1,
+      days: days.map(({ dateValue, items, rows }) => ({
+        dateValue,
+        items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+        rows
+      })),
+      engineNotes: null
+    }
+  });
+
 describe("a week with special days, published", () => {
   it("keeps them as they were then, across a reload, whatever changes after", async () => {
     const zoo = await added("SpecialDay", "Zoo");
@@ -652,22 +674,7 @@ describe("a week with special days, published", () => {
   });
 
   it("the built week says it changed since when a special day goes on it", async () => {
-    const { revision, days } = await inputs();
-    await ask("GeneratedScheduleController.saveWeek", {
-      request: {
-        ...WEEK,
-        scheduleId: null,
-        revision,
-        action: "Generate",
-        option: 1,
-        days: days.map(({ dateValue, items, rows }) => ({
-          dateValue,
-          items: items.map(({ kind, id, name }) => ({ kind, id, name })),
-          rows
-        })),
-        engineNotes: null
-      }
-    });
+    await built(await inputs());
     const seen = (await ask("GeneratedScheduleController.previewPublish", {
       scheduleId: DRAFT
     })) as Preview;
@@ -679,5 +686,25 @@ describe("a week with special days, published", () => {
     assert.equal((await inputs()).published?.changedSince, false);
     await putOn(await added("SpecialDay", "Zoo"), "Tuesday");
     assert.equal((await inputs()).published?.changedSince, true);
+  });
+
+  it("a week opened before a special day went on it isn't built as if it hadn't", async () => {
+    const before = await inputs();
+    const zoo = await added("SpecialDay", "Zoo");
+    await putOn(zoo, "Friday");
+    const refused = (await built(before)) as Built;
+    assert.deepEqual(
+      [refused.conflict, refused.message],
+      [
+        true,
+        "Zoo changed since you opened this Session. Open it again, then generate."
+      ]
+    );
+    const now = await inputs();
+    assert.deepEqual(
+      now.specials.days.map(({ day, name }) => [day, name]),
+      [["Friday", "Zoo"]]
+    );
+    assert.equal(((await built(now)) as Built).conflict, false);
   });
 });
