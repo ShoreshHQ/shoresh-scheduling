@@ -219,15 +219,18 @@ export interface BuiltWeek {
 }
 
 /** What the notes keep of a build's floor: its reason as a code, told as `c/engine` notesOf tells it. */
-function floorOf(floor: BuiltWeek["floor"]): NotedFloor {
-  return floor.reason === null
-    ? null
-    : {
-        kind: floor.imported === null ? "frame" : "emptier",
-        name: floor.importedName,
-        built: floor.built,
-        imported: floor.imported
-      };
+function floorOf({
+  reason,
+  importedName: name,
+  built,
+  imported
+}: BuiltWeek["floor"]): NotedFloor {
+  if (reason === null) {
+    return null;
+  }
+  return imported === null
+    ? { kind: "frame", name, built, imported }
+    : { kind: "emptier", name, built, imported };
 }
 
 /** The core's `writeWhy` request. It takes the floor's code: a sentence doesn't compile here. */

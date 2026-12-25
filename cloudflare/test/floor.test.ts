@@ -18,6 +18,7 @@ import {
   type Day,
   type Notes
 } from "../../screens/records/records.ts";
+import { readAs } from "../../screens/records/shape.ts";
 import { campOf } from "../local/made-up.ts";
 import { answerTo } from "./engine.ts";
 import { weekCases, workCounts } from "./rulebook.ts";
@@ -83,5 +84,24 @@ describe("what a build says of the week imported before it", () => {
       ? true
       : false = false;
     assert.equal(taken, false);
+  });
+
+  it("and kept only as a build could have said it", () => {
+    const emptier = { kind: "emptier", name: "2026", built: 5, imported: 9 };
+    const isKept = (floor: object): boolean =>
+      "answer" in
+      readAs(notesShape, { v: 1, open: [], blank: [], floor, cut: 0 });
+    const frame = { ...emptier, kind: "frame", imported: null };
+    assert.ok(isKept(emptier) && isKept(frame));
+    for (const wrong of [
+      { ...emptier, imported: null },
+      { ...frame, imported: 9 },
+      { ...emptier, kind: "Built 5 of 9" },
+      { ...emptier, kind: "constructor" },
+      { ...emptier, built: -1 },
+      { ...emptier, imported: -1 }
+    ]) {
+      assert.ok(!isKept(wrong), JSON.stringify(wrong));
+    }
   });
 });

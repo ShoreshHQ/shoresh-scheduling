@@ -97,6 +97,9 @@ export function oneOf<const T extends string>(...words: T[]): Shape<T> {
   return (value, at) => words.find((word) => word === value) ?? wrong(at);
 }
 
+export const nothing: Shape<null> = (value, at) =>
+  value === null ? null : wrong(at);
+
 export function orNull<T>(shape: Shape<T>): Shape<T | null> {
   return (value, at) => (value === null ? null : shape(value, at));
 }

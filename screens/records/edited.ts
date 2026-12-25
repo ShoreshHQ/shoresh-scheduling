@@ -446,7 +446,8 @@ export function withLockChange(
 
 /**
  * The engine's notes without its reasons for cells a person changed since: what they left Open says
- * what the week as it stands shows. The floor's counts are the build's, so any change drops it.
+ * what the week as it stands shows. The floor's counts are the build's, so a hand edit drops it; a Lock, which changes no
+ * cell, keeps it (ADR 0010).
  */
 export function notesAfter(
   notes: Notes | null,
