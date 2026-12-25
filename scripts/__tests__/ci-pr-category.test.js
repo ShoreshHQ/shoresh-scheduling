@@ -53,6 +53,29 @@ describe("ci-pr-category", () => {
     ).toBe("docs");
   });
 
+  it("docs: the skills folders' steps and scripts, which the org check never runs", () => {
+    expect(
+      category([
+        "skills/helper-brief/heavy-lock.sh",
+        "skills/helper-brief/SKILL.md"
+      ])
+    ).toBe("docs");
+    expect(
+      category([
+        "skills/helper-brief/heavy-lock.sh",
+        "force-app/main/default/classes/SlotIds.cls"
+      ])
+    ).toBe("full");
+    // The org check's own workflow and scripts name nothing in skills/, so this stays true.
+    const root = path.join(__dirname, "../..");
+    [".github/workflows/ci-org.yml", "scripts/run-apex-tests.mjs"].forEach(
+      (file) =>
+        expect(fs.readFileSync(path.join(root, file), "utf8")).not.toMatch(
+          /\bskills\//
+        )
+    );
+  });
+
   it("docs: the Rust core and the shared rulebook, which nothing deploys", () => {
     expect(
       category(["rulebook/cases/cells.json", "rulebook/js/adapter.js"])
