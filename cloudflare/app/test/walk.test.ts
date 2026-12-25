@@ -941,7 +941,6 @@ describe("the app, walked", () => {
         .waitFor();
       await picture(page, "31-camp-words-on-a-screen");
       await page.reload();
-      await opened(page);
       await menu(page, "groups").getByText("Cabins").first().waitFor();
       await menu(page, "campWords").click();
       assert.equal(await box.inputValue(), "Cabin");
@@ -1002,7 +1001,7 @@ describe("the app, walked", () => {
         await learned(page).locator('[data-id="undo"]').first().waitFor({
           state: "detached"
         });
-        // Forget one: it goes from the list for good, and stays gone after a reload.
+        // Forget one: it is kept as forgotten, and still is after a reload.
         const riflery = learned(page)
           .locator("li", { hasText: "Riflery" })
           .first();
@@ -1010,13 +1009,15 @@ describe("the app, walked", () => {
         await learned(page).locator('[data-id="undo"]').first().waitFor();
         await picture(page, "43-learned-forgotten");
         await page.reload();
-        await opened(page);
-        await menu(page, "learned").click();
         await shown.first().waitFor();
-        assert.equal(
-          (await titles()).some((one) => /Riflery/.test(one)),
-          false
-        );
+        // Still there as forgotten, kept in the history, with no Forget left to press.
+        const gone = learned(page)
+          .locator("li", { hasText: "Riflery" })
+          .first();
+        await gone.waitFor();
+        assert.match(await gone.innerText(), /Can come back/);
+        assert.equal(await gone.locator('[data-id="forget"]').count(), 0);
+        await picture(page, "44-learned-after-reload");
       },
       {
         start: (page) =>
