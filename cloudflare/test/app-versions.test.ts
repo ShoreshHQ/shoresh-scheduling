@@ -276,6 +276,8 @@ describe("versions of the generated week", () => {
         []
       );
     }
+    const { schedule, status } = await view(DRAFT);
+    assert.deepEqual([schedule.name, status], ["Generated Schedule", "Draft"]);
     // The draft is as it was.
     assert.equal(mondays((await inputs()).days), "3,2,,,1,");
   });
@@ -786,6 +788,8 @@ describe("a build that replaces the week", () => {
           "SetupMatchController.getSetupChanges"
         )({ scheduleId: DRAFT })
       ).problem;
+    // Changed before the week was made, so never said.
+    await change(camp, "activities", "a1", { priority: "High" });
     await build([0]);
     const id = await generated.save("First");
     await change(camp, "activities", "a0", { length: 2 });
@@ -1379,6 +1383,25 @@ describe("Manual Build's versions and publishing", () => {
     assert.equal((await draft())?.schedule?.schedule.id, "by-hand");
     keep(camp, await byHand(camp, { week: "w9" }));
     assert.equal(await draft(), null);
+  });
+
+  it("say none of setup's cells when setup makes no week, and never when it isn't known", async () => {
+    const { storage } = await started();
+    await build([0]);
+    const withCore = (answer: () => Promise<string>): void => {
+      answerWith(doorOver(campInThisTab(fileOf(CAMP), storage, answer)));
+    };
+    assert.notDeepEqual((await draft())?.["setUpCells"], []);
+    withCore(() =>
+      Promise.resolve(
+        JSON.stringify({
+          failure: { kind: "refused", problem: { says: "noTimeBlocks" } }
+        })
+      )
+    );
+    assert.deepEqual((await draft())?.["setUpCells"], []);
+    withCore(() => Promise.reject(new Error("the core didn't come")));
+    await assert.rejects(draft(), { status: 0 });
   });
 
   it("save the draft as it is under a name", async () => {
