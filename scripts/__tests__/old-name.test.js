@@ -1,7 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { check, visibleWord, globToRegExp } = require("../old-name");
+const { check, textOf, visibleWord, globToRegExp } = require("../old-name");
 const { widened, main: guard } = require("../old-name-allowlist-guard");
 
 const entries = (list) =>
@@ -10,6 +10,18 @@ const run = (files, allowlist = []) =>
   check(Object.keys(files), (f) => files[f], entries(allowlist));
 
 describe("old-name", () => {
+  it("reads a link to a folder as where it points, and still finds the old name there", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "old-name-link-"));
+    try {
+      fs.mkdirSync(path.join(dir, "shoresh-kit"));
+      fs.symlinkSync("shoresh-kit", path.join(dir, "kit"));
+      expect(textOf(dir)("kit")).toBe("shoresh-kit");
+      expect(check(["kit"], textOf(dir), []).found).toHaveLength(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("the visible word on its own passes: Shoresh, Shoresh's, at a sentence's end, in a string", () => {
     for (const text of [
       "Open Shoresh.",
@@ -117,11 +129,7 @@ describe("old-name", () => {
       .split("\0")
       .filter(Boolean)
       .filter((f) => fs.existsSync(path.join(root, f)));
-    const read = (f) => {
-      const b = fs.readFileSync(path.join(root, f));
-      return b.includes(0) ? null : b.toString("utf8");
-    };
-    const { found, unused } = check(files, read, readAllowlist(root));
+    const { found, unused } = check(files, textOf(root), readAllowlist(root));
     expect(found).toEqual([]);
     expect(unused).toEqual([]);
   });

@@ -41,15 +41,15 @@ Done when a stranger could start from the brief alone, and every line in it is a
 
 ## Skills by kind of work
 
-| Work | Skills |
-|---|---|
+| Work                                  | Skills                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Moving old code to Rust or TypeScript | `refactoring-patterns`, `software-design-philosophy`; `working-with-legacy-code` where tests are thin |
-| A new module, or its doorway | `codebase-design`, `clean-architecture` |
-| New behaviour | `tdd` |
-| Records, saving, syncing | `ddia-systems`, `release-it` |
-| Sign-in, permissions, anything online | `security-review`, `release-it` |
-| A bug, or something slow | `diagnosing-bugs` |
-| Reviewing the core | the three `.claude/agents/core-reviewer.md` lists |
-| Salesforce | the matching skill in `.claude/skills/` |
+| A new module, or its doorway          | `codebase-design`, `clean-architecture`                                                               |
+| New behaviour                         | `tdd`                                                                                                 |
+| Records, saving, syncing              | `ddia-systems`, `release-it`                                                                          |
+| Sign-in, permissions, anything online | `security-review`, `release-it`                                                                       |
+| A bug, or something slow              | `diagnosing-bugs`                                                                                     |
+| Reviewing the core                    | the three `.claude/agents/core-reviewer.md` lists                                                     |
+| Salesforce                            | the matching skill in `.claude/skills/`                                                               |
 
 When two disagree, the simpler result wins; none of them widens a change beyond its task.
