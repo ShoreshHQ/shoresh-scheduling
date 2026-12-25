@@ -96,8 +96,9 @@ lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `scre
 
 Run it once, on the final code, for changes to camp records or other code in `cloudflare/src/` and
 `screens/`, and for new behaviour in `core/`. Skip it for a `core/` change that only moves code: the
-old build against the new covers that (trial, 2026-12-24: 5 of 48 missed in camp records, one a
-clear gap; 0 of 48 in a same-behaviour split of the week builder, for 2 hours 45 minutes of machine time).
+rulebook's recorded answers cover that (trial, with the old build beside the new, 2026-12-24: 5 of
+48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
+for 2 hours 45 minutes of machine time).
 
 1. Push the branch, then start it and watch it as above. `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.

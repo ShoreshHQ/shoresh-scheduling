@@ -116,7 +116,7 @@ cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
 
-The long proofs (the old build against the new on thousands of fresh seeds, and deliberate mistakes
+The long proofs (the rules every week keeps, on thousands of fresh seeds, and deliberate mistakes
 that the tests must catch) need not queue for the Mac: `gh workflow run engine-proof.yml` runs them in
 parallel on GitHub's Linux runners (`scripts/engine-proof.sh`, `skills/engine-proof/SKILL.md`).
 
