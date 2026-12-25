@@ -75,12 +75,7 @@ public with sharing class ElectiveSeatSaves {
    * 12,000 seats aren't read a third time in one request (CORE-6.22).
    */
   public static Boolean saveAssigned(AssignRequest request) {
-    if (request == null || request.runId == null || request.seats == null) {
-      throw ScreenRequests.notSent(
-        'The seats',
-        'ElectiveSeatSaves: a request missing its run or seats'
-      );
-    }
+    refuseUnsent(request);
     ElectiveRunState state = ElectiveRunState.held(request.runId);
     state.refuseUnlessCurrent(request.revision);
     refuseUnreadable(state);
@@ -115,22 +110,28 @@ public with sharing class ElectiveSeatSaves {
       ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, seat);
       // A seat sent as it already is (one held beside the closed ones' campers) is counted but not
       // checked as new: a limit lowered or a linked choice half moved since is not its fault.
-      Boolean changed = difference.add(
-        ElectiveSeatChecks.newSeat(state, seat, at)
-      );
-      tally.add(at, seat.offeringId, changed);
-      linked.add(seat, at, changed);
-    }
-    HeapPeak.note('the seats checked');
-    // A seat of a linked choice deleted because nothing was sent for it is a change too.
-    for (Assignment__c gone : difference.unlocked.values()) {
-      if (gone.LinkedChoice__c != null) {
-        linked.removed(gone.Camper__c, gone.LinkedChoice__c);
+      if (difference.add(ElectiveSeatChecks.newSeat(state, seat, at))) {
+        tally.add(at, seat.offeringId);
+        linked.add(seat, at);
+      } else {
+        tally.addHeld(at, seat.offeringId);
+        linked.addHeld(seat, at);
       }
     }
+    HeapPeak.note('the seats checked');
+    linked.removed(difference.unlocked.values());
     linked.refuseIncomplete();
     tally.refuseOver();
     return save(state, difference, request.dropped);
+  }
+
+  private static void refuseUnsent(AssignRequest request) {
+    if (request == null || request.runId == null || request.seats == null) {
+      throw ScreenRequests.notSent(
+        'The seats',
+        'ElectiveSeatSaves: a request missing its run or seats'
+      );
+    }
   }
 
   /**

@@ -48,8 +48,8 @@ private class ElectiveClosuresTest {
   /** An activity's Id that is not in the database, with its real key prefix. */
   private static Id madeUp(Integer n) {
     return Id.valueOf(
-      Activity__c.SObjectType.getDescribe().getKeyPrefix() +
-      String.valueOf(n).leftPad(12, '0')
+      Activity__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
+        .getKeyPrefix() + String.valueOf(n).leftPad(12, '0')
     );
   }
 

@@ -26,8 +26,6 @@ public with sharing class ElectiveRunState {
   public Set<Id> closedOfferings = new Set<Id>();
   // A final run whose set has something closed now: shown as out of date.
   public Boolean closedSinceFinal = false;
-  // As it was before the week's closures: a final run's rosters are as it was finalized (ELECT-4.13).
-  private ElectiveOpenness openAsFinalized;
   // The set's linked choices (slice E8), with their periods and divisions.
   public List<LinkedChoice__c> linkedChoices = new List<LinkedChoice__c>();
   // The run's schedule's days, with the special days replacing some of them (ELECT-4.8).
@@ -103,9 +101,9 @@ public with sharing class ElectiveRunState {
     live = new ElectiveTimes(days.live, run.ElectiveSet__c, groups);
     live.offer(offerings, openness);
     shown = live;
-    if (days.shown != days.live || isFinal()) {
+    if (days.shown != days.live) {
       shown = new ElectiveTimes(days.shown, run.ElectiveSet__c, groups);
-      shown.offer(offerings, isFinal() ? openAsFinalized : openness);
+      shown.offer(offerings, openness);
     }
     readChoices();
     if (withSeats) {
@@ -252,38 +250,23 @@ public with sharing class ElectiveRunState {
         eligibility.add(row);
       }
     }
-    openAsFinalized = new ElectiveOpenness(eligibility);
     Set<Id> closedActivities = ElectiveClosures.activitiesClosed(
       run.Week__c,
       offerings
     );
-    // A final run keeps its rosters as finalized: what is closed afterwards is not looked at, so its
-    // times are as they were unless the schedule changed (ELECT-4.13).
-    openness = isFinal()
-      ? openAsFinalized
-      : new ElectiveOpenness(eligibility, closedActivities);
-    Set<Id> closedNow = new Set<Id>();
-    for (Offering__c offering : offerings) {
-      if (
-        offering.Proposed__c != true &&
-        closedActivities.contains(offering.Activity__c)
-      ) {
-        closedNow.add(offering.Id);
-      }
-    }
-    // A final run keeps its rosters as finalized, and only says it is out of date (ELECT-4.13).
-    // Only when a final seat is in something closed: closing what nobody sits in changes nothing.
-    closedSinceFinal =
-      isFinal() &&
-      !closedNow.isEmpty() &&
-      [
-        SELECT COUNT()
-        FROM Assignment__c
-        WHERE ElectiveRun__c = :run.Id AND Offering__c IN :closedNow
-        WITH USER_MODE
-        LIMIT 1
-      ] > 0;
-    if (!isFinal()) {
+    Set<Id> closedNow = ElectiveClosures.offeringsClosed(
+      offerings,
+      closedActivities
+    );
+    if (isFinal()) {
+      // A final run keeps its rosters as finalized: what is closed afterwards is not looked at, so
+      // its times are as they were unless the schedule changed, and it only says it is out of date
+      // (ELECT-4.13), when a final seat is in something closed: closing what nobody sits in changes
+      // nothing.
+      openness = new ElectiveOpenness(eligibility);
+      closedSinceFinal = ElectiveClosures.seatedIn(run.Id, closedNow);
+    } else {
+      openness = new ElectiveOpenness(eligibility, closedActivities);
       closedOfferings = closedNow;
     }
   }

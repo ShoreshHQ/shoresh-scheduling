@@ -67,9 +67,7 @@ private class ElectiveClosedElectivesTest {
       );
       // Both divisions take Archery then, on a range that fits one: refused while it is open.
       close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
-      ElectiveSeats.RunView view = camp.assign(
-        camp.seeing(camp.everyoneInDrama(1))
-      );
+      ElectiveSeats.RunView view = camp.assign(seeing(camp, 1));
 
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
 
@@ -369,5 +367,16 @@ private class ElectiveClosedElectivesTest {
       Test.stopTest();
       Assert.isTrue(openedFinal <= 11, 'Opening a final run: ' + openedFinal);
     }
+  }
+
+  /** Everyone in Drama, as the screen sends it: with what is closed now, which it has just read. */
+  private static ElectiveSeatSaves.AssignRequest seeing(
+    ElectiveSeatsCamp camp,
+    Decimal revision
+  ) {
+    ElectiveSeatSaves.AssignRequest request = camp.everyoneInDrama(revision);
+    request.closedOfferingIds = ElectiveSeatsController.openRun(camp.runId)
+      .closedOfferingIds;
+    return request;
   }
 }

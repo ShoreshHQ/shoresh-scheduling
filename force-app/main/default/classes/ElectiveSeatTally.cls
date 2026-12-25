@@ -42,17 +42,15 @@ public with sharing class ElectiveSeatTally {
     return result;
   }
 
-  /** A new seat Assign adds. */
+  /** A new or changed seat Assign adds. */
   public void add(ElectivePeriod at, Id offeringId) {
-    add(at, offeringId, true);
+    addedCounts.add(at, offeringId);
+    changedCounts.add(at, offeringId);
   }
 
-  /** A seat Assign adds, and whether it is new or differs from the one there (else it is held as it is). */
-  public void add(ElectivePeriod at, Id offeringId, Boolean changed) {
+  /** A seat Assign sends as it already is: counted, but not checked against the limit as new. */
+  public void addHeld(ElectivePeriod at, Id offeringId) {
     addedCounts.add(at, offeringId);
-    if (changed) {
-      changedCounts.add(at, offeringId);
-    }
   }
 
   /** More added than the seats locks leave free: refused, naming the offering and the time. */

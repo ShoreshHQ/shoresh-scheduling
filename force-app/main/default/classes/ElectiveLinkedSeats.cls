@@ -31,57 +31,76 @@ public with sharing class ElectiveLinkedSeats {
   }
 
   /**
-   * A seat of this camper's linked choice Assign deletes (nothing sent for it): a removed half is a
-   * change, so the linked choice is checked and must be whole (ELECT-4.13).
+   * The seats Assign deletes because nothing was sent for them: a removed half of a linked choice is
+   * a change, so the linked choice is checked and must be whole (ELECT-4.13).
    */
-  public void removed(Id camperId, Id linkedChoiceId) {
-    checked.add(camperId + '|' + linkedChoiceId);
-  }
-
-  /** Checks one new seat sent. */
-  public void add(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
-    add(seat, at, true);
+  public void removed(List<Assignment__c> gone) {
+    for (Assignment__c seat : gone) {
+      if (seat.LinkedChoice__c != null) {
+        checked.add(seat.Camper__c + '|' + seat.LinkedChoice__c);
+      }
+    }
   }
 
   /**
-   * Checks one seat sent; a seat that is not part of a linked choice has nothing to check. A seat
-   * sent as it already is (changed false: one held beside the closed ones' campers) is checked only
-   * with a seat of its linked choice that is new or differs (ELECT-4.13), though it still counts
-   * toward the linked choice being whole.
+   * Checks one new or changed seat sent; a seat that is not part of a linked choice has nothing to
+   * check.
    */
-  public void add(
-    ElectiveSeatSaves.SeatIn seat,
-    ElectivePeriod at,
-    Boolean changed
-  ) {
+  public void add(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
     if (seat.linkedChoiceId == null) {
       return;
     }
-    String key = seat.camperId + '|' + seat.linkedChoiceId;
-    if (changed) {
-      checked.add(key);
+    String key = choiceKey(seat);
+    checked.add(key);
+    if (!matches(seat, at)) {
+      throw refused();
     }
-    LinkedChoice__c choice = byId.get(seat.linkedChoiceId);
-    String period = choice == null
-      ? null
-      : periodKey(LinkedChoicePlaces.weekdayOf(at.day), at.blockId);
-    if (
-      choice == null ||
-      choice.Offering__c != seat.offeringId ||
-      !periodsOf(choice).contains(period) ||
-      !appliesTo(choice, at)
-    ) {
-      if (changed) {
-        throw refused();
-      }
+    record(seat, at, key);
+  }
+
+  /**
+   * Notes a seat sent as it already is: checked only with a seat of its linked choice that is new or
+   * differs (ELECT-4.13), though it still counts toward the linked choice being whole.
+   */
+  public void addHeld(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
+    if (seat.linkedChoiceId == null) {
+      return;
+    }
+    String key = choiceKey(seat);
+    if (!matches(seat, at)) {
       brokenAsHeld.add(key);
       return;
     }
+    record(seat, at, key);
+  }
+
+  private static String choiceKey(ElectiveSeatSaves.SeatIn seat) {
+    return seat.camperId + '|' + seat.linkedChoiceId;
+  }
+
+  /** The seat is its linked choice's offering, at one of its periods, for the time's division. */
+  private Boolean matches(ElectiveSeatSaves.SeatIn seat, ElectivePeriod at) {
+    LinkedChoice__c choice = byId.get(seat.linkedChoiceId);
+    return choice != null &&
+      choice.Offering__c == seat.offeringId &&
+      periodsOf(choice)
+        .contains(
+          periodKey(LinkedChoicePlaces.weekdayOf(at.day), at.blockId)
+        ) &&
+      appliesTo(choice, at);
+  }
+
+  private void record(
+    ElectiveSeatSaves.SeatIn seat,
+    ElectivePeriod at,
+    String key
+  ) {
     if (!sent.containsKey(key)) {
       sent.put(key, new Set<String>());
       divisionOf.put(key, at.divisionId);
     }
-    sent.get(key).add(period);
+    sent.get(key)
+      .add(periodKey(LinkedChoicePlaces.weekdayOf(at.day), at.blockId));
   }
 
   /** A camper placed in a linked choice has a seat in every one of its periods this run can give. */

@@ -102,4 +102,18 @@ public with sharing class ElectiveSeatChecks {
       at.blockId
     );
   }
+
+  /** Why an offering no longer takes a seat at a time: closed that week, or not offered to the group. */
+  public static String whyNotOffered(
+    ElectiveRunState state,
+    Assignment__c seat,
+    String activity
+  ) {
+    return state.closedOfferings.contains(seat.Offering__c)
+      ? activity + ' is closed that week.'
+      : activity +
+        ' isn\'t offered to their ' +
+        state.labels().singularInSentence('Group') +
+        ' then.';
+  }
 }

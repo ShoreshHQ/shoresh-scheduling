@@ -158,13 +158,13 @@ async function refuseBrokenLinks(
           seat.linkedChoice !== null &&
           !sentAt.has(`${seat.camper}|${seat.date}|${seat.timeBlock}`)
       )
-      .map((seat) => `${seat.camper}|${seat.linkedChoice}`)
+      .map((seat) => choiceKey(seat.camper, seat.linkedChoice))
   );
   // Looked up, not searched for each seat: 12,000 held seats were 1.6 s.
   const checkedKeys = new Set(removed);
   for (const { camper, linkedChoice, changed } of seats) {
     if (changed) {
-      checkedKeys.add(`${camper}|${linkedChoice}`);
+      checkedKeys.add(choiceKey(camper, linkedChoice));
     }
   }
   const reply = await asked<object>(camp, {
@@ -184,7 +184,7 @@ async function refuseBrokenLinks(
     // is not (ELECT-4.13), and still counts toward a whole one.
     sent: seats
       .filter(({ camper, linkedChoice }) =>
-        checkedKeys.has(`${camper}|${linkedChoice}`)
+        checkedKeys.has(choiceKey(camper, linkedChoice))
       )
       .map(({ camper, offering, linkedChoice, at }) => ({
         camper,
@@ -266,6 +266,10 @@ interface Difference {
   }[];
   readonly deletes: readonly string[];
 }
+
+/** A camper's one linked choice, as a key: a seat in none has the key of "no choice". */
+const choiceKey = (camper: string, linkedChoice: string | null): string =>
+  `${camper}|${linkedChoice ?? ""}`;
 
 /**
  * A locked seat Assign keeps as it is: not one in something closed that week, whose camper is seated
