@@ -164,7 +164,7 @@ export class Versions {
         week: weekOf(one, keys),
         status: "Version",
         origin: "Imported",
-        name: (one.text("name") ?? "").slice(0, MOST_NAME).toWellFormed(),
+        name: one.name(MOST_NAME),
         revision: 1,
         option: null,
         notes: null,

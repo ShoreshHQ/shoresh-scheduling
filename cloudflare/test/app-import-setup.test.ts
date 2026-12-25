@@ -454,6 +454,84 @@ describe("a whole setup saved", () => {
     assert.deepEqual((await camp.setup(OPEN_SEASON)).weeks, []);
   });
 
+  it("keeps weeks it fills in as filled, though a program's days change with them (WEEK-2.7)", async () => {
+    open((all) => {
+      all["weeks"] = [];
+      all["weekExceptions"] = [];
+    });
+    const { weeksFollowed } = await save({
+      fillWeeks: [{ start: "2026-07-06", name: "Opening", days: "" }],
+      programs: [{ key: "p2", id: "p2", days: FOUR_DAYS }]
+    });
+    assert.equal(weeksFollowed, null);
+    const [week] = (await camp.setup(OPEN_SEASON)).weeks;
+    assert.equal(week?.startDate, "2026-07-06");
+  });
+
+  it("has a new activity off in every week it names, once each", async () => {
+    open((all) => {
+      const [week] = all["weeks"] as [object];
+      all["weeks"] = [week, { ...week, id: "w3", name: "Week 2" }];
+    });
+    const { added } = await save({
+      activities: [activity(OLD, { offWeeks: ["w2", "w3", "w2"] })]
+    });
+    assert.deepEqual(added, { Activity: 1, WeekException: 2 });
+    const now = await camp.setup(OPEN_SEASON);
+    assert.deepEqual(
+      now.weekExceptions
+        .filter((one) => one.activity === named(now.activities, OLD).id)
+        .map(({ week }) => week)
+        .sort(),
+      ["w2", "w3"]
+    );
+  });
+
+  it("is for each bunk and division it names once, however often it names it", async () => {
+    await save({
+      activities: [activity(OLD, { who: ["div1", "g00", "div1", "g00"] })]
+    });
+    const now = await camp.setup(OPEN_SEASON);
+    assert.deepEqual(
+      now.eligibilities
+        .filter((one) => one.activity === named(now.activities, OLD).id)
+        .map(({ division, group }) => division ?? group)
+        .sort(),
+      ["div1", "g00"]
+    );
+  });
+
+  it("keeps names without the spaces around them, as Salesforce does", async () => {
+    const spaced = (one: Fields): Fields => ({
+      ...one,
+      name: ` ${String(one["name"])}\t`
+    });
+    await save({
+      ...Object.fromEntries(
+        Object.entries(WHOLE).map(([list, rows]) => [
+          list,
+          (rows as Fields[]).map(spaced)
+        ])
+      ),
+      ...lastWeek(ONE_DAY_OF_SWIM, { name: "  Imported from x.csv " })
+    });
+    const now = await camp.setup(OPEN_SEASON);
+    for (const name of [
+      "Evening Camp",
+      "Late 1",
+      "Owls",
+      "Barn Owls",
+      "Yak Yard",
+      "Yak Ride",
+      "Supper",
+      "Campfire",
+      "Late Choices"
+    ]) {
+      assert.ok(JSON.stringify(now).includes(`"name":"${name}"`), name);
+    }
+    assert.equal(schedules()[0]?.name, "Imported from x.csv");
+  });
+
   it("keeps a week it filled in that a schedule made since is of", async () => {
     open((all) => {
       all["weeks"] = [];
