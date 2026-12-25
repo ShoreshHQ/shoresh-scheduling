@@ -338,15 +338,36 @@ table {
   border-radius: var(--scheduler-radius);
 }
 
-.clear-actions {
-  gap: var(--scheduler-s2);
-}
-
 .no-undo {
   display: inline-flex;
   align-items: center;
   gap: var(--scheduler-s2);
   margin-right: var(--scheduler-s3);
+  font-weight: 500;
+}
+
+.clear-below {
+  display: none;
+}
+
+/* A phone's bar has room for what to clear and the two buttons: the rest stands under it, whole. */
+.bar[data-fold="3"] .clear-title,
+.bar[data-fold="3"] .no-undo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bar[data-fold="3"] ~ .clear-body .clear-below {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--scheduler-s1) var(--scheduler-s4);
+  margin-bottom: var(--scheduler-s3);
   font-weight: 500;
 }
 

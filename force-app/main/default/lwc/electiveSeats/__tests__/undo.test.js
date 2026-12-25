@@ -196,6 +196,18 @@ it("a move taken back, in one save: the old seat, its lock as it was; and made a
   );
 });
 
+it("an unlock taken back is the padlock alone again, never a move by hand", async () => {
+  Object.assign(kept.seats[0], { locked: true, byHand: false });
+  const element = await render();
+  await open(element);
+  await lock(element, "c1");
+  expect(at("c1").locked).toBe(false);
+  await close(element);
+  await press(element, "undo");
+  expect(lastSent().putBack).toMatchObject({ locked: true, byHand: false });
+  expect(at("c1")).toMatchObject({ locked: true, byHand: false });
+});
+
 it("a camper who had no seat has none again", async () => {
   kept.seats = kept.seats.filter((s) => s !== at("c1"));
   const element = await render();

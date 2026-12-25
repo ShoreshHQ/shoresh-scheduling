@@ -118,6 +118,27 @@ private class ElectiveSeatsUndoTest {
     }
   }
 
+  // ELECT-5.16: a padlock alone is not a move by hand, before or after.
+  @IsTest
+  static void anUnlockTakenBackIsThePadlockAlone() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = camp.lockSeat(view.revision, 0);
+      Assignment__c padlocked = camp.mondaySeat(0);
+      Assert.isTrue(padlocked.Locked__c && !padlocked.ByHand__c);
+
+      Test.startTest();
+      view = camp.unlockSeat(view.revision, 0);
+      Assert.isFalse(camp.mondaySeat(0).Locked__c);
+      putBack(camp, view.revision, padlocked);
+      stopWithRoom();
+      Assignment__c seat = camp.mondaySeat(0);
+      Assert.isTrue(seat.Locked__c, 'Locked as before');
+      Assert.isFalse(seat.ByHand__c, 'Not by hand, as before');
+    }
+  }
+
   // ELECT-5.16: by hand only while it is locked.
   @IsTest
   static void aSeatPutBackUnlockedIsNotByHand() {

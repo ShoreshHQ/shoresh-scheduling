@@ -5,28 +5,42 @@
     <!-- End-of-season Clear takes over the screen (decision 59, clear-b): the summer drawn,
          what goes dashed and struck, what stays solid with its padlock. -->
     <template lwc:if={clearing}>
-      <div class="rail" data-id="clear-rail" onkeydown={handleClearKey}>
-        <div class="side side_left">
+      <div class="bar" data-id="clear-rail" onkeydown={handleClearKey}>
+        <div class="bar-part">
           <h2 class="clear-title" tabindex="-1" data-id="clear-heading">
             {clearTitle}
           </h2>
         </div>
-        <div class="side side_middle" role="group" aria-label="What to clear">
-          <template for:each={clearScopes} for:item="scope">
-            <button
-              key={scope.key}
-              type="button"
-              class={scope.className}
-              aria-pressed={scope.pressed}
-              data-scope={scope.key}
-              disabled={busy}
-              onclick={handleClearScope}
-            >
-              {scope.label}
-            </button>
-          </template>
+        <div class="bar-part bar-views bar-gives">
+          <span class="scheduler-rail-line" role="presentation"></span>
+          <div class="bar-group" role="group" aria-label="What to clear">
+            <template for:each={clearScopes} for:item="scope">
+              <button
+                key={scope.key}
+                type="button"
+                class={scope.className}
+                aria-pressed={scope.pressed}
+                data-scope={scope.key}
+                data-word={scope.label}
+                disabled={busy}
+                onclick={handleClearScope}
+              >
+                {scope.label}
+              </button>
+            </template>
+          </div>
+          <c-rail-picker
+            class="bar-folded"
+            label="What to clear"
+            value={clearScope}
+            options={clearScopeOptions}
+            disabled={busy}
+            onchange={handleClearPicked}
+            data-id="clear-scope"
+          ></c-rail-picker>
         </div>
-        <div class="side side_right clear-actions">
+        <div class="bar-messages"></div>
+        <div class="bar-part">
           <span class="no-undo" data-id="no-undo">
             <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -151,12 +165,13 @@
             >
               <template lwc:if={hasNotPlaced}>
                 <c-rail-sub
-                  label="Not Placed"
+                  label={placedWords}
                   mark
                   data-pop-rows
                   data-rail-sub
                   data-id="not-placed"
                 >
+                  <div class="scheduler-pop-head" role="none">Not Placed</div>
                   <template for:each={notPlaced} for:item="row">
                     <button
                       key={row.camperId}
@@ -175,6 +190,15 @@
                     </button>
                   </template>
                 </c-rail-sub>
+              </template>
+              <template lwc:elseif={placedWords}>
+                <div
+                  class="scheduler-pop-head"
+                  role="none"
+                  data-id="all-placed"
+                >
+                  {placedWords}
+                </div>
               </template>
               <template lwc:if={hasProblems}>
                 <c-rail-sub
@@ -430,6 +454,11 @@
 
     <template lwc:if={clearing}>
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
+        <!-- What a phone's bar has no room for; read out from the bar itself. -->
+        <div class="clear-below" aria-hidden="true" data-id="clear-below">
+          <span>{clearTitle}</span>
+          <span>Can't be undone</span>
+        </div>
         <template lwc:if={clearError}>
           <div class="message" role="alert" data-id="clear-error">
             <span>{clearError}</span>

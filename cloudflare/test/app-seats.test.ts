@@ -855,6 +855,13 @@ describe("one seat by hand", () => {
     await change({ camperId: camper, locked: false });
     const undone = await back(camper, seatOf(moved, camper));
     assert.deepEqual(undone.seats, moved.seats);
+    // Held by its padlock alone, it isn't by hand after either.
+    await change({ camperId: camper, locked: false });
+    const padlocked = await change({ camperId: camper, locked: true });
+    assert.equal(seatOf(padlocked, camper)?.byHand, false);
+    await change({ camperId: camper, locked: false });
+    const again = await back(camper, seatOf(padlocked, camper));
+    assert.deepEqual(again.seats, padlocked.seats);
     const loose = await back(camper, { offeringId: ARCHERY, byHand: true });
     assert.equal(seatOf(loose, camper)?.byHand, false);
   });

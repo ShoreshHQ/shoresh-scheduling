@@ -293,6 +293,25 @@ describe("end-of-season Clear", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("on a narrow bar, what to clear is picked from a menu", async () => {
+    const element = await openClear();
+    const picker = $(element, '[data-id="clear-scope"]');
+    expect(picker.value).toBe("season");
+    expect(picker.options).toEqual([
+      { value: "season", label: "Whole season · 3 weeks" },
+      { value: "w1", label: "Week 1" }
+    ]);
+    const pick = async (value) => {
+      picker.dispatchEvent(new CustomEvent("change", { detail: { value } }));
+      await flush();
+    };
+    await pick("w1");
+    expect(picker.value).toBe("w1");
+    expect(going(element, "seats")).toEqual(["true", "false", ""]);
+    await pick("season");
+    expect(going(element, "seats")).toEqual(["true", "true", ""]);
+  });
+
   it("one week dashes only that week; Clear sends exactly that, with the picture's stamp", async () => {
     const element = await openClear();
     $(element, 'button[data-scope="w1"]').click();

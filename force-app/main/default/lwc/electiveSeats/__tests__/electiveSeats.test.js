@@ -1327,8 +1327,32 @@ describe("Assign seats", () => {
     expect(await names(turned)).toEqual(one);
   });
 
+  it("Build says first how many are placed, and opens who isn't", async () => {
+    const element = await render({
+      view: assignedView({
+        seats: assignedView().seats.filter(({ camperId }) => camperId !== "c4")
+      })
+    });
+    const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
+    expect(first.dataset.id).toBe("not-placed");
+    expect(first.label).toBe("3 of 4 placed");
+    expect(text(first.querySelector(".scheduler-pop-head"))).toBe("Not Placed");
+  });
+
+  it("everyone placed is said there too, with nothing to open", async () => {
+    const view = assignedView();
+    view.campers = view.campers.filter(({ id }) => id !== "c4");
+    view.seats = view.seats.filter(({ camperId }) => camperId !== "c4");
+    const element = await render({ view });
+    const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
+    expect(first.dataset.id).toBe("all-placed");
+    expect(text(first)).toBe("3 of 3 placed");
+    expect($(element, '[data-id="not-placed"]')).toBeNull();
+  });
+
   it("nobody left out and nothing to look at: Build has no mark", async () => {
     const element = await render();
+    expect($(element, '[data-id="all-placed"]')).toBeNull();
     expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(false);
     expect($(element, '[data-id="not-placed"]')).toBeNull();
   });

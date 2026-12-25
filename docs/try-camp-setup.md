@@ -1212,7 +1212,7 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
    _Chugim (3)_, with the set's mark.
 5. **Bring in the campers' choices.** Open **Elective seats**, pick the same week and _Chugim_
    (if the week has more than one schedule with Chugim on it, **Schedule** asks which).
-   Open the **Build** menu on the rail and click **Import choices** (it opens on that week
+   Open the **Build** menu on the bar and click **Import Choices** (it opens on that week
    and set), then **Choose a file** and pick
    `docs/samples/electives/chugim-choices.csv`. Three cards follow, _1 of 3_ to _3 of 3_:
    - **How the sheet was read**: which column is the name, the number, the bunk and the
@@ -1223,34 +1223,34 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
    - **What comes in**: _6 campers: 6 new, 0 already here_. Click **Bring in**: _Brought
      in 6 campers to "Chugim · Week 1"_. Nothing was saved before this click; **Cancel** at any
      card brings in nothing.
-6. **Seats.** Back on **Elective seats** (the menu), the main button reads **Assign seats**.
-   Click it: _Seats assigned: 6 of 6 placed._ The counter on the rail says how it went, and
-   **By offering** shows each offering at each time with how full it is (Archery _3 of 3_).
+6. **Seats.** Back on **Elective seats** (the menu), the green button at the bar's end reads
+   **Assign Seats**. Click it. The **Build** menu's first row says how it went, _6 of 6 placed_;
+   when someone isn't placed, it opens to their names. **By Activity** shows each offering at
+   each time with how full it is (Archery _3 of 3_).
    Click a cell to open it over the whole screen: **Not Placed** on the left, then who is placed
-   there. **By camper** shows each camper's seat. Click a name, on either, for what that camper
+   there. **By Camper** shows each camper's seat. Click a name, on either, for what that camper
    asked for; Eli's has the parent's comment.
 7. **By hand.** With an activity open, drag a camper onto another one along the bottom (or click
    their name, then **Move**): the move is locked (the padlock). A locked camper isn't moved until
    you unlock them. Close it; **Undo** in the **Edit** menu puts the camper back where they were,
-   and **Redo** moves them again. **Assign again** (in the **Build** menu) keeps every lock.
-8. **Finalize.** The main button now reads **Finalize**. Click it: the week's seats are fixed,
-   the state reads _Final ·_ with the date and your name, and the main button becomes
-   **Download**. (If the
+   and **Redo** moves them again. **Assign Again** (in the **Build** menu) keeps every lock.
+8. **Finalize.** The green button now reads **Finalize** and is a menu: open it and click
+   **Finalize**. The week's seats are fixed and the button reads **Final**; under **Versions** in
+   its menu is the date and your name. (If the
    schedule changed under the seats, or two things are booked into one place, Shoresh says so
-   and doesn't finalize until it's fixed. A final run doesn't change; **Start a new version**
-   in its menu starts again from its choices, locks and moves.)
-9. **Downloads.** **Download** opens a menu: **Rosters** (an Excel file, a sheet per offering:
-   who is in it at each time, by bunk), **Print rosters** (the same, one page per offering, for
-   paper), **Camper schedules** (each camper's week: their bunk's schedule with their seat in
-   it), **Full report** (schedules, rosters, exceptions and a summary) and **Campers** (to edit
-   and import again with Import choices). File names carry the set and the week, for example
+   and doesn't finalize until it's fixed. Final seats don't change; **Change Seats**
+   in its menu starts a new draft from their choices, locks and moves.)
+9. **Downloads.** The **Final** menu has **Print Rosters** (one page per offering, for paper) and
+   **Download**, which opens to **Rosters** (an Excel file, a sheet per offering: who is in it at
+   each time, by bunk), **Camper schedules** (each camper's week: their bunk's schedule with their
+   seat in it), **Full report** (schedules, rosters, exceptions and a summary) and **Campers** (to
+   edit and import again with Import Choices). File names carry the set and the week, for example
    _Chugim Week 1 rosters.xlsx_, never a child's name, and no file has a parent's comment.
-10. **End of season.** In the **Download** menu, under a line, **Clear at season end…** takes
-    over the screen: _Clear Summer 2026_, **Whole season** or the week on screen, _Can't be
-    undone_, **Cancel** and **Clear**. Below, the summer drawn week by week: campers, choices,
+10. **End of season.** **Clear…**, last in the **Build** menu, takes over the screen:
+    _Clear Summer 2026_, **Whole season** or the week on screen, _Can't be undone_, **Cancel** and **Clear**. Below, the summer drawn week by week: campers, choices,
     seats and runs; what goes is dashed and struck through, and the sets, offerings and linked
     choices stay, solid with a padlock. Pick the week: only that week is struck. Click
-    **Clear**: _Cleared: 1 run, 6 campers._ The menu (Chugim and its three offerings) is still
+    **Clear**: _Cleared these seats and 6 campers._ The menu (Chugim and its three offerings) is still
     there for next summer. **Cancel** or Escape instead goes back with nothing done. A run
     that is not final yet is named and stops Clear until it is finalized.
 

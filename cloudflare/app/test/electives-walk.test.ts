@@ -445,7 +445,11 @@ describe("electives, walked", () => {
         .last();
       await program.fill("Afternoon Enrichment");
       await program.press("Enter");
+      await page.waitForTimeout(1200);
+      await picture(page, "bar-longest-programs");
       await go(page, "electiveSeats");
+      await page.waitForTimeout(1200);
+      await picture(page, "bar-longest-first");
       await page
         .locator(`${id("schedule")} c-rail-pop .label`)
         .getByText(/^.+ · Generated Schedule · Published$/)
@@ -502,7 +506,53 @@ describe("electives, walked", () => {
 
       await choose(page, "build-menu", "clear-open");
       await page.locator(id("clear-table")).waitFor();
-      await picture(page, "14-clear");
+      // On the shared bar: one line, nothing cut or past its edge, whatever the width.
+      for (const [name, width] of [
+        ["14-clear", 1440],
+        ["14-clear-768", 768],
+        ["14-clear-phone", 390],
+        ["14-clear-320", 320]
+      ] as const) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(300);
+        const bar = page.locator(id("clear-rail"));
+        const { height, over } = await bar.evaluate((one) => ({
+          height: one.getBoundingClientRect().height,
+          over:
+            (one.lastElementChild?.getBoundingClientRect().right ?? 0) -
+            one.getBoundingClientRect().right
+        }));
+        assert.ok(height < 60, `${name}: ${String(height)} tall`);
+        assert.ok(over <= 0, `${name}: ${String(over)} over`);
+        // Which camp and season, what goes, and that it can't be undone: always in sight, whole.
+        const isPhone = (await bar.getAttribute("data-fold")) === "3";
+        const said = isPhone
+          ? page.locator(`${id("clear-below")} span`)
+          : bar.locator('[data-id="clear-heading"], .no-undo');
+        assert.equal(await said.count(), 2, name);
+        for (const one of await said.all()) {
+          const box = await one.boundingBox();
+          assert.ok(box !== null && box.width > 60, name);
+          assert.ok(box.x >= 0 && box.x + box.width <= width, name);
+        }
+        const cut = await bar
+          .locator("c-rail-pop:visible .label")
+          .evaluateAll((words) =>
+            words
+              .filter((word) => word.scrollWidth > word.clientWidth)
+              .map((word) => word.textContent)
+          );
+        assert.deepEqual(cut, [], name);
+        await picture(page, name);
+      }
+      // Picked from the narrow bar's menu, then the whole season again.
+      const scope = page.locator(id("clear-scope"));
+      for (const row of [/^Week 1$/, /^Whole season/]) {
+        await scope.locator('[data-id="button"]').click();
+        await scope.locator('[role="menuitemradio"]', { hasText: row }).click();
+        await scope.locator(".label", { hasText: row }).first().waitFor();
+      }
+      await page.setViewportSize(DESK);
       await page.locator(id("clear-go")).click();
       await says.getByText(/^Cleared these seats/).waitFor();
       await picture(page, "15-cleared");

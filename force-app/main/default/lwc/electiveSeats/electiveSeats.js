@@ -122,8 +122,8 @@ const ICONS = {
  * ScheduleElectivesScreen.jsx and elective/run (DraftRunView, FinalRunView, runStateCopy.js).
  *
  * The rail: the week and the set on the left (and "Schedule" when the week has more than
- * one schedule); By offering and By camper in the middle; on the right the counter ("212 of 214
- * placed", opening to the problems), Build (Import choices, Assign again), the seats' state (Draft;
+ * one schedule); By offering and By camper in the middle; on the right Build (first "212 of 214
+ * placed", opening to who isn't; then Why, Import choices, Assign again), the seats' state (Draft;
  * Final · Oct 14 · Greg; Changed since), and the one main button: Assign seats, then Finalize, then
  * Download (slice E10). Seats are worked out in the browser (c/electiveEngine) and checked
  * by the server as it saves them; locks and hand moves always beat the engine.
@@ -255,7 +255,7 @@ export default class ElectiveSeats extends LightningElement {
 
   /** What is on the bar, for how much room it needs (c/barFit): not which view shows. */
   fitBar() {
-    const bar = this.template.querySelector('[data-id="rail"]');
+    const bar = this.template.querySelector(".bar");
     if (!bar) {
       this.barFit.stop();
       return;
@@ -268,7 +268,9 @@ export default class ElectiveSeats extends LightningElement {
         this.weekId,
         this.scheduleId,
         this.primaryLabel,
-        this.showsAssign
+        this.showsAssign,
+        this.clearLabel,
+        ...this.clearScopes.map(({ label }) => label)
       ].join()
     );
   }
@@ -906,7 +908,7 @@ export default class ElectiveSeats extends LightningElement {
       this.showsBringInRow ||
       this.showsAssignAgain ||
       this.showsClear ||
-      this.hasNotPlaced ||
+      !!this.placedWords ||
       this.hasProblems
     );
   }
@@ -1297,6 +1299,12 @@ export default class ElectiveSeats extends LightningElement {
     );
   }
 
+  /** "212 of 214 placed", once seats are assigned; nothing where there is nobody to place. */
+  get placedWords() {
+    if (!this.board || !this.isAssigned || this.hasNoTimes) return null;
+    const { placed, total } = this.board.counter;
+    return total ? `${placed} of ${total} placed` : null;
+  }
   /** Everyone with no seat at a time that is theirs, by name. */
   get notPlaced() {
     const board = this.board;
@@ -1796,7 +1804,7 @@ export default class ElectiveSeats extends LightningElement {
     ];
     if (week) scopes.push([week.Id, week.Name]);
     return scopes.map(([key, label]) => {
-      const on = key === (this.clearWeekId || "season");
+      const on = key === this.clearScope;
       return {
         key,
         label,
@@ -1806,6 +1814,13 @@ export default class ElectiveSeats extends LightningElement {
           : "scheduler-item view-button"
       };
     });
+  }
+  get clearScope() {
+    return this.clearWeekId || "season";
+  }
+  /** The same on a narrow bar, as a menu. */
+  get clearScopeOptions() {
+    return this.clearScopes.map(({ key, label }) => ({ value: key, label }));
   }
   get clearView() {
     return this.clearData
@@ -1879,7 +1894,12 @@ export default class ElectiveSeats extends LightningElement {
   }
 
   handleClearScope(event) {
-    const key = event.currentTarget.dataset.scope;
+    this.pickClearScope(event.currentTarget.dataset.scope);
+  }
+  handleClearPicked(event) {
+    this.pickClearScope(event.detail.value);
+  }
+  pickClearScope(key) {
     this.clearWeekId = key === "season" ? null : key;
     this.clearError = null;
   }
