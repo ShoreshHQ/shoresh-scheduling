@@ -73,6 +73,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
   anything was kept meanwhile (`door/linked-choices.ts`).
+- **Asking the core:** `camp.askCore(request)` gives its answer and throws what it refused, in its words;
+  `camp.askCoreRaw(text)` gives the reply as it came, for a family that reads a refusal itself.
+- **Along with a save of setup:** `camp.alongSetup(name, fn)` is asked for every save of setup, whoever makes it, and
+  answers the rows to keep in the same step (what Shoresh learned forgets guesses there). What changes beside setup
+  (a linked choice) asks `camp.alongside(save)` itself.
 - **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.

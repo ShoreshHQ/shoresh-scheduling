@@ -144,6 +144,39 @@ describe("a week with a special day", () => {
   });
 });
 
+describe("a week applied from one with a special day", () => {
+  it("copies nothing into the target's day that the source's special day replaces", async () => {
+    await weeks.off(TWO, { fixedActivity: "fix2" });
+    await weeks.setup({
+      do: "delete",
+      kind: "electiveSets",
+      id: CHUGIM.slice(2)
+    });
+    await weeks.start("Generated", ONE);
+    await weeks.put("Generated", ONE, [1, "g00", 0], [ARCHERY]);
+    await weeks.put("Generated", ONE, [2, "g00", 0], [ARCHERY]);
+    const zoo = await added("SpecialDay", { Name: "Zoo" });
+    await place("putOnDay", zoo, "Tuesday", ONE);
+    const before = await weeks.days("Generated", TWO);
+    const { seen, leftOut } = (await ask("WeekApplyController.previewApply", {
+      scheduleId: weeks.draft("Generated", ONE),
+      weekId: TWO,
+      seenRevisions: null
+    })) as { seen: string; leftOut: string[] };
+    assert.ok(leftOut.some((line) => line.includes("Zoo stays")));
+    await ask("WeekApplyController.applyToWeek", {
+      scheduleId: weeks.draft("Generated", ONE),
+      weekId: TWO,
+      seen
+    });
+    assert.deepEqual((await weeks.days("Generated", TWO))?.[1], before?.[1]);
+    assert.equal(
+      (await weeks.row("Generated", TWO, 2, "g00"))[0],
+      `${ARCHERY}*`
+    );
+  });
+});
+
 /** A guess an import made about a record: "<record id>|<field>". */
 const guess = (recordId: string, field: string): Answer =>
   answerRow({
@@ -214,6 +247,13 @@ describe("a guess about a linked choice", () => {
     const [row] = weeks.camp.kept("learned");
     assert.equal(row?.inBin, true);
     assert.equal(weeks.camp.kept("learnedEvents").length, 1);
+  });
+
+  it("is no longer listed once its linked choice is deleted", async () => {
+    const id = await linkedChoice();
+    weeks.camp.keep([keptAnswer(guess(id, "periods"))]);
+    await ask("SeasonSetupController.deleteRecord", { recordId: id });
+    assert.deepEqual(await guessesOf(), []);
   });
 
   it("stays with the old season when the season is copied, and the copy has none", async () => {
