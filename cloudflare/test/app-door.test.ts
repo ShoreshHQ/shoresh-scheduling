@@ -995,7 +995,8 @@ describe("today's screens' door, over the camp in this tab", () => {
       }));
       await assert.rejects(
         save(camp, revision, { days: moved, engineNotes: null }),
-        refused(/^That didn't work, and nothing was changed/)
+        // The sentence a change by hand gets for the same cell.
+        refused(/^[^·]+ · Day \d+ · [^·]+ is locked\.$/)
       );
       const without = open(storage, MEDIUM, () =>
         Promise.reject(new Error("the core didn't come"))
