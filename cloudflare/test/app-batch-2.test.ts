@@ -278,6 +278,10 @@ const guessesOf = async (): Promise<
       guesses: { recordId: string; field: string; value: string | null }[];
     }
   ).guesses;
+const says = (sentence: string) => (error: unknown) => {
+  assert.equal((error as { body: { message: string } }).body.message, sentence);
+  return true;
+};
 const SET = "a0K5g00000Chug1";
 const NEW = {
   offeringId: "of1",
@@ -308,20 +312,22 @@ describe("a special event put in a cell by hand", () => {
         (await weeks.row(screen, ONE, 0, "g00"))[1],
         screen === "Generated" ? `S:${fair}*` : `S:${fair}`
       );
-      // Manual Build's Undo may put back one setup has since lost, so only Generated Schedule checks.
-      if (screen === "Manual") {
-        return;
-      }
       await assert.rejects(
         weeks.put(screen, ONE, [0, "g00", 2], ["S:not-an-event"]),
-        (error: unknown) => {
-          assert.match(
-            (error as { body: { message: string } }).body.message,
-            /not found/
-          );
-          return true;
-        }
+        says("That special event was not found. It may have been deleted.")
       );
+    });
+
+    it(`refuses a save putting an event back that setup has since lost (what Redo sends), on ${screen === "Generated" ? "Generated Schedule" : "Manual Build"}, and the cell stays as it was`, async () => {
+      await weeks.start(screen, ONE);
+      const fair = await added("SpecialEvent", { Name: "Carnival" });
+      await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
+      const before = await weeks.row(screen, ONE, 0, "g00");
+      await assert.rejects(
+        weeks.put(screen, ONE, [0, "g00", 3], [`S:${fair}`]), // what Redo saves
+        says("That special event was not found. It may have been deleted.")
+      );
+      assert.deepEqual(await weeks.row(screen, ONE, 0, "g00"), before);
     });
   }
 });
