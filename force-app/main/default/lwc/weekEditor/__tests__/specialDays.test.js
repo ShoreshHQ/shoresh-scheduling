@@ -755,3 +755,57 @@ describe("c-week-editor: special days and events", () => {
     );
   });
 });
+
+// What needs a look is said by the Why list; the mark and its row are the bar's, and outlive it.
+describe("Build's mark goes with what it is about", () => {
+  const fixed = (id, name) => ({ kind: "F", id, name, gone: false });
+  const items = [
+    fixed("f1", "Flagpole"),
+    fixed("f2", "Songs"),
+    fixed("f3", "Lunch")
+  ];
+  const cleanWeek = () => {
+    const week = draft(items, ["1,2,3", "1,2,"]);
+    week.schedule.days[1] = {
+      ...week.schedule.days[1],
+      items,
+      rows: ["1,2,3", "1,2,"]
+    };
+    return { ...week, activities: [], specials: { days: [] } };
+  };
+  const bar = (element) => {
+    const build = q(element, '[data-id="build-menu"]');
+    const why = q(element, '[data-id="why"]');
+    return {
+      mark: build.mark,
+      name: build.alternativeText,
+      why: !!why && !why.hidden
+    };
+  };
+  const MARKED = {
+    mark: true,
+    name: expect.stringMatching(/^Build, needs a look: .*Open/),
+    why: true
+  };
+  const CLEAR = { mark: false, name: null, why: false };
+
+  it("a clean week after one with Open cells has none", async () => {
+    const { element } = await render();
+    expect(bar(element)).toEqual(MARKED);
+    element.clear();
+    await flush();
+    element.show(cleanWeek(), true);
+    await flush();
+    await flush();
+    expect(bar(element)).toEqual(CLEAR);
+  });
+
+  it("a special day's own schedule has none, and the day after it has the week's again", async () => {
+    const { element } = await render();
+    await showTuesday(element);
+    expect(bar(element)).toEqual(CLEAR);
+    q(element, '[data-id="day-pills"]').querySelector("button").click();
+    await flush();
+    expect(bar(element)).toEqual(MARKED);
+  });
+});

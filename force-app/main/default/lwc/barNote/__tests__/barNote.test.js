@@ -6,7 +6,7 @@ import { flush } from "test-support/flush";
 const SAID = "Locked: Bunk 3 · Monday · Period 2";
 
 /** One with these words, in a place too narrow for them or not (jest draws no layout). */
-async function render({ cut }) {
+async function render({ cut, heard }) {
   jest
     .spyOn(HTMLElement.prototype, "scrollWidth", "get")
     .mockReturnValue(cut ? 200 : 100);
@@ -14,6 +14,9 @@ async function render({ cut }) {
   const page = createElement("c-bar-note-fixture", { is: BarNoteFixture });
   page.words = SAID;
   document.body.appendChild(page);
+  if (heard) {
+    page.shadowRoot.addEventListener("barnote", heard);
+  }
   await flush();
   return page.shadowRoot.querySelector("c-bar-note");
 }
@@ -76,6 +79,26 @@ describe("c-bar-note", () => {
     element.dispatchEvent(new CustomEvent("mouseleave"));
     await flush();
     expect(part(element, "whole")).toBeNull();
+  });
+
+  // One message at a time (c/barFit): the one behind is still read out, and nothing to press.
+  it("behind another it is no stop for the keyboard, and its button goes until it is back", async () => {
+    const notes = [];
+    const heard = (event) => notes.push(event.detail);
+    const element = await render({ cut: true, heard });
+    const [note] = notes;
+    note.show(false);
+    await flush();
+    const button = element.shadowRoot.querySelector(".action");
+    expect(button.hidden).toBe(true);
+    expect(part(element, "words").tabIndex).toBe(-1);
+    expect(element.textContent).toContain(SAID);
+    note.show(true);
+    await flush();
+    expect(button.hidden).toBe(false);
+    note.left = jest.fn();
+    document.body.replaceChildren();
+    expect(note.left).toHaveBeenCalledTimes(1);
   });
 
   it("is accessible, cut and shown whole", async () => {

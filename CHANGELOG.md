@@ -13,8 +13,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   (2026-11-29, #615 in #617).
 - Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,
   #555 in #556).
-- Areas of camp: a location can have an area, and the Why list says when a bunk changes area
-  two or more times in a day (2026-11-27, #552 in #553).
+- Areas of camp: a location can have an area, and Shoresh notes which bunks change area
+  two or more times in a day (2026-11-27, #552 in #553; a note apart from the Why list since 2026-12-25).
 - Who leads an activity: a Staff members list, Who leads it on each activity, prints and Excel by
   staff member, and the Why list names a person leading two activities at once (2026-11-26 and
   27, #548 in #549, #550 in #551).
@@ -73,6 +73,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- When two time blocks or bunks in an imported week are kept as one, the week holds that block or
+  bunk once, and whatever had no room is listed instead of going missing, also when the week is
+  copied, restored or published (2026-12-25, #861).
 - Elective seats made against a published week stay with it: publish the week again and its
   choices, seats and final seats are on the new published schedule; unpublish it and they are on
   the schedule you build on. If that already has seats for the same electives, Unpublish says the

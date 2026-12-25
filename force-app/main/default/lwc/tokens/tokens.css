@@ -288,10 +288,12 @@
   flex: none;
   align-items: center;
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
+  position: var(--scheduler-bar-item, static);
   height: var(--scheduler-control-h);
   margin: 0;
-  /* A schedule's bar on a phone sets its items closer (c/scheduleBar). */
-  padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x));
+  /* A schedule's bar on a phone sets its items closer, over their arrows (c/scheduleBar). */
+  padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x))
+    var(--scheduler-bar-word-up, 0);
   border: 0;
   border-radius: var(--scheduler-radius);
   background: transparent;
@@ -339,11 +341,19 @@
 
 /* Publish: the one filled control. Same height and type, wider sides. */
 .scheduler-item_primary {
-  padding: 0 var(--scheduler-bar-primary-x, var(--scheduler-s4));
+  padding: 0 var(--scheduler-bar-primary-x, var(--scheduler-s4))
+    var(--scheduler-bar-word-up, 0);
   background: var(--scheduler-color-highlight);
   color: var(--scheduler-color-primary-50);
   font-weight: 500;
   box-shadow: 0 1px 2px rgba(128, 141, 116, 0.35);
+}
+
+/* One that may have a needs-a-look dot before its word keeps the dot's room, there or not: the
+   word is at least 16 in, however small the window, the dot 5 from it (closer on a phone:
+   c/scheduleBar). */
+.scheduler-item_marks {
+  padding-left: var(--scheduler-bar-mark-x, max(var(--scheduler-s4), 16px));
 }
 
 .scheduler-item_primary:hover:not(:disabled) {
@@ -424,10 +434,23 @@
   grid-area: 1 / 1;
 }
 
-/* On a phone a schedule's bar has smaller arrows, and its pickers none (c/scheduleBar, c/railPicker). */
+/* On a phone every menu of a schedule's bar has its arrow under the middle of its word, where it
+   takes no width (c/scheduleBar). */
 .scheduler-item > .scheduler-chevron {
-  display: var(--scheduler-item-arrow, block);
-  width: var(--scheduler-bar-arrow, 12px);
+  position: var(--scheduler-bar-arrow, static);
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  margin: 0 var(--scheduler-bar-arrow-side, 0);
+}
+
+.scheduler-item_marks > .scheduler-chevron {
+  left: var(--scheduler-bar-mark-x, 0);
+}
+
+/* A camp with several programs: on a phone the program's name gives way, not the week's. */
+.scheduler-first-pick ~ * {
+  --scheduler-bar-label-max: var(--scheduler-bar-label-two);
 }
 
 /* A search box's x: the app's own cross and colour, not the browser's blue one, and smaller than

@@ -17,7 +17,7 @@ import { refuseBySetup } from "./built-by-setup.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import { restoreInto, seenBy } from "./restore.ts";
+import { noRoomSaid, restoreInto, seenBy } from "./restore.ts";
 import { changedSince, setupNow, type SetupThen } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
 import { startBlankWeek, startFromWeek } from "./manual-start.ts";
@@ -216,7 +216,10 @@ export function weeks(here: Here): Family {
           asked["action"] === "StartOver"
             ? await startedOver(change, beside)
             : await camp.records.save(change, beside, (now, itsSetup) => {
-                refuseBySetup(now, itsSetup, change.days);
+                refuseBySetup(now, itsSetup, {
+                  days: change.days,
+                  onlyOpen: asked["action"] === "FillOpen"
+                });
               });
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
@@ -263,11 +266,13 @@ export function weeks(here: Here): Family {
         versionId,
         seenRevisions
       }) =>
-        restoreInto(
-          here,
-          await draftToEdit(here, scheduleId, "Generated"),
-          { versionId, seen: seenRevisions },
-          KEPT_FIRST.undo
+        noRoomSaid(
+          await restoreInto(
+            here,
+            await draftToEdit(here, scheduleId, "Generated"),
+            { versionId, seen: seenRevisions },
+            KEPT_FIRST.undo
+          )
         ),
       "ManualBuildController.getDraft": ({ programId, weekId }) => {
         const draft = manualDraftOf(here, programId, weekId);

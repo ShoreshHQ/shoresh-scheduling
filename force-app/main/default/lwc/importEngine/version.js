@@ -288,6 +288,9 @@ function dayGrid(t, groups, placements, context, own) {
 /**
  * The grid of one day for one program's groups, or (a special day, INGEST-4.11) for several
  * programs' together: the blocks each part's cells use, in time order, and every part's groups.
+ * Blocks kept as one of the camp's, and groups kept as one, are one column or row (INGEST-4.20):
+ * where they differ, the first in the file's order stays. What fits of the other stays too, and the
+ * cell it lost is said, once for each thing that lost it.
  */
 function gridOf(parts, context, own) {
   const blocks = parts
@@ -305,48 +308,87 @@ function gridOf(parts, context, own) {
   const column = new Map();
   for (const b of blocks) {
     const at =
-      parts.length > 1 ? `${b.start}-${b.end}` : `${b.part}|${b.index}`;
+      parts.length > 1 ? `${b.start}-${b.end}` : b.id || `${b.part}|${b.index}`;
     if (!shared.has(at)) {
       shared.set(at, kept.length);
       kept.push(b);
     }
     column.set(`${b.part}|${b.index}`, shared.get(at));
   }
+  const isJoined = kept.length < blocks.length;
   blocks.length = 0;
   blocks.push(...kept);
-  const groups = parts.flatMap((x) => x.groups);
-  const rows = groups.map(() => blocks.map(() => ""));
+  const sent = parts.flatMap((x) => x.groups);
+  const groups = sent.filter(
+    (x, i) => sent.findIndex((y) => y.key === x.key) === i
+  );
+  // What has each cell ({ name, number, carriesOn }), and what each cell already said it lost. The
+  // file's same name in both is no clash, though a fixed activity is an item for each of its rows.
+  const cells = groups.map(() => blocks.map(() => null));
+  const lost = new Set();
   const items = new Items();
+  const sentAt = (p, t) =>
+    sent.findIndex((x) => x.name === p.group && x.timetable === t.index);
   const placed = parts.flatMap(({ t, placements }, part) =>
     placements.map((p) => ({ p, t, part }))
   );
-  for (const { p, t, part } of placed) {
-    const g = groups.findIndex(
-      (x) => x.name === p.group && x.timetable === t.index
+  if (isJoined || groups.length < sent.length) {
+    placed.sort(
+      (a, b) =>
+        sentAt(a.p, a.t) - sentAt(b.p, b.t) || a.p.blockIndex - b.p.blockIndex
     );
+  }
+  for (const { p, t, part } of placed) {
+    const from = sent[sentAt(p, t)];
+    const g = groups.findIndex((x) => from && x.key === from.key);
     const item = context.itemOf(p, t);
     const start = column.get(`${part}|${p.blockIndex}`);
     if (!item || item.deleted) {
       context.unmatched.push({ ...p, why: item ? "deleted" : "leftOut" });
     } else if (g < 0) {
       context.unmatched.push({ ...p, why: "groupLeftOut" });
-    } else if (start === undefined || rows[g][start] !== "") {
-      context.unmatched.push({ ...p, why: "twoAtOnce" });
     } else {
-      const number = items.number(item.kind, item.key, item.name || p.text);
-      rows[g][start] = number;
-      for (const b of blocksOf(p)
-        .slice(1)
-        .filter((x) => column.has(`${part}|${x}`))) {
+      const name = item.name || p.text;
+      if (start === undefined) {
+        context.unmatched.push({ ...p, why: "twoAtOnce" });
+        continue;
+      }
+      const unsaid = [];
+      for (const b of blocksOf(p)) {
         const c = column.get(`${part}|${b}`);
-        if (rows[g][c] === "") {
+        if (c === undefined) continue;
+        const said = `${g}|${c}|${name}`;
+        if (!cells[g][c]) {
           // An elective set holds each time block on its own (ADR 0018 choice 21), so a double
           // period is the set in both blocks, not one cell carried on.
-          rows[g][c] = item.kind === "E" ? number : "^";
+          const carriesOn = c !== start && item.kind !== "E";
+          const number = items.number(item.kind, item.key, name);
+          cells[g][c] = { name, number, carriesOn };
+        } else if (cells[g][c].name !== name && !lost.has(said)) {
+          lost.add(said);
+          unsaid.push(b);
         }
+      }
+      if (unsaid.length) {
+        const [first] = unsaid;
+        context.unmatched.push({
+          ...p,
+          block: first === p.blockIndex ? p.block : t.blocks[first].name,
+          why: "twoAtOnce"
+        });
       }
     }
   }
+  // It carries on only from the cell just before; past anything else it starts again.
+  const rows = cells.map((row) =>
+    row.map((cell, c) => {
+      if (!cell) return "";
+      const before = row[c - 1];
+      return cell.carriesOn && before && before.number === cell.number
+        ? "^"
+        : cell.number;
+    })
+  );
   return {
     b: blocks.map((b, i) => [
       own ? `b${i + 1}` : b.id || `B|${b.t.key}|${b.fileKey}`,

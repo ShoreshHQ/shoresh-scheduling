@@ -160,6 +160,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
     if (done.problem != null) {
       throw new SchedulingException(done.problem);
     }
+    NotPlacedUnsaid.areSaid(done.notPlaced);
     if (!done.applied) {
       return done.weekName +
         ' already matches ' +

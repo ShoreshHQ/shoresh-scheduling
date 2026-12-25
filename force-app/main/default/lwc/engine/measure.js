@@ -182,17 +182,6 @@ export function measureWeek(checked, list, days) {
       dateValue: line.dateValue,
       blockId: line.blockId
     })),
-    // A group changing area of camp often in a day (ADR 0031 C3).
-    ...((checked && checked.walks) || []).map((line) => ({
-      key: `walks|${line.dateValue}|${line.groupId}|${line.changes}`,
-      // Accept compares a walks line by who and when, then how many changes.
-      same: `walks|${line.dateValue}|${line.groupId}`,
-      size: line.changes,
-      kind: "walks",
-      text: line.text,
-      groupId: line.groupId,
-      dateValue: line.dateValue
-    })),
     ...(checked && checked.hasSpreadTargets ? checked.spread || [] : []).map(
       (text, i) => {
         const e = (checked.spreadBy || [])[i] || {};
@@ -212,6 +201,14 @@ export function measureWeek(checked, list, days) {
     )
   ];
 
+  // Movement between areas of camp (CORE-6.21): noted beside what needs a look, never in it, so it
+  // brings no mark, no Accept and no count. Only when there is some.
+  const movement = ((checked && checked.walks) || []).map((row) => ({
+    key: `walks|${row.groupId}`,
+    kind: "walks",
+    ...row
+  }));
+
   return {
     placed: cells.filled,
     total: cells.total,
@@ -225,6 +222,7 @@ export function measureWeek(checked, list, days) {
       .map((priority) => ({ priority, ...met[priority] })),
     spread,
     look,
+    ...(movement.length ? { movement } : {}),
     byActivity,
     offTarget: under.count > 0 || over.count > 0 || look.length > 0
   };

@@ -5,14 +5,29 @@ import { LightningElement } from "lwc";
  * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
+ * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
 export default class BarNote extends LightningElement {
   cut = false;
   whole = null;
+  behind = false;
 
   connectedCallback() {
+    this.note = {
+      alert: this.template.host.getAttribute("role") === "alert",
+      show: (is) => {
+        this.behind = !is;
+        this.template.host.toggleAttribute("data-behind", !is);
+      },
+      left: null
+    };
+    // Once the bar it is on is drawn and listening.
+    Promise.resolve().then(() => this.come());
     // A new sentence in the same place, or the place getting narrower.
-    this.changes = new MutationObserver(() => this.measure());
+    this.changes = new MutationObserver(() => {
+      this.come();
+      this.measure();
+    });
     this.changes.observe(this.template.host, {
       characterData: true,
       childList: true,
@@ -41,6 +56,7 @@ export default class BarNote extends LightningElement {
   }
 
   disconnectedCallback() {
+    this.note.left?.();
     this.changes.disconnect();
     this.sizes?.disconnect();
     this.watched = false;
@@ -53,7 +69,16 @@ export default class BarNote extends LightningElement {
   }
   /** Only cut words are a stop for the keyboard: whole ones have nothing more to show. */
   get tabIndex() {
-    return this.cut ? "0" : null;
+    return this.cut && !this.behind ? "0" : null;
+  }
+
+  /** The newest on its bar, now that it is there or says something new. */
+  come() {
+    if (this.template.host.isConnected) {
+      this.dispatchEvent(
+        new CustomEvent("barnote", { bubbles: true, detail: this.note })
+      );
+    }
   }
 
   measure() {

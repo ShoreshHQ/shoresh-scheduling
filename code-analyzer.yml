@@ -154,11 +154,11 @@ suppressions:
   "main/default/lwc/barNote/__tests__/barNote.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
-      reason: "Test fakes a real browser keydown, which is composed: the Escape press, lines 57-61, nothing else."
+      reason: "Test fakes a real browser keydown, which is composed."
   "main/default/lwc/publishMenu/__tests__/publishMenu.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
-      reason: "Test fakes a real browser keydown, which is composed: the `key` helper, line 51, nothing else."
+      reason: "Test fakes a real browser keydown, which is composed."
   "main/default/lwc/electiveSeats/__tests__/electiveSeats.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1

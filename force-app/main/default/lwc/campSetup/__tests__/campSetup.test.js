@@ -3115,6 +3115,32 @@ describe("c-camp-setup", () => {
       expect(q(element, '[data-screen="groups"]').style.clipPath).toBe("");
     });
 
+    // Roots lay over the form for as long as the journey home had left, and took its first clicks.
+    it.each([
+      ["copy-season", "c-copy-season"],
+      ["new-season", '[data-id="new-season-title"]']
+    ])(
+      "%s chosen on the way home: the form has nothing over it",
+      async (row, form) => {
+        getCamps.mockResolvedValue(nsRecord([CAMP]));
+        getSeasons.mockResolvedValue(nsRecord([SEASON]));
+        getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
+        const element = await render();
+        await openScreen(element, "weeks");
+        await flush();
+        await openScreen(element, "roots");
+        await flush();
+        expect(classOf(element, "weeks")).toBe("screen_travel");
+        run(100);
+        q(element, '[data-id="season-menu"]').click();
+        await flush();
+        q(element, `[data-id="${row}"]`).click();
+        await flush();
+        expect(q(element, form)).not.toBeNull();
+        expect(shownScreens(element)).toEqual([]);
+      }
+    );
+
     it("with reduced motion, a card simply opens its screen", async () => {
       window.matchMedia = jest.fn((query) => ({
         matches: query.includes("reduced-motion"),

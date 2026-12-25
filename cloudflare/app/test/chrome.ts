@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
+import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
 
 const { chromium } = createRequire(
@@ -39,9 +40,9 @@ export interface Chrome {
   readonly stop: () => Promise<void>;
 }
 
-/** `folder`: something else given out, at its own top. */
+/** `folder`: something else than the app with the test camps given out, at its own top. */
 export async function startChrome(folder?: string): Promise<Chrome> {
-  const server = await serveApp(0, folder);
+  const server = await serveApp(0, folder ?? BUILT_FOR_WALKS);
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: "chrome", timeout: 30_000 });

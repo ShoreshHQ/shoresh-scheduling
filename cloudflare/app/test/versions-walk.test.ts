@@ -366,10 +366,10 @@ describe("versions and publishing, walked", () => {
 
   it("saves and restores by keyboard alone", () =>
     chrome.walked(DESK, async (page) => {
-      const until = async (what: RegExp): Promise<void> => {
+      const until = async (what: RegExp, key = "Tab"): Promise<void> => {
         for (let n = 0; !what.test(await focused(page)); n++) {
-          assert.ok(n < 120, `Tab never reached ${String(what)}`);
-          await page.keyboard.press("Tab");
+          assert.ok(n < 120, `${key} never reached ${String(what)}`);
+          await page.keyboard.press(key);
         }
       };
       await page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -378,14 +378,18 @@ describe("versions and publishing, walked", () => {
       await changesTheWeek(page, () =>
         page.locator('[data-id="generate"] button').click()
       );
-      await until(/^BUTTON .*Versions/);
+      // Versions is a row of the green button's menu.
+      await until(/^BUTTON .*Publish/);
+      await page.keyboard.press("Enter");
+      await until(/^BUTTON .*Versions/, "ArrowDown");
       await page.keyboard.press("Enter");
       await until(/^INPUT Name current version/);
       await page.keyboard.type("By key");
       await page.keyboard.press("Enter");
       await screen.line("By key").waitFor();
       await page.waitForTimeout(500);
-      await until(/^BUTTON .*Restore/);
+      // The versions are above the box their name is typed in.
+      await until(/^BUTTON .*Restore/, "Shift+Tab");
       await changesTheWeek(page, () => page.keyboard.press("Enter"));
       assert.deepEqual(await screen.versions(), ["Before Restore", "By key"]);
     }));

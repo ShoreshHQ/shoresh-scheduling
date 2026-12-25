@@ -227,11 +227,26 @@ describe("c-generated-schedule", () => {
 
   it("lists a blank week's fixed activities that couldn't be placed", async () => {
     const element = await render(
-      camp({ ...SMALL, notPlaced: ["Rest · Bunk 1 · Monday"] })
+      camp({
+        ...SMALL,
+        // Two bunks can share a name: both are listed.
+        notPlaced: ["Rest · Bunk 1 · Monday", "Rest · Bunk 1 · Monday"]
+      })
     );
-    expect(q(element, '[data-id="not-placed"]').textContent).toContain(
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([
+      "Rest · Bunk 1 · Monday",
       "Rest · Bunk 1 · Monday"
-    );
+    ]);
+  });
+
+  it("names what a special day it shows had no room for", async () => {
+    const line = "Sack race · Bunk 1 · Tuesday · Relays";
+    const loaded = camp({ ...SMALL });
+    loaded.specials = { days: [], notPlaced: [line] };
+    const element = await render(loaded);
+    const lines = q(element, '[data-id="not-placed"]').querySelectorAll("li");
+    expect([...lines].map((li) => li.textContent)).toEqual([line]);
   });
 
   describe("the same layout as Manual Build", () => {

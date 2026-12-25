@@ -36,6 +36,9 @@ global with sharing class AgentSaveVersion implements AgentRequest.Change {
       }
       throw AgentVersions.failed(name + ' wasn\'t saved.', e);
     }
-    return 'Saved ' + name + '.';
+    return 'Saved ' +
+      name +
+      '.' +
+      ScheduleDays.notPlacedSaid(NotPlacedUnsaid.of(week.draft.Id));
   }
 }
