@@ -35,8 +35,11 @@ interface WeekCounts {
 }
 interface Season {
   readonly setup: SeasonSetup;
-  /** The runs the screens show, by id; and each week's campers, as those have them. */
+  /** Every run of the season, by id: one waiting for its week to be built too. */
   readonly runs: readonly ElectiveRun[];
+  /** Those whose week is built: the runs a screen opens. */
+  readonly built: readonly ElectiveRun[];
+  /** Each week's campers that no other week has. */
   readonly onlyIn: (week: string) => string[];
   readonly campers: readonly string[];
   readonly stamp: string;
@@ -89,8 +92,7 @@ async function earlierIn(
       name: run.name,
       week: run.week,
       program: schedules.find(({ id }) => id === run.schedule)?.program ?? null,
-      // The core's name for one still being worked on (ElectiveClearEarlierCases sends Committed so).
-      finalized: run.status !== FINAL,
+      stillWorkedOn: run.status !== FINAL,
       earlier: isEarlier(run)
     }))
   });
@@ -125,15 +127,18 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
   );
   const ofSeason = ({ season }: { readonly season: string }): boolean =>
     season === setup.season.id;
-  const runs = byText(runsOn(camp, schedules).filter(ofSeason), ({ id }) => id);
+  const runs = byText(
+    camp.kept("electiveRuns").filter(ofSeason),
+    ({ id }) => id
+  );
+  // A made-up camp's choices are there before their week is built. No one works on those yet, so they
+  // are counted and go with their week, but aren't runs to finalize first.
+  const onSchedule = new Set(runsOn(camp, schedules).map(({ id }) => id));
+  const built = runs.filter(({ id }) => onSchedule.has(id));
   const weekOf = new Map(runs.map((run) => [run.id, run.week]));
   const choices = byText(
     camp.kept("camperChoices").filter(({ run }) => weekOf.has(run)),
     ({ camper }) => camper
-  );
-  // One whose week isn't built yet isn't shown, but its campers are still used.
-  const anyWeekOf = new Map(
-    camp.kept("electiveRuns").map((run) => [run.id, run.week])
   );
   const campersIn = (week: string): string[] => [
     ...new Set(
@@ -144,9 +149,8 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
   ];
   const onlyIn = (week: string): string[] => {
     const elsewhere = new Set(
-      camp
-        .kept("camperChoices")
-        .filter(({ run }) => anyWeekOf.get(run) !== week)
+      choices
+        .filter(({ run }) => weekOf.get(run) !== week)
         .map(({ camper }) => camper)
     );
     return campersIn(week).filter((camper) => !elsewhere.has(camper));
@@ -163,13 +167,13 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
   );
   const isEarlier = ({ status, schedule }: ElectiveRun): boolean =>
     status !== FINAL && before.has(schedule);
-  const why = await earlierIn(camp, setup, runs, schedules, isEarlier);
+  const why = await earlierIn(camp, setup, built, schedules, isEarlier);
 
   const countsOf = ({
     id: week,
     name
   }: SeasonSetup["weeks"][number]): WeekCounts & Row => {
-    const its = runs.filter((run) => run.week === week);
+    const its = built.filter((run) => run.week === week);
     const working = its.filter(({ status }) => status !== FINAL);
     const [first] = campersIn(week);
     // A sheet brought in for two schedules of the week is one camper's choices of a set, counted once.
@@ -206,6 +210,7 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
   return {
     setup,
     runs,
+    built,
     onlyIn,
     campers: campers.map(({ id }) => id),
     stamp: await sha256(
@@ -266,9 +271,9 @@ export async function clearElectives(here: Here, sent: unknown): Promise<Row> {
     }
     const isGoing = ({ week }: { readonly week: string }): boolean =>
       weekId === null || week === weekId;
-    const shown = now.runs.filter(isGoing);
+    const runs = now.runs.filter(isGoing);
     const campers = weekId === null ? now.campers : now.onlyIn(weekId);
-    if (shown.length === 0 && campers.length === 0) {
+    if (runs.length === 0 && campers.length === 0) {
       throw nothing();
     }
     const weeks = now.weeks.filter((one) => isGoing({ week: one.weekId }));
@@ -286,14 +291,10 @@ export async function clearElectives(here: Here, sent: unknown): Promise<Row> {
       throw refusalFromServer(said);
     }
     refuseArchived(camp, now.setup);
-    cleared = { runs: shown.length, campers: campers.length };
-    // With every camper gone, one waiting for its week to be built has nobody left in it.
-    const runs =
-      weekId === null
-        ? camp
-            .kept("electiveRuns")
-            .filter(({ season }) => season === now.setup.season.id)
-        : shown;
+    cleared = {
+      runs: now.built.filter(isGoing).length,
+      campers: campers.length
+    };
     return goingRows(camp, [...runs.map(({ id }) => id), ...campers]);
   });
   return { ...cleared, picture: await clearPicture(here, seasonId) };
