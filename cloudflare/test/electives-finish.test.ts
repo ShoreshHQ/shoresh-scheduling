@@ -768,7 +768,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     ...plan,
     blocks: plan.blocks.map((one) => ({
       ...one,
-      id: `sb-${String((one as { id: string }).id)}`
+      id: `sb-${(one as { id: string }).id}`
     }))
   });
   const timesOf = (view: View): string[] =>
@@ -804,24 +804,40 @@ describe("on a day with a special day (ELECT-4.8)", () => {
         )
     );
     assert.ok(
-      assigned.seats.some(({ blockId }) =>
-        `${String(blockId)}`.startsWith("sb-")
-      )
+      assigned.seats.some(({ blockId }) => String(blockId).startsWith("sb-"))
     );
-    const [seat] = assigned.seats.filter(
-      ({ blockId, locked }) => `${String(blockId)}`.startsWith("sb-") && !locked
+    const alternatives = (seat: Row): string[] =>
+      (
+        assigned.times.find(
+          (one) =>
+            one["day"] === seat["day"] && one["blockId"] === seat["blockId"]
+        )?.["offeringIds"] as string[] | undefined
+      )?.filter((id) => id !== seat["offeringId"]) ?? [];
+    const seat = assigned.seats.find(
+      (one) =>
+        String(one["blockId"]).startsWith("sb-") &&
+        !one["locked"] &&
+        alternatives(one).length > 0
     );
-    assert.ok(seat);
-    const moved = await change(
-      { camperId: seat["camperId"], offeringId: seat["offeringId"] },
-      RUN
-    ).catch(() => null);
-    assert.ok(moved === null || moved.seats.length > 0);
+    assert.ok(seat, "a seat at the special day's time that can move");
+    const [other] = alternatives(seat);
+    const moved = await change({
+      camperId: seat["camperId"],
+      offeringId: other,
+      day: seat["day"],
+      blockId: seat["blockId"]
+    });
+    assert.equal(
+      moved.seats.find(({ camperId }) => camperId === seat["camperId"])?.[
+        "offeringId"
+      ],
+      other
+    );
     const done = await finalize();
     assert.equal(done.run["status"], "Final");
     const week = (await downloaded()).find(({ day }) => day === WEDNESDAY);
     assert.ok(week);
-    assert.ok(week.blocks.every(({ id }) => `${String(id)}`.startsWith("sb-")));
+    assert.ok(week.blocks.every(({ id }) => String(id).startsWith("sb-")));
   });
 
   it("lets Clear go once the seats on a special day are final, as on any day (ELECT-4.8)", async () => {
