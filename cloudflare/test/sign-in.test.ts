@@ -517,6 +517,11 @@ describe("people and roles", () => {
       assert.equal(got.status, status, what);
       assert.equal(got.headers.get("cache-control"), "no-store", what);
       assert.equal(got.headers.get("x-content-type-options"), "nosniff", what);
+      assert.equal(
+        got.headers.get("cross-origin-resource-policy"),
+        "same-origin",
+        what
+      );
       assert.match(got.headers.get("content-type") ?? "", /^application\/json/);
     }
   });
@@ -536,6 +541,10 @@ describe("people and roles", () => {
       assert.equal(got.text, '{"failure":{"kind":"unexplained"}}');
       assert.equal(got.headers.get("cache-control"), "no-store");
       assert.equal(got.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(
+        got.headers.get("cross-origin-resource-policy"),
+        "same-origin"
+      );
       await wait(500);
       assert.match(broken.log(), /A request failed \(SyntaxError\)\./);
       assert.doesNotMatch(broken.log(), /@camp|not valid JSON/);
@@ -646,6 +655,12 @@ describe("every address asks for a sign-in first", () => {
       try {
         const addresses = [
           "/",
+          "/index.html",
+          "/page.js",
+          "/page.css",
+          "/core-worker.js",
+          "/engine.wasm",
+          "/files/inter-latin-400-normal.woff2",
           "/week",
           "/me",
           "/people",
@@ -656,6 +671,8 @@ describe("every address asks for a sign-in first", () => {
           "/robots.txt",
           "/try",
           "/try/",
+          "/try/page.js",
+          "/try/engine.wasm",
           "/try/week",
           "/try/me",
           "/try/people",

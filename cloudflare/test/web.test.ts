@@ -5,6 +5,8 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { campDays, whyOfBuilt } from "../../screens/records/generate.ts";
@@ -72,6 +74,29 @@ describe("a reply that isn't the camp's own", () => {
       });
     });
   }
+
+  it("sent to the sign-in page, as Access does once a sign-in has ended", async () => {
+    const access = createServer((request, response) => {
+      if (request.url === "/login") {
+        response.end("<h1>Sign in</h1>");
+      } else {
+        response.writeHead(302, { location: "/login" }).end();
+      }
+    });
+    await new Promise<void>((resolve) => {
+      access.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      const { port } = access.address() as AddressInfo;
+      assert.deepEqual(
+        await recordsOnTheWeb(`http://127.0.0.1:${String(port)}`).read(WEEK),
+        { failure: { kind: "refused", problem: { says: "signInNeeded" } } }
+      );
+    } finally {
+      access.closeAllConnections();
+      access.close();
+    }
+  });
 
   it("asks inside the site's own part, in a way another site can't", async () => {
     let asked: [string, RequestInit] | undefined;
@@ -231,6 +256,26 @@ describe("the days a camp runs (WEEK-1.2)", () => {
       assert.deepEqual(campDays(days, start), { count, first });
     });
   }
+});
+
+it("nobody waits longer than 30 seconds to hear", async (t) => {
+  const limits: number[] = [];
+  const over = new AbortController();
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    limits.push(ms);
+    return over.signal;
+  });
+  // A server that never answers, given up on as a browser does.
+  const never: Send = (_address, { signal }) =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => {
+        reject(new DOMException("timed out", "TimeoutError"));
+      });
+    });
+  const reply = readBack(never);
+  over.abort();
+  assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
+  assert.deepEqual(limits, [30_000]);
 });
 
 describe("the placements a build is told the person locked", () => {

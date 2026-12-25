@@ -114,7 +114,7 @@ mod tests {
         st.watch = Some(Box::default());
         let cells = Cells::new(&st);
         min_repair(&mut st, &cells);
-        assert_eq!(st.take_pauses().len(), 4);
+        assert_eq!(st.told(), 4);
         assert_eq!((st.count(g1, swim), st.count(g1, arts)), (1, 1));
     }
 

@@ -48,8 +48,12 @@ describe("the base path", () => {
       assert.equal(await statusAt("/try/week"), 200);
       assert.equal(await statusAt("/try/week?a=1"), 200);
       const outside = ["/week", "/tryout", "/tryout/week", "/try/../week"];
-      for (const address of ["/", "/try", "/try/", ...outside]) {
+      for (const address of ["/", ...outside]) {
         assert.equal(await statusAt(address), 404, address);
+      }
+      // Shoresh's page is there, which nothing can be sent to.
+      for (const address of ["/try", "/try/"]) {
+        assert.equal(await statusAt(address), 405, address);
       }
     } finally {
       await server.stop();

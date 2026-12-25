@@ -1,0 +1,177 @@
+/** The core as the open week wants it (screens/week/open-week.ts), in a background worker. */
+import type { Failure } from "../../screens/records/failure.ts";
+import { whyNotSent } from "../../screens/records/web.ts";
+import {
+  CoreNotStarted,
+  type CoreAtWork
+} from "../../screens/week/open-week.ts";
+import type { Heard } from "./live-core.ts";
+import type { FromCore, ToCore } from "./messages.ts";
+
+interface Asked {
+  readonly heard: Heard | undefined;
+  readonly resolve: (reply: string) => void;
+  readonly reject: (error: Error) => void;
+}
+
+/** A worker, and when it can be asked. */
+interface Started {
+  readonly worker: Worker;
+  readonly ready: Promise<unknown>;
+  /** Ends it, and says why to whoever waits for it. */
+  readonly end: (why: Error) => void;
+}
+
+/**
+ * The longest its file, and then its worker, may take to come: time for a slow phone line, but
+ * never for ever.
+ */
+const WAIT_MS = 60_000;
+
+const noAnswer: Failure = { kind: "noAnswer" };
+
+/** One of Shoresh's own files. `redirect`: a sign-in that ended is seen, not followed. */
+async function file(address: string): Promise<Response> {
+  const reply = await fetch(address, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(WAIT_MS)
+  }).catch(() => {
+    throw new CoreNotStarted(noAnswer);
+  });
+  if (!reply.ok) {
+    throw new CoreNotStarted(await whyNotSent(reply));
+  }
+  return reply;
+}
+
+async function compile(wasm: string): Promise<WebAssembly.Module> {
+  const reply = await file(wasm);
+  try {
+    return await WebAssembly.compileStreaming(reply);
+  } catch {
+    // Cut off part way, or too slow.
+    throw new CoreNotStarted(noAnswer);
+  }
+}
+
+/** Why a worker's script didn't load. The browser doesn't say, so it is asked for again. */
+async function whyNotLoaded(script: string): Promise<CoreNotStarted> {
+  try {
+    await file(script);
+  } catch (error) {
+    if (error instanceof CoreNotStarted) {
+      return error;
+    }
+  }
+  return new CoreNotStarted(noAnswer);
+}
+
+/** `wasm` and `script` are addresses. Neither is fetched before the first question. */
+export function coreInBackground(wasm: string, script: string): CoreAtWork {
+  let compiled: Promise<WebAssembly.Module> | undefined;
+  let current: Started | undefined;
+  let count = 0;
+  let stops = 0;
+  const waiting = new Map<number, Asked>();
+
+  const send = (to: Worker, message: ToCore): void => {
+    to.postMessage(message);
+  };
+
+  const stop = (): void => {
+    stops += 1;
+    const why = new Error("the core was stopped");
+    current?.end(why);
+    current = undefined;
+    const dropped = [...waiting.values()];
+    waiting.clear();
+    dropped.forEach(({ reject }) => {
+      reject(why);
+    });
+  };
+
+  const start = (module: WebAssembly.Module): Started => {
+    const worker = new Worker(script);
+    let isReady = false;
+    const {
+      promise: ready,
+      resolve,
+      reject
+    } = Promise.withResolvers<undefined>();
+    const end = (why: Error): void => {
+      clearTimeout(late);
+      worker.terminate();
+      reject(why);
+    };
+    const notStarted = (why: Error): void => {
+      if (current === started) {
+        current = undefined;
+      }
+      end(why);
+    };
+    const late = setTimeout(() => {
+      notStarted(new CoreNotStarted(noAnswer));
+    }, WAIT_MS);
+    const started = { worker, ready, end };
+    worker.addEventListener("message", ({ data }: MessageEvent<FromCore>) => {
+      if ("started" in data) {
+        clearTimeout(late);
+        isReady = true;
+        resolve(undefined);
+        return;
+      }
+      if ("heard" in data) {
+        waiting.get(data.heard)?.heard?.(data.part, data.now);
+        return;
+      }
+      const id = "answered" in data ? data.answered : data.failed;
+      const asked = waiting.get(id);
+      waiting.delete(id);
+      if ("answered" in data) {
+        asked?.resolve(data.reply);
+      } else {
+        asked?.reject(new Error("the core could not answer"));
+      }
+    });
+    worker.addEventListener("error", () => {
+      if (isReady) {
+        // It broke: whatever was asked would never be answered.
+        stop();
+      } else {
+        void whyNotLoaded(script).then(notStarted);
+      }
+    });
+    send(worker, { module });
+    return started;
+  };
+
+  return {
+    ask: async (request, heard) => {
+      const before = stops;
+      const dropIfStopped = (): void => {
+        if (stops !== before) {
+          throw new Error("the core was stopped");
+        }
+      };
+      compiled ??= compile(wasm);
+      let module: WebAssembly.Module;
+      try {
+        module = await compiled;
+      } catch (error) {
+        // Fetched again at the next question.
+        compiled = undefined;
+        throw error;
+      }
+      dropIfStopped();
+      const { ready, worker } = (current ??= start(module));
+      await ready;
+      dropIfStopped();
+      return new Promise((resolve, reject) => {
+        const id = ++count;
+        waiting.set(id, { heard, resolve, reject });
+        send(worker, { ask: id, request });
+      });
+    },
+    stop
+  };
+}

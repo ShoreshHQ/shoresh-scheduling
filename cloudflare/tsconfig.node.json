@@ -6,7 +6,15 @@
     "lib": ["es2024", "dom", "dom.asynciterable"],
     "types": ["node"]
   },
-  "include": ["test", "local", "bench", "../screens"],
+  "include": [
+    "test",
+    "local",
+    "bench",
+    "build",
+    "../screens",
+    // The files a Worker can import (src/page.ts).
+    "src/wasm.d.ts"
+  ],
   // Run by the Worker, not Node (tsconfig.json).
   "exclude": ["local/worker.ts"]
 }
