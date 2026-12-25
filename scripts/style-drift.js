@@ -1,0 +1,511 @@
+#!/usr/bin/env node
+/**
+ * One app, one look (Greg, 2026-12-25: a new screen had drifted from our type, colours and
+ * spacing; "how can we stop that?"). Only the tokens file (lwc/tokens/tokens.css) may hold a raw
+ * text size, colour, gap, corner or shadow. Every other style file, and every style="" in a
+ * template, says var(--scheduler-...). This reads them and fails on:
+ *
+ * - raw-size: a font size in px, rem, em or pt, or a size word such as "small";
+ * - raw-colour: a hex colour, a named colour, or rgb(), hsl() and the like;
+ * - raw-spacing: a length in margin, padding or gap (and in a custom property, where it would
+ *   be passed along);
+ * - raw-corner: a length in a border radius;
+ * - raw-shadow: a shadow that is not a token and not a hairline (see HAIRLINE);
+ * - old-palette: a colour from before the restyle (OLD_PALETTE);
+ * - salesforce-read: our style reading Salesforce's own colour (var(--slds-...) or --lwc-...).
+ *   Setting a Salesforce styling hook to one of our tokens is the right way and is not read.
+ *
+ * Found anywhere in a value, so inside calc(), min(), max() and a var() fallback too. Not found:
+ * 0, per cent, plain numbers, words (auto, inherit, transparent, currentColor, system colours),
+ * widths and heights, border widths, line heights, comments, strings, url() and selectors and
+ * media queries. Things nobody can restyle go in scripts/style-drift-lists.json:
+ *
+ * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
+ *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.
+ * - "stillToRestyle": each file that fails today, with its exact count. The check fails if a
+ *   count rises, and also if it falls without the list being lowered, so the list only shrinks
+ *   and a file that is clean comes off it.
+ *
+ * Usage: node scripts/style-drift.js
+ *        node scripts/style-drift.js --old-palette   (which old colours are still read, where)
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const postcss = require("postcss");
+const valueParser = require("postcss-value-parser");
+
+const ROOT = path.resolve(__dirname, "..");
+const LISTS = "scripts/style-drift-lists.json";
+const TOKENS = "force-app/main/default/lwc/tokens/tokens.css";
+
+// The colours of the design before the restyle (the wiki's design guide §3; tokens.css,
+// "earlier colours"). Bronze (caution, caution-mark, caution-tint) is not here: it stays as the
+// needs-a-look dot (Greg, 2026-12-25).
+const OLD_PALETTE = [
+  "primary",
+  "secondary",
+  "success",
+  "text",
+  "text-secondary",
+  "anchor"
+];
+
+const NAMED_COLOURS = new Set(
+  (
+    "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet " +
+    "brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan " +
+    "darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta " +
+    "darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue " +
+    "darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey " +
+    "dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod " +
+    "gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender " +
+    "lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow " +
+    "lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue " +
+    "lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta " +
+    "maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue " +
+    "mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin " +
+    "navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen " +
+    "paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple " +
+    "rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell " +
+    "sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal " +
+    "thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen"
+  ).split(" ")
+);
+const COLOUR_FUNCTIONS = new Set([
+  "rgb",
+  "rgba",
+  "hsl",
+  "hsla",
+  "hwb",
+  "lab",
+  "lch",
+  "oklab",
+  "oklch",
+  "color"
+]);
+// Where a named colour can stand: not font-family, animation names and the like.
+const COLOUR_PROPERTY =
+  /color|^background|^border|^outline|shadow|^fill$|^stroke$|^text-decoration|^column-rule|filter|^--/;
+const SIZE_WORDS = new Set([
+  "xx-small",
+  "x-small",
+  "small",
+  "medium",
+  "large",
+  "x-large",
+  "xx-large",
+  "xxx-large",
+  "smaller",
+  "larger"
+]);
+const LENGTH_UNITS = new Set(
+  "px rem em pt pc mm cm in q ch ex cap ic lh rlh vw vh vmin vmax vi vb svw svh lvw lvh dvw dvh cqw cqh".split(
+    " "
+  )
+);
+const SPACING_PROPERTY =
+  /^(margin|padding|scroll-margin|scroll-padding)(-|$)|^(gap|row-gap|column-gap|grid-gap|grid-row-gap|grid-column-gap)$/;
+const CORNER_PROPERTY = /radius$/;
+// A custom property that holds a size of a box, not a gap: not a spacing to be tokened.
+const BOX_SIZE_NAME = /(^|-)(w|h|width|height|max|min)(-|$)/;
+
+// A shadow that is a line, not a shadow: no blur, a spread of at most 2px, offsets of at most
+// 1px, in a token colour. The design's thin 1px borders, drawn inside or outside a piece.
+const HAIRLINE_OFFSET = new Set(["0", "1px", "-1px"]);
+const HAIRLINE_SPREAD = new Set(["0", "1px", "1.5px", "2px"]);
+
+/** The length in a word such as 12px (not 0, not 50%, not 1.25): its unit, else null. */
+function rawLength(node) {
+  if (node.type !== "word") return null;
+  const u = valueParser.unit(node.value);
+  if (!u || !LENGTH_UNITS.has(u.unit.toLowerCase())) return null;
+  return Number(u.number) === 0 ? null : u.unit;
+}
+
+/** Every node of a value, including inside functions (calc, min, var fallbacks), not url(). */
+function allNodes(value) {
+  const out = [];
+  valueParser(value).walk((node) => {
+    if (node.type === "function" && node.value.toLowerCase() === "url") {
+      return false;
+    }
+    out.push(node);
+    return undefined;
+  });
+  return out;
+}
+
+/** Whether a shadow layer (the nodes between commas) is a token's line. */
+function hairline(layer) {
+  const lengths = [];
+  let colour = false;
+  for (const n of layer) {
+    if (n.type === "function") {
+      const name = (n.nodes[0] && n.nodes[0].value) || "";
+      if (n.value === "var") {
+        // A token. Salesforce's colour, or a token with a fallback, is not one.
+        if (/^--(slds|lwc|sds)/.test(name) || n.nodes.length > 1) return false;
+      }
+      // Any other colour is judged on its own (raw-colour); here only the shape counts.
+      colour = true;
+    } else if (n.type === "word") {
+      if (n.value === "inset") continue;
+      if (valueParser.unit(n.value)) lengths.push(n.value);
+      else colour = true;
+    }
+  }
+  if (!colour || lengths.length < 3 || lengths.length > 4) return false;
+  const [x, y, blur, spread = "0"] = lengths;
+  return (
+    HAIRLINE_OFFSET.has(x) &&
+    HAIRLINE_OFFSET.has(y) &&
+    Number(blur.replace(/px$/, "")) === 0 &&
+    HAIRLINE_SPREAD.has(spread)
+  );
+}
+
+function shadowIsRaw(value) {
+  const top = valueParser(value).nodes;
+  const layers = [[]];
+  for (const n of top) {
+    if (n.type === "div" && n.value === ",") layers.push([]);
+    else if (n.type !== "space" && n.type !== "comment")
+      layers[layers.length - 1].push(n);
+  }
+  return layers.some((layer) => {
+    if (layer.length === 0) return false;
+    if (layer.length === 1) {
+      const n = layer[0];
+      // none, inherit, or one whole token
+      if (n.type === "word")
+        return !/^(none|inherit|initial|unset|revert)$/i.test(n.value);
+      if (n.type === "function" && n.value === "var") {
+        const name = (n.nodes[0] && n.nodes[0].value) || "";
+        // A token, with nothing or "none" or another token to fall back on.
+        const fallback = n.nodes
+          .slice(1)
+          .filter((x) => x.type !== "div" && x.type !== "space");
+        const plain = fallback.every(
+          (x) =>
+            (x.type === "word" && x.value === "none") ||
+            (x.type === "function" && x.value === "var")
+        );
+        return !name.startsWith("--scheduler-") || !plain;
+      }
+      return true;
+    }
+    // Lengths that are tokens (var(), calc() of them) or 0 make a shadow of tokens; a raw one is
+    // allowed only as the hairline's own (a line, not a shadow).
+    return (
+      layer.some((n) =>
+        allNodes(valueParser.stringify(n)).some((m) => rawLength(m))
+      ) && !hairline(layer)
+    );
+  });
+}
+
+/** What is wrong with one declaration: a list of kinds, each once. */
+function kindsOf(prop, value, inTokens) {
+  if (inTokens) return [];
+  const found = new Set();
+  const nodes = allNodes(value);
+  const custom = prop.startsWith("--");
+
+  for (const n of nodes) {
+    if (n.type === "function") {
+      const fn = n.value.toLowerCase();
+      if (COLOUR_FUNCTIONS.has(fn)) found.add("raw-colour");
+      if (fn === "var") {
+        const name = (n.nodes[0] && n.nodes[0].value) || "";
+        const m = /^--scheduler-(.+)$/.exec(name);
+        if (m && OLD_PALETTE.includes(m[1])) found.add("old-palette");
+        // A hook of Salesforce's that we set ourselves, read with our own colour as the fallback
+        // (--slds-c-input-text-color, ours), is how the hooks work; any other read is theirs.
+        const ours = n.nodes
+          .slice(1)
+          .some((x) => /--scheduler-/.test(valueParser.stringify(x)));
+        if (
+          /^--(slds|lwc|sds)/.test(name) &&
+          !(name.startsWith("--slds-c-") && ours)
+        ) {
+          found.add("salesforce-read");
+        }
+      }
+    } else if (n.type === "word") {
+      if (/^#[0-9a-f]{3,8}$/i.test(n.value)) found.add("raw-colour");
+      else if (
+        COLOUR_PROPERTY.test(prop) &&
+        NAMED_COLOURS.has(n.value.toLowerCase())
+      ) {
+        found.add("raw-colour");
+      }
+    }
+  }
+
+  const raw = nodes.some((n) => rawLength(n));
+  if (/^(box|text)-shadow$/.test(prop)) {
+    if (shadowIsRaw(value)) found.add("raw-shadow");
+  } else if (/filter$/.test(prop) && /drop-shadow\(/i.test(value)) {
+    if (raw) found.add("raw-shadow");
+  } else if (prop === "font-size") {
+    if (
+      raw ||
+      nodes.some(
+        (n) => n.type === "word" && SIZE_WORDS.has(n.value.toLowerCase())
+      )
+    ) {
+      found.add("raw-size");
+    }
+  } else if (prop === "font") {
+    if (
+      raw ||
+      nodes.some(
+        (n) => n.type === "word" && SIZE_WORDS.has(n.value.toLowerCase())
+      )
+    ) {
+      found.add("raw-size");
+    }
+  } else if (SPACING_PROPERTY.test(prop)) {
+    if (raw) found.add("raw-spacing");
+  } else if (CORNER_PROPERTY.test(prop)) {
+    if (raw) found.add("raw-corner");
+  } else if (
+    custom &&
+    raw &&
+    !BOX_SIZE_NAME.test(prop.replace(/^--(scheduler-)?/, ""))
+  ) {
+    found.add("raw-spacing");
+  }
+  return [...found];
+}
+
+/** Findings of one stylesheet: { file, line, kind, property, value, text }. */
+function findDrift(text, file, lineOffset = 0) {
+  const inTokens = file === TOKENS;
+  const out = [];
+  const root = postcss.parse(text, { from: file });
+  root.walkDecls((decl) => {
+    const value = decl.value.replace(/\s+/g, " ").trim();
+    for (const kind of kindsOf(decl.prop.toLowerCase(), value, inTokens)) {
+      out.push({
+        file,
+        line: decl.source.start.line + lineOffset,
+        kind,
+        property: decl.prop.toLowerCase(),
+        value,
+        text: `${decl.prop}: ${value}`
+      });
+    }
+  });
+  return out;
+}
+
+/** Findings in the style="..." of a template. A dynamic style={...} is not text and is skipped. */
+function findInTemplate(html, file) {
+  const out = [];
+  for (const m of html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const body = m[1] !== undefined ? m[1] : m[2];
+    const bodyAt = m.index + m[0].indexOf(body, m[0].indexOf("="));
+    const line = html.slice(0, bodyAt).split("\n").length;
+    try {
+      out.push(...findDrift(`.x{${body}}`, file, line - 1));
+    } catch {
+      // Not a plain list of declarations: nothing to read.
+    }
+  }
+  return out;
+}
+
+/** The files in scope: the stylesheets we wrote and the templates, never the tokens' own. */
+function filesInScope(root = ROOT) {
+  // Tracked and new (not yet added) files, so a file a person has just made is read before commit.
+  const listed = execFileSync(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { cwd: root, encoding: "utf8" }
+  )
+    .split("\0")
+    .filter(Boolean);
+  const tracked = [...new Set(listed)].filter((f) =>
+    fs.existsSync(path.join(root, f))
+  );
+  const styles = tracked.filter(
+    (f) =>
+      !f.includes("/__tests__/") &&
+      f !== TOKENS &&
+      (/^force-app\/main\/default\/lwc\/[^/]+\/[^/]+\.css$/.test(f) ||
+        /^force-app\/main\/default\/staticresources\/[^/]+\.css$/.test(f) ||
+        /^cloudflare\/app\/page\/[^/]+\.css$/.test(f))
+  );
+  const templates = tracked.filter(
+    (f) =>
+      !f.includes("/__tests__/") &&
+      (/^force-app\/main\/default\/lwc\/[^/]+\/[^/]+\.html$/.test(f) ||
+        /^cloudflare\/app\/page\/[^/]+\.html$/.test(f))
+  );
+  return { styles, templates };
+}
+
+function scanAll(root = ROOT) {
+  const { styles, templates } = filesInScope(root);
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const found = [];
+  for (const f of styles) found.push(...findDrift(read(f), f));
+  for (const f of templates) found.push(...findInTemplate(read(f), f));
+  return { found, scanned: [...styles, ...templates] };
+}
+
+/**
+ * Judge findings against the two lists. Returns { problems, counts }, counts being each file's
+ * findings that no exception covers.
+ */
+function judge(found, lists, scanned) {
+  const problems = [];
+  const exceptions = lists.exceptions || [];
+  const still = lists.stillToRestyle || {};
+
+  const covered = new Set();
+  const used = exceptions.map(() => 0);
+  exceptions.forEach((e) => {
+    if (!e.reason || !String(e.reason).trim()) {
+      problems.push(
+        `Exception ${e.file} ${e.kind} ${e.property}: ${e.value} has no reason. Say why it stays.`
+      );
+    }
+    if (!(e.count >= 1))
+      problems.push(
+        `Exception ${e.file} ${e.property}: ${e.value} has no count.`
+      );
+    if (e.file === TOKENS)
+      problems.push(
+        `${TOKENS} holds the raw values already; it needs no exception.`
+      );
+  });
+  found.forEach((f, idx) => {
+    const i = exceptions.findIndex(
+      (e, k) =>
+        e.file === f.file &&
+        e.kind === f.kind &&
+        e.property === f.property &&
+        e.value === f.value &&
+        used[k] < e.count
+    );
+    if (i >= 0) {
+      used[i]++;
+      covered.add(idx);
+    }
+  });
+  exceptions.forEach((e, i) => {
+    if (used[i] < e.count) {
+      problems.push(
+        `Exception covers ${used[i]} of ${e.count}: ${e.file} ${e.kind} ${e.property}: ${e.value}. Lower or take out the entry.`
+      );
+    }
+  });
+
+  const counts = {};
+  const where = {};
+  found.forEach((f, idx) => {
+    if (covered.has(idx)) return;
+    counts[f.file] = (counts[f.file] || 0) + 1;
+    (where[f.file] ||= []).push(f);
+  });
+
+  for (const file of Object.keys(counts).sort()) {
+    const listed = still[file];
+    const n = counts[file];
+    if (listed === undefined) {
+      problems.push(
+        `${file}: ${n} raw or old style value(s), and the file is not on the still-to-restyle list. Use the tokens:\n` +
+          where[file]
+            .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
+            .join("\n")
+      );
+    } else if (n > listed) {
+      problems.push(
+        `${file}: ${n} values now, ${listed} on the still-to-restyle list. It got worse:\n` +
+          where[file]
+            .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
+            .join("\n")
+      );
+    } else if (n < listed) {
+      problems.push(
+        `${file}: ${n} values now, ${listed} on the list. Lower its count in ${LISTS} to ${n}.`
+      );
+    }
+  }
+  for (const file of Object.keys(still).sort()) {
+    if (file === TOKENS) {
+      problems.push(
+        `${TOKENS} holds the raw values; it is never on the still-to-restyle list.`
+      );
+    } else if (!scanned.includes(file)) {
+      problems.push(
+        `${file} is on the still-to-restyle list and is not a style file in scope. Take it off.`
+      );
+    } else if (!counts[file]) {
+      problems.push(
+        `${file} is clean now. Take it off the still-to-restyle list in ${LISTS}.`
+      );
+    }
+  }
+  return { problems, counts };
+}
+
+function readLists(root = ROOT) {
+  return JSON.parse(fs.readFileSync(path.join(root, LISTS), "utf8"));
+}
+
+/** Which old colours are still read, and in which files. */
+function oldPaletteUse() {
+  const { found } = scanAll();
+  const use = {};
+  for (const f of found) {
+    if (f.kind !== "old-palette") continue;
+    for (const m of f.value.matchAll(/var\(\s*--scheduler-([a-z-]+)/g)) {
+      if (OLD_PALETTE.includes(m[1])) (use[m[1]] ||= new Set()).add(f.file);
+    }
+  }
+  return use;
+}
+
+function main(argv = process.argv.slice(2)) {
+  if (argv.includes("--old-palette")) {
+    const use = oldPaletteUse();
+    for (const name of OLD_PALETTE) {
+      const files = [...(use[name] || [])].sort();
+      console.log(
+        `--scheduler-${name}: ${files.length ? files.join(", ") : "nobody"}`
+      );
+    }
+    return 0;
+  }
+  const { found, scanned } = scanAll();
+  const { problems, counts } = judge(found, readLists(), scanned);
+  if (problems.length) {
+    console.error(
+      `Style check failed (${problems.length}). Every style says var(--scheduler-...); see ${LISTS}:`
+    );
+    for (const p of problems) console.error(`  ${p}`);
+    return 1;
+  }
+  const open = Object.values(counts).reduce((a, b) => a + b, 0);
+  console.log(
+    `Style check passed: ${scanned.length} files; ${open} value(s) in ${Object.keys(counts).length} file(s) still to restyle.`
+  );
+  return 0;
+}
+
+if (require.main === module) process.exitCode = main();
+
+module.exports = {
+  findDrift,
+  findInTemplate,
+  judge,
+  scanAll,
+  readLists,
+  oldPaletteUse,
+  main,
+  OLD_PALETTE
+};

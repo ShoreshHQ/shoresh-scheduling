@@ -1,0 +1,306 @@
+{
+  "exceptions": [
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-colour",
+      "property": "color",
+      "value": "#000",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-colour",
+      "property": "background",
+      "value": "#fff",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "10pt",
+      "count": 2,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "gap",
+      "value": "12pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "0 0 12pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "padding-bottom",
+      "value": "6pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-colour",
+      "property": "border-bottom",
+      "value": "0.75pt solid #000",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "16pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "9pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "gap",
+      "value": "14pt 12pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "gap",
+      "value": "6pt",
+      "count": 2,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "0 0 4pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "padding-bottom",
+      "value": "3pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-colour",
+      "property": "border-bottom",
+      "value": "0.5pt solid #000",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "padding",
+      "value": "1.5pt 0",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "18pt 0 0",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/rosterPrint/rosterPrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "8pt",
+      "count": 1,
+      "reason": "The printed roster: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-colour",
+      "property": "color",
+      "value": "#000",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-colour",
+      "property": "background",
+      "value": "#fff",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "10pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-spacing",
+      "property": "gap",
+      "value": "12pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "0 0 8pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "16pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "9pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-colour",
+      "property": "border",
+      "value": "0.75pt solid #000",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-spacing",
+      "property": "padding",
+      "value": "4pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "8pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-size",
+      "property": "font-size",
+      "value": "12pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "8pt 0 0",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-spacing",
+      "property": "margin-right",
+      "value": "2pt",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/lwc/schedulePrint/schedulePrint.css",
+      "kind": "raw-colour",
+      "property": "stroke",
+      "value": "#000",
+      "count": 1,
+      "reason": "The printed schedule: black on white and sizes in points, because a printed page is measured in points and prints in black, not in the screen's palette or type steps."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "raw-colour",
+      "property": "background",
+      "value": "#fff",
+      "count": 1,
+      "reason": "The print sheet for the page itself: white paper and a margin in millimetres (@page), which a printer measures, not the screen's steps."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "raw-spacing",
+      "property": "margin",
+      "value": "12mm",
+      "count": 1,
+      "reason": "The print sheet for the page itself: white paper and a margin in millimetres (@page), which a printer measures, not the screen's steps."
+    }
+  ],
+  "stillToRestyle": {
+    "cloudflare/app/page/page.css": 69,
+    "force-app/main/default/lwc/about/about.css": 3,
+    "force-app/main/default/lwc/activityDetails/activityDetails.css": 9,
+    "force-app/main/default/lwc/applyWeeks/applyWeeks.css": 3,
+    "force-app/main/default/lwc/buildPalette/buildPalette.css": 2,
+    "force-app/main/default/lwc/campLabels/campLabels.css": 1,
+    "force-app/main/default/lwc/choicesImport/choicesImport.css": 7,
+    "force-app/main/default/lwc/clicks/clicks.css": 1,
+    "force-app/main/default/lwc/dot/dot.css": 16,
+    "force-app/main/default/lwc/editableTable/editableTable.css": 28,
+    "force-app/main/default/lwc/electiveDetails/electiveDetails.css": 4,
+    "force-app/main/default/lwc/electiveSeats/electiveSeats.css": 7,
+    "force-app/main/default/lwc/emptyState/emptyState.css": 5,
+    "force-app/main/default/lwc/generatedSchedule/generatedSchedule.css": 10,
+    "force-app/main/default/lwc/guessMark/guessMark.css": 1,
+    "force-app/main/default/lwc/guide/guide.css": 2,
+    "force-app/main/default/lwc/importScreen/importScreen.css": 7,
+    "force-app/main/default/lwc/learned/learned.css": 3,
+    "force-app/main/default/lwc/listImport/listImport.css": 9,
+    "force-app/main/default/lwc/manualBuild/manualBuild.css": 1,
+    "force-app/main/default/lwc/menu/menu.css": 1,
+    "force-app/main/default/lwc/namePick/namePick.css": 10,
+    "force-app/main/default/lwc/roots/roots.css": 4,
+    "force-app/main/default/lwc/rootsGlimpse/rootsGlimpse.css": 2,
+    "force-app/main/default/lwc/rootsHandFace/rootsHandFace.css": 6,
+    "force-app/main/default/lwc/scheduleBar/scheduleBar.css": 7,
+    "force-app/main/default/lwc/scheduleGrid/scheduleGrid.css": 11,
+    "force-app/main/default/lwc/scheduleScreen/scheduleScreen.css": 17,
+    "force-app/main/default/lwc/schedules/schedules.css": 4,
+    "force-app/main/default/lwc/setupMatch/setupMatch.css": 12,
+    "force-app/main/default/lwc/specialDetails/specialDetails.css": 2,
+    "force-app/main/default/lwc/specialSchedule/specialSchedule.css": 5,
+    "force-app/main/default/lwc/versions/versions.css": 7,
+    "force-app/main/default/lwc/weekChecks/weekChecks.css": 1,
+    "force-app/main/default/lwc/weekEditor/weekEditor.css": 28,
+    "force-app/main/default/staticresources/Table.css": 9
+  }
+}
