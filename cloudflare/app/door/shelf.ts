@@ -4,7 +4,7 @@
  * IndexedDB outlives the tab, so all that is written there is sealed with a key only the tab's
  * sessionStorage has: a new tab, or another visitor, can't read it. The browser gives a closed tab it opens
  * again its key back, and may leave the key in its own files for a while, so how long a camp may still be
- * read is door/tab.ts's. What no tab may read any more is deleted by any page of the app (`tidy`).
+ * read is door/tab.ts's. Any page of the app deletes what is older (`tidy`).
  *
  * It is a log. A save adds one record of the rows it changed, writes the camp over the one before if
  * that changed, and says so in the head, in one step. Every record is sealed to its place, and the
@@ -13,17 +13,7 @@
  */
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import type { KeptRow } from "./kept.ts";
-import {
-  DAY,
-  DayOver,
-  held,
-  hold,
-  holdToItsDay,
-  idsHere,
-  isOwn,
-  signs,
-  unsign
-} from "./tab.ts";
+import { held, isOver } from "./tab.ts";
 
 /** What one save changes. */
 export interface Save {
@@ -64,15 +54,14 @@ const LONG = { records: 200, bytes: 4_000_000 };
 const QUIET = 1_000;
 
 const [HEADS, RECORDS] = ["heads", "records"];
-const LOCK = "app-kept ";
 
 interface Sealed {
   readonly nonce: Uint8Array<ArrayBuffer>;
   readonly data: ArrayBuffer;
 }
 interface Head extends Sealed {
-  /** When it was last written: all that anyone without the key can read. */
-  readonly used: number;
+  /** When the camp was chosen: all that anyone without the key can read, and sealed to it. */
+  readonly started: number;
 }
 /** Which records there are: `first` up to `next`, and the save the camp was last written at. */
 interface Which {
@@ -80,12 +69,12 @@ interface Which {
   readonly next: number;
   readonly camp: number;
   readonly file: string | null;
-  /** When the camp was chosen, in the tab this one was copied from too. */
-  readonly started: number;
 }
 interface Mine {
   readonly id: string;
   readonly key: CryptoKey;
+  /** When the camp was chosen, in the tab this one was copied from too. */
+  readonly started: number;
 }
 
 const done = <T>(asked: IDBRequest<T>): Promise<T> =>
@@ -160,6 +149,8 @@ const allOf = (id: string): IDBKeyRange => IDBKeyRange.bound([id], [id, []]);
 const placed = (id: string, place: string): Uint8Array<ArrayBuffer> =>
   new TextEncoder().encode(`${id} ${place}`);
 
+const headOf = ({ started }: Mine): string => `head ${String(started)}`;
+
 async function sealed(
   { id, key }: Mine,
   place: string,
@@ -187,46 +178,22 @@ async function unsealed(
   return JSON.parse(new TextDecoder().decode(text));
 }
 
-/** All this tab keeps, the camps it isn't showing too: what a page holds, nobody deletes. */
-export function holdAll(): void {
-  try {
-    for (const id of idsHere()) {
-      hold(LOCK + id).granted.catch(() => undefined);
-    }
-  } catch {
-    // A tab that keeps nothing has nothing to hold.
-  }
-}
-
-/**
- * Deletes what no page holds and no tab may read any more: signed for as its page was left, and not back in
- * time; or never signed for, as when a tab sleeps, crashed or can't be told from one asleep, and a day old, which no camp outlives.
- */
+/** Deletes every camp whose day is up, whoever has it open: that page saves nothing more (`forItsDay`). */
 export async function tidy(): Promise<void> {
   const db = await opened();
   try {
-    const { held: locks = [] } = await navigator.locks.query();
-    const open = new Set(locks.map(({ name }) => name));
     await step(db, async (heads, records) => {
       const [ids, all] = await Promise.all([
         done(heads.getAllKeys()),
         done(heads.getAll() as IDBRequest<Head[]>)
       ]);
-      const now = Date.now();
-      const left = signs();
-      all.forEach(({ used }, at) => {
-        const id = ids[at] as string;
-        if (!open.has(LOCK + id) && now >= (left.get(id) ?? used + DAY)) {
+      all.forEach(({ started }, at) => {
+        if (isOver(started)) {
+          const id = ids[at] as string;
           heads.delete(id);
           records.delete(allOf(id));
         }
       });
-      // A sign goes the time after what it was for.
-      for (const id of left.keys()) {
-        if (!ids.includes(id)) {
-          unsign(id);
-        }
-      }
     });
   } finally {
     db.close();
@@ -250,9 +217,14 @@ export async function fromTab(
   if (said === null) {
     return null;
   }
-  const { id, key } = JSON.parse(said) as { id: string; key: JsonWebKey };
+  const { id, key, started } = JSON.parse(said) as {
+    id: string;
+    key: JsonWebKey;
+    started: number;
+  };
   return {
     id,
+    started,
     key: await crypto.subtle.importKey("jwk", key, "AES-GCM", false, [
       "encrypt",
       "decrypt"
@@ -260,7 +232,8 @@ export async function fromTab(
   };
 }
 
-const newOne = async (): Promise<Mine> => ({
+const newOne = async (started: number): Promise<Mine> => ({
+  started,
   id: crypto.randomUUID(),
   key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
     "encrypt",
@@ -294,7 +267,7 @@ export async function readAll(db: IDBDatabase, mine: Mine): Promise<Read> {
   if (head === undefined) {
     throw new Error("nothing is there");
   }
-  const which = (await unsealed(mine, "head", head)) as Which;
+  const which = (await unsealed(mine, headOf(mine), head)) as Which;
   const there = new Map(
     keys.map((key, at) => [String((key as unknown[])[1]), records[at]])
   );
@@ -343,7 +316,7 @@ async function readTwice(db: IDBDatabase, mine: Mine): Promise<Read> {
 
 /** Keeps it in memory only: for a browser that keeps nothing. */
 const EMPTY: Read = {
-  which: { first: 0, next: 0, camp: -1, file: null, started: 0 },
+  which: { first: 0, next: 0, camp: -1, file: null },
   camp: null,
   rows: [],
   head: null,
@@ -354,11 +327,15 @@ const EMPTY: Read = {
 const hadIn = ({ which, camp, rows }: Read): Shelf["had"] =>
   camp === null && rows.length === 0 ? null : { file: which.file, camp, rows };
 
-export const forgetful = (isLost: boolean, read = EMPTY): Shelf => ({
+export const forgetful = (
+  isLost: boolean,
+  read = EMPTY,
+  started = Date.now()
+): Shelf => ({
   had: hadIn(read),
   isLost,
   isForgetful: true,
-  started: read.which.started || Date.now(),
+  started,
   keep: () => Promise.resolve(),
   clear: () => Promise.resolve()
 });
@@ -387,7 +364,7 @@ class InDatabase implements Shelf {
     this.#mine = mine;
     this.#which = read.which;
     this.isLost = isLost;
-    this.started = read.which.started;
+    this.started = mine.started;
     this.#head = read.head;
     this.#whole = read.whole;
     this.#since = read.since;
@@ -465,8 +442,7 @@ class InDatabase implements Shelf {
         first,
         next: next + 1,
         camp: campText === null ? this.#which.camp : next,
-        file,
-        started: this.started
+        file
       },
       JSON.stringify(rows),
       campText
@@ -486,8 +462,7 @@ class InDatabase implements Shelf {
         first: next,
         next: next + 1,
         camp: camp === null ? -1 : next,
-        file,
-        started: this.started
+        file
       },
       JSON.stringify(all()),
       camp === null ? null : JSON.stringify(camp),
@@ -511,7 +486,7 @@ class InDatabase implements Shelf {
     const mine = this.#mine;
     const place = which.next - 1;
     const [head, record, campRecord] = await Promise.all([
-      sealed(mine, "head", JSON.stringify(which)),
+      sealed(mine, headOf(mine), JSON.stringify(which)),
       sealed(mine, String(place), rows),
       camp === null ? null : sealed(mine, `camp ${String(place)}`, camp)
     ]);
@@ -539,7 +514,7 @@ class InDatabase implements Shelf {
         if (campRecord !== null) {
           records.put(campRecord, [mine.id, "camp"]);
         }
-        heads.put({ ...head, used: Date.now() }, mine.id);
+        heads.put({ ...head, started: mine.started }, mine.id);
         return true;
       });
       if (!isWritten) {
@@ -568,12 +543,13 @@ class InDatabase implements Shelf {
 }
 
 /**
- * `where`: the camp's own name in this tab (tab.ts, `nameOf`), once `comesBack` said it may be read. Throws
- * `TooSlow` when the browser took too long to read it: it stays there, to be asked for again. Throws `DayOver` when its day is up.
+ * `where`: the camp's own name in this tab (tab.ts, `nameOf`), once `endDay` left it there. Throws `TooSlow`
+ * when the browser took too long to read it: it stays there, to be asked for again.
  */
 export async function openShelf(where: string): Promise<Shelf> {
   let read = EMPTY;
   let isLost = false;
+  let started = Date.now();
   try {
     const tab = sessionStorage;
     const isThere = tab.getItem(where) !== null;
@@ -589,19 +565,18 @@ export async function openShelf(where: string): Promise<Shelf> {
     if (isThere) {
       try {
         const before = await fromTab(tab, where);
-        // What came with a copied tab stays the first tab's, asleep or not. One's own is held already (`holdAll`),
-        // and the page before this one has let go: `isOwn` waits for that.
-        const isMine = before !== null && (await isOwn(before.id));
         if (before === null) {
           throw new Error("no key");
         }
+        // Before it is read: the page that had it may still be writing.
+        const isMine = await held(before.id);
         read = await readTwice(db, before);
-        holdToItsDay(read.which.started);
         if (isMine) {
           return new InDatabase(db, before, read, false);
         }
+        ({ started } = before);
       } catch (error) {
-        if (error instanceof TooSlow || error instanceof DayOver) {
+        if (error instanceof TooSlow) {
           throw error;
         }
         read = EMPTY;
@@ -609,19 +584,14 @@ export async function openShelf(where: string): Promise<Shelf> {
         console.error("What this tab kept can't be read, so it isn't used.");
       }
     }
-    // New here; or a copy, as far as anyone can tell: it keeps its own from now on.
-    const mine = await newOne();
-    await held(LOCK + mine.id);
+    // New here; or open in another tab, one of the two a copy: it keeps its own from now on, with the same day.
+    const mine = await newOne(started);
+    await held(mine.id);
     const { file } = read.which;
-    const started = read.which.started || Date.now();
     const shelf = new InDatabase(
       db,
       mine,
-      {
-        ...read,
-        head: null,
-        which: { ...EMPTY.which, file, started }
-      },
+      { ...read, head: null, which: { ...EMPTY.which, file } },
       isLost
     );
     await shelf.keep({
@@ -635,9 +605,9 @@ export async function openShelf(where: string): Promise<Shelf> {
     tab.setItem(where, JSON.stringify({ id: mine.id, key, started }));
     return shelf;
   } catch (error) {
-    if (error instanceof TooSlow || error instanceof DayOver) {
+    if (error instanceof TooSlow) {
       throw error;
     }
-    return forgetful(isLost, read);
+    return forgetful(isLost, read, started);
   }
 }

@@ -192,37 +192,27 @@ program fills yet, and would double-book them.
 - **What:** the camp once anything in it is changed, and the rows added, changed or deleted here. The rows the camp's
   file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
   over the old one isn't used, and the page says so once.
-- **How long: as long as its tab, and a day at most** (Greg, 2026-12-25; `door/tab.ts`, walked in
-  `test/tab-walk.test.ts` and `tab-minute-walk.test.ts`). It goes on through a reload, Back and Forward, other tabs, another window and the first
-  page. A day after a camp was chosen it is erased at the next save, opening or look, and the first page says so once.
-  A copied tab has the first one's day. A clock set back counts as no time gone by.
-- **Closed or asleep, in Chrome and Edge:** a tab notes the time every 10 seconds and as its page is left. One that
-  comes back over a minute after its last note gives up its key before anything is read, and goes to the first page,
-  unless the browser says it had only put the tab to sleep (`document.wasDiscarded`). Back within the minute, a closed
-  tab, a restored session or a crash goes on. A tab that spent over a minute on another site starts over, unless the
-  browser still has the page as it was left; so does one whose reload had no connection for that long.
-- **In Safari and Firefox a closed tab that is opened again within the day can bring its camp back.** They never say
-  that a tab was only asleep ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Document/wasDiscarded)), and shut
-  down background tabs, on phones often. The work is kept there until the day after the camp was chosen (Greg, 2026-12-25).
-  The page goes by whether the browser can say so, never by its name.
+- **How long: a day from when it was chosen, in every browser** (Greg, 2026-12-25; `door/tab.ts`, walked in
+  `test/tab-walk.test.ts`), whether its tab is open, asleep or closed, and however much it is used. Then it is erased,
+  and the first page says so once. A copied tab has the first one's day. A clock set back counts as no time gone by.
+- **Until then** it goes on through a reload, Back and Forward, sleep, a crash and other sites. Closing the tab doesn't
+  erase it, but only the browser's own "reopen closed tab", or bringing its tabs back, shows it again: a new tab, or the
+  address typed again, starts at the first page with no camp.
 - **How it is kept:** in the browser's IndexedDB, sealed (AES-GCM) with a key the browser makes for each camp in each
-  tab, and holds only in that tab's `sessionStorage`. A new tab or another visitor can't read it. A copied tab gets a key and a
-  copy of its own. So does any page that can't prove it is still the first tab, as after sleep, a crash or another
-  site: a copy of a sleeping tab looks the same. The earlier record is then left to go with its day.
+  tab, and holds only in that tab's `sessionStorage`. A new tab or another visitor can't read it.
+- **A copied tab:** one page at a time holds a camp (Web Locks), from before it is read. A tab that finds its camp held
+  by another takes a copy under a key of its own, so two open tabs never write to the same one. If a sleeping tab is
+  copied, and the copy changed and closed, the sleeping tab wakes with the copy's changes.
 - **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
   repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
   second with no save.
 - **What repeats inside it isn't packed:** packing takes 16.0 million characters to 3.8, but opens them in 23 ms, not
   13, and holds the page 115 ms at each fold (2026-12-25, on a Mac). It would save only disk.
-- **What stays on the disk:** the sealed records, with a random id and when they were last written. In Chrome and Edge
-  any open page of the app deletes those of a tab closed while in front within three minutes or so. All others stay up
-  to a day after their last save: a tab closed from another one, or with the whole browser, can't be told from one put
-  to sleep, one that slept or crashed may come back, and Safari and Firefox say neither. All stay longer, sealed, if
-  the app isn't opened there again.
-- **A copied tab ends only what is its own:** a camp it came with and hasn't opened stays the first tab's. When a
-  camp's day is up, every other in that tab whose day is up goes with it; one within its day stays.
+- **What stays on the disk, and how long:** the sealed records, with a random id and when the camp was chosen, up to a
+  day from then. Any open page of the app deletes, each minute, every camp whose day is up. They stay longer, sealed,
+  only if the app isn't opened again in that browser.
 - **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it
-  there for a while. The app won't use it after the minute (in Safari and Firefox, the day), but someone who takes the whole
+  there for a while. The app won't use it after the day, but someone who takes the whole
   browser profile could. Deleted records and keys can still be in that profile until the browser clears them from its files, which can be later.
 - **A browser that keeps nothing** (no IndexedDB, or it refuses): the camp works in memory, and the page says once that
   a reload loses the changes. One that has no more room refuses the save in a sentence.

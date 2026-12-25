@@ -92,10 +92,7 @@ export async function keepFirst(
   await withShelves(page);
   await page.evaluate(
     async ([where, all]) => {
-      const { comesBack, openShelf } = (globalThis as unknown as WithShelves)
-        .shelves;
-      // As a page of the app does: this tab is here.
-      comesBack();
+      const { openShelf } = (globalThis as unknown as WithShelves).shelves;
       const shelf = await openShelf(where);
       await shelf.keep({
         camp: null,

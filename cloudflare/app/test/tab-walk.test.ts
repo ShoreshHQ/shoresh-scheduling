@@ -1,6 +1,6 @@
 /**
- * How long a preview camp lives (door/tab.ts), in a real Chrome with real tabs: through a reload, Back and
- * Forward, a copy and the browser's own sleep; not through its tab being closed, nor longer than a day.
+ * How long a preview camp lives (door/tab.ts), in a real Chrome with real tabs: a day, whether its tab is
+ * open, asleep or closed.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -15,7 +15,6 @@ import {
   kept,
   MEDIUM,
   RealTabs,
-  signed,
   rename,
   SENTENCE,
   up
@@ -52,22 +51,15 @@ describe("how long a preview camp lives", () => {
       await isFresh(await real.camp());
     }));
 
-  /** From now on this tab's clock is this many hours on, through a reload too unless it is only `here`. */
-  async function later(page: Page, hours: number, here = false): Promise<void> {
-    const turn = (ms: number): void => {
-      const now = Date.now.bind(Date);
-      Date.now = () => now() + ms;
-      const { timeOrigin } = performance;
-      Object.defineProperty(performance, "timeOrigin", {
-        configurable: true,
-        value: timeOrigin + ms
-      });
-    };
-    const ms = hours * 3_600_000;
-    if (!here) {
-      await page.addInitScript(turn, ms);
-    }
-    await page.evaluate(turn, ms);
+  /** The clock is this many hours on. */
+  const turn = (hours: number): void => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + hours * 3_600_000;
+  };
+  /** From now on this tab's is, through a reload too. */
+  async function later(page: Page, hours: number): Promise<void> {
+    await page.addInitScript(turn, hours);
+    await page.evaluate(turn, hours);
   }
   const comesBackToIt = async (page: Page): Promise<void> => {
     await page.bringToFront();
@@ -116,7 +108,7 @@ describe("how long a preview camp lives", () => {
       assert.notEqual(await firstBunk(page), "Oak Owls");
     }));
 
-  it("starts over at a reload just after the day, in a tab that slept through it, and in one left on another camp", () =>
+  it("starts over at a reload just after the day, and in a tab that slept through it", () =>
     RealTabs.walked(async (real) => {
       const page = await real.camp();
       await rename(page, "Acorn Owls");
@@ -126,16 +118,107 @@ describe("how long a preview camp lives", () => {
 
       const asleep = await real.camp();
       await rename(asleep, "Acorn Owls");
-      await asleep.evaluate(() => {
-        // As if it fell asleep a day ago: nothing says it was here since.
-        Storage.prototype.setItem = () => undefined;
-        sessionStorage["app-here"] = String(Date.now() - 25 * 3_600_000);
-      });
       const wakes = await real.sleeps(asleep);
+      await real.context.addInitScript(turn, 24);
       await isFirst(await wakes(), true);
     }));
 
-  it("a copied tab ends only what is its own: closed, or its day up, the first tab has all its camps, asleep too", () =>
+  it("ends in a tab left open that nobody touches, and is off the disk", () =>
+    RealTabs.walked(async (real) => {
+      await real.context.addInitScript(() => {
+        // What the page does each minute, it does at once.
+        const every = globalThis.setInterval.bind(globalThis);
+        globalThis.setInterval = ((doing: () => void, ms: number) =>
+          every(doing, ms === 60_000 ? 100 : ms)) as typeof setInterval;
+      });
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      await page.waitForTimeout(500);
+      assert.equal((await camps(page)).length, 1);
+      await later(page, 24);
+      await page.waitForURL(FIRST);
+      await isFirst(page, true);
+      await isGone(page, await camps(page));
+    }));
+
+  /** Its page deletes them as it opens. */
+  async function isGone(page: Page, ids: readonly string[]): Promise<void> {
+    for (let n = 0; (await camps(page)).some((id) => ids.includes(id)); n++) {
+      assert.ok(n < 50, "it was never deleted");
+      await page.waitForTimeout(100);
+    }
+  }
+
+  it("closed, it is there when the tab is opened again, and in no new tab; a day after it was chosen it is gone", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      const ids = await kept(page);
+      await later(page, 23);
+      // Late in its day: that gives it no more.
+      await rename(page, "Acorn Owls");
+      await page.close();
+      await real.context.addInitScript(turn, 23.9);
+      const other = await real.camp("small");
+      await isFresh(await real.camp());
+      const reopened = await real.reopen("medium");
+      assert.equal(await firstBunk(reopened), "Acorn Owls");
+      assert.deepEqual(await kept(reopened), ids);
+      await reopened.close();
+      await real.context.addInitScript(turn, 0.1);
+      await other.goto(new URL("../", real.url("medium")).href);
+      await isGone(other, ids);
+      await isFirst(await real.reopen("medium"), true);
+    }));
+
+  for (const how of ["closed", "crashed"] as const) {
+    it(`goes on when the browser was ${how} and opens again hours later with all it had`, () =>
+      RealTabs.walked(async (real) => {
+        const page = await real.camp();
+        await rename(page, "Acorn Owls");
+        // Chrome writes what a tab keeps to its disk every few seconds.
+        await page.waitForTimeout(12_000);
+        await real.restarts(how);
+        await real.context.addInitScript(turn, 20);
+        const back = await real.pageAt();
+        await back.bringToFront();
+        await back.reload();
+        assert.equal(await firstBunk(back), "Acorn Owls");
+      }));
+  }
+
+  it("goes on when it is back hours later from another site, and in a tab that slept as long", () =>
+    RealTabs.walked(async (real) => {
+      const [page, asleep] = [await real.camp(), await real.camp()];
+      for (const one of [page, asleep]) {
+        await rename(one, "Acorn Owls");
+      }
+      const wakes = await real.sleeps(asleep);
+      await page.goto("data:text/html,elsewhere");
+      await real.context.addInitScript(turn, 20);
+      await page.evaluate(() => {
+        history.back();
+      });
+      await page.waitForURL(MEDIUM);
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      assert.equal(await firstBunk(await wakes()), "Acorn Owls");
+    }));
+
+  /** Each renames its own and reloads, and has only that; its ids are its own. */
+  async function areApart(first: Page, copy: Page): Promise<void> {
+    await rename(first, "First Owls");
+    await rename(copy, "Copied Owls");
+    await rename(first, "First Owls Again");
+    await first.reload();
+    await copy.reload();
+    assert.equal(await firstBunk(first), "First Owls Again");
+    assert.equal(await firstBunk(copy), "Copied Owls");
+  }
+  const shares = async (one: Page, other: Page): Promise<boolean> => {
+    const ids = await kept(one);
+    return (await kept(other)).some((id) => ids.includes(id));
+  };
+
+  it("a copied tab and the first one, both open, each keep their own, in every camp they had", () =>
     RealTabs.walked(async (real) => {
       const page = await real.camp("small");
       await rename(page, "Acorn Owls");
@@ -143,164 +226,71 @@ describe("how long a preview camp lives", () => {
       await up(page);
       await rename(page, "Oak Owls");
       const ids = await kept(page);
-      assert.equal(ids.length, 2);
-      const [closed, old] = [await real.copyOf(page), await real.copyOf(page)];
-      for (const copy of [closed, old]) {
-        assert.equal(await firstBunk(copy), "Oak Owls");
-        // The one it shows is a copy of its own by now; the other is still the first tab's.
-        const its = await kept(copy);
-        assert.equal(its.filter((id) => ids.includes(id)).length, 1);
-      }
-      const [oldOwn] = (await kept(old)).filter((id) => !ids.includes(id));
-      const wakes = await real.sleeps(page);
-      // Left as any page is, for all it is told: it may be asleep all day.
-      assert.deepEqual(await signed(closed), []);
-      const all = await camps(closed);
-      // Its next page has the others' clock again, as it deletes what is a day old.
-      await later(old, 24, true);
-      await comesBackToIt(old);
-      await isFirst(old, true);
-      // Its own is deleted, at once.
-      for (let n = 0; (await camps(closed)) !== all - 1; n++) {
-        assert.ok(n < 50, "it was never deleted");
-        await closed.waitForTimeout(100);
-      }
-      // Opened only now, with the first tab asleep: still a copy, and changed as one.
-      await closed.goto(real.url("small"));
-      await up(closed);
-      await rename(closed, "Copied Owls");
-      const its = await kept(closed);
-      assert.equal(its.length, 2);
-      await closed.bringToFront();
-      await closed.close();
-      await old.waitForTimeout(500);
-      const whose = new Map([
-        ...ids.map((id) => [id, "the first tab's"] as const),
-        ...its.map((id) => [id, "the closed copy's"] as const),
-        [oldOwn, "the other copy's"] as const
-      ]);
-      const left = (await signed(old)).map((id) => whose.get(id) ?? "whose?");
-      assert.deepEqual(
-        left.filter((one) => one !== "the other copy's"),
-        ["the closed copy's", "the closed copy's"]
-      );
-      const woken = await wakes();
-      assert.equal(await firstBunk(woken), "Oak Owls");
-      await woken.goto(real.url("small"));
-      assert.equal(await firstBunk(woken), "Acorn Owls");
-      assert.equal(await woken.getByRole("alert").count(), 0);
+      const copy = await real.copyOf(page);
+      assert.equal(await firstBunk(copy), "Oak Owls");
+      await areApart(page, copy);
+      // The one the first tab isn't showing is its own too.
+      await copy.goto(real.url("small"));
+      assert.equal(await firstBunk(copy), "Acorn Owls");
+      await rename(copy, "Copied Owls");
+      assert.equal(await shares(page, copy), false);
+      await copy.close();
+      await page.goto(real.url("small"));
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      assert.deepEqual(await kept(page), ids);
     }));
 
-  for (const isSaid of [true, false]) {
-    it(`a copy of a sleeping tab has camps of its own, where the browser ${isSaid ? "says" : "never says"} a tab was asleep`, () =>
-      RealTabs.walked(async (real) => {
-        if (!isSaid) {
-          await real.context.addInitScript(() => {
-            delete (Document.prototype as { wasDiscarded?: boolean })
-              .wasDiscarded;
-            delete (globalThis as { navigation?: unknown }).navigation;
-          });
-        }
-        const page = await real.camp("small");
-        await rename(page, "Acorn Owls");
-        await page.goto(real.url("medium"));
-        await up(page);
-        await rename(page, "Oak Owls");
-        const ids = await kept(page);
-        const wakes = await real.sleeps(page);
-        const copy = await real.copyAsleep(real.url("medium"));
-        assert.equal(await firstBunk(copy), "Oak Owls");
-        await rename(copy, "Copied Owls");
-        await copy.goto(real.url("small"));
-        assert.equal(await firstBunk(copy), "Acorn Owls");
-        const its = await kept(copy);
-        assert.equal(its.length, 2);
-        assert.deepEqual(
-          its.filter((id) => ids.includes(id)),
-          []
-        );
-        const other = await real.camp();
-        await copy.bringToFront();
-        await copy.close();
-        await other.waitForTimeout(500);
-        assert.deepEqual(await signed(other), isSaid ? its.sort() : []);
-        await other.close();
-        const woken = await wakes();
-        assert.equal(await firstBunk(woken), "Oak Owls");
-        await woken.goto(real.url("small"));
-        assert.equal(await firstBunk(woken), "Acorn Owls");
-        assert.equal(await woken.getByRole("alert").count(), 0);
-      }));
-  }
-
-  it("a copy made as the first tab was between two pages has a camp of its own, in a browser that says less", () =>
+  it("a tab copied from a page of ours that isn't the app shares no camp either, once both are open", () =>
     RealTabs.walked(async (real) => {
-      await real.context.addInitScript(() => {
-        delete (globalThis as { navigation?: unknown }).navigation;
-      });
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      await page.goto(new URL("../licences.txt", real.url("medium")).href);
+      const copy = await real.copyOf(page);
+      for (const one of [copy, page]) {
+        await one.goto(real.url("medium"));
+        assert.equal(await firstBunk(one), "Acorn Owls");
+      }
+      await areApart(page, copy);
+      assert.equal(await shares(page, copy), false);
+    }));
+
+  it("a sleeping tab wakes with a camp of its own while its copy is open, and with its copy's once that is closed", () =>
+    RealTabs.walked(async (real) => {
       const page = await real.camp();
       await rename(page, "Oak Owls");
       const ids = await kept(page);
-      await page.evaluate(() => {
-        // What a page leaves as it goes, which the copy then has too.
-        sessionStorage.setItem("app-went", "1");
-      });
-      const copy = await real.copyOf(page);
+      const wakes = await real.sleeps(page);
+      const copy = await real.copyAsleep(real.url("medium"));
       assert.equal(await firstBunk(copy), "Oak Owls");
-      assert.notDeepEqual(await kept(copy), ids);
-      await page.reload();
-      assert.equal(await firstBunk(page), "Oak Owls");
-      assert.deepEqual(await kept(page), ids, "the first tab keeps its own");
-    }));
+      const woken = await wakes();
+      assert.equal(await firstBunk(woken), "Oak Owls");
+      await areApart(woken, copy);
+      assert.equal(await shares(woken, copy), false);
 
-  it("a copy closed before it opened all it came with signs only for what it opened", () =>
-    RealTabs.walked(async (real) => {
-      const page = await real.camp("small");
-      await page.goto(real.url("medium"));
-      await up(page);
-      const ids = await kept(page);
-      const copy = await real.copyOf(page);
-      await firstBunk(copy);
-      const its = (await kept(copy)).filter((id) => !ids.includes(id));
-      assert.equal(its.length, 1);
-      // Asleep, the first tab takes nothing back.
-      await real.sleeps(page);
-      const other = await real.camp();
-      await copy.bringToFront();
-      await copy.close();
-      await other.waitForTimeout(500);
-      assert.deepEqual(await signed(other), its);
+      const again = await real.sleeps(woken);
+      const second = await real.copyAsleep(real.url("medium"));
+      await rename(second, "Second Owls");
+      await second.close();
+      const last = await again();
+      assert.equal(await firstBunk(last), "Second Owls");
+      assert.equal(await last.getByRole("alert").count(), 0);
+      assert.deepEqual(
+        (await camps(last)).sort(),
+        [...ids, ...(await kept(last))].sort(),
+        "nothing was deleted, and nothing is there twice"
+      );
     }));
 
   it("a copy made twelve hours on has twelve more, not a day of its own", () =>
     RealTabs.walked(async (real) => {
       const page = await real.camp();
       await rename(page, "Acorn Owls");
-      const halfADay = (): void => {
-        const now = Date.now.bind(Date);
-        Date.now = () => now() + 12 * 3_600_000;
-      };
-      await real.context.addInitScript(halfADay);
+      await real.context.addInitScript(turn, 12);
       const copy = await real.copyOf(page);
       assert.equal(await firstBunk(copy), "Acorn Owls");
-      await copy.evaluate(halfADay);
+      await copy.evaluate(turn, 12);
       await comesBackToIt(copy);
       await isFirst(copy, true);
-    }));
-
-  it("signs for a camp whose tab is closed in front, and not when it is closed from another tab", () =>
-    RealTabs.walked(async (real) => {
-      const other = await real.camp();
-      const [front, back] = [await real.camp(), await real.camp()];
-      const ids = await kept(front);
-      await real.tabs.bringToFront();
-      await back.close();
-      await other.waitForTimeout(500);
-      assert.deepEqual(await signed(other), []);
-      await front.bringToFront();
-      await front.close();
-      await other.waitForTimeout(500);
-      assert.deepEqual(await signed(other), ids);
     }));
 
   it("a camp chosen later than one whose day is up stays", () =>

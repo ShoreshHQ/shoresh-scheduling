@@ -48,7 +48,6 @@ declare const chrome: {
     restore: (id: string) => Promise<unknown>;
   };
 };
-export const PAST_A_MINUTE = 66_000;
 export const MEDIUM = /\/try\/medium\/$/;
 export const FIRST = /\/try\/$/;
 export const SENTENCE = "The preview starts over after a day.";
@@ -117,29 +116,20 @@ export const kept = (page: Page): Promise<string[]> =>
       )
   );
 
-/** The ids that may be deleted, their page having been left. */
-export const signed = (page: Page): Promise<string[]> =>
-  page.evaluate(() =>
-    Object.keys(localStorage)
-      .filter((one) => one.startsWith("app-left "))
-      .map((one) => one.slice("app-left ".length))
-      .sort()
-  );
-
-/** How many camps are on this computer. */
-export async function camps(page: Page): Promise<number> {
+/** The ids of the camps on this computer. */
+export async function camps(page: Page): Promise<string[]> {
   await withShelves(page);
   return page.evaluate(async () => {
     const { opened } = (globalThis as unknown as WithShelves).shelves;
     const db = await opened();
-    const asked = db.transaction("heads").objectStore("heads").count();
-    const count = await new Promise<number>((resolve) => {
+    const asked = db.transaction("heads").objectStore("heads").getAllKeys();
+    const ids = await new Promise<string[]>((resolve) => {
       asked.onsuccess = () => {
-        resolve(asked.result);
+        resolve(asked.result as string[]);
       };
     });
     db.close();
-    return count;
+    return ids;
   });
 }
 /** One Chrome of its own, with a profile of its own. */
@@ -352,15 +342,14 @@ export class RealTabs {
     return this.pageAt(others);
   }
 
-  /** Chrome is closed, or goes with no word to its pages, and after this long opens again with all it had. */
-  async restarts(how: "closed" | "crashed", wait: number): Promise<void> {
+  /** Chrome is closed, or goes with no word to its pages, and opens again with all it had. */
+  async restarts(how: "closed" | "crashed"): Promise<void> {
     const session = await this.context.browser()?.newBrowserCDPSession();
     session
       ?.send(how === "closed" ? "Browser.close" : "Browser.crash")
       .catch(() => undefined);
     await this.#program.ended;
     await this.#program.stop();
-    await new Promise((resolve) => setTimeout(resolve, wait));
     if (how === "crashed") {
       // After a crash Chrome asks first, where no test can press: this is Restore pressed.
       const file = path.join(this.#folder, "profile/Default/Preferences");

@@ -394,9 +394,13 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(before.databases, ["app-kept"]);
       assert.deepEqual([before.camps, before.caches], [1, 0]);
 
-      await page.evaluate(() => {
+      const aDayOn = (): void => {
         const now = Date.now.bind(Date);
         Date.now = () => now() + 24 * 3_600_000;
+      };
+      await page.addInitScript(aDayOn);
+      await page.evaluate(aDayOn);
+      await page.evaluate(() => {
         document.dispatchEvent(new Event("visibilitychange"));
       });
       await page.waitForURL(/\/try\/$/);
@@ -412,7 +416,6 @@ describe("last year's schedules in Chrome", () => {
         records: 0,
         bytes: 0,
         caches: 0,
-        // The tab's own name, and when it was last here: nothing of a camp.
         inTab: left.inTab.filter((one) => !one.startsWith("app-kept "))
       });
     }));

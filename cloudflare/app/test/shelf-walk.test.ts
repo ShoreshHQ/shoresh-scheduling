@@ -1,7 +1,7 @@
 /**
  * Where a camp is kept (door/shelf.ts), in a real Chrome's own IndexedDB: written whole or not at all,
- * read by nobody but its tab, damage noticed, folded when long, and deleted once no tab may
- * read it. How long a tab may is walked in tab-walk.test.ts.
+ * read by nobody but its tab, damage noticed, folded when long, and deleted when its day is up. What a
+ * person sees of that is walked in tab-walk.test.ts.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -36,10 +36,7 @@ interface Here extends WithShelves {
 }
 
 /** The tab opens its shelf, as the app does; answers what was there. */
-async function open(
-  page: Page,
-  isStaying = true
-): Promise<{
+async function open(page: Page): Promise<{
   names: Record<string, string>;
   /** The camp's name, and its file's print. */
   camp: string | null;
@@ -48,57 +45,49 @@ async function open(
   isForgetful: boolean;
 }> {
   await withShelves(page);
-  return page.evaluate(
-    async ([where, stays]) => {
-      const here = globalThis as unknown as Here;
-      // As the app's own page does (page/start.ts): so the next one is known for the same tab.
-      if (stays) {
-        here.shelves.comesBack();
-        here.shelves.staysHere();
+  return page.evaluate(async (where) => {
+    const here = globalThis as unknown as Here;
+    here.shelf = await here.shelves.openShelf(where);
+    const { had, isLost, isForgetful } = here.shelf;
+    const rows = (had?.rows ?? []) as KeptRow[];
+    here.all = new Map(rows.map((one) => [one.id, one]));
+    here.camp = (had?.camp ?? null) as Here["camp"];
+    here.file = (had?.file ?? null) as string | null;
+    here.save = (words, camp) => {
+      if (camp !== undefined) {
+        here.camp = { name: camp };
+        here.file = `print of ${camp}`;
       }
-      here.shelf = await here.shelves.openShelf(where);
-      const { had, isLost, isForgetful } = here.shelf;
-      const rows = (had?.rows ?? []) as KeptRow[];
-      here.all = new Map(rows.map((one) => [one.id, one]));
-      here.camp = (had?.camp ?? null) as Here["camp"];
-      here.file = (had?.file ?? null) as string | null;
-      here.save = (words, camp) => {
-        if (camp !== undefined) {
-          here.camp = { name: camp };
-          here.file = `print of ${camp}`;
-        }
-        const changed = words.map(([id, name]) => ({
-          kind: "locationTypes" as const,
-          id,
-          row: name === null ? null : { id, name }
-        }));
-        for (const one of changed) {
-          here.all.set(one.id, one);
-        }
-        const now = [...here.all.values()];
-        return here.shelf.keep({
-          camp: here.camp as never,
-          isCampNew: camp !== undefined,
-          file: here.file,
-          rows: changed,
-          all: () => now
-        });
-      };
-      here.raw = () => here.shelves.opened();
-      return {
-        names: Object.fromEntries(
-          [...here.all.values()].flatMap(({ id, row }) =>
-            row === null ? [] : [[id, (row as { name: string }).name]]
-          )
-        ),
-        camp: here.camp?.name ?? null,
+      const changed = words.map(([id, name]) => ({
+        kind: "locationTypes" as const,
+        id,
+        row: name === null ? null : { id, name }
+      }));
+      for (const one of changed) {
+        here.all.set(one.id, one);
+      }
+      const now = [...here.all.values()];
+      return here.shelf.keep({
+        camp: here.camp as never,
+        isCampNew: camp !== undefined,
         file: here.file,
-        isLost,
-        isForgetful
-      };
-    },
-    [WHERE, isStaying] as const
-  );
+        rows: changed,
+        all: () => now
+      });
+    };
+    here.raw = () => here.shelves.opened();
+    return {
+      names: Object.fromEntries(
+        [...here.all.values()].flatMap(({ id, row }) =>
+          row === null ? [] : [[id, (row as { name: string }).name]]
+        )
+      ),
+      camp: here.camp?.name ?? null,
+      file: here.file,
+      isLost,
+      isForgetful
+    };
+  }, WHERE);
 }
 const save = (
   page: Page,
@@ -821,68 +810,48 @@ describe("where a camp is kept", () => {
       assert.deepEqual([names["a"]?.[0], names["b"]], ["5", "After"]);
     }));
 
-  it("deletes what no page holds once it was signed for, or a day after it was last written, and nothing else", () =>
+  it("deletes a camp a day after it was chosen, however late it was saved, open or closed, and no other", () =>
     alone(async (page) => {
       const ids: string[] = [];
-      const others: Page[] = [];
-      for (const [hours, signedAgo] of [
-        [1, null],
-        [25, null],
-        [1, 1],
-        [1, -1]
-      ] as const) {
-        // One closed, and one open, of each.
+      for (const hours of [23.9, 24]) {
         for (const isOpen of [false, true]) {
           const one = await page.context().newPage();
           await one.goto(page.url());
-          // It signs for nothing as it goes: this says when each was left.
-          await open(one, false);
+          // Chosen that long ago, and saved now.
+          await one.evaluate((ago) => {
+            const now = Date.now.bind(Date);
+            const [real, chosen] = [now, now() - ago * 3_600_000];
+            Date.now = () => chosen;
+            Object.assign(globalThis, {
+              isNow: () => {
+                Date.now = real;
+              }
+            });
+          }, hours);
+          await open(one);
+          await one.evaluate(() => {
+            (globalThis as unknown as { isNow: () => void }).isNow();
+          });
           await save(one, ["a", "Campers"]);
           ids.push(
             await one.evaluate(
-              async ([where, h, ago]) => {
-                const { id } = JSON.parse(
-                  sessionStorage.getItem(where) ?? ""
-                ) as { id: string };
-                const db = await (globalThis as unknown as Here).raw();
-                const heads = db
-                  .transaction("heads", "readwrite")
-                  .objectStore("heads");
-                const head = heads.get(id);
-                await new Promise((resolve) => {
-                  head.onsuccess = () => {
-                    heads.put(
-                      {
-                        ...(head.result as object),
-                        used: Date.now() - h * 3_600_000
-                      },
-                      id
-                    ).onsuccess = resolve;
-                  };
-                });
-                db.close();
-                if (ago !== null) {
-                  localStorage.setItem(
-                    `app-left ${id}`,
-                    String(Date.now() - ago * 60_000)
-                  );
-                }
-                return id;
-              },
-              [WHERE, hours, signedAgo] as const
+              (where) =>
+                (
+                  JSON.parse(sessionStorage.getItem(where) ?? "") as {
+                    id: string;
+                  }
+                ).id,
+              WHERE
             )
           );
-          if (isOpen) {
-            others.push(one);
-          } else {
+          if (!isOpen) {
             await one.close();
           }
         }
       }
       await withShelves(page);
-      const [left, signed, records] = await page.evaluate(async () => {
-        const { opened, signs, tidy } = (globalThis as unknown as Here).shelves;
-        await tidy();
+      const [heads, whose] = await page.evaluate(async () => {
+        const { opened, tidy } = (globalThis as unknown as Here).shelves;
         await tidy();
         const db = await opened();
         const keysOf = (store: string): Promise<IDBValidKey[]> =>
@@ -892,30 +861,17 @@ describe("where a camp is kept", () => {
               resolve(asked.result);
             };
           });
-        const heads = (await keysOf("heads")) as string[];
-        const whose = (await keysOf("records")).map(
-          (key) => (key as string[])[0] ?? ""
-        );
+        const left = await keysOf("heads");
+        const records = await keysOf("records");
         db.close();
-        return [heads, [...signs().keys()], [...new Set(whose)]] as const;
+        return [left, records.map((key) => (key as string[])[0])] as const;
       });
-      // The closed ones a day old, and signed for a minute ago, are gone.
+      assert.deepEqual([...heads].sort(), ids.slice(0, 2).sort());
       assert.deepEqual(
-        ids.map((id) => left.includes(id)),
-        [true, true, false, true, false, true, true, true]
-      );
-      assert.deepEqual(
-        [...records].sort(),
-        [...left].sort(),
+        [...new Set(whose)].sort(),
+        ids.slice(0, 2).sort(),
         "and all of each"
       );
-      assert.ok(!signed.includes(ids[4] ?? ""), "its sign goes too");
-      assert.ok(signed.includes(ids[6] ?? ""));
-      for (const one of others) {
-        await one.reload();
-        assert.deepEqual((await open(one, false)).names, { a: "Campers" });
-        await one.close();
-      }
     }));
 });
 

@@ -1,14 +1,13 @@
 /** What the first page, where a camp is chosen, does for the camps this tab keeps (door/tab.ts). */
-import { holdAll, tidiesUp } from "../door/shelf.ts";
-import { comesBack, isDayOverSaid, staysHere } from "../door/tab.ts";
+import { tidiesUp } from "../door/shelf.ts";
+import { holdAll, isDayOver } from "../door/tab.ts";
 
-comesBack();
-staysHere();
+const isToSay = isDayOver();
 holdAll();
 tidiesUp();
 
 const heading = document.querySelector<HTMLElement>("h1");
-if (heading !== null && isDayOverSaid()) {
+if (heading !== null && isToSay) {
   const why = document.createElement("p");
   why.id = "day-over";
   why.textContent = "The preview starts over after a day.";
