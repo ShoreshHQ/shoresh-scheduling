@@ -1044,25 +1044,57 @@ describe("everyone can use it", () => {
     });
   });
 
-  it("a button that moves as the pointer reaches it is still pressed; a covered one is told", async () => {
+  for (const [when, trouble] of [
+    ["comes late", "comes late"],
+    ["never comes", "waits for ever"]
+  ] as const) {
+    it(`nothing to press moves under a finger when the page's font ${when}`, async () => {
+      const { open } = await put(benchCamp("small"));
+      const page = await open();
+      await page.size(320, 640);
+      // A stand-in so wide that the heading wraps in it, and not in the page's own.
+      await page.first(`window.tops = [];
+        addEventListener("DOMContentLoaded", () => {
+          const wide = new CSSStyleSheet();
+          wide.replaceSync("body, button { font-family: Inter, 'Courier New', monospace }");
+          document.adoptedStyleSheets = [wide];
+        });
+        // Not by frames: a tab that Chrome takes for hidden draws none.
+        setInterval(() => {
+          const top = document.querySelector("${GENERATE}")?.getBoundingClientRect().top;
+          if (top !== undefined && top !== tops.at(-1)) tops.push(top);
+        }, 5);`);
+      for (let i = 0; i < 3; i++) {
+        await page.trouble(".woff2", trouble);
+      }
+      // Not when all of it is loaded: a font that never comes holds that up for ever.
+      await page.run("window.isBefore = true; location.reload()");
+      await page.until(
+        `!window.isBefore && document.querySelector("${GENERATE}") !== null`,
+        10
+      );
+      await page.until("tops.length > 0");
+      await page.run("new Promise((resolve) => setTimeout(resolve, 600))");
+      assert.equal(((await page.run("tops")) as number[]).length, 1);
+      const isTwoLines = await page.run(
+        "document.querySelector('.start-title').getBoundingClientRect().height > 30"
+      );
+      assert.equal(isTwoLines, trouble === "waits for ever");
+      await generate(page);
+    });
+  }
+
+  it("a press that lands on something else is told, not lost", async () => {
     const { open } = await put(benchCamp("small"));
     const page = await open();
     await ready(page);
-    // A line above it goes, as when the page's own font arrives and a heading no longer wraps.
-    await page.run(`(() => {
-      const line = document.createElement("p");
-      line.style.height = "60px";
-      document.querySelector(".start-title").before(line);
-      addEventListener("mousemove", () => line.remove(), { once: true });
-    })()`);
-    await generate(page);
     await page.run(`(() => {
       const cover = document.createElement("div");
       cover.id = "cover";
       cover.style.cssText = "position: fixed; inset: 0";
       document.body.append(cover);
     })()`);
-    await assert.rejects(page.click(".week-checks button"), /id="cover"/);
+    await assert.rejects(page.click(GENERATE), /landed on .*id=.*cover/);
   });
 
   it("the longest names a camp can have wrap, on the smallest screen", async () => {
