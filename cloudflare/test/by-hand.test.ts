@@ -12,6 +12,7 @@ import {
   dayOf,
   handCamp,
   MONDAY,
+  NO_ANSWER,
   rowsOf,
   TUESDAY,
   type HandRecords
@@ -678,6 +679,34 @@ describe("changes made faster than they save", () => {
     screen.is(1, "Art, Swim*, Lunch, , ");
     assert.match(screen.said ?? "", /^Your change wasn't saved: Placed Art/);
   });
+
+  it("Reload waits for a change on its way, so it is never shown without it", async () => {
+    const screen = await opened();
+    const { records } = screen;
+    const read = records.read.bind(records);
+    let second: Promise<void> | undefined;
+    records.next.push(NO_ANSWER);
+    records.read = () => {
+      records.hold();
+      second = screen.do(place(cell(1, 1), "Swim"));
+      return Promise.resolve(NO_ANSWER);
+    };
+    const first = screen.do(place(cell(0, 1), "Art"));
+    await until(() => screen.now.can.includes("reload"));
+    // A slow read: what it answers is the week as it was when it was asked.
+    const slow = Promise.withResolvers<undefined>();
+    records.read = async () => {
+      const reply = await read();
+      await slow.promise;
+      return reply;
+    };
+    const reloaded = screen.reload();
+    records.letGo(true);
+    await Promise.all([first, second]);
+    slow.resolve(undefined);
+    await reloaded;
+    screen.is(1, "Art, Swim*, Lunch, , ");
+  });
 });
 
 describe("someone else changed the week since", () => {
@@ -789,6 +818,20 @@ describe("someone else changed the week since", () => {
     );
     await screen.do({ do: "useYours" });
     screen.is(0, "Art*, , , , ");
+  });
+
+  it("asked again only about what they haven't answered for (LOCK-4.4)", async () => {
+    const screen = await opened(Array<string>(4).fill(", , , , "));
+    screen.records.byAnother(theirs(0, "Swim, , , , "));
+    await screen.do(place(cell(0, 0), "Hike"));
+    const asked = (): string[] =>
+      (screen.now.byHand?.question?.rows ?? []).map(({ where }) => where);
+    assert.deepEqual(asked(), ["Bunk 1 · Monday · Period 1"]);
+    screen.records.byAnother(theirs(0, "Swim, Art, , , "));
+    await screen.do({ do: "useYours" });
+    assert.deepEqual(asked(), ["Bunk 1 · Monday · Period 2"]);
+    await screen.do({ do: "useYours" });
+    screen.is(0, "Hike*, ^*, , , ");
   });
 
   it("they locked its cell: it stays theirs, and that is said (LOCK-4.13)", async () => {
@@ -947,6 +990,39 @@ describe("what a cell offers", () => {
       "Archery",
       "Arch"
     ]);
+  });
+
+  it("two groups of one name are told apart, there and in what is said (DIV-1.4)", async () => {
+    const { groups, divisions, schedule } = handCamp();
+    const [first] = divisions;
+    assert.ok(first);
+    const named = <T extends { id: string; name: string }>(one: T): T =>
+      one.id === "g01" ? { ...one, name: "Bunk 1" } : one;
+    const screen = await opened(undefined, {
+      divisions: [
+        { ...first, name: "Juniors" },
+        { ...first, id: "older", name: "Seniors" }
+      ],
+      groups: groups.map((one) =>
+        named(one.id === "g01" ? { ...one, division: "older" } : one)
+      ),
+      schedule: {
+        ...schedule,
+        days: schedule.days.map((day) => ({
+          ...day,
+          groups: day.groups.map(named)
+        }))
+      }
+    });
+    assert.equal(
+      screen.offers(cell(1, 1))?.where,
+      "Bunk 1 (Seniors) · Monday · Period 2"
+    );
+    await screen.do(place(cell(1, 1), "Swim"));
+    assert.equal(
+      screen.now.byHand?.undo,
+      "Placed Swim · Bunk 1 (Seniors) · Monday · Period 2"
+    );
   });
 
   it("where it is, and whether it can be changed or moved", async () => {
