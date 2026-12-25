@@ -1,7 +1,7 @@
 /**
  * The made-up camp this tab holds: its seasons' setup and their weeks, in the camp's own store
  * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
- * changed it is as its file has it; after that it stays across a reload and goes when the tab closes.
+ * changed it is as its file has it; after that it stays across a reload, until its day is up (tab.ts).
  *
  * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
  * to setup, and read back with `kept`.

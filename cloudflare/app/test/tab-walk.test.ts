@@ -122,14 +122,15 @@ describe("how long a preview camp lives", () => {
       await isFirst(await wakes(), true);
     }));
 
+  /** Sent to a page: what it does each minute, it does at once. */
+  const quickMinutes = (): void => {
+    const every = globalThis.setInterval.bind(globalThis);
+    globalThis.setInterval = ((doing: () => void, ms: number) =>
+      every(doing, ms === 60_000 ? 100 : ms)) as typeof setInterval;
+  };
   it("ends in a tab left open that nobody touches, and is off the disk", () =>
     RealTabs.walked(async (real) => {
-      await real.context.addInitScript(() => {
-        // What the page does each minute, it does at once.
-        const every = globalThis.setInterval.bind(globalThis);
-        globalThis.setInterval = ((doing: () => void, ms: number) =>
-          every(doing, ms === 60_000 ? 100 : ms)) as typeof setInterval;
-      });
+      await real.context.addInitScript(quickMinutes);
       const page = await real.camp();
       await rename(page, "Acorn Owls");
       await page.waitForTimeout(500);
@@ -147,6 +148,19 @@ describe("how long a preview camp lives", () => {
       await page.waitForTimeout(100);
     }
   }
+
+  it("closed, it is taken off the disk by any page of the app open when its day is up", () =>
+    RealTabs.walked(async (real) => {
+      await real.context.addInitScript(quickMinutes);
+      const other = await real.camp("small");
+      const page = await real.camp("medium", 24);
+      const ids = await kept(page);
+      assert.equal(ids.length, 1);
+      await rename(page, "Acorn Owls");
+      await page.close();
+      await isGone(other, ids);
+      assert.equal((await kept(other)).length, 1, "its own camp goes on");
+    }));
 
   it("closed, it is there when the tab is opened again, and in no new tab; a day after it was chosen it is gone", () =>
     RealTabs.walked(async (real) => {
@@ -321,6 +335,14 @@ describe("how long a preview camp lives", () => {
       await page.reload();
       assert.equal(await firstBunk(page), "Oak Owls");
       assert.equal((await kept(page)).length, 1);
+      // On the same screen still, at the reload after too.
+      for (let n = 0; n < 2; n++) {
+        await page.reload();
+        await page
+          .locator('[data-screen="groups"] lightning-input input')
+          .first()
+          .waitFor();
+      }
     }));
 
   it("takes a clock set back for no time gone by", () =>

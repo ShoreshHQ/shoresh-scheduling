@@ -1188,6 +1188,9 @@ describe("the app, walked", () => {
           await page.locator("c-about .notes-rule").isVisible(),
           false
         );
+        const about = await page.locator("c-about").innerText();
+        assert.ok(about.includes("The preview starts over after a day."));
+        assert.doesNotMatch(about, /you close/);
         // Its parts are the ones whose licences the page gives, all of them.
         const parts = await page
           .locator('c-about [data-id="parts"] li')

@@ -202,7 +202,7 @@ program fills yet, and would double-book them.
   tab, and holds only in that tab's `sessionStorage`. A new tab or another visitor can't read it.
 - **A copied tab:** one page at a time holds a camp (Web Locks), from before it is read. A tab that finds its camp held
   by another takes a copy under a key of its own, so two open tabs never write to the same one. If a sleeping tab is
-  copied, and the copy changed and closed, the sleeping tab wakes with the copy's changes.
+  copied, it wakes with what the copy changed by then, whether the copy is still open or closed.
 - **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
   repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
   second with no save.
@@ -214,6 +214,9 @@ program fills yet, and would double-book them.
 - **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it
   there for a while. The app won't use it after the day, but someone who takes the whole
   browser profile could. Deleted records and keys can still be in that profile until the browser clears them from its files, which can be later.
+- **Limits we accept:** a clock that was ahead when the camp was chosen, and is put right later, gives it more than a
+  day. A save under way at the moment the day ends can put the sealed records back until the next minute's look. When
+  the day ends with no connection, the key stays in the tab until a page of ours opens there.
 - **A browser that keeps nothing** (no IndexedDB, or it refuses): the camp works in memory, and the page says once that
   a reload loses the changes. One that has no more room refuses the save in a sentence.
 

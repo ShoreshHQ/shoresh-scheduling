@@ -80,8 +80,10 @@ export function endDay(): string[] {
     const ended = camps().filter(([, { started }]) => isOver(started));
     for (const [name] of ended) {
       sessionStorage.removeItem(name);
-      // Chosen again, it starts on its first screen.
-      sessionStorage.removeItem(CAMP);
+      if (nameOf(sessionStorage.getItem(CAMP) ?? "") === name) {
+        // Chosen again, it starts on its first screen.
+        sessionStorage.removeItem(CAMP);
+      }
     }
     return ended.map(([name]) => name);
   } catch {
@@ -90,6 +92,8 @@ export function endDay(): string[] {
   }
 }
 
+/** Greg's words for it, on the first page and in Settings' About. */
+export const STARTS_OVER = "The preview starts over after a day.";
 const DAY_OVER = "#day-over";
 /** To the first page, which says why; told in its address, as a tab may have no store. */
 export function toFirst(): void {
