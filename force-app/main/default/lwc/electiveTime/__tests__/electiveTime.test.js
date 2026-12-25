@@ -373,6 +373,19 @@ describe("an elective along the bottom", () => {
     expect(view.tiles()).toEqual(["o2", "o1", "o3"]);
   });
 
+  it("takes the cursor to its heading, also after someone was moved", async () => {
+    const view = await open();
+    await pick(view, "c1");
+    view.tile("o3").click();
+    await flush();
+    view.screen.focus();
+    expect(view.focused()).toBe(view.name("c1"));
+    view.tile("o2").click();
+    await answer(view, DRAMA, [ARCHERY, ART, CHESS]);
+    view.screen.focus();
+    expect(view.focused()).toBe(view.all('[data-id="heading"]')[0]);
+  });
+
   it("keeps a search", async () => {
     const view = await open();
     await search(view, "ben");

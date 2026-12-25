@@ -650,6 +650,16 @@ describe("By offering", () => {
     );
   });
 
+  it("an elective along the bottom opens at Tuesday's time from Tuesday's cell", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element, "2027-07-06|b1|d1|o1");
+    within(element, '[data-id="tile"][data-to="o2"]')[0].click();
+    await flush();
+    expect(text(within(element, '[data-id="heading"]')[0])).toBe(
+      "Drama · Tue 12:30"
+    );
+  });
+
   it("an elective along the bottom opens at the same time, and Close goes to its cell", async () => {
     const element = await render({ view: assignedView() });
     await openCell(element);

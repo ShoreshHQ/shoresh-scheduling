@@ -1,4 +1,4 @@
-import { rankAt, timeLabel, toldApart } from "./seats";
+import { rankAt, toldApart } from "./seats";
 import { askedFor } from "./asked";
 
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "en");
@@ -81,14 +81,11 @@ export function askedAt(run, board, camperId, at, t) {
   const placed = board.seatAt.get(`${camperId}|${at.timeKey}`);
   const offering = placed && placed.offering;
   if (!offering || offering.id === at.offeringId) return { ...asked, now: "" };
-  const then = timeLabel(run.timeByKey.get(at.timeKey));
-  const ticked = asked.lists.some(({ rows }) =>
-    rows.some(
-      ({ got, name, when }) =>
-        got &&
-        name === offering.name &&
-        (!when || when.split(", ").includes(then))
-    )
-  );
+  // A tick on what they asked for at another time says nothing of this one.
+  const ticked = asked.lists
+    .filter(({ key }) => key === "week" || key === at.timeKey)
+    .some(({ rows }) =>
+      rows.some(({ got, name }) => got && name === offering.name)
+    );
   return { ...asked, now: ticked ? "" : `Now in ${offering.name}` };
 }

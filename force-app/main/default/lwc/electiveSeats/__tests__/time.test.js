@@ -39,8 +39,12 @@ describe("electiveAt", () => {
   it("has the others offered then along the bottom, never itself, and nothing for a cell that is gone", () => {
     const { run, board } = read(assignedView());
     const ids = electiveAt(run, board, ARCHERY, t).tiles.map(({ id }) => id);
-    expect(ids).toContain("o2");
-    expect(ids).not.toContain("o1");
+    const offered = board.offeringRows
+      .flatMap(({ cells }) => cells)
+      .filter((one) => one.offered && one.key.startsWith(`${MONDAY}|`))
+      .map(({ offering }) => offering.id);
+    expect(ids).toEqual(offered.filter((id) => id !== "o1"));
+    expect(ids.length).toBeGreaterThan(1);
     expect(electiveAt(run, board, "gone", t)).toBeNull();
   });
 });
@@ -103,6 +107,12 @@ describe("askedAt", () => {
     ];
     expect(now(mixed("o1", "o2"), drama, DRAMA)).toBe("Now in Archery");
     expect(now(mixed("o2", "o1"), drama)).toBe("");
+  });
+
+  it("says it when the tick is under another time's own choices", () => {
+    const tuesday = [{ ...drama[0], d: "Tuesday" }];
+    const elsewhere = `${MONDAY}|b1|d1|o1`;
+    expect(now(both("o2"), tuesday, elsewhere)).toBe("Now in Drama");
   });
 
   it("leaves it to their list when they are placed here or not at all", () => {
