@@ -55,8 +55,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
-  today's words first what a person can get wrong (a note too long). A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
-  that is started, so what changed in setup since can be said.
+  today's words first what a person can get wrong (a note too long).
+- **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one that is
+  started, so what changed in setup since can be said.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
