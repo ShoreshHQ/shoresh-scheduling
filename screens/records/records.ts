@@ -40,6 +40,11 @@ export interface CampRecords {
   save(change: Change): Promise<Answer<Saved>>;
 }
 
+/**
+ * 255, not Salesforce's 80 for a name (`MOST_NAME`, which `screens/setup` refuses over): a name noted
+ * from an imported file, with no record behind it yet (an item `item`), keeps what the file said, and
+ * a record read from Salesforce is never longer than 80.
+ */
 const name = text(255);
 const order = orNull(whole(0, 9999));
 const weekday = oneOf(
@@ -56,6 +61,9 @@ const weekday = oneOf(
  * there is, is as many. It only stops a runaway request, which its size stops sooner.
  */
 const MANY = 100_000;
+
+/** The most days one week holds: a year. The core has no limit of its own; a request's bytes stop it sooner. */
+export const MOST_DAYS = 366;
 
 /** One program's week, with everything Generate needs. */
 export const whatToRead = record({
@@ -116,7 +124,10 @@ export const setupKinds = {
     division: orNull(id),
     group: orNull(id)
   }),
-  /** When an activity doesn't run: a day, a time block, or a time block on a day. */
+  /**
+   * When an activity doesn't run: one box of its When it runs grid, a time block on a day. Both are
+   * always there: today's setup can't make a row with only one (ActivityOffTimes), so none is kept.
+   */
   offTimes: record({
     id,
     activity: id,
@@ -288,7 +299,7 @@ const campWeekFields = {
   schedule: record({
     /** The option the week was built with; null until it is built. */
     option: orNull(option),
-    days: list(day, 31),
+    days: list(day, MOST_DAYS),
     notes: orNull(notes)
   })
 };
@@ -310,7 +321,7 @@ export const builtWeek = record({
   what: oneOf("builtWeek"),
   ...ofWeek,
   option,
-  days: list(dayCells, 31),
+  days: list(dayCells, MOST_DAYS),
   notes: orNull(notes)
 });
 export type BuiltWeekSave = Of<typeof builtWeek>;

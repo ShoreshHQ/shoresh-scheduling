@@ -7,7 +7,7 @@
  * - Apex `SeasonNames`, which stops a name another season of the camp has.
  */
 import { date } from "../records/shape.ts";
-import { named, REQUIRED_BLANK } from "./names.ts";
+import { named, nameTooLong, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 
 /** What a new season starts with besides what is typed (field metadata: both unticked). */
@@ -73,6 +73,10 @@ export function seasonSaveRefusal(
   }
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
+  const tooLong = nameTooLong(typed.name, savedName);
+  if (tooLong !== null) {
+    return { field: "name", says: tooLong };
+  }
   if (typed.name.trim() === "") {
     return { field: "name", says: says(REQUIRED_BLANK) };
   }
@@ -118,4 +122,26 @@ export function seasonRefusals(
   }
   const server = seasonSaveRefusal(typed, others, words, savedName);
   return server === null ? [] : [server];
+}
+
+/** What a screen adds to the sentence above, which an AI is not told but is given as a fix. */
+export const BRING_IT_BACK = "Bring it back first.";
+
+/**
+ * Why nothing in an archived season can be changed (`ArchivedSeasons.refusal`, WEEK-1.10): every
+ * insert, change or delete of a record in it is refused first, before any other check of its kind
+ * that is made by a trigger, whoever makes it. A row that has a name is named by the name it has
+ * saved (`savedName`; none for kinds named by a number, `UserModeWrites.nameOf`):
+ * `"Pool": "Summer 2026" is archived, so it can't be changed.` A screen adds `BRING_IT_BACK`
+ * (RowSavesTest.aRefusedRenameNamesTheRowByTheNameItHas). Two refusals are made before the write
+ * and so before this one: an activity that is its own rain plan, and a season's name another
+ * has (`ScreenSaves.refuseWhatCannotBeSaved`). The records do not say a season is archived yet, so
+ * a caller that knows says it with the season's name.
+ */
+export function archivedRefusal(
+  seasonName: string,
+  savedName?: string
+): string {
+  const says = `"${seasonName}" is archived, so it can't be changed.`;
+  return savedName === undefined ? says : named(savedName, says);
 }

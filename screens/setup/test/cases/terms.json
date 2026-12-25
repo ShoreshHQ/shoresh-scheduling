@@ -1,0 +1,23 @@
+{
+  "about": "A term the camp has no word for says its standard word and plural (c/terms standardWord and pluralOf). Jest runs each term through buildTerms with no labels; node runs the TypeScript. A few terms (Availability, GroupsAtOnce, GroupsThatFit, MinimumToRun, TimesPerWeek) are the same in the plural and are not cases here.",
+  "cases": [
+    { "term": "Group", "singular": "Group", "plural": "Groups" },
+    { "term": "TimeBlock", "singular": "Time block", "plural": "Time blocks" },
+    { "term": "RainPlan", "singular": "Rain plan", "plural": "Rain plans" },
+    { "term": "Activity", "singular": "Activity", "plural": "Activities" },
+    { "term": "Seats", "singular": "Seat", "plural": "Seats" },
+    { "term": "Day", "singular": "Day", "plural": "Days" },
+    { "term": "Bus", "singular": "Bus", "plural": "Buses" },
+    { "term": "Box", "singular": "Box", "plural": "Boxes" },
+    { "term": "Church", "singular": "Church", "plural": "Churches" },
+    { "term": "Wish", "singular": "Wish", "plural": "Wishes" },
+    { "term": "Fly", "singular": "Fly", "plural": "Flies" },
+    { "term": "Key", "singular": "Key", "plural": "Keys" },
+    { "term": "Quiz", "singular": "Quiz", "plural": "Quizes" },
+    {
+      "term": "SpecialDay",
+      "singular": "Special day",
+      "plural": "Special days"
+    }
+  ]
+}

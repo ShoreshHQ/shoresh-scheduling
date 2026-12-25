@@ -42,6 +42,8 @@ import {
   setupChanged,
   type SetupChanged
 } from "../../screens/week/setup-changed.ts";
+import { trialCamps } from "../build/trial-camps.ts";
+import { withSalesforceIds } from "./sf-ids.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
 import { answerTo } from "./engine.ts";
 import { dressToday, openedToday } from "./opened-today.ts";
@@ -60,6 +62,11 @@ const camps: [name: string, camp: CampWeek][] = [
   ...(["small", "medium", "large"] as const).map((size): [string, CampWeek] => [
     size,
     benchCamp(size)
+  ]),
+  // The open trial's made-up camps, whichever are there: every kind of setup, electives included.
+  ...trialCamps().map(({ key, camp }): [string, CampWeek] => [
+    `trial ${key}`,
+    withSalesforceIds(camp)
   ])
 ];
 

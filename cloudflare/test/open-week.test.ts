@@ -787,6 +787,17 @@ describe("a save that isn't done", () => {
     assert.equal(said?.needsFreshPage, true);
   });
 
+  it("a week too big to save says so, not 'Try again'", async () => {
+    const records = small();
+    const week = await opened(records);
+    records.next = refused("requestTooBig");
+    await week.do("generate");
+    assert.equal(
+      shown(week.state).said?.words,
+      "Week 1 isn't saved. It holds more than Shoresh can save at once."
+    );
+  });
+
   it("a cell locked since: names it", async () => {
     const records = small();
     const week = await opened(records);

@@ -34,6 +34,7 @@
     "check:namespace": "node scripts/namespace-safety.js",
     "check:meta": "node scripts/apex-meta-files.js",
     "check:name-clash": "node scripts/apex-name-clash.js",
+    "check:setup-refusals": "node scripts/setup-refusals.js",
     "check:reserved-words": "node scripts/apex-reserved-words.js",
     "check:aura-inputs": "node scripts/apex-aura-inputs.js",
     "check:refusal-advice": "node scripts/refusal-advice.js",

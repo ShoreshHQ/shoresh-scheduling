@@ -68,3 +68,40 @@ export function drawing(name: string, ...paths: readonly string[]): SVGElement {
 export function unseen(words: string): HTMLElement {
   return make("span", { class: "assistive-text" }, words);
 }
+
+/**
+ * Today's tent: the blank state's one picture (force-app, emptyState.html), 24 by 24 and drawn
+ * in the text colour. It says nothing, so the words go beside it.
+ */
+export function tent(): SVGElement {
+  const at = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(at, "svg");
+  fill(
+    svg,
+    {
+      class: "empty-icon",
+      attributes: {
+        viewBox: "0 0 24 24",
+        width: "40",
+        height: "40",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.5",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "aria-hidden": "true",
+        focusable: "false"
+      }
+    },
+    [
+      "M12 4 2.5 20h19L12 4z",
+      "M12 11.5 8.5 20M12 11.5l3.5 8.5",
+      "M10.5 3 12 4l1.5-1"
+    ].map((d) => {
+      const path = document.createElementNS(at, "path");
+      path.setAttribute("d", d);
+      return path;
+    })
+  );
+  return svg;
+}
