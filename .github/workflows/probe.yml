@@ -1,0 +1,29 @@
+name: Probe ended programs (throwaway)
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The scenario, eight at a time
+        run: seq 8 | xargs -P 8 -I{} node local/loop.mjs "$PWD" 60
+      - name: The test as it is on main
+        run: |
+          bash local/many.sh before 400 "what can't be deleted"
+          bash local/many.sh before-list 40 "can't list what runs"
+      - name: The test as fixed
+        run: |
+          cp test/after.txt test/time-limit.test.ts
+          bash local/many.sh after 1000 "what can't be deleted"
+          bash local/many.sh after-list 80 "can't list what runs"
