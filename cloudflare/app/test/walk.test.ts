@@ -602,11 +602,7 @@ describe("the app, walked", () => {
       await page.locator('[data-id="new-weeks"]').waitFor();
       await picture(page, "26-copy-season");
       await page.locator('[data-id="copy"]').click();
-      await page.waitForFunction(() =>
-        (
-          document.querySelector('[data-id="season-picker"]')?.textContent ?? ""
-        ).includes("Next Summer")
-      );
+      await season(page).getByText("Next Summer").first().waitFor();
       await menu(page, "groups").click();
       const first = page.locator(FIRST_GROUP).first();
       await first.fill("Acorn Owls");
@@ -614,31 +610,25 @@ describe("the app, walked", () => {
       await saved(page).waitFor();
       await season(page).locator("button, input").first().click();
       await page.getByRole("option", { name: "Medium Camp" }).click();
-      await page.waitForFunction(
-        (where) =>
-          !["", "Acorn Owls"].includes(
-            document.querySelector<HTMLInputElement>(where)?.value ?? ""
-          ),
-        FIRST_GROUP
-      );
+      // The other season's own first group, not the one renamed.
+      await page.waitForTimeout(800);
+      assert.notEqual(await first.inputValue(), "Acorn Owls");
       await season(page).locator("button, input").first().click();
       await page.getByRole("option", { name: "Next Summer" }).click();
       await page.locator('[data-id="edit-season"]').click();
       await page
-        .getByRole("button", { name: /^Delete Next Summer/ })
-        .first()
+        .getByRole("button", { name: "Delete season", exact: true })
         .click();
       const sure = page
         .locator("dialog, [role=dialog], [role=alertdialog]")
-        .getByRole("button", { name: "Delete Next Summer" });
+        .getByRole("button", { name: "Delete season" });
+      await page
+        .getByRole("heading", { name: "Delete Next Summer?" })
+        .waitFor();
       await sure.waitFor();
       await picture(page, "27-delete-season");
       await sure.click();
-      await page.waitForFunction(() =>
-        (
-          document.querySelector('[data-id="season-picker"]')?.textContent ?? ""
-        ).includes("Medium Camp")
-      );
+      await season(page).getByText("Medium Camp").first().waitFor();
     }));
 
   for (const [where, size] of [
@@ -648,6 +638,8 @@ describe("the app, walked", () => {
     it(`says it is a preview, and has a way back to the choice: ${where}`, () =>
       chrome.walked(size, async (page) => {
         await opened(page);
+        // Roots' cards come up from under the page.
+        await page.waitForTimeout(2000);
         const said = page.getByText("This is a preview", { exact: true });
         assert.equal(await said.count(), 1);
         await said.scrollIntoViewIfNeeded();
@@ -656,6 +648,14 @@ describe("the app, walked", () => {
           await said.boundingBox()
         ];
         assert.ok(app && note && note.y >= app.y + app.height - 1);
+        // Nothing is under it but the page's own edge.
+        const under = await said.evaluate(
+          (el) =>
+            document.documentElement.scrollHeight -
+            scrollY -
+            el.getBoundingClientRect().bottom
+        );
+        assert.ok(under < 40, String(under));
         await picture(page, `28-preview-${where}`);
         const back = page.getByRole("link", { name: "All Camps" });
         await back.scrollIntoViewIfNeeded();

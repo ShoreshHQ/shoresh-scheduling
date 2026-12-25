@@ -500,6 +500,17 @@ describe("an archived season", () => {
     assert.equal((await seasons())[0]?.["Archived__c"], false);
   });
 
+  it("is the one named, and no other", async () => {
+    await ask("SeasonArchive.bringBack", { seasonId: SEASON.id });
+    for (const seasonId of [undefined, "gone", CAMP.week.id]) {
+      await assert.rejects(
+        ask("SeasonArchive.archive", { seasonId }),
+        says(NOT_FOUND)
+      );
+    }
+    assert.equal((await seasons())[0]?.["Archived__c"], false);
+  });
+
   it("is not the one the screens open on while there is another, and can be copied", async () => {
     const id = await copy(SEASON.id, "2020-06-01", "Long ago");
     assert.equal((await camp.setup()).season.id, id);

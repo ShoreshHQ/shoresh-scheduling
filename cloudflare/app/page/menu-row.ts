@@ -40,5 +40,5 @@ export function menuInARow(page: Document): void {
       open(false);
     }
   });
-  page.body.append(row);
+  page.getElementById("opening")?.before(row);
 }

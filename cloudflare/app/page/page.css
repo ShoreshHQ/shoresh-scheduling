@@ -14,6 +14,8 @@ html {
 }
 
 body {
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 12px;
   background: #f3f5f2;
@@ -138,7 +140,10 @@ abbr[title] {
   outline-offset: 2px;
 }
 
+/* At the foot of the page, and of the window when the page is shorter. */
 .preview {
+  position: sticky;
+  top: 100vh;
   padding: 12px;
   color: #504f47;
 }
@@ -465,6 +470,54 @@ input[type="radio"] {
   background: rgba(38, 35, 27, 0.35);
 }
 
+/* ---------- fields side by side: a new camp's name, a new season ---------- */
+.slds-grid {
+  display: flex;
+}
+
+.slds-wrap {
+  flex-wrap: wrap;
+}
+
+.slds-grid_vertical-align-end {
+  align-items: flex-end;
+}
+
+.slds-gutters_small {
+  margin: 0 -6px;
+}
+
+.slds-gutters_small > .slds-col {
+  padding: 0 6px;
+}
+
+.slds-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.slds-grow-none {
+  flex-grow: 0;
+  flex-basis: auto;
+}
+
+.slds-size_1-of-1 {
+  flex: none;
+  width: 100%;
+}
+
+.slds-size_1-of-2 {
+  flex: none;
+  width: 50%;
+}
+
+@media (min-width: 48em) {
+  .slds-medium-size_1-of-3 {
+    flex: none;
+    width: 33.333%;
+  }
+}
+
 /* ---------- space and lines ---------- */
 .slds-p-around_medium {
   padding: 16px;
@@ -509,9 +562,11 @@ input[type="radio"] {
     /* Over the app, whose own surface starts at the row's edge. */
     position: relative;
     display: flex;
+    float: right;
     align-items: center;
     gap: 8px;
-    width: calc(100% - 6 * var(--u));
+    /* Beside the way back, so the screen starts as high as it can. */
+    width: calc(100% - 6 * var(--u) - 96px);
     min-height: 44px;
     margin: calc(3 * var(--u)) calc(3 * var(--u)) 0;
     padding: 0 16px;
@@ -522,6 +577,20 @@ input[type="radio"] {
     font-weight: 500;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  body:has(c-menu) .way-back {
+    float: left;
+    padding-top: 12px;
+  }
+
+  body:has(c-menu) .way-back a {
+    min-height: 44px;
+  }
+
+  body:has(c-menu) c-app {
+    display: block;
+    clear: both;
   }
 
   .menu-row:focus-visible {

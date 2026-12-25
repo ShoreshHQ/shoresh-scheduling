@@ -37,7 +37,7 @@ describe("the app, when a file never comes", () => {
           (el, name) => getComputedStyle(el).getPropertyValue(name),
           how
         );
-    assert.equal(await drawn("#opening h4", "color"), "rgb(30, 42, 52)");
+    assert.equal(await drawn("#opening h4", "color"), "rgb(38, 35, 27)");
     assert.equal(await drawn("body", "background-color"), "rgb(243, 245, 242)");
   }
 

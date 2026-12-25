@@ -46,8 +46,9 @@ leaveOutWhatIsntSo(document);
 camp.seasons().then(
   () => {
     menuInARow(document);
-    document.body.append(createElement("c-app", { is: App }));
-    document.getElementById("opening")?.remove();
+    document
+      .getElementById("opening")
+      ?.replaceWith(createElement("c-app", { is: App }));
     if (camp.isLost) {
       // Said as the screens say their own news; it stays until it is closed.
       document.dispatchEvent(

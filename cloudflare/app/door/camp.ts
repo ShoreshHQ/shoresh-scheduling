@@ -461,13 +461,23 @@ export function campInThisTab(
     isLost: kept.isLost,
     seasons: async () => seasonsOf(await campNow()),
     campWords: async () => (await campNow()).campWords,
-    nameInFile: async () =>
-      (await asItCame()).seasons[0]?.setup.season.name ?? null,
+    nameInFile: async () => {
+      const { seasons } = await asItCame().catch(() => {
+        throw thrown({ kind: "noAnswer" });
+      });
+      return seasons[0]?.setup.season.name ?? null;
+    },
     setup: async (of, gone) => setupOf(await campNow(), of, gone),
     isArchived,
     archive: (of, isNow) =>
       inTurn(async () => {
-        const { id } = setupOf(await campNow(), of).season;
+        const camp = await campNow();
+        const id = camp.seasons
+          .map(({ setup }) => setup.season.id)
+          .find((one) => one === of);
+        if (id === undefined) {
+          throw notFound();
+        }
         kept.keep(kept.camp, [
           { kind: ARCHIVED, id, row: isNow ? { id } : null }
         ]);
