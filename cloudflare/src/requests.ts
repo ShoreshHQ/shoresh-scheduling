@@ -6,7 +6,7 @@
  * by accident".
  */
 import { insideBase } from "./base-path.ts";
-import { theCamp, type Camp } from "./camp.ts";
+import { theCamp, type Camp, type SetupAction } from "./camp.ts";
 import type { Ask } from "./keys.ts";
 import { logFailure } from "./log.ts";
 import { fromOwnPage } from "./own-page.ts";
@@ -45,6 +45,16 @@ interface Route {
 
 type Routes = ReadonlyMap<string | null, Route>;
 
+/** All POSTs, as `/records/read` is. */
+function setupRoute(action: SetupAction, needs: Action): Route {
+  return {
+    method: "POST",
+    needs,
+    reply: (request, person, { camp }) =>
+      answerRecords(request, (text) => camp.setup(action, text, person))
+  };
+}
+
 /** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
 export const ROUTES: Routes = new Map<string, Route>([
   // The page's own files, carried in the Worker: signed in and let in, like everything else.
@@ -58,8 +68,8 @@ export const ROUTES: Routes = new Map<string, Route>([
     {
       method: "POST",
       needs: "seeCamp",
-      reply: (request, person, { camp }) =>
-        answerRecords("read", request, person, camp)
+      reply: (request, _person, { camp }) =>
+        answerRecords(request, (text) => camp.read(text))
     }
   ],
   [
@@ -68,9 +78,13 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "changeCamp",
       reply: (request, person, { camp }) =>
-        answerRecords("save", request, person, camp)
+        answerRecords(request, (text) => camp.save(text, person))
     }
   ],
+  ["/setup/read", setupRoute("read", "seeCamp")],
+  ["/setup/uses", setupRoute("uses", "seeCamp")],
+  ["/setup/save", setupRoute("save", "changeCamp")],
+  ["/setup/start-week", setupRoute("start-week", "changeCamp")],
   [
     "/week",
     {

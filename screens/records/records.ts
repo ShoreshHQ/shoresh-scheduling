@@ -35,9 +35,9 @@ export interface CampRecords {
   save(change: Change): Promise<Answer<Saved>>;
 }
 
-const name = text(255);
-const order = orNull(whole(0, 9999));
-const weekday = oneOf(
+export const name = text(255);
+export const order = orNull(whole(0, 9999));
+export const weekday = oneOf(
   "Monday",
   "Tuesday",
   "Wednesday",
@@ -50,7 +50,7 @@ const weekday = oneOf(
  * No camp has this many of anything: 500 groups each named for 200 activities, the longest list
  * there is, is as many. It only stops a runaway request, which its size stops sooner.
  */
-const MANY = 100_000;
+export const MANY = 100_000;
 
 /** One program's week, with everything Generate needs. */
 export const whatToRead = record({
@@ -261,21 +261,27 @@ export type Notes = Of<typeof notes>;
 
 const option = whole(1, 9999);
 
+export const season = record({
+  id,
+  name,
+  startDate: date,
+  endDate: date,
+  numberedDays: yes,
+  shrinkShortWeek: yes
+});
+
+/** A camp's own word for one of Shoresh's terms: one for each term, whichever the season. */
+export const campWord = record({
+  term: text(40),
+  singular: text(80),
+  plural: text(80)
+});
+
 const campWeekFields = {
-  season: record({
-    id,
-    name,
-    startDate: date,
-    endDate: date,
-    numberedDays: yes,
-    shrinkShortWeek: yes
-  }),
+  season,
   program: record({ id, name, days: list(weekday, 7) }),
   week: record({ id, name, startDate: date, endDate: date }),
-  campWords: list(
-    record({ term: text(40), singular: text(80), plural: text(80) }),
-    100
-  ),
+  campWords: list(campWord, 100),
   ...kinds,
   schedule: record({
     /** The option the week was built with; null until it is built. */
@@ -290,7 +296,7 @@ export const campWeek = record(campWeekFields);
 export type CampWeek = Of<typeof campWeek>;
 
 /** Opaque: say it back with a save. */
-const seen = text(200);
+export const seen = text(200);
 
 export const openedWeek = record({ ...campWeekFields, seen });
 export type OpenedWeek = Of<typeof openedWeek>;

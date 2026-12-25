@@ -112,7 +112,7 @@ describe("every rulebook week camp records can hold", () => {
     // An offering of an activity, or a location, the case never made.
     "a link to nothing: offerings.activity": 6,
     "a link to nothing: activities.location": 1,
-    // A group deleted after the week was started: nothing here deletes one yet.
+    // A group deleted after the week was started: setup-store.test.ts has one.
     "a deleted group's row": 1
   };
   const work = workCounts();

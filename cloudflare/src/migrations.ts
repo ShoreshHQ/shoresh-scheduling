@@ -281,7 +281,28 @@ CREATE TABLE "person" (
 ) STRICT, WITHOUT ROWID;
 `;
 
-const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE];
+/**
+ * What saving setup needs: the order programs and weeks are shown in, none for those a camp has
+ * already; and every save made of a season's setup, so the same one sent again is known. A season's
+ * revision is saved from once, so its row says who saved what, and when, too. A season that went
+ * leaves its rows here: its delete may be sent again.
+ */
+const SETUP_SAVES = `
+ALTER TABLE "program" ADD COLUMN "sortOrder" INTEGER;
+ALTER TABLE "week" ADD COLUMN "sortOrder" INTEGER;
+
+CREATE TABLE "setupSave" (
+  "season" TEXT NOT NULL,
+  "from" TEXT NOT NULL,
+  "print" TEXT NOT NULL,
+  "answer" TEXT NOT NULL CHECK (json_valid("answer")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL,
+  PRIMARY KEY ("season", "from")
+) STRICT, WITHOUT ROWID;
+`;
+
+const STEPS: readonly string[] = [SETUP, SCHEDULE, PEOPLE, SETUP_SAVES];
 
 export const LATEST = STEPS.length;
 

@@ -119,10 +119,8 @@ describe("a save the camp's records never finished, told by the Worker", () => {
     (save: () => Promise<string>, statuses: number[] = []): Send =>
     async (url, init) => {
       const response = await answerRecords(
-        "save",
         new Request(`https://camp.example${url}`, init),
-        { email: "scheduler@camp.example", role: "scheduler" },
-        { save, read: save }
+        save
       );
       statuses.push(response.status);
       return response;

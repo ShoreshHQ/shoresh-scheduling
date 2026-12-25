@@ -19,10 +19,10 @@ import { list, readAs } from "../../screens/records/shape.ts";
 import type { Core } from "./core.ts";
 import type { Person } from "./people.ts";
 
-type Row = Record<string, SqlStorageValue>;
+export type Row = Record<string, SqlStorageValue>;
 
 /** Where each kind of setup record is kept. */
-const TABLES: Readonly<
+export const TABLES: Readonly<
   Record<Exclude<keyof typeof setupKinds, "weekExceptions">, string>
 > = {
   divisions: "division",
@@ -54,9 +54,9 @@ const YES_OR_NO = new Set([
 ]);
 
 /** How a day's cells are written now. An older format is read as it is; a newer one can't be. */
-const FORMAT = 1;
+export const FORMAT = 1;
 
-function withYesOrNo(row: Row): Record<string, unknown> {
+export function withYesOrNo(row: Row): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(row).map(([name, value]) => [
       name,
@@ -65,17 +65,17 @@ function withYesOrNo(row: Row): Record<string, unknown> {
   );
 }
 
-function columns(names: readonly string[]): string {
+export function columns(names: readonly string[]): string {
   return names.map((name) => `"${name}"`).join(", ");
 }
 
 /** A column the tables hold only text in. */
-function textIn(value: SqlStorageValue | undefined): string {
+export function textIn(value: SqlStorageValue | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
 /** JSON this file wrote, read back. */
-function kept(value: SqlStorageValue | undefined): unknown {
+export function kept(value: SqlStorageValue | undefined): unknown {
   return typeof value === "string" ? JSON.parse(value) : null;
 }
 

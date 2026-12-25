@@ -28,6 +28,11 @@ function isFields(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Whether it is a record with this field, whatever the field holds: which of two records it is. */
+export function hasField(value: unknown, field: string): boolean {
+  return isFields(value) && Object.hasOwn(value, field);
+}
+
 /** Text of 1 to `most` characters, not all spaces. */
 export function text(most: number): Shape<string> {
   return (value, at) =>
@@ -121,6 +126,35 @@ export function record<S extends Record<string, Shape<unknown>>>(
     ) as { readonly [K in keyof S]: Of<S[K]> };
   };
   return Object.assign(read, { fields });
+}
+
+/** A record with these fields as well: the same record where it is kept with more. */
+export function recordAnd<
+  T extends object,
+  S extends Record<string, Shape<unknown>>
+>(
+  base: Shape<T> & { readonly fields: readonly string[] },
+  more: S
+): Shape<T & { readonly [K in keyof S]: Of<S[K]> }> & {
+  readonly fields: readonly string[];
+} {
+  const own = record(more);
+  const read: Shape<T & { readonly [K in keyof S]: Of<S[K]> }> = (
+    value,
+    at
+  ) => {
+    if (!isFields(value)) {
+      return wrong(at);
+    }
+    const isMore = ([name]: [string, unknown]): boolean =>
+      own.fields.includes(name);
+    const fields = Object.entries(value);
+    return {
+      ...base(Object.fromEntries(fields.filter((field) => !isMore(field))), at),
+      ...own(Object.fromEntries(fields.filter(isMore)), at)
+    };
+  };
+  return Object.assign(read, { fields: [...base.fields, ...own.fields] });
 }
 
 export function readAs<T>(

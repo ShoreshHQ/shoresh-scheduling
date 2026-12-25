@@ -1,15 +1,16 @@
 /**
  * Camp records kept behind a web address: how a browser reaches the camp's own Worker. Any place
- * that answers `<base>/records/read` and `<base>/records/save` alike can be reached with it.
+ * that answers `<base>/records/...` and `<base>/setup/...` alike can be reached with it.
  */
 import { refused, type Answer, type Failure, type Problem } from "./failure.ts";
+import { openedWeek, saved, type CampRecords } from "./records.ts";
 import {
-  openedWeek,
-  saved,
-  type CampRecords,
-  type Change,
-  type WhatToRead
-} from "./records.ts";
+  openedSetup,
+  setupSaved,
+  uses,
+  weekStarted,
+  type CampSetup
+} from "./setup.ts";
 import { readAs, type Shape } from "./shape.ts";
 
 /** The browser's own `fetch`, or a test's. */
@@ -64,18 +65,17 @@ export async function whyNotSent(response: Response): Promise<Failure> {
   return (isFields(reply) ? failureIn(reply) : null) ?? NO_ANSWER.failure;
 }
 
-export function recordsOnTheWeb(
-  base: string,
-  send: Send = (url, init) => fetch(url, init)
-): CampRecords {
-  async function ask<T>(
-    address: string,
-    body: WhatToRead | Change,
-    shape: Shape<T>
-  ): Promise<Answer<T>> {
+type Ask = <T>(
+  address: string,
+  body: object,
+  shape: Shape<T>
+) => Promise<Answer<T>>;
+
+function asking(base: string, send: Send): Ask {
+  return async (address, body, shape) => {
     let reply: unknown;
     try {
-      const response = await send(`${base}/records/${address}`, {
+      const response = await send(`${base}/${address}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -99,10 +99,31 @@ export function recordsOnTheWeb(
     }
     const failure = failureIn(reply);
     return failure === null ? NO_ANSWER : { failure };
-  }
+  };
+}
 
+const browserSends: Send = (url, init) => fetch(url, init);
+
+export function recordsOnTheWeb(
+  base: string,
+  send: Send = browserSends
+): CampRecords {
+  const ask = asking(base, send);
   return {
-    read: (what) => ask("read", what, openedWeek),
-    save: (change) => ask("save", change, saved)
+    read: (what) => ask("records/read", what, openedWeek),
+    save: (change) => ask("records/save", change, saved)
+  };
+}
+
+export function setupOnTheWeb(
+  base: string,
+  send: Send = browserSends
+): CampSetup {
+  const ask = asking(base, send);
+  return {
+    read: (what) => ask("setup/read", what, openedSetup),
+    uses: (of) => ask("setup/uses", of, uses),
+    save: (change) => ask("setup/save", change, setupSaved),
+    startWeek: (week) => ask("setup/start-week", week, weekStarted)
   };
 }
