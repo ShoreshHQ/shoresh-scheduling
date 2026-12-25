@@ -13,6 +13,7 @@ import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { whyInUse } from "./setup-in-use.ts";
 import {
+  copiedFromRow,
   fullSetup,
   knownToCamp,
   moreRow,
@@ -249,6 +250,7 @@ export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
     }
     edit.delete(term, row.id);
     if (term === "Season") {
+      edit.beside.push(copiedFromRow(row.id, null));
       // Its rows go with it in the camp's own store; these are this family's.
       for (const { id } of now.locationTypes) {
         edit.beside.push(typeRow(id, null));
