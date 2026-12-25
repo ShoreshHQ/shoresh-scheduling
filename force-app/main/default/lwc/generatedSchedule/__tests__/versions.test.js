@@ -582,7 +582,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("Restore on a week not generated yet makes it the week's Generated Schedule and shows it", async () => {
     const element = await render(notGenerated());
-    restoreVersionAsNew.mockResolvedValue(true);
+    restoreVersionAsNew.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ locked: true, revision: RESTORED_AT }));
     await restore(element);
     await flush();
@@ -633,7 +633,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("…refused when the week was generated meanwhile: nothing changed, Reload offered", async () => {
     const element = await render(notGenerated());
-    restoreVersionAsNew.mockResolvedValue(false);
+    restoreVersionAsNew.mockResolvedValue(null);
     await restore(element);
     expect(getInputs).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="restore-refused"]').textContent).toContain(
@@ -659,7 +659,7 @@ describe("Versions on the Generated Schedule screen", () => {
   it("Restore sends the revision the week was read at, then shows the week read again with its locks and option", async () => {
     const element = await render(week());
     expect(lockAt(element, "0-1")).toBeNull();
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(
       week({ locked: true, option: 3, revision: RESTORED_AT })
     );
@@ -679,6 +679,43 @@ describe("Versions on the Generated Schedule screen", () => {
     expect(notice(element)).toBe("Restored Before the trip.");
   });
 
+  it("CORE-6.1: Restore lists what the version's joined cells had no room for, until the week is saved", async () => {
+    const element = await render(week());
+    expect(q(element, '[data-id="not-placed"]')).toBeNull();
+    restoreVersion.mockResolvedValue(["Art · Bunk 3 · Monday · Morning"]);
+    getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
+    await restore(element);
+    const list = q(element, '[data-id="not-placed"]');
+    expect(list.getAttribute("role")).toBe("status");
+    expect(
+      [...list.querySelectorAll("li")].map((li) => li.textContent)
+    ).toEqual(["Art · Bunk 3 · Monday · Morning"]);
+    const dot = q(element, '[data-id="not-placed-dot"]');
+    expect(dot.focusable).toBe(true);
+    expect(dot.label).toBe("Not placed: the cell was taken");
+    expect(notice(element)).toBe("Restored Before the trip.");
+    const cleared = week();
+    saveSlots.mockResolvedValue({
+      conflicts: [],
+      revision: "2026-06-29:9",
+      schedule: { schedule: { id: SCHEDULE }, days: cleared.days }
+    });
+    await press(cellAt(element, "0-1"), "Delete");
+    await until(() => saveSlots.mock.calls.length > 0);
+    await flush();
+    expect(q(element, '[data-id="not-placed"]')).toBeNull();
+  });
+
+  it("CORE-6.1: a week restored before the days were joined lists it when it is opened", async () => {
+    const element = await render({
+      ...week(),
+      notPlaced: ["Art · Bunk 3 · Monday · Morning"]
+    });
+    expect(q(element, '[data-id="not-placed"]').textContent).toContain(
+      "Art · Bunk 3 · Monday · Morning"
+    );
+  });
+
   it("Restore starts Undo over: its steps were made on the week it replaced", async () => {
     const element = await render(week());
     // Swim cleared from Period 1: saved, nothing locked (an Open cell isn't).
@@ -695,7 +732,7 @@ describe("Versions on the Generated Schedule screen", () => {
     await until(() => saveSlots.mock.calls.length > 0);
     await flush();
     expect(q(element, '[data-id="undo"]').disabled).toBe(false);
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
     await restore(element);
     expect(q(element, '[data-id="undo"]').disabled).toBe(true);
@@ -703,7 +740,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a Rebuild after Restore is built on the restored week's revision", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ locked: true, revision: RESTORED_AT }));
     await restore(element);
     saveWeekOnServer.mockReturnValue(new Promise(() => {}));
@@ -715,7 +752,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a Restore refused because someone else saved the week changes nothing and offers Reload", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(false);
+    restoreVersion.mockResolvedValue(null);
     await restore(element);
     expect(getInputs).toHaveBeenCalledTimes(1);
     // The quiet line Manual Build shows for it (not the alert box), read out once.
@@ -744,7 +781,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("the restored version is on screen now until the week is saved again", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
     await restore(element);
     expect(versions(element).openId).toBe(MINE);
@@ -761,7 +798,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("…and a hand edit makes it no longer the version on screen at once", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
     await restore(element);
     saveSlots.mockReturnValue(new Promise(() => {}));
@@ -838,7 +875,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a week that can't be read just after a Restore is read again once the Restore is over", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs
       .mockRejectedValueOnce({ body: { message: "Timed out." } })
       .mockResolvedValue(week({ locked: true, revision: RESTORED_AT }));
@@ -851,7 +888,7 @@ describe("Versions on the Generated Schedule screen", () => {
   it("…and then it is shown as the restored week: Undo started over, on screen now, said so", async () => {
     const element = await render(week());
     await undoStep(element);
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs
       .mockRejectedValueOnce({ body: { message: "Timed out." } })
       .mockResolvedValue(week({ revision: RESTORED_AT }));
@@ -867,7 +904,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("…once only: a later read of the week is shown as any read is (Undo kept)", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs
       .mockRejectedValueOnce({ body: { message: "Timed out." } })
       .mockResolvedValue(week({ revision: RESTORED_AT }));
@@ -885,7 +922,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("…but if the week still can't be read, the error stays", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockRejectedValue({ body: { message: "Timed out." } });
     await restore(element);
     await flush();
@@ -897,7 +934,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a Restore's read answering after the screen moved on to another week shows nothing there", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     const reading = slow();
     getInputs.mockReturnValueOnce(reading.promise);
     await restore(element);
@@ -919,7 +956,7 @@ describe("Versions on the Generated Schedule screen", () => {
   it("the season read again while a Restore reads the week reads it once more after", async () => {
     const element = await render(week());
     await undoStep(element);
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     const reading = slow();
     getInputs.mockReturnValueOnce(reading.promise);
     await restore(element);
@@ -939,7 +976,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a Restore's read failing after the screen moved on to another week reads nothing more", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     const reading = slow();
     getInputs.mockReturnValueOnce(reading.promise);
     await restore(element);
@@ -957,7 +994,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("a refused Restore takes focus to Reload", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(false);
+    restoreVersion.mockResolvedValue(null);
     await restore(element);
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="reload"]')
@@ -970,7 +1007,7 @@ describe("Versions on the Generated Schedule screen", () => {
     const element = await render(inputs);
     expect(q(element, '[data-id="changed-since"]')).toBeNull();
     const before = q(element, "c-week-checks").resetKey;
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     const restored = week({ revision: RESTORED_AT });
     restored.published = { ...PUBLISHED, changedSince: true };
     getInputs.mockResolvedValue(restored);
@@ -1075,7 +1112,7 @@ describe("Versions on the Generated Schedule screen", () => {
         "Undo Rebuilt Week 1"
       );
       expect(element.shadowRoot.activeElement).toBe(undoButton(element));
-      undoBuild.mockResolvedValue(true);
+      undoBuild.mockResolvedValue([]);
       getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
       undoButton(element).click();
       await until(() => !versions(element).busy);
@@ -1090,7 +1127,7 @@ describe("Versions on the Generated Schedule screen", () => {
     it("Undo brings back the version Start over kept, locks and all, and says so", async () => {
       const element = await render(week({ locked: true }));
       await startOver(element);
-      undoBuild.mockResolvedValue(true);
+      undoBuild.mockResolvedValue([]);
       getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
       undoButton(element).click();
       await until(() => !versions(element).busy);
@@ -1112,7 +1149,7 @@ describe("Versions on the Generated Schedule screen", () => {
     it("Start over after an Undo shows only its own line, not the Undone line beside it", async () => {
       const element = await render(week({ locked: true }));
       await startOver(element);
-      undoBuild.mockResolvedValue(true);
+      undoBuild.mockResolvedValue([]);
       getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
       undoButton(element).click();
       await until(() => !versions(element).busy);
@@ -1126,7 +1163,7 @@ describe("Versions on the Generated Schedule screen", () => {
     it("leaving the screen empties its message row", async () => {
       const element = await render(week({ locked: true }));
       await startOver(element);
-      undoBuild.mockResolvedValue(true);
+      undoBuild.mockResolvedValue([]);
       getInputs.mockResolvedValue(week({ locked: true, revision: "x:3" }));
       undoButton(element).click();
       await until(() => !versions(element).busy);
@@ -1141,7 +1178,7 @@ describe("Versions on the Generated Schedule screen", () => {
     it("Undo refused because someone else saved since changes nothing and offers Reload", async () => {
       const element = await render(week());
       await startOver(element);
-      undoBuild.mockResolvedValue(false);
+      undoBuild.mockResolvedValue(null);
       undoButton(element).click();
       await flush();
       expect(q(element, '[data-id="restore-refused"]')).not.toBeNull();
@@ -1339,7 +1376,7 @@ describe("Versions on the Generated Schedule screen", () => {
 
   it("another week shows none of this week's versions, and nothing as on screen now", async () => {
     const element = await render(week());
-    restoreVersion.mockResolvedValue(true);
+    restoreVersion.mockResolvedValue([]);
     getInputs.mockResolvedValue(week({ revision: RESTORED_AT }));
     await restore(element);
     expect(versions(element).openId).toBe(MINE);

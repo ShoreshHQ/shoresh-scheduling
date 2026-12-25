@@ -288,6 +288,8 @@ function dayGrid(t, groups, placements, context, own) {
 /**
  * The grid of one day for one program's groups, or (a special day, INGEST-4.11) for several
  * programs' together: the blocks each part's cells use, in time order, and every part's groups.
+ * Blocks kept as one of the camp's, and groups kept as one, are one column or row (INGEST-4.20):
+ * where they differ, the first in the file's order stays and the other is said, not placed.
  */
 function gridOf(parts, context, own) {
   const blocks = parts
@@ -305,40 +307,63 @@ function gridOf(parts, context, own) {
   const column = new Map();
   for (const b of blocks) {
     const at =
-      parts.length > 1 ? `${b.start}-${b.end}` : `${b.part}|${b.index}`;
+      parts.length > 1 ? `${b.start}-${b.end}` : b.id || `${b.part}|${b.index}`;
     if (!shared.has(at)) {
       shared.set(at, kept.length);
       kept.push(b);
     }
     column.set(`${b.part}|${b.index}`, shared.get(at));
   }
+  const isJoined = kept.length < blocks.length;
   blocks.length = 0;
   blocks.push(...kept);
-  const groups = parts.flatMap((x) => x.groups);
+  const sent = parts.flatMap((x) => x.groups);
+  const groups = sent.filter(
+    (x, i) => sent.findIndex((y) => y.key === x.key) === i
+  );
   const rows = groups.map(() => blocks.map(() => ""));
+  // The item that has each cell, carried on into it or not.
+  const holds = groups.map(() => blocks.map(() => ""));
   const items = new Items();
+  const sentAt = (p, t) =>
+    sent.findIndex((x) => x.name === p.group && x.timetable === t.index);
   const placed = parts.flatMap(({ t, placements }, part) =>
     placements.map((p) => ({ p, t, part }))
   );
-  for (const { p, t, part } of placed) {
-    const g = groups.findIndex(
-      (x) => x.name === p.group && x.timetable === t.index
+  if (isJoined || groups.length < sent.length) {
+    placed.sort(
+      (a, b) =>
+        sentAt(a.p, a.t) - sentAt(b.p, b.t) || a.p.blockIndex - b.p.blockIndex
     );
+  }
+  for (const { p, t, part } of placed) {
+    const from = sent[sentAt(p, t)];
+    const g = groups.findIndex((x) => from && x.key === from.key);
     const item = context.itemOf(p, t);
     const start = column.get(`${part}|${p.blockIndex}`);
     if (!item || item.deleted) {
       context.unmatched.push({ ...p, why: item ? "deleted" : "leftOut" });
     } else if (g < 0) {
       context.unmatched.push({ ...p, why: "groupLeftOut" });
-    } else if (start === undefined || rows[g][start] !== "") {
-      context.unmatched.push({ ...p, why: "twoAtOnce" });
     } else {
-      const number = items.number(item.kind, item.key, item.name || p.text);
-      rows[g][start] = number;
-      for (const b of blocksOf(p)
-        .slice(1)
-        .filter((x) => column.has(`${part}|${x}`))) {
-        const c = column.get(`${part}|${b}`);
+      const name = item.name || p.text;
+      const same = JSON.stringify([item.kind, item.key, name]);
+      const columns = blocksOf(p)
+        .map((b) => column.get(`${part}|${b}`))
+        .filter((c) => c !== undefined);
+      if (
+        start === undefined ||
+        columns.some((c) => holds[g][c] !== "" && holds[g][c] !== same)
+      ) {
+        context.unmatched.push({ ...p, why: "twoAtOnce" });
+        continue;
+      }
+      const number = items.number(item.kind, item.key, name);
+      if (rows[g][start] === "") {
+        rows[g][start] = number;
+      }
+      for (const c of columns) {
+        holds[g][c] = same;
         if (rows[g][c] === "") {
           // An elective set holds each time block on its own (ADR 0018 choice 21), so a double
           // period is the set in both blocks, not one cell carried on.

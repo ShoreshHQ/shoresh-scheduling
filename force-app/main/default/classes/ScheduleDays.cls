@@ -1,6 +1,7 @@
 /**
  * Reads a schedule's days (ScheduleDay__c), each one grid in one or more parts, joined. A day
- * that cannot be read says why instead. Saving is ScheduleDaySaves. Runs in user mode.
+ * that cannot be read says why instead; one saved with a time block or group twice is read with
+ * each once (ScheduleGridJoins). Saving is ScheduleDaySaves. Runs in user mode.
  */
 public with sharing class ScheduleDays {
   // Why a saved day or plan can't be read, in the camp's words (a newer Shoresh's is said as it is).
@@ -15,6 +16,26 @@ public with sharing class ScheduleDays {
     public String problem;
     // The day's rainy-day marks as stored (RainMarks), when it was read with them.
     public List<String> rain = new List<String>();
+    // What its joined cells had no room for (ScheduleGridJoins); almost always nothing.
+    public List<ScheduleGridJoins.LeftOut> leftOut = new List<ScheduleGridJoins.LeftOut>();
+  }
+
+  /** What the days' joined cells had no room for, a line each: "Art · Bunk 3 · Monday · Morning". */
+  public static List<String> notPlaced(List<DayGrid> days) {
+    List<String> lines = new List<String>();
+    for (DayGrid day : days) {
+      for (ScheduleGridJoins.LeftOut each : day.leftOut) {
+        lines.add(each.said(day.day));
+      }
+    }
+    return lines;
+  }
+
+  /** Those lines as a sentence after an answer (" Not placed, the cell was taken: ..."); '' for none. */
+  public static String notPlacedSaid(List<String> lines) {
+    return lines.isEmpty()
+      ? ''
+      : ' Not placed, the cell was taken: ' + String.join(lines, '; ') + '.';
   }
 
   /** The schedule's days, in date order. */
@@ -94,7 +115,9 @@ public with sharing class ScheduleDays {
         checkPart(parts[i], i, result.revision);
         texts.add(parts[i].Grid__c);
       }
-      result.grid = ScheduleGridParts.join(texts);
+      ScheduleGrid grid = ScheduleGridParts.join(texts);
+      result.leftOut = ScheduleGridJoins.join(grid);
+      result.grid = grid;
     } catch (ScheduleGridRules.GridException e) {
       result.problem = plainWhy(e.getMessage());
     }

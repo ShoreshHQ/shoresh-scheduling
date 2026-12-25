@@ -37,8 +37,9 @@ public with sharing class ManualBuildViews {
     // (CLOSE-4.2, CLOSE-4.9).
     @AuraEnabled
     public List<Id> closed = new List<Id>();
-    // Only just after Start a blank week: fixed or recurring activities whose slot was taken
+    // Just after Start a blank week: fixed or recurring activities whose slot was taken
     // ("Rest · Bunk 3 · Monday").
+    // Otherwise what the week's days had no room for (ScheduleDays.notPlaced).
     @AuraEnabled
     public List<String> notPlaced = new List<String>();
     // Only just after Start from another week: what the other week had that couldn't go
@@ -232,6 +233,7 @@ public with sharing class ManualBuildViews {
     readSetTimes(view, read);
     ManualBuildNamesNow names = namesNow(view, read);
     if (view.schedule != null) {
+      view.notPlaced = view.schedule.notPlaced;
       names.applyTo(view.schedule);
     }
     view.away = away(read.groups, read.blocks);

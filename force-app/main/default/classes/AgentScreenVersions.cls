@@ -45,10 +45,14 @@ public with sharing class AgentScreenVersions {
   }
 
   /**
-   * The Versions panel's own Restore: false when someone saved the week since it was read. On a
+   * The Versions panel's own Restore: a line for each thing that had no room, or null when
+   * someone saved the week since it was read. On a
    * week not built yet, the version becomes its Generated Schedule (restoreVersionAsNew).
    */
-  public static Boolean restoreVersion(AgentWeeks.Week week, Id versionId) {
+  public static List<String> restoreVersion(
+    AgentWeeks.Week week,
+    Id versionId
+  ) {
     if (!week.manual && week.draft == null) {
       return GeneratedScheduleController.restoreVersionAsNew(
         week.program.Id,
@@ -58,13 +62,18 @@ public with sharing class AgentScreenVersions {
     }
     String seen = seenForTest ??
       WeekTickets.stamp(ScheduleDays.read(week.draft.Id));
-    return week.manual
-      ? ManualBuildController.restoreVersion(week.draft.Id, versionId, seen)
-          .changedSince != true
-      : GeneratedScheduleController.restoreVersion(
-          week.draft.Id,
-          versionId,
-          seen
-        );
+    if (!week.manual) {
+      return GeneratedScheduleController.restoreVersion(
+        week.draft.Id,
+        versionId,
+        seen
+      );
+    }
+    ManualBuildViews.DraftView view = ManualBuildController.restoreVersion(
+      week.draft.Id,
+      versionId,
+      seen
+    );
+    return view.changedSince == true ? null : view.notPlaced;
   }
 }

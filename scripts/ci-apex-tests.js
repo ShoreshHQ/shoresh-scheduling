@@ -58,6 +58,7 @@ const MIRRORED_SCREENS = {
 const EXAMPLES_READ_BY = {
   CellExamples: ["CellExamplesTest"],
   FixedOverExamples: ["FixedOverExamplesTest"],
+  JoinExamples: ["ScheduleGridJoinsTest"],
   NewRowExamples: ["NewRowExamplesTest"],
   RuleExamples: [
     "RuleExamplesTest",

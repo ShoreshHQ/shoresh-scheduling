@@ -1,0 +1,367 @@
+{
+  "about": "A day saved with one time block or group in it twice, and that day joined (each once), read the same way by every reader of a saved day (Salesforce: ScheduleGridJoins). saved and joined are in the stored format (ScheduleGrid); leftOut is what a joined cell had no room for, in the order it is said. Ids are made up.",
+  "cases": [
+    {
+      "name": "nothing twice: the day as it was",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1,^"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1,^"]
+      },
+      "leftOut": []
+    },
+    {
+      "name": "a time block twice: the first stays, the other is left out",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,2,3"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,2"]
+      },
+      "leftOut": [
+        {
+          "name": "Art",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "a time block twice, the first Open: what the second holds",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "art", "Art"],
+          ["A", "music", "Music"]
+        ],
+        "r": [",1,2"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "art", "Art"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,2"]
+      },
+      "leftOut": []
+    },
+    {
+      "name": "the same in both is no clash, and carries on into the next",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1,^,^"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1,^"]
+      },
+      "leftOut": []
+    },
+    {
+      "name": "a group twice, in rows apart",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [
+          ["g1", "Bunk 1"],
+          ["g2", "Bunk 2"],
+          ["g1", "Bunk 1"]
+        ],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,", "3,", "2,3"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [
+          ["g1", "Bunk 1"],
+          ["g2", "Bunk 2"]
+        ],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,2", "2,"]
+      },
+      "leftOut": [
+        {
+          "name": "Art",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "a locked cell beats an unlocked one, whichever is first",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"]
+        ],
+        "r": ["1,2"],
+        "l": [",1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "art", "Art"]],
+        "r": ["1"],
+        "l": ["1"]
+      },
+      "leftOut": [
+        {
+          "name": "Swim",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "two different locked ones: the first stays, the other is left out",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"]
+        ],
+        "r": ["1,2"],
+        "l": ["1,1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1"],
+        "l": ["1"]
+      },
+      "leftOut": [
+        {
+          "name": "Art",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "the same in both, one of them locked: locked",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1,1"],
+        "l": [",1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1"],
+        "l": ["1"]
+      },
+      "leftOut": []
+    },
+    {
+      "name": "a cell locked to stay Open beats an unlocked activity",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": [",1"],
+        "l": ["1,"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [],
+        "r": [""],
+        "l": ["1"]
+      },
+      "leftOut": [
+        {
+          "name": "Swim",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "what carried on from a cell that lost starts where it is",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [
+          ["g1", "Bunk 1"],
+          ["g1", "Bunk 1"]
+        ],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"]
+        ],
+        "r": ["1,", "2,^"]
+      },
+      "joined": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b2", "Midday", "10:00", "11:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"]
+        ],
+        "r": ["1,2"]
+      },
+      "leftOut": [
+        {
+          "name": "Art",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "what is not set up yet is told apart by name",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [["g1", "Bunk 1"]],
+        "i": [
+          ["E", "", "Chugim"],
+          ["E", "", "Clubs"]
+        ],
+        "r": ["1,2"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["E", "", "Chugim"]],
+        "r": ["1"]
+      },
+      "leftOut": [
+        {
+          "name": "Clubs",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    },
+    {
+      "name": "a time block and a group both twice: one cell of four",
+      "saved": {
+        "b": [
+          ["b1", "Morning", "09:00", "10:00"],
+          ["b1", "Morning", "09:00", "10:00"]
+        ],
+        "g": [
+          ["g1", "Bunk 1"],
+          ["g1", "Bunk 1"]
+        ],
+        "i": [
+          ["A", "swim", "Swim"],
+          ["A", "art", "Art"],
+          ["A", "music", "Music"]
+        ],
+        "r": ["1,2", "3,1"]
+      },
+      "joined": {
+        "b": [["b1", "Morning", "09:00", "10:00"]],
+        "g": [["g1", "Bunk 1"]],
+        "i": [["A", "swim", "Swim"]],
+        "r": ["1"]
+      },
+      "leftOut": [
+        {
+          "name": "Art",
+          "group": "Bunk 1",
+          "block": "Morning"
+        },
+        {
+          "name": "Music",
+          "group": "Bunk 1",
+          "block": "Morning"
+        }
+      ]
+    }
+  ]
+}

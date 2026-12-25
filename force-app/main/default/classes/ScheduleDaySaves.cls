@@ -146,6 +146,7 @@ public with sharing class ScheduleDaySaves {
         : new List<ScheduleDay__c>();
       Integer revision = nextRevision(before, save.expectedRevision);
       revisions.put(save.day, revision);
+      ScheduleGridJoins.check(save.grid);
       List<String> texts = ScheduleGridParts.split(save.grid);
       Integer first = toSave.size();
       for (Integer i = 0; i < texts.size(); i++) {

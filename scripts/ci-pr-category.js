@@ -77,6 +77,7 @@ const MIRRORED_PATHS = MIRRORED_SCREENS.map(
 const APEX_READ_RESOURCES = [
   "CellExamples",
   "FixedOverExamples",
+  "JoinExamples",
   "NewRowExamples",
   "RuleExamples",
   "SameNameExamples",

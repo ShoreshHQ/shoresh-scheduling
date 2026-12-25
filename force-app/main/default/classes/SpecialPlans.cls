@@ -18,6 +18,8 @@ public with sharing class SpecialPlans {
     public ScheduleGrid grid;
     public Integer revision;
     public String problem;
+    // What its joined cells had no room for (ScheduleDays.notPlaced); almost always nothing.
+    public List<String> notPlaced = new List<String>();
   }
 
   public static Plan read(Id itemId) {
@@ -41,6 +43,9 @@ public with sharing class SpecialPlans {
         plan.grid = read.grid;
         plan.revision = read.revision;
         plan.problem = read.problem;
+        plan.notPlaced = ScheduleDays.notPlaced(
+          new List<ScheduleDays.DayGrid>{ read }
+        );
       }
       result.put(itemId, plan);
     }
@@ -199,6 +204,7 @@ public with sharing class SpecialPlans {
     Integer revision
   ) {
     List<PlanPart__c> parts = new List<PlanPart__c>();
+    ScheduleGridJoins.check(grid);
     List<String> texts = ScheduleGridParts.split(grid);
     for (Integer i = 0; i < texts.size(); i++) {
       parts.add(

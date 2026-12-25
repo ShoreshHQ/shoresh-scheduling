@@ -329,6 +329,22 @@ Each rule is clue, meaning, example, test.
     cell, and the rest as read"; counter-case "files that agree raise nothing"). Code:
     `reading.js` `crossCheck`, `settleCells`; `questions.js` (the card).
 
+20. **Time blocks or groups kept as one are one** (coordinator, 2026-12-25; the import's answer
+    "keep").
+    Clue: two of the file's time blocks both answered "keep" the camp's Morning, or Bunk 3 of two
+    divisions both answered "keep" the camp's Bunk 3.
+    Meaning: the week has that block or group once. Each cell holds what either has there; the same
+    in both is no clash. Where they differ, the first in the file's order stays, and the other is
+    listed in the review: "something else is already in that cell". Example: 9:00-9:30 Swim and
+    9:30-10:00 Art, both kept as Morning, is Swim in Morning, and Art is listed.
+    A week imported before this rule still holds the block or group twice. It is joined as it is
+    read, and the stored version is never changed: a locked cell stays before an unlocked one, else
+    the first. What had no room is listed when the week is restored or opened, "Not placed: the
+    cell was taken" (CORE-6.1). A day with either one twice is refused when it is saved.
+    Test: `joined.test.js`; `ScheduleGridJoinsTest` and the shared cases
+    `staticresources/JoinExamples.json`. Code: `version.js` `gridOf`; `ScheduleGridJoins`,
+    `ScheduleDays.readDay`, `ScheduleDaySaves`.
+
 ## Known limits
 
 - A day whose blocks differ in some weeks and not others, on several weekdays, still reads as a
