@@ -51,6 +51,9 @@ import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
 
+/** The most a request may hold (src/records-door.ts). */
+const MOST_BYTES = 2 * 1024 * 1024;
+
 const EVERY_CASE = { ...setupCases, ...clashCases, ...specialCases };
 const { words } = setupWordsIn(
   [],
@@ -914,7 +917,6 @@ describe("setup kept in the camp's own tables", () => {
     const local = place.camp();
     await local.setup.save(aSeason(words));
     const setup = await open(local.setup);
-    const most = 512 * 1024;
     // More rows than SQLite takes values, each with as long a name as fits.
     const one = JSON.stringify(
       add("staffMembers", { id: "s0000", name: "é".repeat(80), sortOrder: 1 })
@@ -922,7 +924,7 @@ describe("setup kept in the camp's own tables", () => {
     const bytes = (text: string): number =>
       new TextEncoder().encode(text).length;
     const empty = bytes(JSON.stringify(changeOf(setup)));
-    const fits = Math.floor((most - empty) / (bytes(one) + 1));
+    const fits = Math.floor((MOST_BYTES - empty) / (bytes(one) + 1));
     const change = (count: number): SetupChange =>
       changeOf(
         setup,
