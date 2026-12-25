@@ -5,10 +5,10 @@ function place() {
   const lost = jest.fn();
   const all = new NotePlace(lost);
   const shown = [];
-  const note = (words, alert = false, button = false) => {
+  const note = (words, alert = false, onlyWay = false) => {
     const one = {
       alert,
-      button,
+      onlyWay,
       show: (is) => {
         shown[words] = is;
         return !is && !!one.hasKeys;
@@ -65,13 +65,23 @@ describe("the bar's place for messages", () => {
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
-  it("a problem's Reload is not hidden by a newer problem without a button, which shows after it", () => {
+  it("one that holds the only way on keeps the place from an ordinary message, and comes back after a problem", () => {
     const { note, shown } = place();
-    const conflict = note("Someone else saved this week", true, true);
-    note("Couldn't save", true);
-    expect(shown()).toEqual(["Someone else saved this week"]);
-    conflict.show(false);
-    conflict.left();
-    expect(shown()).toEqual(["Couldn't save"]);
+    note("Rebuilt Week 1", false, true);
+    note("Copied");
+    expect(shown()).toEqual(["Rebuilt Week 1"]);
+    const failed = note("Couldn't publish", true);
+    expect(shown()).toEqual(["Couldn't publish"]);
+    failed.show(false);
+    failed.left();
+    expect(shown()).toEqual(["Rebuilt Week 1"]);
+  });
+
+  it("a problem that holds the only way on keeps the place from a newer problem", () => {
+    const { note, shown } = place();
+    note("Nothing was restored", true, true);
+    note("Couldn't download", true);
+    note("Copied");
+    expect(shown()).toEqual(["Nothing was restored"]);
   });
 });

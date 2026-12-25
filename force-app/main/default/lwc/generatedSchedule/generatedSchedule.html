@@ -102,7 +102,13 @@
       <!-- Someone else saved this week first: nothing of ours was written. A refused Restore
            (nothing was changed) is the quiet line Manual Build shows for it. -->
       <template lwc:if={quietConflict}>
-        <c-bar-note class="notice" slot="status" data-id="restore-refused">
+        <c-bar-note
+          class="notice"
+          slot="status"
+          role="alert"
+          data-only-way
+          data-id="restore-refused"
+        >
           <span>{conflict.message} ·</span>
           <button
             type="button"
@@ -121,6 +127,7 @@
           class="conflict"
           slot="status"
           role="alert"
+          data-only-way
           data-id="conflict"
         >
           <span>{conflict.message}</span>
@@ -161,7 +168,12 @@
            Manual Build's Clear week offers Undo (Greg's decision 2, 2026-10-20; Rebuild, Greg
            2026-11-12). -->
       <template lwc:if={startedOverText}>
-        <c-bar-note class="notice" slot="status" data-id="started-over">
+        <c-bar-note
+          class="notice"
+          slot="status"
+          data-only-way
+          data-id="started-over"
+        >
           <span>{startedOverText} ·</span>
           <button
             type="button"

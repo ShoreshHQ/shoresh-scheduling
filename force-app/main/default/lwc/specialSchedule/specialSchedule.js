@@ -374,7 +374,10 @@ export default class SpecialSchedule extends LightningElement {
   }
 
   handleEditorError(event) {
-    this.error = event.detail.message;
+    const { message, was } = event.detail;
+    if (!was || was === this.error) {
+      this.error = message;
+    }
   }
 
   /** A save failed: the plan is read again. */
@@ -451,6 +454,11 @@ export default class SpecialSchedule extends LightningElement {
     if (!day || day.problem) {
       return;
     }
+    // Tried again: what stopped it last time goes (any other error stays).
+    if (this.downloadError && this.error === this.downloadError) {
+      this.error = null;
+    }
+    this.downloadError = null;
     try {
       const [sheet] = scheduleSheets(
         { days: [day] },
@@ -464,7 +472,8 @@ export default class SpecialSchedule extends LightningElement {
         fileNameOf(this.name)
       );
     } catch (e) {
-      this.error = failed(`${this.name} wasn't downloaded.`, e);
+      this.downloadError = failed(`${this.name} wasn't downloaded.`, e);
+      this.error = this.downloadError;
     }
   }
 

@@ -172,7 +172,7 @@ pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
         }
         let each: Vec<String> = days
             .iter()
-            .map(|(day, n)| format!("{} {n}", day_word(day.weekday, cx.m.numbered_from)))
+            .map(|(day, n)| format!("{}: {n}", day_word(day.weekday, cx.m.numbered_from)))
             .collect();
         let total: usize = days.iter().map(|(_, n)| n).sum();
         rows.push(WalkRow {

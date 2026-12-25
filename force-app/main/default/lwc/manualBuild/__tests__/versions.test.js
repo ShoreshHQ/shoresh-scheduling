@@ -264,12 +264,31 @@ describe("c-manual-build: versions and Start from another week", () => {
     // Reload is the way on: focus goes to it (WCAG 2.4.3), as on Generated Schedule.
     const focused = element.shadowRoot.activeElement;
     expect(focused && focused.dataset.id).toBe("reload");
+    // Reload is the only way on: a newer message never takes its place.
+    q(element, '[data-id="week-editor"]').setNotice("Copied Flagpole.");
+    await flush();
+    expect(refused.hasAttribute("data-behind")).toBe(false);
     getDraft.mockResolvedValue(draft(WITH_SWIM, ["1,,", "1,,"]));
     getDraft.mockClear();
     q(element, '[data-id="reload"]').click();
     await flush();
     expect(getDraft).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="restore-refused"]')).toBeNull();
+  });
+
+  it("a week that couldn't be read again says so only until it is read", async () => {
+    const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));
+    const again = async () => {
+      element.setup = nsRecord({ ...SETUP });
+      await flush();
+    };
+    getDraft.mockRejectedValueOnce({ body: { message: "No access" } });
+    await again();
+    expect(q(element, '[data-id="build-error"]').textContent).toContain(
+      "couldn't be opened."
+    );
+    await again();
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 
   it("Restore waits while an edit is still saving: its button is disabled", async () => {
@@ -849,7 +868,9 @@ describe("c-manual-build: versions and Start from another week", () => {
       let panel = await versionsPanel(element);
       restoreButton(panel).click();
       await flush();
-      expect(q(element, '[data-id="announce"]').textContent).toBe(
+      const line = q(element, '[data-id="restore-refused"]');
+      expect(line.getAttribute("role")).toBe("alert");
+      expect(line.textContent).toContain(
         "Someone else changed this week since you opened it, so nothing was restored."
       );
       // Coming back to the window reads the newer week: the line has done its job.

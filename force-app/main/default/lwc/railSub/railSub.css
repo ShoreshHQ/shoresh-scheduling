@@ -14,20 +14,17 @@
   flex: 1 1 auto;
 }
 
-.mark {
-  transform: translateY(-3px);
-}
-
 .row[aria-expanded="true"] {
   background: var(--scheduler-surface-grid);
 }
 
 /* Where it goes is worked out once it is drawn (railSub.js place): on the side with room, level
-   with its row, on the page. Longer than the page, it scrolls inside itself. */
+   with its row, on the page. Longer than the page has room for, also once a row in it opens, it
+   scrolls inside itself. */
 .pop {
   top: calc(-1 * var(--scheduler-s1));
   left: calc(100% + var(--scheduler-s2));
-  max-height: calc(100vh - 16px);
+  max-height: var(--sub-room, calc(100vh - 16px));
   overflow-y: auto;
 }
 

@@ -26,14 +26,52 @@ async function opened(week) {
   return element.shadowRoot;
 }
 
-it("CORE-6.21: Build lists each group's changes of area, apart from what needs a look", async () => {
+it("CORE-6.21: Build lists each group and its number, apart from what needs a look; its days open under it", async () => {
   const bar = await opened(nsRecord(walkingDraft(["Lakefront", "Fields"])));
-  const rows = [...bar.querySelectorAll('[data-id="movement"] button')];
-  expect(
-    rows.map((row) => row.ariaLabel || row.getAttribute("aria-label"))
-  ).toEqual(["Bunk 1: 2 changes of area. Monday 2."]);
+  const movement = bar.querySelector('[data-id="movement"]');
+  const row = () => movement.querySelector("button");
+  const days = () =>
+    [...movement.querySelectorAll(".moves-day")].map((day) =>
+      [...day.children].map((part) => part.textContent)
+    );
+  expect(movement.querySelectorAll("button")).toHaveLength(1);
+  expect([...row().children].map((part) => part.textContent)).toEqual([
+    "Bunk 1",
+    "2"
+  ]);
+  expect(row().getAttribute("aria-label")).toBe("Bunk 1: 2 changes of area");
+  expect(row().getAttribute("aria-expanded")).toBe("false");
+  expect(days()).toEqual([]);
+  row().click();
+  await flush();
+  expect(row().getAttribute("aria-expanded")).toBe("true");
+  expect(days()).toEqual([["Mon", "2"]]);
+  expect(bar.querySelector('[data-id="announce"]').textContent).toBe("Mon: 2");
+  row().click();
+  await flush();
+  expect(row().getAttribute("aria-expanded")).toBe("false");
+  expect(days()).toEqual([]);
   const checks = bar.querySelector('[data-id="checks"]');
   expect(checks.shadowRoot.textContent).not.toMatch(/changes of area/);
+});
+
+it("CORE-6.21: one group's days open at a time", async () => {
+  const week = walkingDraft(["Lakefront", "Fields"]);
+  const [monday] = week.schedule.days;
+  monday.rows = ["1,2,1", "1,2,1"];
+  week.away = [];
+  const bar = await opened(nsRecord(week));
+  const rows = () => [...bar.querySelectorAll('[data-id="movement"] button')];
+  expect(rows()).toHaveLength(2);
+  const open = () =>
+    rows().map((row) => row.getAttribute("aria-expanded") === "true");
+  rows()[0].click();
+  await flush();
+  expect(open()).toEqual([true, false]);
+  rows()[1].click();
+  await flush();
+  expect(open()).toEqual([false, true]);
+  expect(bar.querySelectorAll(".moves-day")).toHaveLength(1);
 });
 
 it("CORE-6.21: a camp with no areas has no such row", async () => {

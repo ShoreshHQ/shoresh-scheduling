@@ -1638,8 +1638,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   handleEditorError(event) {
-    this.error = event.detail.message;
-    this.errorFromRead = false;
+    const { message, was } = event.detail;
+    if (!was || was === this.error) {
+      this.error = message;
+      this.errorFromRead = false;
+    }
   }
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
@@ -1764,6 +1767,10 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    */
   async handleCopy() {
     const heading = this.copyLabel;
+    // Tried again: what stopped it last time goes (any other error stays).
+    if (this.weekSourcesError && this.error === this.weekSourcesError) {
+      this.error = null;
+    }
     if (!(await this.loadWeekSources())) {
       if (this.weekSourcesError) {
         this.error = this.weekSourcesError;

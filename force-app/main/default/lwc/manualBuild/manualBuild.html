@@ -84,7 +84,13 @@
         </c-bar-note>
       </template>
       <template lwc:if={restoreRefused}>
-        <c-bar-note class="notice" slot="status" data-id="restore-refused">
+        <c-bar-note
+          class="notice"
+          slot="status"
+          role="alert"
+          data-only-way
+          data-id="restore-refused"
+        >
           <span>{restoreRefusedText} ·</span>
           <button
             type="button"

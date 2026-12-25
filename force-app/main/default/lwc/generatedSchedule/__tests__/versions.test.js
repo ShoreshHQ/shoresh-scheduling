@@ -417,6 +417,27 @@ describe("Versions on the Generated Schedule screen", () => {
       expect(notice(element)).toBe("There is nothing to copy yet.");
     });
 
+    it("WEEK-6.20: Copy tried again takes away what stopped it last time, so its answer shows", async () => {
+      getWeekSources.mockRejectedValueOnce({ body: { message: "No access" } });
+      getWeekSources.mockResolvedValue([]);
+      const element = await render(week(), TWO_WEEKS);
+      const copy = async () => {
+        await openList(element);
+        listRoot(element).querySelector('[data-id="copy-weeks"]').click();
+        await flush();
+      };
+      await copy();
+      expect(q(element, '[data-id="build-error"]').textContent).toContain(
+        "Other weeks couldn't be listed."
+      );
+      await copy();
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(notice(element)).toBe("There is nothing to copy yet.");
+      expect(q(element, '[data-id="notice"]').hasAttribute("data-behind")).toBe(
+        false
+      );
+    });
+
     it("WEEK-6.20: a week not generated yet offers Start from another week beside Generate, and the copy opens on the one chosen", async () => {
       getWeekSources.mockResolvedValue(SOURCES);
       const element = await render(notGenerated(), TWO_WEEKS);
@@ -738,18 +759,26 @@ describe("Versions on the Generated Schedule screen", () => {
     restoreVersion.mockResolvedValue(null);
     await restore(element);
     expect(getInputs).toHaveBeenCalledTimes(1);
-    // The quiet line Manual Build shows for it (not the alert box), read out once.
+    // The quiet line Manual Build shows for it (not the conflict box), an alert: read out there.
     expect(q(element, '[data-id="conflict"]')).toBeNull();
     const line = q(element, '[data-id="restore-refused"]');
     expect(line.textContent).toContain(
       "Someone else changed this week since you opened it, so nothing was restored."
     );
     await flush();
-    expect(q(element, '[data-id="announce"]').textContent).toContain(
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
       "nothing was restored."
     );
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="reload"]')
+    );
+    // Its Reload is the only way on: a newer message never takes its place.
+    q(element, '[data-id="week-editor"]').setNotice("Copied Flagpole.");
+    await flush();
+    expect(line.hasAttribute("data-behind")).toBe(false);
+    expect(q(element, '[data-id="notice"]').hasAttribute("data-behind")).toBe(
+      true
     );
     expect(versions(element).openId).toBeFalsy();
     // Builds and Versions wait until Reload shows the week as it is now.
@@ -1073,6 +1102,12 @@ describe("Versions on the Generated Schedule screen", () => {
       expect(q(element, '[data-id="announce"]').textContent).toContain(
         "Started Week 1 over."
       );
+      // Its Undo is the only one press back: a newer message never takes its place.
+      q(element, '[data-id="week-editor"]').setNotice("Copied Flagpole.");
+      await flush();
+      expect(
+        q(element, '[data-id="started-over"]').hasAttribute("data-behind")
+      ).toBe(false);
     });
 
     // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the schedule it replaces as a version, with Undo.

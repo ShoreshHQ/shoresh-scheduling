@@ -19,7 +19,7 @@ import { fileTitle, pagesFor, printChoices, sheetsFor } from "c/scheduleExport";
  * setup: the season. terms: the camp's words (c/terms buildTerms). weekName, versionName: said on each page and in
  * the file's name. disabled: nothing to take out (no week, or the screen busy). primary: Print is
  * the screen's main button (the Schedules page).
- * Fires: failed { message } when a file wasn't made.
+ * Fires: starting when a file is asked for; failed { message } when it wasn't made.
  */
 export default class ScheduleOut extends LightningElement {
   @api view;
@@ -114,6 +114,7 @@ export default class ScheduleOut extends LightningElement {
     const { catalogue, setup, t } = this;
     const view = this.shownView;
     this.exporting = true;
+    this.dispatchEvent(new CustomEvent("starting"));
     try {
       await downloadWorkbook(
         this,

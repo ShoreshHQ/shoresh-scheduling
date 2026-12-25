@@ -185,6 +185,11 @@
   padding-right: 0;
 }
 
+/* A focus ring round one menu stays clear of the next one's word. */
+.bar[data-fold="3"] .bar-part:not(:last-child) {
+  padding-right: 2px;
+}
+
 /* The one part whose name may be long gives way: it has what the others leave, measured (c/barFit),
    so it can't push the last part off. Too little for a few letters, its arrow alone shows; its
    name is still read out. */
