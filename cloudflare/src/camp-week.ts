@@ -28,12 +28,12 @@ import {
 } from "../../screens/records/records.ts";
 import { list, readAs } from "../../screens/records/shape.ts";
 import {
+  builtSlots,
   cellsOf,
   firstWrongNote,
   movedSetTime,
   named as namedItems,
-  readable,
-  slotsOf
+  readable
 } from "../../screens/records/week-checks.ts";
 import type { Core } from "./core.ts";
 import type { Person } from "./people.ts";
@@ -501,8 +501,11 @@ export class CampWeeks {
           });
         }
         cells.forEach((cell) => used.add(cell));
-        const was = slotsOf(cellsOf(before[g] ?? "", blocks.length), day.items);
-        const now = slotsOf(cells, items);
+        const was = builtSlots(
+          cellsOf(before[g] ?? "", blocks.length),
+          day.items
+        );
+        const now = builtSlots(cells, items);
         const at = (b: number): Record<string, string> => ({
           day: date,
           group: groups[g]?.id ?? "",

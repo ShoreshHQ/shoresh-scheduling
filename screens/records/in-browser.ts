@@ -5,31 +5,47 @@
  * the `seen` it hands back, a save from a week or setup that has moved on (`records.ts`;
  * `test/cases.ts` holds both to the same cases).
  *
- * It does not keep a lock or a set time from being moved: nothing in a page that uses it can make
- * one, and the camp's own Worker asks the core's lock gate for that.
+ * A change by hand is worked out by edited.ts, and what is locked stays by the core's one lock gate
+ * (LOCK-4.13), both as at the camp's own Worker. The core is asked in the background, so saves are
+ * taken one at a time.
  */
+import {
+  lockedAt,
+  lockGateRequest,
+  savedByHand,
+  seenAfter,
+  setupNameIn,
+  type ChangedRow
+} from "./edited.ts";
 import { changedSince, refused, type Answer, type Failure } from "./failure.ts";
 import {
   change as changeShape,
-  dayCells,
+  day,
+  MOST_DAYS,
   notes,
+  type BuiltWeekSave,
   type CampRecords,
   type CampWeek,
   type Change,
+  type Day,
   type DayCells,
+  type HandEdit,
+  type Item,
+  type LockChange,
   type Notes,
   type OpenedWeek,
   type Saved,
   type WhatToRead
 } from "./records.ts";
 import { list, orNull, readAs, record, whole } from "./shape.ts";
+import { locksIn } from "./slots.ts";
 import {
+  builtSlots,
   cellsOf,
   firstWrongNote,
   movedSetTime,
   named as namedItems,
-  readable,
-  slotsOf
+  readable
 } from "./week-checks.ts";
 
 /** What the tab keeps. It may throw, as a browser does when it keeps nothing. */
@@ -43,14 +59,17 @@ const weekKept = record({
   rev: whole(1, 1_000_000_000),
   option: orNull(whole(1, 9999)),
   notes: orNull(notes),
-  days: list(dayCells, 31)
+  days: list(day, MOST_DAYS)
 });
 interface State {
   readonly rev: number;
   readonly option: number | null;
   readonly notes: Notes | null;
-  readonly days: readonly DayCells[];
+  readonly days: readonly Day[];
 }
+
+/** Asks the core: its reply to a request, both as JSON text (core/engine/src/door.rs). */
+export type AskCore = (request: string) => Promise<string>;
 
 const NO_ANSWER: { readonly failure: Failure } = {
   failure: { kind: "noAnswer" }
@@ -113,18 +132,6 @@ function problemWith(
         });
       }
       cells.forEach((cell) => used.add(cell));
-      // Only setup and people place anything but an activity, and Generate never moves it.
-      const moved = movedSetTime(
-        slotsOf(cellsOf(before[d]?.rows[g] ?? "", day.blocks.length), was),
-        slotsOf(cells, items)
-      );
-      if (moved !== -1) {
-        return refused("staysWhereItIs", {
-          day: day.date,
-          group: day.groups[g]?.id ?? "",
-          timeBlock: day.blocks[moved]?.id ?? ""
-        });
-      }
     }
     // Only an activity of setup is placed by Generate: any other item must be in some cell.
     const unused = items.findIndex(
@@ -154,18 +161,86 @@ function problemWith(
     : refused("notThisWeek", { field: `notes.open[${String(wrong)}]` });
 }
 
+/** The refusal of a change to a cell the core's one lock gate says stays, or null (LOCK-4.13). */
+async function lockedIn(
+  rows: readonly ChangedRow[],
+  askCore: AskCore
+): Promise<Refusal | null> {
+  for (const row of rows.filter(({ locked }) => locked.includes(true))) {
+    const { answer } = JSON.parse(await askCore(lockGateRequest(row))) as {
+      answer?: { kept: number | null };
+    };
+    if (answer === undefined) {
+      throw new Error("the core refused the lock gate's question");
+    }
+    if (answer.kept !== null) {
+      return lockedAt(row, answer.kept);
+    }
+  }
+  return null;
+}
+
+/** What a build would move that stays: what is locked, and what only setup and people place. */
+async function movedByBuild(
+  days: readonly Day[],
+  sent: readonly DayCells[],
+  askCore: AskCore
+): Promise<Refusal | null> {
+  for (const [
+    d,
+    { date, blocks, groups, items, rows, locks }
+  ] of days.entries()) {
+    const built = sent[d];
+    for (const [g, { id: group }] of groups.entries()) {
+      const slots = (row: string | undefined, of: readonly Item[]): string[] =>
+        builtSlots(cellsOf(row ?? "", blocks.length), of);
+      const row = {
+        date,
+        group,
+        timeBlocks: blocks.map(({ id }) => id),
+        was: slots(rows[g], items),
+        now: slots(built?.rows[g], built?.items ?? []),
+        locked: locksIn({ blocks, locks }, g)
+      };
+      const locked = await lockedIn([row], askCore);
+      if (locked !== null) {
+        return locked;
+      }
+      const moved = movedSetTime(row.was, row.now);
+      if (moved !== -1) {
+        return refused("staysWhereItIs", {
+          day: date,
+          group,
+          timeBlock: row.timeBlocks[moved] ?? ""
+        });
+      }
+    }
+  }
+  return null;
+}
+
+/** What a day was started with, which nothing saved here changes. */
+const frame = ({ date, blocks, groups }: Day): object => ({
+  date,
+  blocks,
+  groups
+});
+
 const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
 /**
  * `camp` gives the made-up camp as it is, not built; it is asked for at every read and save, and
- * may fail (its file didn't come), which is no answer.
+ * may fail (its file didn't come), which is no answer. So is a core that can't be asked.
  */
 export function recordsInThisBrowser(
   camp: () => Promise<CampWeek>,
-  keeping: Keeping
+  keeping: Keeping,
+  askCore: AskCore
 ): CampRecords {
   let state: State | undefined;
+  /** The save under way, if any: the next one waits for it. */
+  let last: Promise<unknown> = Promise.resolve();
 
   /** What the tab kept, if it is this camp's week; otherwise the week not built. */
   function begun(from: CampWeek): State {
@@ -173,17 +248,14 @@ export function recordsInThisBrowser(
       rev: 0,
       option: from.schedule.option,
       notes: from.schedule.notes,
-      days: from.schedule.days.map(({ date, items, rows }) => ({
-        date,
-        items,
-        rows
-      }))
+      days: from.schedule.days
     };
     try {
       const text = keeping.read();
       const read = readAs(weekKept, text === null ? null : JSON.parse(text));
       if (
         "answer" in read &&
+        same(read.answer.days.map(frame), unbuilt.days.map(frame)) &&
         problemWith(from, read.answer.days, read.answer.notes, unbuilt.days) ===
           null
       ) {
@@ -193,6 +265,15 @@ export function recordsInThisBrowser(
       // Nothing kept, or none that can be read: the week is not built.
     }
     return unbuilt;
+  }
+
+  /** The week as it is now. Until something is saved, that is the camp's own. */
+  function weekNow(from: CampWeek): State {
+    const now = state ?? begun(from);
+    if (now.rev > 0) {
+      state = now;
+    }
+    return now;
   }
 
   function keep(week: State): void {
@@ -222,6 +303,109 @@ export function recordsInThisBrowser(
     }
   }
 
+  /** Someone's own change to the week as it is now (edited.ts says what it makes). */
+  async function saveByHand(
+    from: CampWeek,
+    change: HandEdit | LockChange
+  ): Promise<Answer<Saved>> {
+    const now = weekNow(from);
+    const was = {
+      ...now,
+      setup: setupName(from),
+      revision: String(now.rev),
+      setupName: setupNameIn(from)
+    };
+    const made = savedByHand(was, change);
+    if ("failure" in made) {
+      return made;
+    }
+    const locked = await lockedIn(made.gate, askCore);
+    if (locked !== null) {
+      return locked;
+    }
+    if (made.days === was.days) {
+      return { answer: { seen: change.seen } };
+    }
+    const { days, notes } = made;
+    const next = { ...now, rev: now.rev + 1, days, notes };
+    keep(next);
+    return {
+      answer: { seen: seenAfter(was, change.seen, String(next.rev)) }
+    };
+  }
+
+  async function saveBuilt(
+    from: CampWeek,
+    change: BuiltWeekSave
+  ): Promise<Answer<Saved>> {
+    const now = weekNow(from);
+    const [seenSetup = "", seenWeek] = change.seen.split(".");
+    const isCurrent =
+      seenSetup === setupName(from) && seenWeek === String(now.rev);
+    const names = new Map(from.activities.map(({ id, name }) => [id, name]));
+    const called = (days: readonly DayCells[]): DayCells[] =>
+      days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
+    const days = called(change.days);
+    const held = now.days.map(({ date, items, rows }) => ({
+      date,
+      items,
+      rows
+    }));
+    if (
+      change.option === now.option &&
+      same(change.notes, now.notes) &&
+      // Made from the camp as it is now, a new name is a change to save. Sent again after an
+      // activity was renamed, it is still the same save.
+      same(days, isCurrent ? held : called(held))
+    ) {
+      // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
+      // Its sender's own `seen` goes back: what they haven't read isn't passed off as read.
+      return { answer: { seen: change.seen } };
+    }
+    const about = { program: change.program, week: change.week };
+    if (seenWeek !== String(now.rev)) {
+      return changedSince("weekChangedSince", about);
+    }
+    if (seenSetup !== setupName(from)) {
+      return changedSince("setupChangedSince", about);
+    }
+    const problem =
+      problemWith(from, days, change.notes, now.days) ??
+      (await movedByBuild(now.days, days, askCore));
+    if (problem !== null) {
+      return problem;
+    }
+    const next = {
+      rev: now.rev + 1,
+      option: change.option,
+      notes: change.notes,
+      days: now.days.map((day, d) => ({ ...day, ...days[d] }))
+    };
+    keep(next);
+    return { answer: { seen: seen(from, next) } };
+  }
+
+  async function saveNow(change: Change): Promise<Answer<Saved>> {
+    const from = await got();
+    if (from === null) {
+      return NO_ANSWER;
+    }
+    if (!isThis(from, change) || from.season.id !== change.season) {
+      return refused("noSuchWeek", {
+        program: change.program,
+        week: change.week
+      });
+    }
+    try {
+      return await (change.what === "builtWeek"
+        ? saveBuilt(from, change)
+        : saveByHand(from, change));
+    } catch {
+      // The core couldn't be asked. Nothing is kept, and the same save can be sent again.
+      return NO_ANSWER;
+    }
+  }
+
   return {
     async read(what): Promise<Answer<OpenedWeek>> {
       const from = await got();
@@ -234,77 +418,29 @@ export function recordsInThisBrowser(
           week: what.week
         });
       }
-      const week = (state ??= begun(from));
+      const week = weekNow(from);
       return {
         answer: structuredClone({
           ...from,
           schedule: {
             option: week.option,
             notes: week.notes,
-            days: from.schedule.days.map((day, d) => ({
-              ...day,
-              ...week.days[d]
-            }))
+            days: [...week.days]
           },
           seen: seen(from, week)
         })
       };
     },
 
-    async save(sent: Change): Promise<Answer<Saved>> {
+    save(sent: Change): Promise<Answer<Saved>> {
       // As at the camp's own door: a save that isn't a save is refused whole, saying where.
       const checked = readAs(changeShape, sent);
       if ("failure" in checked) {
-        return checked;
+        return Promise.resolve(checked);
       }
-      const change = checked.answer;
-      const from = await got();
-      if (from === null) {
-        return NO_ANSWER;
-      }
-      if (!isThis(from, change) || from.season.id !== change.season) {
-        return refused("noSuchWeek", {
-          program: change.program,
-          week: change.week
-        });
-      }
-      const now = (state ??= begun(from));
-      const [seenSetup = "", seenWeek] = change.seen.split(".");
-      const isCurrent =
-        seenSetup === setupName(from) && seenWeek === String(now.rev);
-      const names = new Map(from.activities.map(({ id, name }) => [id, name]));
-      const called = (days: readonly DayCells[]): DayCells[] =>
-        days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
-      const days = called(change.days);
-      if (
-        change.option === now.option &&
-        same(change.notes, now.notes) &&
-        // Made from the camp as it is now, a new name is a change to save. Sent again after an
-        // activity was renamed, it is still the same save.
-        same(days, isCurrent ? now.days : called(now.days))
-      ) {
-        // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
-        return { answer: { seen: `${seenSetup}.${String(now.rev)}` } };
-      }
-      const about = { program: change.program, week: change.week };
-      if (seenWeek !== String(now.rev)) {
-        return changedSince("weekChangedSince", about);
-      }
-      if (seenSetup !== setupName(from)) {
-        return changedSince("setupChangedSince", about);
-      }
-      const problem = problemWith(from, days, change.notes, now.days);
-      if (problem !== null) {
-        return problem;
-      }
-      const next = {
-        rev: now.rev + 1,
-        option: change.option,
-        notes: change.notes,
-        days
-      };
-      keep(next);
-      return { answer: { seen: seen(from, next) } };
+      const reply = last.then(() => saveNow(checked.answer));
+      last = reply;
+      return reply;
     }
   };
 }

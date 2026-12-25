@@ -94,6 +94,13 @@ function withOneBeforeLast(day: Day): Day {
   };
 }
 
+/** Someone else deletes Swim from setup. */
+function withoutSwim({ records }: Screen): void {
+  records.changeSetup({
+    activities: records.week.activities.filter(({ id }) => id !== "swim")
+  });
+}
+
 describe("one change by hand", () => {
   it("a cell given an activity is shown at once, then saved and locked (LOCK-1.1)", async () => {
     const screen = await opened();
@@ -985,6 +992,15 @@ describe("someone else changed the week since", () => {
     assert.notEqual(screen.said, "Lunch stays where it is set up.");
   });
 
+  it("a set time swapped with a cell they put another in: theirs is the one that stays, by name (GEN-9.9)", async () => {
+    const screen = await opened();
+    screen.records.byAnother(theirs(1, "Art, Flag, Lunch, , "));
+    await screen.do(move(cell(0, 2), cell(1, 1)));
+    assert.equal(screen.said, "Flag stays where it is set up.");
+    screen.is(0, "Swim, , Lunch, Hike, ^");
+    screen.is(1, "Art, Flag, Lunch, , ");
+  });
+
   it("its time block has left the week: it isn't made, and why is said by name", async () => {
     const screen = await opened();
     screen.records.byAnother((days) =>
@@ -1197,13 +1213,6 @@ describe("someone else changed the week since", () => {
   });
 
   it("an activity deleted from setup since: neither placed nor put back, and that is said by name", async () => {
-    const withoutSwim = (screen: Screen): void => {
-      screen.records.changeSetup({
-        activities: screen.records.week.activities.filter(
-          ({ id }) => id !== "swim"
-        )
-      });
-    };
     const gone = "Swim was not found. It may have been deleted.";
     const placing = await opened();
     withoutSwim(placing);
@@ -1229,6 +1238,42 @@ describe("someone else changed the week since", () => {
         `Your change wasn't saved: Undone: Cleared Bunk 1 · Monday · Period 1. ${gone}`
       );
       screen.is(0, ", , Lunch, Hike, ^");
+    }
+  });
+
+  it("an activity deleted since is still called by its name in the question about it (LOCK-4.4)", async () => {
+    const screen = await opened();
+    withoutSwim(screen);
+    screen.records.byAnother((days) =>
+      days.map((day) =>
+        day.date === TUESDAY
+          ? dayOf(day, rowsOf(day).with(1, ", Art, , , "))
+          : day
+      )
+    );
+    await screen.do(place(cell(1, 1, TUESDAY), "Swim"));
+    assert.deepEqual(screen.now.byHand?.question?.rows, [
+      { where: "Bunk 2 · Tuesday · Period 2", theirs: "Art", yours: "Swim" }
+    ]);
+  });
+
+  it("a deleted activity covered, or moved within its day: what that did to its check is said", async () => {
+    for (const [action, said] of [
+      [
+        place(cell(0, 0), "Archery"),
+        "Placed Archery · Bunk 1 · Monday · Period 1. Bunk 1 · Monday · Period 1: fine now"
+      ],
+      [
+        move(cell(0, 0), cell(0, 1)),
+        "Moved Swim to Bunk 1 · Monday · Period 2. Bunk 1 · Monday · Period 2: Deleted from setup"
+      ]
+    ] as const) {
+      const screen = await opened();
+      withoutSwim(screen);
+      // The week without it is read with this one.
+      await screen.do(place(cell(1, 1), "Art"));
+      await screen.do(action);
+      assert.equal(screen.said, said);
     }
   });
 

@@ -675,7 +675,7 @@ export class SaveQueue {
       return {
         where: spot === null ? "" : byHand.cellName(spot),
         theirs: byHand.itemName(clash.theirs, spot?.d ?? 0),
-        yours: byHand.itemName(clash.yours, spot?.d ?? 0)
+        yours: byHand.itemName(clash.yours, spot?.d ?? 0, entry.items)
       };
     });
     const [only] = rows;

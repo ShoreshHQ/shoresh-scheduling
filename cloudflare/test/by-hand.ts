@@ -8,6 +8,7 @@ import {
   lockedAt,
   lockGateRequest,
   savedByHand,
+  setupNameIn,
   seenAfter
 } from "../../screens/records/edited.ts";
 import {
@@ -299,18 +300,7 @@ export class HandRecords implements CampRecords {
       ...schedule,
       setup: String(this.#setup),
       revision: String(this.#revision),
-      setupName: (kind: Item["kind"], id: string): string | undefined => {
-        const rows = {
-          A: this.week.activities,
-          F: this.week.fixedActivities,
-          R: this.week.recurringActivities,
-          E: this.week.electiveSets,
-          D: [],
-          S: [],
-          T: []
-        }[kind];
-        return rows.find((one) => one.id === id)?.name;
-      }
+      setupName: setupNameIn(this.week)
     };
     const made = savedByHand(was, change);
     if ("failure" in made) {

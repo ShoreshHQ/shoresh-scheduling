@@ -12,8 +12,9 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 | `failure.ts`            | Why something wasn't answered or saved: refused, changed since, unexplained, no answer                                                               |
 | `web.ts`                | Camp records behind a web address: what a browser uses to reach the camp's own Worker                                                                |
 | `not-sent.ts`           | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)                                                    |
-| `in-browser.ts`         | Camp records kept in the visitor's own browser tab (the open trial): same answers, no locks or set times                                             |
-| `slots.ts`              | What one cell holds, as a change by hand names it: an activity, a set time, one carrying on, Open                                                    |
+| `in-browser.ts`         | Camp records kept in the visitor's own browser tab (the open trial): same answers, changes by hand and locks too                                     |
+| `slots.ts`              | What one cell holds, as a change by hand names it: an activity, a set time, one carrying on, Open. The one reader of a row's cells                   |
+| `week-checks.ts`        | What every place that keeps a built week checks of it: its cells can be read, set times stayed, its notes are about this week                        |
 | `edited.ts`             | What a change by hand or a lock makes of a week, and why it can't be made. The one copy: every place that keeps records and the screen itself use it |
 | `generate.ts`           | A week opened from records as the core's `generate` request, and the week it builds as a save                                                        |
 | `start.ts`              | A week started from blank: its days, blocks and groups, every cell Open; or why not, in Salesforce's words                                           |

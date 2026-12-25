@@ -40,23 +40,40 @@ export function isSetTime(slot: string): boolean {
   return /^\^?[FR]/.test(slot);
 }
 
-/** What each time block of a group's day holds. One that carries on from nothing is Open. */
-export function slotsIn(day: Day, g: number): string[] {
-  const cells = (day.rows[g] ?? "").split(",");
+/**
+ * What each cell of a row holds, `called` saying how its items are told apart. One that carries on
+ * from nothing is Open.
+ */
+export function slotsOf(
+  cells: readonly string[],
+  items: readonly Item[],
+  called: (item: Item) => string = slotOf
+): string[] {
   let owner = OPEN;
-  return day.blocks.map((_, b) => {
-    const cell = cells[b] ?? "";
+  return cells.map((cell) => {
     if (cell === "^") {
       return owner && `^${owner}`;
     }
-    const held = day.items[Number(cell) - 1];
-    owner = held === undefined ? OPEN : slotOf(held);
+    const held = items[Number(cell) - 1];
+    owner = held === undefined ? OPEN : called(held);
     return owner;
   });
 }
 
+/** What each time block of a group's day holds. */
+export function slotsIn(day: Day, g: number): string[] {
+  const cells = (day.rows[g] ?? "").split(",");
+  return slotsOf(
+    day.blocks.map((_, b) => cells[b] ?? OPEN),
+    day.items
+  );
+}
+
 /** Whether each time block of a group's day is locked. */
-export function locksIn(day: Day, g: number): boolean[] {
+export function locksIn(
+  day: Pick<Day, "blocks" | "locks">,
+  g: number
+): boolean[] {
   const cells = (day.locks[g] ?? "").split(",");
   return day.blocks.map((_, b) => cells[b] === "1");
 }

@@ -6,7 +6,7 @@
  *
  * Both keep their week in the stand-in for camp records (by-hand.ts): the server's half is held to its
  * own rules by the shared cases (by-hand-records.test.ts). What differs on purpose is in
- * docs/conversion/register.md, rows 160 to 166, and is left out or named here.
+ * docs/conversion/register.md, rows 160 to 167, and is left out or named here.
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
@@ -94,6 +94,7 @@ interface Editor {
   }[];
   readonly editGrid: { readonly cells: readonly GridCell[] };
   readonly draft: {
+    readonly activities: readonly { readonly id: string }[];
     readonly schedule: { readonly days: ReturnType<typeof daysForToday> };
   };
   readonly liveLocks: ReadonlySet<string>;
@@ -172,6 +173,12 @@ function locksOf(days: readonly Day[]): Set<string> {
 /** A thing noted by its name alone: today's "S:Color War" is "S=Color War" in the records. */
 const asNoted = (slot: string): string =>
   slot.replace(/^(\^?S):(Color War)$/, "$1=$2");
+
+/** What today says of any activity setup no longer has; the new week names it (register row 167). */
+const GONE = "That activity was not found. It may have been deleted.";
+
+/** How many saves said so, in all the afternoons. */
+let saidGone = 0;
 
 /** Today's editor on a week, and the page around it. */
 class TodaysScreen {
@@ -258,7 +265,13 @@ class TodaysScreen {
         throw new Error("no answer");
       }
       if (failure.kind === "refused") {
-        return { status: "refused", message: "It was refused." };
+        // An activity setup no longer has: SlotRules.seasonActivity's sentence.
+        const isGone = failure.problem.says === "notSetUp";
+        saidGone += Number(isGone);
+        return {
+          status: "refused",
+          message: isGone ? GONE : "It was refused."
+        };
       }
     }
     const { days } = this.records.week.schedule;
@@ -283,6 +296,11 @@ class TodaysScreen {
     );
     assert.ok(cell);
     return cell;
+  }
+
+  /** Whether its list still has an activity: read with the week, not with a save's answer. */
+  lists(id: string): boolean {
+    return this.editor.draft.activities.some((one) => one.id === id);
   }
 
   /** What can go in a cell, by what was typed in it. */
@@ -418,6 +436,8 @@ class Both {
   isHeld = false;
   /** Someone else changed the week while saves were held: rows of theirs under what still waits. */
   isMixed = false;
+  /** The activity someone else deleted from setup, if any. */
+  deleted: string | null = null;
 
   constructor(camp: CampWeek) {
     this.theirs = new TodaysScreen(new HandRecords(structuredClone(camp)));
@@ -443,6 +463,23 @@ class Both {
     );
   }
 
+  /** Today's lists keep a deleted activity until the week is read again; the new ones, only until
+   * the next save (register row 167). */
+  get listsDiffer(): boolean {
+    const { deleted } = this;
+    return (
+      deleted !== null && this.theirs.lists(deleted) !== this.#lists(deleted)
+    );
+  }
+
+  /** Whether the new screen still offers an activity. */
+  #lists(id: string): boolean {
+    const { offers } = this.ours.offers(at({ day: 0, group: 0, block: 0 })) ?? {
+      offers: []
+    };
+    return offers.some(({ item }) => item?.id === id);
+  }
+
   get isQuiet(): boolean {
     const { queue, conflict } = this.theirs.editor;
     return !this.isHeld && queue.length === 0 && !conflict;
@@ -458,7 +495,7 @@ class Both {
   /** Something happens: mostly an action by hand; at times the save's own luck, or someone else. */
   async step(next: (below: number) => number, story: string[]): Promise<void> {
     this.theirs.heard = [];
-    const what = next(20);
+    const what = next(21);
     if (what === 0 && !this.isHeld) {
       this.isHeld = true;
       this.each((records) => {
@@ -485,6 +522,20 @@ class Both {
         records.next.push(wrong);
       });
       story.push(`next save: ${JSON.stringify(wrong)}`);
+    } else if (what === 20 && this.deleted === null) {
+      const { id, name } = this.ours.records.week.activities[next(4)] ?? {};
+      this.deleted = id ?? null;
+      this.each((records) => {
+        records.changeSetup({
+          activities: records.week.activities.filter((one) => one.id !== id)
+        });
+      });
+      story.push(`someone else deletes ${name ?? ""} from setup`);
+      if (id !== undefined && next(4) > 0) {
+        // Before either screen can know.
+        const to = { day: next(2), group: next(4), block: next(5) };
+        story.push(this.#place(id, this.theirs.cell(to), to));
+      }
     } else if (
       // From an older week a Lock is refused in both, each in its own way (register row 164).
       what === 5 &&
@@ -493,7 +544,7 @@ class Both {
       this.ours.records.next.length === 0
     ) {
       const cell = { day: next(2), group: next(4), block: next(5) };
-      for (const typed of TYPED) {
+      for (const typed of this.listsDiffer ? [] : TYPED) {
         assert.deepEqual(
           this.ours
             .offers(at(cell), typed)
@@ -538,6 +589,21 @@ class Both {
     return cells.slice(0, block + 1).findLast((one) => one !== "^") ?? "";
   }
 
+  /** An activity from both screens' lists, put in a cell. */
+  #place(id: string, cell: GridCell, from: Slot): string {
+    if (![this.theirs.lists(id), this.#lists(id)].every(Boolean)) {
+      return `${id} is gone from the list`;
+    }
+    this.theirs.editor.putDown({ kind: "activity", id }, cell);
+    const action: HandAction = {
+      do: "place",
+      at: at(cell.slot ?? from),
+      item: { kind: "A", id }
+    };
+    void this.ours.do(action);
+    return JSON.stringify(action);
+  }
+
   /** One made-up action, by hand. */
   act(next: (below: number) => number): string {
     const { editor } = this.theirs;
@@ -570,8 +636,7 @@ class Both {
       case 1:
       case 2: {
         const id = ["swim", "art", "hike", "archery"][next(4)] ?? "";
-        editor.putDown({ kind: "activity", id }, cell);
-        return ours({ do: "place", at: ourAt, item: { kind: "A", id } });
+        return this.#place(id, cell, from);
       }
       case 3:
         editor.putDown({ kind: "elective", id: CHUGIM }, cell);
@@ -682,21 +747,44 @@ function sent({ sent: changes }: HandRecords): object[] {
   );
 }
 
-/** Today an elective put over a set time doesn't say so (register row 161). */
+/**
+ * Today an elective put over a set time doesn't say so (register row 161), and a deleted activity
+ * isn't named (row 167).
+ */
 function asToday(words: string | null): string | null {
   return (
-    words?.replace(
-      /(Chugim(?: ·| for|,) [^.]*?) in place of (Lunch|Flag)/,
-      "$1"
-    ) ?? null
+    words
+      ?.replace(/(Chugim(?: ·| for|,) [^.]*?) in place of (Lunch|Flag)/, "$1")
+      .replace(
+        /\b(?:Swim|Art|Hike|Archery) was not found\. It may have been deleted\./,
+        GONE
+      ) ?? null
   );
+}
+
+/**
+ * Once an activity is deleted, the new week's checks say so of each cell it is in (WEEK-6.21), so what
+ * a change did to them does too; today "Update to match setup" says it, apart from the change's line
+ * (register row 167). Where the new line is about that, what the change did to the checks is left out
+ * of both; elsewhere only how many more there are. by-hand.test.ts has the new lines word for word.
+ */
+function newsApart(ours: string): (words: string) => string {
+  const isAboutDeleted = /Deleted from setup|fine now/.test(ours);
+  return (words) =>
+    (isAboutDeleted
+      ? words.replace(
+          /\. Bunk \d · \w+ · Period \d(?: · [\w ()]+)?: [^.]*/g,
+          ""
+        )
+      : words
+    ).replace(/, and \d+ more/g, "");
 }
 
 /** Said to a screen reader alone, whatever problem is still on the screen. */
 const PUT_BACK = "Put back.";
 
 function compare(
-  { theirs, ours, isQuiet, isMixed }: Both,
+  { theirs, ours, isQuiet, isMixed, deleted }: Both,
   story: readonly string[]
 ): void {
   const { editor, records } = theirs;
@@ -743,6 +831,15 @@ function compare(
     },
     told
   );
+  const apart =
+    deleted === null ? (words: string) => words : newsApart(ours.said ?? "");
+  const plain = (words: string): string =>
+    // Of two set times in the way, today names one the person saw; the new week, the one put there
+    // since (register row 162).
+    apart(words).replace(
+      /\b(?:Lunch|Flag) stays where/,
+      "A set time stays where"
+    );
   const words =
     editor.notice === "Already done."
       ? theirs.heard.at(-1)
@@ -750,14 +847,14 @@ function compare(
   if (isQuiet && words !== undefined) {
     // Today a refusal and a save that failed have a line each; now both are in the one (register
     // row 166).
-    let left = asToday(ours.said) ?? "";
+    let left = plain(asToday(ours.said) ?? "");
     assert.ok(
-      words === PUT_BACK || left.includes(words),
+      words === PUT_BACK || left.includes(plain(words)),
       `${told}\n+ ${left}\n- ${words}`
     );
-    for (const one of [...theirs.everHeard].sort(
-      (a, b) => b.length - a.length
-    )) {
+    for (const one of [...theirs.everHeard]
+      .map(plain)
+      .sort((a, b) => b.length - a.length)) {
       left = left.replace(one, "");
     }
     assert.equal(left.trim(), "", told);
@@ -801,4 +898,8 @@ describe("a week changed by hand, as today's week editor does it", () => {
       }
     });
   }
+
+  it("in some of them a deleted activity was placed or put back", () => {
+    assert.ok(saidGone >= 10, String(saidGone));
+  });
 });

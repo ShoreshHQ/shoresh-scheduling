@@ -102,15 +102,15 @@ export class ByHand {
     return `${this.rowName(at)} · ${this.#day(at).blocks[at.b]?.name ?? ""}`;
   }
 
-  /** What a cell's item is called: as its day has it, else as setup does. */
-  itemName(slot: string, d: number): string {
+  /** What a cell's item is called: as its day has it, else as setup does, else as `once` known. */
+  itemName(slot: string, d: number, once: readonly Item[] = []): string {
     if (slot === OPEN) {
       return "Open";
     }
     const item = ownerOf(slot);
     const { words } = this.#week;
     return (
-      [...this.#day({ d }).items, ...setupItems(this.#named)].find(
+      [...this.#day({ d }).items, ...setupItems(this.#named), ...once].find(
         (one) => slotOf(one) === item
       )?.name ?? `${words.one(REMOVED[item.charAt(0)] ?? "Activity")} (removed)`
     );

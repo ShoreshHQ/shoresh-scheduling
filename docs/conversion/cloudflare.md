@@ -281,12 +281,12 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   and links nothing outside it. `/try` opens on a choice of camp; each camp has an address of its own
   (`/try/<camp>/`), so a reload stays there.
 - **The records are the browser's own:** `screens/records/in-browser.ts` answers the same questions as
-  the camp's store (what a save answers, the revision handed back, "changed since") and passes the same
-  shared tests (`screens/records/test/cases.ts`). A built week is kept in the tab (`sessionStorage`)
+  the camp's store (what a save answers, the revision handed back, "changed since", a change by hand, a
+  Lock) and passes all the same shared tests (`screens/records/test/`). A built week is kept in the tab (`sessionStorage`)
   through a reload, and is gone when the tab closes. Where the browser keeps nothing or is full, it
-  still works and forgets on a reload. A set time stays where it is, as in the camp's store. The one
-  shared case it skips is the lock gate (which cell a lock holds is the core's to say, and the camp's
-  Worker asks it): nothing here can make a save that breaks a lock, as hand edits don't exist yet.
+  still works and forgets on a reload. A set time and a locked cell stay where they are, as in the camp's
+  store: it asks the page's own core, in the background, which cell a lock holds (LOCK-4.13). If the core
+  can't be asked, nothing is saved and the page says it can't tell.
 - **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
   (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
   policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and

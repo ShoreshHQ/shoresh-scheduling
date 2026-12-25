@@ -10,7 +10,15 @@
  * Today's: SlotSaves, GeneratedEdits and GeneratedLockCells in Apex, weekEditor/locks.js on screen.
  */
 import { changedSince, refused, type Failure } from "./failure.ts";
-import type { Day, HandEdit, Item, LockChange, Notes, Run } from "./records.ts";
+import type {
+  CampWeek,
+  Day,
+  HandEdit,
+  Item,
+  LockChange,
+  Notes,
+  Run
+} from "./records.ts";
 import {
   carriesOn,
   isSetTime,
@@ -189,6 +197,22 @@ type Edited =
 
 /** What setup calls a record now, or undefined when it has none. */
 export type SetupName = (kind: Item["kind"], id: string) => string | undefined;
+
+/** The same, for a place that holds the whole of a camp's setup at once. */
+export function setupNameIn(camp: CampWeek): SetupName {
+  return (kind, id) => {
+    const rows = {
+      A: camp.activities,
+      F: camp.fixedActivities,
+      R: camp.recurringActivities,
+      E: camp.electiveSets,
+      D: [],
+      S: [],
+      T: []
+    }[kind];
+    return rows.find((one) => one.id === id)?.name;
+  };
+}
 
 /** What is wrong with a run in itself, whatever the week holds. */
 function wrongIn(

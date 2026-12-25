@@ -229,7 +229,7 @@ export const cases: Readonly<
     assert.ok(lunch > 0, "Generate keeps it");
     const cells = (built.days[0]?.rows[0] ?? "").split(",");
     assert.deepEqual(cells.slice(1, 3), [String(lunch), "^"]);
-    const change = (second: string): Change =>
+    const change = (second: string): BuiltWeekSave =>
       firstDay(built, ({ rows }) => ({
         rows: rows.map((row, g) =>
           g === 0
