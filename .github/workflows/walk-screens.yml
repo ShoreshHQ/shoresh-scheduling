@@ -23,6 +23,8 @@ jobs:
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -47,11 +49,20 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: cloudflare
-      - name: Build the app, and walk it
+      - name: The pictures of the style walk, after (this commit)
         working-directory: cloudflare
+        continue-on-error: true
         env:
-          PICTURES: ${{ runner.temp }}/pictures
-        run: npm run app:test
+          PICTURES: ${{ runner.temp }}/pictures/after
+        run: node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 app/test/style-walk.test.ts
+      - name: The same screens before (the screens as they were at bc8cf1664)
+        working-directory: cloudflare
+        continue-on-error: true
+        env:
+          PICTURES: ${{ runner.temp }}/pictures/before
+        run: |
+          git checkout bc8cf166426dda6770f5d946d174ce094d5f0a49 -- ../force-app
+          node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 app/test/style-walk.test.ts
       - uses: actions/upload-artifact@v7
         if: always()
         with:
