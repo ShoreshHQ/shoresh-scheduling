@@ -165,7 +165,7 @@ describe("where a camp is kept", () => {
       const letters = await page.evaluate(async () => {
         const words = Array.from(
           { length: 40_000 },
-          (_, n) => [`r${String(n)}`, "n".repeat(1000)] as const
+          (_, n): [string, string] => [`r${String(n)}`, "n".repeat(1000)]
         );
         await (globalThis as unknown as Here).save(words);
         return JSON.stringify(words).length;
