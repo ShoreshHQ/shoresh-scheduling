@@ -40,7 +40,7 @@
 //!   (`learned_screen/`; the rulebook's `learnedScreen/` cases)
 //! - `startWeek`, `startSpecialDay` and `setTimeClash` answer what setup puts in a new week or
 //!   special day, and which set times can't both happen (`set_times/`; the rulebook's
-//!   `setTimes/` cases)
+//!   `setTimes/` cases), and `otherProgramsUse` what a season's other programs do in a week
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -262,6 +262,8 @@ fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
         "startWeek" => crate::set_times::start_week(&request),
         "startSpecialDay" => crate::set_times::start_special_day(&request),
         "setTimeClash" => crate::set_times::set_time_clash(&request),
+        // What the season's other programs do in a week, for a build's `otherPrograms` (PROG-4.3).
+        "otherProgramsUse" => crate::set_times::other_programs_use(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
