@@ -72,7 +72,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
         working-directory: core
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cargo/bin/cargo-mutants
           key: cargo-mutants-27.1.0-${{ runner.os }}

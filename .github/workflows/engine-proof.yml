@@ -135,7 +135,7 @@ jobs:
       - name: The Rust pinned in core/rust-toolchain.toml
         working-directory: code/core
         run: rustup toolchain install
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -183,7 +183,7 @@ jobs:
         run: rustup toolchain install
       # Only the downloaded crates are cached: never a build, so no copy of the code can meet an
       # older build of itself (the script also clears the crate's build before each copy).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
