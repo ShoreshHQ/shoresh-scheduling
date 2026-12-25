@@ -111,7 +111,7 @@ export async function saveCampLabels(
       }
       return { rows: asRows(saves) };
     },
-    { of: OPEN_SEASON }
+    { of: OPEN_SEASON, ofCamp: true }
   );
   return labelsOf({ campWords: await camp.campWords() });
 }
