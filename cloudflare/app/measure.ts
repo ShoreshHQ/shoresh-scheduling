@@ -5,6 +5,7 @@
  *
  *   node app/measure.ts            the app as built now, given out as the Worker would (app/serve.ts)
  *   node app/measure.ts 5          five visits for each, the middle one reported
+ *   LOOKING=0 node app/measure.ts  ask for a week at once (default: after 5 seconds of looking)
  *
  * Needs a real Chrome, so run it only where one may be started (never beside another heavy job).
  */
@@ -38,6 +39,8 @@ const LINES: readonly Line[] = [
 
 /** What a person does with a camp, and where each is first usable. */
 const CAMPS = ["small", "medium", "blank"] as const;
+/** How long a person looks at the camp before asking for a first week (0 asks at once). */
+const LOOKING_MS = Number(process.env["LOOKING"] ?? 5000);
 const ROOTS = 'c-roots [data-card="weeks"]';
 const NAME = '[data-id="camp-name"] input';
 
@@ -105,6 +108,8 @@ async function visit(
     const usable = Date.now() - started;
     let built: number | null = null;
     if (what === "small" || what === "medium") {
+      // A person looks at the camp first: the time the core's file has to come in the meantime.
+      await page.waitForTimeout(LOOKING_MS);
       const asked = Date.now();
       await page.locator('c-menu [data-screen="generatedSchedule"]').click();
       await page.locator('[data-id="generate"] button').click();
@@ -158,7 +163,7 @@ try {
         `${what.padEnd(7)} ${line.name.padEnd(16)} usable ${seconds(middle(visits.map((one) => one.usable)))}` +
           (built.length === 0
             ? ""
-            : `, first week built ${seconds(middle(built))} later`) +
+            : `, first week built ${seconds(middle(built))} after asking`) +
           `; ${kb(middle(visits.map((one) => one.bytes)))} in ${String(some?.requests ?? 0)} requests`
       );
       if (line === LINES[0] && some !== undefined) {
