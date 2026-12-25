@@ -20,8 +20,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   tests, take the lock: `mkdir /tmp/shoresh-heavy.lock`. If that fails, someone has it: do other
   work and try again. Always `rmdir /tmp/shoresh-heavy.lock` after, typed as its own command (a
   safety check can refuse it inside a script), and never remove one you didn't make.
-- When you take the lock, write who you are, what for and when into `/tmp/shoresh-heavy.owner`,
-  beside it (not inside it, or `rmdir` fails), and remove that file when you let go. Hold the lock
+- When you take the lock, write who you are, what for and when into a file named like the lock
+  with `.owner` in place of `.lock` in `/tmp`, beside it (not inside it, or `rmdir` fails), and
+  remove that file when you let go. Hold the lock
   for one job at a time, never across a gap, so others can take a turn (2026-12-24: a held lock
   looked abandoned for 16 minutes while three helpers waited).
 - Stop every program you started.
