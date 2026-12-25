@@ -34,7 +34,12 @@ import {
 } from "./camp-words.ts";
 import { checksOf, type Checks, type WhyAnswer } from "./checks.ts";
 import { dayNamesOf, type DayName } from "./days.ts";
-import { needsFreshPage, notOpened, notSaved } from "./failures.ts";
+import {
+  needsFreshPage,
+  notGenerated,
+  notOpened,
+  notSaved
+} from "./failures.ts";
 import { shownDays, type AtCamp, type ShownDay } from "./grid.ts";
 import { progressLines, type Now } from "./progress.ts";
 
@@ -43,7 +48,8 @@ export interface CoreAtWork {
   /**
    * The core's reply to a request, both as JSON text (core/engine/src/door.rs). While a week is
    * built, `heard` is told how far it is, 0 to 1, and now and then what it is doing, also as JSON.
-   * Rejects when the core can't answer, and when `stop` stops it.
+   * Rejects when the core can't answer, and when `stop` stops it; with `CoreNotStarted` when it
+   * couldn't be started, which may not be known at once but always is in the end.
    */
   ask(
     request: string,
@@ -51,6 +57,22 @@ export interface CoreAtWork {
   ): Promise<string>;
   /** Stops whatever it is doing. It can be asked again. */
   stop(): void;
+}
+
+/** The core couldn't be started, and why: the sign-in ended, or nothing answered. */
+export class CoreNotStarted extends Error {
+  readonly failure: Failure;
+  constructor(failure: Failure) {
+    super("the core could not be started");
+    this.failure = failure;
+  }
+}
+
+/** Why asking the core failed, for the person. */
+function failureOf(error: unknown): Failure {
+  return error instanceof CoreNotStarted
+    ? error.failure
+    : { kind: "unexplained" };
 }
 
 export type Action =
@@ -248,8 +270,8 @@ export function openWeek(
           can: kept === null ? ["generate"] : []
         })
       );
-    } catch {
-      failed({ kind: "unexplained" });
+    } catch (error) {
+      failed(failureOf(error));
     }
   }
 
@@ -313,16 +335,16 @@ export function openWeek(
       });
     };
     building(null);
-    const notGenerated = (why: string): void => {
+    const stopped = (
+      said: string,
+      can: readonly Action[] = ["generate"],
+      fresh = false
+    ): void => {
       if (isLatest()) {
         show({
           ...before,
-          said: {
-            tone: "problem",
-            words: `${asOpened.week.name} wasn't generated. ${why}`,
-            needsFreshPage: false
-          },
-          can: ["generate"]
+          said: { tone: "problem", words: said, needsFreshPage: fresh },
+          can
         });
       }
     };
@@ -339,7 +361,7 @@ export function openWeek(
         }
       });
       if (!answer.ok) {
-        notGenerated(answer.error);
+        stopped(`${asOpened.week.name} wasn't generated. ${answer.error}`);
         return;
       }
       const why = await askCore<WhyAnswer & { readonly notes: Notes | null }>(
@@ -350,8 +372,18 @@ export function openWeek(
         said: null,
         can: []
       });
-    } catch {
-      notGenerated("Try again.");
+    } catch (error) {
+      const failure = failureOf(error);
+      const fresh = needsFreshPage(failure);
+      stopped(
+        notGenerated(failure, asOpened.week.name),
+        fresh
+          ? ["reload"]
+          : error instanceof CoreNotStarted
+            ? ["reload", "generate"]
+            : ["generate"],
+        fresh
+      );
       return;
     }
     if (isLatest()) {

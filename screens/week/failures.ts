@@ -65,6 +65,15 @@ export function notOpened(failure: Failure): string {
   return `The week couldn't be opened. ${whyOf(failure)}`;
 }
 
+/** A week not generated because the core couldn't be started. */
+export function notGenerated(failure: Failure, week: string): string {
+  const why =
+    failure.kind === "noAnswer"
+      ? "Shoresh didn't answer. Check your connection and try again."
+      : whyOf(failure);
+  return `${week} wasn't generated. ${why}`;
+}
+
 /** The cell a refusal is about: "Bunk 1 · Monday · Period 2", or "" when it names none. */
 function cellIn(
   problem: Problem,

@@ -11,6 +11,7 @@ let core: LiveCore | undefined;
 self.addEventListener("message", ({ data }: MessageEvent<ToCore>) => {
   if ("module" in data) {
     core = liveCore(data.module);
+    say({ started: true });
     return;
   }
   try {

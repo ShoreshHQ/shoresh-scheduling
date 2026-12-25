@@ -267,6 +267,65 @@ describe("opening a week and generating it", () => {
     });
   });
 
+  it("shows names just as they are, whatever is in them", async () => {
+    const camp = campToTry();
+    const marked = (name: string): string =>
+      `<img src=x onerror="window.ran=1"><b>${name}</b>&amp;`;
+    const all = <T extends { readonly name: string }>(
+      records: readonly T[]
+    ): T[] => records.map((one) => ({ ...one, name: marked(one.name) }));
+    // Two of one name, so their division is shown too.
+    const groups = all(camp.groups).map((group, _, [first = group]) => ({
+      ...group,
+      name: first.name
+    }));
+    const [first] = groups;
+    assert.ok(first);
+    const { open } = await put({
+      ...camp,
+      season: { ...camp.season, name: marked("Summer") },
+      program: { ...camp.program, name: marked("Main") },
+      week: { ...camp.week, name: marked("Week") },
+      divisions: all(camp.divisions),
+      groups,
+      timeBlocks: all(camp.timeBlocks),
+      activities: all(camp.activities),
+      schedule: {
+        ...camp.schedule,
+        days: camp.schedule.days.map((day) => ({
+          ...day,
+          blocks: all(day.blocks),
+          groups: day.groups.map((group) => ({ ...group, name: first.name }))
+        }))
+      }
+    });
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    await page.click(".week-checks button");
+    const { made, words } = (await page.run(`({
+      made: document.querySelectorAll("img, .cell b, .head b, .row-head b, h1 b, h2 b, .notice b, li b").length,
+      words: {
+        season: document.querySelector("h1").textContent,
+        program: document.querySelector(".season p").textContent,
+        week: document.querySelector("h2").textContent,
+        notice: document.querySelector(".notice").textContent,
+        group: document.querySelector(".head:not(.corner)").textContent,
+        division: document.querySelector(".head-line:last-child").textContent,
+        block: document.querySelector(".row-head").textContent,
+        activity: document.querySelector(".cell_activity .cell-name").textContent,
+        title: document.title
+      }
+    })`)) as { made: number; words: Record<string, string> };
+    assert.equal(made, 0, "a name became part of the page");
+    for (const [what, text] of Object.entries(words)) {
+      assert.match(text, /<img src=x onerror="window\.ran=1"><b>/, what);
+      assert.match(text, /<\/b>&amp;/, what);
+    }
+    assert.equal(await page.run("window.ran"), undefined);
+    assert.deepEqual(page.complaints, []);
+  });
+
   it("Cancel stops a long build, and the page never stops answering meanwhile", async () => {
     const { local, open } = await put(benchCamp("large"));
     const page = await open();
@@ -305,6 +364,11 @@ describe("opening a week and generating it", () => {
     await page.until("window.ended === true");
     await page.until("document.querySelector('.notice') !== null");
     assert.equal(await page.text(".notice"), "Stopped. Week 1 wasn't changed.");
+    assert.equal(
+      await page.run("document.activeElement.dataset.action"),
+      "generate",
+      "focus goes to what can be done next"
+    );
     const longest = Number(await page.run("window.longest"));
     assert.ok(longest < 500, `a frame took ${String(longest)} ms`);
     const read = await local.records.read(weekOf(benchCamp("large")));
@@ -376,6 +440,99 @@ describe("when something is in the way", () => {
     );
     await page.click(RELOAD);
     await page.until(`document.querySelector("${GENERATE}") !== null`);
+  });
+
+  /** Waits of half a minute and more take a second here. */
+  const HURRIED = `(() => {
+    const wait = window.setTimeout;
+    const soon = (ms) => (ms >= 10000 ? ms / 50 : ms);
+    window.setTimeout = (then, ms, ...rest) => wait(then, soon(ms), ...rest);
+    AbortSignal.timeout = (ms) => {
+      const control = new AbortController();
+      wait(() => control.abort(), soon(ms));
+      return control.signal;
+    };
+  })()`;
+
+  for (const file of ["/engine.wasm", "/core-worker.js"]) {
+    it(`${file} never comes: says so, and Reload opens it`, async () => {
+      const { open } = await put(benchCamp("small"));
+      const page = await open();
+      await ready(page);
+      await page.first(HURRIED);
+      await page.trouble(file, "waits for ever");
+      await page.reload();
+      await page.until("document.querySelector('[role=alert]') !== null", 10);
+      assert.match(
+        await page.text("[role=alert]"),
+        /^Shoresh didn't answer, so the week couldn't be opened\./
+      );
+      await page.click(RELOAD);
+      await page.until(`document.querySelector("${GENERATE}") !== null`);
+      await generate(page);
+    });
+  }
+
+  /** Stopped part way: the background worker is ended, and the next Generate needs a new one. */
+  async function cancelled(): Promise<Page> {
+    const { open } = await put(benchCamp("large"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await page.click(GENERATE);
+    await page.until("document.querySelector('.progress')?.ariaValueNow > 0");
+    await page.click("[data-action=cancel]");
+    await page.until("document.querySelector('.notice') !== null");
+    return page;
+  }
+
+  it("the background worker doesn't load after Cancel: says so, and it can be tried again", async () => {
+    const page = await cancelled();
+    await page.trouble("/core-worker.js", "never gets there");
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.match(
+      await page.text("[role=alert]"),
+      /^Week 1 wasn't generated\. Shoresh didn't answer\. Check your connection and try again\.\s+Reload$/
+    );
+    await generate(page);
+  });
+
+  it("the sign-in ends after Cancel: Generate says so, and Reload loads the page again", async () => {
+    const page = await cancelled();
+    await page.headers({});
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    assert.match(
+      await page.text("[role=alert]"),
+      /^Week 1 wasn't generated\. Sign in to use Shoresh\./
+    );
+    await page.click(RELOAD);
+    await page.until("document.querySelector('#week') === null");
+    assert.match(await page.text(), /Sign in to use Shoresh\./);
+  });
+
+  it("Back after signing out shows nothing of the week", async () => {
+    const { open } = await put(campToTry());
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    await page.goto(`${place.server().url}/files/OFL-Inter.txt`);
+    await page.headers({});
+    await page.run("history.back()");
+    await page.until("document.querySelector('main') !== null");
+    assert.match(await page.text(), /^Sign in to use Shoresh\./);
+    assert.equal(await page.run("document.querySelector('.cell')"), null);
+  });
+
+  it("a page the browser kept whole is read again when it comes back", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await ready(page);
+    await page.run(`(() => {
+      window.isKept = true;
+      dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    })()`);
+    await page.until("window.isKept === undefined", 10);
   });
 
   for (const trouble of ["never gets there", "reply lost"] as const) {
@@ -533,8 +690,12 @@ describe("everyone can use it", () => {
     const open_ = (): Promise<unknown> =>
       page.run("!document.querySelector('#checks').hidden");
     assert.equal(await open_(), true);
+    const says = (): Promise<unknown> =>
+      page.run("document.querySelector('.week-checks button').ariaExpanded");
+    assert.equal(await says(), "true");
     await page.press("Escape");
     assert.equal(await open_(), false);
+    assert.equal(await says(), "false");
     assert.match(String(await focused()), /placed/);
     await page.press("Enter");
     await page.press("Tab");
@@ -562,6 +723,200 @@ describe("everyone can use it", () => {
     assert.equal(
       await page.run("document.querySelector('#said').textContent"),
       await page.text(".notice")
+    );
+  });
+
+  it("says what a long build is doing, at most every 5 seconds", async () => {
+    const { open } = await put(benchCamp("large"));
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    assert.equal(
+      await page.run("document.querySelector('#said').getAttribute('role')"),
+      "status"
+    );
+    await page.run(`(() => {
+      window.said = [];
+      window.lines = new Set();
+      const status = document.querySelector("#said");
+      new MutationObserver(() => {
+        said.push([performance.now(), status.textContent]);
+      }).observe(status, { childList: true });
+      new MutationObserver(() => {
+        lines.add(document.querySelector(".busy-now")?.textContent ?? "");
+      }).observe(document.querySelector(".messages"), { childList: true, subtree: true });
+    })()`);
+    await page.click(GENERATE);
+    await page.until(
+      "document.querySelector('.progress')?.ariaValueNow > 0 && document.activeElement.className === 'busy'"
+    );
+    assert.deepEqual(
+      await page.run(`(() => {
+        const { ariaLabel, role } = document.activeElement;
+        const fill = getComputedStyle(document.querySelector(".progress-fill"));
+        const words = getComputedStyle(document.querySelector(".busy-text"));
+        return [role, ariaLabel, fill.backgroundColor, words.fontFamily.split(",")[0]];
+      })()`),
+      ["group", "Generating…", "rgb(31, 102, 81)", "Inter"]
+    );
+    await page.until("document.querySelector('.notice') !== null");
+    const said = (await page.run("window.said")) as [number, string][];
+    const lines = (await page.run("[...window.lines]")) as string[];
+    assert.ok(
+      lines.filter((line) => line !== "").length > 1,
+      "it did more than one thing"
+    );
+    assert.equal(said[0]?.[1], "Generating…");
+    assert.equal(said.at(-1)?.[1], await page.text(".notice"));
+    said.forEach(([at, words], i) => {
+      const before = said[i - 1]?.[0] ?? -Infinity;
+      assert.ok(
+        !lines.includes(words) || at - before >= 4900,
+        `"${words}" came ${String(at - before)} ms after what was said before`
+      );
+    });
+  });
+
+  it("the grid says its rows, and how much each cell covers", async () => {
+    const { open } = await put(campToTry());
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    const heads = (await page.run(
+      "[...document.querySelectorAll('[role=rowheader]')].map((head) => head.querySelector('.assistive-text')?.textContent)"
+    )) as string[];
+    assert.deepEqual(heads.slice(0, 2), [
+      "Period 1, 8:00 AM – 8:45 AM",
+      "Period 2, 9:00 AM – 9:45 AM"
+    ]);
+    const cells =
+      (await page.run(`[...document.querySelectorAll(".cell")].map((cell) => [
+      cell.getAttribute("aria-rowspan"), cell.style.gridRow.split(" span ")[1],
+      cell.getAttribute("aria-colspan") ?? "1", cell.style.gridColumn.split(" span ")[1]
+    ])`)) as string[][];
+    for (const [rows, tall, columns, wide] of cells) {
+      assert.equal(rows, tall);
+      assert.equal(columns, wide);
+    }
+    assert.ok(
+      cells.some(([rows]) => Number(rows) > 1),
+      "one runs over two"
+    );
+    assert.ok(
+      cells.some(([, , columns]) => Number(columns) > 1),
+      "one is wide"
+    );
+  });
+
+  it("the checks leave nothing listening once they are closed", async () => {
+    const { open } = await put(benchCamp("small"));
+    const page = await open();
+    await page.first(`(() => {
+      window.listening = 0;
+      const { addEventListener: on, removeEventListener: off } = document;
+      document.addEventListener = (type, ...rest) => {
+        listening += type === "pointerdown" ? 1 : 0;
+        on.call(document, type, ...rest);
+      };
+      document.removeEventListener = (type, ...rest) => {
+        listening -= type === "pointerdown" ? 1 : 0;
+        off.call(document, type, ...rest);
+      };
+    })()`);
+    await page.reload();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    assert.equal(await page.run("window.listening"), 0);
+    await page.click(".week-checks button");
+    assert.equal(await page.run("window.listening"), 1);
+    // Pressing anywhere else closes them.
+    await page.click("h1");
+    assert.equal(
+      await page.run("document.querySelector('#checks').hidden"),
+      true
+    );
+    assert.equal(await page.run("window.listening"), 0);
+  });
+
+  for (const colours of ["none", "active"] as const) {
+    it(`focus can be seen on everything it reaches${colours === "active" ? ", in high contrast too" : ""}`, async () => {
+      const { open } = await put(campToTry());
+      const page = await open();
+      await page.prefers("forced-colors", colours);
+      await page.until(`document.querySelector("${GENERATE}") !== null`);
+      /** What has focus, and whether a ring shows it: a shadow doesn't, in high contrast. */
+      const focus = async (): Promise<string> => {
+        const [name, isSeen] = (await page.run(`(() => {
+          const at = document.activeElement;
+          const { boxShadow, outlineStyle, outlineWidth } = getComputedStyle(at);
+          const ring = outlineStyle !== "none" && parseFloat(outlineWidth) >= 2;
+          return [at.className, ring || boxShadow.includes("rgb(31, 102, 81)")];
+        })()`)) as [string, boolean];
+        assert.ok(isSeen, `focus can't be seen on "${name}"`);
+        return name;
+      };
+      await page.press("Tab");
+      assert.match(await focus(), /scheduler-item_primary/);
+      await page.press("Enter");
+      await page.until("document.querySelector('.notice') !== null");
+      await page.press("Enter");
+      const reached = [await focus()];
+      for (let i = 0; i < 2; i++) {
+        await page.press("Tab");
+        reached.push(await focus());
+      }
+      assert.deepEqual(reached.slice(1), ["list", "frame-scroll"]);
+    });
+  }
+
+  it("in high contrast, what is placed, Open and not at camp look different, and the legend matches", async () => {
+    const { open } = await put(campToTry());
+    const page = await open();
+    await page.prefers("forced-colors", "active");
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    const looks = (await page.run(`(() => {
+      const look = (element) => {
+        const { backgroundImage, outlineStyle } = getComputedStyle(element);
+        return backgroundImage === "none" ? outlineStyle : "hatched";
+      };
+      const cell = document.querySelector(".cell_activity");
+      const placed = look(cell.firstElementChild);
+      const away = look(document.querySelector(".cell_away .cell-inner"));
+      // Open, whether or not this day has one.
+      cell.classList.replace("cell_activity", "cell_open");
+      return {
+        placed, away, open: look(cell.firstElementChild),
+        legend: look(document.querySelector(".legend-mark_away"))
+      };
+    })()`)) as Record<string, string>;
+    assert.deepEqual(looks, {
+      placed: "solid",
+      open: "dotted",
+      away: "hatched",
+      legend: "hatched"
+    });
+  });
+
+  it("the longest names a camp can have wrap, on the smallest screen", async () => {
+    const camp = benchCamp("small");
+    const { open } = await put({
+      ...camp,
+      season: { ...camp.season, name: "S".repeat(255) },
+      program: { ...camp.program, name: "P".repeat(255) },
+      week: { ...camp.week, name: "W".repeat(255) }
+    });
+    const page = await open();
+    await page.size(320, 640);
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    assert.deepEqual(await page.run(PROBLEMS), []);
+    await generate(page);
+    assert.deepEqual(await page.run(PROBLEMS), []);
+    // Whole, not cut off.
+    assert.deepEqual(
+      await page.run(
+        "['h1', '.season p', 'h2', '.notice'].filter((one) => { const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.querySelector(one); return scrollWidth > clientWidth + 1 || scrollHeight > clientHeight + 1; })"
+      ),
+      []
     );
   });
 

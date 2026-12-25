@@ -50,6 +50,20 @@ function failureIn(reply: Record<string, unknown>): Failure | null {
   return null;
 }
 
+/** Nothing of Shoresh's sends a page elsewhere: the camp's sign-in does, once it has ended. */
+function isSentToSignIn({ status, type }: Response): boolean {
+  return type === "opaqueredirect" || (status >= 300 && status < 400);
+}
+
+/** Why one of Shoresh's own files didn't come, from the reply that came instead of it. */
+export async function whyNotSent(response: Response): Promise<Failure> {
+  if (isSentToSignIn(response)) {
+    return refused("signInNeeded").failure;
+  }
+  const reply: unknown = await response.json().catch(() => null);
+  return (isFields(reply) ? failureIn(reply) : null) ?? NO_ANSWER.failure;
+}
+
 export function recordsOnTheWeb(
   base: string,
   send: Send = (url, init) => fetch(url, init)
@@ -68,11 +82,7 @@ export function recordsOnTheWeb(
         redirect: "manual",
         signal: AbortSignal.timeout(WAIT_MS)
       });
-      // Nothing of Shoresh's sends a page elsewhere: the camp's sign-in does, once it has ended.
-      if (
-        response.type === "opaqueredirect" ||
-        (response.status >= 300 && response.status < 400)
-      ) {
+      if (isSentToSignIn(response)) {
         return refused("signInNeeded");
       }
       reply = await response.json();

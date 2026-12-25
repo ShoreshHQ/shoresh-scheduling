@@ -137,10 +137,21 @@ export function drawChecks(checks: Checks): HTMLElement {
   );
   const whole = make("div", { class: "week-checks rail-pop" }, button, pop);
   const isOpen = (): boolean => !pop.hasAttribute("hidden");
+  const pressedElsewhere = ({ target }: PointerEvent): void => {
+    if (target instanceof Node && !whole.contains(target)) {
+      open(false);
+    }
+  };
   const open = (is: boolean): void => {
     pop.toggleAttribute("hidden", !is);
     button.setAttribute("aria-expanded", String(is));
     button.classList.toggle("scheduler-raised", is);
+    // Only while it is open: the page outlives this list, which is drawn anew.
+    if (is) {
+      document.addEventListener("pointerdown", pressedElsewhere);
+    } else {
+      document.removeEventListener("pointerdown", pressedElsewhere);
+    }
   };
   button.addEventListener("click", () => {
     open(!isOpen());
@@ -154,11 +165,6 @@ export function drawChecks(checks: Checks): HTMLElement {
   // It closes when the person goes on to something else, by pointer or by keyboard.
   whole.addEventListener("focusout", ({ relatedTarget }) => {
     if (relatedTarget instanceof Node && !whole.contains(relatedTarget)) {
-      open(false);
-    }
-  });
-  document.addEventListener("pointerdown", ({ target }) => {
-    if (target instanceof Node && !whole.contains(target)) {
       open(false);
     }
   });

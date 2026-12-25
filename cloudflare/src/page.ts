@@ -49,8 +49,10 @@ function replyWith(file: PageFile): (request: Request) => Response {
       ...HEADERS,
       "content-security-policy": POLICY,
       "content-type": file.type,
-      // Kept, but asked about each time: sign-in is checked, and an update is seen at once.
-      "cache-control": "private, no-cache",
+      // The page itself is never kept, so Back can't show a camp's week after signing out. Its
+      // files, which say nothing of any camp, are kept but asked about each time: sign-in is
+      // checked, and an update is seen at once.
+      "cache-control": file.address === "/" ? "no-store" : "private, no-cache",
       etag: file.etag
     };
     // Cloudflare marks the tag weak when it compresses the answer on its way.

@@ -4,6 +4,8 @@ export type ToCore =
   | { readonly ask: number; readonly request: string };
 
 export type FromCore =
+  /** The core is here, and can be asked. */
+  | { readonly started: true }
   | {
       readonly heard: number;
       readonly part: number;

@@ -25,8 +25,8 @@ interface Message {
   readonly error?: { readonly message: string };
 }
 
-/** What a request meets on its way: nothing gets there, or it does and the reply is lost. */
-export type Trouble = "never gets there" | "reply lost";
+/** What a request meets on its way: nothing gets there, the reply is lost, or it waits for ever. */
+export type Trouble = "never gets there" | "reply lost" | "waits for ever";
 
 const KEYS: Readonly<Record<string, { code: string; windows: number }>> = {
   Tab: { code: "Tab", windows: 9 },
@@ -68,9 +68,12 @@ export class Page {
     const isReply = params["responseStatusCode"] !== undefined;
     const met = this.#troubles.find(({ address }) => url.endsWith(address));
     const stops =
-      met !== undefined && (met.trouble === "never gets there" || isReply);
-    if (stops) {
+      met !== undefined && (met.trouble !== "reply lost" || isReply);
+    if (met !== undefined && stops) {
       this.#troubles = this.#troubles.filter((one) => one !== met);
+      if (met.trouble === "waits for ever") {
+        return;
+      }
     }
     await this.#send(stops ? "Fetch.failRequest" : "Fetch.continueRequest", {
       requestId,
@@ -100,6 +103,20 @@ export class Page {
       height,
       deviceScaleFactor: 2,
       mobile: false
+    });
+  }
+
+  /** Runs in every page opened from here on, before anything of the page's own. */
+  async first(script: string): Promise<void> {
+    await this.#send("Page.addScriptToEvaluateOnNewDocument", {
+      source: script
+    });
+  }
+
+  /** What the person asked their computer for, such as `forced-colors: active`. */
+  async prefers(name: string, value: string): Promise<void> {
+    await this.#send("Emulation.setEmulatedMedia", {
+      features: [{ name, value }]
     });
   }
 

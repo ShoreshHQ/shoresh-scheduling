@@ -199,7 +199,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   const cancel = button("cancel", "scheduler-raised");
   const busy = make(
     "div",
-    { class: "busy", attributes: { tabindex: "-1" } },
+    { class: "busy", attributes: { role: "group", tabindex: "-1" } },
     make("div", { class: "busy-row" }, bar, busyText, busyNow, cancel)
   );
 
@@ -225,6 +225,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
       } else {
         bar.replaceChildren(next);
       }
+      busy.setAttribute("aria-label", words);
       busyText.textContent = words;
       busyNow.textContent = now.line ?? "";
       cancel.hidden = !can.includes("cancel");
@@ -369,5 +370,11 @@ function draw(): void {
   keepFocus(hadFocus);
 }
 
+// Kept whole by the browser and brought back by Back: whoever is here now may not be signed in.
+addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    location.reload();
+  }
+});
 week.onChange(draw);
 draw();

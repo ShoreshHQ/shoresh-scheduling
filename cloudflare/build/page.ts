@@ -52,18 +52,36 @@ async function small(css: string): Promise<string> {
   return (await transform(css, { loader: "css", minify: true })).code;
 }
 
-async function script(name: string): Promise<Uint8Array> {
-  const { outputFiles } = await build({
-    entryPoints: [path.join(PAGE, `${name}.ts`)],
+/**
+ * What may be in a script of the page's: its own files, the doorway to the core, and what screens
+ * share. Everything else stays out of a browser, this computer's stand-ins (local/) above all.
+ */
+const ALLOWED =
+  /^(page\/[\w-]+\.ts|src\/core\.ts|\.\.\/screens\/(records|week)\/[\w-]+\.ts)$/;
+/** What esbuild calls the code it is given here. */
+const GIVEN = "<stdin>";
+
+/** A script for the page, made from this code, which is read as if it were in page/. */
+export async function pageScript(code: string): Promise<Uint8Array> {
+  const { metafile, outputFiles } = await build({
+    absWorkingDir: FOLDER,
+    stdin: { contents: code, resolveDir: PAGE },
+    metafile: true,
     bundle: true,
     format: "iife",
     target: "es2024",
     minify: true,
     write: false
   });
+  const others = Object.keys(metafile.inputs).filter(
+    (file) => file !== GIVEN && !ALLOWED.test(file)
+  );
+  if (others.length > 0) {
+    throw new Error(`Not for the page: ${others.join(", ")}`);
+  }
   const [file] = outputFiles;
   if (file === undefined) {
-    throw new Error(`${name} was not built`);
+    throw new Error("the page's script was not built");
   }
   return file.contents;
 }
@@ -96,8 +114,12 @@ export async function buildPage(): Promise<void> {
         "text/css; charset=utf-8",
         await small([fonts, ...styles, own("page.css")].join("\n"))
       ),
-      file("/page.js", SCRIPT, await script("page")),
-      file("/core-worker.js", SCRIPT, await script("core-worker")),
+      file("/page.js", SCRIPT, await pageScript('import "./page.ts";')),
+      file(
+        "/core-worker.js",
+        SCRIPT,
+        await pageScript('import "./core-worker.ts";')
+      ),
       file("/engine.wasm", "application/wasm", readFileSync(LIVE_CORE)),
       ...[...fonts.matchAll(/url\("(files\/[\w-]+\.woff2)"\)/g)].map(
         ([, name = ""]) => file(`/${name}`, "font/woff2", contents(name))
