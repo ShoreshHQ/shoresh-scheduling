@@ -245,6 +245,8 @@ mod tests {
         st.place(swim, g2, b2);
         st.place(swim, g1, b2);
         assert_eq!(blocked_by(&mut st, hike, g1, b1), Some(Blocker::Length));
+        // The day ends before the hike does, and its place is full: the place comes first.
+        assert_eq!(blocked_by(&mut st, hike, g1, b2), full);
     }
 
     /// GEN-3.1: an activity not set up for the group is refused where the max may bend, as each
