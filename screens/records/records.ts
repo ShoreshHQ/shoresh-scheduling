@@ -112,15 +112,14 @@ export const setupKinds = {
     group: orNull(id)
   }),
   /**
-   * When an activity doesn't run: one box of its When it runs grid, a time block on a day. A row with
-   * only a day or only a time block is ignored, as today's setup ignores it (ActivityOffTimes.of); it
-   * is never written, and is not refused when read.
+   * When an activity doesn't run: one box of its When it runs grid, a time block on a day. Both are
+   * always there: today's setup can't make a row with only one (ActivityOffTimes), so none is kept.
    */
   offTimes: record({
     id,
     activity: id,
-    day: orNull(weekday),
-    timeBlock: orNull(id)
+    day: weekday,
+    timeBlock: id
   }),
   staffMembers: record({ id, name, sortOrder: order }),
   leaders: record({ id, activity: id, staffMember: id }),

@@ -10,7 +10,12 @@ import {
   recordsInThisBrowser,
   type Keeping
 } from "../../screens/records/in-browser.ts";
-import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
+import {
+  campWeek,
+  type CampRecords,
+  type CampWeek
+} from "../../screens/records/records.ts";
+import { readAs } from "../../screens/records/shape.ts";
 import {
   cases,
   open,
@@ -91,7 +96,7 @@ function made(keeping: Keeping = tab()): {
       }));
       return Promise.resolve();
     },
-    setLunch: () => {
+    setLunch: (periods = 1) => {
       setup = {
         ...setup,
         fixedActivities: [
@@ -101,7 +106,15 @@ function made(keeping: Keeping = tab()): {
       setup = withDay(setup, 0, (day) => ({
         items: [{ kind: "F", id: "lunch", name: "Lunch" }],
         rows: day.groups.map((_, g) =>
-          day.blocks.map((_b, b) => (g === 0 && b === 1 ? "1" : "")).join(",")
+          day.blocks
+            .map((_b, b) =>
+              g === 0 && b === 1
+                ? "1"
+                : g === 0 && b > 1 && b < 1 + periods
+                  ? "^"
+                  : ""
+            )
+            .join(",")
         )
       }));
       return Promise.resolve();
@@ -141,6 +154,24 @@ describe("what every place that keeps camp records does", () => {
 });
 
 describe("what it refuses that the shared cases don't reach", () => {
+  it("a camp with an off time that has only a day, or only a time block, isn't a camp", () => {
+    const [first] = trialCamps();
+    assert.ok(first);
+    const [off] = first.camp.offTimes;
+    assert.ok(off);
+    for (const half of [
+      { ...off, timeBlock: null },
+      { ...off, day: null }
+    ]) {
+      const read = readAs(campWeek, {
+        ...first.camp,
+        offTimes: [half]
+      });
+      assert.ok("failure" in read);
+    }
+    assert.ok("answer" in readAs(campWeek, first.camp));
+  });
+
   it("an item no cell uses, which only people and setup place, is not kept", async () => {
     const { camp, records } = made();
     const opened = await open(camp);
@@ -162,6 +193,39 @@ describe("what it refuses that the shared cases don't reach", () => {
       }
     });
     assert.deepEqual(await open(camp), opened);
+  });
+
+  it("an activity is kept under the name setup gives it, whatever the save called it", async () => {
+    const { camp, records } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    const sent = {
+      ...built,
+      days: built.days.map((day) => ({
+        ...day,
+        items: day.items.map((item) =>
+          item.kind === "A" ? { ...item, name: "Called Something Else" } : item
+        )
+      }))
+    };
+    assert.ok("answer" in (await records.save(sent)));
+    const kept = await open(camp);
+    const named = new Map(opened.activities.map(({ id, name }) => [id, name]));
+    for (const { items } of kept.schedule.days) {
+      for (const item of items.filter(({ kind }) => kind === "A")) {
+        assert.equal(item.name, named.get(item.id ?? ""));
+      }
+    }
+  });
+
+  it("the same save sent again after an activity was renamed is still the same save", async () => {
+    const { camp, records } = made();
+    const built = camp.built(await open(camp), 1);
+    const first = await records.save(built);
+    assert.ok("answer" in first);
+    await camp.changeSetup();
+    const again = await records.save(built);
+    assert.ok("answer" in again, JSON.stringify(again));
   });
 
   it("a save while the camp's file hasn't come is no answer, and nothing is kept", async () => {

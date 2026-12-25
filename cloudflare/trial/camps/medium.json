@@ -407,7 +407,7 @@
     {
       "id": "a9",
       "name": "Drama",
-      "location": "loc1",
+      "location": "loc5",
       "length": 1,
       "timesPerWeekMin": 1,
       "timesPerWeekMax": 4,
@@ -508,13 +508,7 @@
       "id": "ot3",
       "activity": "a4",
       "day": "Friday",
-      "timeBlock": "b4"
-    },
-    {
-      "id": "ot4",
-      "activity": "a4",
-      "day": "Friday",
-      "timeBlock": "b5"
+      "timeBlock": "b0"
     }
   ],
   "staffMembers": [
@@ -589,8 +583,14 @@
     {
       "id": "rec1",
       "name": "Cabin Clean-Up",
-      "location": null,
+      "location": "loc3",
       "sortOrder": 1
+    },
+    {
+      "id": "rec2",
+      "name": "Cabin Visit",
+      "location": null,
+      "sortOrder": 2
     }
   ],
   "electiveSets": [
@@ -665,6 +665,14 @@
       "group": null,
       "fixedActivity": "fix2",
       "recurringActivity": null
+    },
+    {
+      "id": "we5",
+      "activity": null,
+      "location": null,
+      "group": null,
+      "fixedActivity": null,
+      "recurringActivity": "rec2"
     }
   ],
   "schedule": {
@@ -1272,14 +1280,14 @@
           ",,,,1,2",
           ",,,,1,2",
           ",,,,1,2",
-          ",,,,1,2",
-          ",,,,1,2",
-          ",,,,1,2",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
           ",,,,,",
-          ",,,,1,2",
+          ",,,,1,",
           ",,,,,",
-          ",,,,1,2",
-          ",,,,1,2"
+          ",,,,1,",
+          ",,,,1,"
         ],
         "locks": []
       }

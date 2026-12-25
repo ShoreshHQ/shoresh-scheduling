@@ -270,17 +270,18 @@ export function recordsInThisBrowser(
       }
       const now = (state ??= begun(from));
       const [seenSetup = "", seenWeek] = change.seen.split(".");
-      const days = change.days.map((day) => ({
-        ...day,
-        items: namedItems(
-          day.items,
-          new Map(from.activities.map(({ id, name }) => [id, name]))
-        )
-      }));
+      const isCurrent =
+        seenSetup === setupName(from) && seenWeek === String(now.rev);
+      const names = new Map(from.activities.map(({ id, name }) => [id, name]));
+      const called = (days: readonly DayCells[]): DayCells[] =>
+        days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
+      const days = called(change.days);
       if (
         change.option === now.option &&
         same(change.notes, now.notes) &&
-        same(days, now.days)
+        // Made from the camp as it is now, a new name is a change to save. Sent again after an
+        // activity was renamed, it is still the same save.
+        same(days, isCurrent ? now.days : called(now.days))
       ) {
         // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
         return { answer: { seen: `${seenSetup}.${String(now.rev)}` } };

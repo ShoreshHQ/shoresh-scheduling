@@ -60,6 +60,8 @@ export function dotField(host: HTMLElement): void {
   let frame = 0;
   let last = 0;
   let pointer: [number, number] | null = null;
+  let around = "";
+  let queued = 0;
 
   /** Where words and controls are, in the field's own coordinates: no dot is drawn there. */
   function clearOf(box: DOMRect): Rect[] {
@@ -96,10 +98,16 @@ export function dotField(host: HTMLElement): void {
   function layout(): void {
     const box = canvas.getBoundingClientRect();
     const [w, h] = [Math.round(box.width), Math.round(box.height)];
-    if (!stale && w === width && h === height) {
+    // Where the words and controls are, as they are now: they change when a button is replaced.
+    const clear = clearOf(box);
+    const where = JSON.stringify(
+      clear.map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round))
+    );
+    if (!stale && w === width && h === height && where === around) {
       return;
     }
     stale = false;
+    around = where;
     const dpr = Math.min(window.devicePixelRatio, MAX_DPR);
     if (w !== width || h !== height) {
       canvas.width = Math.max(1, Math.round(w * dpr));
@@ -107,7 +115,7 @@ export function dotField(host: HTMLElement): void {
     }
     context?.setTransform(dpr, 0, 0, dpr, 0, 0);
     [width, height] = [w, h];
-    dots = layoutDots(w, h, clearOf(box));
+    dots = layoutDots(w, h, clear);
     heat = new Float32Array(dots.count);
   }
 
@@ -166,6 +174,10 @@ export function dotField(host: HTMLElement): void {
       return;
     }
     layout();
+    if (!live()) {
+      // Reduced motion was turned on while a dot was warm: all are at rest at once.
+      heat.fill(0);
+    }
     const seconds = last === 0 ? 0 : Math.min(SIX_FRAMES, (time - last) / 1000);
     last = time;
     let warmNow = settle(heat, seconds);
@@ -179,6 +191,34 @@ export function dotField(host: HTMLElement): void {
     } else {
       last = 0;
     }
+  };
+
+  /** Once a frame at most, when what is inside the field has changed. */
+  const changed = (): void => {
+    if (queued === 0 && host.isConnected) {
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        if (frame === 0 && host.isConnected) {
+          const before = around;
+          layout();
+          if (around !== before) {
+            draw();
+          }
+        }
+      });
+    }
+  };
+
+  /** Reduced motion turned on or off: any warm dot is at rest now, and no frame is waiting. */
+  const rethink = (): void => {
+    if (frame !== 0) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    last = 0;
+    pointer = null;
+    heat.fill(0);
+    redraw();
   };
 
   const redraw = (): void => {
@@ -215,6 +255,11 @@ export function dotField(host: HTMLElement): void {
 
   addEventListener("pointermove", follow, { passive: true });
   new ResizeObserver(redraw).observe(host);
-  reduced.addEventListener("change", redraw);
+  reduced.addEventListener("change", rethink);
+  new MutationObserver(changed).observe(host, {
+    childList: true,
+    subtree: true,
+    characterData: true
+  });
   redraw();
 }

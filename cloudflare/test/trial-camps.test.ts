@@ -69,7 +69,7 @@ const KINDS: Readonly<Record<string, (camp: CampWeek) => boolean>> = {
   "the camp's own words": (c) => c.campWords.length > 0,
   "numbered days": (c) => c.season.numberedDays,
   "a short week that shrinks": (c) =>
-    c.season.shrinkShortWeek && c.program.days.length < 5,
+    c.season.shrinkShortWeek && c.schedule.days.length < c.program.days.length,
   "a group with no division": (c) =>
     c.divisions.some(
       (d) => d.noDivision && c.groups.some(({ division }) => division === d.id)

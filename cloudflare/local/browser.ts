@@ -226,6 +226,15 @@ export class Page {
     }
   }
 
+  /** The mouse moves to a place on the page. */
+  async mouseTo(x: number, y: number): Promise<void> {
+    await this.#send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x,
+      y
+    });
+  }
+
   async point(selector: string): Promise<void> {
     const at = await this.#middleOf(selector);
     await this.#send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });

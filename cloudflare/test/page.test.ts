@@ -560,6 +560,28 @@ describe("when something is in the way", () => {
     await generate(page);
   });
 
+  it("while the week is read again after that, Generate is not there to press, and comes back after", async () => {
+    const page = await cancelled();
+    await page.trouble("/core-worker.js", "never gets there");
+    await page.click(GENERATE);
+    await page.until("document.querySelector('[role=alert]') !== null", 10);
+    await page.late("/records/read", 1500);
+    await page.click(RELOAD);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.equal(
+      await page.run(
+        `document.querySelector("${GENERATE}")?.checkVisibility() ?? false`
+      ),
+      false,
+      "nothing to press while it is read"
+    );
+    await page.until(
+      `document.querySelector("${GENERATE}")?.checkVisibility() === true`,
+      10
+    );
+    await generate(page);
+  });
+
   it("the sign-in ends after Cancel: Generate says so, and Reload loads the page again", async () => {
     const page = await cancelled();
     await page.headers({});

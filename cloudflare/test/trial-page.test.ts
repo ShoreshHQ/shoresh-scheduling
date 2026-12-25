@@ -336,6 +336,53 @@ describe("on a phone, and in high contrast", () => {
   });
 });
 
+describe("the dot field", () => {
+  /** The strongest a dot is drawn anywhere on the field: warm ones are stronger than the rest. */
+  const strongest = (page: Page): Promise<unknown> =>
+    page.run(`(() => {
+      const canvas = document.querySelector("canvas.dots");
+      const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      let most = 0;
+      for (let i = 3; i < data.length; i += 4) most = Math.max(most, data[i]);
+      return most;
+    })()`);
+
+  it("warms near a mouse, and at once stops, at rest, when reduced motion is turned on", async () => {
+    const page = await visit();
+    await page.size(1280, 800);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const rest = Number(await strongest(page));
+    assert.ok(rest > 0, "there are dots");
+    for (const [x, y] of [
+      [200, 200],
+      [215, 210],
+      [230, 220]
+    ] as const) {
+      await page.mouseTo(x, y);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.ok(Number(await strongest(page)) > rest, "a dot is warm");
+    await page.prefers("prefers-reduced-motion", "reduce");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(await strongest(page), rest, "at rest at once");
+    await page.mouseTo(240, 230);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await strongest(page), rest, "and stay so");
+    await page.close();
+  });
+
+  it("is still for touch", async () => {
+    const page = await visit();
+    await page.size(375, 812);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const rest = Number(await strongest(page));
+    await page.mouseTo(100, 300);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await strongest(page), rest);
+    await page.close();
+  });
+});
+
 describe("a cell of several groups, on a phone", () => {
   for (const { name, key } of CAMPS) {
     it(`${name}: its words are in view at the start, the middle and the end of the scroll`, async () => {
@@ -564,9 +611,16 @@ describe(
         await page.click(`a[href='${LAST}/']`);
         await waitForGenerate(page);
         await shot("4-another-camp-chosen");
+        // The core takes its time arriving, so what is on screen is the building, not a finished week.
+        await page.late("/engine.wasm", 6000);
         await page.click(GENERATE);
         await page.until(
           "document.querySelector('.busy')?.checkVisibility() === true"
+        );
+        assert.equal(
+          await isBuilt(page),
+          false,
+          "not finished when it is shown"
         );
         await shot("5-building");
         await page.until("document.querySelector('.notice') !== null");

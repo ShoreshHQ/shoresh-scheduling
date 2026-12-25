@@ -24,7 +24,8 @@ const query = (text: string): Statement => ({ query: text, values: [] });
 const AS_RELEASED = [
   "de573fdb7085f959cb7777b4bf5ba8c678c3583c398274d3c06ebb63b5d54807",
   "23b889697a944a62fccd390f095c7a3e8f5deceaf37f950066ec4ecf35447014",
-  "96adbce3f88f71960dde153eaaf80a77d1561452353fb8b55b909602f04f522f"
+  "96adbce3f88f71960dde153eaaf80a77d1561452353fb8b55b909602f04f522f",
+  "052ed2f72efbdb0cf6d42c5546a49efa5f968abeae3aa4870ff8be1b71660630"
 ];
 
 const SCHEDULE = /"schedule(?:Day)?"/;
@@ -70,10 +71,32 @@ describe("a camp's tables brought up to date", () => {
     }
   });
 
+  it("from step 3: an off time with only a day or a time block, which nothing here could write now, is left behind", async () => {
+    const local = place.camp();
+    await local.startAt(3);
+    await local.run(...setup);
+    const [activity] = camp.activities;
+    const [block] = camp.timeBlocks;
+    assert.ok(activity && block);
+    for (const [id, day, timeBlock] of [
+      ["whole", "Monday", block.id],
+      ["day only", "Tuesday", null],
+      ["block only", null, block.id]
+    ] as const) {
+      await local.run({
+        query: `INSERT INTO "offTime" ("season", "id", "activity", "day", "timeBlock") VALUES (?, ?, ?, ?, ?)`,
+        values: [camp.season.id, id, activity.id, day, timeBlock]
+      });
+    }
+    await local.restart();
+    const [rows] = await local.run(query(`SELECT "id" FROM "offTime"`));
+    assert.deepEqual(rows?.rows, [{ id: "whole" }]);
+  });
+
   it("from nothing: a camp just made", async () => {
     const local = place.camp();
     assert.equal(await says(local), "noSuchWeek");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3]);
+    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4]);
   });
 
   it("from step 1, with a camp's setup in it: every record is still there", async () => {
@@ -82,7 +105,7 @@ describe("a camp's tables brought up to date", () => {
     await local.run(...setup);
     await local.restart();
     assert.equal(await says(local), "weekNotStarted");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3]);
+    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4]);
     await local.run(...schedule);
     const read = await local.records.read(week);
     assert.ok("answer" in read);
@@ -100,7 +123,7 @@ describe("a camp's tables brought up to date", () => {
     await local.restart();
     const read = await local.records.read(week);
     assert.ok("answer" in read);
-    assert.deepEqual(await stepsDone(local), [1, 2, 3]);
+    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4]);
     assert.deepEqual(read.answer, { ...camp, seen: read.answer.seen });
     assert.deepEqual(await local.run(kept), before);
     // Nobody but the owner, until someone is put on it.
@@ -142,14 +165,14 @@ describe("a camp's tables brought up to date", () => {
     // Still awake: it isn't told to start again.
     await local.run(query(`DROP TABLE "scheduleDay"`));
     assert.equal(await says(local), "weekNotStarted");
-    assert.deepEqual(await stepsDone(local), [1, 2, 3]);
+    assert.deepEqual(await stepsDone(local), [1, 2, 3, 4]);
   });
 
   it("tables a step couldn't finish are never read, even when they look right", async () => {
     const local = place.camp();
     await local.put(camp);
     // As if only the step's number were lost: running it again fails.
-    await local.run(query(`DELETE FROM "migration" WHERE "step" = 3`));
+    await local.run(query(`DELETE FROM "migration" WHERE "step" >= 3`));
     await local.restart();
     assert.equal(await says(local), "unexplained");
   });
@@ -168,7 +191,7 @@ describe("a camp's tables brought up to date", () => {
     const first = await local.records.read(week);
     assert.ok("answer" in first);
     assert.equal(await asScheduler(), 200);
-    await local.run(query(`INSERT INTO "migration" VALUES (4, 'later')`));
+    await local.run(query(`INSERT INTO "migration" VALUES (5, 'later')`));
     await local.restart();
     // A newer list isn't read either, so only the owner gets as far as the records' own no.
     assert.equal(await asScheduler(), 500);
@@ -180,7 +203,7 @@ describe("a camp's tables brought up to date", () => {
     assert.deepEqual(await local.records.save(generated(first.answer, 1)), {
       failure
     });
-    await local.run(query(`DELETE FROM "migration" WHERE "step" = 4`));
+    await local.run(query(`DELETE FROM "migration" WHERE "step" = 5`));
     await local.restart();
     assert.deepEqual(await local.records.read(week), first);
   });

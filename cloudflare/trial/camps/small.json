@@ -10,7 +10,7 @@
   "program": {
     "id": "p6",
     "name": "Day Camp",
-    "days": ["Monday", "Tuesday", "Wednesday"]
+    "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
   },
   "week": {
     "id": "w1",
@@ -341,14 +341,6 @@
       "group": null,
       "fixedActivity": null,
       "recurringActivity": null
-    },
-    {
-      "id": "we2",
-      "activity": null,
-      "location": null,
-      "group": null,
-      "fixedActivity": null,
-      "recurringActivity": "rec1"
     }
   ],
   "schedule": {
@@ -475,12 +467,17 @@
         ],
         "items": [
           {
+            "kind": "R",
+            "id": "rec1",
+            "name": "Rest Time"
+          },
+          {
             "kind": "F",
             "id": "fix1",
             "name": "Lunch"
           }
         ],
-        "rows": [",,,1,", ",,,1,", ",,,1,", ",,,1,"],
+        "rows": [",1,,2,", ",,,2,", ",,,2,", ",,,2,"],
         "locks": []
       },
       {
@@ -537,12 +534,17 @@
         ],
         "items": [
           {
+            "kind": "R",
+            "id": "rec1",
+            "name": "Rest Time"
+          },
+          {
             "kind": "F",
             "id": "fix1",
             "name": "Lunch"
           }
         ],
-        "rows": [",,,1,", ",,,1,", ",,,1,", ",,,1,"],
+        "rows": [",1,,2,", ",,,2,", ",,,2,", ",,,2,"],
         "locks": []
       }
     ],

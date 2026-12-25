@@ -350,6 +350,10 @@ function openedView(): (state: OpenedState) => HTMLElement {
       }
     } else if (!isBuilt && !work.contains(start)) {
       work.replaceChildren();
+    } else if (!isBuilt) {
+      // Where Generate can't be pressed now (the week is read again after something failed), its
+      // place stays and the button doesn't.
+      startSlot.replaceChildren();
     }
   }
 
@@ -415,7 +419,10 @@ let loading: HTMLElement | undefined;
 
 /** While the week is read: its frame and the blank state, with the bar where Generate will be. */
 function loadingView(): HTMLElement {
-  const { whole, work } = weekFrame();
+  const { whole, work, season, name } = weekFrame();
+  // No heading with nothing in it: the week's own come when it is read.
+  season.hidden = true;
+  name.hidden = true;
   const { field } = blank(
     true,
     make("div", { class: "opening" }, progress(null, "Loading"))

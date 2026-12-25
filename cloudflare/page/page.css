@@ -110,7 +110,7 @@ main {
   overflow-wrap: anywhere;
 }
 
-.messages .busy:focus-visible {
+.busy:focus-visible {
   outline: none;
   border-radius: var(--scheduler-radius);
   box-shadow: var(--scheduler-focus-ring);
@@ -342,7 +342,7 @@ main {
   }
 
   .scheduler-item:focus-visible,
-  .messages .busy:focus-visible,
+  .busy:focus-visible,
   .frame-scroll:focus-visible,
   .list:focus-visible {
     outline: 3px solid Highlight;
