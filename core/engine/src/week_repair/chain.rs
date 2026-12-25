@@ -140,8 +140,8 @@ impl<'a> Chain<'a> {
         !held.has(k) && self.holds(k, a) && self.is_single(k)
     }
 
-    /// GEN-8.3: the head of the generated multi-block placement covering the cell, when the chain
-    /// may lift it.
+    /// GEN-8.3: the head of the multi-block placement covering this cell to fill, when the chain may
+    /// lift it.
     pub fn span_over(&self, k: Cell) -> Option<Cell> {
         if !self.may.lift_spans {
             return None;
@@ -149,7 +149,7 @@ impl<'a> Chain<'a> {
         let st = &self.st;
         let head = head_of(st, k);
         let act = *st.assigned.get(head)?;
-        (st.to_fill.has(head) && st.board.length(act) > 1).then_some(head)
+        (st.board.length(act) > 1).then_some(head)
     }
 
     /// Every cell of the placement whose head this is.

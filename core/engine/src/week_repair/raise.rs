@@ -139,3 +139,36 @@ impl Chain<'_> {
         moved
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::chain::May;
+    use super::super::{Cells, tests::ready};
+    use super::*;
+
+    /// GEN-8.3: a session can take the place of a multi-block placement, but not of one with a cell
+    /// the chain holds, even where the cell the session needs isn't held.
+    #[test]
+    fn gen_8_3_a_placement_with_a_held_cell_is_no_room() {
+        let acts = json!([{ "id": "hike", "name": "Hike", "length": 2 },
+                          { "id": "swim", "name": "Swim" }]);
+        let mut st = ready(&["g1"], 1, 2, &acts);
+        let swim = st.act_id("swim");
+        st.place(st.act_id("hike"), st.group_id("g1"), st.period_id(0, "b0"));
+        let [head, tail] = ["b0", "b1"].map(|b| st.cell_id("g1", 0, b));
+        let slot = st.open_slots.iter().find(|s| s.cell == head).cloned();
+        let slot = slot.unwrap();
+        let cells = Cells::new(&st);
+        let may = May {
+            lift_spans: true,
+            ..May::default()
+        };
+        let chain = Chain::new(&mut st, &cells, may);
+        let mut held = IdSet::default();
+        assert!(chain.room(swim, &slot, &held).is_some());
+        held.insert(tail);
+        assert!(chain.room(swim, &slot, &held).is_none());
+    }
+}

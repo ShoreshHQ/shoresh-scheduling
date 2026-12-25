@@ -160,7 +160,9 @@ A case may hold a camp the core refuses instead, with what its door says of it i
 `"refused": { "says": "idTwice", "field": "groups" }` (GEN-1.14). Only the Rust runner checks those:
 the JavaScript engine is given only what Salesforce's own records say, and doesn't ask. Eight cases
 that once pinned the week of such a camp are kept this way (2026-12-25); beside them, `runs-026` to
-`runs-033` are the same camps with each id and date its own, at work that reaches the same steps.
+`runs-033` are the same camps with each id and date its own, at work that reaches the same steps. `runs-034` is held
+by a rule no other case reaches (a chain never lifts a placement with a held cell); `runs-035` to
+`runs-037` once caught a mistake as random camps.
 
 ## A step 9 case
 
