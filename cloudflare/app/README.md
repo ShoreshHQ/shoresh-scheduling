@@ -30,6 +30,13 @@ What Salesforce would supply, and who does here:
   step of Getting started, and what is learned, come by themselves once every call they need is answered.
   The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
 
+`build.ts` puts those in, and also swaps three lines of Salesforce's engine, so that it writes styles the
+way the page's policy allows, and one of `c/errors`, so that no support code is offered that nobody could
+look up. It stops when any of them no longer reads as it did.
+
+`licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
+files, and stops the build at a notice or a library it has no licence for.
+
 ## Answering a family's calls
 
 All of it goes in the family's own file in `door/`; no shared file changes.
@@ -44,12 +51,8 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
 
-`build.ts` puts those in, and also swaps three lines of Salesforce's engine, so that it writes styles the
-way the page's policy allows, and one of `c/errors`, so that no support code is offered that nobody could
-look up. It stops when any of them no longer reads as it did.
-
-`licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
-files, and stops the build at a notice or a library it has no licence for.
+Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
+what changed since the week was made and says the two can't be compared yet.
 
 ## Before this goes online for people to use
 

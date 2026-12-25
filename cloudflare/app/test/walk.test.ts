@@ -452,7 +452,7 @@ describe("the app, walked", () => {
       for (const [name, says] of [
         ["Fixed activities", /Lunch[^]*Period 5/],
         ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Fri/],
-        ["Electives", /Chugim[^]*Wed[^]*Period 3/]
+        ["Electives", /Chugim[^]*Period 3[^]*Wed[^]*Everyone/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();
         await page.waitForTimeout(900);
@@ -466,12 +466,12 @@ describe("the app, walked", () => {
             ]);
           return all(document)
             .filter((el) => el.getClientRects().length > 0)
-            .map((el) =>
+            .flatMap((el) =>
               el instanceof HTMLInputElement
                 ? el.value
-                : el.children.length === 0
-                  ? el.textContent.trim()
-                  : ""
+                : [...el.childNodes]
+                    .filter((one) => one.nodeType === Node.TEXT_NODE)
+                    .map((one) => (one.textContent ?? "").trim())
             )
             .filter((text) => text !== "")
             .join("\n");
