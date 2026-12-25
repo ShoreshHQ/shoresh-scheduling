@@ -341,17 +341,12 @@ ul {
     margin-left: auto;
   }
 
-  /* Each as wide as its words, on as many rows as they need. */
+  /* Two even columns on every phone: three would leave a name too little room for one line. */
   .tiles {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
   }
 
-  .tiles li {
-    max-width: 100%;
-  }
-
-  /* The name, on two lines when it is wider than the screen, then its seats. */
+  /* The name, on two lines when it is long, then its seats. */
   .tile {
     flex-direction: row;
     align-items: center;

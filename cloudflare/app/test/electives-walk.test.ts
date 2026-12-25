@@ -400,6 +400,13 @@ describe("electives, walked", () => {
             heights.every((height) => height < 30),
             String(heights)
           );
+          const widths = await page
+            .locator(id("tile"))
+            .evaluateAll((all) =>
+              all.map((one) => Math.round(one.getBoundingClientRect().width))
+            );
+          assert.equal(new Set(widths).size, 1, String(widths));
+          assert.ok((widths[0] ?? 0) > PHONE.width / 2 - 20, String(widths));
           return;
         }
         // High contrast, which draws no fill: what is typed in and pressed has an edge.
