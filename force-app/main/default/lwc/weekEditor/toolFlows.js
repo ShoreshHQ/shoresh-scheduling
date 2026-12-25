@@ -8,7 +8,7 @@
  * server, queue, busy, clearAsk, keepingVersion, restoring, rainyWith, stepSeq, lockBase,
  * stepRain, history, hasNoDays, isActivity, planName, replaced, t. Set: clearAsk, keepingVersion,
  * focusEditMenuAfterRender, focusToolUndoAfterRender, pulseKeys, toolNotice, conflict, queue,
- * historyVersion. Called: refuseWhileRestoring, say, reportError, commit, runTool, isAwayOn, toolLabel,
+ * historyVersion. Called: refuseWhileRestoring, say, reportError, trying, commit, runTool, isAwayOn, toolLabel,
  * toolWords, lockedText, rainFor, slotName, dayGroupName, slotKeyOf, toServerRuns,
  * refreshLocks, showServerAndWaiting, saveNext.
  */
@@ -40,6 +40,7 @@ export function runClear(page, asked) {
   ) {
     return;
   }
+  page.trying("clear");
   const step = clearCommand(page.editCtx, asked);
   if (step.nothing) {
     page.say(step.nothing);
@@ -62,7 +63,7 @@ export async function handleClearAnswer(page, event) {
   try {
     await page.rainyWith(`Before Clear ${asked.name}`);
   } catch (e) {
-    page.reportError(failed(`${asked.name} could not be cleared.`, e));
+    page.reportError(failed(`${asked.name} could not be cleared.`, e), "clear");
     page.focusEditMenuAfterRender = true;
     return;
   } finally {
@@ -163,6 +164,7 @@ export async function runRainyDay(page, date) {
   if (page.keepingVersion || page.refuseWhileRestoring() || !page.schedule) {
     return;
   }
+  page.trying("rain");
   const isAway = (week, d, g, b) => page.isAwayOn(week, d, g, b);
   const first = rainyTool(page.editCtx, page.draft, date);
   const planned = toolRuns(first, page.schedule.days, { isAway });
@@ -174,7 +176,7 @@ export async function runRainyDay(page, date) {
   try {
     await page.rainyWith(`Before rainy ${first.name}`);
   } catch (e) {
-    page.reportError(failed("The rainy day could not be applied.", e));
+    page.reportError(failed("The rainy day could not be applied.", e), "rain");
     return;
   } finally {
     page.keepingVersion = false;

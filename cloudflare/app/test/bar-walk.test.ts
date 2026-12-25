@@ -290,6 +290,30 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("keeps a message whose button is the only way back from a newer one", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const week = await built(page);
+        const { within } = week;
+        await week.choose("build-menu", '[data-id="build-Rebuild"]');
+        const undo = within.locator('[data-id="start-over-undo"]');
+        await undo.waitFor();
+        await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
+        await page.keyboard.press("ControlOrMeta+c");
+        const newer = within.locator('[data-id="notice"]');
+        await newer.waitFor({ state: "attached" });
+        await page.waitForTimeout(200);
+        await picture(page, "only-way-back");
+        assert.ok(await undo.isVisible(), "the Rebuild's Undo is still there");
+        const box = await newer.boundingBox();
+        assert.ok(box && box.width <= 1, "the newer is only read out");
+        await undo.click();
+        await undo.waitFor({ state: "detached" });
+      },
+      { at: "try/medium/" }
+    ));
+
   it("moves nothing with the view", () =>
     chrome.walked(
       DESK,

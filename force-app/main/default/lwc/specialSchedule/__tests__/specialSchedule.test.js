@@ -482,6 +482,19 @@ describe("c-special-schedule", () => {
     expect(q(element, '[data-id="error"]')).toBeNull();
   });
 
+  it("Download tried again takes away what stopped it last time", async () => {
+    const { element } = await render(dayPlan());
+    downloadWorkbook.mockRejectedValueOnce(new Error("XLSX is not defined"));
+    q(element, '[data-id="download"]').click();
+    await flush();
+    expect(q(element, '[data-id="error"]').textContent).toContain(
+      "wasn't downloaded."
+    );
+    q(element, '[data-id="download"]').click();
+    await flush();
+    expect(q(element, '[data-id="error"]')).toBeNull();
+  });
+
   it("ELECT-6.3: Download lists an elective set's offerings, as every Excel download does", async () => {
     const plan = dayPlan(["3,", ",1"]);
     plan.schedule.days[0].items.push(ref("es1", "Chugim", "E"));

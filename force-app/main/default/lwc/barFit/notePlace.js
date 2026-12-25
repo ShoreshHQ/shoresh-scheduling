@@ -1,8 +1,10 @@
 /**
- * One message at a time in a bar's place for them (Greg 2026-12-25): the newest, whole; but a
- * problem (an alert) keeps the place from an ordinary message. The others wait behind it, still
- * read out, and one comes back when what is before it goes. Each c-bar-note says it is there with
- * "barnote", its detail { alert, show(is), left }: left is what it calls when it goes.
+ * One message at a time in a bar's place for them (Greg 2026-12-25): the newest, whole, but a
+ * problem (an alert) keeps the place from an ordinary message, and so does one whose button is the
+ * only way on (onlyWay: Reload, a Rebuild's Undo). A problem comes before an offer, and a problem
+ * with the only way on before any other. The others wait behind, still read out, and one comes
+ * back when what is before it goes. Each c-bar-note says it is there with "barnote", its detail
+ * { alert, onlyWay, show(is), left }: left is what it calls when it goes.
  */
 export class NotePlace {
   notes = [];
@@ -25,7 +27,15 @@ export class NotePlace {
 
   show() {
     const alerts = this.notes.filter((note) => note.alert);
-    const [first] = (alerts.length ? alerts : this.notes).slice(-1);
+    const ways = this.notes.filter((note) => note.onlyWay);
+    const [first] = [
+      alerts.filter((note) => note.onlyWay),
+      alerts,
+      ways,
+      this.notes
+    ]
+      .find((some) => some.length || some === this.notes)
+      .slice(-1);
     this.notes.forEach((note) => note.show(note === first));
   }
 }

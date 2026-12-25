@@ -132,6 +132,23 @@ describe("c-week-editor: Excel and Print", () => {
     );
   });
 
+  it("tried again, what stopped the last download goes, and only that", async () => {
+    downloadWorkbook.mockRejectedValueOnce(new Error("XLSX is not defined"));
+    const element = await render();
+    const said = [];
+    element.addEventListener("errorchange", (e) => said.push(e.detail));
+    choose(element, "excel", { kind: "week" });
+    await flush();
+    choose(element, "excel", { kind: "week" });
+    await flush();
+    choose(element, "excel", { kind: "week" });
+    await flush();
+    expect(said).toEqual([
+      { message: expect.stringContaining("wasn't downloaded.") },
+      { message: null, was: said[0].message }
+    ]);
+  });
+
   it("is not on a special day's own schedule, nor on a screen that doesn't name itself", async () => {
     expect(out(await render({ planName: "Visiting Day" }))).toBeNull();
     document.body.removeChild(document.body.firstChild);

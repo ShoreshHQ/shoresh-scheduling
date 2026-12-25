@@ -34,6 +34,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   programId;
   weekId;
   // ManualBuildController's DraftView: { schedule, activities, away }, or null (not started).
+  // "Week 1 couldn't be opened.", until a read works.
+  readError = null;
   // The editor holds the working copy and tells this screen of every change.
   draft;
   loadedFor;
@@ -231,7 +233,10 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   }
 
   handleEditorError(event) {
-    this.error = event.detail.message;
+    const { message, was } = event.detail;
+    if (!was || was === this.error) {
+      this.error = message;
+    }
   }
 
   // ---------- choosing a program and week ----------
@@ -333,10 +338,12 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
         weekId: this.weekId
       });
       if (ticket === this.loadTicket) {
-        // A reload after a refused save keeps saying why; another week starts clean.
-        if (!again) {
+        // A reload after a refused save keeps saying why, not that an earlier read failed;
+        // another week starts clean.
+        if (!again || this.error === this.readError) {
           this.error = null;
         }
+        this.readError = null;
         // Saved since (by anyone): no longer the version just restored; a refused Restore's
         // Reload is done.
         if (
@@ -357,7 +364,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(`${this.weekName} couldn't be opened.`, e);
+        this.readError = failed(`${this.weekName} couldn't be opened.`, e);
+        this.error = this.readError;
         this.loadedFor = again ? key : null;
       }
     } finally {
