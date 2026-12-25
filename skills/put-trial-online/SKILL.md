@@ -85,6 +85,26 @@ and look again before taking anything down.
 5. Nothing of anyone's is stored with us. Tabs already open keep working until closed.
 6. If the other site breaks, do step 1 first and look for the cause afterwards.
 
+## F. Putting the full app at /try/ instead of the present trial
+
+Same Worker, same two routes, same dry run; only what is built into `trial/built` differs.
+
+1. Before building: run `npm run app:open-calls` (in `cloudflare/`) and read what still answers "That isn't
+   here yet"; the reviewers' lists must be done and the walks green on the commit you build.
+2. Build the engine for the browser: `core/build-wasm.sh --features live --target-dir target/live`.
+3. `cd cloudflare && npm run app:online` builds the app into `trial/built` (the three camps and the
+   choice page at `/try/`, every other file under `/try/v/<build id>/`, one `_headers`). Run
+   Then check it: `node --test --import ./test/limit.ts test/app-online.test.ts`.
+4. The dry run and the deploy are steps C4 and C5 above, unchanged.
+5. Check it live with `sh skills/put-trial-online/check-live.sh <host>` (pages' strict policy and
+   nosniff, one build id on every page, `/try/v/` files kept a year and compressed, 404s, redirects,
+   http to https, no cookie). Then D4 to D9 by hand, on a phone too.
+6. Go back to the present trial in one step: `npx wrangler rollback --config trial/wrangler.jsonc`
+   (not tried yet; try it once on the first deploy). If that fails: `npm run trial:build` and deploy
+   again with the same two routes.
+7. A tab open across a deploy asks only for its own build's folder. Once an old folder is gone it may say
+   a file didn't come; reloading fixes it. Kept work stays, as its key doesn't change between builds.
+
 ## Not covered here
 
 Network Error Logging and Bot Fight Mode are whole-site settings and stay Greg's call. Menu names on
