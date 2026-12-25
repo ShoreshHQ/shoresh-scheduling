@@ -55,6 +55,10 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
 
+**First step after this merges, before setup's calls are answered:** move the camp's setup onto the store
+every camp uses (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `keep` is then
+for a family's own rows only. Until then the door saves a group's name and refuses any other setup.
+
 Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
 what changed since the week was made and says the two can't be compared yet.
 
