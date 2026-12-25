@@ -31,8 +31,8 @@ const STORED = 0;
 const DEFLATED = 8;
 /** Set where a part's sizes follow it, as a writer that didn't know them yet leaves them. */
 const SIZES_FOLLOW = 8;
-/** How long what follows such a part is: with its marker or without, its sizes short or long. */
-const FOLLOWING = [12, 16, 20, 24];
+/** How long what follows such a part is: without its marker, with it, and with long sizes. */
+const FOLLOWING = [12, 16, 24];
 /** How long each record is before what differs in length: a part's header, a listed one, the end. */
 const PART_LENGTH = 30;
 const LISTED_LENGTH = 46;
@@ -137,7 +137,6 @@ function partListed(zip: Zip, listed: number, nameLength: number): Part {
   const name = zip.slice(at + PART_LENGTH, zip.short(at + 26));
   const listedName = zip.slice(listed + LISTED_LENGTH, nameLength);
   if (
-    method !== zip.short(listed + 10) ||
     (method !== STORED && method !== DEFLATED) ||
     name.length !== nameLength ||
     name.some((byte, i) => byte !== listedName[i])
@@ -165,8 +164,7 @@ function partListed(zip: Zip, listed: number, nameLength: number): Part {
     size === asListed || (size === 0 && doSizesFollow);
   if (
     !isAsListed(said.packed, sizes.packed) ||
-    !isAsListed(said.unpacked, sizes.unpacked) ||
-    (method === STORED && sizes.packed !== sizes.unpacked)
+    !isAsListed(said.unpacked, sizes.unpacked)
   ) {
     throw broken("a part isn't as long as it is listed");
   }

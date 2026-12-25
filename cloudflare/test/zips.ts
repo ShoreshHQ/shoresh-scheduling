@@ -20,10 +20,10 @@ export interface Part {
   /** After the name in the part's own header, and in the list. */
   readonly extra?: Buffer;
   readonly listedExtra?: Buffer;
-  /** Its sizes only after it: with a marker or without, short or long. */
-  readonly follows?: "marked" | "bare" | "large" | "bare large";
+  /** Its sizes only after it: with a marker or without, or marked and long. */
+  readonly follows?: "marked" | "bare" | "large";
   /** Both sizes only in the extra field for large files. */
-  readonly isLarge?: boolean;
+  readonly isLarge?: boolean | "only in the list";
   /** Bytes no part has, before it. */
   readonly before?: Buffer;
 }
@@ -47,10 +47,12 @@ export function zipOf(
   {
     comment = "",
     hasLargeEnd = false,
+    isListedBackwards = false,
     says = {}
   }: {
     readonly comment?: string;
     readonly hasLargeEnd?: boolean;
+    readonly isListedBackwards?: boolean;
     readonly says?: { readonly count?: number; readonly beforeEnd?: Buffer };
   } = {}
 ): Buffer<ArrayBuffer> {
@@ -66,8 +68,9 @@ export function zipOf(
       part.says ?? holds.length,
       part.saysPacked ?? packed.length
     ];
+    const isLarge = part.isLarge !== undefined && part.isLarge !== false;
     const large = (unpacked: number, inIt: number): Buffer =>
-      part.isLarge === true
+      isLarge
         ? numbers([1, 2], [16, 2], [unpacked, 8], [inIt, 8])
         : Buffer.alloc(0);
     const header = (unpacked: number, inIt: number, extra: Buffer): Buffer =>
@@ -76,8 +79,8 @@ export function zipOf(
         [method, 2],
         [0, 4],
         [0, 4],
-        [part.isLarge === true ? NOT_SAID : inIt, 4],
-        [part.isLarge === true ? NOT_SAID : unpacked, 4],
+        [isLarge ? NOT_SAID : inIt, 4],
+        [isLarge ? NOT_SAID : unpacked, 4],
         [name.length, 2],
         [extra.length, 2]
       );
@@ -85,14 +88,16 @@ export function zipOf(
     at += before.length;
     const known = follows === undefined;
     const extra = Buffer.concat([
-      large(known ? is : 0, known ? isPacked : 0),
+      part.isLarge === "only in the list"
+        ? Buffer.alloc(0)
+        : large(known ? is : 0, known ? isPacked : 0),
       part.extra ?? Buffer.alloc(0)
     ]);
-    const size = follows?.includes("large") === true ? 8 : 4;
+    const size = follows === "large" ? 8 : 4;
     const after = known
       ? Buffer.alloc(0)
       : Buffer.concat([
-          numbers([0x08074b50, 4]).subarray(follows.startsWith("bare") ? 4 : 0),
+          numbers([0x08074b50, 4]).subarray(follows === "bare" ? 4 : 0),
           numbers([0, 4], [isPacked, size], [is, size])
         ]);
     const own = Buffer.concat([
@@ -122,7 +127,7 @@ export function zipOf(
     out.push(own);
     at += own.length - before.length;
   }
-  const listed = Buffer.concat(list);
+  const listed = Buffer.concat(isListedBackwards ? list.reverse() : list);
   const said = says.count ?? count;
   const largeEnd = Buffer.concat([
     numbers([0x06064b50, 4], [44, 8], [45, 2], [45, 2], [0, 4], [0, 4]),

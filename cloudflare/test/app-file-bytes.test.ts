@@ -70,6 +70,19 @@ const PARTS: readonly Part[] = ((): Part[] => {
 const everyPart = (more: Partial<Part>): Part[] =>
   PARTS.map((part) => ({ ...part, ...more }));
 
+/** A field of some writer's own, that has in it what a large file's sizes begin with. */
+const LOOKS_LARGE = Buffer.from([
+  0x99,
+  0x99,
+  20,
+  0,
+  1,
+  0,
+  16,
+  0,
+  ...Array.from({ length: 16 }, () => 7)
+]);
+
 const opens = async (bytes: Buffer): Promise<void> => {
   const given = Uint8Array.from(bytes);
   assert.deepEqual(await bytesOf(new Blob([given])), given);
@@ -95,6 +108,7 @@ describe("a workbook's bytes are given as they are", () => {
       written("biff8"),
       Buffer.from("not a workbook at all, only words"),
       Buffer.from("PK is how this text begins"),
+      Buffer.from("PK\t\x01 and this"),
       Buffer.alloc(0)
     ]) {
       await opens(bytes);
@@ -131,6 +145,9 @@ describe("a workbook's bytes are given as they are", () => {
     ),
     "Google Sheets, and Java's": zipOf(everyPart({ follows: "marked" })),
     "one that leaves the marker out": zipOf(everyPart({ follows: "bare" })),
+    "one that writes sizes after a part as a large file's": zipOf(
+      everyPart({ follows: "large" })
+    ),
     "a Mac's own zip, as Numbers": zipOf(
       everyPart({
         follows: "marked",
@@ -139,9 +156,16 @@ describe("a workbook's bytes are given as they are", () => {
       })
     ),
     "one that keeps every size as a large file's": zipOf(
-      everyPart({ isLarge: true }),
+      everyPart({
+        isLarge: true,
+        extra: LOOKS_LARGE,
+        listedExtra: LOOKS_LARGE
+      }),
       { hasLargeEnd: true }
     ),
+    "one that lists the last part first": zipOf(PARTS, {
+      isListedBackwards: true
+    }),
     "one with a comment": zipOf(PARTS, { comment: "made up" })
   })) {
     it(`for a workbook as laid out by ${writer}`, async () => {
@@ -273,12 +297,39 @@ describe("a workbook is refused", () => {
     for (const [byte, why] of [
       [at, /isn't what it is listed as/],
       [at - 22, /isn't what it is listed as/],
+      [at - 4, /isn't what it is listed as/],
       [at - 12, /isn't as long as it is listed/],
       [at - 8, /isn't as long as it is listed/]
     ] as const) {
       const changed = Buffer.from(whole);
       changed[byte] = (changed[byte] ?? 0) + 1;
       await refused(changed, why);
+    }
+    const shorter = Buffer.from(whole);
+    shorter.writeUInt16LE(SHEET.length - 1, at - 4);
+    await refused(shorter, /isn't what it is listed as/);
+    // Sizes left out of its header, though it doesn't say they follow it.
+    for (const size of [at - 12, at - 8]) {
+      const unsaid = Buffer.from(whole);
+      unsaid.writeUInt32LE(0, size);
+      await refused(unsaid, /isn't as long as it is listed/);
+    }
+    await refused(
+      workbookWith([part({ isLarge: "only in the list" })]),
+      /isn't as long as it is listed/
+    );
+  });
+
+  it("when the larger form of its end isn't one, or isn't all there is before the end", async () => {
+    const large = { hasLargeEnd: true };
+    const whole = zipOf(PARTS, large);
+    const changed = Buffer.from(whole);
+    changed[whole.length - 22 - 20] = 0x51;
+    for (const bytes of [
+      changed,
+      zipOf(PARTS, { ...large, says: { beforeEnd: Buffer.alloc(3) } })
+    ]) {
+      await refused(bytes, /its list goes on/);
     }
   });
 

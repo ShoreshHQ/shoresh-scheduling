@@ -420,10 +420,8 @@ function endsNowhere(change: SentChange, rows: Rows): boolean {
   const day = blocksOf([...rows.timeBlocks.values()], program).map(
     ({ id }) => id
   );
-  return (
-    !day.includes(lastTimeBlock) ||
-    day.indexOf(lastTimeBlock) < day.findIndex((id) => id === timeBlock)
-  );
+  // One of another program is nowhere in the day.
+  return day.indexOf(lastTimeBlock) < day.findIndex((id) => id === timeBlock);
 }
 
 /** Why one row sent can't be, whatever its kind's own rules say. */
