@@ -358,11 +358,15 @@ describe("with a newer season beside it, which the screens open on, a season", (
         await outOfRain();
         const id = await build();
         const none = await setupChanges(id);
-        await change(
-          "Activity",
-          { Id: "a2", Outdoor__c: true },
-          { Outdoor__c: false }
-        );
+        // It has no name of its own, so it is said by its activity's.
+        const { offTimes } = await camp.setup(SEASON.id);
+        await ask("ActivitiesController.saveWhenItRuns", {
+          activityId: "a2",
+          offTimes: ["b0|Monday"],
+          seen: offTimes
+            .filter(({ activity }) => activity === "a2")
+            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
+        });
         return [none, await setupChanges(id)];
       },
       (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
@@ -1096,6 +1100,7 @@ describe("a season deleted", () => {
       { Id: "camp", Name: SEASON.name }
     ]);
     await remove(id);
+    assert.deepEqual(camp.kept("copiedFrom"), []);
     assert.deepEqual(await seasons(), []);
     await startSeason();
   });
