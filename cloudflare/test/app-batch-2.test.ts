@@ -227,6 +227,44 @@ describe("a week with a special day", () => {
   });
 });
 
+describe("a week applied to one that has a special day on the same weekday", () => {
+  it("says the target's special day stays, never the source's", async () => {
+    await weeks.off(TWO, { fixedActivity: "fix2" });
+    await weeks.setup({
+      do: "delete",
+      kind: "electiveSets",
+      id: CHUGIM.slice(2)
+    });
+    await weeks.start("Generated", ONE);
+    await weeks.put("Generated", ONE, [0, "g00", 0], [ARCHERY]);
+    await place(
+      "putOnDay",
+      await added("SpecialDay", { Name: "Farm" }),
+      "Tuesday",
+      ONE
+    );
+    await place(
+      "putOnDay",
+      await added("SpecialDay", { Name: "Zoo" }),
+      "Tuesday",
+      TWO
+    );
+    const { leftOut } = (await ask("WeekApplyController.previewApply", {
+      scheduleId: weeks.draft("Generated", ONE),
+      weekId: TWO,
+      seenRevisions: null
+    })) as { leftOut: string[] };
+    assert.ok(
+      leftOut.some((line) => line.includes("Zoo stays")),
+      leftOut.join(" | ")
+    );
+    assert.ok(
+      !leftOut.some((line) => line.includes("Farm")),
+      leftOut.join(" | ")
+    );
+  });
+});
+
 describe("a week applied from one with a special day", () => {
   it("copies nothing into the target's day that the source's special day replaces", async () => {
     await weeks.off(TWO, { fixedActivity: "fix2" });
