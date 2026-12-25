@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
+import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
@@ -18,6 +19,21 @@ const csv = (rows: Cells): string =>
       row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")
     )
     .join("\r\n");
+const TOO_MUCH =
+  "That file takes too much to open. Nothing was imported. Save a copy with only the sheets you need, and try again.";
+/** A workbook whose one sheet is this, however odd. */
+const withSheet = (sheet: string): Buffer =>
+  zipOf(
+    Object.entries({
+      "[Content_Types].xml":
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      "xl/workbook.xml":
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="List" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels":
+        '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      "xl/worksheets/sheet1.xml": sheet
+    }).map(([name, holds]) => ({ name, holds: Buffer.from(holds) }))
+  );
 /** Cells as a spreadsheet puts them on the clipboard. */
 const copied = (rows: Cells): string =>
   rows.map((row) => row.join("\t")).join("\n");
@@ -372,7 +388,7 @@ describe("a list imported in Chrome", () => {
     return { said: await said.innerText(), took: Date.now() - from };
   }
 
-  it("refuses at once a file made to get past the measuring", () =>
+  it("refuses at once a file that isn't what it says", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -405,7 +421,7 @@ describe("a list imported in Chrome", () => {
           "a part isn't where it is listed",
           "its list stops too soon",
           "it says two numbers of parts",
-          "a packed part is broken"
+          "a part can't be unpacked"
         ].flatMap((why) => [
           new RegExp(`^Shoresh \\S+: .*Not a whole workbook: ${why}`),
           /^Shoresh \S+: not kept in this camp's Salesforce\.$/
@@ -424,10 +440,7 @@ describe("a list imported in Chrome", () => {
           ]),
           notExcel
         ],
-        [
-          workbookWith([{ name: "Index.zip", holds: workbookWith([]) }]),
-          notExcel
-        ],
+        [zipOf([{ name: "Index.zip", holds: workbookWith([]) }]), notExcel],
         [
           workbookWith(
             Array.from({ length: 60_000 }, (_, i) => ({
@@ -465,6 +478,60 @@ describe("a list imported in Chrome", () => {
       );
       assert.ok(took < 5000, `${String(took)} ms`);
       await picture(page, "refused-unpacks-large");
+      await give(page, "xlsx", [["Activity"], ["Chess"]]);
+      assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
+    }));
+
+  /** Any file, given to the open import. */
+  const giveFile = (page: Page, buffer: Buffer): Promise<void> =>
+    panel(page)
+      .locator('[data-id="file"]')
+      .setInputFiles({ name: "list.xlsx", mimeType: XLSX_TYPE, buffer });
+
+  it("reads a large workbook, whose size once opened isn't the file's", () =>
+    chrome.walked(DESK, async (page) => {
+      const row = (first: string, rest: string): string[] => [
+        first,
+        ...Array.from({ length: 39 }, () => rest)
+      ];
+      const file = workbook({
+        List: [
+          [
+            "Activity",
+            ...Array.from({ length: 39 }, (_, i) => `Note ${String(i)}`)
+          ],
+          row("Chess", ""),
+          ...Array.from({ length: 15_000 }, () => row("", "As last year"))
+        ]
+      });
+      const opened = await bytesOf(new Blob([Uint8Array.from(file)]));
+      assert.ok(opened.length > 20 * MB);
+      await openImport(page, "activities");
+      await giveFile(page, file);
+      await saveButton(page).waitFor();
+      assert.equal(await saveButton(page).innerText(), "Add 1 activity");
+    }));
+
+  it("gives up a file that would take for ever, the page working all along, and reads the next", () =>
+    chrome.walked(DESK, async (page) => {
+      const link = '<hyperlink ref="A1:XFD1048576" display="x"/>';
+      await page.clock.install();
+      await openImport(page, "activities");
+      await giveFile(
+        page,
+        withSheet(
+          `<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><hyperlinks>${link.repeat(20)}</hyperlinks></worksheet>`
+        )
+      );
+      await page.clock.fastForward(1000);
+      // The menu answers while it is read.
+      await page.locator('c-menu [data-screen="staff"]').hover();
+      const said = page.locator('[data-id="error"]:visible').first();
+      assert.equal(await said.count(), 0);
+      await page.clock.fastForward(30_000);
+      await said.waitFor();
+      assert.equal(await said.innerText(), TOO_MUCH);
+      await picture(page, "refused-takes-too-long");
       await give(page, "xlsx", [["Activity"], ["Chess"]]);
       assert.deepEqual((await save(page)).split("\n"), ["Added 1 activity"]);
     }));

@@ -1,5 +1,5 @@
 /** Zips made by hand, as each kind of writer lays one out, or saying what they like of themselves. */
-import { deflateRawSync } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 
 export interface Part {
   readonly name: string;
@@ -12,6 +12,7 @@ export interface Part {
   /** What the headers say, when that isn't so. */
   readonly says?: number;
   readonly saysPacked?: number;
+  readonly saysChecksum?: number;
   readonly marker?: number;
   readonly listedMarker?: number;
   /** Listed this many times. */
@@ -82,7 +83,7 @@ export function zipOf(
         [(part.flags ?? 0) + (follows === undefined ? 0 : 8), 2],
         [method, 2],
         [0, 4],
-        [0, 4],
+        [part.saysChecksum ?? crc32(holds), 4],
         [isLarge ? NOT_SAID : inIt, 4],
         [isLarge ? NOT_SAID : unpacked, 4],
         [name.length, 2],
