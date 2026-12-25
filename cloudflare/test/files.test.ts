@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { after, before, describe, it } from "node:test";
-import { BUILT } from "../build/page.ts";
+import { BUILT, pageScript } from "../build/page.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
 import { unpack } from "../src/packed.ts";
 
@@ -62,7 +63,7 @@ for (const basePath of ["/", "/try"]) {
       return unpack(buffer.slice(byteOffset, byteOffset + byteLength)).files;
     };
 
-    it("each comes whole, with its type, the policy, and kept only to be asked about again", async () => {
+    it("each comes whole, with its type and the policy; the page is never kept, its files only to be asked about again", async () => {
       assert.ok(files().length > Object.keys(TYPES).length);
       for (const { address, body } of files()) {
         const got = await get(address, as("scheduler@camp.example"));
@@ -72,7 +73,7 @@ for (const basePath of ["/", "/try"]) {
           ...OTHERS,
           "content-security-policy": POLICY,
           "content-type": TYPES[address] ?? "font/woff2",
-          "cache-control": "private, no-cache"
+          "cache-control": address === "/" ? "no-store" : "private, no-cache"
         });
         assert.equal(got.headers.get("access-control-allow-origin"), null);
         const etag = got.headers.get("etag") ?? "";
@@ -83,6 +84,19 @@ for (const basePath of ["/", "/try"]) {
           });
           assert.equal(again.status, 304, address);
           assert.equal(again.headers.get("content-security-policy"), POLICY);
+        }
+      }
+    });
+
+    it("a kept copy that is an older one is answered with the new one, whole", async () => {
+      for (const { address, body } of files()) {
+        for (const older of ['"older"', 'W/"older"', "older"]) {
+          const got = await get(address, {
+            ...as("scheduler@camp.example"),
+            "if-none-match": older
+          });
+          assert.equal(got.status, 200, address);
+          assert.deepEqual(new Uint8Array(await got.arrayBuffer()), body);
         }
       }
     });
@@ -149,3 +163,57 @@ for (const basePath of ["/", "/try"]) {
     });
   });
 }
+
+describe("what goes in the page's scripts", () => {
+  it("only the page's own code, the core's doorway and the screens'", async () => {
+    for (const theirs of [
+      "./page.ts",
+      "../src/core.ts",
+      "../../screens/week/open-week.ts"
+    ]) {
+      const made = await pageScript(`import ${JSON.stringify(theirs)};`);
+      assert.ok(made instanceof Uint8Array, theirs);
+    }
+  });
+  for (const other of [
+    "../local/tables.ts",
+    "../src/roles.ts",
+    "../src/log.ts"
+  ]) {
+    it(`never ${other}`, async () => {
+      await assert.rejects(
+        pageScript(
+          `import * as all from ${JSON.stringify(other)}; console.log(all);`
+        ),
+        /Not for the page: /
+      );
+    });
+  }
+});
+
+it("a refusal's words are only ever words", async () => {
+  // As wrangler gives a Worker a .bin file: its bytes.
+  registerHooks({
+    load: (url, context, next) =>
+      url.endsWith(".bin")
+        ? {
+            format: "module",
+            shortCircuit: true,
+            source: `import { readFileSync } from "node:fs";
+              export default new Uint8Array(readFileSync(new URL(${JSON.stringify(url)}))).buffer;`
+          }
+        : next(url, context)
+  });
+  const { refusalPage } = await import("../src/page.ts");
+  const html = await refusalPage(
+    403,
+    `<img src=x onerror="alert(1)"> & <script>$&</script>`
+  ).text();
+  assert.ok(
+    html.includes(
+      "&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &lt;script&gt;$&amp;&lt;/script&gt;"
+    ),
+    html
+  );
+  assert.doesNotMatch(html, /<img|<script/);
+});

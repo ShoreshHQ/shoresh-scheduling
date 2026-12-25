@@ -204,9 +204,7 @@ describe("every rulebook week camp records can hold", () => {
         }
       });
       // And reloaded, Shoresh says the same of it.
-      const question = whyOfKept(again);
-      assert.ok(question !== null);
-      assert.deepEqual(answerTo(question), why);
+      assert.deepEqual(answerTo(whyOfKept(again)), why);
       kept += 1;
       own += isBuild ? 1 : 0;
     });

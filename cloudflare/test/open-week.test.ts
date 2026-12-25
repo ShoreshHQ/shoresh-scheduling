@@ -17,6 +17,7 @@ import type {
   Saved
 } from "../../screens/records/records.ts";
 import {
+  CoreNotStarted,
   openWeek,
   type CoreAtWork,
   type OpenedState,
@@ -209,6 +210,12 @@ describe("opening a week", () => {
       false
     ],
     [
+      "saved by a newer Shoresh",
+      refused("savedByNewerVersion").failure,
+      "The week couldn't be opened. A newer Shoresh saved this. Reload the page to use the newer one.",
+      true
+    ],
+    [
       "a reason this Shoresh doesn't know",
       refused("somethingNew").failure,
       "The week couldn't be opened. Try again.",
@@ -246,6 +253,148 @@ describe("opening a week", () => {
   });
 });
 
+/** A week built and saved, then its setup changed. */
+async function builtThen(
+  change: (week: CampWeek) => Partial<CampWeek>
+): Promise<{ before: OpenedState; after: OpenedState }> {
+  const records = small();
+  const week = await opened(records);
+  await week.do("generate");
+  const before = shown((await opened(records)).state);
+  records.changeSetup(change(records.week));
+  return { before, after: shown((await opened(records)).state) };
+}
+const OFF = {
+  activity: null,
+  location: null,
+  group: null,
+  fixedActivity: null,
+  recurringActivity: null
+};
+const lookOf = ({ checks }: OpenedState): string[] =>
+  checks?.sections
+    .find(({ kind }) => kind === "look")
+    ?.lines.map(({ words }) => words) ?? [];
+
+describe("a built week whose setup changed since", () => {
+  const nothingRuns: [string, (week: CampWeek) => Partial<CampWeek>, string][] =
+    [
+      [
+        "every activity deleted",
+        () => ({
+          activities: [],
+          eligibilities: [],
+          offTimes: [],
+          leaders: []
+        }),
+        "No activities are set up yet."
+      ],
+      [
+        "every activity closed this week",
+        ({ activities }) => ({
+          weekExceptions: activities.map(({ id }) => ({
+            ...OFF,
+            id: `off-${id}`,
+            activity: id
+          }))
+        }),
+        "No activities run this week."
+      ]
+    ];
+  for (const [name, change, why] of nothingRuns) {
+    it(`${name}: the week is still there, and says why its checks aren't`, async () => {
+      const { before, after } = await builtThen(change);
+      assert.equal(after.isBuilt, true);
+      assert.deepEqual(after.can, [], "a built week isn't built over");
+      const places = ({ days }: OpenedState): unknown =>
+        days.map(({ cells }) =>
+          cells.map(({ row, rows, column, text }) => [row, rows, column, text])
+        );
+      assert.deepEqual(places(after), places(before));
+      assert.deepEqual(after.notices, [
+        `This week's checks couldn't be worked out. ${why}`
+      ]);
+      assert.equal(after.checks?.filled, null);
+      const placed = after.days
+        .flatMap(({ cells }) => cells)
+        .filter(({ kind }) => kind === "activity").length;
+      assert.ok(placed > 0);
+      assert.equal(lookOf(after).length, placed, "each is said");
+    });
+  }
+
+  it("a group away isn't Open, and isn't counted among those to fill", async () => {
+    const { before, after } = await builtThen(({ groups }) => ({
+      weekExceptions: [{ ...OFF, id: "off", group: groups[0]?.id ?? "" }]
+    }));
+    const cells = after.days
+      .flatMap((day) => day.cells)
+      .filter(({ column }) => column === 0);
+    assert.ok(cells.every(({ kind }) => kind !== "open"));
+    const { filled } = before.checks ?? {};
+    // Four groups of the same day: three are left.
+    assert.equal(after.checks?.filled?.total, ((filled?.total ?? 0) * 3) / 4);
+    assert.deepEqual(
+      lookOf(after).filter((line) => !line.endsWith("Not at camp this week")),
+      []
+    );
+  });
+
+  it("each change is said with its place", async () => {
+    const { before, after } = await builtThen(({ activities }) => ({
+      weekExceptions: [{ ...OFF, id: "off", activity: activities[0]?.id ?? "" }]
+    }));
+    assert.deepEqual(lookOf(before), []);
+    assert.ok(lookOf(after).length > 0);
+    for (const line of lookOf(after)) {
+      assert.match(
+        line,
+        /^Bunk g0\d · (Mon|Tues|Wednes)day · Period \d · a0: Not running this week$/
+      );
+    }
+    assert.deepEqual(after.notices, []);
+  });
+
+  it("one it can't be compared with is said once", async () => {
+    const { after } = await builtThen(({ program }) => ({
+      program: { ...program, days: ["Sunday"] }
+    }));
+    assert.ok(
+      after.notices.includes("Main does not run on any day of Week 1."),
+      after.notices.join()
+    );
+    assert.deepEqual(lookOf(after), []);
+  });
+
+  it("a week with something set in it, but never built, is still one to generate", async () => {
+    const records = small();
+    const [first, ...rest] = records.week.schedule.days;
+    assert.ok(first);
+    records.week = {
+      ...records.week,
+      fixedActivities: [
+        { id: "lunch", name: "Lunch", location: null, sortOrder: null }
+      ],
+      schedule: {
+        ...records.week.schedule,
+        days: [
+          {
+            ...first,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: first.groups.map(() => ",,1,,")
+          },
+          ...rest
+        ]
+      }
+    };
+    const state = shown((await opened(records)).state);
+    assert.equal(state.isBuilt, false);
+    assert.equal(state.checks, null);
+    assert.deepEqual(state.notices, []);
+    assert.deepEqual(state.can, ["generate"]);
+  });
+});
+
 describe("Generate", () => {
   it("builds the week, saves it, and it is there when opened again", async () => {
     const records = small();
@@ -262,8 +411,8 @@ describe("Generate", () => {
       ]
     );
     const done = shown(week.state);
-    assert.ok(done.checks);
-    const { placed, total } = done.checks;
+    assert.ok(done.checks?.filled);
+    const { placed, total } = done.checks.filled;
     assert.ok(placed > 0 && placed <= total);
     assert.deepEqual(done.said, {
       tone: "done",
@@ -364,6 +513,60 @@ describe("Generate", () => {
     await again;
     assert.equal(records.saves, 1);
   });
+
+  it("starts again from nothing after Cancel", async () => {
+    const { core, hear, answer } = heldCore();
+    const week = await opened(small(), core);
+    const first = week.do("generate");
+    hear(0.75, { code: "read" });
+    await week.do("cancel");
+    await first;
+    const second = week.do("generate");
+    assert.deepEqual(shown(week.state).busy, {
+      doing: "building",
+      part: null,
+      line: null
+    });
+    answer();
+    await second;
+  });
+
+  for (const [name, failure, words, can, fresh] of [
+    [
+      "the sign-in ended",
+      refused("signInNeeded").failure,
+      "Week 1 wasn't generated. Sign in to use Shoresh. If you just did, reload the page.",
+      ["reload"],
+      true
+    ],
+    [
+      "nothing answers",
+      { kind: "noAnswer" },
+      "Week 1 wasn't generated. Shoresh didn't answer. Check your connection and try again.",
+      ["reload", "generate"],
+      false
+    ]
+  ] as const) {
+    it(`a core that can't be started: ${name}`, async () => {
+      const records = small();
+      const week = await opened(records, {
+        ...atOnce,
+        ask: (request) =>
+          request.startsWith('{"call":"generate"')
+            ? Promise.reject(new CoreNotStarted(failure))
+            : atOnce.ask(request)
+      });
+      await week.do("generate");
+      const state = shown(week.state);
+      assert.deepEqual(state.said, {
+        tone: "problem",
+        words,
+        needsFreshPage: fresh
+      });
+      assert.deepEqual(state.can, can);
+      assert.equal(records.saves, 0);
+    });
+  }
 
   it("Cancel stops the core, changes nothing, and a late answer is dropped", async () => {
     const { core, answer, hear, stops } = heldCore();

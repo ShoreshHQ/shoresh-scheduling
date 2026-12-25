@@ -234,6 +234,22 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
   it can say how far a Generate is while it runs. Cancel ends its background worker.
 - **What isn't there yet:** Generate again (Rebuild keeps the old week as a version, so it comes with
   versions), hand edits, locks, the Group and Activity views, choosing another week.
+- **What setup changed since** is said with the checks, in "Update to match setup"'s words
+  (`screens/week/setup-changed.ts`; protocol 9.9). Not said yet: a fixed or recurring activity, or an
+  elective set, that setup moved or added, as camp records don't hold when those meet. It comes with
+  setup's own records. The core takes this over when it gets "Update to match setup" (`core.md`).
+
+## Before a real camp uses it
+
+Gates, not advice: until each is true, no real camp's data goes in.
+
+- **A hostname of its own** (`camp.example`, or a name under it that nothing else uses). Never a path
+  on a domain shared with another site: any page on the same hostname can read what this one can, and
+  act as the person signed in. `BASE_PATH` is for the rehearsal with made-up camps.
+- **Always Use HTTPS is on** for it (Cloudflare dashboard, the domain, **SSL/TLS**, **Edge
+  Certificates**), so nothing is ever asked for or answered in the open.
+- **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
+  would bind every other page on a shared hostname too.
 
 ## Planned
 

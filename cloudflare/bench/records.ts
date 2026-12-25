@@ -167,7 +167,7 @@ for (const size of ["small", "medium", "large"] as const) {
         if (action === "save" && !locked) {
           const now = await read();
           checks.push(
-            `| ${size} | ${inNodeMs(whyOfKept(now) ?? "")} | ${inNodeMs(generateRequest(now, 1))} | ${(cost.bytesKept / 1024).toFixed(0)} |`
+            `| ${size} | ${inNodeMs(whyOfKept(now))} | ${inNodeMs(generateRequest(now, 1))} | ${(cost.bytesKept / 1024).toFixed(0)} |`
           );
         }
       };

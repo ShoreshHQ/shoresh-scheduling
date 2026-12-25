@@ -149,8 +149,9 @@ For the go-live step; nothing can be put online yet. Screen names are from Cloud
 
 1. **Zero Trust**, **Settings**: note the team domain, `<team>.cloudflareaccess.com`.
 2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
-   **Self-hosted and private**, **Add public hostname**: choose the domain, and the path when Shoresh
-   shares its site (`try`, for `BASE_PATH` `/try`).
+   **Self-hosted and private**, **Add public hostname**: choose the domain. A real camp gets a hostname
+   of its own (`docs/conversion/cloudflare.md`, "Before a real camp uses it"); a path (`try`, for
+   `BASE_PATH` `/try`) is only for the rehearsal with made-up camps.
 3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
    Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
 4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the

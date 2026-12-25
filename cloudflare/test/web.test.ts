@@ -220,3 +220,23 @@ describe("the days a camp runs (WEEK-1.2)", () => {
     });
   }
 });
+
+it("nobody waits longer than 30 seconds to hear", async (t) => {
+  const limits: number[] = [];
+  const over = new AbortController();
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    limits.push(ms);
+    return over.signal;
+  });
+  // A server that never answers, given up on as a browser does.
+  const never: Send = (_address, { signal }) =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => {
+        reject(new DOMException("timed out", "TimeoutError"));
+      });
+    });
+  const reply = readBack(never);
+  over.abort();
+  assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
+  assert.deepEqual(limits, [30_000]);
+});

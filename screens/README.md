@@ -17,15 +17,18 @@ browser, Cloudflare's Worker and, later, Salesforce's build all use the same fil
 
 `week/` is the open week: what a person sees and can do with one week, with no page in it:
 
-| File            | What it does                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| `open-week.ts`  | `openWeek(...)`: its state, what can be done now, and doing it: open, Generate, cancel, save again. Start here |
-| `grid.ts`       | A day as the grid shows it: groups, time blocks, and each cell                                                 |
-| `checks.ts`     | "269 of 269 placed" and the lines under it                                                                     |
-| `progress.ts`   | What the core says while it builds, in words                                                                   |
-| `failures.ts`   | Why it wasn't opened or saved, in words                                                                        |
-| `camp-words.ts` | The camp's own words (Bunk for Group)                                                                          |
-| `days.ts`       | Days' names, or Day 1, Day 2                                                                                   |
+| File               | What it does                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `open-week.ts`     | `openWeek(...)`: its state, what can be done now, and doing it: open, Generate, cancel, save again. Start here |
+| `grid.ts`          | A day as the grid shows it: groups, time blocks, and each cell                                                 |
+| `checks.ts`        | "269 of 269 placed" and the lines under it                                                                     |
+| `setup-changed.ts` | What setup changed since the week was built, and why                                                           |
+| `cells.ts`         | What a week's cells hold, and which groups are away: what the three above share                                |
+| `names.ts`         | Groups, time blocks and placements by their names in setup now                                                 |
+| `progress.ts`      | What the core says while it builds, in words                                                                   |
+| `failures.ts`      | Why it wasn't opened or saved, in words                                                                        |
+| `camp-words.ts`    | The camp's own words (Bunk for Group)                                                                          |
+| `days.ts`          | Days' names, or Day 1, Day 2                                                                                   |
 
 A place gives it two things: its `CampRecords`, and the core at work (`CoreAtWork`). The page that
 draws it on Cloudflare is `cloudflare/page/`.

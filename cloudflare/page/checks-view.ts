@@ -120,7 +120,8 @@ export function drawChecks(checks: Checks): HTMLElement {
         type: "button",
         "aria-expanded": "false",
         "aria-controls": "checks",
-        "aria-label": needsLook ? `${words}, needs a look` : words
+        "aria-label":
+          needsLook && filled !== null ? `${words}, needs a look` : words
       }
     },
     needsLook ? lookMark() : null,

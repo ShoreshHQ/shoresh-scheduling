@@ -218,7 +218,7 @@ it("a program that won't end when asked is made to, with a program of its own", 
   assert.equal(existsSync(folder), false);
 });
 
-it("what can't be deleted keeps no program running, nor any other folder", async () => {
+it("what can't be deleted keeps no program running, nor any other folder", () => {
   const folder = mkdtempSync(path.join(tmpdir(), "at-the-end-"));
   try {
     // Two programs, the first with files that can't be deleted, left for the end to stop.

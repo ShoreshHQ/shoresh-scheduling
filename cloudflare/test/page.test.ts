@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 import type { CampWeek, Change } from "../../screens/records/records.ts";
 import { startBrowser, type Browser, type Page } from "../local/browser.ts";
 import type { LocalCamp } from "../local/camp.ts";
+import type { Statement } from "../local/tables.ts";
 import { benchCamp, campOf, campToTry } from "../local/made-up.ts";
 import { OWNER } from "../local/server.ts";
 import { generated } from "./engine.ts";
@@ -94,7 +95,7 @@ async function dayShown(page: Page): Promise<Seen[]> {
   })`)) as Seen[];
 }
 
-/** The text in each group's cells, block by block, from the grid's cells. */
+/** The text in each group's cells, block by block. How many electives a set has isn't the week's. */
 function spread(day: Seen[], groups: number, blocks: number): string[][] {
   return Array.from({ length: groups }, (_, g) =>
     Array.from({ length: blocks }, (_unused, b) => {
@@ -106,7 +107,7 @@ function spread(day: Seen[], groups: number, blocks: number): string[][] {
           g < cell.column + cell.columns
       );
       assert.equal(here.length, 1, "exactly one cell is in each place");
-      return here[0]?.text ?? "";
+      return (here[0]?.text ?? "").replace(/ \(\d+\)$/, "");
     })
   );
 }
@@ -265,6 +266,68 @@ describe("opening a week and generating it", () => {
       "cell_locked-empty": ["Locked empty", true],
       cell_away: ["Not at camp", false]
     });
+  });
+
+  it("setup changed since it was built: the week stays, and each change is said", async () => {
+    const camp = benchCamp("small");
+    const { local, open } = await put(camp);
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    await generate(page);
+    const before = await dayShown(page);
+    const off = (field: string, id: string): Statement => ({
+      query: `INSERT INTO "weekException" ("id", "season", "week", "${field}") VALUES (?, ?, ?, ?)`,
+      values: [`off-${id}`, camp.season.id, camp.week.id, id]
+    });
+    const [first, ...others] = camp.activities.map(({ id }) => id);
+    assert.ok(first !== undefined);
+    await local.run(off("activity", first));
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await dayShown(page), before);
+    await page.click(".week-checks button");
+    assert.match(
+      await page.text(".week-checks"),
+      new RegExp(`to look at[^]*${first}: Not running this week`)
+    );
+    assert.equal(await page.run("document.querySelector('.notice')"), null);
+    await local.run(...others.map((id) => off("activity", id)));
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await dayShown(page), before, "the week is still there");
+    assert.equal(
+      await page.text(".notice"),
+      "This week's checks couldn't be worked out. No activities run this week."
+    );
+    assert.equal(await page.run(`document.querySelector("${GENERATE}")`), null);
+    assert.match(await page.text(".week-checks"), /^\d+ to look at/);
+    assert.deepEqual(page.complaints, []);
+  });
+
+  it("a week never built offers to build it, whatever is set in it", async () => {
+    const camp = benchCamp("small");
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { open } = await put({
+      ...camp,
+      fixedActivities: [
+        { id: "lunch", name: "Lunch", location: null, sortOrder: null }
+      ],
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.groups.map(() => ",,1,,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const page = await open();
+    await page.until(`document.querySelector("${GENERATE}") !== null`);
+    assert.deepEqual(await dayShown(page), []);
   });
 
   it("shows names just as they are, whatever is in them", async () => {
@@ -761,9 +824,10 @@ describe("everyone can use it", () => {
     await page.until("document.querySelector('.notice') !== null");
     const said = (await page.run("window.said")) as [number, string][];
     const lines = (await page.run("[...window.lines]")) as string[];
+    // On screen at once, but said only if it is still so 5 seconds after the last thing said.
     assert.ok(
-      lines.filter((line) => line !== "").length > 1,
-      "it did more than one thing"
+      lines.some((line) => line !== ""),
+      "it said on screen what it was doing"
     );
     assert.equal(said[0]?.[1], "Generating…");
     assert.equal(said.at(-1)?.[1], await page.text(".notice"));

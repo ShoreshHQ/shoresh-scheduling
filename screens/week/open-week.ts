@@ -207,7 +207,7 @@ export function openWeek(
         ...timeBlocks.map((one) => one.partOfDay)
       ])) {
         known.set(
-          `${availability}|${partOfDay}`,
+          `${availability}|${partOfDay ?? ""}`,
           await askCore<boolean>(
             JSON.stringify({ call: "atCamp", availability, partOfDay })
           )
@@ -215,7 +215,7 @@ export function openWeek(
       }
     }
     return (availability, partOfDay) =>
-      known.get(`${availability}|${partOfDay}`) ?? true;
+      known.get(`${availability}|${partOfDay ?? ""}`) ?? true;
   }
 
   /** An open week as it is on the screen, with nothing under way. */
