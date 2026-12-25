@@ -16,6 +16,8 @@ import { withSalesforceIds } from "./sf-ids.ts";
 import { todays, type Todays } from "./todays.ts";
 
 const camps = trialCamps();
+/** A copy a test may take things out of. */
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 /** The most a save may hold (src/records-door.ts). */
 const MOST_BYTES = 512 * 1024;
 
@@ -212,9 +214,84 @@ describe("what the engine builds from them", () => {
       assert.equal(checked > 0, camp.offTimes.length > 0);
     });
 
-    it(`${key}: builds full, or nearly`, () => {
+    it(`${key}: builds with no cell left open`, () => {
       const built = generated({ ...withSalesforceIds(camp), seen: "x" }, 1);
-      assert.ok((built.notes?.open.length ?? 0) <= 3);
+      assert.equal(built.notes?.open.length ?? 0, 0);
+    });
+
+    it(`${key}: each piece of setup that can change the week does, taken out`, () => {
+      const week = (edit: (one: Mutable<CampWeek>) => void): string => {
+        const copy = JSON.parse(JSON.stringify(camp)) as Mutable<CampWeek>;
+        edit(copy);
+        return JSON.stringify(
+          generated({ ...withSalesforceIds(copy), seen: "x" }, 1)
+        );
+      };
+      const base = week(() => undefined);
+      const same: string[] = [];
+      const taken = (
+        what: string,
+        edit: (one: Mutable<CampWeek>) => void
+      ): void => {
+        checked.push(what);
+        if (week(edit) === base) {
+          same.push(what);
+        }
+      };
+      const checked: string[] = [];
+      // Every off time.
+      for (const { id } of camp.offTimes) {
+        taken(`off time ${id}`, (one) => {
+          one.offTimes = one.offTimes.filter((row) => row.id !== id);
+        });
+      }
+      // The exceptions on ordinary activities, groups and places. Those on a fixed or recurring
+      // activity only decide what a blank week places, which this page doesn't run: only present.
+      for (const {
+        id,
+        fixedActivity,
+        recurringActivity
+      } of camp.weekExceptions) {
+        if (fixedActivity === null && recurringActivity === null) {
+          taken(`exception ${id}`, (one) => {
+            one.weekExceptions = one.weekExceptions.filter(
+              (row) => row.id !== id
+            );
+          });
+        }
+      }
+      // The place of a fixed or recurring activity: it counts against the place's limit.
+      for (const { id, location } of [
+        ...camp.fixedActivities,
+        ...camp.recurringActivities
+      ]) {
+        if (location !== null) {
+          taken(`the place of ${id}`, (one) => {
+            for (const row of [
+              ...one.fixedActivities,
+              ...one.recurringActivities
+            ]) {
+              if (row.id === id) {
+                row.location = null;
+              }
+            }
+          });
+        }
+      }
+      // A place with no limit: given one, the week is different.
+      for (const { id, groupsThatFit } of camp.locations) {
+        if (groupsThatFit === null) {
+          taken(`no limit at ${id}`, (one) => {
+            for (const row of one.locations) {
+              if (row.id === id) {
+                row.groupsThatFit = 1;
+              }
+            }
+          });
+        }
+      }
+      assert.ok(checked.length > 0);
+      assert.deepEqual(same, [], "taken out, these change nothing");
     });
 
     it(`${key}: is kept by the trial's records, opened again whole, and its save is small enough`, async () => {

@@ -250,6 +250,39 @@ export const cases: Readonly<
     assert.ok("answer" in (await camp.records.save(built)));
   },
 
+  "refused: a set time can't be stretched over the cell after it": async (
+    camp
+  ) => {
+    await camp.setLunch();
+    const opened = await open(camp);
+    const [day] = opened.schedule.days;
+    const built = camp.built(opened, 1);
+    const lunch =
+      (built.days[0]?.items.findIndex(({ kind }) => kind === "F") ?? -1) + 1;
+    assert.ok(lunch > 0, "Generate keeps it");
+    const cells = (built.days[0]?.rows[0] ?? "").split(",");
+    assert.equal(cells[1], String(lunch));
+    assert.notEqual(cells[2], "^", "one period, as set");
+    const stretched = firstDay(built, ({ rows }) => ({
+      rows: rows.map((row, g) =>
+        g === 0 ? cells.map((cell, b) => (b === 2 ? "^" : cell)).join(",") : row
+      )
+    }));
+    await refusedEach(camp, [
+      [
+        "lunch carried on into the cell after it",
+        stretched,
+        {
+          says: "staysWhereItIs",
+          day: day?.date,
+          group: day?.groups[0]?.id,
+          timeBlock: day?.blocks[2]?.id
+        }
+      ]
+    ]);
+    assert.ok("answer" in (await camp.records.save(built)));
+  },
+
   "refused: a grid that isn't the week's": async (camp) => {
     const built = camp.built(await open(camp), 1);
     const { days } = built;

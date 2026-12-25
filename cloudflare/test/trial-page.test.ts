@@ -558,10 +558,13 @@ describe("a slow font", () => {
     ["the choice", "", "a.choice"],
     ...CAMPS.map(({ name, key }) => [name, `${key}/`, GENERATE] as const)
   ]) {
-    it(`${name}: a font that arrives after the wait is over moves nothing, and the page has the system's by then`, async () => {
-      const page = await browser.page();
-      await page.size(320, 640);
-      await page.first(`window.boxes = [];
+    for (const slowScript of pressable === "a.choice"
+      ? [false, true]
+      : [false]) {
+      it(`${name}: a font that arrives after the wait is over moves nothing, and the page has the system's by then${slowScript ? ", though the page's script came late" : ""}`, async () => {
+        const page = await browser.page();
+        await page.size(320, 640);
+        await page.first(`window.boxes = [];
         setInterval(() => {
           const one = document.querySelector("${pressable}");
           const styled = [...document.querySelectorAll("link[rel=stylesheet]")].every((link) => link.sheet !== null);
@@ -571,28 +574,33 @@ describe("a slow font", () => {
           const box = [place(one), left, width].join("|");
           if (box !== boxes.at(-1)) boxes.push(box);
         }, 5);`);
-      // Longer than the 3 seconds it is waited for.
-      await page.late(".woff2", 4500);
-      await page.run(`location.href = ${JSON.stringify(address(at))}`);
-      await page.until("boxes.length > 0", 10);
-      await page.until(
-        "[...document.fonts].some((font) => font.status === 'loaded')",
-        10
-      );
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      assert.equal(
-        ((await page.run("boxes")) as string[]).length,
-        1,
-        String(await page.run("JSON.stringify(boxes)"))
-      );
-      assert.equal(
-        await page.run(
-          "getComputedStyle(document.documentElement).getPropertyValue('--scheduler-font-sans').includes('Inter')"
-        ),
-        false
-      );
-      await page.close();
-    });
+        // Longer than the 3 seconds it is waited for.
+        await page.late(".woff2", 4500);
+        if (slowScript) {
+          // One clock for both: the cards come 3 seconds after the styles, and so does the system's font.
+          await page.late("choice.js", 2500);
+        }
+        await page.run(`location.href = ${JSON.stringify(address(at))}`);
+        await page.until("boxes.length > 0", 10);
+        await page.until(
+          "[...document.fonts].some((font) => font.status === 'loaded')",
+          10
+        );
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        assert.equal(
+          ((await page.run("boxes")) as string[]).length,
+          1,
+          String(await page.run("JSON.stringify(boxes)"))
+        );
+        assert.equal(
+          await page.run(
+            "getComputedStyle(document.documentElement).getPropertyValue('--scheduler-font-sans').includes('Inter')"
+          ),
+          false
+        );
+        await page.close();
+      });
+    }
   }
 
   // As the real page's own tests have it (page.test.ts): nothing pressable is shown before the

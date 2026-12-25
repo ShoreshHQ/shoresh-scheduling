@@ -136,8 +136,12 @@ export class Page {
   /** Every request to an address ending so is answered this many milliseconds late, from here on. */
   async late(address: string, ms: number): Promise<void> {
     this.#late.push({ address, ms });
+    // Enabling again replaces the patterns, so every address held late is named each time.
     await this.#send("Fetch.enable", {
-      patterns: [{ urlPattern: `*${address}`, requestStage: "Request" }]
+      patterns: this.#late.map(({ address: one }) => ({
+        urlPattern: `*${one}`,
+        requestStage: "Request"
+      }))
     });
   }
 

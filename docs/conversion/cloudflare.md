@@ -288,13 +288,16 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   compressed), most of it the core's WebAssembly (1.66 MB). A camp's own data is 11 KB (Small) and
   26 KB (Medium). Generate takes about 60 ms for Small and 80 ms for Medium (the press to the grid
   drawn), in Chrome, three runs each.
-- **What in the made-up camps changes the week, and what is only there:** each piece of setup that can
-  change the week does, and a test takes each out and sees the week change (`trial-camps.test.ts`):
-  off times, exceptions on ordinary activities, the places of Lunch (fixed) and Cabin Clean-Up
-  (recurring) and a place with no limit. Two things are only present, not tested to change anything: the
-  off exceptions on a fixed or recurring activity (Flag Raising, Cabin Visit), which only decide what a
-  blank week places, and this page doesn't run a blank week; and "Lunch is no longer set up here", which
-  the real screens show after setup changes, and this page never shows, since its setup never changes.
+- **What in the made-up camps changes the week, and what is only there:** a test
+  (`trial-camps.test.ts`, "each piece of setup that can change the week does, taken out") takes out,
+  one at a time, and sees the week change for each: every off time; every week exception on an
+  ordinary activity, group or place; the place of each fixed or recurring activity (Lunch, Rest Time,
+  Cabin Clean-Up); and, for each place with no limit, gives it one. That is all it covers. Present
+  only, tested to change nothing: the off exceptions on a fixed or recurring activity (Flag Raising,
+  Cabin Visit), which only decide what a blank week places, and this page doesn't run a blank week;
+  the limit of Nature Center, which another exception closes anyway; and "Lunch is no longer set up
+  here", which the real screens show after setup changes, and this page never shows, since its setup
+  never changes. Another test holds that no cell is left open.
 - **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
   imported weeks. They are left out, not faked; they come when the records hold them.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):

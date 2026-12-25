@@ -26,13 +26,17 @@ function useSystemFont(): void {
   documentElement.style.setProperty("--scheduler-font-sans", fonts.join(","));
 }
 
-/** Resolves when the font has what `words` need, or when waiting is no longer worth it. */
-export async function fontIn(words: string): Promise<void> {
+/**
+ * Resolves when the font has what `words` need, or when waiting is no longer worth it: 3 seconds
+ * from when the clock began, `elapsed` of which are already gone (a page whose own styles run a
+ * clock from the styles' arrival passes how much of it has run, so there is only one).
+ */
+export async function fontIn(words: string, elapsed = 0): Promise<void> {
   const waited = Symbol("waited");
   const first = await Promise.race([
     fontFor(words).then(() => "in"),
     new Promise<typeof waited>((resolve) =>
-      setTimeout(resolve, FONT_MS, waited)
+      setTimeout(resolve, Math.max(0, FONT_MS - elapsed), waited)
     )
   ]);
   if (first === waited) {

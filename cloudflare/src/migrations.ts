@@ -298,6 +298,11 @@ ALTER TABLE "activity" RENAME COLUMN "atLeastOne" TO "earlyWeekCount";
  * An off time is one box of the When it runs grid, a time block on a day: today's setup can't make a
  * row with only one (ActivityOffTimes.of ignores it), so none may be kept. A row with only one, which
  * nothing here could have written, is left behind: it never made an activity not run.
+ *
+ * This step does drop such a row without a word, which the rule above ("takes nothing away that a camp
+ * typed") would forbid. It is allowed once, for this reason: no camp is stored anywhere yet (nothing
+ * has been released that could write a half row, and no store holds a camp's data), so there is no
+ * typed row to lose. Once a camp is stored, a step like this one must tell, not drop.
  */
 const WHOLE_OFF_TIMES = `
 CREATE TABLE "offTimeWhole" (

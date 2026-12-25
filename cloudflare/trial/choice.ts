@@ -9,7 +9,12 @@ import { fontIn } from "../page/font.ts";
 const page = document.querySelector<HTMLElement>(".choosing");
 if (page !== null) {
   dotField(page);
-  void fontIn(page.textContent).then(() => {
+  // One clock: the styles' own (trial.css), which began when they arrived, not when this script did.
+  const clock = page
+    .getAnimations({ subtree: true })
+    .find((one) => (one as CSSAnimation).animationName === "reveal");
+  const elapsed = Number(clock?.currentTime ?? performance.now());
+  void fontIn(page.textContent, elapsed).then(() => {
     page.classList.add("ready");
   });
 }

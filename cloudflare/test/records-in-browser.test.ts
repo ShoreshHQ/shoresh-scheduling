@@ -228,6 +228,58 @@ describe("what it refuses that the shared cases don't reach", () => {
     assert.ok("answer" in again, JSON.stringify(again));
   });
 
+  it("a week of another season, program or week is not here, to read or to save over, and nothing is kept", async () => {
+    const { camp, records, keeping } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    for (const [what, other] of [
+      ["season", { season: "another" }],
+      ["program", { program: "another" }],
+      ["week", { week: "another" }]
+    ] as const) {
+      const gone = {
+        failure: {
+          kind: "refused",
+          problem: {
+            says: "noSuchWeek",
+            program: other.program ?? camp.week.program,
+            week: other.week ?? camp.week.week
+          }
+        }
+      };
+      assert.deepEqual(
+        await records.read({ ...camp.week, ...other }),
+        gone,
+        `read, another ${what}`
+      );
+      assert.deepEqual(
+        await records.save({ ...built, ...other }),
+        gone,
+        `save, another ${what}`
+      );
+    }
+    assert.equal(keeping.read(), null, "nothing kept");
+    assert.deepEqual(await open(camp), opened);
+  });
+
+  it("what it hands out is its own copy: changing a reply, or what was sent, changes nothing kept", async () => {
+    const { camp, records } = made();
+    const opened = await open(camp);
+    const built = camp.built(opened, 1);
+    assert.ok("answer" in (await records.save(built)));
+    // A snapshot, not a reference: a copy shared with the records would change with them.
+    const kept = JSON.parse(JSON.stringify(await open(camp))) as unknown;
+    // A reply changed by whoever got it.
+    const reply = await open(camp);
+    reply.schedule.days[0]?.rows.push("spoilt");
+    reply.schedule.days[0]?.items.push({ kind: "F", id: "x", name: "x" });
+    assert.deepEqual(await open(camp), kept);
+    // What was sent, changed by whoever sent it, after the save.
+    built.days[0]?.rows.push("spoilt");
+    built.days[0]?.items.push({ kind: "F", id: "x", name: "x" });
+    assert.deepEqual(await open(camp), kept);
+  });
+
   it("a save while the camp's file hasn't come is no answer, and nothing is kept", async () => {
     const { camp } = made();
     const built = camp.built(await open(camp), 1);
