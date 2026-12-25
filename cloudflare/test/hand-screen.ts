@@ -1,6 +1,7 @@
 /** An open week changed by hand, on the made-up camp and stand-in records of by-hand.ts. */
 import assert from "node:assert/strict";
 import type { CellAt } from "../../screens/records/edited.ts";
+import type { CampWeek } from "../../screens/records/records.ts";
 import {
   openWeek,
   type HandAction,
@@ -102,8 +103,12 @@ export async function until(isSo: () => boolean): Promise<void> {
   assert.ok(isSo(), "it never came");
 }
 
-export async function opened(monday?: readonly string[]): Promise<Screen> {
-  const screen = new Screen(new HandRecords(handCamp(monday)));
+/** The made-up camp's week, its Monday and its setup changed as given. */
+export async function opened(
+  monday?: readonly string[],
+  setup: Partial<CampWeek> = {}
+): Promise<Screen> {
+  const screen = new Screen(new HandRecords({ ...handCamp(monday), ...setup }));
   await until(() => screen.isOpen);
   return screen;
 }

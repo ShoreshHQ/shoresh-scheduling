@@ -10,6 +10,7 @@ import type { HandAction } from "../../screens/week/open-week.ts";
 import {
   CHUGIM,
   dayOf,
+  handCamp,
   MONDAY,
   rowsOf,
   TUESDAY,
@@ -352,6 +353,36 @@ describe("locked cells", () => {
     screen.is(0, "Swim*, , Lunch, Hike, ^");
     await screen.do(place(cell(0, 4), "Art"));
     screen.is(0, "Swim*, , Lunch, Art*, ");
+  });
+
+  it("a lock on any of its time blocks keeps the whole of a longer one (LOCK-4.1)", async () => {
+    const screen = await opened([
+      "Hike, ^*, , , ",
+      ...Array<string>(3).fill(", , , , ")
+    ]);
+    await screen.do(place(cell(0, 0), "Art"));
+    assert.equal(screen.said, "Bunk 1 · Monday · Period 1 is locked.");
+    assert.equal(screen.offers(cell(0, 0))?.locked, true);
+    assert.deepEqual(screen.records.sent, []);
+  });
+
+  it("where a group is away, a lock left there can be taken off and none is made (LOCK-6.2)", async () => {
+    const { groups } = handCamp();
+    const screen = await opened(
+      [", *, , , ", ...Array<string>(3).fill(", , , , ")],
+      {
+        groups: groups.map((one) =>
+          one.id === "g00" ? { ...one, availability: "AfternoonOnly" } : one
+        )
+      }
+    );
+    const ofCell = (b: number): string[] =>
+      (screen.offers(cell(0, b))?.locks ?? [])
+        .filter(({ scope }) => scope === "cell")
+        .map(({ label }) => label);
+    assert.deepEqual(ofCell(0), []);
+    assert.deepEqual(ofCell(1), ["Unlock Bunk 1 · Monday · Period 2"]);
+    assert.deepEqual(ofCell(4), ["Lock Bunk 1 · Monday · Period 5"]);
   });
 
   it("a cell, a group's day, a group or a day is locked and unlocked (LOCK-1.2, LOCK-1.3)", async () => {
@@ -738,6 +769,28 @@ describe("someone else changed the week since", () => {
     screen.is(0, "Swim, Hike*, ^*, , ");
   });
 
+  it("while a change waits over one they made longer, what is left of theirs shows Open", async () => {
+    const screen = await opened([
+      "Hike, , , , ",
+      ...Array<string>(3).fill(", , , , ")
+    ]);
+    screen.records.hold();
+    void screen.do(place(cell(1, 0), "Art"));
+    const done = screen.do(place(cell(0, 0), "Art"));
+    screen.records.byAnother(theirs(0, "Hike, ^, , , "));
+    screen.records.letGo();
+    await until(() => screen.now.byHand?.unsaved === 1);
+    assert.equal(screen.shows(0), "Art*, , , , ");
+    screen.records.letGo(true);
+    await done;
+    assert.equal(
+      screen.now.byHand?.question?.rows[0]?.where,
+      "Bunk 1 · Monday · Period 2"
+    );
+    await screen.do({ do: "useYours" });
+    screen.is(0, "Art*, , , , ");
+  });
+
   it("they locked its cell: it stays theirs, and that is said (LOCK-4.13)", async () => {
     const screen = await opened();
     screen.records.byAnother(theirs(0, "Swim*, , Lunch, Hike, ^"));
@@ -881,6 +934,19 @@ describe("what a cell offers", () => {
     assert.deepEqual(offered(screen, cell(0, 0), "chu gim"), ["Chugim (2)"]);
     assert.deepEqual(offered(screen, cell(0, 0), "swmi"), ["Swim"]);
     assert.deepEqual(offered(screen, cell(0, 0), "basketball"), []);
+  });
+
+  it("the closest name first, whatever setup's order (LOCK-4.11)", async () => {
+    const { activities } = handCamp();
+    const [like] = activities;
+    assert.ok(like);
+    const screen = await opened(undefined, {
+      activities: [...activities, { ...like, id: "arch", name: "Arch" }]
+    });
+    assert.deepEqual(offered(screen, cell(0, 0), "archry"), [
+      "Archery",
+      "Arch"
+    ]);
   });
 
   it("where it is, and whether it can be changed or moved", async () => {
