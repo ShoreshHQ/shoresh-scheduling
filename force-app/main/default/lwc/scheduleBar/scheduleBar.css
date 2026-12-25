@@ -161,7 +161,7 @@
    on a plate at the window's foot. */
 .bar[data-fold="3"] {
   --scheduler-bar-picker-arrow: none;
-  --scheduler-bar-arrow: 8px;
+  --scheduler-bar-arrow: 7px;
   --scheduler-bar-item-gap: 2px;
   --scheduler-note-plate: var(--scheduler-color-primary-50);
   --scheduler-note-shadow: var(--scheduler-pop-shadow);
@@ -188,7 +188,7 @@
 /* The same width for a day or a bunk's name, so nothing after it moves with the view. */
 .bar[data-fold="3"] .bar-choice {
   flex: none;
-  width: 2.5rem;
+  width: 2.375rem;
   min-width: 0;
 }
 

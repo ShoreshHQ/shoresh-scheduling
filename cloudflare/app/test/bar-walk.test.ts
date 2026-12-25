@@ -141,10 +141,15 @@ describe("the bar above a schedule, walked", () => {
             row.every(({ left, right }) => left >= 0 && right <= width),
             `${String(width)}: ${JSON.stringify(row)}`
           );
-          const fits = await within
+          const past = await within
             .locator('[data-id="rail"]')
-            .evaluate((each) => each.scrollWidth <= each.clientWidth);
-          assert.ok(fits, `${String(width)}: nothing runs past the bar`);
+            .evaluate((rail) => {
+              const { right } = rail.getBoundingClientRect();
+              const margin = parseFloat(getComputedStyle(rail).paddingRight);
+              const last = rail.lastElementChild?.getBoundingClientRect();
+              return (last?.right ?? right) - (right - margin);
+            });
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
         }
       },
       { at: "try/medium/" }
