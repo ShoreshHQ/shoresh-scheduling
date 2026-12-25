@@ -3,13 +3,18 @@
  * it. The stand-in keeps to what every place does (screens/records/test/by-hand-cases.ts holds it to
  * that too), and a test can hold its replies back, lose them, or change the week as someone else.
  */
+import { isDeepStrictEqual } from "node:util";
 import {
   lockedAt,
   lockGateRequest,
   savedByHand,
   seenAfter
 } from "../../screens/records/edited.ts";
-import type { Answer, Failure } from "../../screens/records/failure.ts";
+import {
+  changedSince,
+  type Answer,
+  type Failure
+} from "../../screens/records/failure.ts";
 import {
   change as changeShape,
   type BuiltWeekSave,
@@ -257,8 +262,25 @@ export class HandRecords implements CampRecords {
     return wrong === "reply lost" ? NO_ANSWER : reply;
   }
 
-  #build({ days, notes, option }: BuiltWeekSave): Answer<Saved> {
+  #build(change: BuiltWeekSave): Answer<Saved> {
+    const { days, notes, option, program, week, seen } = change;
     const { schedule } = this.week;
+    const kept = schedule.days.map(({ date, items, rows }) => ({
+      date,
+      items,
+      rows
+    }));
+    if (
+      isDeepStrictEqual(
+        { option, notes, days },
+        { option: schedule.option, notes: schedule.notes, days: kept }
+      )
+    ) {
+      return { answer: { seen } };
+    }
+    if (seen !== this.seen) {
+      return changedSince("weekChangedSince", { program, week });
+    }
     this.week = {
       ...this.week,
       schedule: {

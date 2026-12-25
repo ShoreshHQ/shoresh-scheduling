@@ -116,12 +116,13 @@ export class ByHand {
     );
   }
 
-  /** The items these changes place, as a save sends them. */
-  itemsOf(changes: readonly Stretch[]): Item[] {
+  /** The items these changes place, as a save sends them; `once`: any that were known before. */
+  itemsOf(changes: readonly Stretch[], once: readonly Item[] = []): Item[] {
     const { opened } = this.#week;
     const known = [
       ...opened.schedule.days.flatMap(({ items }) => items),
-      ...setupItems(opened)
+      ...setupItems(opened),
+      ...once
     ];
     const placed = new Set(changes.flatMap(({ after }) => after.map(ownerOf)));
     return [...placed].flatMap(

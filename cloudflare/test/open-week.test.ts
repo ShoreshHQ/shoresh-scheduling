@@ -35,7 +35,7 @@ class KeptHere implements CampRecords {
   /** What goes wrong next: before anything is done, or after it is, when the reply is lost. */
   next: { readonly failure: Failure } | "reply lost" | undefined;
   #setup = 0;
-  #last: { change: string; seen: string } | undefined;
+  #last: string | undefined;
 
   constructor(week: CampWeek) {
     this.week = week;
@@ -75,8 +75,8 @@ class KeptHere implements CampRecords {
   #save(change: Change): Answer<Saved> {
     assert.equal(change.what, "builtWeek");
     const asText = JSON.stringify(change);
-    if (this.#last?.change === asText) {
-      return { answer: { seen: this.#last.seen } };
+    if (this.#last === asText) {
+      return { answer: { seen: change.seen } };
     }
     if (change.seen !== this.#seen) {
       return change.seen.endsWith(`.${String(this.saves)}`)
@@ -93,7 +93,7 @@ class KeptHere implements CampRecords {
       }
     };
     this.saves += 1;
-    this.#last = { change: asText, seen: this.#seen };
+    this.#last = asText;
     return { answer: { seen: this.#seen } };
   }
 }

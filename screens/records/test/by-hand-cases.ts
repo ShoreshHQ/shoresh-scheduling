@@ -264,6 +264,46 @@ export const byHandCases: Readonly<
       }
     },
 
+  "by hand: one part that names its locks doesn't take the rest past a lock (LOCK-4.13)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, [other])));
+      const now = await open(camp);
+      const { day, group } = rowOf(now);
+      const others = runOf(now, [], 1, []);
+      await refuses(camp, editOf(now, others, runOf(now, [one])), {
+        kind: "refused",
+        problem: {
+          says: "cellLocked",
+          day: day.date,
+          group,
+          timeBlock: day.blocks[0]?.id
+        }
+      });
+    },
+
+  "built again just the same: a lock put on it since stays, and isn't passed off as seen (LOCK-4.4)":
+    async (camp) => {
+      const before = await open(camp);
+      const change = camp.built(before, 1);
+      await saved(camp, change);
+      const built = await open(camp);
+      const { day, group } = rowOf(built);
+      await saved(
+        camp,
+        lockOf(built, true, {
+          date: day.date,
+          group,
+          timeBlock: day.blocks[0]?.id ?? ""
+        })
+      );
+      const locked = await open(camp);
+      assert.equal(rowOf(locked).locks[0], true);
+      // Someone else who opened it before it was built, or the same person after no answer.
+      assert.equal(await saved(camp, change), change.seen, "read it again");
+      assert.deepEqual(await open(camp), locked);
+    },
+
   "by hand: all of it or none": async (camp) => {
     const { opened, other } = await begun(camp, (a) => [a]);
     const second = runOf(opened, [other], 1);
@@ -412,6 +452,16 @@ export const byHandCases: Readonly<
     await refuses(
       camp,
       editOf(opened, { ...run, after: run.after.with(0, "A:nobody") }),
+      { kind: "refused", problem: { says: "notSetUp", activity: "nobody" } }
+    );
+    // An Undo is no way round it: setup no longer has what it would put back.
+    await refuses(
+      camp,
+      editOf(opened, {
+        ...run,
+        after: run.after.with(0, "A:nobody"),
+        leaves: run.locked
+      }),
       { kind: "refused", problem: { says: "notSetUp", activity: "nobody" } }
     );
     await refuses(

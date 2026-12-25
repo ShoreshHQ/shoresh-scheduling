@@ -17,7 +17,13 @@ import {
   TUESDAY,
   type HandRecords
 } from "./by-hand.ts";
-import { opened, until, type Screen } from "./hand-screen.ts";
+import {
+  opened,
+  openedOn,
+  unbuilt,
+  until,
+  type Screen
+} from "./hand-screen.ts";
 
 const cell = (
   g: number,
@@ -286,6 +292,88 @@ describe("one change by hand", () => {
   });
 });
 
+describe("the engine's reason for a cell", () => {
+  it("goes from the checks as soon as a person changes the cell, before it is saved", async () => {
+    const camp = handCamp();
+    const { schedule } = camp;
+    assert.ok(schedule.notes);
+    const screen = await opened(undefined, {
+      schedule: {
+        ...schedule,
+        notes: {
+          ...schedule.notes,
+          open: [[MONDAY, "g00", "b1", "searched"]]
+        }
+      }
+    });
+    const why = (): string[] =>
+      (screen.now.checks?.sections ?? [])
+        .flatMap(({ lines }) => lines.map(({ words }) => words))
+        .filter((line) => line.startsWith("Bunk 1 · Monday · Period 2"));
+    assert.deepEqual(why(), [
+      "Bunk 1 · Monday · Period 2: Everything that fits this day is already placed"
+    ]);
+    screen.records.hold();
+    void screen.do(place(cell(0, 1), "Art"));
+    const last = screen.do(undo);
+    assert.equal(screen.shows(0), "Swim, , Lunch, Hike, ^", "Open again");
+    await until(() => why().length === 0);
+    assert.equal(screen.now.byHand?.unsaved, 2);
+    screen.records.letGo(true);
+    await last;
+  });
+});
+
+describe("a week two people built the same", () => {
+  const generate = async (screen: Screen): Promise<void> => {
+    assert.deepEqual(screen.now.can, ["generate"]);
+    await screen.generate();
+  };
+  const anotherLocks = async (records: HandRecords): Promise<void> => {
+    const other = await openedOn(records);
+    const [choice] = other.offers(cell(0, 0))?.locks ?? [];
+    assert.ok(choice);
+    await other.do({ do: "lock", choice });
+  };
+
+  it("a lock put on it before the second Generate is shown, and stays (LOCK-4.4)", async () => {
+    const mine = await unbuilt();
+    const { records } = mine;
+    const other = await openedOn(records);
+    await generate(other);
+    await anotherLocks(records);
+    await generate(mine);
+    assert.match(mine.said ?? "", /^Week 1 generated\. \d+ of \d+ placed\.$/);
+    assert.match(mine.shows(0), /^[^,]+\*, /, "their lock is on the screen");
+    assert.equal(mine.now.busy, null);
+    await mine.do(place(cell(1, 0), null));
+    assert.equal(records.sent.at(-1)?.seen, "1.3", "from the week with it");
+  });
+
+  it("Save Again after no answer shows a lock put on it since (CORE-6.26)", async () => {
+    const mine = await unbuilt();
+    const { records } = mine;
+    records.next.push("reply lost");
+    await generate(mine);
+    await anotherLocks(records);
+    await mine.saveAgain();
+    assert.match(mine.shows(0), /^[^,]+\*, /);
+  });
+
+  it("saved, but it can't be read again: only Reload is left", async () => {
+    const mine = await unbuilt();
+    const { records } = mine;
+    records.next.push("reply lost");
+    await generate(mine);
+    records.unreadable = true;
+    await mine.saveAgain();
+    assert.deepEqual(mine.can, ["reload"]);
+    records.unreadable = false;
+    await mine.reload();
+    assert.notEqual(mine.now.byHand, null);
+  });
+});
+
 describe("cells joined across groups", () => {
   it("an elective set is changed in all the groups it is drawn over", async () => {
     const screen = await opened();
@@ -304,6 +392,18 @@ describe("cells joined across groups", () => {
     await other.do(undo);
     other.is(2, "Chugim (2), , Lunch, , ");
     other.is(3, "Chugim (2), , Lunch, , ");
+  });
+
+  it("one that runs longer is drawn apart, and stays", async () => {
+    const screen = await opened([
+      ", , , , ",
+      ", , , , ",
+      "Chugim, , , , ",
+      "Chugim, ^, , , "
+    ]);
+    await screen.do(place(cell(2, 0), null));
+    screen.is(2, ", , , , ");
+    screen.is(3, "Chugim (2), ^, , , ");
   });
 
   it("one with a lock is drawn apart, and stays (LOCK-4.1)", async () => {
@@ -471,6 +571,16 @@ describe("Undo and Redo", () => {
     await screen.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
     await screen.do(undo);
     screen.is(0, "Swim, *, Lunch, Hike, ^");
+    // The same while the locks are still on their way.
+    const quick = await opened();
+    await quick.do(place(cell(0, 1), "Art"));
+    quick.records.hold();
+    void quick.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
+    void quick.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
+    const last = quick.do(undo);
+    quick.records.letGo(true);
+    await last;
+    quick.is(0, "Swim, *, Lunch, Hike, ^");
   });
 
   it("an Undo passes a lock put on the change's own cells since", async () => {
@@ -657,6 +767,8 @@ describe("changes made faster than they save", () => {
     screen.records.unreadable = false;
     await screen.reload();
     screen.is(0, "Swim, , Lunch, Hike, ^");
+    await screen.do(move(cell(0, 0), cell(0, 0)));
+    assert.equal(screen.said, "Put back.", "the old problem is gone");
   });
 
   it("a change made while the week is read again after a failure isn't lost", async () => {
@@ -700,11 +812,22 @@ describe("changes made faster than they save", () => {
       await slow.promise;
       return reply;
     };
+    let reads = 0;
+    const counted = records.read.bind(records);
+    records.read = () => {
+      reads += 1;
+      return counted();
+    };
     const reloaded = screen.reload();
+    assert.deepEqual(screen.now.can, [], "a second click does nothing");
+    void screen.reload();
     records.letGo(true);
     await Promise.all([first, second]);
+    assert.deepEqual(screen.now.can, [], "nor once the change is saved");
+    void screen.reload();
     slow.resolve(undefined);
     await reloaded;
+    assert.equal(reads, 1);
     screen.is(1, "Art, Swim*, Lunch, , ");
   });
 });
@@ -931,6 +1054,182 @@ describe("someone else changed the week since", () => {
       "Bunk 1 · Monday · Period 1 wasn't locked. Someone else changed this schedule since you opened it."
     );
     screen.is(0, "Art, , Lunch, Hike, ^");
+  });
+
+  const wasnt = (name: string): string =>
+    `${name} wasn't unlocked. Someone else changed this schedule since you opened it.`;
+
+  it("an Unlock waiting behind a change isn't made once theirs is read: they never saw it (LOCK-4.4)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    const placed = screen.do(place(cell(0, 1), "Art"));
+    const unlocked = screen.lock(cell(0, 1), "Unlock Monday");
+    // Only a lock of theirs, on what was there already.
+    screen.records.byAnother(theirs(1, "Art*, , Lunch, , "));
+    screen.records.letGo(true);
+    await Promise.all([placed, unlocked]);
+    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(1, "Art*, , Lunch, , ");
+    assert.equal(screen.said, wasnt("Monday"));
+    assert.equal(screen.records.sent.length, 1);
+    // Made again on the week as they see it now, it is theirs to make.
+    await screen.lock(cell(0, 1), "Unlock Monday");
+    screen.is(1, "Art, , Lunch, , ");
+  });
+
+  it("two Unlocks in a row on an older week: neither is made, and both are said (LOCK-4.4)", async () => {
+    const screen = await opened([
+      "Swim*, , Lunch, , ",
+      ...Array<string>(3).fill(", , , , ")
+    ]);
+    screen.records.hold();
+    const first = screen.lock(cell(0, 0), "Unlock Bunk 1");
+    // A second lock on what they still see locked: Tuesday's, made before the first is answered.
+    screen.records.byAnother(theirs(1, "Hike*, ^*, , , "));
+    const second = screen.do({
+      do: "lock",
+      choice: {
+        scope: "day",
+        name: "Monday",
+        label: "Unlock Monday",
+        done: "Unlocked Monday.",
+        change: { lock: false, date: MONDAY, group: null, timeBlock: null },
+        cells: []
+      }
+    });
+    screen.records.letGo(true);
+    await Promise.all([first, second]);
+    screen.is(0, "Swim*, , Lunch, , ");
+    screen.is(1, "Hike*, ^*, , , ");
+    assert.equal(screen.said, `${wasnt("Bunk 1")} ${wasnt("Monday")}`);
+  });
+
+  it("locks and changes of their own, however many wait, are all made", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.lock(cell(0, 1), "Unlock Monday");
+    void screen.lock(cell(1, 0), "Lock Bunk 2");
+    void screen.do(place(cell(3, 1), "Swim"));
+    const last = screen.lock(cell(3, 1), "Unlock Bunk 4");
+    screen.records.letGo(true);
+    await last;
+    screen.is(0, "Swim, Art, Lunch, Hike, ^");
+    screen.is(1, "Art*, , Lunch, , ");
+    screen.is(3, "Chugim (2), Swim, Lunch, , ");
+    assert.equal(screen.said, "Unlocked Bunk 4.");
+  });
+
+  it("setup alone changed: a waiting Lock is still made, as nobody touched a cell", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    void screen.do(place(cell(0, 1), "Art"));
+    const last = screen.lock(cell(1, 0), "Lock Bunk 2");
+    screen.records.changeSetup({ electiveSets: [] });
+    screen.records.letGo(true);
+    await last;
+    screen.is(1, "Art*, , Lunch, , ");
+    assert.equal(screen.said, "Locked Bunk 2.");
+  });
+
+  it("a Lock made while the answer to a question saves is still made", async () => {
+    const screen = await opened();
+    screen.records.byAnother(theirs(0, "Swim, Swim, Lunch, Hike, ^"));
+    await screen.do(place(cell(0, 1), "Art"));
+    const locked = screen.lock(cell(1, 0), "Lock Bunk 2");
+    await screen.do({ do: "useYours" });
+    await locked;
+    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(1, "Art*, , Lunch, , ");
+  });
+
+  it("a Lock made while the week is read again after no answer: made, unless it is someone else's week", async () => {
+    for (const [isTheirs, row, tail] of [
+      [false, "Art*, , Lunch, , ", ""],
+      [
+        true,
+        "Swim, , Lunch, , ",
+        " Bunk 2 wasn't locked. Someone else changed this schedule since you opened it."
+      ]
+    ] as const) {
+      const screen = await opened();
+      const { records } = screen;
+      const read = records.read.bind(records);
+      let second: Promise<void> | undefined;
+      records.next.push("reply lost");
+      records.read = () => {
+        second ??= screen.lock(cell(1, 0), "Lock Bunk 2");
+        return read();
+      };
+      if (isTheirs) {
+        records.byAnother(theirs(1, "Swim, , Lunch, , "));
+      }
+      await screen.do(place(cell(0, 1), "Art"));
+      await second;
+      screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+      screen.is(1, row);
+      assert.equal(
+        screen.said,
+        `Shoresh can't tell whether placing Art for Bunk 1, Monday, Period 2 was saved. The week is read again: check it before making the change again.${tail}`
+      );
+    }
+  });
+
+  it("a Lock that wasn't made chose nothing: Undo still puts back its step's own locks (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(0, 1), "Art"));
+    screen.records.byAnother(theirs(1, "Swim, , Lunch, , "));
+    await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
+    assert.equal(screen.said, wasnt("Bunk 1 · Monday · Period 2"));
+    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    await screen.do(undo);
+    screen.is(0, "Swim, , Lunch, Hike, ^");
+  });
+
+  it("an Undo sent again after they took a lock off leaves it off (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(0, 0), null));
+    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    screen.records.byAnother(theirs(0, ", , Lunch, Hike, ^"));
+    await screen.do(undo);
+    screen.is(0, "Swim, , Lunch, Hike, ^");
+    assert.equal(screen.said, "Undone: Cleared Bunk 1 · Monday · Period 1");
+  });
+
+  it("an activity deleted from setup since: neither placed nor put back, and that is said by name", async () => {
+    const withoutSwim = (screen: Screen): void => {
+      screen.records.changeSetup({
+        activities: screen.records.week.activities.filter(
+          ({ id }) => id !== "swim"
+        )
+      });
+    };
+    const gone = "Swim was not found. It may have been deleted.";
+    const placing = await opened();
+    withoutSwim(placing);
+    // On a day that has it already it may stay, as today.
+    await placing.do(place(cell(1, 1, TUESDAY), "Swim"));
+    assert.equal(
+      placing.said,
+      `Your change wasn't saved: Placed Swim · Bunk 2 · Tuesday · Period 2. ${gone}`
+    );
+    placing.is(1, ", , , , ", 1);
+    // Undone at once, or once the week without it has been read.
+    for (const isReadFirst of [false, true]) {
+      const screen = await opened();
+      await screen.do(place(cell(0, 0), null));
+      withoutSwim(screen);
+      if (isReadFirst) {
+        await screen.do(place(cell(1, 1), "Art"));
+        await screen.do(undo);
+      }
+      await screen.do(undo);
+      assert.equal(
+        screen.said,
+        `Your change wasn't saved: Undone: Cleared Bunk 1 · Monday · Period 1. ${gone}`
+      );
+      screen.is(0, ", , Lunch, Hike, ^");
+    }
   });
 
   it("setup changed meanwhile: the change is made, and the new names are shown (WEEK-6.21)", async () => {

@@ -360,9 +360,10 @@ export class CampWeeks {
           JSON.stringify(isCurrent ? items : named(items)) === written[d]?.items
       )
     ) {
-      // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
-      // It hands back the setup it was made from, never one its sender hasn't seen.
-      return { answer: { seen: `${seenSetup ?? ""}.${textIn(now["week"])}` } };
+      // The same save again, or someone else's that made the same week: no refusal (CORE-6.26). Its
+      // sender's own `seen` goes back: a person may have locked cells of it since, and what they
+      // haven't read is never passed off as read (LOCK-4.4).
+      return { answer: { seen: change.seen } };
     }
     if (seenWeek !== now["week"]) {
       return changedSince("weekChangedSince", about);

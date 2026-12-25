@@ -253,26 +253,34 @@ function changedCell(day: Day, run: Run): string | null {
 
 /** Whether the week holds just what the change leaves, its locks too. */
 function isDone(days: readonly Day[], { runs, items }: HandEdit): boolean {
+  // Mostly it isn't, and its own cells say so for much less than making the whole of it twice.
+  const isThere = runs.every((run) => {
+    const day = days.find(({ date }) => date === run.date);
+    const at = day === undefined ? null : placeOf(day, run);
+    if (day === undefined || at === null) {
+      return false;
+    }
+    const slots = slotsIn(day, at.g);
+    return run.after.every((after, i) => slots[at.first + i] === after);
+  });
+  if (!isThere) {
+    return false;
+  }
   const back = runs
     .toReversed()
     .map((run) => ({ ...run, after: run.before, leaves: run.locked }));
   const was = withRuns(days, back, items);
   const again = withRuns(was, runs, items);
-  return (
-    runs.every((run) =>
-      days.some((day) => day.date === run.date && placeOf(day, run) !== null)
-    ) &&
-    days.every((day, d) => {
-      const other = again[d];
-      return (
-        other !== undefined &&
-        day.groups.every(
-          (_, g) =>
-            JSON.stringify(rowIn(day, g)) === JSON.stringify(rowIn(other, g))
-        )
-      );
-    })
-  );
+  return days.every((day, d) => {
+    const other = again[d];
+    return (
+      other !== undefined &&
+      day.groups.every(
+        (_, g) =>
+          JSON.stringify(rowIn(day, g)) === JSON.stringify(rowIn(other, g))
+      )
+    );
+  });
 }
 
 /** The items an edit places, by the names they go by here; or the first there is no more. */
@@ -364,9 +372,18 @@ function handEdited(
 }
 
 /**
- * The days with a Lock or Unlock made, or null when it names no cell of them. Locking more than one
- * cell passes over the Open ones: keeping a cell empty is always a Lock on that one (LOCK-1.2).
+ * Whether a Lock or Unlock reaches a placement or an Open cell. Never a set time (LOCK-1.3). Locking
+ * more than one cell passes over the Open ones: keeping a cell empty is always a Lock on that one
+ * (LOCK-1.2).
  */
+export function isReached(
+  slot: string,
+  { lock, timeBlock }: Pick<LockChange, "lock" | "timeBlock">
+): boolean {
+  return !isSetTime(slot) && (!lock || timeBlock !== null || slot !== OPEN);
+}
+
+/** The days with a Lock or Unlock made, or null when it names no cell of them. */
 export function withLockChange(
   days: readonly Day[],
   change: Pick<LockChange, "lock" | "date" | "group" | "timeBlock">
@@ -391,8 +408,7 @@ export function withLockChange(
             }
             named += 1;
             const at = placementAt(slots, b);
-            const reaches = !lock || timeBlock !== null || at.slot !== OPEN;
-            if (reaches && !isSetTime(at.slot)) {
+            if (isReached(at.slot, change)) {
               next.fill(lock, at.first, at.first + at.length);
             }
           });

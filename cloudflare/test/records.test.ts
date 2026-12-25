@@ -289,15 +289,21 @@ describe("a save cut off", () => {
 });
 
 describe("the same save twice", () => {
-  it("at the same moment: both are answered the same, and it is saved once", async () => {
-    const { local, opened: first } = await put(benchCamp("small"));
+  it("at the same moment: both are answered saved, and it is saved once", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
     const change = generated(first, 1);
     const [one, two] = await Promise.all([
       local.records.save(change),
       local.records.save(change)
     ]);
-    assert.ok("answer" in one);
-    assert.deepEqual(one, two);
+    assert.ok("answer" in one && "answer" in two);
+    const { seen } = await opened(local, camp);
+    // The one that came second reads the week again.
+    assert.deepEqual(
+      new Set([one.answer.seen, two.answer.seen]),
+      new Set([seen, change.seen])
+    );
   });
 
   it("the second writes nothing", async () => {
@@ -341,7 +347,9 @@ describe("the same save twice", () => {
     const old = await open(under);
     const saved = await under.records.save(under.built(old, 1));
     await under.changeSetup();
-    assert.deepEqual(await under.records.save(under.built(old, 1)), saved);
+    assert.deepEqual(await under.records.save(under.built(old, 1)), {
+      answer: { seen: old.seen }
+    });
     const next = await under.records.save({
       ...under.built(old, 2),
       ...("answer" in saved ? saved.answer : {})

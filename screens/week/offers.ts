@@ -2,9 +2,9 @@
  * What a cell offers a person: what can go in it, by what they typed, and which locks they can turn.
  * Today's: weekEditor's editorOptions and nearNames.js, generatedSchedule/editing.js and locks.js.
  */
-import type { CellAt } from "../records/edited.ts";
+import { isReached, type CellAt } from "../records/edited.ts";
 import type { CampWeek, LockChange } from "../records/records.ts";
-import { locksIn, OPEN } from "../records/slots.ts";
+import { locksIn, OPEN, slotOf } from "../records/slots.ts";
 import { ByHand, type Placeable } from "./by-hand.ts";
 import { awayIn, placedIn } from "./cells.ts";
 import { keyOf } from "./conflict.ts";
@@ -145,13 +145,13 @@ interface Lockable {
   readonly date: string;
   readonly group: string;
   readonly timeBlocks: readonly string[];
-  readonly isOpen: boolean;
+  readonly slot: string;
   readonly locked: boolean;
 }
 
 /**
- * The week's cells a lock can be turned on. Never a set time (LOCK-1.3). An empty cell where the
- * group is away is one only while a lock is left on it, so that it can be unlocked (LOCK-6.2).
+ * The week's placements and Open cells. An empty cell where the group is away is one only while a
+ * lock is left on it, so that it can be unlocked (LOCK-6.2).
  */
 function lockables({ opened, atCamp }: Week): Lockable[] {
   const isAway = awayIn(opened, atCamp);
@@ -162,14 +162,11 @@ function lockables({ opened, atCamp }: Week): Lockable[] {
         const timeBlocks = day.blocks
           .slice(row, row + rows)
           .map(({ id }) => id);
-        const isOpen = item === null;
         const locked = marks.slice(row, row + rows).includes(true);
-        const isLeftOut = isOpen
-          ? !locked && isAway(group, timeBlocks[0] ?? "")
-          : item.kind === "F" || item.kind === "R";
-        return isLeftOut
+        const slot = item === null ? OPEN : slotOf(item);
+        return slot === OPEN && !locked && isAway(group, timeBlocks[0] ?? "")
           ? []
-          : [{ date: day.date, group, timeBlocks, isOpen, locked }];
+          : [{ date: day.date, group, timeBlocks, slot, locked }];
       });
     })
   );
@@ -195,27 +192,31 @@ function lockChoices(
         (where.timeBlock === undefined ||
           one.timeBlocks.includes(where.timeBlock))
     );
-    // Keeping a cell empty is always a Lock on that one cell (LOCK-1.2).
-    const toLock = here.filter(({ isOpen }) => scope === "cell" || !isOpen);
-    const choice = (lock: boolean, cells: readonly Lockable[]): LockChoice => ({
-      scope,
-      name,
-      label: `${lock ? "Lock" : "Unlock"} ${name}`,
-      done: `${lock ? "Locked" : "Unlocked"} ${name.split(" · ").join(", ")}.`,
-      change: {
+    const choice = (lock: boolean): LockChoice[] => {
+      const change = {
         lock,
         date: where.date ?? null,
         group: where.group ?? null,
         timeBlock: where.timeBlock ?? null
-      },
-      cells: cells.flatMap((one) =>
-        one.timeBlocks.map((block) => keyOf({ ...one, timeBlock: block }))
-      )
-    });
-    return [
-      ...(toLock.some(({ locked }) => !locked) ? [choice(true, toLock)] : []),
-      ...(here.some(({ locked }) => locked) ? [choice(false, here)] : [])
-    ];
+      };
+      const reached = here.filter(({ slot }) => isReached(slot, change));
+      if (reached.every(({ locked }) => locked === lock)) {
+        return [];
+      }
+      return [
+        {
+          scope,
+          name,
+          label: `${lock ? "Lock" : "Unlock"} ${name}`,
+          done: `${lock ? "Locked" : "Unlocked"} ${name.split(" · ").join(", ")}.`,
+          change,
+          cells: reached.flatMap((one) =>
+            one.timeBlocks.map((block) => keyOf({ ...one, timeBlock: block }))
+          )
+        }
+      ];
+    };
+    return [...choice(true), ...choice(false)];
   };
   const row = byHand.rowName(spot);
   const day = week.dayName(date).long;

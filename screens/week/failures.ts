@@ -3,7 +3,7 @@
  * screens (force-app/main/default/lwc/errors, generatedSchedule, and the server's own refusals).
  */
 import type { Failure, Problem } from "../records/failure.ts";
-import type { CampWeek } from "../records/records.ts";
+import type { CampWeek, Item } from "../records/records.ts";
 import type { CampWords } from "./camp-words.ts";
 import type { LockChoice } from "./offers.ts";
 
@@ -16,7 +16,7 @@ const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
   signInNeeded: "Sign in to use Shoresh. If you just did, reload the page.",
   cantCheckSignIn:
     "Shoresh can't check your sign-in right now. Try again in a minute.",
-  notSetUp:
+  signInNotSetUp:
     "Shoresh isn't ready to use yet. Ask whoever looks after Shoresh at your camp to finish setting it up.",
   notOnTheList:
     "You're signed in, but you don't have access to Shoresh. Ask whoever looks after Shoresh at your camp to add you.",
@@ -148,11 +148,27 @@ function whyNotChanged(
   return failure.kind === "changedSince" ? CHANGED_SINCE : whyOf(failure);
 }
 
-/** A change made by hand that wasn't saved, or may not have been. `label`: its own words. */
-export function notChanged(label: string, failure: Failure): string {
-  return failure.kind === "noAnswer"
-    ? `Shoresh can't tell whether ${doing(label)} was saved. ${READ_AGAIN}`
-    : `Your change wasn't saved: ${label}. ${whyNotChanged(failure)}`;
+/**
+ * A change made by hand that wasn't saved, or may not have been. `label`: its own words; `items`:
+ * what it would have put in the week.
+ */
+export function notChanged(
+  label: string,
+  failure: Failure,
+  items: readonly Item[]
+): string {
+  if (failure.kind === "noAnswer") {
+    return `Shoresh can't tell whether ${doing(label)} was saved. ${READ_AGAIN}`;
+  }
+  const gone =
+    failure.kind === "refused" && failure.problem.says === "notSetUp"
+      ? items.find(({ id }) => id === failure.problem["activity"])
+      : undefined;
+  const why =
+    gone === undefined
+      ? whyNotChanged(failure)
+      : `${gone.name} was not found. It may have been deleted.`;
+  return `Your change wasn't saved: ${label}. ${why}`;
 }
 
 /** A Lock or Unlock that wasn't made, or may not have been. */

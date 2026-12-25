@@ -52,8 +52,20 @@ export class Screen {
     return this.#week.changeByHand(action);
   }
 
+  get can(): OpenedState["can"] {
+    return this.#week.state.can;
+  }
+
   reload(): Promise<void> {
     return this.#week.do("reload");
+  }
+
+  generate(): Promise<void> {
+    return this.#week.do("generate");
+  }
+
+  saveAgain(): Promise<void> {
+    return this.#week.do("saveAgain");
   }
 
   offers(at: CellAt, typed?: string): ReturnType<OpenWeek["offers"]> {
@@ -103,12 +115,29 @@ export async function until(isSo: () => boolean): Promise<void> {
   assert.ok(isSo(), "it never came");
 }
 
+/** These records' week, opened by one more person. */
+export async function openedOn(records: HandRecords): Promise<Screen> {
+  const screen = new Screen(records);
+  await until(() => screen.isOpen);
+  return screen;
+}
+
+/** The made-up camp's week as nobody has built it yet. */
+export function unbuilt(): Promise<Screen> {
+  const camp = handCamp(Array<string>(4).fill(", , , , "));
+  const { schedule } = camp;
+  return openedOn(
+    new HandRecords({
+      ...camp,
+      schedule: { ...schedule, option: null, notes: null }
+    })
+  );
+}
+
 /** The made-up camp's week, its Monday and its setup changed as given. */
-export async function opened(
+export function opened(
   monday?: readonly string[],
   setup: Partial<CampWeek> = {}
 ): Promise<Screen> {
-  const screen = new Screen(new HandRecords({ ...handCamp(monday), ...setup }));
-  await until(() => screen.isOpen);
-  return screen;
+  return openedOn(new HandRecords({ ...handCamp(monday), ...setup }));
 }

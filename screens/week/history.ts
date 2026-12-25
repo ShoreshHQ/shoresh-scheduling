@@ -2,6 +2,7 @@
  * Undo and Redo: the last 50 changes made by hand on this screen, each with its words and the locks
  * it found and left. Today's: weekEditor/history.js, and handEditSave.js for the locks.
  */
+import type { Item } from "../records/records.ts";
 import { takenBack, type Stretch } from "./runs.ts";
 
 /** One stretch of a change, and its cells' locks before it and after. */
@@ -14,6 +15,8 @@ export interface KeptStep {
   readonly id: number;
   readonly label: string;
   readonly changes: readonly KeptStretch[];
+  /** What it put in and took out, as named then: setup may have it no more when it is put back. */
+  readonly items: readonly Item[];
 }
 
 const MOST = 50;

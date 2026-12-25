@@ -56,7 +56,7 @@ threats. What is only true there:
   | ----------------- | ------ | ----------------------------------------------------------- |
   | `signInNeeded`    | 403    | No token, or not a good one                                 |
   | `cantCheckSignIn` | 503    | Access's keys can't be reached                              |
-  | `notSetUp`        | 503    | A sign-in setting is missing or wrong                       |
+  | `signInNotSetUp`  | 503    | A sign-in setting is missing or wrong                       |
   | `notOnTheList`    | 403    | Signed in, but not a person Shoresh knows, or no known role |
   | `notAllowed`      | 403    | Their role doesn't allow it                                 |
   | `fromAnotherSite` | 403    | A change that didn't come from Shoresh's own page           |
@@ -83,7 +83,7 @@ the browser it asks `POST /records/read` and `POST /records/save`; here the camp
 | Tables or stored documents?                    | **Tables for setup; one row a day for a week's grid**             | Setup records point at each other, so the database itself refuses a link to nothing, a value out of range or a link into another season. A day's grid is always read and written whole, and as one row a save writes 6 rows, not 840                                                                                      |
 | What is indexed?                               | **Nothing but the keys** (and the season's name, so no two match) | Every key starts with the season, so reading a season touches only its own rows. Each further index is another row written on every save, and the free plan counts them                                                                                                                                                   |
 | How does a save know something changed?        | **A revision on the season's setup and one on each week**         | Both are in the opaque `seen` a read gives and a save hands back. A save from an older week is `weekChangedSince`; from older setup, `setupChangedSince`. Whatever changes setup must give its season a new revision in the same transaction                                                                              |
-| The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26)                                                                                                                                           |
+| The same save twice?                           | **Answered as saved, with nothing written**                       | After "no answer" nobody can tell whether it was saved (API-1.126), so sending it again must be safe. Someone else having made the same change is no refusal either (CORE-6.26). It is answered with its own `seen`, so the screen reads the week again: a lock may have been put on it since (LOCK-4.4)                  |
 
 **A built week saved after setup changed is refused**, whichever place keeps the records, and the week is built
 again: a build takes a second, and the whole check doesn't have to run on the Worker. Salesforce's
@@ -100,7 +100,14 @@ and which were locked when the person made it, and what they hold after:
 - A cell that stays locked is refused by the core's lock gate (LOCK-4.13). Only Undo and Redo pass a
   lock, as they put back the locks of their own step (LOCK-5.2).
 
-A Lock or Unlock is about everything in its day or group, so one from an older week is refused.
+A Lock or Unlock is about everything in its day or group, so one from an older week is refused. One
+that waited behind other saves while someone else's change was read is as old, though it would go out
+with the newest `seen`: the screen doesn't send it, and says so (`screens/week/save-queue.ts`).
+
+**To settle before an AI connector reaches this store:** a change that names the locks it leaves passes
+the lock gate, and the store can't tell a real Undo from any other request that does so. Only the screen's
+Undo and Redo send one today. LOCK-4.13 says an AI's change is refused at a lock, so its door mustn't
+let it name them.
 
 ### When the tables change
 
@@ -202,6 +209,10 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 | Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
 | Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
 
+- **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
+  (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
+  week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of
+  a group's week 2.7 (2.9). They write 2 rows for a change in one day, and up to 6 for a lock.
 - **Rows and requests are nowhere near a limit:** 1,000 opens and 1,000 saves of the large camp in a day use 2% of the rows read and 6% of those written.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
   of the camp's object, and one that is asleep can't start at all, so no week can be opened or saved
@@ -216,18 +227,18 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 
 In the core's shape, as above. Read and save, 400 unless it says otherwise:
 
-| `says`                                             | When                                                                                    |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                    |
-| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                      |
-| `noSuchWeek`                                       | The season, program or week isn't there                                                 |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                        |
-| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell      |
-| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity, or the day, group and time block of what was moved, renamed or taken away |
-| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                  |
-| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                               |
-| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                |
-| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                 |
+| `says`                                             | When                                                                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                        |
+| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                                          |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                                     |
+| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                            |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                          |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                      |
+| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                   |
+| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                    |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                     |
 
 A Worker that can't reach its records answers 502 with nothing, which the browser reads as no answer.
 

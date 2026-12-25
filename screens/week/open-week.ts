@@ -217,6 +217,8 @@ export function openWeek(
   const checked = new WeakMap<Week, ReturnType<typeof checksNow>>();
   /** The week last built, as Save Again sends it. */
   let unsaved: BuiltWeekSave | undefined;
+  /** Whether the week is being read, so nothing starts that a second time. */
+  let isReading = false;
   /** Counts the builds started and stopped, so what one finds out after Cancel is dropped. */
   let latest = 0;
 
@@ -393,14 +395,14 @@ export function openWeek(
     show({
       ...state,
       days: isAnother ? daysOf(now) : state.days,
-      byHand: isLost ? null : byHandNow(queue),
+      byHand: isLost || isReading ? null : byHandNow(queue),
       said: said && {
         tone: said.tone,
         words: said.words,
         needsFreshPage:
           said.failure !== undefined && needsFreshPage(said.failure)
       },
-      can: isLost ? ["reload"] : []
+      can: isLost && !isReading ? ["reload"] : []
     });
     if (isAnother) {
       checksByHand(now).then(
@@ -415,9 +417,18 @@ export function openWeek(
   }
 
   // Nothing else can be started while this or a save goes on, so neither is ever late.
-  async function read(): Promise<void> {
-    // Changes by hand still on their way are in what is read.
-    await queue?.settled();
+  async function read(
+    saying = (now: OpenedState): string => `${now.week} as saved now.`
+  ): Promise<void> {
+    isReading = true;
+    try {
+      await readNow(saying);
+    } finally {
+      isReading = false;
+    }
+  }
+
+  async function readNow(saying: (now: OpenedState) => string): Promise<void> {
     const again = state.is === "open";
     // A week already on the screen stays there until its newer self is read.
     show(
@@ -425,6 +436,8 @@ export function openWeek(
         ? { ...state, byHand: null, can: [] }
         : { is: "opening", can: [] }
     );
+    // Changes by hand still on their way are in what is read.
+    await queue?.settled();
     const failed = (failure: Failure): void => {
       show({
         is: "notOpened",
@@ -442,10 +455,11 @@ export function openWeek(
       const now = await weekFrom(reply.answer);
       week = now;
       const isBuilt = now.opened.schedule.option !== null;
-      const next = await opened(now, {
-        said: again ? done(`${now.opened.week.name} as saved now.`) : null,
+      const open = await opened(now, {
+        said: null,
         can: isBuilt ? [] : ["generate"]
       });
+      const next = { ...open, said: again ? done(saying(open)) : null };
       show(isBuilt ? { ...next, byHand: takeByHand(now) } : next);
     } catch (error) {
       failed(failureOf(error));
@@ -478,15 +492,21 @@ export function openWeek(
       });
       return;
     }
-    const { placed, total } = built.checks?.filled ?? { placed: 0, total: 0 };
+    const generated = ({ week: name, checks }: OpenedState): string => {
+      const { placed, total } = checks?.filled ?? { placed: 0, total: 0 };
+      return `${name} generated. ${String(placed)} of ${String(total)} placed.`;
+    };
+    if (reply.answer.seen === change.seen) {
+      // It was there already, and may have locks on it since that aren't on this screen.
+      await read(generated);
+      return;
+    }
     const now = withSaved(from.opened, change);
     week = { ...from, opened: { ...now, seen: reply.answer.seen } };
     show({
       ...built,
       byHand: takeByHand(week),
-      said: done(
-        `${from.opened.week.name} generated. ${String(placed)} of ${String(total)} placed.`
-      ),
+      said: done(generated(built)),
       can: []
     });
   }

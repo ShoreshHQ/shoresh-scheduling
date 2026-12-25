@@ -7,6 +7,8 @@
  *   said too, and the week is read again (CORE-6.25).
  * - A cell someone else changed is asked about, never written over (LOCK-4.4). A cell they locked
  *   stays (LOCK-4.13).
+ * - A Lock or Unlock is about cells the person sees, all at once. One that waited while someone
+ *   else's change was read isn't sent: it would reach what they never saw (LOCK-4.4).
  * - Undo and Redo are changes like any other. Each puts back the locks of its step, but not where the
  *   person chose a lock since (LOCK-5.2).
  *
@@ -24,7 +26,7 @@ import type {
   Run,
   Saved
 } from "../records/records.ts";
-import { locksIn } from "../records/slots.ts";
+import { locksIn, slotsIn } from "../records/slots.ts";
 import { ByHand, type Step } from "./by-hand.ts";
 import {
   cellsOf,
@@ -39,7 +41,7 @@ import {
 import { CHANGED_SINCE, notChanged, notLocked } from "./failures.ts";
 import { History, undone, type KeptStep, type KeptStretch } from "./history.ts";
 import type { LockChoice } from "./offers.ts";
-import type { Stretch } from "./runs.ts";
+import { takenBack, type Stretch } from "./runs.ts";
 import type { Week } from "./week.ts";
 
 /** "Keep theirs or use yours": each cell someone else changed. */
@@ -94,11 +96,18 @@ interface HandChange {
 interface LockWaiting {
   readonly kind: "lock";
   readonly choice: LockChoice;
-  /** Takes back that the person chose these cells' locks. */
-  readonly unchoose: () => void;
+  /** The newest step when they chose it. */
+  readonly step: number;
+  /** How many times someone else's change had been read then (`#theirsRead`). */
+  readonly theirsRead: number;
 }
 
 type Waiting = HandChange | LockWaiting;
+
+const WEEK_CHANGED: Failure = {
+  kind: "changedSince",
+  problem: { says: "weekChangedSince" }
+};
 
 /** How often one is sent again with nothing new to ask before it is given up. */
 const MOST_TIMES = 2;
@@ -121,6 +130,19 @@ function lockedCells(days: readonly Day[]): Set<string> {
       )
     )
   );
+}
+
+/** Whether two copies of a week hold the same in the same cells, locks too. */
+function sameCells(one: Week, other: Week): boolean {
+  const cells = ({ opened }: Week): string =>
+    JSON.stringify(
+      opened.schedule.days.map((day) => [
+        day.date,
+        day.blocks.map(({ id }) => id),
+        day.groups.map(({ id }, g) => [id, slotsIn(day, g), locksIn(day, g)])
+      ])
+    );
+  return cells(one) === cells(other);
 }
 
 function marks(cells: ReadonlySet<string>, change: Stretch): boolean[] {
@@ -180,8 +202,10 @@ export class SaveQueue {
   #waiting: readonly Waiting[] = [];
   readonly #history = new History();
   #steps = 0;
-  /** The newest step when a person last chose each cell's lock. */
+  /** The newest step when a person last chose each cell's lock, by those that were made. */
   readonly #lockChosen = new Map<string, number>();
+  /** How many times the week was read with something in it someone else had changed. */
+  #theirsRead = 0;
   #asking: {
     readonly entry: HandChange;
     readonly plan: Extract<Plan, { is: "possible" }>;
@@ -252,12 +276,8 @@ export class SaveQueue {
     const { changes, label } = step;
     this.#steps += 1;
     const id = this.#steps;
-    const entry = this.#entry("edit", { id, label, changes });
-    this.#history.add({
-      id,
-      label,
-      changes: this.#withLocks(entry, this.#shown)
-    });
+    const entry = this.#entry("edit", { id, label, changes, items: [] });
+    this.#history.add(this.#stepOf(entry, this.#shown));
     this.#add(entry);
   }
 
@@ -276,22 +296,11 @@ export class SaveQueue {
   }
 
   lock(choice: LockChoice): void {
-    const before = choice.cells.map(
-      (cell) => [cell, this.#lockChosen.get(cell)] as const
-    );
-    choice.cells.forEach((cell) => this.#lockChosen.set(cell, this.#steps));
     this.#add({
       kind: "lock",
       choice,
-      unchoose: () => {
-        before.forEach(([cell, step]) => {
-          if (step === undefined) {
-            this.#lockChosen.delete(cell);
-          } else {
-            this.#lockChosen.set(cell, step);
-          }
-        });
-      }
+      step: this.#steps,
+      theirsRead: this.#theirsRead
     });
   }
 
@@ -337,7 +346,8 @@ export class SaveQueue {
     {
       id,
       label,
-      changes
+      changes,
+      items
     }: Omit<KeptStep, "changes"> & {
       readonly changes: readonly Stretch[];
     }
@@ -351,7 +361,7 @@ export class SaveQueue {
       step: label,
       label: `${done}${label}`,
       changes,
-      items: madeOn.itemsOf(changes),
+      items: madeOn.itemsOf(changes, items),
       intent: intentOf(days, changes),
       locksSeen: lockedCells(days),
       leaves: null,
@@ -385,12 +395,18 @@ export class SaveQueue {
     if (entry.turns === null) {
       return entry;
     }
+    const chosen = new Map(this.#lockChosen);
+    for (const one of this.#waiting) {
+      if (one.kind === "lock") {
+        one.choice.cells.forEach((cell) => chosen.set(cell, one.step));
+      }
+    }
     const locked = new Set(entry.locksSeen);
     for (const change of entry.turns) {
       cellsOf(change).forEach((at, i) => {
         const key = keyOf(at);
         const [found, left] = [change.locksBefore[i], change.locksAfter[i]];
-        const isChosen = (this.#lockChosen.get(key) ?? -1) >= entry.stepId;
+        const isChosen = (chosen.get(key) ?? -1) >= entry.stepId;
         if (found !== left && !isChosen) {
           if (left === true) {
             locked.add(key);
@@ -403,14 +419,20 @@ export class SaveQueue {
     return { ...entry, leaves: locked };
   }
 
-  /** A change with its cells' locks before it and after, for its Undo. */
-  #withLocks(entry: HandChange, on: Week): KeptStretch[] {
+  /** A change as Undo and Redo need it: its cells' locks, and what it put in and took out. */
+  #stepOf(entry: HandChange, on: Week): KeptStep {
     const after = lockedCells(made(on, entry).opened.schedule.days);
-    return entry.changes.map((change) => ({
-      ...change,
-      locksBefore: marks(entry.locksSeen, change),
-      locksAfter: marks(after, change)
-    }));
+    const { stepId: id, step: label, changes, items } = entry;
+    return {
+      id,
+      label,
+      changes: changes.map((change) => ({
+        ...change,
+        locksBefore: marks(entry.locksSeen, change),
+        locksAfter: marks(after, change)
+      })),
+      items: [...items, ...new ByHand(on).itemsOf(takenBack(changes))]
+    };
   }
 
   #add(entry: Waiting): void {
@@ -458,6 +480,12 @@ export class SaveQueue {
       if (entry === undefined || this.#asking !== null) {
         return;
       }
+      if (entry.kind === "lock" && entry.theirsRead !== this.#theirsRead) {
+        this.#waiting = this.#waiting.slice(1);
+        this.#showWaiting();
+        this.#tell(notLocked(entry.choice, WEEK_CHANGED));
+        continue;
+      }
       const change = this.#changeOf(entry);
       const reply = await this.#needs.save(change);
       this.#waiting = this.#waiting.slice(1);
@@ -495,6 +523,10 @@ export class SaveQueue {
     const week = made(this.#saved, entry);
     const opened: OpenedWeek = { ...week.opened, seen };
     this.#saved = { ...week, opened };
+    if (entry.kind === "lock") {
+      const { choice, step } = entry;
+      choice.cells.forEach((cell) => this.#lockChosen.set(cell, step));
+    }
     if (seen === change.seen) {
       // Someone else's change went in between: read, so it is on the screen and in the next save.
       if (!(await this.#readAgain())) {
@@ -525,10 +557,19 @@ export class SaveQueue {
     this.#say("done", note === null ? words : `${words}. ${note}`);
   }
 
-  /** The week as it is saved now; false when it can't be read, and what is saved isn't known. */
-  async #readAgain(): Promise<boolean> {
+  /**
+   * The week as it is saved now; false when it can't be read, and what is saved isn't known.
+   * `perhaps`: how it is if a save that wasn't answered was made all the same.
+   */
+  async #readAgain(perhaps: Week = this.#saved): Promise<boolean> {
     const week = await this.#needs.read();
     this.#isLost = week === null;
+    if (
+      week !== null &&
+      ![this.#saved, perhaps].some((mine) => sameCells(mine, week))
+    ) {
+      this.#theirsRead += 1;
+    }
     this.#saved = week ?? this.#saved;
     return week !== null;
   }
@@ -537,7 +578,6 @@ export class SaveQueue {
     if (failure.kind === "changedSince" && (await this.#readAgain())) {
       this.#showWaiting();
       if (entry.kind === "lock") {
-        entry.unchoose();
         this.#tell(notLocked(entry.choice, failure));
       } else {
         this.#settle(entry);
@@ -557,14 +597,11 @@ export class SaveQueue {
     const words =
       entry.kind === "lock"
         ? notLocked(entry.choice, failure)
-        : notChanged(entry.label, failure);
+        : notChanged(entry.label, failure, entry.items);
     this.#waiting = [];
     // What is saved isn't known here any more: undoing could only guess.
     this.#history.clear();
-    if (entry.kind === "lock") {
-      entry.unchoose();
-    }
-    await this.#readAgain();
+    await this.#readAgain(made(this.#saved, entry));
     // Whatever was changed while it was read again still waits.
     this.#showWaiting();
     this.#tell(
@@ -582,7 +619,7 @@ export class SaveQueue {
     const spot = byHand.spot(at);
     this.#tell(
       spot === null
-        ? notChanged(entry.label, { kind: "unexplained" })
+        ? notChanged(entry.label, { kind: "unexplained" }, entry.items)
         : byHand.lockedWords(spot)
     );
   }
@@ -678,7 +715,7 @@ export class SaveQueue {
 
   /** Sends a change as planned on the week as it is now, before those that waited behind it. */
   #sendAgain(entry: HandChange, plan: Extract<Plan, { is: "possible" }>): void {
-    const { kind, stepId, step } = entry;
+    const { kind, stepId } = entry;
     // An Undo or Redo of it still waiting was made from what the person saw, not from this.
     const isOfStep = (one: Waiting): one is HandChange =>
       one.kind !== "lock" && one.stepId === stepId;
@@ -689,12 +726,12 @@ export class SaveQueue {
       this.#history.forget(stepId);
     } else {
       // From now it is what is really saved that Undo takes back.
-      const changes = this.#withLocks({ ...again, leaves: null }, this.#saved);
+      const now = this.#stepOf({ ...again, leaves: null }, this.#saved);
       if (dropped.some((one) => one.kind === "undo")) {
         this.#history.putBack(stepId);
       }
-      this.#history.replace({ id: stepId, label: step, changes });
-      turns = turns && changes;
+      this.#history.replace(now);
+      turns = turns && now.changes;
     }
     this.#waiting = [
       this.#leaving({

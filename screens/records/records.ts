@@ -12,7 +12,7 @@
  *   saw it: two people can change the same day at once. Setup never refuses one (GEN-9.9). What is
  *   locked stays (LOCK-4.13).
  * - The same save sent again is answered `saved` again and changes nothing, so sending again after
- *   `noAnswer` is always safe.
+ *   `noAnswer` is always safe. It gets its own `seen` back, as others may have changed the week since.
  * - Nothing is thrown: what went wrong is a `Failure`.
  */
 import type { Answer } from "./failure.ts";
