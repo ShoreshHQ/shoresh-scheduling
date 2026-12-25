@@ -70,8 +70,10 @@ const NO_REPLY: FromServer = {
 export function thrown(failure: Failure): FromServer {
   switch (failure.kind) {
     case "refused":
+      // A rule of the camp's says why itself, in today's sentence.
       return refusalFromServer(
-        "That didn't work, and nothing was changed. Reload the page and try again.",
+        failure.problem["words"] ??
+          "That didn't work, and nothing was changed. Reload the page and try again.",
         [failure.problem.says, failure.problem.field ?? ""].join(" ")
       );
     case "changedSince":

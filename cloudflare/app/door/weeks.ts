@@ -7,15 +7,16 @@ import {
   scheduleRow,
   weekInputs
 } from "./translate.ts";
-import { DRAFT, draftOf } from "./here.ts";
+import { draftOf, textOr } from "./here.ts";
 import {
   changedSince,
   changedSinceStart,
   setupNow,
-  startedNow,
+  startedFrom,
   type SetupThen
 } from "./since.ts";
 import { inSentence } from "./words.ts";
+import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
 import type { Here, Row, Week } from "./here.ts";
@@ -37,8 +38,8 @@ const REQUEST = [
   "engineNotes"
 ];
 
-/** Roots' own part: which weeks are built, and the start of this one. */
-async function rootsPart(week: Week, schedules: Here["schedules"]) {
+/** Roots' own part (RootsTable): which weeks are built, and the start of the one shown. */
+async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
   const today = new Date();
   const iso = (ahead: number): string => {
     const at = new Date(
@@ -48,25 +49,33 @@ async function rootsPart(week: Week, schedules: Here["schedules"]) {
     );
     return `${String(at.getFullYear())}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
   };
-  const { id, startDate, endDate } = week.week;
-  const underWay = startDate <= iso(0) && iso(0) <= endDate;
-  const coming = iso(0) < startDate && startDate <= iso(7);
-  const drafts = (await schedules()).filter(
-    (one) => one.week === id && one.status === "Draft"
+  const underWay = weeks.find(
+    ({ startDate, endDate }) => startDate <= iso(0) && iso(0) <= endDate
   );
+  const built = (await schedules()).filter(
+    ({ status }) => status !== "Version"
+  );
+  const drafts = built.filter(({ status }) => status === "Draft");
+  const shown =
+    underWay ??
+    weeks.find(({ id }) => drafts.some((one) => one.week === id)) ??
+    weeks[0];
   const firstDay = (origin: string): Row | null =>
-    glimpse(drafts.find((one) => one.origin === origin)?.days[0]);
+    glimpse(
+      drafts.find((one) => one.week === shown?.id && one.origin === origin)
+        ?.days[0]
+    );
   return {
-    thisWeekId: underWay ? id : null,
-    shownWeekId: id,
-    builtWeekIds: [
-      ...new Set(
-        (await schedules())
-          .filter(({ status }) => status !== "Version")
-          .map((one) => one.week)
+    thisWeekId: underWay?.id ?? null,
+    shownWeekId: shown?.id ?? null,
+    builtWeekIds: weeks
+      .filter(({ id }) => built.some((one) => one.week === id))
+      .map(({ id }) => id),
+    soonWeekIds: weeks
+      .filter(
+        ({ startDate, endDate }) => startDate <= iso(7) && iso(0) <= endDate
       )
-    ],
-    soonWeekIds: underWay || coming ? [id] : [],
+      .map(({ id }) => id),
     generated: firstDay("Generated"),
     manual: firstDay("Manual")
   };
@@ -77,11 +86,53 @@ export function weeks(here: Here): Family {
   /** Setup as it was at each opening of a week, by what the opening said back (`seen`). */
   const openings = new Map<string, SetupThen>();
 
+  /** This week's own draft, once there is one. */
+  const draftIn = async ({ program, week }: Week): Promise<string | null> => {
+    const id = draftOf(program.id, week.id);
+    return (await schedules()).some((one) => one.id === id) ? id : null;
+  };
+
+  /** A program's other weeks to copy from (ScheduleSourceList): drafts of this kind, and what is saved. */
+  const sources = async (
+    { programId, weekId }: Sent,
+    origin: string
+  ): Promise<Row[]> => {
+    const { weeks } = await setup();
+    const isManual = origin === "Manual";
+    return (await schedules())
+      .filter(
+        (one) =>
+          one.program === programId &&
+          (one.week !== weekId || (isManual && one.status !== "Draft")) &&
+          (one.status !== "Draft" || one.origin === origin)
+      )
+      .flatMap((one) => {
+        const week = weeks.find(({ id }) => id === one.week);
+        return week === undefined
+          ? []
+          : [
+              {
+                id: one.id,
+                weekName: week.name,
+                name:
+                  one.name ??
+                  (isManual ? "Manual Build" : "Generated Schedule"),
+                isVersion: one.status === "Version",
+                isPublished: one.status === "Published",
+                savedAt: null,
+                namedByPublish: false
+              }
+            ];
+      });
+  };
+
   /** GeneratedSetupChanges.sentence. */
-  const setupChanged = async (seen: string): Promise<string> => {
+  const setupChanged = async (week: string, seen: string): Promise<string> => {
     const then = openings.get(seen);
     const names =
-      then === undefined ? [] : await changedSince(camp, then, { names: true });
+      then === undefined
+        ? []
+        : await changedSince(camp, then, week, { names: true });
     return `${names.join(", ") || "Setup"} changed since you opened this ${inSentence(await setup(), "Week")}. Open it again, then generate.`;
   };
 
@@ -90,11 +141,18 @@ export function weeks(here: Here): Family {
       seasonSetup: async () => ({
         schedules: (await schedules()).map(scheduleRow)
       }),
-      weekInputs: (week) => weekInputs(week, draftOf(week)),
-      roots: (week) => rootsPart(week, schedules)
+      weekInputs: async (week) => {
+        const draft = await draftIn(week);
+        return weekInputs(
+          week,
+          draft,
+          draft === null ? camp.notPlaced(week.program.id, week.week.id) : []
+        );
+      },
+      roots: (setup) => rootsPart(setup, schedules)
     },
     answers: {
-      "RootsController.getTable": async () => whole("roots", await opened()),
+      "RootsController.getTable": async () => whole("roots", await setup()),
       "GeneratedScheduleController.getInputs": async ({
         programId,
         weekId
@@ -113,35 +171,44 @@ export function weeks(here: Here): Family {
           );
         }
         const { season } = await setup();
+        const [program, weekId] = [
+          textOr(asked["programId"], ""),
+          textOr(asked["weekId"], "")
+        ];
+        const draft = draftOf(program, weekId);
         const notes = notesFrom(asked["engineNotes"]);
-        const answer = await camp.records.save({
-          what: "builtWeek",
-          season: season.id,
-          program: String(asked["programId"]),
-          week: String(asked["weekId"]),
-          seen: String(asked["revision"]),
-          option: Number(asked["option"]),
-          days: daysFrom(asked["days"]),
-          notes
-        });
+        const answer = await camp.records.save(
+          {
+            what: "builtWeek",
+            season: season.id,
+            program,
+            week: weekId,
+            seen: String(asked["revision"]),
+            option: Number(asked["option"]),
+            days: daysFrom(asked["days"]),
+            notes
+          },
+          [await startedFrom(camp, draft)]
+        );
         if ("failure" in answer) {
           if (answer.failure.kind === "changedSince") {
             return {
               conflict: true,
               message:
                 answer.failure.problem.says === "setupChangedSince"
-                  ? await setupChanged(String(asked["revision"]))
+                  ? await setupChanged(weekId, String(asked["revision"]))
                   : CHANGED_SINCE,
               locks: []
             };
           }
           throw thrown(answer.failure);
         }
-        await startedNow(camp, DRAFT);
-        const { schedule } = await opened();
+        const week = await opened(program, weekId);
+        const { schedule } = week;
+        const { published } = await whole("weekInputs", week);
         return {
           conflict: false,
-          scheduleId: DRAFT,
+          scheduleId: draft,
           revision: answer.answer.seen,
           versionId: null,
           locks: schedule.days.flatMap((day) =>
@@ -159,21 +226,22 @@ export function weeks(here: Here): Family {
               )
             )
           ),
-          published: null,
+          published,
           engineNotes: notes === null ? null : JSON.stringify(notes)
         };
       },
-      // Nothing here can make a Manual Build draft, another week or an accepted line yet: true, not made up.
+      // Nothing here can make a Manual Build draft or an accepted line yet: true, not made up.
       "ManualBuildController.getDraft": () => Promise.resolve(null),
-      "WeekApplyController.getWeekSources": () => Promise.resolve([]),
-      "ManualBuildController.getWeekSources": () => Promise.resolve([]),
+      "WeekApplyController.getWeekSources": (sent) =>
+        sources(sent, "Generated"),
+      "ManualBuildController.getWeekSources": (sent) => sources(sent, "Manual"),
       "WeekAccepts.accepted": () => Promise.resolve("[]"),
       // Any difference but a name is said, never worked out here (since.ts).
       "SetupMatchController.getSetupChanges": async ({ scheduleId }) => {
         const week = await ofSchedule(scheduleId);
         const off = (kind: "activity" | "group"): string[] =>
           week.weekExceptions.flatMap((one) => one[kind] ?? []);
-        const changed = await changedSinceStart(camp, scheduleId);
+        const changed = await changedSinceStart(camp, week.week.id, scheduleId);
         return {
           changes: [],
           dots: [],

@@ -6,8 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import { appCamp } from "../app/camps.ts";
-import type { Camp } from "../app/door/set-times.ts";
+import { campWithTimes, type Camp } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { replyTo } from "./engine.ts";
 import { withSalesforceIds } from "./sf-ids.ts";
@@ -34,7 +33,7 @@ describe("the app's weeks, built by the Rust core", () => {
 
   for (const { key } of trialCamps()) {
     // Its set times go through with it.
-    const camp = withSalesforceIds(appCamp(key)) as Camp;
+    const camp = withSalesforceIds(campWithTimes(key)) as Camp;
     it(`say on the ${key} camp what today's says as it builds`, async () => {
       const input = await app.inputOf(camp, 1);
       const request = await app.requestFor(input);
@@ -93,7 +92,7 @@ describe("the app's weeks, built by the Rust core", () => {
   }
 
   it("stops at what changes a week and isn't sent to the core yet", async () => {
-    const input = await app.inputOf(appCamp("medium"), 1);
+    const input = await app.inputOf(campWithTimes("medium"), 1);
     for (const more of [
       { imported: [{ dateValue: "2026-07-06" }] },
       { replacedDates: ["2026-07-06"] },

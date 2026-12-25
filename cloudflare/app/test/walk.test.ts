@@ -4,6 +4,7 @@
  * that isn't so, and at anything the browser complains about (chrome.ts).
  */
 import assert from "node:assert/strict";
+import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -56,12 +57,20 @@ const opened = (page: Page): Promise<void> =>
 const cellsOf = async (page: Page): Promise<string[]> =>
   (await page.locator(BUILT_CELL).allInnerTexts()).map((text) => text.trim());
 
+/** This camp's week is built and kept in this tab. */
+const keptWeek = (page: Page, camp: string): Promise<unknown> =>
+  page.waitForFunction(
+    (one) =>
+      (sessionStorage.getItem(`app-kept ../camps/${one}.json`) ?? "").includes(
+        '"schedules":[{'
+      ),
+    camp
+  );
+
 /** Generated, saved in this tab, and settled. */
 async function built(page: Page): Promise<string[]> {
   await page.locator(BUILT_CELL).first().waitFor();
-  await page.waitForFunction(
-    () => sessionStorage.getItem("app-week ../camps/medium.json") !== null
-  );
+  await keptWeek(page, "medium");
   await page.waitForTimeout(1200);
   const cells = await cellsOf(page);
   assert.ok(cells.filter((text) => text !== "").length > 30);
@@ -99,16 +108,19 @@ async function finger(page: Page) {
   const session = await page.context().newCDPSession(page);
   const send = async (
     type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
-    at?: { x: number; y: number }
+    ...at: { x: number; y: number }[]
   ): Promise<void> => {
     await session.send("Input.dispatchTouchEvent", {
       type,
-      touchPoints: at === undefined ? [] : [at]
+      touchPoints: at.map((one, id) => ({ ...one, id }))
     });
   };
   return {
     down: (at: { x: number; y: number }) => send("touchStart", at),
     move: (at: { x: number; y: number }) => send("touchMove", at),
+    /** The first finger still there, and another put down. */
+    second: (first: { x: number; y: number }, at: { x: number; y: number }) =>
+      send("touchStart", first, at),
     up: () => send("touchEnd"),
     cancel: () => send("touchCancel"),
     /** The long press's own menu, as a browser would open it now. */
@@ -271,7 +283,7 @@ describe("the app, walked", () => {
       assert.equal(await page.locator('[data-id="busy"]').count(), 0);
       assert.equal(
         await page.evaluate(() =>
-          sessionStorage.getItem("app-week ../camps/medium.json")
+          sessionStorage.getItem("app-kept ../camps/medium.json")
         ),
         null
       );
@@ -415,6 +427,26 @@ describe("the app, walked", () => {
       await touch.pressLong({ x: 5, y: 5 });
       assert.deepEqual(await heard(), ["contextmenu"]);
 
+      // A second finger ends the drag, over a cell that would take it: nothing is dropped.
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.move(to);
+      await touch.second(to, from);
+      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      // Nor does it pick anything up, however long both are held.
+      await page.waitForTimeout(600);
+      assert.deepEqual(await heard(), []);
+      await touch.up();
+      assert.deepEqual(await heard(), []);
+
+      // Let go off the page, after a cell that would take it: nothing is dropped.
+      await touch.down(from);
+      await page.waitForTimeout(400);
+      await touch.move(to);
+      await touch.move({ x: -20, y: to.y });
+      await touch.up();
+      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+
       // The handle that stretches a cell has the finger to itself.
       const handle = await page.evaluate(() => {
         const all = (root: ParentNode): Element[] =>
@@ -450,13 +482,148 @@ describe("the app, walked", () => {
       assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
     }));
 
+  it("shows a hand edit that is refused as refused, and the week as it was", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        const cells = await built(page);
+        const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
+        const from = await middle(movable.nth(0));
+        const to = await middle(movable.nth(1));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 9, from.y + 9, { steps: 3 });
+        await page.mouse.move(to.x, to.y, { steps: 12 });
+        await page.mouse.up();
+        const refusal = page.locator(".scheduler-refusal:visible").first();
+        await refusal.waitFor();
+        await picture(page, "18-refused-hand-edit");
+        const says = await refusal.innerText();
+        assert.match(says, /That isn't here yet\./);
+        assert.doesNotMatch(says, /can't tell/);
+        assert.deepEqual(await cellsOf(page), cells);
+        await page.reload();
+        await page.locator(BUILT_CELL).first().waitFor();
+        await page.waitForTimeout(1200);
+        assert.deepEqual(await cellsOf(page), cells);
+      },
+      { allowed: notYet(SAVE_SLOTS) }
+    ));
+
+  it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "staff").click();
+      const names = page.locator('[data-screen="staff"] lightning-input input');
+      const named = (): Promise<string[]> =>
+        names.evaluateAll((all) =>
+          all.map((one) => (one as HTMLInputElement).value)
+        );
+      await names.first().waitFor();
+      const before = await named();
+      // The table's last row is the blank one, for a new person.
+      await names.last().fill("Robin Example");
+      await names.last().press("Enter");
+      await page.getByRole("button", { name: "Delete Robin Example" }).waitFor({
+        state: "attached"
+      });
+      await page.reload();
+      await names.first().waitFor();
+      assert.ok((await named()).includes("Robin Example"));
+      await picture(page, "20-added-row");
+      const at = (await named()).indexOf("Robin Example");
+      await names.nth(at).fill("Robin Sample");
+      await names.nth(at).press("Enter");
+      await saved(page).waitFor();
+      await names.nth(at).hover();
+      await page
+        .getByRole("button", { name: "Delete Robin Sample" })
+        .first()
+        .click();
+      const sure = page
+        .locator("dialog, [role=dialog], [role=alertdialog]")
+        .getByRole("button", { name: "Delete Robin Sample" });
+      await picture(page, "21-delete-question");
+      await sure.click();
+      await page.waitForTimeout(800);
+      assert.deepEqual(await named(), before);
+      await page.reload();
+      await names.first().waitFor();
+      assert.deepEqual(await named(), before);
+    }));
+
+  it("says once that what this tab kept couldn't be read, and opens the camp as it started", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        const news = page.getByRole("alert").filter({
+          hasText:
+            "Your changes in this tab couldn't be read, so this camp is back to how it started."
+        });
+        await news.waitFor();
+        assert.equal(await news.count(), 1);
+        await picture(page, "22-changes-lost");
+        await page.reload();
+        await opened(page);
+        await page.waitForTimeout(800);
+        assert.equal(await news.count(), 0);
+      },
+      {
+        start: (page) =>
+          page.addInitScript(() => {
+            if (sessionStorage.getItem("damaged-once") === null) {
+              sessionStorage.setItem("damaged-once", "yes");
+              sessionStorage.setItem("app-kept ../camps/medium.json", "[{");
+            }
+          }),
+        allowed: ["What this tab kept can't be read, so it isn't used."]
+      }
+    ));
+
+  it("says a full tab didn't keep a built week, and shows none", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        const refusal = page.locator(".scheduler-refusal:visible").first();
+        await refusal.waitFor();
+        await picture(page, "19-full-tab");
+        const says = await refusal.innerText();
+        assert.match(says, /This browser didn't keep it\./);
+        assert.doesNotMatch(says, /can't tell/);
+        assert.deepEqual(
+          (await cellsOf(page)).filter((text) => text !== ""),
+          []
+        );
+        assert.equal(await saved(page).count(), 0);
+      },
+      {
+        start: (page) =>
+          page.addInitScript(() => {
+            Storage.prototype.setItem = function (key: string, text: string) {
+              if (key.startsWith("app-kept")) {
+                throw new DOMException("Full", "QuotaExceededError");
+              }
+              // As the browser's own does it.
+              this[key] = text;
+            };
+          })
+      }
+    ));
+
   it("says in setup when each set time meets, as the week has it", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
       for (const [name, says] of [
         ["Fixed activities", /Lunch[^]*Period 5/],
         ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
-        ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Everyone/]
+        ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Lower Camp/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();
         await page.waitForTimeout(900);
@@ -629,11 +796,21 @@ describe("the app, walked", () => {
       {
         start: (page) =>
           page.route("**/medium.json", async (route) => {
-            const camp = (await (await route.fetch()).json()) as {
-              program: object;
-            };
+            const camp = (await (await route.fetch()).json()) as KeptCamp;
             await route.fulfill({
-              json: { ...camp, program: { ...camp.program, days: [] } }
+              json: {
+                ...camp,
+                seasons: camp.seasons.map(({ setup, ...season }) => ({
+                  ...season,
+                  setup: {
+                    ...setup,
+                    programs: setup.programs.map((one) => ({
+                      ...one,
+                      days: []
+                    }))
+                  }
+                }))
+              }
             });
           })
       }
@@ -759,7 +936,7 @@ describe("the app, walked", () => {
       async (page) => {
         await opened(page);
         await menu(page, "generatedSchedule").click();
-        await page.locator(GENERATE).click();
+        // A week no one has built is laid down by the core, so it can't open without it.
         const refusal = page.locator(".scheduler-refusal:visible").first();
         await refusal.waitFor();
         await picture(page, "16-not-explained");
@@ -830,11 +1007,7 @@ describe("the app, walked", () => {
           assert.equal(await page.title(), `${name} · Shoresh`);
           await menu(page, "generatedSchedule").click();
           await page.locator(GENERATE).click();
-          await page.waitForFunction(
-            (one) =>
-              sessionStorage.getItem(`app-week ../camps/${one}.json`) !== null,
-            key
-          );
+          await keptWeek(page, key);
           await page.waitForTimeout(1200);
           kept.set(key, await cellsOf(page));
           await picture(page, `18-${key}`);

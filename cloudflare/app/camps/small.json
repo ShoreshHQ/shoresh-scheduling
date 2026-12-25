@@ -19,5 +19,14 @@
     }
   ],
   "electiveTimes": [],
-  "coverages": []
+  "places": [],
+  "coverages": [
+    {
+      "id": "cov1",
+      "recurringActivity": "rec1",
+      "electiveSet": null,
+      "division": null,
+      "group": "g00"
+    }
+  ]
 }
