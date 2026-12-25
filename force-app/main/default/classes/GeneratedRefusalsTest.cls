@@ -961,7 +961,7 @@ private class GeneratedRefusalsTest {
       GeneratedWeekSave filled = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(filled.days[0], period1A, 'Soccer');
       Assert.areEqual(
-        'Group A · Monday · Period 1 is locked.',
+        'Locked: Group A · Monday · Period 1',
         GeneratedTestData.refusal(filled)
       );
       // A Rebuild leaving it Open: saved.

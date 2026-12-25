@@ -71,7 +71,7 @@ describe("a week changed by hand, walked", () => {
           await page.keyboard.press("Enter");
           const notice = week.within.locator('[data-id="notice"]');
           await notice.waitFor();
-          assert.match(await notice.innerText(), /is locked\./);
+          assert.match(await notice.innerText(), /^Locked: /);
           await picture(page, `21-${key}-locked-is-refused`);
           await page.keyboard.press("Delete");
           await page.waitForTimeout(500);

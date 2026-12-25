@@ -728,7 +728,7 @@ taken out; the Apex tests run only in CI.
       changed, so nobody's Lock is removed or covered unseen;
     - **one lock gate** (2026-11-30, LOCK-4.13, `LockGate`): a run that would make a cell locked
       before the edit hold anything else, or make a locked placement longer or shorter, is
-      refused ("… is locked."), even when the screen saw the lock (a run that makes the
+      refused ("Locked: …"), even when the screen saw the lock (a run that makes the
       placement just before it longer or shorter names that block's lock too, `previousLock`: seen
       locked, refused; locked since, a conflict); builds go by the same gate
       (`GeneratedChecks`). Only an Undo or Redo (`locksAfter`) passes. The person unlocks first,
@@ -779,7 +779,7 @@ taken out; the Apex tests run only in CI.
 35. **Builds keep locks; the server enforces them.** Rebuild, Try another and Fill the open
     cells keep every locked cell (the engine gets them as `locks`). On save the server keeps the
     stored locks whatever the screen sends, and refuses a build that changes a locked cell:
-    _Group A · Monday · Period 2 is locked._ (group, day, time block in the camp's words).
+    _Locked: Group A · Monday · Period 2_ (group, day, time block in the camp's words).
     **Start over** clears every lock, after keeping its "Before Start over" version, which keeps
     them.
 36. **The data module** (`c/shoreshGeneratedWeek`): `loadWeek` gives the engine the stored locks
@@ -910,7 +910,7 @@ saveSlots`, §33), so every cell it changes is locked (decision 2). A run keeps 
 40. **A locked cell asks for its Unlock, it doesn't unlock** (§37: nothing unlocks without the
     director choosing Unlock). Enter or a click on a locked cell (the editor's `unlockrequest`)
     makes the Lock menu offer that cell (_Unlock Bunk 3 · Monday · Period 2_), keeps focus on
-    the cell, and says _Bunk 3 · Monday · Period 2 is locked._ (the editor's own refusal, ADR
+    the cell, and says _Locked: Bunk 3 · Monday · Period 2_ (the editor's own refusal, ADR
     0008; the Lock menu offering the cell shows where its Unlock is, so no sentence says so). A
     Lock or Unlock saved clears that line. The Lock menu's cell is the one keyboard focus last
     reached in the editor (`cellfocus`). A hand edit that meets a lock someone made meanwhile ends in "<cell> is
@@ -1461,7 +1461,7 @@ reload…"; `GeneratedEngineNotesTest`; a hand edit's notes (5): `GeneratedHandE
    reminded of in the Why list's setup rows. A cell a fixed or recurring activity is cleared or
    moved away from by hand is locked **empty** (`GeneratedEdits.lock`, and the editor's
    `foldRun`, cases shared in `GeneratedEditLocksTest`), so Rebuild and Fill the open cells keep it
-   Open; a build filling it is refused (_… is locked._). Checked by `GeneratedRefusalsTest`
+   Open; a build filling it is refused (_Locked: …_). Checked by `GeneratedRefusalsTest`
    `aFixedActivityClearedByHandStaysOpenThroughABuild`.
 2. **Whole-week saves still hold the engine to every rule** (§18, `GeneratedChecks`,
    `GeneratedClosures`), on the cells that changed. A locked cell is never a changed cell

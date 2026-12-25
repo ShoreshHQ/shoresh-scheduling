@@ -464,12 +464,12 @@ describe("locked cells", () => {
       [place(cell(1, 1), "Swim"), "Bunk 2 · Monday · Period 2"]
     ] as const) {
       await screen.do(action);
-      assert.match(screen.said ?? "", /is locked\.$/, where);
+      assert.match(screen.said ?? "", /^Locked: /, where);
       assert.equal(screen.now.said?.tone, "problem");
     }
     assert.deepEqual(screen.records.sent, []);
     await screen.do(place(cell(0, 4), "Art"));
-    assert.equal(screen.said, "Bunk 1 · Monday · Period 4 is locked.");
+    assert.equal(screen.said, "Locked: Bunk 1 · Monday · Period 4");
     await screen.lock(cell(0, 4), "Unlock Bunk 1 · Monday · Period 5");
     screen.is(0, "Swim*, , Lunch, Hike, ^");
     await screen.do(place(cell(0, 4), "Art"));
@@ -482,7 +482,7 @@ describe("locked cells", () => {
       ...Array<string>(3).fill(", , , , ")
     ]);
     await screen.do(place(cell(0, 0), "Art"));
-    assert.equal(screen.said, "Bunk 1 · Monday · Period 1 is locked.");
+    assert.equal(screen.said, "Locked: Bunk 1 · Monday · Period 1");
     assert.equal(screen.offers(cell(0, 0))?.locked, true);
     assert.deepEqual(screen.records.sent, []);
   });
@@ -545,13 +545,13 @@ describe("locked cells", () => {
   it("clearing one kept empty says it is locked (LOCK-1.2)", async () => {
     const screen = await opened(LOCKED);
     await screen.do(place(cell(1, 1), null));
-    assert.equal(screen.said, "Bunk 2 · Monday · Period 2 is locked.");
+    assert.equal(screen.said, "Locked: Bunk 2 · Monday · Period 2");
   });
 
   it("a set time doesn't move onto a locked cell", async () => {
     const screen = await opened(LOCKED);
     await screen.do(move(cell(1, 2), cell(1, 1)));
-    assert.equal(screen.said, "Bunk 2 · Monday · Period 2 is locked.");
+    assert.equal(screen.said, "Locked: Bunk 2 · Monday · Period 2");
   });
 });
 
@@ -674,7 +674,7 @@ describe("changes made faster than they save", () => {
     void screen.do(place(cell(0, 0), "Hike"));
     assert.equal(
       screen.said,
-      "Bunk 1 · Monday · Period 1 is locked.",
+      "Locked: Bunk 1 · Monday · Period 1",
       "locked by the first"
     );
     void screen.do(undo);
@@ -984,7 +984,7 @@ describe("someone else changed the week since", () => {
     screen.records.byAnother(theirs(0, "Swim*, , Lunch, Hike, ^"));
     await screen.do(place(cell(0, 0), "Art"));
     screen.is(0, "Swim*, , Lunch, Hike, ^");
-    assert.equal(screen.said, "Bunk 1 · Monday · Period 1 is locked.");
+    assert.equal(screen.said, "Locked: Bunk 1 · Monday · Period 1");
     assert.equal(screen.now.byHand?.undo, null);
   });
 

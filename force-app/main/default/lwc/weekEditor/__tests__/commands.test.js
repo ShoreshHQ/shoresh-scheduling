@@ -190,7 +190,7 @@ describe("clear", () => {
       "Bunk 4 (Lakeside) · Monday: Soccer, Gym games"
     );
     expect(lockedWords(ctx, { day: 0, group: 0, block: 0 })).toMatch(
-      /^Bunk 4 \(Hilltop\) · Monday · /
+      /^Locked: Bunk 4 \(Hilltop\) · Monday · /
     );
     // Counter-case: a group no other shares a name with keeps its own name.
     expect(clearDayTool(ctx, 0, 2).name).toBe("Bunk 3 · Monday");

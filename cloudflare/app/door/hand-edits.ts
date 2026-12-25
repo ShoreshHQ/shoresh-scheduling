@@ -33,7 +33,7 @@ const LOCKS = new Map<unknown, boolean>([
   ["Unlock", false]
 ]);
 
-/** "Bunk 1 (Juniors) · Monday · Period 2 is locked." (LockedCellWords) */
+/** "Locked: Bunk 1 (Juniors) · Monday · Period 2" (LockedCellWords) */
 async function lockedWords(
   { setup }: Here,
   week: Week,
@@ -45,7 +45,7 @@ async function lockedWords(
   const group = day?.groups.find(({ id }) => id === at["group"])?.name ?? "";
   const block =
     day?.blocks.find(({ id }) => id === at["timeBlock"])?.name ?? "";
-  return `${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block} is locked.`;
+  return `Locked: ${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block}`;
 }
 
 /** Why a change by hand wasn't made, as Apex says it. */
