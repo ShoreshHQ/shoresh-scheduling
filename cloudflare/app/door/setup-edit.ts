@@ -2,8 +2,7 @@
 import {
   rowKinds,
   type Kind,
-  type RowChange,
-  type SeasonSetup
+  type RowChange
 } from "../../../screens/records/setup.ts";
 import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
@@ -11,6 +10,7 @@ import {
   notFound,
   type About,
   type CampInTab,
+  type KeptWeek,
   type KeptRow,
   type SetupEdit
 } from "./camp.ts";
@@ -227,6 +227,8 @@ export class Edit implements SetupEdit {
 export interface Now {
   readonly now: FullSetup;
   readonly words: Words;
+  /** The weeks built by then. */
+  readonly weeks: readonly KeptWeek[];
   readonly edit: Edit;
 }
 
@@ -244,11 +246,11 @@ export async function changing<T>(
 }> {
   let made: { readonly answer: T } | undefined;
   const weeksFollowed = await camp.changeSetup(
-    (setup: SeasonSetup) => {
+    (setup, weeks) => {
       const edit = new Edit();
       const now = fullSetup(setup, camp);
       made = {
-        answer: plan({ now, words: setupWordsOf(setup.campWords), edit })
+        answer: plan({ now, words: setupWordsOf(setup.campWords), weeks, edit })
       };
       return edit;
     },

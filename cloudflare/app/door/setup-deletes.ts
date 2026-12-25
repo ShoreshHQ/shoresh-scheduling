@@ -246,13 +246,18 @@ export async function deletePreview(
 export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   const about = { of: sent["recordId"], gone: gone(), named: "" };
-  const there = await schedulesIn(camp);
-  await changing(camp, about, ({ now, words, edit }) => {
+  await changing(camp, about, ({ now, words, weeks, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
-    // Asked in the change's own turn, so nothing is published in between. The question before it
-    // doesn't say so of a program or a week: today only the delete does.
+    // Asked in the change's own turn, so nothing is built or published in between. The question
+    // before it doesn't say so of a program or a week: today only the delete does.
     const why =
-      whyInUse(now, words, term, row.id, runsIn(camp, there)) ??
+      whyInUse(
+        now,
+        words,
+        term,
+        row.id,
+        runsIn(camp, schedulesIn(camp, weeks))
+      ) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);
