@@ -389,6 +389,47 @@ describe("match setup with a special event in a cell", () => {
   });
 });
 
+describe("match setup with a special day in a cell", () => {
+  it("says one deleted from setup is gone, and says nothing of one still there", async () => {
+    await weeks.start("Manual", ONE);
+    const zoo = await added("SpecialDay", { Name: "Zoo" });
+    await weeks.put("Manual", ONE, [0, "g00", 1], [`D:${zoo}`]);
+    const lines = async (): Promise<string[]> =>
+      (
+        (await ask("SetupMatchController.getSetupChanges", {
+          scheduleId: weeks.draft("Manual", ONE)
+        })) as { changes: { lines: { reason: string | null }[] }[] }
+      ).changes.flatMap(({ lines: some }) =>
+        some.map(({ reason }) => reason ?? "")
+      );
+    assert.deepEqual(await lines(), []);
+    await weeks.setup({ do: "delete", kind: "specialDays", id: zoo });
+    assert.deepEqual(await lines(), ["Deleted from setup"]);
+  });
+});
+
+describe("a season read with a blank season", () => {
+  it("is the season the screens open on, for Roots and for setup", async () => {
+    const roots = await ask("RootsController.getTable", { seasonId: SEASON });
+    const setup = await ask("SeasonSetupController.getSeasonSetupInCamp", {
+      campId: "camp"
+    });
+    for (const blank of ["", null]) {
+      assert.deepEqual(
+        await ask("RootsController.getTable", { seasonId: blank }),
+        roots
+      );
+      assert.deepEqual(
+        await ask("SeasonSetupController.getSeasonSetupInCamp", {
+          campId: "camp",
+          seasonId: blank
+        }),
+        setup
+      );
+    }
+  });
+});
+
 /** Week 1 built, as the elective seats need before a linked choice can be made. */
 const build = async (): Promise<void> => {
   const week = await hereIn(weeks.camp).opened("p2", "w2");
@@ -492,6 +533,14 @@ describe("a guess about a linked choice", () => {
       field: "periods"
     });
     assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
+  });
+
+  it("is among what deleting its season takes", async () => {
+    await linkedChoice();
+    const asked = await ask("SeasonSetupController.deletePreview", {
+      recordId: SEASON
+    });
+    assert.match(JSON.stringify(asked), /1 linked choice/i);
   });
 
   it("is no longer listed once its linked choice is deleted", async () => {
