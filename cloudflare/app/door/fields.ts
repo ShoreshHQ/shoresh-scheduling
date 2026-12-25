@@ -220,6 +220,17 @@ export function asRecord(
   );
 }
 
+/** Every field of a kind that is kept, by Salesforce's name for it. */
+export const keptFields = (term: Term): readonly string[] => {
+  const { fields, hasDays } = describedAs(term);
+  return [
+    "Name",
+    ...[...fields, ...(hasDays === true ? WEEKDAYS : [])].map((field) =>
+      named(FIELD, term, field)
+    )
+  ];
+};
+
 export const termOf = (objectApiName: unknown): Term | undefined =>
   TERMS.find((term) => OBJECT[term] === objectApiName);
 

@@ -47,12 +47,15 @@ files, and stops the build at a notice or a library it has no licence for.
 
 ## Answering a family's calls
 
-All of it goes in the family's own file in `door/`; no shared file changes.
+A family's answers go in its own files in `door/`. A shared one (`camp.ts`, `kept.ts`, `here.ts`) changes only for
+what no family can do alone: something that must be kept in the same step as the camp, or that every family must
+be held to. Versions and hand edits each had one. Say it in the PR, with who else reads it.
 
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
-- **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept` and your
-  own shape. A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
+- **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
+  is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
+  today's words first what a person can get wrong (a note too long). A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
   that is started, so what changed in setup since can be said.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
@@ -64,7 +67,9 @@ All of it goes in the family's own file in `door/`; no shared file changes.
 - **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
   published is that family's part (`weekInputs.published`), and a build answers with it.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
-  which refuses to build a week with one until then.
+  which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
+  has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
+  `setup-merge.ts` (what happens at a merged location).
 - **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
   refused, never dropped.
 - **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
