@@ -132,7 +132,14 @@ export const runOf = (
 export function copyInto(
   target: readonly Filling[],
   source: readonly Day[],
-  rules: WeekRules
+  rules: WeekRules,
+  {
+    skipGroups = new Set(),
+    noSuchDay = `not in this ${rules.words.sIn("Week")}`
+  }: {
+    readonly skipGroups?: ReadonlySet<string>;
+    readonly noSuchDay?: string;
+  } = {}
 ): { readonly runs: Run[]; readonly leftOut: string[] } {
   const runs: Run[] = [];
   const leftOut: string[] = [];
@@ -171,7 +178,7 @@ export function copyInto(
   const copyGroup = (from: Day, sg: number, to: Placed<Filling>): void => {
     const { day, slots } = to.it;
     const group = from.groups[sg];
-    if (group === undefined) {
+    if (group === undefined || skipGroups.has(group.id)) {
       return;
     }
     const g = day.groups.findIndex(({ id }) => id === group.id);
@@ -209,7 +216,7 @@ export function copyInto(
   }
   for (const { it, name } of from.values()) {
     if (it.groups.some((_, g) => placementsIn(slotsIn(it, g)).length > 0)) {
-      leftOut.push(`${name}: not in this ${rules.words.sIn("Week")}`);
+      leftOut.push(`${name}: ${noSuchDay}`);
     }
   }
   return { runs, leftOut };

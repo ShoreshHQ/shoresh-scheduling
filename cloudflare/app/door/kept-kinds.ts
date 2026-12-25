@@ -4,6 +4,7 @@
  * kept. A new kind is a line here; its shape stays in its family's own file.
  */
 import type { Shape } from "../../../screens/records/shape.ts";
+import { accepted } from "./accepted-lines.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
 import {
@@ -13,7 +14,6 @@ import {
   locationType,
   more
 } from "./setup-rows.ts";
-import { started } from "./since.ts";
 import { carriedSpecials } from "./week-specials.ts";
 
 export const KINDS = {
@@ -23,8 +23,8 @@ export const KINDS = {
   scheduleFacts: facts,
   /** The special days and events one was published with. */
   publishedSpecials: carriedSpecials,
-  /** Setup as it was when a schedule was started or built. */
-  startedFrom: started,
+  /** What a person said is fine in a schedule, under its id. */
+  acceptedLines: accepted,
   campNamed,
   archivedSeasons: archivedSeason,
   locationTypes: locationType,

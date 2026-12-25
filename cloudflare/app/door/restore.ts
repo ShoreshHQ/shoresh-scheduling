@@ -1,8 +1,7 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
 import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
-import { draftOf, type Here, type Week } from "./here.ts";
-import { startedAs } from "./since.ts";
+import type { Here, Week } from "./here.ts";
 import {
   KEPT_FIRST,
   listed,
@@ -66,7 +65,7 @@ export function deleteVersion(
       `"${name ?? ""}" is the ${inSentence(week, "Week")} as it was imported, which is kept as it came in, so it can't be deleted.`
     );
   }
-  here.camp.keep(withoutSchedule(here.camp, id));
+  here.camp.keep(withoutSchedule(id));
 }
 
 /**
@@ -95,10 +94,7 @@ async function intoGenerated(
               // The engine's notes were about the week it replaces.
               notes: null
             },
-            beside: [
-              ...keptFirst,
-              startedAs(camp, version.id, draftOf(program.id, which.id))
-            ]
+            beside: keptFirst
           }
         : null
   );
@@ -120,7 +116,7 @@ export async function restoreInto(
   const keptFirst =
     draft.days.length === 0
       ? []
-      : newSchedule(camp, draft, { name: keptAs, reason: "AutoSaved" }).rows;
+      : newSchedule(draft, { name: keptAs, reason: "AutoSaved" }).rows;
   if (draft.origin === "Generated") {
     return intoGenerated(here, draft.week, version, keptFirst);
   }
@@ -131,8 +127,7 @@ export async function restoreInto(
   }
   camp.keep([
     ...keptFirst,
-    scheduleRowOf({ ...now, days: version.days, revision: now.revision + 1 }),
-    startedAs(camp, version.id, draft.id)
+    scheduleRowOf({ ...now, days: version.days, revision: now.revision + 1 })
   ]);
   return true;
 }

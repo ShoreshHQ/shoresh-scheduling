@@ -476,7 +476,6 @@ describe("today's screens' door, over the camp in this tab", () => {
     t.mock.method(console, "error", () => undefined);
     const storage = tab();
     const camp = open(storage);
-    const setup = [["groups g00", "null"]];
     const good = {
       schedules: VERSION,
       scheduleFacts: {
@@ -485,7 +484,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         reason: "SavedByHand",
         publishedAt: null
       },
-      startedFrom: { id: "v1", setup },
+      acceptedLines: { id: "v1", lines: [{ k: "short|a1", s: null, n: 2 }] },
       campNamed: { id: "v1", name: "Maple Grove" },
       archivedSeasons: { id: "v1" },
       locationTypes: {
@@ -508,7 +507,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         "scheduleFacts",
         { id: "v1", savedAt: null, reason: "Lost", publishedAt: null }
       ],
-      ["startedFrom", { id: "v1", setup: [7] }],
+      ["acceptedLines", { id: "v1", lines: [{ k: "short|a1", s: null }] }],
       ["locationTypes", { id: "v1", name: "Water" }],
       ["goneHolders", { id: 1 }],
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
@@ -890,86 +889,15 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.equal((await inputs()).option, null);
     });
 
-    it("says what changed in setup since it was opened, and since it was built", async () => {
+    it("says what changed in setup since it was opened", async () => {
       const camp = open(tab());
       const { revision } = await inputs();
-      const changes = async (): Promise<string | null> =>
-        (
-          (await ask("SetupMatchController.getSetupChanges", {
-            scheduleId: DRAFT
-          })) as { problem: string | null }
-        ).problem;
       await rename("Acorn Owls", "Acorns");
       assert.equal(
         await conflict(save(camp, revision)),
         "Acorn Owls changed since you opened this Session. Open it again, then generate."
       );
       await save(camp, (await inputs()).revision);
-      assert.equal(await changes(), null);
-      // The week says names as they are now, so a name alone is no difference.
-      await rename("Oak Owls", "Acorn Owls");
-      assert.equal(await changes(), null);
-
-      const { activities, offTimes } = await camp.setup();
-      const [swim] = activities;
-      const [off] = offTimes;
-      assert.ok(swim && off);
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: { ...swim, length: 2 } },
-          {
-            do: "add",
-            kind: "offTimes",
-            row: { ...off, id: "ot5", activity: "a3" }
-          },
-          // What only another week has is no change to this one.
-          {
-            do: "add",
-            kind: "weeks",
-            row: {
-              id: "w9",
-              name: "Week 9",
-              startDate: "2026-08-03",
-              endDate: "2026-08-07",
-              sortOrder: 9
-            }
-          },
-          {
-            do: "add",
-            kind: "weekExceptions",
-            row: {
-              id: "we9",
-              week: "w9",
-              activity: "a1",
-              location: null,
-              group: null,
-              fixedActivity: null,
-              recurringActivity: null
-            }
-          }
-        ]
-      }));
-      assert.match(
-        (await changes()) ?? "",
-        /^Shoresh can't compare this Session .* made: Swim, Dance\.$/
-      );
-      // Back as it was: no difference.
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: swim },
-          { do: "delete", kind: "offTimes", id: "ot5" }
-        ]
-      }));
-      assert.equal(await changes(), null);
-      // Changed, then built again: the build is of setup as it now is.
-      await camp.changeSetup(() => ({
-        rows: [
-          { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-        ]
-      }));
-      assert.match((await changes()) ?? "", /made: Swim\.$/);
-      await save(camp, (await inputs()).revision);
-      assert.equal(await changes(), null);
     });
 
     it("is kept whole or not at all by a full tab, which says so and shows the week it has", async () => {
@@ -992,15 +920,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         const built = await inputs();
         assert.equal(built.option, 1);
 
-        // A week over one it has: setup's changes are still told from the build that was kept.
-        const { activities } = await camp.setup();
-        const [swim] = activities;
-        assert.ok(swim);
-        await camp.changeSetup(() => ({
-          rows: [
-            { do: "change", kind: "activities", row: { ...swim, length: 2 } }
-          ]
-        }));
+        // Over a week it has, too.
         const { revision: now } = await inputs();
         full = true;
         await assert.rejects(
@@ -1011,11 +931,6 @@ describe("today's screens' door, over the camp in this tab", () => {
         for (const one of [camp, open(storage)]) {
           answerWith(doorOver(one));
           assert.equal((await inputs()).option, 1);
-          const { problem } = (await ask(
-            "SetupMatchController.getSetupChanges",
-            { scheduleId: DRAFT }
-          )) as { problem: string | null };
-          assert.match(problem ?? "", /made: Swim\.$/);
         }
       }
     });

@@ -65,8 +65,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
   is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
-- **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one that is
-  started, so what changed in setup since can be said.
+- **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
@@ -85,6 +84,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Changes made by hand** are `hand-edits.ts` on both screens. The generated week's go through `camp.records`, whose
   rules decide them, locks included. To put whole days in its place use `camp.records.replace`, which is given the
   week as it is when its turn comes and refuses it all when that isn't the week that was seen.
+- **Setup and a week, cell by cell,** is `setup-match.ts`, over `match-day.ts` (one day's changes), `match-carry.ts`
+  (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
+  over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
@@ -97,9 +99,6 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 
 A season with more than one program opens in setup, but not its weeks: the store can't read the places another
 program fills yet, and would double-book them.
-
-Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
-what changed since the week was made and says the two can't be compared yet.
 
 ## Before this goes online for people to use
 

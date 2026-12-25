@@ -1,0 +1,201 @@
+/**
+ * What Apply to other weeks makes of one week's days (WeekApplyPlan, WeekApplyClear, WeekApplyKeep):
+ * what the other week doesn't have comes off, then its cells go in as a week started from another's do
+ * (copy-week.ts). What is locked, away or missing stays, and is said. Nothing is saved here.
+ */
+import type { Day, Run } from "../../../screens/records/records.ts";
+import {
+  locksIn,
+  OPEN,
+  ownerOf,
+  slotsIn
+} from "../../../screens/records/slots.ts";
+import {
+  byPlace,
+  copyInto,
+  filling,
+  holds,
+  nameIn,
+  placementsIn,
+  runOf,
+  type Filling,
+  type Placement
+} from "./copy-week.ts";
+import type { WeekRules } from "./week-rules.ts";
+
+export interface ApplyPlan {
+  /** On each day what comes off first, then what goes in. */
+  readonly runs: readonly Run[];
+  readonly cellsChanging: number;
+  readonly keptLocked: string[];
+  readonly leftOut: string[];
+}
+
+interface From {
+  readonly days: readonly Day[];
+  readonly weekName: string;
+  /** Groups away in that week. */
+  readonly away: ReadonlySet<string>;
+}
+
+/** The first of a placement's time blocks the other day doesn't have, or undefined. */
+const blockLacking = (
+  { blocks }: Day,
+  { first, length }: Placement,
+  from: Day
+): string | undefined =>
+  blocks
+    .slice(first, first + length)
+    .find(({ id }) => !from.blocks.some((one) => one.id === id))?.name;
+
+/** Cells that end up with something else: taken off and put back is no change. */
+function cellsChangedBy(runs: readonly Run[]): number {
+  const cells = new Map<string, { was: string; now: string }>();
+  for (const { date, group, timeBlocks, before, after } of runs) {
+    for (const [i, block] of timeBlocks.entries()) {
+      const key = [date, group, block].join("|");
+      const was = cells.get(key)?.was ?? before[i] ?? OPEN;
+      cells.set(key, { was, now: after[i] ?? OPEN });
+    }
+  }
+  return [...cells.values()].filter(({ was, now }) => was !== now).length;
+}
+
+/**
+ * `target` and `from` say names as lines should. `groups`: the program's, in order, as lines name them.
+ * `relocks`: on Generated Schedule what is already the same is taken off and put back, so that it is
+ * locked as all that is copied is, and a Rebuild keeps the whole repeated week (WEEK-6.20).
+ */
+export function applyPlan(
+  target: readonly Day[],
+  from: From,
+  rules: WeekRules,
+  {
+    groups,
+    relocks
+  }: {
+    readonly groups: readonly { readonly id: string; readonly name: string }[];
+    readonly relocks: boolean;
+  }
+): ApplyPlan {
+  const working = target.map(filling);
+  const runs: Run[] = [];
+  const keptLocked: string[] = [];
+  const noDay: string[] = [];
+  const stays = new Set<string>();
+  const cantGo: string[] = [];
+
+  const away = new Set<string>();
+  for (const { id, name } of groups) {
+    if (rules.away.has(id)) {
+      stays.add(
+        `${name}: away this ${rules.words.sIn("Week")}, stays as it is`
+      );
+      away.add(id);
+    } else if (from.away.has(id)) {
+      stays.add(`${name}: away in ${from.weekName}, stays as it is`);
+      away.add(id);
+    }
+  }
+
+  /** Whether one taken off would go back exactly; if not it is left as it is. */
+  const canGoBack = (
+    { day }: Filling,
+    g: number,
+    { first, length, slot }: Placement
+  ): boolean =>
+    rules.whyNotItem(slot) === null &&
+    day.blocks
+      .slice(first, first + length)
+      .every(({ id }) => rules.atCamp(day.groups[g]?.id ?? "", id));
+
+  const placementOff = (
+    to: Filling,
+    g: number,
+    placement: Placement,
+    other: { readonly day: Day; readonly row: readonly string[] },
+    said: string
+  ): void => {
+    const { day, slots } = to;
+    const { first, length, slot } = placement;
+    const line = `${nameIn(day, slot)} · ${said}`;
+    const clear = (): void => {
+      runs.push(runOf(day, g, placement, "clear"));
+      slots[g]?.fill(OPEN, first, first + length);
+    };
+    if (
+      locksIn(day, g)
+        .slice(first, first + length)
+        .includes(true)
+    ) {
+      keptLocked.push(`${line} · ${day.blocks[first]?.name ?? ""}`);
+      return;
+    }
+    if (holds(day, placement, other, other.row)) {
+      if (relocks && canGoBack(to, g, placement)) {
+        clear();
+      }
+      return;
+    }
+    const lacking = blockLacking(day, placement, other.day);
+    if (lacking !== undefined) {
+      stays.add(`${line}: ${from.weekName} has no ${lacking}, stays as it is`);
+    } else if (ownerOf(slot).startsWith("S:")) {
+      cantGo.push(`${line}: ${rules.whyNotItem(slot) ?? ""}`);
+    } else {
+      clear();
+    }
+  };
+
+  const clearDay = (to: Filling, other: Day, dayName: string): void => {
+    const { day, slots } = to;
+    for (const [g, group] of day.groups.entries()) {
+      if (away.has(group.id)) {
+        continue;
+      }
+      const said = `${group.name} · ${dayName}`;
+      const og = other.groups.findIndex(({ id }) => id === group.id);
+      if (og === -1) {
+        stays.add(`${said}: not in ${from.weekName}, stays as it is`);
+        continue;
+      }
+      const row = slots[g] ?? [];
+      const locks = locksIn(day, g);
+      for (const [b, { name }] of day.blocks.entries()) {
+        if (row[b] === OPEN && locks[b] === true) {
+          keptLocked.push(`Locked empty · ${said} · ${name}`);
+        }
+      }
+      const otherRow = { day: other, row: slotsIn(other, og) };
+      for (const placement of placementsIn(row)) {
+        placementOff(to, g, placement, otherRow, said);
+      }
+    }
+  };
+
+  const others = byPlace(from.days, ({ date }) => date, rules);
+  for (const [place, { it, name }] of byPlace(
+    working,
+    ({ day }) => day.date,
+    rules
+  )) {
+    const other = others.get(place)?.it;
+    if (other === undefined) {
+      // A short week's days only: the others have nothing to repeat.
+      noDay.push(`${name}: stays as it is`);
+    } else {
+      clearDay(it, other, name);
+    }
+  }
+  const copied = copyInto(working, from.days, rules, {
+    skipGroups: away,
+    noSuchDay: "that week has no such day"
+  });
+  const all = [...runs, ...copied.runs];
+  return {
+    runs: all,
+    cellsChanging: cellsChangedBy(all),
+    keptLocked,
+    leftOut: [...noDay, ...stays, ...cantGo, ...copied.leftOut]
+  };
+}

@@ -9,7 +9,6 @@ import { refusalFromServer } from "./errors.ts";
 import type { Row, Week } from "./here.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
-import { startedAs } from "./since.ts";
 import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
 import { inSentence } from "./words.ts";
 
@@ -95,7 +94,6 @@ export function changed(one: Listed): KeptRow[] {
 
 /** A draft's days as a schedule of its own: a version, for a reason, or the published schedule. */
 export function newSchedule(
-  camp: CampInTab,
   draft: Draft,
   as: { readonly name: string } & (
     | { readonly reason: "SavedByHand" | "AutoSaved" }
@@ -126,7 +124,6 @@ export function newSchedule(
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
       }),
-      startedAs(camp, draft.id, made),
       ...(isPublished
         ? [
             {
@@ -145,8 +142,7 @@ export const carriedBy = (camp: CampInTab, published: string): Special[] =>
   camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
 
 /** A version taken away, with all that is known of it. */
-export const withoutSchedule = (camp: CampInTab, gone: string): KeptRow[] => [
+export const withoutSchedule = (gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
-  { kind: FACTS, id: gone, row: null },
-  startedAs(camp, null, gone)
+  { kind: FACTS, id: gone, row: null }
 ];

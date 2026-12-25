@@ -10,7 +10,6 @@ import { refusalFromServer } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
 import type { Schedule } from "./schedules.ts";
-import { startedFrom } from "./since.ts";
 import { scheduleRowOf } from "./version-rows.ts";
 import { weekRules } from "./week-rules.ts";
 
@@ -76,7 +75,6 @@ async function start(
     week,
     withRuns(blank.days, runs, itemsNow(setup))
   );
-  const started = await startedFrom(camp, draft.id, week.week.id);
   // Looked for and kept with nothing waited for between, so a week is only ever started once.
   const there = manualDraftOf(here, programId, weekId);
   if (there !== undefined) {
@@ -85,7 +83,7 @@ async function start(
       startedBySomeoneElse: true
     };
   }
-  camp.keep([scheduleRowOf(draft), started]);
+  camp.keep([scheduleRowOf(draft)]);
   return {
     ...(await openManualDraft(here, draft)),
     notPlaced: blank.notPlaced,

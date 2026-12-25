@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
-import { startedFrom } from "../app/door/since.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   answerWith,
@@ -99,10 +98,10 @@ const says = (sentence: string) => (error: unknown) => {
 const build = async (): Promise<string> => {
   const week = await hereIn(camp).opened(CAMP.program.id, CAMP.week.id);
   const id = `generated-${week.program.id}-${week.week.id}`;
-  const saved = await camp.records.save(
-    { ...generated(week, 1), season: SEASON.id },
-    [await startedFrom(camp, id, week.week.id)]
-  );
+  const saved = await camp.records.save({
+    ...generated(week, 1),
+    season: SEASON.id
+  });
   assert.ok("answer" in saved);
   return id;
 };
