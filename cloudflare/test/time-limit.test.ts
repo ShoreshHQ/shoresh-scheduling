@@ -19,6 +19,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { stillRunning } from "../local/processes.ts";
 import { startProgram, temporaryFolder } from "../local/program.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
@@ -52,14 +53,11 @@ function hanging(name: string, how: string): string {
     ${how}`;
 }
 
-function runs(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Not one that has ended and that the system hasn't cleared away yet: signalling it would still
+ * work, for the moment that takes once whoever started it has ended too.
+ */
+const runs = (pid: number): boolean => stillRunning([pid]).length > 0;
 
 /** Chromes whose profile is in this folder. */
 function chromesIn(folder: string): string[] {
@@ -250,8 +248,13 @@ it("what can't be deleted keeps no program running, nor any other folder", () =>
     assert.deepEqual([kept.pid, goes.pid].filter(runs), []);
     assert.equal(existsSync(kept.own), true, "it was to be undeletable");
     assert.equal(existsSync(goes.own), false);
-    chmodSync(path.join(kept.own, "in"), 0o700);
   } finally {
+    // Whatever failed above, or deleting would fail too and hide it.
+    for (const one of readdirSync(folder)) {
+      if (one.startsWith("kept-")) {
+        chmodSync(path.join(folder, one, "in"), 0o700);
+      }
+    }
     rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   }
 });
