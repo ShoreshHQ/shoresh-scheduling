@@ -23,6 +23,23 @@ const id = (name: string): string => `[data-id="${name}"]:visible`;
 const part = (page: Page, name: string) =>
   page.locator("c-choices-import").locator(id(name));
 
+/** The small camp has no electives yet: brought in as a list, as a person would first. */
+async function addElectives(page: Page): Promise<void> {
+  await page.locator('c-menu [data-screen="electives"]').click();
+  await page
+    .locator('[data-id="electives-list-import"] [data-id="open"]')
+    .click();
+  const list = page.locator('[data-id="list-import"]:visible');
+  await list.locator('[data-id="file"]').setInputFiles({
+    name: "electives.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Elective set,Activity,Seats\r\nChugim,Archery,10\r\nChugim,Swim,10"
+    )
+  });
+  await list.locator('[data-id="save"]').click();
+  await list.locator('[data-id="saved"]').waitFor();
+}
 async function buildTheWeek(page: Page): Promise<void> {
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await page.locator('c-menu [data-screen="generatedSchedule"]').click();
@@ -86,7 +103,7 @@ describe("a choices sheet imported in Chrome", () => {
     const camp = campWithTimes(key);
     const [first = "", second = ""] = camp.groups.map(({ name }) => name);
     const [set] = camp.electiveSets;
-    const run = `${set?.name ?? ""} · ${camp.week.name}`;
+    const run = `${set?.name ?? "Chugim"} · ${camp.week.name}`;
     const already = camp.campers.length;
     const sheet: Cells = [
       HEAD,
@@ -99,6 +116,11 @@ describe("a choices sheet imported in Chrome", () => {
       chrome.walked(
         DESK,
         async (page) => {
+          if (set === undefined) {
+            await page.locator('c-roots [data-card="weeks"]').waitFor();
+            await addElectives(page);
+            await page.locator('c-menu [data-screen="roots"]').click();
+          }
           await buildTheWeek(page);
           await openImport(page);
           await give(page, "choices.xlsx", workbook({ Choices: sheet }));
@@ -160,8 +182,8 @@ describe("a choices sheet imported in Chrome", () => {
           await part(page, "remembered").waitFor();
           assert.equal(
             await page
-              .locator("c-choices-import [data-settle]:visible")
-              .filter({ hasText: "Photo Club" })
+              .locator("c-choices-import [data-settle]:visible .n")
+              .getByText("Photo Club", { exact: true })
               .count(),
             0
           );
