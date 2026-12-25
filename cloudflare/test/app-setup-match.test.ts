@@ -729,6 +729,29 @@ describe("a trip or special event", () => {
     });
   }
 
+  it("set up and put in a cell keeps it, and once deleted from setup is taken out", async () => {
+    const { id } = (await ask("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "SpecialEvent__c",
+        Season__c: "season",
+        Name: "Carnival"
+      }
+    })) as { id: string };
+    await weeks.put("Manual", ONE, [0, "g00", 1], [`S:${id}`]);
+    await recurring("b1", "b1", 1);
+    const there = dotsOf(await previewOf("Manual"));
+    assert.equal(there[`${MONDAY}|g00|b1`], undefined);
+    await updateAll("Manual");
+    assert.equal((await row("g00"))[1], `S:${id}`);
+
+    await weeks.setup({ do: "delete", kind: "specialEvents", id });
+    const preview = await previewOf("Manual");
+    assert.equal(dotsOf(preview)[`${MONDAY}|g00|b1`], "Deleted from setup");
+    await updateAll("Manual");
+    // What setup has there comes in its place.
+    assert.equal((await row("g00"))[1], "R:rec9");
+  });
+
   it("leaves the rest of a run it is partly over, starting again after it", async () => {
     noted("T", "Zoo Trip", "1,,,1,2,");
     for (const week of [ONE, TWO] as const) {

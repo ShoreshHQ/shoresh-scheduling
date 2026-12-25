@@ -62,7 +62,7 @@ fn check(camp: &Value, days: &[Value]) -> usize {
     let t = Terms::new(camp.get("campWords"));
     let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
     let cx = check_model(camp, &model, &parts, Vec::new());
-    check_week(&shown, &cx, &t).bends.len()
+    check_week(&shown, &cx, &t).dots.len()
 }
 
 fn median(mut xs: Vec<f64>) -> f64 {

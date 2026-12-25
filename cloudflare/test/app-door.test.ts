@@ -498,7 +498,30 @@ describe("today's screens' door, over the camp in this tab", () => {
       p: null
     };
     const good = {
-      schedules: VERSION,
+      schedules: {
+        ...VERSION,
+        days: [
+          {
+            date: "2026-07-06",
+            blocks: [
+              {
+                id: "b0",
+                name: "Period 1",
+                startTime: "09:00",
+                endTime: "09:45"
+              }
+            ],
+            groups: [{ id: "g00", name: "Acorns" }],
+            items: [{ kind: "A", id: "a1", name: "Archery" }],
+            rows: ["1"],
+            locks: []
+          }
+        ]
+      },
+      rainMarks: {
+        id: "v1",
+        days: [{ date: "2026-07-06", cells: ["g00|b0|a1"] }]
+      },
       scheduleFacts: {
         id: "v1",
         savedAt: "2026-07-01T14:05:09.120Z",
@@ -657,6 +680,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       ["acceptedLines", { id: "v1", lines: [{ k: "short|a1", s: null }] }],
       ["locationTypes", { id: "v1", name: "Water" }],
       ["goneHolders", { id: 1 }],
+      ["rainMarks", { id: "v1", days: [{ date: "2026-07-06", cells: [""] }] }],
       ["setupMore", { id: "v1", locationType: null, notes: 7 }],
       ["learned", { ...good.learned, inBin: "no" }],
       ["learnedEvents", { ...good.learnedEvents, what: "invented" }],

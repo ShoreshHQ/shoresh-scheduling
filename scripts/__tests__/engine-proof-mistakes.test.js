@@ -1,0 +1,103 @@
+/**
+ * How a run of deliberate mistakes ends (scripts/engine-proof.sh mutants), with a stand-in for cargo:
+ * its tests fail when the code says "noticed", and pass whatever else a mistake writes.
+ */
+const { execFileSync, spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const SCRIPT = path.join(__dirname, "..", "engine-proof.sh");
+const CARGO = `#!/usr/bin/env bash
+case "$*" in clean* | *--no-run*) exit 0 ;; esac
+if grep -q noticed code.txt; then
+  echo "test a_rule ... FAILED"
+  echo "test result: FAILED. 4 passed; 1 failed; 0 ignored"
+  exit 101
+fi
+echo "test result: ok. 5 passed; 0 failed; 0 ignored"
+`;
+let at;
+
+const mistake = (to) =>
+  `--- a/core/code.txt\n+++ b/core/code.txt\n@@ -1 +1 @@\n-right\n+${to}\n`;
+
+/** The run's exit code and all it said, for these files in the patch folder. */
+function run(files) {
+  const code = path.join(at, "code");
+  const patches = path.join(code, "core", "mistakes");
+  fs.mkdirSync(patches, { recursive: true });
+  fs.mkdirSync(path.join(at, "bin"));
+  fs.writeFileSync(path.join(at, "bin", "cargo"), CARGO, { mode: 0o755 });
+  fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
+  for (const [name, text] of Object.entries(files)) {
+    fs.writeFileSync(path.join(patches, name), text);
+  }
+  const git = (...args) => execFileSync("git", ["-C", code, ...args]);
+  git("init", "-q");
+  git("add", ".");
+  git(
+    ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
+    ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
+  );
+  const { status, stdout, stderr } = spawnSync(
+    "bash",
+    [SCRIPT, "mutants", "core/mistakes"],
+    {
+      encoding: "utf8",
+      env: {
+        PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
+        HOME: at,
+        PROOF_CODE: code,
+        PROOF_WORK: path.join(at, "work")
+      }
+    }
+  );
+  return { status, said: stdout + stderr };
+}
+
+describe("engine-proof.sh mutants", () => {
+  beforeEach(() => {
+    at = fs.mkdtempSync(path.join(os.tmpdir(), "engine-proof-"));
+  });
+  afterEach(() => fs.rmSync(at, { recursive: true, force: true }));
+
+  it("passes when every mistake was caught", () => {
+    const { status, said } = run({ "1-a.patch": mistake("noticed") });
+    expect(said).toContain("1 caught, 0 survived");
+    expect(status).toBe(0);
+  });
+
+  it("fails naming each mistake no test noticed", () => {
+    const { status, said } = run({
+      "1-a.patch": mistake("noticed"),
+      "2-b.patch": mistake("missed"),
+      "3-c.patch": mistake("missed too")
+    });
+    expect(status).not.toBe(0);
+    expect(said).toContain("no test noticed: 2-b.patch 3-c.patch.");
+  });
+
+  it("passes a mistake said to change nothing, and shows why", () => {
+    const { status, said } = run({
+      "1-a.patch": mistake("the same"),
+      "changes-nothing.txt": "1-a.patch: the sort after it puts them back\n"
+    });
+    expect(said).toContain("the sort after it puts them back");
+    expect(said).toContain("0 survived, 1 known to change nothing");
+    expect(status).toBe(0);
+  });
+
+  it.each([
+    ["says so of one a test caught", "1-a.patch: no reason", "is wrong about"],
+    ["gives no reason", "1-a.patch: ", "gives no reason for 1-a.patch"],
+    ["names no patch there", "9-z.patch: gone", "which is no patch"]
+  ])("fails when changes-nothing.txt %s", (_, line, why) => {
+    const { status, said } = run({
+      "1-a.patch": mistake("noticed"),
+      "changes-nothing.txt": line
+    });
+    expect(status).not.toBe(0);
+    expect(said).toContain(why);
+  });
+});

@@ -22,8 +22,10 @@ import {
 import type { Here, Row, Week } from "./here.ts";
 import { openSchedule } from "./open-schedule.ts";
 import { seenBy } from "./restore.ts";
-import { editOf, runsSent } from "./runs-sent.ts";
+import { rainAfter, rainRow } from "./rain-marks.ts";
+import { editOf, editSent, type EditSent } from "./runs-sent.ts";
 import { scheduleRowOf } from "./version-rows.ts";
+import { isWeekOf } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
 
 const LOCKS = new Map<unknown, boolean>([
@@ -60,8 +62,12 @@ async function refusal(
     return refusalFromServer(await lockedWords(here, week, failure.problem));
   }
   if (says === "notSetUp") {
+    // What Apex names: a special event, an elective set, or (the rest) an activity.
+    const term =
+      { S: "SpecialEvent", E: "ElectiveSet" }[failure.problem["kind"] ?? ""] ??
+      "Activity";
     return refusalFromServer(
-      `That ${inSentence(week, "Activity")} was not found. It may have been deleted.`
+      `That ${inSentence(week, term)} was not found. It may have been deleted.`
     );
   }
   if (field.endsWith(".date")) {
@@ -88,12 +94,12 @@ const answered = async (
   revision: revision ?? null
 });
 
-const readRuns = (edits: unknown): Row[] => {
-  const runs = runsSent(edits);
-  if (runs === null) {
+const readEdit = (edits: unknown): EditSent => {
+  const edit = editSent(edits);
+  if (edit === null) {
     throw refusalFromServer(UNREADABLE);
   }
-  return runs;
+  return edit;
 };
 
 async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
@@ -101,7 +107,7 @@ async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
   const asked = (sent["request"] ?? {}) as Sent;
   // The engine's notes: the records take out the reasons of the cells an edit changes themselves.
   refuseTheRest(asked, ["scheduleId", "edits", "revision", "engineNotes"]);
-  const runs = readRuns(asked["edits"]);
+  const { runs, rain } = readEdit(asked["edits"]);
   const { id, week } = await draftToEdit(
     here,
     asked["scheduleId"],
@@ -109,9 +115,28 @@ async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
   );
   const seen = seenBy(week, asked["revision"]);
   const { days } = week.schedule;
+  const marks = rainAfter(rain, week.rain, days);
+  const beside = marks === null ? [] : [rainRow(id, marks)];
+  if (runs.length === 0 && marks !== null) {
+    // A rainy day with nothing to switch, only marks to leave.
+    const which = {
+      season: week.season.id,
+      program: week.program.id,
+      week: week.week.id
+    };
+    const kept = await here.camp.records.replace(which, (now) =>
+      isWeekOf(seen, now) ? { week: now, beside } : null
+    );
+    return answered(here, id, {
+      isMade: kept !== null,
+      revision: kept ?? seen
+    });
+  }
   const edit = editOf(runs, { ...week, seen }, { days, hasLocks: true });
   const answer =
-    "failure" in edit ? edit : await here.camp.records.save(edit.answer);
+    "failure" in edit
+      ? edit
+      : await here.camp.records.save(edit.answer, beside);
   if (!("failure" in answer)) {
     return answered(here, id, { isMade: true, revision: answer.answer.seen });
   }
@@ -125,42 +150,47 @@ async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
 /** Manual Build's draft is a schedule kept here, with no locks to stand in the way (LOCK-4.8). */
 async function saveManual(here: Here, sent: Sent): Promise<Row> {
   refuseTheRest(sent, ["scheduleId", "edits"]);
-  const runs = readRuns(sent["edits"]);
+  const { runs, rain } = readEdit(sent["edits"]);
   const { id, week } = await draftToEdit(here, sent["scheduleId"], "Manual");
   // Read and kept with nothing waited for between them, so no other save comes in the middle.
   const now = keptSchedules(here).find((one) => one.id === id);
   if (now === undefined) {
     throw refusalFromServer(CHANGED_SINCE);
   }
+  const marks = rainAfter(rain, week.rain, now.days);
   const edit = editOf(runs, week, { days: now.days, hasLocks: false });
   const made =
-    "failure" in edit
-      ? edit
-      : savedByHand(
-          {
-            days: now.days,
-            // Any but none: a manual week is there to change from its start.
-            option: 1,
-            notes: null,
-            setup: "",
-            revision: String(now.revision),
-            setupName: setupNameIn(week)
-          },
-          edit.answer
-        );
+    // A rainy day with nothing to switch, only marks to leave.
+    runs.length === 0 && marks !== null
+      ? { days: now.days }
+      : "failure" in edit
+        ? edit
+        : savedByHand(
+            {
+              days: now.days,
+              // Any but none: a manual week is there to change from its start.
+              option: 1,
+              notes: null,
+              setup: "",
+              revision: String(now.revision),
+              setupName: setupNameIn(week, week.specialEvents)
+            },
+            edit.answer
+          );
   if ("failure" in made) {
     if (made.failure.kind === "changedSince") {
       return answered(here, id, { isMade: false });
     }
     throw await refusal(here, week, made.failure);
   }
-  if (made.days !== now.days) {
+  if (made.days !== now.days || marks !== null) {
     here.camp.keep([
       scheduleRowOf({
         ...now,
         days: made.days.map((day) => ({ ...day, locks: [] })),
         revision: now.revision + 1
-      })
+      }),
+      ...(marks === null ? [] : [rainRow(id, marks)])
     ]);
   }
   return answered(here, id, { isMade: true });

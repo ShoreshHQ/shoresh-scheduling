@@ -81,6 +81,160 @@ describe("a week with a special day", () => {
     assert.deepEqual(await dates(), [[ONE, "Tuesday", zoo]]);
   });
 
+  it("starts over leaving the day its special day replaces as it is, and takes out every other activity and lock", async () => {
+    await weeks.start("Generated", ONE);
+    await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
+    await weeks.put("Generated", ONE, [1, "g00", 1], [SWIM]);
+    const zoo = await added("SpecialDay", { Name: "Zoo" });
+    await place("putOnDay", zoo, "Tuesday");
+    const before = (await weeks.days("Generated", ONE)) ?? [];
+    const hasActivity = (day: (typeof before)[number]): boolean =>
+      day.rows.some((row) =>
+        row.split(",").some((cell) => day.items[Number(cell) - 1]?.kind === "A")
+      );
+    const [monday, tuesday] = before;
+    assert.ok(monday && tuesday);
+    assert.ok(hasActivity(monday), "Monday has one");
+    assert.ok(hasActivity(tuesday), "the replaced Tuesday has one too");
+    // As its screen sends it: every other day with no activity, the replaced day as it is.
+    const cleared = before.map((day, d) => {
+      if (d === 1) {
+        return day;
+      }
+      const kept = day.items.filter(({ kind }) => kind !== "A");
+      let isOut = false;
+      return {
+        ...day,
+        items: kept,
+        rows: day.rows.map((row) =>
+          row
+            .split(",")
+            .map((cell) => {
+              const item = day.items[Number(cell) - 1];
+              isOut = cell === "^" ? isOut : item?.kind === "A";
+              return isOut || item === undefined
+                ? cell === "^" && !isOut
+                  ? "^"
+                  : ""
+                : String(kept.indexOf(item) + 1);
+            })
+            .join(",")
+        )
+      };
+    });
+    await ask("GeneratedScheduleController.saveWeek", {
+      request: {
+        programId: "p2",
+        weekId: ONE,
+        scheduleId: weeks.draft("Generated", ONE),
+        revision: await weeks.seen("Generated", ONE),
+        action: "StartOver",
+        option: 4,
+        days: cleared.map(({ dateValue, items, rows }) => ({
+          dateValue,
+          items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+          rows
+        })),
+        engineNotes: null
+      }
+    });
+    const after = (await weeks.days("Generated", ONE)) ?? [];
+    assert.ok(after[0] && !hasActivity(after[0]), "Monday's activity went");
+    assert.deepEqual(after[1]?.rows, before[1]?.rows, "the replaced day stays");
+    assert.ok(
+      after.every(({ locks }) => locks.every((row) => !row.includes("1"))),
+      "no lock is left, that day's too"
+    );
+  });
+
+  describe("Start over", () => {
+    const send = async (
+      days: readonly {
+        readonly dateValue: string;
+        readonly items: readonly {
+          readonly kind: string;
+          readonly id: string | null;
+          readonly name: string;
+        }[];
+        readonly rows: readonly string[];
+      }[]
+    ): Promise<unknown> =>
+      ask("GeneratedScheduleController.saveWeek", {
+        request: {
+          programId: "p2",
+          weekId: ONE,
+          scheduleId: weeks.draft("Generated", ONE),
+          revision: await weeks.seen("Generated", ONE),
+          action: "StartOver",
+          option: 1,
+          days: days.map(({ dateValue, items, rows }) => ({
+            dateValue,
+            items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+            rows
+          })),
+          engineNotes: null
+        }
+      });
+    const refused = (error: unknown): boolean => {
+      assert.equal(
+        (error as { body: { message: string } }).body.message,
+        "That change could not be read. Reload the page and try again."
+      );
+      return true;
+    };
+
+    it("refuses a save that leaves an activity on an ordinary day, and changes nothing", async () => {
+      await weeks.start("Generated", ONE);
+      await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
+      const days = (await weeks.days("Generated", ONE)) ?? [];
+      const before = await weeks.camp.weeks();
+      await assert.rejects(send(days), refused);
+      assert.deepEqual(await weeks.camp.weeks(), before);
+    });
+
+    it("refuses a save that takes out or moves any set time, fixed or recurring", async () => {
+      await weeks.start("Generated", ONE);
+      const days = (await weeks.days("Generated", ONE)) ?? [];
+      const noActivities = days.map((day) => ({
+        ...day,
+        rows: day.rows.map((row) =>
+          row
+            .split(",")
+            .map((cell) =>
+              day.items[Number(cell) - 1]?.kind === "A" ? "" : cell
+            )
+            .join(",")
+        )
+      }));
+      const kinds = new Set<string>();
+      for (const kind of ["F", "R"]) {
+        const without = noActivities.map((day) => ({
+          ...day,
+          rows: day.rows.map((row) => {
+            let out = false;
+            return row
+              .split(",")
+              .map((cell) => {
+                // What carries on from one taken out goes with it, so the row is still readable.
+                out =
+                  cell === "^"
+                    ? out
+                    : day.items[Number(cell) - 1]?.kind === kind;
+                return out ? "" : cell;
+              })
+              .join(",");
+          })
+        }));
+        if (JSON.stringify(without) === JSON.stringify(noActivities)) {
+          continue;
+        }
+        kinds.add(kind);
+        await assert.rejects(send(without), refused);
+      }
+      assert.ok(kinds.size > 0, "this camp has a set time to take out");
+    });
+  });
+
   it("is made to match setup as before once its special day comes off", async () => {
     await weeks.start("Manual", ONE);
     await weeks.put("Manual", ONE, [0, "g00", 1], [SWIM]);
@@ -212,6 +366,10 @@ const guessesOf = async (): Promise<
       guesses: { recordId: string; field: string; value: string | null }[];
     }
   ).guesses;
+const says = (sentence: string) => (error: unknown) => {
+  assert.equal((error as { body: { message: string } }).body.message, sentence);
+  return true;
+};
 const SET = "a0K5g00000Chug1";
 const NEW = {
   offeringId: "of1",
@@ -224,11 +382,55 @@ const linkedChoice = (change: object | null = null): Promise<string> =>
     edit: JSON.stringify(change ?? NEW)
   }) as Promise<string>;
 
+describe("a special event put in a cell by hand", () => {
+  for (const screen of ["Generated", "Manual"] as const) {
+    it(`is taken on ${screen === "Generated" ? "Generated Schedule" : "Manual Build"} by its name`, async () => {
+      await weeks.start(screen, ONE);
+      const fair = await added("SpecialEvent", { Name: "Carnival" });
+      await weeks.put(screen, ONE, [0, "g00", 1], [`S:${fair}`]);
+      const item = (await weeks.days(screen, ONE))?.[0]?.items.find(
+        ({ kind }) => kind === "S"
+      );
+      assert.deepEqual(
+        [item?.id, item?.name],
+        [fair, "Carnival"],
+        "named as setup names it, not by its id"
+      );
+      assert.equal(
+        (await weeks.row(screen, ONE, 0, "g00"))[1],
+        screen === "Generated" ? `S:${fair}*` : `S:${fair}`
+      );
+      await assert.rejects(
+        weeks.put(screen, ONE, [0, "g00", 2], ["S:not-an-event"]),
+        says("That special event was not found. It may have been deleted.")
+      );
+    });
+
+    it(`refuses a save putting an event back that setup has since lost (what Redo sends), on ${screen === "Generated" ? "Generated Schedule" : "Manual Build"}, and the cell stays as it was`, async () => {
+      await weeks.start(screen, ONE);
+      const fair = await added("SpecialEvent", { Name: "Carnival" });
+      await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
+      const before = await weeks.row(screen, ONE, 0, "g00");
+      await assert.rejects(
+        weeks.put(screen, ONE, [0, "g00", 3], [`S:${fair}`]), // what Redo saves
+        says("That special event was not found. It may have been deleted.")
+      );
+      assert.deepEqual(await weeks.row(screen, ONE, 0, "g00"), before);
+    });
+  }
+});
+
 describe("match setup with a special event in a cell", () => {
   it("says a special event deleted from setup is gone from the cell", async () => {
     await weeks.start("Manual", ONE);
     const fair = await added("SpecialEvent", { Name: "Carnival" });
     await weeks.put("Manual", ONE, [0, "g00", 1], [`S:${fair}`]);
+    assert.equal(
+      (await weeks.days("Manual", ONE))?.[0]?.items.find(
+        ({ kind }) => kind === "S"
+      )?.name,
+      "Carnival"
+    );
     const lines = async (): Promise<string[]> =>
       (
         (await ask("SetupMatchController.getSetupChanges", {
@@ -312,6 +514,40 @@ describe("a guess about a linked choice", () => {
       done({ ...both, periods: [first] }, { ...both, periods: [wednesday] })
     );
     assert.equal(moved?.kind, "learned");
+  });
+
+  it("is marked as looking right in the open season, and not for a record there is none of", async () => {
+    const id = await linkedChoice();
+    weeks.camp.keep([keptAnswer(guess(id, "periods"))]);
+    assert.equal((await guessesOf()).length, 1);
+    await ask("SetupGuessesController.confirmGuess", {
+      recordId: id,
+      field: "periods"
+    });
+    assert.deepEqual(await guessesOf(), []);
+    assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
+    await assert.rejects(
+      ask("SetupGuessesController.confirmGuess", {
+        recordId: "not-a-record",
+        field: "periods"
+      }),
+      NOT_FOUND
+    );
+  });
+
+  it("is marked as looking right in an older season, once a copy is the one the screens open on", async () => {
+    const id = await linkedChoice();
+    weeks.camp.keep([keptAnswer(guess(id, "periods"))]);
+    await ask("SeasonSetupController.copySeason", {
+      seasonId: SEASON,
+      newName: "Next",
+      newStartDate: "2031-06-23"
+    });
+    await ask("SetupGuessesController.confirmGuess", {
+      recordId: id,
+      field: "periods"
+    });
+    assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
   });
 
   it("is no longer listed once its linked choice is deleted", async () => {

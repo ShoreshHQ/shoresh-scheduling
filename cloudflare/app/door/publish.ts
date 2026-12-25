@@ -4,6 +4,7 @@ import type { Draft } from "./drafts.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { changesFrom, type Changes } from "./published-changes.ts";
 import { nameInHistory, publishedName } from "./published-names.ts";
+import { rainOf } from "./rain-marks.ts";
 import { asSeen } from "./restore.ts";
 import {
   carriedBy,
@@ -41,8 +42,16 @@ const changesSince = (
   week: Week
 ): Changes =>
   changesFrom(
-    { days: published.days, specials: carriedBy(camp, published.id) },
-    { days: week.schedule.days, specials: specialsNow(week) },
+    {
+      days: published.days,
+      specials: carriedBy(camp, published.id),
+      rain: rainOf(camp, published.id)
+    },
+    {
+      days: week.schedule.days,
+      specials: specialsNow(week),
+      rain: week.rain
+    },
     week
   );
 
@@ -83,7 +92,7 @@ export function preview(here: Here, { week }: Draft): Row {
     retimeCount: changes?.retimes ?? 0,
     specialDayCount: changes?.specialDays ?? 0,
     eventCount: changes?.events ?? 0,
-    rainDayCount: 0
+    rainDayCount: changes?.rainDays ?? 0
   };
 }
 
