@@ -157,38 +157,37 @@ describe("special schedules and rainy days, walked", () => {
               said: await notice.innerText()
             };
           };
-          // The small camp's Monday has no room indoors: it is said, and the week stays.
           const first = await rains();
-          assert.match(first.said, /^Rainy (Monday|Day 1): /);
-          assert.equal(
-            JSON.stringify(first.wet) === JSON.stringify(first.dry),
-            key === "small",
-            first.said
+          assert.match(
+            first.said,
+            /^Rainy (Monday|Day 1): \d+ switched to rain plans, \d+ full/
           );
+          assert.notDeepEqual(first.wet, first.dry);
           await picture(page, `special-9-rainy-${key}`);
           await week.within.locator('[data-id="tool-undo"]').click();
           await week.shows(first.dry, {});
 
-          if (key === "small") {
-            // Cardinals out of the barn in the last time block leaves room there for Badgers.
-            await week.at("2-4").focus();
-            await page.keyboard.press("Delete");
-            await week.shows(first.dry, { "2-4": "Open" });
-          }
           const { dry, wet, said } = await rains();
-          assert.notDeepEqual(wet, dry, said);
+          assert.deepEqual(
+            [dry, wet, said],
+            [first.dry, first.wet, first.said]
+          );
+          // Still raining, nothing indoors has room any more: it is said, and the week stays.
+          const again = await rains();
+          assert.match(again.said, /^Rainy (Monday|Day 1): \d+ full/);
+          assert.deepEqual(again.wet, wet);
 
           await page.reload();
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);
           await days.first().click();
           await week.shows(wet, {});
-          // The dry week is there as a version, from before it rained.
+          // The dry week is there as a version, from before it first rained.
           await week.within.locator('[data-id="versions-button"]').click();
           const version = week.within
             .locator('[data-id="versions-panel"] .version')
             .filter({ hasText: "Before rainy" });
-          await version.first().locator('[data-action="open"]').click();
+          await version.last().locator('[data-action="open"]').click();
           await days.first().click();
           await week.shows(dry, {});
         },

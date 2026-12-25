@@ -42,6 +42,7 @@
     }
   ],
   "places": [{ "id": "loc5", "groupsThatFit": 12 }],
+  "activities": [],
   "coverages": [
     {
       "id": "cov1",

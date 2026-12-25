@@ -20,6 +20,26 @@
   ],
   "electiveTimes": [],
   "places": [],
+  "activities": [
+    {
+      "id": "rainy",
+      "name": "Board Games",
+      "location": null,
+      "length": 1,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": 0,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 3,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 7
+    }
+  ],
   "coverages": [
     {
       "id": "cov1",
