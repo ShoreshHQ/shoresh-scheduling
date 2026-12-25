@@ -1,9 +1,12 @@
 /**
- * Camp records kept in the visitor's own browser: one made-up camp, whose built week stays in the
- * tab (`Keeping`) across a reload and goes when the tab closes. It reaches no web address and no
- * other place, and answers as a camp's own records do for what a screen uses: what a save answers,
- * the `seen` it hands back, a save from a week or setup that has moved on (`records.ts`;
- * `test/cases.ts` holds both to the same cases).
+ * Camp records kept in the visitor's own browser, in the tab (`Keeping`): there after a reload, gone
+ * when the tab closes. It reaches no web address and no other place, and answers as a camp's own
+ * records do for what a screen uses: what a save answers, the `seen` it hands back, a save from a
+ * week or setup that has moved on (`test/cases.ts` holds both to the same cases).
+ *
+ * A tab keeps one of two things: the built week alone of a made-up camp that comes from a file, which
+ * is here (`recordsInThisBrowser`), or a whole camp, its setup too, which is `camp-in-browser.ts`. They
+ * are two files so that a page with no setup screen, as the open trial's, doesn't carry setup's rules.
  *
  * It does not keep a lock or a set time from being moved: nothing in a page that uses it can make
  * one, and the camp's own Worker asks the core's lock gate for that.
@@ -16,12 +19,14 @@ import {
   type CampRecords,
   type CampWeek,
   type Change,
+  type Day,
   type DayCells,
   type Notes,
   type OpenedWeek,
   type Saved,
   type WhatToRead
 } from "./records.ts";
+import type { Keeping } from "./setup-in-memory.ts";
 import { list, orNull, readAs, record, whole } from "./shape.ts";
 import {
   cellsOf,
@@ -32,11 +37,7 @@ import {
   slotsOf
 } from "./week-checks.ts";
 
-/** What the tab keeps. It may throw, as a browser does when it keeps nothing. */
-export interface Keeping {
-  read(): string | null;
-  write(text: string): void;
-}
+export type { Keeping };
 
 /** What changes in the week: the rest of the camp is as it came. */
 const weekKept = record({
@@ -45,7 +46,7 @@ const weekKept = record({
   notes: orNull(notes),
   days: list(dayCells, 31)
 });
-interface State {
+export interface State {
   readonly rev: number;
   readonly option: number | null;
   readonly notes: Notes | null;
@@ -157,6 +158,104 @@ function problemWith(
 const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
+export type WhichWeek = Pick<WhatToRead, "season" | "program" | "week">;
+
+/** A week the tab has: its camp as it is now, what is built, and where a newer one is put. */
+export interface FoundWeek {
+  readonly from: CampWeek;
+  /** A short name for the setup as it is now: another one is another setup. */
+  readonly setup: string;
+  readonly now: State;
+  readonly keep: (week: State) => void;
+}
+
+/**
+ * A week's records, wherever in the tab it is found: the same for a whole camp and for a file's.
+ * `ready` waits for whatever has to come first; what it gives then looks at once, so nothing is
+ * saved between looking at a week and saving over it.
+ */
+export function weekRecords(
+  ready: () => Promise<(which: WhichWeek) => Answer<FoundWeek>>
+): CampRecords {
+  const seen = (setup: string, { rev }: State): string =>
+    `${setup}.${String(rev)}`;
+  return {
+    async read(what): Promise<Answer<OpenedWeek>> {
+      const found = (await ready())(what);
+      if ("failure" in found) {
+        return found;
+      }
+      const { from, setup, now } = found.answer;
+      return {
+        answer: structuredClone({
+          ...from,
+          schedule: {
+            option: now.option,
+            notes: now.notes,
+            days: from.schedule.days.map((day, d) => ({
+              ...day,
+              ...now.days[d]
+            }))
+          },
+          seen: seen(setup, now)
+        })
+      };
+    },
+
+    async save(sent: Change): Promise<Answer<Saved>> {
+      // As at the camp's own door: a save that isn't a save is refused whole, saying where.
+      const checked = readAs(changeShape, sent);
+      if ("failure" in checked) {
+        return checked;
+      }
+      const change = checked.answer;
+      const found = (await ready())(change);
+      if ("failure" in found) {
+        return found;
+      }
+      const { from, setup, now, keep } = found.answer;
+      const [seenSetup = "", seenWeek] = change.seen.split(".");
+      const isCurrent = seenSetup === setup && seenWeek === String(now.rev);
+      const names = new Map(from.activities.map(({ id, name }) => [id, name]));
+      const called = (days: readonly DayCells[]): DayCells[] =>
+        days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
+      const days = called(change.days);
+      if (
+        change.option === now.option &&
+        same(change.notes, now.notes) &&
+        // Made from the camp as it is now, a new name is a change to save. Sent again after an
+        // activity was renamed, it is still the same save.
+        same(days, isCurrent ? now.days : called(now.days))
+      ) {
+        // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
+        return { answer: { seen: seen(seenSetup, now) } };
+      }
+      const about = { program: change.program, week: change.week };
+      if (seenWeek !== String(now.rev)) {
+        return changedSince("weekChangedSince", about);
+      }
+      if (seenSetup !== setup) {
+        return changedSince("setupChangedSince", about);
+      }
+      const problem = problemWith(from, days, change.notes, now.days);
+      if (problem !== null) {
+        return problem;
+      }
+      const next = {
+        rev: now.rev + 1,
+        option: change.option,
+        notes: change.notes,
+        days
+      };
+      keep(next);
+      return { answer: { seen: seen(setup, next) } };
+    }
+  };
+}
+
+export const cellsIn = (days: readonly Day[]): DayCells[] =>
+  days.map(({ date, items, rows }) => ({ date, items, rows }));
+
 /**
  * `camp` gives the made-up camp as it is, not built; it is asked for at every read and save, and
  * may fail (its file didn't come), which is no answer.
@@ -173,11 +272,7 @@ export function recordsInThisBrowser(
       rev: 0,
       option: from.schedule.option,
       notes: from.schedule.notes,
-      days: from.schedule.days.map(({ date, items, rows }) => ({
-        date,
-        items,
-        rows
-      }))
+      days: cellsIn(from.schedule.days)
     };
     try {
       const text = keeping.read();
@@ -206,105 +301,26 @@ export function recordsInThisBrowser(
     }
   }
 
-  const seen = (from: CampWeek, week: State): string =>
-    `${setupName(from)}.${String(week.rev)}`;
-
-  const isThis = (
-    from: CampWeek,
-    { program, week }: Pick<WhatToRead, "program" | "week">
-  ): boolean => from.program.id === program && from.week.id === week;
-
-  async function got(): Promise<CampWeek | null> {
+  return weekRecords(async () => {
+    let from: CampWeek | null = null;
     try {
-      return await camp();
+      from = await camp();
     } catch {
-      return null;
+      // Its file didn't come.
     }
-  }
-
-  return {
-    async read(what): Promise<Answer<OpenedWeek>> {
-      const from = await got();
+    return ({ season, program, week }) => {
       if (from === null) {
         return NO_ANSWER;
       }
-      if (!isThis(from, what) || from.season.id !== what.season) {
-        return refused("noSuchWeek", {
-          program: what.program,
-          week: what.week
-        });
-      }
-      const week = (state ??= begun(from));
-      return {
-        answer: structuredClone({
-          ...from,
-          schedule: {
-            option: week.option,
-            notes: week.notes,
-            days: from.schedule.days.map((day, d) => ({
-              ...day,
-              ...week.days[d]
-            }))
-          },
-          seen: seen(from, week)
-        })
-      };
-    },
-
-    async save(sent: Change): Promise<Answer<Saved>> {
-      // As at the camp's own door: a save that isn't a save is refused whole, saying where.
-      const checked = readAs(changeShape, sent);
-      if ("failure" in checked) {
-        return checked;
-      }
-      const change = checked.answer;
-      const from = await got();
-      if (from === null) {
-        return NO_ANSWER;
-      }
-      if (!isThis(from, change) || from.season.id !== change.season) {
-        return refused("noSuchWeek", {
-          program: change.program,
-          week: change.week
-        });
+      if (
+        from.program.id !== program ||
+        from.week.id !== week ||
+        from.season.id !== season
+      ) {
+        return refused("noSuchWeek", { program, week });
       }
       const now = (state ??= begun(from));
-      const [seenSetup = "", seenWeek] = change.seen.split(".");
-      const isCurrent =
-        seenSetup === setupName(from) && seenWeek === String(now.rev);
-      const names = new Map(from.activities.map(({ id, name }) => [id, name]));
-      const called = (days: readonly DayCells[]): DayCells[] =>
-        days.map((day) => ({ ...day, items: namedItems(day.items, names) }));
-      const days = called(change.days);
-      if (
-        change.option === now.option &&
-        same(change.notes, now.notes) &&
-        // Made from the camp as it is now, a new name is a change to save. Sent again after an
-        // activity was renamed, it is still the same save.
-        same(days, isCurrent ? now.days : called(now.days))
-      ) {
-        // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
-        return { answer: { seen: `${seenSetup}.${String(now.rev)}` } };
-      }
-      const about = { program: change.program, week: change.week };
-      if (seenWeek !== String(now.rev)) {
-        return changedSince("weekChangedSince", about);
-      }
-      if (seenSetup !== setupName(from)) {
-        return changedSince("setupChangedSince", about);
-      }
-      const problem = problemWith(from, days, change.notes, now.days);
-      if (problem !== null) {
-        return problem;
-      }
-      const next = {
-        rev: now.rev + 1,
-        option: change.option,
-        notes: change.notes,
-        days
-      };
-      keep(next);
-      return { answer: { seen: seen(from, next) } };
-    }
-  };
+      return { answer: { from, setup: setupName(from), now, keep } };
+    };
+  });
 }

@@ -324,12 +324,170 @@ DROP TABLE "offTime";
 ALTER TABLE "offTimeWhole" RENAME TO "offTime";
 `;
 
+/**
+ * What saving setup needs: the order programs and weeks are shown in, none for those a camp has
+ * already; and every save made of a season's setup, so the same one sent again is known. A season's
+ * revision is saved from once, so its row says who saved what, and when, too. A season that went
+ * leaves its rows here: its delete may be sent again.
+ */
+const SETUP_SAVES = `
+ALTER TABLE "program" ADD COLUMN "sortOrder" INTEGER;
+ALTER TABLE "week" ADD COLUMN "sortOrder" INTEGER;
+
+CREATE TABLE "setupSave" (
+  "season" TEXT NOT NULL,
+  "from" TEXT NOT NULL,
+  "print" TEXT NOT NULL,
+  "answer" TEXT NOT NULL CHECK (json_valid("answer")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL,
+  PRIMARY KEY ("season", "from")
+) STRICT, WITHOUT ROWID;
+`;
+
+/**
+ * When a fixed or recurring activity and an elective set meet, the fewest campers an offering runs
+ * with, and who a recurring activity or a set is for. A table made again is the only way to add a
+ * link, and what points at it has to be made again after it. Rows a camp has already get no time:
+ * nobody has said theirs, and the rules ask for it when the row is next saved.
+ */
+const WHEN_THEY_MEET = `
+ALTER TABLE "weekException" RENAME TO "weekExceptionWas";
+ALTER TABLE "offering" RENAME TO "offeringWas";
+ALTER TABLE "fixedActivity" RENAME TO "fixedActivityWas";
+ALTER TABLE "recurringActivity" RENAME TO "recurringActivityWas";
+ALTER TABLE "electiveSet" RENAME TO "electiveSetWas";
+
+CREATE TABLE "fixedActivity" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "timeBlock" TEXT,
+  "lastTimeBlock" TEXT,
+  "length" INTEGER CHECK ("length" >= 1),
+  "earlyBlocks" INTEGER CHECK ("earlyBlocks" >= 0),
+  "earlyDay" TEXT,
+  "location" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program",
+  FOREIGN KEY ("season", "timeBlock") REFERENCES "timeBlock",
+  FOREIGN KEY ("season", "lastTimeBlock") REFERENCES "timeBlock",
+  FOREIGN KEY ("season", "location") REFERENCES "location"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "recurringActivity" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "days" TEXT NOT NULL DEFAULT '[]' CHECK (json_type("days") = 'array'),
+  "timeBlock" TEXT,
+  "lastTimeBlock" TEXT,
+  "length" INTEGER CHECK ("length" >= 1),
+  "location" TEXT,
+  "sortOrder" INTEGER,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "program") REFERENCES "program",
+  FOREIGN KEY ("season", "timeBlock") REFERENCES "timeBlock",
+  FOREIGN KEY ("season", "lastTimeBlock") REFERENCES "timeBlock",
+  FOREIGN KEY ("season", "location") REFERENCES "location"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "electiveSet" (
+  "season" TEXT NOT NULL REFERENCES "season",
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "timeBlock" TEXT,
+  "lastTimeBlock" TEXT,
+  "days" TEXT NOT NULL DEFAULT '[]' CHECK (json_type("days") = 'array'),
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "timeBlock") REFERENCES "timeBlock",
+  FOREIGN KEY ("season", "lastTimeBlock") REFERENCES "timeBlock",
+  CHECK ("timeBlock" IS NOT NULL OR "lastTimeBlock" IS NULL)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "offering" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "electiveSet" TEXT NOT NULL,
+  "activity" TEXT NOT NULL,
+  "proposed" INTEGER NOT NULL CHECK ("proposed" IN (0, 1)),
+  "seats" INTEGER CHECK ("seats" >= 0),
+  "noSeatLimit" INTEGER NOT NULL CHECK ("noSeatLimit" IN (0, 1)),
+  "minimumToRun" INTEGER CHECK ("minimumToRun" >= 1),
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "electiveSet") REFERENCES "electiveSet",
+  FOREIGN KEY ("season", "activity") REFERENCES "activity"
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "whoRow" (
+  "season" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "recurringActivity" TEXT,
+  "electiveSet" TEXT,
+  "division" TEXT,
+  "group" TEXT,
+  PRIMARY KEY ("season", "id"),
+  FOREIGN KEY ("season", "recurringActivity") REFERENCES "recurringActivity",
+  FOREIGN KEY ("season", "electiveSet") REFERENCES "electiveSet",
+  FOREIGN KEY ("season", "division") REFERENCES "division",
+  FOREIGN KEY ("season", "group") REFERENCES "group",
+  CHECK (("recurringActivity" IS NULL) <> ("electiveSet" IS NULL)),
+  CHECK (("division" IS NULL) <> ("group" IS NULL))
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "weekException" (
+  "season" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "id" TEXT NOT NULL,
+  "activity" TEXT,
+  "location" TEXT,
+  "group" TEXT,
+  "fixedActivity" TEXT,
+  "recurringActivity" TEXT,
+  PRIMARY KEY ("season", "week", "id"),
+  FOREIGN KEY ("season", "week") REFERENCES "week",
+  FOREIGN KEY ("season", "activity") REFERENCES "activity",
+  FOREIGN KEY ("season", "location") REFERENCES "location",
+  FOREIGN KEY ("season", "group") REFERENCES "group",
+  FOREIGN KEY ("season", "fixedActivity") REFERENCES "fixedActivity",
+  FOREIGN KEY ("season", "recurringActivity") REFERENCES "recurringActivity",
+  CHECK (
+    ("activity" IS NOT NULL) + ("location" IS NOT NULL) + ("group" IS NOT NULL)
+    + ("fixedActivity" IS NOT NULL) + ("recurringActivity" IS NOT NULL) = 1
+  )
+) STRICT, WITHOUT ROWID;
+
+INSERT INTO "fixedActivity" ("season", "id", "program", "name", "location", "sortOrder")
+  SELECT "season", "id", "program", "name", "location", "sortOrder" FROM "fixedActivityWas";
+INSERT INTO "recurringActivity" ("season", "id", "program", "name", "location", "sortOrder")
+  SELECT "season", "id", "program", "name", "location", "sortOrder" FROM "recurringActivityWas";
+INSERT INTO "electiveSet" ("season", "id", "name")
+  SELECT "season", "id", "name" FROM "electiveSetWas";
+INSERT INTO "offering"
+  SELECT "season", "id", "electiveSet", "activity", "proposed", "seats", "noSeatLimit", NULL
+  FROM "offeringWas";
+INSERT INTO "weekException"
+  SELECT "season", "week", "id", "activity", "location", "group", "fixedActivity", "recurringActivity"
+  FROM "weekExceptionWas";
+
+DROP TABLE "weekExceptionWas";
+DROP TABLE "offeringWas";
+DROP TABLE "fixedActivityWas";
+DROP TABLE "recurringActivityWas";
+DROP TABLE "electiveSetWas";
+`;
+
 const STEPS: readonly string[] = [
   SETUP,
   SCHEDULE,
   PEOPLE,
   EARLY_WEEK_COUNT,
-  WHOLE_OFF_TIMES
+  WHOLE_OFF_TIMES,
+  SETUP_SAVES,
+  WHEN_THEY_MEET
 ];
 
 export const LATEST = STEPS.length;

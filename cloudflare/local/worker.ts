@@ -8,7 +8,7 @@
  */
 import type { Change, WhatToRead } from "../../screens/records/records.ts";
 import { CampWeeks } from "../src/camp-week.ts";
-import { Camp } from "../src/camp.ts";
+import { Camp, type SetupAction } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
 import { migrate } from "../src/migrations.ts";
 import type { Listed, Person } from "../src/people.ts";
@@ -151,6 +151,8 @@ function onlyThe(
       : {
           read: (request: string) => camp.read(request),
           save: (request: string, person: Person) => camp.save(request, person),
+          setup: (action: SetupAction, request: string, person: Person) =>
+            camp.setup(action, request, person),
           people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
         };
   return {

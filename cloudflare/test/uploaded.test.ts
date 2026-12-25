@@ -157,7 +157,8 @@ describe("the Worker that would be uploaded", () => {
     assert.ok(inside.includes("src/requests.ts"));
     assert.deepEqual(
       inside.filter(
-        (file) => !/^(?:src|\.\.\/screens\/records)\/[\w-]+\.ts$/.test(file)
+        (file) =>
+          !/^(?:src|\.\.\/screens\/(?:records|setup))\/[\w-]+\.ts$/.test(file)
       ),
       [
         "../core/target/wasm32-unknown-unknown/release/engine.wasm",

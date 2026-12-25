@@ -112,7 +112,7 @@ describe("every rulebook week camp records can hold", () => {
     // An offering of an activity, or a location, the case never made.
     "a link to nothing: offerings.activity": 6,
     "a link to nothing: activities.location": 1,
-    // A group deleted after the week was started: nothing here deletes one yet.
+    // A group deleted after the week was started: setup-store.test.ts has one.
     "a deleted group's row": 1
   };
   const work = workCounts();
@@ -670,7 +670,8 @@ describe("a camp over the years", () => {
     // And another week this year, with a group away.
     await local.run(
       {
-        query: `INSERT INTO "week" SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
+        query: `INSERT INTO "week" ("season", "id", "name", "startDate", "endDate")
+                SELECT "season", 'week-2', 'Week 2', "startDate", "endDate"
                 FROM "week" WHERE "season" = ?`,
         values: [camp.season.id]
       },
@@ -747,7 +748,8 @@ describe("a week Generate can't be given yet", () => {
     const camp = benchCamp("small");
     const { local } = await put(camp);
     await local.run({
-      query: `INSERT INTO "program" VALUES (?, 'p2', 'Trips', '[]')`,
+      query: `INSERT INTO "program" ("season", "id", "name", "days")
+              VALUES (?, 'p2', 'Trips', '[]')`,
       values: [camp.season.id]
     });
     const read = await local.records.read(weekOf(camp));
