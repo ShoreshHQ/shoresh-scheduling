@@ -12,6 +12,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Every entry: main moving on leaves an open update alone. On 2026-12-24 each merge started the
+    # full checks of three of them again, ahead of work people waited for. It is still brought up to
+    # current main, and passes every check, before it merges: comment "@dependabot rebase" on it.
+    # (GitHub keeps updating one opened before this setting until it is 30 days old.)
+    rebase-strategy: "disabled"
     groups:
       npm:
         patterns: ["*"]
@@ -32,6 +37,7 @@ updates:
     directory: /cloudflare
     schedule:
       interval: weekly
+    rebase-strategy: "disabled"
     groups:
       cloudflare:
         patterns: ["*"]
@@ -40,6 +46,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    rebase-strategy: "disabled"
     groups:
       actions:
         patterns: ["*"]
