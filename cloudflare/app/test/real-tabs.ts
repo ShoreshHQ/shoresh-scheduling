@@ -91,6 +91,17 @@ export async function isFirst(page: Page, isDay = false): Promise<void> {
   });
   assert.equal((await said(page)).includes(SENTENCE), isDay);
 }
+/** The ids of the camps this tab keeps. */
+export const kept = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    Object.keys(sessionStorage)
+      .filter((one) => one.startsWith("app-kept "))
+      .map(
+        (one) =>
+          (JSON.parse(sessionStorage.getItem(one) ?? "") as { id: string }).id
+      )
+  );
+
 /** How many camps are on this computer. */
 export async function camps(page: Page): Promise<number> {
   await withShelves(page);

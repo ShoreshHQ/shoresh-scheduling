@@ -13,7 +13,17 @@
  */
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import type { KeptRow } from "./kept.ts";
-import { DAY, DayOver, holdToItsDay, idsHere, signs, unsign } from "./tab.ts";
+import {
+  DAY,
+  DayOver,
+  held,
+  hold,
+  holdToItsDay,
+  idsHere,
+  isOwn,
+  signs,
+  unsign
+} from "./tab.ts";
 
 /** What one save changes. */
 export interface Save {
@@ -48,8 +58,6 @@ export interface Shelf {
 
 const LONGEST_OPENING = 5_000;
 const LONGEST_WRITE = 15_000;
-/** A reload may come just before the page it replaces lets go. */
-const LONGEST_HANDOVER = 1_000;
 /** Folded once it is this long, counted in records or in bytes beyond what a fold would leave. */
 const LONG = { records: 200, bytes: 4_000_000 };
 /** Folded only when nothing was saved for this long. */
@@ -179,54 +187,11 @@ async function unsealed(
   return JSON.parse(new TextDecoder().decode(text));
 }
 
-const holding = new Map<
-  string,
-  { readonly granted: Promise<boolean>; readonly stop: AbortController }
->();
-/** Holds this id for as long as the page is there, as soon as no other page does. */
-function hold(id: string): NonNullable<ReturnType<typeof holding.get>> {
-  const already = holding.get(id);
-  if (already !== undefined) {
-    return already;
-  }
-  const stop = new AbortController();
-  const granted = new Promise<boolean>((resolve, reject) => {
-    navigator.locks
-      .request(LOCK + id, { signal: stop.signal }, () => {
-        resolve(true);
-        return new Promise(() => undefined);
-      })
-      .catch((error: unknown) => {
-        if (stop.signal.aborted) {
-          resolve(false);
-        } else {
-          reject(new Error("no locks here", { cause: error }));
-        }
-      });
-  });
-  const one = { granted, stop };
-  holding.set(id, one);
-  return one;
-}
-/** Whether this page has it; when another page goes on having it, this one waits no more. */
-async function held(id: string): Promise<boolean> {
-  const { granted, stop } = hold(id);
-  const late = setTimeout(() => {
-    // Nothing, once it is granted.
-    stop.abort();
-    holding.delete(id);
-  }, LONGEST_HANDOVER);
-  const isHeld = await granted;
-  if (isHeld) {
-    clearTimeout(late);
-  }
-  return isHeld;
-}
 /** All this tab keeps, the camps it isn't showing too: what a page holds, nobody deletes. */
 export function holdAll(): void {
   try {
     for (const id of idsHere()) {
-      hold(id).granted.catch(() => undefined);
+      hold(LOCK + id).granted.catch(() => undefined);
     }
   } catch {
     // A tab that keeps nothing has nothing to hold.
@@ -622,8 +587,12 @@ export async function openShelf(where: string): Promise<Shelf> {
     if (isThere) {
       try {
         const before = await fromTab(tab, where);
-        // First of all: what a page holds, no other page deletes.
-        const isMine = before !== null && (await held(before.id));
+        // First of all: what a page holds, no other page deletes. What came with a copied tab stays the
+        // first tab's, asleep or not.
+        const isMine =
+          before !== null &&
+          (await isOwn(before.id)) &&
+          (await held(LOCK + before.id));
         if (before === null) {
           throw new Error("no key");
         }
@@ -643,7 +612,7 @@ export async function openShelf(where: string): Promise<Shelf> {
     }
     // New here; or a copy of a tab that is still open, which keeps its own from now on.
     const mine = await newOne();
-    await held(mine.id);
+    await held(LOCK + mine.id);
     const { file, started } = read.which;
     const shelf = new InDatabase(
       db,
