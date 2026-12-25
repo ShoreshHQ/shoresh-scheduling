@@ -310,7 +310,16 @@ describe("a list imported in Chrome", () => {
         "Import undone. Removed 1 special day and 1 special event it added."
       );
       await picture(page, "special-events-3-undone");
-      assert.ok(!(await keptText(page)).includes('"name":"Color War"'));
+      // Gone from setup; what the undone import brought in stays in its own record.
+      const { camp } = JSON.parse(await keptText(page)) as {
+        camp: {
+          seasons: {
+            setup: { specialDays: object[]; specialEvents: object[] };
+          }[];
+        };
+      };
+      const setup = camp.seasons[0]?.setup;
+      assert.deepEqual([setup?.specialDays, setup?.specialEvents], [[], []]);
     }));
 
   it("imports a camp worksheet on Roots, and undoes it there", () =>

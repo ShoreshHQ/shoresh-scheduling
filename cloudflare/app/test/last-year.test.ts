@@ -258,7 +258,9 @@ describe("last year's schedules in Chrome", () => {
         workbook(Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)])))
       );
       await picture(page, "special-1-review");
-      await screen(page).getByText("Just this once", { exact: true }).click();
+      await screen(page)
+        .getByRole("button", { name: /^Just this once/ })
+        .click();
       await picture(page, "special-2-answered");
       const nothing = { specialDays: [], dates: [], linked: [] };
       assert.deepEqual(await keptOf(page), nothing);
