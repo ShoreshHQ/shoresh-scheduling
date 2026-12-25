@@ -27,6 +27,7 @@ import {
   oneOf,
   orNull,
   record,
+  recordAnd,
   text,
   texts,
   whole,
@@ -333,6 +334,17 @@ export const builtWeek = record({
 export type BuiltWeekSave = Of<typeof builtWeek>;
 
 /**
+ * A version the camp kept of this week, put back whole. Held to all a built week is, but for one
+ * thing: what it holds may have been deleted from setup since, and still comes back.
+ */
+export const restoredWeek = recordAnd(builtWeek, {
+  what: oneOf("restoredWeek")
+});
+export type RestoredWeekSave = Of<typeof restoredWeek>;
+/** A save of the whole week, whichever made it. */
+export type WholeWeekSave = BuiltWeekSave | RestoredWeekSave;
+
+/**
  * Cells a person changed: some of one group's time blocks next to each other on one day, each by its
  * id. A list has one entry for each. It covers whole placements, never part of one.
  */
@@ -373,6 +385,7 @@ export type LockChange = Of<typeof lockChange>;
 
 export const change = kindsOf("what", {
   builtWeek,
+  restoredWeek,
   handEdit,
   locks: lockChange
 });

@@ -18,7 +18,7 @@ import {
 } from "../../screens/records/failure.ts";
 import {
   change as changeShape,
-  type BuiltWeekSave,
+  type WholeWeekSave,
   type CampRecords,
   type CampWeek,
   type Change,
@@ -259,11 +259,13 @@ export class HandRecords implements CampRecords {
     }
     const { answer: change } = read;
     const reply =
-      change.what === "builtWeek" ? this.#build(change) : this.#save(change);
+      change.what === "handEdit" || change.what === "locks"
+        ? this.#save(change)
+        : this.#build(change);
     return wrong === "reply lost" ? NO_ANSWER : reply;
   }
 
-  #build(change: BuiltWeekSave): Answer<Saved> {
+  #build(change: WholeWeekSave): Answer<Saved> {
     const { days, notes, option, program, week, seen } = change;
     const { schedule } = this.week;
     const kept = schedule.days.map(({ date, items, rows }) => ({

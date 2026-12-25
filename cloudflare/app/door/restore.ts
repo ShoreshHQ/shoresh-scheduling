@@ -105,7 +105,7 @@ async function intoGenerated(
   refuseOtherFrame(version, week);
   const answer = await camp.records.save(
     {
-      what: "builtWeek",
+      what: "restoredWeek",
       season: week.season.id,
       program: week.program.id,
       week: week.week.id,

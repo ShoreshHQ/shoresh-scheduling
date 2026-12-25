@@ -31,3 +31,7 @@ export const schedule = record({
 });
 export type Schedule = Of<typeof schedule>;
 export const SCHEDULES = "schedules";
+
+/** The id of a program's week as it is built here: there is one at most. */
+export const draftOf = (program: string, week: string): string =>
+  `generated-${program}-${week}`;

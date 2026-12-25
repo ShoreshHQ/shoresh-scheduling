@@ -226,6 +226,10 @@ notes are about this week's cells, for a reason the core gives. An activity's na
 When several are wrong, the first is said, in one order wherever the week is kept: each day's cells, then
 the notes, then what must stay, day by day (`builtRows` and `staysIn` in `week-checks.ts`).
 
+A version put back (`restoredWeek`) is held to all of this but one: an activity deleted from setup since
+comes back with it. A build or a change by hand still can't place one. The Worker keeps no versions yet, so
+it can't see that such a save really is one; when it does, it must read the version itself, not be sent it.
+
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
 

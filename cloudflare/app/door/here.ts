@@ -5,7 +5,7 @@ import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
-import { SCHEDULES, type Schedule } from "./schedules.ts";
+import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import { setupWordsOf } from "./words.ts";
 
 export type { Row };
@@ -26,9 +26,7 @@ export interface Wholes {
 }
 export type Whole = keyof Wholes;
 
-/** The id of a program's week as it is built here: there is one at most. */
-export const draftOf = (program: string, week: string): string =>
-  `generated-${program}-${week}`;
+export { draftOf };
 
 export const textOr = (value: unknown, or: string): string =>
   typeof value === "string" ? value : or;
