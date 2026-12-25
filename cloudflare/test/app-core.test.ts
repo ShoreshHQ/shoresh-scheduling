@@ -50,7 +50,7 @@ describe("the app's weeks, built by the Rust core", () => {
       ["numbered", true]
     ] as const) {
       for (const option of [1, 2, 3]) {
-        it(`are today's on the ${key} camp, option ${String(option)}, its days ${days}`, async () => {
+        it(`are today's on the ${key} camp, option ${String(option)}, its days ${days}`, async (t) => {
           const input = await app.inputOf(numbered(camp, isNumbered), option);
           // What a screen sets for its season before it builds (c/importEngine nameDaysFor).
           const dayNaming = isNumbered
@@ -64,6 +64,16 @@ describe("the app's weeks, built by the Rust core", () => {
           assert.equal(week.ok, true);
           const ours = await asked(input);
           assert.equal(js.canonical(ours), js.canonical(week));
+          if (option === 1 && isNumbered === camp.season.numberedDays) {
+            // The camp as it is, opened first: no cell left open, as on the trial's page. (`total`
+            // counts the hours a group isn't here too.)
+            const { cells, openCells } = ours as {
+              cells: { filled: number };
+              openCells: unknown[];
+            };
+            t.diagnostic(`${key}: ${String(cells.filled)} filled`);
+            assert.deepEqual(openCells, []);
+          }
           if (key === "medium") {
             assert.equal(/\bDay [1-5]\b/.test(js.canonical(ours)), isNumbered);
           }

@@ -59,7 +59,9 @@ const cellsOf = async (page: Page): Promise<string[]> =>
 /** Generated, saved in this tab, and settled. */
 async function built(page: Page): Promise<string[]> {
   await page.locator(BUILT_CELL).first().waitFor();
-  await page.waitForFunction(() => sessionStorage.getItem("app-week") !== null);
+  await page.waitForFunction(
+    () => sessionStorage.getItem("app-week ../camps/medium.json") !== null
+  );
   await page.waitForTimeout(1200);
   const cells = await cellsOf(page);
   assert.ok(cells.filter((text) => text !== "").length > 30);
@@ -268,7 +270,9 @@ describe("the app, walked", () => {
       await page.waitForTimeout(2500);
       assert.equal(await page.locator('[data-id="busy"]').count(), 0);
       assert.equal(
-        await page.evaluate(() => sessionStorage.getItem("app-week")),
+        await page.evaluate(() =>
+          sessionStorage.getItem("app-week ../camps/medium.json")
+        ),
         null
       );
       // And the next build is whole.
@@ -451,8 +455,8 @@ describe("the app, walked", () => {
       await opened(page);
       for (const [name, says] of [
         ["Fixed activities", /Lunch[^]*Period 5/],
-        ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Fri/],
-        ["Electives", /Chugim[^]*Period 3[^]*Wed[^]*Everyone/]
+        ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
+        ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Everyone/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();
         await page.waitForTimeout(900);
@@ -482,45 +486,60 @@ describe("the app, walked", () => {
     }));
 
   it("shows how far a build is, and what it is doing", () =>
-    chrome.walked(DESK, async (page) => {
-      await opened(page);
-      await menu(page, "generatedSchedule").click();
-      await page.evaluate(() => {
-        const seen = { parts: [] as number[], says: [] as string[] };
-        Object.assign(window, { seen });
-        const all = (root: ParentNode): Element[] =>
-          [...root.querySelectorAll("*")].flatMap((el) => [
-            el,
-            ...(el.shadowRoot ? all(el.shadowRoot) : [])
-          ]);
-        const look = (): void => {
-          for (const el of all(document)) {
-            if (el.getAttribute("role") === "progressbar") {
-              seen.parts.push(Number(el.getAttribute("aria-valuenow")));
-            } else if ((el as HTMLElement).dataset["id"] === "busy-now") {
-              seen.says.push(el.textContent.trim());
-            }
-          }
-          requestAnimationFrame(look);
-        };
-        requestAnimationFrame(look);
-      });
-      await page.locator(GENERATE).click();
-      await built(page);
-      const { parts, says } = await page.evaluate(
-        () =>
-          (window as unknown as { seen: { parts: number[]; says: string[] } })
-            .seen
-      );
-      assert.ok(
-        parts.some((part) => part > 0 && part < 100),
-        parts.join()
-      );
-      assert.ok(
-        says.some((one) => one !== ""),
-        "it never said what it was doing"
-      );
-    }));
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        await built(page);
+        const { parts, says } = await page.evaluate(
+          () =>
+            (window as unknown as { seen: { parts: number[]; says: string[] } })
+              .seen
+        );
+        assert.ok(
+          parts.some((part) => part > 0 && part < 100),
+          parts.join()
+        );
+        assert.ok(
+          says.some((one) => /\w/.test(one)),
+          "it never said what it was doing"
+        );
+      },
+      {
+        start: async (page) => {
+          // All that is put on the page, as it is put: this camp's build is over in a few frames.
+          await page.addInitScript(() => {
+            const seen = { parts: [] as number[], says: [] as string[] };
+            Object.assign(window, { seen });
+            const { value: put } = Object.getOwnPropertyDescriptor(
+              Element.prototype,
+              "setAttribute"
+            ) as { value: (name: string, value: string) => void };
+            Element.prototype.setAttribute = function (name, value) {
+              if (name === "aria-valuenow") {
+                seen.parts.push(Number(value));
+                const line = this.closest(".busy")?.querySelector(
+                  '[data-id="busy-now"]'
+                );
+                seen.says.push(line?.textContent ?? "");
+              }
+              put.call(this, name, value);
+            };
+          });
+          // The core says how far it is every so often by its clock, and is done sooner: its clock is
+          // made to run fast.
+          await page.route("**/core-worker.js", async (route) => {
+            const own = await (await route.fetch()).text();
+            await route.fulfill({
+              contentType: "text/javascript",
+              body: `let at = 0; Performance.prototype.now = () => (at += 40);\n${own}`
+            });
+          });
+        }
+      }
+    ));
 
   it("shows a screen's word in passing, and keeps a problem until it is closed", () =>
     chrome.walked(DESK, async (page) => {
@@ -609,7 +628,7 @@ describe("the app, walked", () => {
       },
       {
         start: (page) =>
-          page.route("**/camp.json", async (route) => {
+          page.route("**/medium.json", async (route) => {
             const camp = (await (await route.fetch()).json()) as {
               program: object;
             };
@@ -623,7 +642,7 @@ describe("the app, walked", () => {
   it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
     const file = (name: string): string =>
       readFileSync(path.join(BUILT, name), "utf8");
-    const [whole, html] = [file("app.js"), file("index.html")];
+    const [whole, html] = [file("try/app.js"), file("try/medium/index.html")];
     const BLANKS = [
       "[WEBSITE]",
       "[EFFECTIVE DATE]",
@@ -663,7 +682,7 @@ describe("the app, walked", () => {
                 )
               })
             );
-            await page.route("http://127.0.0.1:*/", (route) =>
+            await page.route("**/medium/", (route) =>
               route.fulfill({
                 contentType: "text/html",
                 body: own
@@ -718,7 +737,7 @@ describe("the app, walked", () => {
           .locator('c-about [data-id="parts"] li')
           .allInnerTexts();
         const licences = await page.evaluate(async () =>
-          (await fetch("licences.txt")).text()
+          (await fetch("../licences.txt")).text()
         );
         assert.deepEqual(
           parts.map((part) => part.replace(/ \([^(]*\)$/, "")),
@@ -728,7 +747,7 @@ describe("the app, walked", () => {
         );
         assert.equal(
           await page.locator('[data-id="licence-text"]').getAttribute("href"),
-          "licences.txt"
+          "../licences.txt"
         );
       },
       { allowed: LEARNED }
@@ -792,19 +811,66 @@ describe("the app, walked", () => {
       await picture(page, "14-high-contrast");
     }));
 
+  it("opens each camp at the trial's own addresses, and keeps each its own", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const top = new URL("/", page.url()).href;
+        const at = (): string => page.url().slice(top.length);
+        assert.equal(at(), "try/");
+        const kept = new Map<string, string[]>();
+        for (const [name, key] of [
+          ["Small Camp", "small"],
+          ["Medium Camp", "medium"]
+        ] as const) {
+          await page.goto(`${top}try/`);
+          await page.getByRole("link", { name }).click();
+          await opened(page);
+          assert.equal(at(), `try/${key}/`);
+          assert.equal(await page.title(), `${name} · Shoresh`);
+          await menu(page, "generatedSchedule").click();
+          await page.locator(GENERATE).click();
+          await page.waitForFunction(
+            (one) =>
+              sessionStorage.getItem(`app-week ../camps/${one}.json`) !== null,
+            key
+          );
+          await page.waitForTimeout(1200);
+          kept.set(key, await cellsOf(page));
+          await picture(page, `18-${key}`);
+        }
+        assert.notDeepEqual(kept.get("small"), kept.get("medium"));
+        // The other camp again, by its address as people have it, with no last slash.
+        await page.goto(`${top}try/small`);
+        assert.equal(at(), "try/small/");
+        await menu(page, "generatedSchedule").click();
+        await page.locator(BUILT_CELL).first().waitFor();
+        await page.waitForTimeout(1200);
+        assert.deepEqual(await cellsOf(page), kept.get("small"));
+        const status = (where: string) =>
+          page.evaluate(
+            async (one) => (await fetch(one, { redirect: "manual" })).type,
+            where
+          );
+        assert.equal(await status("/try"), "opaqueredirect");
+      },
+      { at: "try" }
+    ));
+
   it("is sent squeezed, with every licence", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
       for (const file of ["app.js", "engine.wasm", "app.css"]) {
         const headers = await page.evaluate(
-          async (name) => Object.fromEntries((await fetch(name)).headers),
+          async (name) =>
+            Object.fromEntries((await fetch(`../${name}`)).headers),
           file
         );
         assert.match(headers["content-encoding"] ?? "", /^(br|gzip)$/, file);
         assert.match(headers["cache-control"] ?? "", /no-transform/, file);
       }
       const sample = await page.evaluate(async () => {
-        const reply = await fetch("sample-camp/sample-camp.xlsx");
+        const reply = await fetch("../sample-camp/sample-camp.xlsx");
         return `${String(reply.status)} ${reply.headers.get("content-type") ?? ""}`;
       });
       assert.match(sample, /^200 .*spreadsheetml/);

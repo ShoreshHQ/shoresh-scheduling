@@ -1,5 +1,4 @@
 /** The camp's rows in the order Salesforce gives them to a screen (SeasonSetupReader, ElectiveMenus). */
-import type { CampWeek } from "../../../screens/records/records.ts";
 import type { Camp } from "./set-times.ts";
 
 type Key = string | number;
@@ -40,37 +39,6 @@ const WEEKDAYS = [
   "Sunday"
 ] as const;
 
-interface OffTime {
-  readonly id: string;
-  readonly activity: string;
-  readonly day: (typeof WEEKDAYS)[number] | null;
-  readonly timeBlock: string | null;
-}
-/**
- * Setup, the screens and both engines know a time block on a day only, so a whole day off is that
- * day's every time block, and a time block off is that block on every day. (The trial's camps have
- * none by halves once #839 is in; then this goes.)
- */
-export const wholeOffTimes = ({
-  offTimes,
-  timeBlocks
-}: CampWeek): CampWeek["offTimes"] =>
-  offTimes.flatMap((off: OffTime) =>
-    off.day !== null && off.timeBlock !== null
-      ? [{ ...off, day: off.day, timeBlock: off.timeBlock }]
-      : (off.day === null ? WEEKDAYS : [off.day]).flatMap((day) =>
-          (off.timeBlock === null
-            ? timeBlocks.map(({ id }) => id)
-            : [off.timeBlock]
-          ).map((timeBlock) => ({
-            ...off,
-            id: `${off.id}-${day}-${timeBlock}`,
-            day,
-            timeBlock
-          }))
-        )
-  );
-
 export function inOrder(camp: Camp): Camp {
   const nameOf = (rows: readonly Omit<Listed, "sortOrder">[], id: string) =>
     rows.find((row) => row.id === id)?.name.toLowerCase() ?? "";
@@ -86,9 +54,9 @@ export function inOrder(camp: Camp): Camp {
     ]),
     locations: setupOrder(camp.locations),
     activities: setupOrder(camp.activities),
-    offTimes: by(camp.offTimes, ({ timeBlock, day, id }: OffTime) => [
-      timeBlock ?? "",
-      WEEKDAYS.findIndex((one) => one === day),
+    offTimes: by(camp.offTimes, ({ timeBlock, day, id }) => [
+      timeBlock,
+      WEEKDAYS.indexOf(day),
       id
     ]),
     staffMembers,

@@ -3,6 +3,11 @@ declare module "c/app" {
   const App: unknown;
   export default App;
 }
+declare module "c/place" {
+  /** Where the person is, for a reload of this tab; null forgets it. */
+  export function rememberPlace(place: object | null): void;
+}
+
 declare module "c/standIns" {
   const StandIns: unknown;
   export default StandIns;

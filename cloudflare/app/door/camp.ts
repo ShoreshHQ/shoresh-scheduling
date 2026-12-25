@@ -12,7 +12,7 @@ import {
   type CampRecords
 } from "../../../screens/records/records.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
-import { inOrder, wholeOffTimes } from "./order.ts";
+import { inOrder } from "./order.ts";
 import { campKinds, setTimes, type Camp } from "./set-times.ts";
 
 export interface KeptRow {
@@ -43,6 +43,7 @@ export interface CampInTab {
 }
 
 const LONGEST_WAIT = 15_000;
+/** One tab may open more than one camp, so each keeps its own, by its file's name. */
 const WEEK = "app-week";
 const ROWS = "app-rows";
 
@@ -60,9 +61,9 @@ const canBeKept = ({ kind, id, row }: KeptRow): boolean => {
 
 const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
 
-function rowsKept(tab: Storage): Map<string, KeptRow> {
+function rowsKept(tab: Storage, where: string): Map<string, KeptRow> {
   try {
-    const rows = JSON.parse(tab.getItem(ROWS) ?? "[]") as KeptRow[];
+    const rows = JSON.parse(tab.getItem(where) ?? "[]") as KeptRow[];
     if (rows.every(canBeKept)) {
       return new Map(rows.map((one) => [keyOf(one), one]));
     }
@@ -89,14 +90,14 @@ function campFrom(file: unknown): Camp | null {
     ? null
     : {
         ...week.answer,
-        ...times.answer,
-        offTimes: wholeOffTimes(week.answer)
+        ...times.answer
       };
 }
 
 export function campInThisTab(file: string, tab: Storage): CampInTab {
   let there: Promise<Camp> | undefined;
-  let rows = rowsKept(tab);
+  const [weekKept, rowsAt] = [`${WEEK} ${file}`, `${ROWS} ${file}`];
+  let rows = rowsKept(tab, rowsAt);
   const got = async (): Promise<Camp> => {
     // Too long is a refusal like any other: the screen says so, with its own Try again.
     const reply = await fetch(file, {
@@ -148,9 +149,9 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
   return {
     setup,
     records: recordsInThisBrowser(setup, {
-      read: () => tab.getItem(WEEK),
+      read: () => tab.getItem(weekKept),
       write: (text) => {
-        tab.setItem(WEEK, text);
+        tab.setItem(weekKept, text);
       }
     }),
     keep(changed) {
@@ -163,7 +164,7 @@ export function campInThisTab(file: string, tab: Storage): CampInTab {
         next.set(keyOf(one), one);
       }
       // Kept first: a tab that can't keep it refuses, and nothing has changed.
-      tab.setItem(ROWS, JSON.stringify([...next.values()]));
+      tab.setItem(rowsAt, JSON.stringify([...next.values()]));
       rows = next;
     },
     kept: (kind, shape) =>

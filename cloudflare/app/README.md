@@ -8,6 +8,10 @@ page over the made-up camp in the tab. Nothing here goes online.
 - `npm run app:test` builds it and walks it in Chrome by mouse, keyboard and touch; any console error
   fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
+`built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
+the trial's own page, and `/try/small/` and `/try/medium/` open one. Each camp's file, week and changes are its
+own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
+
 What Salesforce would supply, and who does here:
 
 - **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To

@@ -54,9 +54,8 @@ describe("the lightning-* stand-ins", () => {
       path.join(folder, "index.html"),
       `<!doctype html><html lang="en"><title>Stand-ins</title><link rel="icon" href="data:,"><script src="app.js" defer></script><body><link rel="stylesheet" href="app.css"></body></html>`
     );
-    for (const name of ["_headers", "app.css"]) {
-      copyFileSync(path.join(BUILT, name), path.join(folder, name));
-    }
+    copyFileSync(path.join(BUILT, "_headers"), path.join(folder, "_headers"));
+    copyFileSync(path.join(BUILT, "try/app.css"), path.join(folder, "app.css"));
     chrome = await startChrome(folder);
   });
   after(async () => {

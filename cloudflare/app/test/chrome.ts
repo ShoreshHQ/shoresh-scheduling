@@ -32,11 +32,14 @@ export interface Chrome {
     but?: {
       readonly allowed?: readonly string[];
       readonly start?: (page: Page) => Promise<unknown>;
+      /** The address opened: the medium camp's, unless said. */
+      readonly at?: string;
     }
   ) => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
+/** `folder`: something else given out, at its own top. */
 export async function startChrome(folder?: string): Promise<Chrome> {
   const server = await serveApp(0, folder);
   let browser: Browser;
@@ -50,7 +53,11 @@ export async function startChrome(folder?: string): Promise<Chrome> {
     async walked(
       { width, height, touch = false },
       walk,
-      { allowed = [], start } = {}
+      {
+        allowed = [],
+        start,
+        at = folder === undefined ? "try/medium/" : ""
+      } = {}
     ) {
       const context = await browser.newContext({
         viewport: { width, height },
@@ -68,7 +75,7 @@ export async function startChrome(folder?: string): Promise<Chrome> {
         });
         page.on("pageerror", (error) => complaints.push(error.message));
         await start?.(page);
-        await page.goto(server.url, {
+        await page.goto(server.url + at, {
           waitUntil: start === undefined ? "load" : "commit"
         });
         await walk(page);

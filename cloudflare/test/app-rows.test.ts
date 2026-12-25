@@ -6,8 +6,6 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import type { Camp } from "../app/door/set-times.ts";
-import { setupKinds } from "../../screens/records/records.ts";
-import { readAs } from "../../screens/records/shape.ts";
 import {
   answerWith,
   ask,
@@ -611,43 +609,5 @@ describe("one camp, as today's screens are sent it", () => {
       false
     ]);
     assert.deepEqual(said("Activity"), ["Activity", "Activities", false]);
-  });
-
-  it("has a whole day off, or a time block off, as every box of it", async (t) => {
-    const half = (day: string | null, timeBlock: string | null) => ({
-      id: "h",
-      activity: "a2",
-      day,
-      timeBlock
-    });
-    if ("failure" in readAs(setupKinds.offTimes, half("Monday", null))) {
-      t.skip("the records hold no half of a box any more (#839)");
-      return;
-    }
-    const boxes = async (day: string | null, timeBlock: string | null) => {
-      const camp = { ...CAMP, offTimes: [half(day, timeBlock)] };
-      answerWith(doorOver(campInThisTab(fileOf(camp as Camp), tab())));
-      const { activities } = (await ask(
-        "GeneratedScheduleController.getInputs"
-      )) as {
-        activities: {
-          Id: string;
-          OffTimes__r: { Day__c: string; TimeBlock__c: string }[];
-        }[];
-      };
-      return activities
-        .find(({ Id }) => Id === "a2")
-        ?.OffTimes__r.map((one) => `${one.Day__c} ${one.TimeBlock__c}`);
-    };
-    assert.deepEqual(await boxes("Monday", null), ["Monday b1", "Monday b2"]);
-    assert.deepEqual(await boxes(null, "b2"), [
-      "Monday b2",
-      "Tuesday b2",
-      "Wednesday b2",
-      "Thursday b2",
-      "Friday b2",
-      "Saturday b2",
-      "Sunday b2"
-    ]);
   });
 });

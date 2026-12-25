@@ -22,7 +22,16 @@ import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
-import { LIVE_CORE, pageScript } from "../build/page.ts";
+import {
+  contents,
+  fonts,
+  LICENCES,
+  LIVE_CORE,
+  pageScript,
+  pageStyles
+} from "../build/page.ts";
+import { choicePage, DEFAULT_BASE, escaped, VARIANT } from "../build/trial.ts";
+import { trialCamps } from "../build/trial-camps.ts";
 import { appCamp } from "./camps.ts";
 import { asText, partsOf } from "./licences.ts";
 import { HEADERS, POLICY } from "../src/policy.ts";
@@ -33,8 +42,9 @@ const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
 const GENERATED = path.join(LWC, "generatedSchedule/generatedSchedule.js");
 const TODAYS_BUILDER = path.join(LWC, "generatedSchedule/pieces.js");
-const CAMP = "medium";
 export const BUILT = path.join(HERE, "built");
+/** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
+const APP = path.join(BUILT, DEFAULT_BASE);
 
 /** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
 const fromRepo = createRequire(path.join(REPO, "package.json"));
@@ -105,15 +115,15 @@ const made = (name: string): boolean =>
   );
 /** Where such a one is said to be: a place, so the compiler finds `lwc` from it. */
 const NOT_MADE = path.join(HERE, "lwc/not-made");
-/** The app's own files that it asks Salesforce for by name, and where each is here. */
+/** The app's own files that it asks Salesforce for by name, and where each is here, from a camp's page. */
 const RESOURCES: Readonly<Record<string, string>> = {
-  Fonts: "fonts",
+  Fonts: "../fonts",
   // The app's own licence, and everyone else's after it (licences.ts).
-  License: "licences.txt",
-  Print: "print.css",
-  SampleCamp: "sample-camp",
-  SheetJS: "sheetjs.js",
-  Table: "table.css"
+  License: "../licences.txt",
+  Print: "../print.css",
+  SampleCamp: "../sample-camp",
+  SheetJS: "../sheetjs.js",
+  Table: "../table.css"
 };
 const inForce = (resource: string): string => {
   const folder = path.join(FORCE, "staticresources");
@@ -305,9 +315,10 @@ function squeeze(folder: string): void {
 
 export async function buildApp(): Promise<void> {
   rmSync(BUILT, { recursive: true, force: true });
-  mkdirSync(BUILT, { recursive: true });
   const put = (name: string, content: string | Uint8Array): void => {
-    writeFileSync(path.join(BUILT, name), content);
+    const file = path.join(APP, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
   };
   const core = readFileSync(LIVE_CORE);
   const made = await script(path.join(HERE, "page/start.ts"));
@@ -335,8 +346,28 @@ export async function buildApp(): Promise<void> {
   });
   put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
-  put("index.html", text(path.join(HERE, "page/index.html")));
-  put("camp.json", JSON.stringify(appCamp(CAMP)));
+  const page = text(path.join(HERE, "page/index.html"));
+  const camps = trialCamps();
+  for (const { key, name } of camps) {
+    put(
+      `${key}/index.html`,
+      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
+    );
+    put(`camps/${key}.json`, JSON.stringify(appCamp(key)));
+  }
+  // The choice of camp is the trial's own page, with its own files.
+  put("index.html", choicePage(camps));
+  put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
+  put(
+    "page.css",
+    await pageStyles(text(path.join(HERE, "../trial/trial.css")))
+  );
+  for (const name of fonts().files) {
+    put(name, contents(name));
+  }
+  for (const name of LICENCES) {
+    put(`files/${name}`, contents(name));
+  }
   if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
     throw new Error(
       "The core names a folder of whoever built it. Build it with core/build-wasm.sh."
@@ -348,7 +379,9 @@ export async function buildApp(): Promise<void> {
     if (name === "License") {
       continue;
     }
-    cpSync(inForce(name), path.join(BUILT, as), { recursive: true });
+    cpSync(inForce(name), path.join(APP, path.basename(as)), {
+      recursive: true
+    });
   }
   squeeze(BUILT);
   const headers = {
@@ -357,9 +390,9 @@ export async function buildApp(): Promise<void> {
     "cache-control": "no-cache, no-transform",
     ...HEADERS
   };
-  put(
-    "_headers",
-    `/*\n${Object.entries(headers)
+  writeFileSync(
+    path.join(BUILT, "_headers"),
+    `${DEFAULT_BASE}/*\n${Object.entries(headers)
       .map(([name, value]) => `  ${name}: ${value}`)
       .join("\n")}\n`
   );

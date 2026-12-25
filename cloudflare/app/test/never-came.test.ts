@@ -46,7 +46,7 @@ describe("the app, when a file never comes", () => {
     ["app.js", "Shoresh didn't open", DESK],
     ["app.js", "Shoresh didn't open", PHONE],
     ["app.css", "Shoresh didn't open", DESK],
-    ["camp.json", "Your camp didn't open", DESK],
+    ["medium.json", "Your camp didn't open", DESK],
     // The page alone: nothing can change its words, and its way on is there.
     ["*.*", "Opening Shoresh", DESK],
     ["*.*", "Opening Shoresh", PHONE]

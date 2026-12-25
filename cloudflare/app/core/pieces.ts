@@ -11,7 +11,7 @@ import { requestFor, weekIn } from "./request.ts";
 /** How often the screen is asked whether it still wants the week (Cancel, or another week open). */
 const ASK_MS = 50;
 
-const core = coreInBackground("engine.wasm", "core-worker.js");
+const core = coreInBackground("../engine.wasm", "../core-worker.js");
 
 /**
  * onProgress(part, now): how far, 0 to 1, and what it is doing, as c/engine's NOW says it.
