@@ -730,45 +730,6 @@
                               onclose={handleAskedClose}
                             ></c-asked-for>
                           </template>
-                          <template lwc:if={row.hasComment}>
-                            <span
-                              class="comment"
-                              data-camper={row.camperId}
-                              onmouseenter={handleCommentEnter}
-                              onmouseleave={handleCommentLeave}
-                            >
-                              <button
-                                type="button"
-                                class="comment-button"
-                                aria-label={row.commentName}
-                                aria-expanded={row.commentExpanded}
-                                data-camper={row.camperId}
-                                onclick={handleComment}
-                                onkeydown={handleCommentKey}
-                              >
-                                <svg
-                                  class="scheduler-glyph"
-                                  viewBox="0 0 16 16"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z"></path>
-                                </svg>
-                              </button>
-                              <template lwc:if={row.commentOpen}>
-                                <span
-                                  class="scheduler-pop comment-pop"
-                                  data-id="comment"
-                                >
-                                  <span class="comment-head"
-                                    >From the sheet</span
-                                  >
-                                  <span class="comment-text"
-                                    >{row.comment}</span
-                                  >
-                                </span>
-                              </template>
-                            </span>
-                          </template>
                         </th>
                         <template for:each={row.cells} for:item="cell">
                           <td key={cell.key} class={cell.className}>

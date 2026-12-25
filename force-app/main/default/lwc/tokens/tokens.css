@@ -430,25 +430,28 @@
   width: var(--scheduler-bar-arrow, 12px);
 }
 
-/* A search box's x: the app's own cross and colour, not the browser's blue one. */
+/* A search box's x: the app's own cross and colour, not the browser's blue one, and smaller than
+   a Close beside the box; the room round it is there to press. */
 input[type="search"]::-webkit-search-cancel-button {
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   margin-left: var(--scheduler-s1);
   background:
     linear-gradient(
-      45deg,
-      transparent calc(50% - 0.75px),
-      var(--scheduler-text-2) 0 calc(50% + 0.75px),
-      transparent 0
-    ),
+        45deg,
+        transparent calc(50% - 0.6px),
+        var(--scheduler-text-2) 0 calc(50% + 0.6px),
+        transparent 0
+      )
+      center / 6px 6px no-repeat,
     linear-gradient(
-      -45deg,
-      transparent calc(50% - 0.75px),
-      var(--scheduler-text-2) 0 calc(50% + 0.75px),
-      transparent 0
-    );
+        -45deg,
+        transparent calc(50% - 0.6px),
+        var(--scheduler-text-2) 0 calc(50% + 0.6px),
+        transparent 0
+      )
+      center / 6px 6px no-repeat;
   cursor: pointer;
 }
 

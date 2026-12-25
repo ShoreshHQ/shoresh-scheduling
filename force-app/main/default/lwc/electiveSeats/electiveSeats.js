@@ -135,7 +135,6 @@ export default class ElectiveSeats extends LightningElement {
   viewMode = "offering";
   openCell = null;
   openFor = null;
-  openComment = null;
   // Work under way: the buttons wait for it. A save in the background on a run opened meanwhile
   // is followed once it is done (ELECT-5.8, ELECT-5.12).
   workingNow = false;
@@ -1411,11 +1410,6 @@ export default class ElectiveSeats extends LightningElement {
         camperId: row.camper.id,
         name: row.camper.name,
         ...this.askedOf(row.camper.id),
-        comment: row.camper.comment,
-        hasComment: !!row.camper.comment,
-        commentOpen: this.openComment === row.camper.id,
-        commentExpanded: String(this.openComment === row.camper.id),
-        commentName: `From the sheet, for ${row.camper.name}`,
         cells: row.cells.map((cell) => ({
           ...cell,
           className: cell.unplaced
@@ -1456,22 +1450,6 @@ export default class ElectiveSeats extends LightningElement {
     this.openAsked = null;
     if (event.detail.back) {
       this.focusAfter = `[data-asks="${cssEscape(id)}"]`;
-    }
-  }
-
-  handleComment(event) {
-    const id = event.currentTarget.dataset.camper;
-    this.openComment = this.openComment === id ? null : id;
-  }
-  handleCommentEnter(event) {
-    this.openComment = event.currentTarget.dataset.camper;
-  }
-  handleCommentLeave() {
-    this.openComment = null;
-  }
-  handleCommentKey(event) {
-    if (event.key === "Escape") {
-      this.openComment = null;
     }
   }
 

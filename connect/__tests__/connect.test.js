@@ -2519,6 +2519,20 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(moved[0].args[3]).toBe("/services/apexrest/v1/move_elective_seat");
     expect(JSON.parse(moved[0].stdin)).toEqual(move);
+
+    // ELECT-5.2: a locked seat's refusal goes to the person as it is, and nothing is unlocked.
+    const said = "Locked: Ivy Snowberry · Monday · Period 1";
+    const refused = [];
+    const answer = await call("move_elective_seat", move, {
+      run: sfAnswering(409, JSON.stringify({ message: said }), refused)
+    });
+    expect(answer.ok).toBe(false);
+    expect(answer.text).toContain(said);
+    expect(refused).toHaveLength(1);
+    const { description } = byName("move_elective_seat");
+    expect(description).toContain(
+      "unlock it with lock_elective_seat only when they ask for that"
+    );
   });
 
   // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass

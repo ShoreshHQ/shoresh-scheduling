@@ -852,28 +852,20 @@ describe("By camper", () => {
     await expect(element).toBeAccessible();
   });
 
-  it("opens a parent's comment from its speech bubble, and Escape closes it", async () => {
+  it("a parent's comment is in the panel their camper's name opens, and nowhere before it", async () => {
     const element = await render({ view: assignedView() });
     $(element, 'button[data-view="camper"]').click();
     await flush();
-    const bubble = $(element, ".comment-button");
-    expect(bubble.getAttribute("aria-label")).toBe(
-      "From the sheet, for Ari Brookfield"
+    const { comment, id } = assignedView().campers.find((c) => c.comment);
+    expect($(element, '[data-id="by-camper"]').textContent).not.toContain(
+      comment
     );
-    bubble.click();
+    $(element, `[data-asks="${id}"]`).click();
     await flush();
-    expect(text($(element, ".comment-head"))).toBe("From the sheet");
-    expect(text($(element, ".comment-text"))).toBe(
-      "Ari would love to be with his cousin for at least one chug."
+    const panel = $(element, '[data-id="asked"]').shadowRoot;
+    expect(text(panel.querySelector('[data-id="comment"]'))).toBe(
+      `From the sheet: ${comment}`
     );
-    expect($(element, ".comment-button").getAttribute("aria-expanded")).toBe(
-      "true"
-    );
-    $(element, ".comment-button").dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape" })
-    );
-    await flush();
-    expect($(element, '[data-id="comment"]')).toBeNull();
   });
 });
 
