@@ -288,6 +288,17 @@ describe("electives, walked", () => {
           });
           const said = `${what}, ${String(width)}: ${String(past)} past, ${String(lines)} lines`;
           assert.ok(past <= 0.5 && lines === 1, said);
+          // Which week it is, and which view, are never cut to "Wee…"; a long set's name may be.
+          for (const picker of ["week", "view-picker"]) {
+            const cut = await page
+              .locator(`${id(picker)} c-rail-pop .label`)
+              .evaluateAll((words) =>
+                words
+                  .filter((word) => word.scrollWidth > word.clientWidth)
+                  .map((word) => word.textContent)
+              );
+            assert.deepEqual(cut, [], `${said}, ${picker}`);
+          }
         }
         await page.setViewportSize(DESK);
       };

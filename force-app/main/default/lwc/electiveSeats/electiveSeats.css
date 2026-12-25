@@ -556,10 +556,14 @@ table {
   display: none;
 }
 
-/* The view's words stay whole there, and the week and the set share what every other word leaves,
-   so a long name can't push the green button off. */
+/* The week and the view stay whole there, and the set has what every other word leaves, so a long
+   name can't push the green button off. */
 .bar[data-fold="3"] {
-  --scheduler-bar-label-max: calc((100vw - 19.5rem) / 2);
+  --scheduler-bar-label-max: calc(100vw - 21.4rem);
+}
+
+.bar[data-fold="3"] .bar-week {
+  --scheduler-bar-label-max: 3.1rem;
 }
 
 .bar[data-fold="3"] .bar-views {

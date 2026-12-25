@@ -752,8 +752,12 @@ export default class ElectiveSeats extends LightningElement {
   get isByCamper() {
     return this.viewMode === "camper";
   }
+  /** The View menu on a phone, which leaves "By" out so the week beside it is said whole. */
   get viewOptions() {
-    return this.viewButtons.map(({ key, label }) => ({ value: key, label }));
+    return this.viewButtons.map(({ key, label }) => ({
+      value: key,
+      label: label.replace("By ", "")
+    }));
   }
 
   handleView(event) {
