@@ -33,7 +33,8 @@ describe("the app's weeks, built by the Rust core", () => {
   });
 
   for (const { key } of trialCamps()) {
-    const camp = withSalesforceIds(appCamp(key));
+    // Its set times go through with it.
+    const camp = withSalesforceIds(appCamp(key)) as Camp;
     it(`say on the ${key} camp what today's says as it builds`, async () => {
       const input = await app.inputOf(camp, 1);
       const request = await app.requestFor(input);
