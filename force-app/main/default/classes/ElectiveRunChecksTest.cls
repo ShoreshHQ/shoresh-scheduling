@@ -334,6 +334,76 @@ private class ElectiveRunChecksTest {
     }
   }
 
+  private static void closeActivity(ElectiveSeatsCamp camp, Id activityId) {
+    Database.insert(
+      new WeekException__c(
+        Week__c = camp.ids.get('Week 1'),
+        Activity__c = activityId
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
+  }
+
+  /** Arts: Group B takes it on Monday, and its Ceramics is at the Range too (as the test above). */
+  private static void artsAtTheRange(ElectiveSeatsCamp camp, Id rangeId) {
+    Database.update(
+      new Activity__c(Id = camp.ids.get('Ceramics'), Location__c = rangeId),
+      AccessLevel.USER_MODE
+    );
+    ElectiveSet__c arts = new ElectiveSet__c(
+      Season__c = camp.ids.get('Season'),
+      Name = 'Arts'
+    );
+    Database.insert(arts, AccessLevel.USER_MODE);
+    Database.insert(
+      new Offering__c(
+        ElectiveSet__c = arts.Id,
+        Activity__c = camp.ids.get('Ceramics'),
+        Seats__c = 5
+      ),
+      AccessLevel.USER_MODE
+    );
+    ScheduleGrid both = camp.grid(new List<String>{ '1,', '2,' });
+    both.items.add(new ScheduleGrid.Item('E', arts.Id, 'Arts'));
+    ScheduleDaySaves.write(
+      camp.scheduleId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(MONDAY, both, 1)
+      }
+    );
+  }
+
+  // ELECT-4.13: another set's elective that is closed that week takes no room at its place.
+  @IsTest
+  static void anotherSetsClosedElectiveAtThePlaceTakesNoRoom() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      artsAtTheRange(camp, archeryAtARangeForOne(camp));
+      closeActivity(camp, camp.ids.get('Ceramics'));
+      Test.startTest();
+      Assert.isNull(finalizeNow(camp));
+      Test.stopTest();
+    }
+  }
+
+  // ELECT-4.13, ELECT-5.15: a bunk deleted since counts on its own, but not a closed elective.
+  @IsTest
+  static void aClosedElectiveIsNotCountedForABunkDeletedSince() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      archeryAtARangeForOne(camp);
+      Group__c bunk = TestData.groupIn(camp.ids.get('Juniors'), 'Bunk 9');
+      alsoTakenBy(camp, bunk.Id);
+      Database.delete(bunk, AccessLevel.USER_MODE);
+      // The deleted bunk's Chugim lands on each elective of the set, Archery at the Range among
+      // them; with Archery closed that week it takes no room there.
+      closeActivity(camp, camp.ids.get('Archery'));
+      Test.startTest();
+      Assert.isNull(finalizeNow(camp));
+      Test.stopTest();
+    }
+  }
+
   // ELECT-5.14: who shares a session is part of where the set sits. Group B moved to another
   // division after seats were assigned: its campers now take Seniors' times, not Juniors', so the
   // run shows the schedule changed and Finalize wants Assign again; once final, the run shows it

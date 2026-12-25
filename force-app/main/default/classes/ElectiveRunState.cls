@@ -240,11 +240,13 @@ public with sharing class ElectiveRunState {
       ORDER BY Name, Id
     ]) {
       for (Offering__c offering : activity.Offerings__r) {
-        offering.putSObject('Activity__r', activity);
+        offering.Activity__r = activity;
         offerings.add(offering);
         offeringsById.put(offering.Id, offering);
       }
-      eligibility.addAll(activity.Eligibilities__r);
+      for (ActivityEligibility__c row : activity.Eligibilities__r) {
+        eligibility.add(row);
+      }
     }
     openAsFinalized = new ElectiveOpenness(eligibility);
     openness = new ElectiveOpenness(

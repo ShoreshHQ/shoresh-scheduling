@@ -76,69 +76,6 @@ private class ElectiveClosedElectivesTest {
   }
 
   @IsTest
-  static void anotherSetsClosedElectiveAtTheSamePlaceTakesNoRoom() {
-    System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
-      Location__c range = new Location__c(
-        Season__c = camp.ids.get('Season'),
-        Name = 'Range',
-        GroupsThatFit__c = 1
-      );
-      Database.insert(range, AccessLevel.USER_MODE);
-      Activity__c fencing = TestData.activity(
-        camp.ids.get('Season'),
-        'Fencing',
-        range.Id
-      );
-      Database.insert(fencing, AccessLevel.USER_MODE);
-      Database.update(
-        new Activity__c(Id = camp.ids.get('Archery'), Location__c = range.Id),
-        AccessLevel.USER_MODE
-      );
-      ElectiveSet__c other = new ElectiveSet__c(
-        Season__c = camp.ids.get('Season'),
-        Name = 'Other'
-      );
-      Database.insert(other, AccessLevel.USER_MODE);
-      Database.insert(
-        new Offering__c(
-          ElectiveSet__c = other.Id,
-          Activity__c = fencing.Id,
-          NoSeatLimit__c = true
-        ),
-        AccessLevel.USER_MODE
-      );
-      // Group A holds Chugim (Archery at the Range), Group B the other set (Fencing there).
-      Date monday = Date.newInstance(2026, 6, 29);
-      List<ScheduleDaySaves.DaySave> days = new List<ScheduleDaySaves.DaySave>();
-      for (Date day : new List<Date>{ monday, monday.addDays(1) }) {
-        ScheduleGrid grid = camp.grid(new List<String>{ '1,', '2,' });
-        grid.items.add(new ScheduleGrid.Item('E', other.Id, 'Other'));
-        days.add(new ScheduleDaySaves.DaySave(day, grid, null));
-      }
-      ScheduleDaySaves.write(camp.scheduleId, days);
-      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
-      String refusal;
-      try {
-        ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
-      } catch (AuraHandledException e) {
-        refusal = e.getMessage();
-      }
-      Assert.isTrue(
-        refusal != null &&
-        refusal.startsWith('Double-booked on the schedule (Range'),
-        'Two electives on a range that fits one: ' + refusal
-      );
-
-      close(camp.ids.get('Week 1'), fencing.Id);
-      view = ElectiveSeatsController.openRun(camp.runId);
-      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
-
-      Assert.areEqual('Final', view.run.status);
-    }
-  }
-
-  @IsTest
   static void aFinalRunKeepsItsRostersWhateverIsClosedAfterwards() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);

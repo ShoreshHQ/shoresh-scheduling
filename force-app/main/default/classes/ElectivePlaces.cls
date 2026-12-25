@@ -99,9 +99,11 @@ public with sharing class ElectivePlaces {
       WITH USER_MODE
       ORDER BY Name, Id
     ]) {
-      eligibility.addAll(activity.Eligibilities__r);
+      for (ActivityEligibility__c row : activity.Eligibilities__r) {
+        eligibility.add(row);
+      }
       for (Offering__c offering : activity.Offerings__r) {
-        offering.putSObject('Activity__r', activity);
+        offering.Activity__r = activity;
         offerings.put(offering.Id, offering);
         offeringsOfSet.get(offering.ElectiveSet__c).add(offering);
       }
