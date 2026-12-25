@@ -29,6 +29,15 @@ const parts = (page: Page): Promise<Part[]> =>
 const lines = (all: readonly Part[]): number =>
   new Set(all.map(({ middle }) => Math.round(middle / 10))).size;
 
+/** How far the bar's last part goes past the bar's own margin. */
+const pastMargin = (within: Locator): Promise<number> =>
+  within.locator('[data-id="rail"]').evaluate((rail) => {
+    const { right } = rail.getBoundingClientRect();
+    const margin = parseFloat(getComputedStyle(rail).paddingRight);
+    const last = rail.lastElementChild?.getBoundingClientRect();
+    return (last?.right ?? right) - (right - margin);
+  });
+
 /** A view by its button, or from the drop-down a narrow bar folds them into. */
 async function showView(within: Locator, name: string): Promise<void> {
   const views = within.locator(".bar-views");
@@ -141,14 +150,34 @@ describe("the bar above a schedule, walked", () => {
             row.every(({ left, right }) => left >= 0 && right <= width),
             `${String(width)}: ${JSON.stringify(row)}`
           );
-          const past = await within
-            .locator('[data-id="rail"]')
-            .evaluate((rail) => {
-              const { right } = rail.getBoundingClientRect();
-              const margin = parseFloat(getComputedStyle(rail).paddingRight);
-              const last = rail.lastElementChild?.getBoundingClientRect();
-              return (last?.right ?? right) - (right - margin);
-            });
+          const past = await pastMargin(within);
+          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
+  it("is one line inside its margin over a saved version too", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { out } = await built(page);
+        await out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await out.published.waitFor();
+        await go(page, "schedules");
+        const saved = page.locator("c-schedules");
+        await saved.locator("c-schedule-grid").first().waitFor();
+        for (const width of [1920, 1440, 1100, 900, 390, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          await picture(page, `saved-bar-${String(width)}`);
+          assert.equal(lines(await parts(page)), 1, String(width));
+          const past = await pastMargin(saved);
           assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
         }
       },
