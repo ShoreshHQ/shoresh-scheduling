@@ -137,3 +137,14 @@ program fills yet, and would double-book them.
 ## The preview's limit
 
 A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, copying a season, or putting one back. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
+
+## Buttons that still lead nowhere
+
+`npm run app:open-calls` lists every call a real screen makes that the door doesn't answer (those
+refuse "That isn't here yet."). At the last run, 25 of 108: special days' schedule (add activity,
+change frame, import plan, open plan, save cells), imports (choices, worksheets, last year, undo import,
+setup to review), elective seats (assign, change, clear, finalize, download, new version) and the
+terms gate's Accept (hidden). Other sentences that end a button: "Set it up" on a Generated Schedule cell
+("This copy can't set that up in Generated Schedule yet", `door/special-placing.ts`; Restore can bring
+such cells in), a season with more than one program ("can't open a Week yet", `door/here.ts`), and
+fields the store has no place for ("can't keep all of that yet", `door/errors.ts`).
