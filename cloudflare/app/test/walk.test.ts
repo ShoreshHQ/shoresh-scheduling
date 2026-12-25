@@ -19,6 +19,7 @@ import {
   type Size
 } from "./chrome.ts";
 import { dragTo, finger } from "./gestures.ts";
+import { twoOf, weekOn } from "./week-screens.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 const BUILT_CELL = "c-schedule-grid [data-cell]";
@@ -69,12 +70,12 @@ const keptWeek = (page: Page, camp: string): Promise<unknown> =>
   );
 
 /** Generated, saved in this tab, and settled. */
-async function built(page: Page): Promise<string[]> {
+async function built(page: Page, camp = "medium"): Promise<string[]> {
   await page.locator(BUILT_CELL).first().waitFor();
-  await keptWeek(page, "medium");
+  await keptWeek(page, camp);
   await page.waitForTimeout(1200);
   const cells = await cellsOf(page);
-  assert.ok(cells.filter((text) => text !== "").length > 30);
+  assert.ok(cells.filter((text) => text !== "").length > 10);
   return cells;
 }
 
@@ -438,34 +439,53 @@ describe("the app, walked", () => {
       assert.deepEqual(await cellsOf(page), cells);
     }));
 
-  it("starts a week over that has a cell put by hand, which locks it, and says nothing is wrong", () =>
-    chrome.walked(DESK, async (page) => {
-      await opened(page);
-      await menu(page, "generatedSchedule").click();
-      await page.locator(GENERATE).click();
-      const cells = await built(page);
-      const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
-      await dragTo(page, movable.nth(0), movable.nth(1));
-      await saved(page).waitFor();
-      await page.waitForTimeout(800);
-      const padlock = page.locator("c-schedule-grid .cell-lock");
-      assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
-      await page.locator('[data-action="StartOver"]').click();
-      await page.waitForTimeout(1500);
-      await picture(page, "19-started-over-with-a-lock");
-      assert.equal(
-        await page.locator(".scheduler-refusal:visible").count(),
-        0,
-        "Start over was refused"
-      );
-      const after = await cellsOf(page);
-      assert.ok(
-        after.filter((text) => text !== "").length <
-          cells.filter((text) => text !== "").length,
-        "the activities went"
-      );
-      assert.equal(await padlock.count(), 0, "no cell stays locked");
-    }));
+  for (const key of ["small", "medium"] as const) {
+    it(`starts a week over that has a cell put by hand, which locks it, and says nothing is wrong: ${key}`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await opened(page);
+          await menu(page, "generatedSchedule").click();
+          await page.locator(GENERATE).click();
+          await built(page, key);
+          // Two cells that really trade (a different activity each, of one group), and they did: this
+          // screen has no "Saved" to wait for, so the cells themselves are what is looked at.
+          const week = weekOn(page, "generated-schedule");
+          const now = await week.all();
+          const { one, other } = twoOf(now);
+          await week.drag(week.at(one), week.at(other));
+          await week.shows(now, {
+            [one]: `${now[other] ?? ""}*`,
+            [other]: `${now[one] ?? ""}*`
+          });
+          const padlock = page.locator("c-schedule-grid .cell-lock");
+          assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
+          await week.choose("build-menu", '[data-action="StartOver"]');
+          await page.waitForTimeout(1500);
+          await picture(page, "19-started-over-with-a-lock");
+          assert.equal(
+            await page.locator(".scheduler-refusal:visible").count(),
+            0,
+            "Start over was refused"
+          );
+          // The two that were traded are not where they were put, and nothing is locked.
+          await padlock.first().waitFor({ state: "detached" });
+          const after = await week.all();
+          assert.notEqual(
+            after[one],
+            `${now[other] ?? ""}*`,
+            "the activities went"
+          );
+          assert.notEqual(
+            after[other],
+            `${now[one] ?? ""}*`,
+            "the activities went"
+          );
+          assert.equal(await padlock.count(), 0, "no cell stays locked");
+        },
+        { at: `try/${key}/` }
+      ));
+  }
 
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {

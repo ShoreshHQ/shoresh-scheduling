@@ -27,6 +27,7 @@ import { applyToWeek, previewApply } from "./week-apply.ts";
 import { setupChanges, updateToMatchSetup } from "./setup-match.ts";
 import { weekSources } from "./week-sources.ts";
 import { startOver } from "./whole-week.ts";
+import { replacedIn } from "../../../screens/setup/special-items.ts";
 import { inSentence } from "./words.ts";
 import {
   changedSince as changedSinceFailure,
@@ -149,7 +150,11 @@ export function weeks(here: Here): Family {
   const startedOver = async (
     ...sent: [BuiltWeekSave, readonly KeptRow[]]
   ): Promise<Answer<Saved>> => {
-    const seen = await startOver(camp, ...sent);
+    const { week, specialDates } = await opened(sent[0].program, sent[0].week);
+    const replaced = new Set(
+      replacedIn(week, specialDates).map(({ date }) => date)
+    );
+    const seen = await startOver(camp, ...sent, replaced);
     return seen === null
       ? changedSinceFailure("weekChangedSince", {})
       : { answer: { seen } };

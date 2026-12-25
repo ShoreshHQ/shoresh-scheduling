@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
+import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 import { go, twoOf, weekOn } from "./week-screens.ts";
 
@@ -191,6 +192,65 @@ describe("a week changed by hand, walked", () => {
       },
       { at: "try/small/" }
     ));
+
+  for (const screen of ["generated-schedule", "manual-build"] as const) {
+    it(`places a special event by hand, called what setup calls it: ${screen}`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await opened(page);
+          const week = weekOn(page, screen);
+          if (screen === "manual-build") {
+            await go(page, "manualBuild");
+            await week.within.locator('[data-id="start-week"] button').click();
+          } else {
+            await go(page, "generatedSchedule");
+            await page.locator('[data-id="generate"] button').click();
+          }
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          const before = await week.all();
+          // An Open cell, or where this week has none, one an activity is in: it is put over.
+          const one =
+            Object.keys(before).find((key) => before[key] === "Open") ??
+            twoOf(before).one;
+          await week.drag(week.tile("Carnival"), week.at(one));
+          await week.shows(before, {
+            [one]: screen === "manual-build" ? "Carnival" : "Carnival*"
+          });
+          await picture(page, `26-carnival-${screen}`);
+        },
+        {
+          at: "try/small/",
+          start: (page) =>
+            page.route("**/small.json", async (route) => {
+              const { camp, rows } = (await (await route.fetch()).json()) as {
+                camp: KeptCamp;
+                rows: object[];
+              };
+              const seasons = camp.seasons.map(({ setup, ...season }) => ({
+                ...season,
+                setup: {
+                  ...setup,
+                  specialEvents: [
+                    {
+                      id: "carnival",
+                      name: "Carnival",
+                      notes: null,
+                      plan: null,
+                      sortOrder: 1,
+                      location: null
+                    }
+                  ]
+                }
+              }));
+              await route.fulfill({
+                json: { camp: { ...camp, seasons }, rows }
+              });
+            })
+        }
+      ));
+  }
 
   it("by keyboard alone: placed, copied, locked, undone and redone", () =>
     chrome.walked(DESK, async (page) => {
