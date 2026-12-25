@@ -264,7 +264,7 @@ for (const screen of ["Generated", "Manual"] as const) {
         async () => {
           weeks = await openWeeks();
           await weeks.start(screen, ONE);
-          await put(ONE, [0, "g00", 0], [ARCHERY]);
+          await put(ONE, [0, "g00", 1], [ARCHERY]);
           await weeks.start(screen, TWO);
           ({ seen } = await previewOf(source));
           return weeks;

@@ -345,6 +345,7 @@ for (const screen of ["Generated", "Manual"] as const) {
 
     it("never take the place of a change saved while they are made", async () => {
       let sent: Preview | null = null;
+      let refusals = 0;
       const points = await changedMeanwhile(
         async () => {
           weeks = await openWeeks();
@@ -362,13 +363,19 @@ for (const screen of ["Generated", "Manual"] as const) {
           ),
         () => put(0, "g01", 1, ARCHERY),
         async (late) => {
-          assert.equal(late.refused, "changedSince");
           assert.equal((await row(0, "g01"))[1], ARCHERY + mark);
-          assert.equal((await row(0, "g00"))[1], SWIM + mark);
-          assert.deepEqual(await weeks.versions(screen, ONE), []);
+          // Theirs came once it was done, or it wasn't done at all.
+          const isDone = late.refused === null;
+          refusals += isDone ? 0 : 1;
+          assert.ok(isDone || late.refused === "changedSince");
+          assert.equal((await row(0, "g00"))[1], isDone ? "" : SWIM + mark);
+          assert.equal(
+            (await weeks.versions(screen, ONE)).length,
+            isDone ? 1 : 0
+          );
         }
       );
-      assert.ok(points >= 1);
+      assert.ok(points >= 2 && refusals >= 2);
     });
 
     it("leave the week and its versions as they were in a full tab", async () => {

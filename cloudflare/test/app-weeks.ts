@@ -98,8 +98,8 @@ export interface Weeks {
 }
 
 /**
- * Asked with someone else's change saved in the middle, once at each point where the door waits to read a
- * week: what it answered each time, and at how many points.
+ * Asked with someone else's change saved in the middle, once at each point where the door waits for a week,
+ * kept or as setup makes it: what it answered each time, and at how many points.
  */
 export async function changedMeanwhile<T>(
   open: () => Promise<Weeks>,
@@ -109,24 +109,29 @@ export async function changedMeanwhile<T>(
 ): Promise<number> {
   for (let at = 0; ; at += 1) {
     const weeks = await open();
-    const { records } = weeks.camp;
+    const { camp } = weeks;
+    const { records, asSetUp } = camp;
     const { read } = records;
-    let reads = -1;
-    const watched = mock.method(
-      records,
-      "read",
-      async (what: Parameters<typeof read>[0]) => {
-        reads += 1;
-        if (reads === at) {
-          watched.mock.restore();
-          await theirs(weeks);
-        }
-        return read(what);
+    let reached = -1;
+    const theirsFirst = async (): Promise<void> => {
+      reached += 1;
+      if (reached === at) {
+        mock.restoreAll();
+        await theirs(weeks);
       }
-    );
+    };
+    mock.method(records, "read", async (...what: Parameters<typeof read>) => {
+      await theirsFirst();
+      return read(...what);
+    });
+    mock.method(camp, "asSetUp", async (...of: Parameters<typeof asSetUp>) => {
+      const made = await asSetUp(...of);
+      await theirsFirst();
+      return made;
+    });
     const answer = await asked(weeks);
-    if (reads < at) {
-      watched.mock.restore();
+    mock.restoreAll();
+    if (reached < at) {
       return at;
     }
     await check(answer, weeks);
