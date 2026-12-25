@@ -1253,7 +1253,16 @@ describe("the app, walked", () => {
           .locator('c-about [data-id="parts"] li')
           .allInnerTexts();
         const licences = await page.evaluate(async () =>
-          (await fetch("../licences.txt")).text()
+          (
+            await fetch(
+              new URL(
+                "licences.txt",
+                document.querySelector<HTMLScriptElement>(
+                  "script[src*='app.js']"
+                )?.src ?? ""
+              )
+            )
+          ).text()
         );
         assert.deepEqual(
           parts.map((part) => part.replace(/ \([^(]*\)$/, "")),
@@ -1261,9 +1270,11 @@ describe("the app, walked", () => {
             .split(`\n${"-".repeat(72)}\n`)
             .map((one) => /^\s*(.*), in /.exec(one)?.[1])
         );
-        assert.equal(
-          await page.locator('[data-id="licence-text"]').getAttribute("href"),
-          "../licences.txt"
+        assert.match(
+          (await page
+            .locator('[data-id="licence-text"]')
+            .getAttribute("href")) ?? "",
+          /^\.\.\/v\/[0-9a-f]{12}\/licences\.txt$/
         );
       },
       { allowed: LEARNED }
@@ -1583,10 +1594,21 @@ describe("the app, walked", () => {
       for (const file of ["app.js", "engine.wasm", "app.css"]) {
         const headers = await page.evaluate(
           async (name) =>
-            Object.fromEntries((await fetch(`../${name}`)).headers),
+            Object.fromEntries(
+              (
+                await fetch(
+                  new URL(
+                    name,
+                    document.querySelector<HTMLScriptElement>(
+                      "script[src*='app.js']"
+                    )?.src ?? ""
+                  )
+                )
+              ).headers
+            ),
           file
         );
-        assert.equal(headers["content-encoding"], "gzip", file);
+        assert.match(headers["content-encoding"] ?? "", /^(gzip|br)$/, file);
         assert.doesNotMatch(headers["cache-control"] ?? "", /no-transform/);
         assert.ok(headers["content-security-policy"], file);
       }
@@ -1601,7 +1623,13 @@ describe("the app, walked", () => {
         assert.ok(headers["content-security-policy"], where);
       }
       const sample = await page.evaluate(async () => {
-        const reply = await fetch("../sample-camp/sample-camp.xlsx");
+        const reply = await fetch(
+          new URL(
+            "sample-camp/sample-camp.xlsx",
+            document.querySelector<HTMLScriptElement>("script[src*='app.js']")
+              ?.src ?? ""
+          )
+        );
         return `${String(reply.status)} ${reply.headers.get("content-type") ?? ""}`;
       });
       assert.match(sample, /^200 .*spreadsheetml/);

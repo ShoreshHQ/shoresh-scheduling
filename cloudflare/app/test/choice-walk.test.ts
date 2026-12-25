@@ -83,13 +83,11 @@ describe("the first page", () => {
           );
           // A heading, each choice (a made-up camp says how big it is), and the one note.
           const lines = (await said(page))
-            .split("\\n")
+            .split("\n")
             .map((line) => line.trim())
             .filter((line) => line !== "");
           assert.deepEqual(
-            lines.filter(
-              (line) => !/^\\d+ Groups · \\d+ Activities$/.test(line)
-            ),
+            lines.filter((line) => !/^\d+ Groups · \d+ Activities$/.test(line)),
             [
               "Choose a Camp",
               ...CHOICES.map(([name]) => name),
