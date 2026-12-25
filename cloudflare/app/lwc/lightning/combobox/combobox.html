@@ -1,0 +1,60 @@
+<template>
+  <div class={className}>
+    <label class={labelClass} id="label">
+      <template lwc:if={required}>
+        <abbr class="slds-required" title="required">*</abbr>
+      </template>
+      {label}
+    </label>
+    <div class="slds-form-element__control">
+      <button
+        type="button"
+        role="combobox"
+        class={faceClass}
+        aria-haspopup="listbox"
+        aria-expanded={expanded}
+        aria-controls="list"
+        aria-labelledby="label face"
+        aria-describedby="help"
+        aria-required={asked}
+        aria-invalid={invalid}
+        disabled={off}
+        onclick={handleClick}
+        onkeydown={handleKeyDown}
+        onblur={handleBlur}
+      >
+        <span id="face" class="face">{shown}</span>
+        <lightning-icon
+          class="slds-input__icon"
+          icon-name="utility:chevrondown"
+        ></lightning-icon>
+      </button>
+      <ul
+        id="list"
+        class="list"
+        role="listbox"
+        popover="manual"
+        aria-labelledby="label"
+        onpointerdown={handleHold}
+        onmousedown={handleHold}
+      >
+        <template for:each={rows} for:item="row">
+          <li
+            key={row.key}
+            id={row.id}
+            class={row.className}
+            role="option"
+            aria-selected={row.selected}
+            data-index={row.key}
+            onclick={handlePick}
+          >
+            {row.label}
+          </li>
+        </template>
+      </ul>
+    </div>
+    <div id="help" class="slds-form-element__help" aria-live="assertive">
+      {message}
+    </div>
+  </div>
+</template>

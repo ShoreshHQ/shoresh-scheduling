@@ -104,8 +104,15 @@ export function groupsHere({
   );
 }
 
+/** Every cell but what is locked or set, or only the cells that are open. */
+export type BuildMode = "full" | "fillOpen";
+
 /** What the core calls a camp: the setup and the week's days as it reads them. */
-export function campForCore(opened: CampWeek, option: number): object {
+export function campForCore(
+  opened: CampWeek,
+  option: number,
+  mode: BuildMode = "full"
+): object {
   const { season, program, week, schedule } = opened;
   const { count, first } = campDays(program.days, season.startDate);
   const inWeek = <T extends { readonly activity: string }>(
@@ -117,7 +124,7 @@ export function campForCore(opened: CampWeek, option: number): object {
     programId: program.id,
     weekId: week.id,
     option,
-    mode: "full",
+    mode,
     days: schedule.days.map(dayForCore),
     locks: locksOf(schedule.days),
     // A group away this week is left out, so its row stays as it is.
@@ -125,6 +132,8 @@ export function campForCore(opened: CampWeek, option: number): object {
     timeBlocks: opened.timeBlocks,
     activities: opened.activities.map((activity) => ({
       ...activity,
+      // Whose places an elective set's offering takes is read here, not from the list below.
+      eligibilities: inWeek(opened.eligibilities, activity.id),
       offTimes: inWeek(opened.offTimes, activity.id),
       leaders: inWeek(opened.leaders, activity.id).map((leader) => ({
         ...leader,
@@ -161,10 +170,14 @@ export function campForCore(opened: CampWeek, option: number): object {
   };
 }
 
-export function generateRequest(opened: CampWeek, option: number): string {
+export function generateRequest(
+  opened: CampWeek,
+  option: number,
+  mode?: BuildMode
+): string {
   return JSON.stringify({
     call: "generate",
-    camp: campForCore(opened, option)
+    camp: campForCore(opened, option, mode)
   });
 }
 

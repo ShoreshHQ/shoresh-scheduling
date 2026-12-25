@@ -1,0 +1,71 @@
+# Today's screens on a plain web page
+
+The app's own Lightning web components, unchanged, outside Salesforce: this draws `c/app` on a plain
+page over the made-up camp in the tab. Nothing here goes online.
+
+- `npm run app` (from `cloudflare/`) builds it and gives it out on this computer. It needs `npm ci` in
+  the repo's own folder too, and the browser's core: `core/build-wasm.sh --features live --target-dir target/live`.
+- `npm run app:test` builds it and walks it in Chrome by mouse, keyboard and touch; any console error
+  fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
+
+`built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
+the trial's own page, and `/try/small/` and `/try/medium/` open one. Each camp's file, week and changes are its
+own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
+
+What Salesforce would supply, and who does here:
+
+- **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
+  answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
+  the console.
+- **The camp:** `door/camp.ts` keeps it in the tab: `camps.ts` puts the trial's camp and when its set times
+  meet (`camps/`) in one file.
+- **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
+  which also fails when a screen uses one, or an attribute of one, that isn't made.
+- **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
+- **The week's builder:** `core/pieces.ts`, the Rust core in a background worker (`core/core.ts`, which also
+  answers whether a save leaves what is locked), in the place of
+  `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
+  (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
+- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
+- **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
+- **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
+  whichever file never came.
+- **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
+  leaves out the terms and "What Shoresh has learned", because today's are about the app in Salesforce. A
+  step of Getting started, and what is learned, come by themselves once every call they need is answered.
+  The terms come only when `page/index.html` says they are this page's and no `[BLANK]` is left in them.
+
+`build.ts` puts those in, and also swaps three lines of Salesforce's engine, so that it writes styles the
+way the page's policy allows, and one of `c/errors`, so that no support code is offered that nobody could
+look up. It stops when any of them no longer reads as it did.
+
+`licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
+files, and stops the build at a notice or a library it has no licence for.
+
+## Answering a family's calls
+
+All of it goes in the family's own file in `door/`; no shared file changes.
+
+- **Keep what a save changes** with `camp.keep`: rows whole, all or none. A kind of setup (`groups`,
+  `fixedTimes`) is then in every read of the camp, in Salesforce's order; any other kind is yours, read back
+  with `camp.kept` and your own shape. A schedule is a row of the kind `schedules`, found by
+  `ofSchedule(id)`. Call `startedNow` when one is started, so what changed in setup since can be said.
+- **Refuse what you can't keep:** `refuseTheRest` names what you do keep, so anything else a screen sends is
+  refused, never dropped.
+- **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
+  `roots`) under `parts`. Two families giving the same fact stops the call.
+- **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
+
+**First step after this merges, before setup's calls are answered:** move the camp's setup onto the store
+every camp uses (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `keep` is then
+for a family's own rows only. Until then the door saves a group's name and refuses any other setup.
+
+Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
+what changed since the week was made and says the two can't be compared yet.
+
+## Before this goes online for people to use
+
+- **Trusted Types:** the page doesn't ask the browser for them yet (`require-trusted-types-for 'script'`).
+  Salesforce's engine and `page/menu-row.ts` write HTML from fixed text, which would need a policy of its own.
+- **A website of its own:** every page on one address can read what the others keep in the browser. This
+  one keeps a made-up camp in the tab, so it may share an address now; one with a real camp may not.

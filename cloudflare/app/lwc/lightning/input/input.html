@@ -1,0 +1,53 @@
+<template>
+  <div class={className}>
+    <template lwc:if={isCheckbox}>
+      <label class="slds-checkbox">
+        <input
+          type="checkbox"
+          name={name}
+          required={required}
+          disabled={disabled}
+          aria-invalid={invalid}
+          onchange={handleChange}
+          onblur={handleBlur}
+        />
+        <span class={labelClass}>{label}</span>
+      </label>
+    </template>
+    <template lwc:else>
+      <label class={labelClass} for="field">
+        <template lwc:if={required}>
+          <abbr class="slds-required" title="required">*</abbr>
+        </template>
+        {label}
+      </label>
+      <div class="slds-form-element__control">
+        <input
+          id="field"
+          class="slds-input"
+          type={type}
+          name={name}
+          placeholder={placeholder}
+          required={required}
+          disabled={disabled}
+          readonly={readOnly}
+          min={min}
+          max={max}
+          step={step}
+          maxlength={maxLength}
+          autocomplete="off"
+          aria-invalid={invalid}
+          aria-describedby="help"
+          oninput={handleInput}
+          onchange={handleChange}
+          onkeydown={handleKeyDown}
+          onpointerdown={handlePointerDown}
+          onblur={handleBlur}
+        />
+      </div>
+    </template>
+    <div id="help" class="slds-form-element__help" aria-live="assertive">
+      {message}
+    </div>
+  </div>
+</template>

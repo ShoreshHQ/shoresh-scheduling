@@ -1,0 +1,30 @@
+<template>
+  <div class={className}>
+    <label class={labelClass} for="field">
+      <template lwc:if={required}>
+        <abbr class="slds-required" title="required">*</abbr>
+      </template>
+      {label}
+    </label>
+    <div class="slds-form-element__control">
+      <textarea
+        id="field"
+        class="slds-textarea"
+        name={name}
+        placeholder={placeholder}
+        required={required}
+        disabled={disabled}
+        readonly={readOnly}
+        maxlength={maxLength}
+        aria-invalid={invalid}
+        aria-describedby="help"
+        oninput={handleInput}
+        onchange={handleChange}
+        onblur={handleBlur}
+      ></textarea>
+    </div>
+    <div id="help" class="slds-form-element__help" aria-live="assertive">
+      {message}
+    </div>
+  </div>
+</template>

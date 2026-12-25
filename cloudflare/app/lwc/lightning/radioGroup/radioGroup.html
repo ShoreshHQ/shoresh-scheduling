@@ -1,0 +1,29 @@
+<template>
+  <fieldset class={className} aria-describedby="help">
+    <legend class={legendClass}>
+      <template lwc:if={required}>
+        <abbr class="slds-required" title="required">*</abbr>
+      </template>
+      {label}
+    </legend>
+    <div class={setClass} onfocusin={handleFocusIn} onfocusout={handleFocusOut}>
+      <template for:each={rows} for:item="row">
+        <label key={row.key} class={rowClass}>
+          <input
+            type="radio"
+            name={inputName}
+            value={row.value}
+            checked={row.checked}
+            disabled={disabled}
+            aria-invalid={invalid}
+            onchange={handleChange}
+          />
+          <span class="slds-form-element__label">{row.label}</span>
+        </label>
+      </template>
+    </div>
+    <div id="help" class="slds-form-element__help" aria-live="assertive">
+      {message}
+    </div>
+  </fieldset>
+</template>

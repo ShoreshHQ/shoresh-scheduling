@@ -13,7 +13,9 @@
     "page": "node build/page.ts",
     "trial": "node local/trial.ts",
     "trial:build": "node build/trial.ts",
-    "types": "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json",
+    "app": "node app/serve.ts",
+    "app:test": "node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 \"app/test/*.test.ts\"",
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json",
     "lint": "eslint --max-warnings 0 . && cd .. && cloudflare/node_modules/.bin/eslint --max-warnings 0 -c cloudflare/eslint.config.mjs screens",
     "test": "node --test --import ./test/limit.ts --test-concurrency=1 \"test/*.test.ts\"",
     "measure": "node bench/measure.ts && node bench/records.ts && node bench/setup.ts && node bench/page.ts"

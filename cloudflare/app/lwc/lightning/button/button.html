@@ -1,0 +1,11 @@
+<template>
+  <button type="button" class={className} disabled={disabled}>
+    <template lwc:if={iconName}>
+      <lightning-icon
+        class="slds-button__icon_left"
+        icon-name={iconName}
+      ></lightning-icon>
+    </template>
+    {label}
+  </button>
+</template>
