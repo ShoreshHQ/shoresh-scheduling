@@ -25,6 +25,8 @@ import {
   type SetupThen
 } from "./since.ts";
 import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
+import { startBlankWeek, startFromWeek } from "./manual-start.ts";
+import { weekSources } from "./week-sources.ts";
 import { startOver } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
 import {
@@ -97,40 +99,6 @@ export function weeks(here: Here): Family {
   const { camp, setup, opened, schedules, ofSchedule, whole } = here;
   /** Setup as it was at each opening of a week, by what the opening said back (`seen`). */
   const openings = new Map<string, SetupThen>();
-
-  /** A program's other weeks to copy from (ScheduleSourceList): drafts of this kind, and what is saved. */
-  const sources = async (
-    { programId, weekId }: Sent,
-    origin: string
-  ): Promise<Row[]> => {
-    const { weeks } = await setup();
-    const isManual = origin === "Manual";
-    return (await schedules())
-      .filter(
-        (one) =>
-          one.program === programId &&
-          (one.week !== weekId || (isManual && one.status !== "Draft")) &&
-          (one.status !== "Draft" || one.origin === origin)
-      )
-      .flatMap((one) => {
-        const week = weeks.find(({ id }) => id === one.week);
-        return week === undefined
-          ? []
-          : [
-              {
-                id: one.id,
-                weekName: week.name,
-                name:
-                  one.name ??
-                  (isManual ? "Manual Build" : "Generated Schedule"),
-                isVersion: one.status === "Version",
-                isPublished: one.status === "Published",
-                savedAt: null,
-                namedByPublish: false
-              }
-            ];
-      });
-  };
 
   /** GeneratedSetupChanges.sentence. */
   const setupChanged = async (week: string, seen: string): Promise<string> => {
@@ -287,8 +255,13 @@ export function weeks(here: Here): Family {
           : openManualDraft(here, draft);
       },
       "WeekApplyController.getWeekSources": (sent) =>
-        sources(sent, "Generated"),
-      "ManualBuildController.getWeekSources": (sent) => sources(sent, "Manual"),
+        weekSources(here, sent, "Generated"),
+      "ManualBuildController.getWeekSources": (sent) =>
+        weekSources(here, sent, "Manual"),
+      "ManualBuildController.startBlankWeek": (sent) =>
+        startBlankWeek(here, sent),
+      "ManualBuildController.startFromWeek": (sent) =>
+        startFromWeek(here, sent),
       // Nothing here can make an accepted line yet: true, not made up.
       "WeekAccepts.accepted": () => Promise.resolve("[]"),
       // Any difference but a name is said, never worked out here (since.ts).
