@@ -24,7 +24,7 @@ const kb = (value: object): string =>
   (JSON.stringify(value).length / 1024).toFixed(0);
 
 console.log(
-  "\n| Groups | Time blocks | Days | A save of | Sent KB | Each, ms |\n|---|---|---|---|---|---|"
+  "\n| Groups | Time blocks | Days | A save of | Sent KB | Each, ms | Of that, the Worker in front of the camp's records, ms |\n|---|---|---|---|---|---|---|"
 );
 for (const size of [
   { groups: 22, timeBlocks: 8, days: 5 },
@@ -81,8 +81,22 @@ for (const size of [
       if (turn === 1) {
         await saved({ ...(both[1] ?? both[0] ?? never()), seen });
       }
+      // As much text, which the camp's records refuse at its first letter: all but their own work.
+      const sent = "x".padEnd(
+        JSON.stringify(asSent(both[0] ?? never())).length
+      );
+      const inFront = await meanCpuMs(pid, async () => {
+        const reply = await local.send(`${server.url}/records/save`, {
+          method: "POST",
+          body: sent
+        });
+        if (reply.status !== 400) {
+          throw new Error(await reply.text());
+        }
+        await reply.arrayBuffer();
+      });
       console.log(
-        `| ${String(size.groups)} | ${String(size.timeBlocks)} | ${String(size.days)} | ${what} | ${kb(asSent(both[0] ?? never()))} | ${ms.toFixed(1)} |`
+        `| ${String(size.groups)} | ${String(size.timeBlocks)} | ${String(size.days)} | ${what} | ${kb(asSent(both[0] ?? never()))} | ${ms.toFixed(1)} | ${inFront.toFixed(1)} |`
       );
     };
     await row("the whole week, built", [filled(first, 30), filled(first, 31)]);
