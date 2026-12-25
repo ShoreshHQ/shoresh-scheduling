@@ -153,7 +153,7 @@ export async function finalizeRun(
       await refuseUnready(here, now, words);
       await refuseOver(camp, now, words);
       await refuseClashes(here, now);
-      const kept = newSchedule(asStored(camp, await here.schedules(), run), {
+      const kept = newSchedule(asStored(camp, await here.schedules(), now), {
         name: `${words.p("Elective")} finalized: ${run.name}`.slice(0, LONGEST),
         reason: "ElectivesFinalized"
       });
@@ -171,11 +171,11 @@ export async function finalizeRun(
   return runId;
 }
 
-/** The run's schedule as it was saved. */
+/** The run's schedule as it was saved, with the special days on it: what it shows never changes when one does (ELECT-5.6). */
 function asStored(
   camp: CampInTab,
   schedules: readonly Built[],
-  { schedule }: RunNow["run"]
+  { run: { schedule }, specials }: RunNow
 ): Parameters<typeof newSchedule>[0] {
   const found = schedules.find(({ id }) => id === schedule);
   if (found === undefined) {
@@ -190,7 +190,7 @@ function asStored(
     program,
     week,
     rain: rainOf(camp, id),
-    specials: null
+    specials: [...specials]
   };
 }
 

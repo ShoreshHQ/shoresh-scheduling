@@ -3,7 +3,6 @@ import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { cellsOf } from "../../../screens/records/slots.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
-import { replacedIn } from "../../../screens/setup/special-items.ts";
 import type { CampInTab } from "./camp.ts";
 import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
 import type {
@@ -15,6 +14,8 @@ import type {
 import { refusalFromServer } from "./errors.ts";
 import { daysOf, type Built, type Here, type Row } from "./here.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
+import { carriedBy } from "./version-rows.ts";
+import { replacing, withSpecialDays, type Special } from "./week-specials.ts";
 import { setupWordsOf } from "./words.ts";
 
 export const FINAL = "Final";
@@ -75,6 +76,8 @@ export interface RunNow {
   readonly linkedChoices: readonly LinkedChoice[];
   /** Where the set sits on the run's schedule now, and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
+  /** The special days on its schedule's days now, for Finalize to keep (ELECT-5.6). */
+  readonly specials: readonly Special[];
   /** The days a special day replaces where this set is on that day or in the special day (ELECT-4.8). */
   readonly replaced: readonly string[];
   readonly shown: ElectiveTimes;
@@ -99,25 +102,35 @@ const isOn = (
       })
   );
 
-function replacedFor(
-  { electiveSet, week }: ElectiveRun,
+/** The special days on days its schedule has, as they are now. */
+function specialsOn(
+  { week }: ElectiveRun,
   setup: SeasonSetup,
   days: readonly Day[]
-): string[] {
+): Special[] {
   const its = setup.weeks.find(({ id }) => id === week);
   return its === undefined
     ? []
-    : replacedIn(its, setup.specialDates).flatMap(({ date, specialDay }) => {
-        const plan = setup.specialDays.find(
-          ({ id }) => id === specialDay
-        )?.plan;
-        const grids = days.filter((day) => day.date === date);
-        return grids.length > 0 &&
-          isOn(plan ? [...grids, plan] : grids, electiveSet)
-          ? [date]
-          : [];
-      });
+    : replacing({ ...setup, week: its }).filter((special) =>
+        days.some(({ date }) => date === special.date)
+      );
 }
+
+/** The dates of those where the set is on that day, or in the special day. */
+const replacedFor = (
+  { electiveSet }: ElectiveRun,
+  specials: readonly Special[],
+  days: readonly Day[]
+): string[] =>
+  specials.flatMap(({ date, plan }) =>
+    date !== null &&
+    isOn(
+      [...days.filter((day) => day.date === date), ...(plan ? [plan] : [])],
+      electiveSet
+    )
+      ? [date]
+      : []
+  );
 
 /** Seats aren't read from a special day's own schedule here yet, and the day under it isn't happening. */
 export function refuseReplaced({ setup, replaced }: RunNow): void {
@@ -164,8 +177,12 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     run.status === FINAL
       ? schedules.find(({ id }) => id === run.finalSchedule)
       : undefined;
-  const { days } = final ?? itsSchedule;
-  const shown = final === undefined ? live : await timesOf(final);
+  const days =
+    final === undefined
+      ? itsSchedule.days
+      : withSpecialDays(final.days, carriedBy(camp, final.id));
+  const shown = final === undefined ? live : await timesOf({ days });
+  const specials = specialsOn(run, setup, itsSchedule.days);
   const away = new Set(
     camp
       .kept("campers")
@@ -180,7 +197,8 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
     live,
-    replaced: replacedFor(run, setup, itsSchedule.days),
+    specials,
+    replaced: replacedFor(run, specials, itsSchedule.days),
     shown,
     days,
     choices: byText(
