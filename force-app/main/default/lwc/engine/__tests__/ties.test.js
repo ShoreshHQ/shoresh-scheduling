@@ -230,4 +230,48 @@ describe("The last tie-breaks", () => {
       expect(leading).toEqual([]);
     });
   });
+
+  // GEN-8.33: the hall takes one group at a time and the middle time block overlaps the other two, so a day
+  // holds three sessions, and a cell beside each is Open: its group is busy then. High priority goes
+  // in first, Swim on Monday and Tuesday. With the two-block Trip, which nothing has room for, only
+  // the search of each day shows the day is full, as its groups' activities stand: they stay on their
+  // days, back-to-back or not. Without it, counting the day's cells shows it, whatever is in them, and
+  // g1's trade. (g2's don't: the search moved them to fill the day, and says so.)
+  it("a day proven full as it stands keeps its activities", () => {
+    const trip = activity("Trip", { ...any, span: 2, priority: "Low" });
+    const inHall = (id, over) =>
+      activity(id, { ...any, location: "hall", ...over });
+    const swimDays = (others) =>
+      CAMPS.flatMap((programId) => {
+        const result = generateWeek(
+          camp({
+            programId,
+            groups: [group("g1"), group("g2")],
+            blocks: [
+              block(0),
+              block(1, { startTime: "08:30", endTime: "09:30" }),
+              block(2, { startTime: "09:15", endTime: "10:00" })
+            ],
+            days: 4,
+            locations: [{ id: "hall", fit: 1 }],
+            activities: [
+              inHall("Swim", { max: 2 }),
+              inHall("Arts", { max: 2, priority: "Low" }),
+              inHall("Drama", { priority: "Low" }),
+              ...others
+            ]
+          })
+        );
+        expect(new Set(result.openCells.map((c) => c.why))).toEqual(
+          new Set(["overlap"])
+        );
+        const has = (d, g) =>
+          [0, 1, 2].some((b) => at(result, d, g, b) === "Swim");
+        return ["g1", "g2"].map((g) =>
+          [g, ...[0, 1, 2, 3].filter((d) => has(d, g))].join(" ")
+        );
+      });
+    expect(new Set(swimDays([trip]))).toEqual(new Set(["g1 0 1", "g2 0 1"]));
+    expect(swimDays([])).not.toContain("g1 0 1");
+  });
 });

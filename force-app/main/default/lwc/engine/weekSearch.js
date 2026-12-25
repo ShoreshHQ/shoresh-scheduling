@@ -1015,6 +1015,9 @@ function plainlyOpen(st, s) {
  * what never moves (nothing fits the cell alone, the day holds the most it ever could), or is no
  * proof (the search ran out of work, a trade for a minimum), holds however the other cells of the
  * week are arranged; these days' reasons hold only while each group keeps the day's activities.
+ * SEARCHED stays in the list to be careful: no camp tried so far, made up or recorded, left a cell
+ * Open for it. It takes a day proven full with a cell something still fits, and moves between days
+ * come after a day's search, so it isn't shown that none can.
  */
 export function daysProvenAsTheyAre(st) {
   const days = new Set();
