@@ -104,6 +104,12 @@ main {
   padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
 }
 
+/* What stays true of the week, above it for as long as it is. */
+.standing {
+  padding: 0 calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x));
+  overflow-wrap: anywhere;
+}
+
 .messages .busy:focus-visible {
   outline: none;
   border-radius: var(--scheduler-radius);

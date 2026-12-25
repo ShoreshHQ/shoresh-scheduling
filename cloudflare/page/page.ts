@@ -127,7 +127,7 @@ function openedView(): (state: OpenedState) => HTMLElement {
   });
   const counter = make("div", { class: "side side_right" });
   const messages = make("div", { class: "messages" });
-  const notices = make("div");
+  const notices = make("div", { class: "standing" });
   const work = make("div", { class: "work" });
   const whole = make(
     "div",
