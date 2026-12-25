@@ -2,8 +2,7 @@
 import { NotePlace } from "../notePlace";
 
 function place() {
-  const lost = jest.fn();
-  const all = new NotePlace(lost);
+  const all = new NotePlace();
   const shown = [];
   const note = (words, alert = false, onlyWay = false) => {
     const one = {
@@ -11,14 +10,12 @@ function place() {
       onlyWay,
       show: (is) => {
         shown[words] = is;
-        return !is && !!one.hasKeys;
       }
     };
     all.come({ detail: one, stopPropagation: () => {} });
     return one;
   };
   return {
-    lost,
     note,
     again: (one) => all.come({ detail: one, stopPropagation: () => {} }),
     shown: () => Object.keys(shown).filter((words) => shown[words])
@@ -53,16 +50,27 @@ describe("the bar's place for messages", () => {
     expect(shown()).toEqual(["Couldn't save"]);
   });
 
-  it("says when the one it puts behind had the keys, and only then", () => {
-    const { note, lost } = place();
-    const older = note("Cleared Monday");
+  it("one that has focus keeps the place, a problem or not, until focus leaves it", () => {
+    const { note, shown } = place();
+    const undo = note("Cleared Monday");
+    undo.held = true;
     note("Copied");
-    expect(lost).not.toHaveBeenCalled();
-    older.left();
-    const undo = note("Rainy Tuesday");
-    undo.hasKeys = true;
-    note("Copied again");
-    expect(lost).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual(["Cleared Monday"]);
+    note("Nothing was restored", true, true);
+    expect(shown()).toEqual(["Cleared Monday"]);
+    undo.held = false;
+    undo.freed();
+    expect(shown()).toEqual(["Nothing was restored"]);
+  });
+
+  it("one that goes while it has focus gives its place to the newest", () => {
+    const { note, shown } = place();
+    const undo = note("Cleared Monday");
+    undo.held = true;
+    note("Copied");
+    undo.show(false);
+    undo.left();
+    expect(shown()).toEqual(["Copied"]);
   });
 
   it("one that holds the only way on keeps the place from an ordinary message, and comes back after a problem", () => {

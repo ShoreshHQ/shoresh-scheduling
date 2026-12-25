@@ -88,12 +88,7 @@ describe("c-bar-note", () => {
     const element = await render({ cut: true, heard });
     const [note] = notes;
     expect(note.onlyWay).toBe(false);
-    // It says when it had the keys as it went behind.
-    expect(note.show(true)).toBe(false);
-    element
-      .querySelector("button")
-      .dispatchEvent(new CustomEvent("focusin", { bubbles: true }));
-    expect(note.show(false)).toBe(true);
+    note.show(false);
     await flush();
     const button = element.shadowRoot.querySelector(".action");
     expect(button.hidden).toBe(true);
@@ -105,6 +100,31 @@ describe("c-bar-note", () => {
     note.left = jest.fn();
     document.body.replaceChildren();
     expect(note.left).toHaveBeenCalledTimes(1);
+  });
+
+  it("is held while its words or button have focus, another window in front included", async () => {
+    const inFront = jest.spyOn(document, "hasFocus").mockReturnValue(true);
+    const notes = [];
+    const element = await render({
+      cut: true,
+      heard: (event) => notes.push(event.detail)
+    });
+    const [note] = notes;
+    note.freed = jest.fn();
+    const button = element.querySelector("button");
+    button.focus();
+    expect(note.held).toBe(true);
+    part(element, "words").focus();
+    expect(note.held).toBe(true);
+    inFront.mockReturnValue(false);
+    document.activeElement.blur();
+    expect(note.held).toBe(true);
+    inFront.mockReturnValue(true);
+    button.focus();
+    expect(note.freed).not.toHaveBeenCalled();
+    button.blur();
+    expect(note.held).toBe(false);
+    expect(note.freed).toHaveBeenCalledTimes(1);
   });
 
   it("is accessible, cut and shown whole", async () => {

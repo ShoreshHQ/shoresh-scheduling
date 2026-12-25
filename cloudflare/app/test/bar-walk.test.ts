@@ -317,7 +317,7 @@ describe("the bar above a schedule, walked", () => {
         const older = within.locator('[data-id="tool-notice"]');
         await older.waitFor();
         // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
-        // they go to Edit, where Undo still is.
+        // the Undo stays until they leave it.
         await older.locator("button").focus();
         await within
           .locator("c-week-editor")
@@ -325,7 +325,8 @@ describe("the bar above a schedule, walked", () => {
             editor.say("Saved again.");
           });
         await page.waitForTimeout(300);
-        assert.equal(await focusedWord(page), "Edit");
+        assert.equal(await focusedWord(page), "Undo");
+        assert.ok(await older.locator("button").isVisible(), "Undo is there");
         await within.locator("c-schedule-grid [data-cell]").nth(12).focus();
         await page.keyboard.press("ControlOrMeta+c");
         const newer = within.locator('[data-id="notice"]');

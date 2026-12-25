@@ -66,10 +66,7 @@ const isDrawn = (element) => element.getClientRects().length > 0;
 export class BarFit {
   bar = null;
   shows = null;
-  // A message's Undo that had the keys is in the Edit menu once a newer message hides it.
-  messages = new NotePlace(() =>
-    this.bar?.querySelector('[data-id="edit-menu"]')?.focus()
-  );
+  messages = new NotePlace();
   observer =
     typeof ResizeObserver === "function"
       ? new ResizeObserver(() => this.fit())
