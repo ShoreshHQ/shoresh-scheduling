@@ -12,7 +12,7 @@ export const isOpening = (): boolean =>
 
 /** Reload is a way on, not something to do while all is well. */
 export function waitWithoutReload(): void {
-  part("reload")?.setAttribute("display", "none");
+  part("reload")?.setAttribute("hidden", "");
 }
 
 export function sayItDidntOpen(title: string): void {
@@ -21,5 +21,5 @@ export function sayItDidntOpen(title: string): void {
     heading.textContent = title;
     how.textContent = "Check your connection.";
   }
-  part("reload")?.removeAttribute("display");
+  part("reload")?.removeAttribute("hidden");
 }

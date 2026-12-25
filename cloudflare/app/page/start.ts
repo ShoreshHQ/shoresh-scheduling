@@ -31,7 +31,11 @@ const LOST = {
   message: "",
   variant: "error"
 };
-const camp = campInThisTab(`../camps/${key}.json`, sessionStorage, core.forSaves);
+const camp = campInThisTab(
+  `../camps/${key}.json`,
+  sessionStorage,
+  core.forSaves
+);
 answerWith(doorOver(camp));
 buildsFrom(hereIn(camp).opened);
 dragByTouch(document);
@@ -39,11 +43,12 @@ showToasts(document);
 leaveOutWhatIsntSo(document);
 
 // The camp first: without it no screen has anything to show, and none has a way to ask again.
-camp.setup().then(
+camp.seasons().then(
   () => {
     menuInARow(document);
-    document.body.append(createElement("c-app", { is: App }));
-    document.getElementById("opening")?.remove();
+    document
+      .getElementById("opening")
+      ?.replaceWith(createElement("c-app", { is: App }));
     if (camp.isLost) {
       // Said as the screens say their own news; it stays until it is closed.
       document.dispatchEvent(

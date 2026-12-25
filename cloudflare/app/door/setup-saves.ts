@@ -2,20 +2,24 @@
  * A setup table's row, saved: added, or changed only where it is still as the person saw it (Apex
  * RowSaves, SeenSaves, ScreenSaves), with what a screen sends beside it (ScreenSaveExtras).
  */
+import { FIELD, OBJECT } from "c/schema";
 import { setupKind } from "c/setupKinds";
 import { locationTypeRefusal } from "../../../screens/setup/locations.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
 import { refusalFromServer, refuseTheRest } from "./errors.ts";
+import { nameCamp, newSeason } from "./seasons.ts";
 import {
   asRecord,
   changesIn,
   comparable,
   keptFields,
+  named,
   termOf,
   type Row,
   type Term
 } from "./fields.ts";
+import { SEASON_STATUS } from "./translate.ts";
 import {
   blankRow,
   cantSave,
@@ -66,10 +70,20 @@ function recordIn(sent: unknown): Record_ {
   if (Object.keys(fields).some((name) => !shown.has(name))) {
     throw refusalFromServer("These screens can't change that.");
   }
-  // What it belongs to is the season these screens are open on.
-  refuseTheRest(fields, [kind.parent ?? "", ...keptFields(term)]);
+  const status = named(FIELD, "Season", "Status");
+  refuseTheRest(fields, [
+    kind.parent ?? "",
+    ...keptFields(term),
+    ...(fields[status] === SEASON_STATUS ? [status] : [])
+  ]);
   return { term, id: typeof id === "string" ? id : null, fields };
 }
+
+/** What a new row is made under, by the field that says so: a group in no division, its program. */
+const parentOf = ({ term, fields }: Record_): unknown =>
+  fields[setupKind(OBJECT[term])?.parent ?? ""];
+const nameOf = ({ fields }: Record_): string =>
+  typeof fields["Name"] === "string" ? fields["Name"] : "";
 
 const same = (term: Term, api: string, one: unknown, other: unknown): boolean =>
   comparable(term, api, one) === comparable(term, api, other);
@@ -373,6 +387,9 @@ function putRow(
     throw notFound();
   }
   let row: Whole = { ...was, ...changesIn(term, fields, was) };
+  if (term === "LocationType") {
+    row = { ...row, season: now.season.id };
+  }
   if (term === "Group") {
     row = heldAlone(at, row, noDivisionProgram);
   }
@@ -416,7 +433,14 @@ export async function saveRow(camp: CampInTab, sent: Sent): Promise<Saved> {
   ) {
     throw cantSave();
   }
-  const { answer, weeksFollowed } = await changing<Saved>(camp, (at) => {
+  const about =
+    id === null
+      ? {
+          of: parentOf(record) ?? extras.noDivisionProgram,
+          named: nameOf(record)
+        }
+      : { of: id, gone: gone(fields["Name"] ?? seen["Name"]) };
+  const { answer, weeksFollowed } = await changing<Saved>(camp, about, (at) => {
     if (id !== null) {
       const there = found(at.now, id);
       if (there === null) {
@@ -442,7 +466,7 @@ export async function saveRow(camp: CampInTab, sent: Sent): Promise<Saved> {
   if (answer.id === null || weeksFollowed === null) {
     return answer;
   }
-  const { weeks } = await camp.setup();
+  const { weeks } = await camp.setup(answer.id);
   return {
     ...answer,
     weeksFollowed: {
@@ -464,11 +488,27 @@ export async function saveRecords(
   sent: Sent
 ): Promise<string[]> {
   refuseTheRest(sent, ["records"]);
+  const [first, ...more] = listIn(sent["records"]);
+  if (
+    first !== undefined &&
+    first["sobjectType"] === OBJECT["Camp"] &&
+    more.length === 0
+  ) {
+    return [nameCamp(camp, first["Name"])];
+  }
   const records = listIn(sent["records"]).map(recordIn);
   if (records.some(({ id }) => id !== null)) {
     throw cantSave();
   }
-  const { answer } = await changing(camp, (at) =>
+  const [one] = records;
+  if (one?.term === "Season" && records.length === 1) {
+    return [await newSeason(camp, changesIn("Season", one.fields, {}))];
+  }
+  const about = {
+    of: one === undefined ? null : parentOf(one),
+    named: one === undefined ? "" : nameOf(one)
+  };
+  const { answer } = await changing(camp, about, (at) =>
     records.map((one) => putRow(at, one, null))
   );
   return answer;

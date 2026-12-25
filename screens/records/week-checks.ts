@@ -6,7 +6,7 @@
  */
 import { lockedAt, type ChangedRow } from "./edited.ts";
 import { refused, type Failure } from "./failure.ts";
-import type { Day, DayCells, Item, Notes } from "./records.ts";
+import type { Day, DayCells, Item, Notes, WholeWeekSave } from "./records.ts";
 import { locksIn, slotOf, slotsOf } from "./slots.ts";
 
 /** A day's row in its own cells; a day with no time blocks has none. */
@@ -104,11 +104,14 @@ function wrongDay(
   { groups, blocks, items: before }: Day,
   { items, rows }: DayCells,
   activities: Activities,
+  what: WholeWeekSave["what"],
   at: string
 ): Refusal | null {
-  // One no longer set up, or only noted from a file, may stay in a day that has it already.
+  // One no longer set up, or only noted from a file, may stay in a day that has it already, and
+  // comes back with a version that has it.
   const unknown = items.find(
     ({ kind, id, name }) =>
+      what === "builtWeek" &&
       kind === "A" &&
       !(id !== null && activities.has(id)) &&
       !before.some((was) => was.id === id && was.name === name)
@@ -147,7 +150,8 @@ export function builtRows(
   days: readonly Day[],
   sent: readonly DayCells[],
   about: Notes | null,
-  activities: Activities
+  activities: Activities,
+  what: WholeWeekSave["what"]
 ): Refusal | { readonly rows: readonly ChangedRow[] } {
   const pairs = days.flatMap((day, d) => {
     const those = sent[d];
@@ -157,7 +161,7 @@ export function builtRows(
     return notThis("days");
   }
   for (const [d, { day, those }] of pairs.entries()) {
-    const wrong = wrongDay(day, those, activities, `days[${String(d)}]`);
+    const wrong = wrongDay(day, those, activities, what, `days[${String(d)}]`);
     if (wrong !== null) {
       return wrong;
     }
