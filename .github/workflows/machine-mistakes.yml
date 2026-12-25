@@ -140,9 +140,6 @@ jobs:
         run: |
           rustup toolchain install
           cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
-      - name: The repo's own packages, which the app's tests read files with
-        run: npm ci
-        working-directory: code
       - run: npm ci
         working-directory: code/cloudflare
       - name: One mistake at a time in the changed TypeScript, then the types and every test
