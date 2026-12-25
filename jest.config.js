@@ -35,7 +35,7 @@ module.exports = {
   // CSS-only modules (shared colours) have no JavaScript for Jest to find.
   moduleNameMapper: {
     ...(jestConfig.moduleNameMapper || {}),
-    "^c/(tokens|scheduleScreen|clicks)$":
+    "^c/(tokens|scheduleScreen|scheduleBar|clicks)$":
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",

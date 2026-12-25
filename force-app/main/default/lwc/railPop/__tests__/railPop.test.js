@@ -88,7 +88,7 @@ describe("c-rail-pop", () => {
       /white-space: normal;/
     );
     // Where a rail opens its menus across itself (narrow screens), the menu keeps the rail's width.
-    for (const rail of ["electiveSeats", "schedules", "weekEditor"]) {
+    for (const rail of ["electiveSeats", "scheduleBar"]) {
       expect(css(rail)).toMatch(
         /--scheduler-pop-host: static;\s*--scheduler-pop-across: none;/
       );

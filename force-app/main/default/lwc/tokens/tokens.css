@@ -290,7 +290,8 @@
   gap: var(--scheduler-space-word);
   height: var(--scheduler-control-h);
   margin: 0;
-  padding: 0 var(--scheduler-space-control-x);
+  /* A schedule's bar on a phone sets its items closer (c/scheduleBar). */
+  padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x));
   border: 0;
   border-radius: var(--scheduler-radius);
   background: transparent;
@@ -338,7 +339,7 @@
 
 /* Publish: the one filled control. Same height and type, wider sides. */
 .scheduler-item_primary {
-  padding: 0 var(--scheduler-s4);
+  padding: 0 var(--scheduler-bar-primary-x, var(--scheduler-s4));
   background: var(--scheduler-color-highlight);
   color: var(--scheduler-color-primary-50);
   font-weight: 500;

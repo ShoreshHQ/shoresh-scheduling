@@ -127,17 +127,11 @@ describe("c-manual-build", () => {
     jest.clearAllMocks();
   });
 
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
+  // Greg 2026-12-25: Roots is in the side menu.
+  it("has no way back to Roots on its bar", async () => {
     getDraft.mockResolvedValue(null);
     const element = await render(READY);
-    const back = element.shadowRoot.querySelector("c-roots-back");
-    // Slotted first into the editor's rail, before the week.
-    expect(back.getAttribute("slot")).toBe("pickers");
-    expect(back.nextElementSibling.dataset.id).toBe("week");
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(q(element, "c-roots-back")).toBeNull();
   });
 
   it("a week not started offers Start a blank week, which opens it", async () => {

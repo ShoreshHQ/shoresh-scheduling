@@ -25,6 +25,7 @@
       edit-items={editItems}
       checks-schedule-id={checksScheduleId}
       checks-reset-key={checksResetKey}
+      by-hand
       oneditselect={handleEditSelect}
       rainy-with={rainyWith}
     >
@@ -48,7 +49,6 @@
           value={weekId}
           options={weekOptions}
           disabled={pickersLocked}
-          arrows
           onchange={handleWeek}
           data-id="week"
         ></c-rail-picker>

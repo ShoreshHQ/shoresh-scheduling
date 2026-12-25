@@ -159,7 +159,7 @@ const lockAt = (element, key) => {
 };
 // Lock's choices are in the rail's Edit menu (ADR 0010 §58).
 const menuLabels = (element) => lockLabels(element);
-const action = (element, name) => q(element, `[data-action="${name}"]`);
+const action = (element, name) => q(element, `[data-id="build-${name}"]`);
 const notice = (element) => {
   const line = editorRoot(element).querySelector('[data-id="notice"]');
   return line ? line.textContent : null;
@@ -197,7 +197,7 @@ async function conflictShown(element) {
 /** The slot of the editor a node of this screen is drawn in, and whether it comes after the rail. */
 function underToolbar(element, node) {
   const slot = node.assignedSlot;
-  const toolbar = editorRoot(element).querySelector(".rail");
+  const toolbar = editorRoot(element).querySelector(".bar");
   return {
     slot: slot ? slot.name : null,
     after: !!(
@@ -223,33 +223,30 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(q(element, "c-build-palette")).not.toBeNull();
   });
 
-  it("keeps one rail, as on the desktop: the week, Edit (Undo, Redo, Lock), Build, then the views", async () => {
+  // Greg 2026-12-25: Week, the days, the views, Build, Edit, and Publish at the right end.
+  it("keeps one bar, in Greg's order", async () => {
     const element = await render();
-    // No second row of the screen's own: the editor's rail holds it all.
-    expect(element.shadowRoot.querySelector(".rail")).toBeNull();
-    const rail = editorRoot(element).querySelector(".rail");
-    const slotOf = (node) => node.assignedSlot;
-    const pickers = slotOf(q(element, '[data-id="week"]'));
-    const build = q(element, '[data-id="build-menu"]');
-    const tools = slotOf(build);
-    expect(pickers.name).toBe("pickers");
-    expect(tools.name).toBe("tools");
+    // No second row of the screen's own: the editor's bar holds it all.
+    expect(element.shadowRoot.querySelector(".bar")).toBeNull();
+    const bar = editorRoot(element).querySelector(".bar");
+    const inBar = (selector) => bar.querySelector(selector);
+    const build = inBar('[data-id="build-menu"]');
+    const edit = inBar('[data-id="edit-menu"]');
     // Every build action is in Build; Lock is with the other hand edits, in Edit.
     ["Rebuild", "TryAnother", "FillOpen", "StartOver"].forEach((name) =>
       expect(action(element, name).parentElement).toBe(build)
     );
-    expect(lockRows(element)[0].parentElement).toBe(
-      editorRoot(element).querySelector('[data-id="edit-menu"]')
-    );
-    // In this order: the week, Edit (with Undo and Redo), Build, then the views.
-    const inOrder = [
-      pickers,
-      editorRoot(element).querySelector('[data-id="edit-menu"]'),
-      tools,
-      rail.querySelector('[role="group"][aria-label="View"]')
-    ];
-    inOrder.forEach((node) => expect(rail.contains(node)).toBe(true));
-    inOrder.reduce((before, after) => {
+    expect(lockRows(element)[0].parentElement).toBe(edit);
+    [
+      q(element, '[data-id="week"]').assignedSlot,
+      inBar('[data-id="day-pills"]'),
+      inBar('[role="group"][aria-label="View"]'),
+      build,
+      edit,
+      inBar('[data-id="messages"]'),
+      q(element, '[data-id="publish-menu"]').assignedSlot
+    ].reduce((before, after) => {
+      expect(bar.contains(after)).toBe(true);
       expect(
         before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
@@ -1188,7 +1185,7 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
       "Week 1 as saved now."
     );
-    expect(element.shadowRoot.activeElement).toBe(
+    expect(editorRoot(element).activeElement).toBe(
       q(element, '[data-id="build-menu"]')
     );
     saveSlots.mockReturnValue(new Promise(() => {}));

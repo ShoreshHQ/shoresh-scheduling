@@ -35,19 +35,21 @@ const VISITING_DAY = {
   }
 };
 
-function render(props = {}) {
+const props = (more = {}) => ({
+  terms: buildTerms(LABELS),
+  setup: nsRecord(SETUP),
+  weekName: "Week 1",
+  programName: "Main",
+  saveRuns: jest.fn(),
+  printName: "Manual Build",
+  ...more
+});
+
+function render(more) {
   const element = createElement("c-week-editor", {
     is: WeekEditor
   });
-  Object.assign(element, {
-    terms: buildTerms(LABELS),
-    setup: nsRecord(SETUP),
-    weekName: "Week 1",
-    programName: "Main",
-    saveRuns: jest.fn(),
-    printName: "Manual Build",
-    ...props
-  });
+  Object.assign(element, props(more));
   document.body.appendChild(element);
   element.show({ ...draft(), specials: { days: [VISITING_DAY] } }, true);
   return flush().then(() => element);
@@ -55,10 +57,8 @@ function render(props = {}) {
 
 const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const out = (element) => q(element, '[data-id="out"]');
-const menu = (element, id) =>
-  out(element).shadowRoot.querySelector(`[data-id="${id}"]`);
-const choose = (element, id, detail) =>
-  menu(element, id).dispatchEvent(new CustomEvent("choose", { detail }));
+// Print and Excel are rows of the host's Publish menu, which hands the choice back.
+const choose = (element, way, detail) => element.takeOut({ way, ...detail });
 
 describe("c-week-editor: Excel and Print", () => {
   afterEach(() => {
@@ -68,16 +68,27 @@ describe("c-week-editor: Excel and Print", () => {
     delete window.print;
   });
 
-  it("puts Excel and Print on the rail before Versions and Publish", async () => {
-    const element = await render();
-    const right = q(element, ".side_right");
-    expect(right.querySelector('[data-id="out"]')).toBe(out(element));
-    expect(menu(element, "print").choices.map((c) => c.kind)).toEqual([
-      "week",
-      "day",
-      "group"
-    ]);
-    expect(menu(element, "print").disabled).toBe(false);
+  it("tells the host what Print and Excel offer, and shows no menu of its own", async () => {
+    const element = createElement("c-week-editor", { is: WeekEditor });
+    const told = jest.fn();
+    element.addEventListener("outchange", (event) => told(event.detail));
+    Object.assign(element, props());
+    document.body.appendChild(element);
+    element.show({ ...draft(), specials: { days: [VISITING_DAY] } }, true);
+    await flush();
+    const { choices, disabled } = told.mock.calls.at(-1)[0];
+    expect(choices.map((c) => c.kind)).toEqual(["week", "day", "group"]);
+    expect(disabled).toBe(false);
+    expect(out(element).shadowRoot.querySelector("c-print-menu")).toBeNull();
+  });
+
+  it("a season only read has no Publish: Excel and Print are on the bar", async () => {
+    const element = await render({ readOnly: true });
+    expect(
+      [...out(element).shadowRoot.querySelectorAll("c-print-menu")].map(
+        (menu) => menu.label
+      )
+    ).toEqual(["Excel", "Print"]);
   });
 
   it("prints the week on screen, a special day as its own schedule, named for the screen", async () => {
@@ -100,7 +111,7 @@ describe("c-week-editor: Excel and Print", () => {
 
   it("downloads one bunk's week, its file named for the week, screen and bunk", async () => {
     const element = await render();
-    choose(element, "export", { kind: "group", key: "g2" });
+    choose(element, "excel", { kind: "group", key: "g2" });
     await flush();
     const [, sheets, fileName] = downloadWorkbook.mock.calls[0];
     expect(sheets.map((s) => s.name)).toEqual(["Bunk 2"]);
@@ -112,7 +123,7 @@ describe("c-week-editor: Excel and Print", () => {
     const element = await render();
     const said = jest.fn();
     element.addEventListener("errorchange", (e) => said(e.detail.message));
-    choose(element, "export", { kind: "week" });
+    choose(element, "excel", { kind: "week" });
     await flush();
     expect(said).toHaveBeenCalledWith(
       expect.stringMatching(

@@ -1,8 +1,7 @@
 <template>
   <div class="special-schedule" data-id="special-schedule">
-    <!-- The grid editor every schedule uses (ADR 0014 choice 15), as one day: the rail's left
-         is the way back and the name, its right Saved, Import and Download (design-research
-         special-r1 special-day.html). -->
+    <!-- The grid editor every schedule uses (ADR 0014 choice 15), as one day, under the same
+         bar (c/scheduleBar): the way back and the name, Edit, then Saved and Download (design-research special-r1 special-day.html). -->
     <c-week-editor
       data-id="week-editor"
       read-only={readOnly}
@@ -42,25 +41,7 @@
         </h2>
       </div>
       <div slot="end" class="end">
-        <c-saved-mark
-          class="saved"
-          data-id="saved"
-          silent
-        ></c-saved-mark>
-        <template lwc:if={editable}>
-          <button
-            type="button"
-            class="scheduler-item"
-            data-id="import"
-            disabled={importDisabled}
-            onclick={handleImport}
-          >
-            <svg class="rail-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 11V3M5 6l3-3 3 3M3 11v2h10v-2"></path>
-            </svg>
-            <span>Import</span>
-          </button>
-        </template>
+        <c-saved-mark class="saved" data-id="saved" silent></c-saved-mark>
         <button
           type="button"
           class="scheduler-item"
@@ -102,6 +83,16 @@
             >
               Clear schedule
             </button>
+            <!-- No grid, so no Edit menu: Import is here too. -->
+            <button
+              type="button"
+              class="scheduler-item"
+              data-id="import-unreadable"
+              disabled={importDisabled}
+              onclick={handleImport}
+            >
+              Import
+            </button>
           </template>
         </div>
       </template>
@@ -114,10 +105,7 @@
           </ul>
         </template>
         <template lwc:if={emptyMessage}>
-          <c-empty-state
-            title={emptyMessage}
-            data-id="empty"
-          ></c-empty-state>
+          <c-empty-state title={emptyMessage} data-id="empty"></c-empty-state>
         </template>
       </div>
     </c-week-editor>

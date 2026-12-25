@@ -2,8 +2,8 @@
 
 /*
  * The schedule inside a special day or event (design-research special-r1 special-day.html): the
- * week editor's rail and grid, with the way back and the name at the rail's left, Saved, Import
- * and Download at its right, the time blocks (and stations) under the grid, then the notes.
+ * week editor's bar and grid, with the way back and the name at the bar's left, Saved and
+ * Download at its right, the time blocks (and stations) under the grid, then the notes.
  * Everything in the design system's words (ADR 0015).
  */
 :host {

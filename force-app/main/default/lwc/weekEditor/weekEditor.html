@@ -8,69 +8,54 @@
     <!-- The rail (docs/design/manual-build.html #b; Greg 2026-12-25), one line: the host's week and
          program, the days (or bunks), how to look at the week, Build, then the host's Publish at
          the end. The days' part takes the free room, so nothing after it moves with the view. -->
-    <div class={railClass} data-id="rail">
-      <div class="part">
+    <div class="bar" data-id="rail">
+      <div class="bar-part">
         <slot name="pickers"></slot>
       </div>
-      <div class={daysClass}>
-        <template lwc:if={showDaysLine}
-          ><span
-            class="scheduler-rail-line"
-            role="presentation"
-          ></span> </template
-        ><template lwc:if={showDayPills}>
-          <div
-            class="group group_days"
-            role="group"
-            aria-label={dayWord}
-            data-id="day-pills"
-          >
-            <template for:each={dayPills} for:item="day">
-              <button
-                key={day.key}
-                type="button"
-                class={day.className}
-                aria-pressed={day.pressed}
-                aria-label={day.name}
-                data-index={day.index}
-                onclick={handleDay}
-              >
-                {day.short}<template lwc:if={day.special}
-                  ><span class="pill-special"> · {day.special}</span></template
+      <template lwc:if={showChoice}>
+        <div class="bar-part bar-part_choice">
+          <span class="scheduler-rail-line" role="presentation"></span>
+          <div class="bar-choice">
+            <div
+              class={daysClass}
+              role="group"
+              aria-label={dayWord}
+              data-id="day-pills"
+            >
+              <template for:each={dayPills} for:item="day">
+                <button
+                  key={day.key}
+                  type="button"
+                  class={day.className}
+                  aria-pressed={day.pressed}
+                  aria-label={day.name}
+                  data-index={day.index}
+                  onclick={handleDay}
                 >
-              </button>
+                  {day.short}<template lwc:if={day.special}
+                    ><span class="pill-special">{day.special}</span></template
+                  >
+                </button>
+              </template>
+            </div>
+            <template lwc:if={showGroupPicker}>
+              <c-rail-picker
+                label={groupWord}
+                value={groupKey}
+                options={groupOptions}
+                hover-text={groupGridLabel}
+                onchange={handleGroup}
+                data-id="group-picker"
+              ></c-rail-picker>
             </template>
           </div>
-        </template>
-        <template lwc:if={showGroupPills}>
-          <div
-            class="group group_scroll"
-            role="group"
-            aria-label={groupWord}
-            data-id="group-pills"
-          >
-            <template for:each={groupPills} for:item="grp">
-              <button
-                key={grp.key}
-                type="button"
-                class={grp.className}
-                aria-pressed={grp.pressed}
-                data-key={grp.key}
-                onclick={handleGroup}
-              >
-                {grp.name}<template lwc:if={grp.note}
-                  ><span class="pill-sub"> {grp.note}</span></template
-                >
-              </button>
-            </template>
-          </div>
-        </template>
-      </div>
+        </div>
+      </template>
       <template lwc:if={draft}>
         <template lwc:if={showViews}>
-          <div class="part">
+          <div class="bar-part">
             <span class="scheduler-rail-line" role="presentation"></span>
-            <div class="group" role="group" aria-label="View">
+            <div class="bar-group" role="group" aria-label="View">
               <template for:each={viewButtons} for:item="button">
                 <button
                   key={button.key}
@@ -87,16 +72,15 @@
           </div>
         </template>
         <template lwc:if={showMenu}>
-          <div class="part part_menu">
+          <div class="bar-part" hidden={nothingToBuild}>
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
-              label={menuWord}
+              label="Build"
               menu
-              align={menuAlign}
-              mark={lookWords}
+              mark={lookMarked}
               alternative-text={menuName}
-              onselect={handleEditSelect}
-              ontoggle={handleEditToggle}
+              onselect={handleMenuSelect}
+              ontoggle={handleMenuToggle}
               data-id="build-menu"
             >
               <!-- Why: what the week still needs looked at. Its row goes when there is nothing, and
@@ -104,7 +88,7 @@
               <template lwc:if={showChecks}>
                 <c-rail-sub
                   label={lookWords}
-                  mark
+                  mark={lookMarked}
                   hidden={nothingToLookAt}
                   data-pop-rows={lookRow}
                   data-rail-sub
@@ -114,6 +98,7 @@
                     data-pop-rows
                     terms={terms}
                     measure={measure}
+                    by-hand={byHand}
                     schedule-id={checksScheduleId}
                     reset-key={checksResetKey}
                     onlookchange={handleLookChange}
@@ -152,143 +137,227 @@
                   </template>
                 </c-rail-sub>
               </template>
-              <template lwc:if={editable}>
-                <c-rail-sub
-                  label="Edit"
-                  flat={planName}
-                  data-pop-rows={editRow}
-                  data-rail-sub={editRow}
-                  data-id="edit"
+              <template for:each={buildRows} for:item="row">
+                <template lwc:if={row.divider}>
+                  <div
+                    key={row.key}
+                    class="scheduler-pop-divider"
+                    role="separator"
+                  ></div>
+                </template>
+                <template lwc:elseif={row.radio}>
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="menuitemradio"
+                    class="scheduler-pop-row"
+                    aria-checked={row.checked}
+                    disabled={row.disabled}
+                    data-value={row.value}
+                    data-id={row.dataId}
+                  >
+                    {row.label}
+                  </button>
+                </template>
+                <template lwc:elseif={row.group}>
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="menuitem"
+                    class="scheduler-pop-row"
+                    aria-expanded={row.expanded}
+                    disabled={row.disabled}
+                    onclick={handleGroupRow}
+                    data-group={row.value}
+                    data-id={row.dataId}
+                  >
+                    <span>{row.label}</span>
+                    <svg
+                      class={row.chevronClass}
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 4.5 6 7.5l3-3"></path>
+                    </svg>
+                  </button>
+                </template>
+                <template lwc:else>
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="menuitem"
+                    class={row.className}
+                    disabled={row.disabled}
+                    data-value={row.value}
+                    data-id={row.dataId}
+                  >
+                    {row.label}
+                  </button>
+                </template>
+              </template>
+            </c-rail-pop>
+          </div>
+        </template>
+        <template lwc:if={editable}>
+          <div class="bar-part">
+            <span class="scheduler-rail-line" role="presentation"></span>
+            <c-rail-pop
+              label="Edit"
+              menu
+              onselect={handleMenuSelect}
+              ontoggle={handleMenuToggle}
+              data-id="edit-menu"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={undoTitle}
+                aria-label={undoTitle}
+                aria-keyshortcuts={undoKeys}
+                disabled={cannotUndo}
+                onclick={handleUndo}
+                data-id="undo"
+              >
+                <span>Undo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{undoHint}</span
                 >
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={redoTitle}
+                aria-label={redoTitle}
+                aria-keyshortcuts={redoKeys}
+                disabled={cannotRedo}
+                onclick={handleRedo}
+                data-id="redo"
+              >
+                <span>Redo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{redoHint}</span
+                >
+              </button>
+              <div class="scheduler-pop-divider" role="separator"></div>
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                aria-keyshortcuts={copyKeys}
+                disabled={cannotCopy}
+                onclick={handleCopyClick}
+                data-id="copy"
+              >
+                <span>Copy</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{copyHint}</span
+                >
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                aria-keyshortcuts={pasteKeys}
+                disabled={cannotPaste}
+                onclick={handlePasteClick}
+                data-id="paste"
+              >
+                <span>Paste</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{pasteHint}</span
+                >
+              </button>
+              <template for:each={editRows} for:item="row">
+                <template lwc:if={row.divider}>
+                  <div
+                    key={row.key}
+                    class="scheduler-pop-divider"
+                    role="separator"
+                  ></div>
+                </template>
+                <template lwc:elseif={row.group}>
                   <button
+                    key={row.key}
                     type="button"
                     role="menuitem"
                     class="scheduler-pop-row"
-                    title={undoTitle}
-                    aria-label={undoTitle}
-                    aria-keyshortcuts={undoKeys}
-                    disabled={cannotUndo}
-                    onclick={handleUndo}
-                    data-id="undo"
+                    aria-expanded={row.expanded}
+                    disabled={row.disabled}
+                    onclick={handleGroupRow}
+                    data-group={row.value}
+                    data-id={row.dataId}
                   >
-                    <span>Undo</span>
-                    <span class="scheduler-pop-end" aria-hidden="true"
-                      >{undoHint}</span
+                    <span>{row.label}</span>
+                    <svg
+                      class={row.chevronClass}
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
                     >
+                      <path d="M3 4.5 6 7.5l3-3"></path>
+                    </svg>
                   </button>
+                </template>
+                <template lwc:else>
                   <button
+                    key={row.key}
                     type="button"
                     role="menuitem"
-                    class="scheduler-pop-row"
-                    title={redoTitle}
-                    aria-label={redoTitle}
-                    aria-keyshortcuts={redoKeys}
-                    disabled={cannotRedo}
-                    onclick={handleRedo}
-                    data-id="redo"
+                    class={row.className}
+                    disabled={row.disabled}
+                    data-value={row.value}
+                    data-id={row.dataId}
                   >
-                    <span>Redo</span>
-                    <span class="scheduler-pop-end" aria-hidden="true"
-                      >{redoHint}</span
-                    >
+                    {row.label}
                   </button>
-                  <div class="scheduler-pop-divider" role="separator"></div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="scheduler-pop-row"
-                    aria-keyshortcuts={copyKeys}
-                    disabled={cannotCopy}
-                    onclick={handleCopyClick}
-                    data-id="copy"
-                  >
-                    <span>Copy</span>
-                    <span class="scheduler-pop-end" aria-hidden="true"
-                      >{copyHint}</span
-                    >
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="scheduler-pop-row"
-                    aria-keyshortcuts={pasteKeys}
-                    disabled={cannotPaste}
-                    onclick={handlePasteClick}
-                    data-id="paste"
-                  >
-                    <span>Paste</span>
-                    <span class="scheduler-pop-end" aria-hidden="true"
-                      >{pasteHint}</span
-                    >
-                  </button>
-                  <template for:each={editRows} for:item="row">
-                    <template lwc:if={row.divider}>
-                      <div
-                        key={row.key}
-                        class="scheduler-pop-divider"
-                        role="separator"
-                      ></div>
-                    </template>
-                    <template lwc:elseif={row.radio}>
-                      <button
-                        key={row.key}
-                        type="button"
-                        role="menuitemradio"
-                        class="scheduler-pop-row"
-                        aria-checked={row.checked}
-                        disabled={row.disabled}
-                        data-value={row.value}
-                        data-id={row.dataId}
-                      >
-                        {row.label}
-                      </button>
-                    </template>
-                    <template lwc:elseif={row.group}>
-                      <button
-                        key={row.key}
-                        type="button"
-                        role="menuitem"
-                        class="scheduler-pop-row"
-                        aria-expanded={row.expanded}
-                        disabled={row.disabled}
-                        onclick={handleEditGroup}
-                        data-group={row.value}
-                        data-id={row.dataId}
-                      >
-                        <span>{row.label}</span>
-                        <svg
-                          class={row.chevronClass}
-                          viewBox="0 0 12 12"
-                          aria-hidden="true"
-                        >
-                          <path d="M3 4.5 6 7.5l3-3"></path>
-                        </svg>
-                      </button>
-                    </template>
-                    <template lwc:else>
-                      <button
-                        key={row.key}
-                        type="button"
-                        role="menuitem"
-                        class={row.className}
-                        disabled={row.disabled}
-                        data-value={row.value}
-                        data-id={row.dataId}
-                      >
-                        {row.label}
-                      </button>
-                    </template>
-                  </template>
-                </c-rail-sub>
+                </template>
               </template>
             </c-rail-pop>
           </div>
         </template>
       </template>
-      <div class="part part_end">
-        <template lwc:if={draft}
-          ><span class="scheduler-rail-line" role="presentation"></span>
+      <!-- A message shows in the bar's free room, so it coming or going leaves the grid where it is
+           (Greg 2026-11-12: a message never moves the screen). -->
+      <div class="bar-messages" data-id="messages">
+        <template lwc:if={toolNoticeText}>
+          <p class="notice" data-id="tool-notice">
+            <span>{toolNoticeText} ·</span>
+            <button
+              type="button"
+              class="slds-button tool-undo"
+              data-id="tool-undo"
+              aria-label={toolUndoLabel}
+              onclick={handleToolUndo}
+            >
+              Undo
+            </button>
+          </p>
         </template>
+        <template lwc:if={notice}>
+          <p class="notice" data-id="notice">{notice}</p>
+        </template>
+        <!-- A cell noted from a file as a special event or day: one click sets it up. -->
+        <template lwc:if={setUpOffer}>
+          <p class="notice" data-id="set-up-offer">
+            <span>{setUpOffer.text} ·</span>
+            <button
+              type="button"
+              class="slds-button tool-undo"
+              data-id="set-up"
+              aria-label={setUpOffer.label}
+              aria-disabled={settingUp}
+              onmousedown={handleKeepFocus}
+              onclick={handleSetUp}
+            >
+              Set it up
+            </button>
+          </p>
+        </template>
+        <slot name="status"></slot>
+      </div>
+
+      <div class="bar-part bar-group">
         <!-- Excel and Print (PUB-6.6) are rows of the host's Publish menu; this makes the file or
              the printout. A season only read has no Publish: they are menus here. -->
         <template lwc:if={showsOut}>
@@ -313,46 +382,6 @@
          column; with many bunks they scroll sideways together. -->
     <div class={belowClass} data-id="below">
       <div class="work" style={sheetStyle}>
-        <!-- The message row (Greg 2026-11-12: a message never moves the screen): always there,
-             one line high, so a message coming or going leaves the grid where it is. -->
-        <div class="messages" data-id="messages">
-          <template lwc:if={toolNoticeText}>
-            <p class="notice" data-id="tool-notice">
-              <span>{toolNoticeText} ·</span>
-              <button
-                type="button"
-                class="slds-button tool-undo"
-                data-id="tool-undo"
-                aria-label={toolUndoLabel}
-                onclick={handleToolUndo}
-              >
-                Undo
-              </button>
-            </p>
-          </template>
-          <template lwc:if={notice}>
-            <p class="notice" data-id="notice">{notice}</p>
-          </template>
-          <!-- A cell noted from a file as a special event or day: one click sets it up. -->
-          <template lwc:if={setUpOffer}>
-            <p class="notice" data-id="set-up-offer">
-              <span>{setUpOffer.text} ·</span>
-              <button
-                type="button"
-                class="slds-button tool-undo"
-                data-id="set-up"
-                aria-label={setUpOffer.label}
-                aria-disabled={settingUp}
-                onmousedown={handleKeepFocus}
-                onclick={handleSetUp}
-              >
-                Set it up
-              </button>
-            </p>
-          </template>
-          <slot name="status"></slot>
-        </div>
-
         <div class="slds-assistive-text" aria-live="polite" data-id="announce">
           {announcement}
         </div>

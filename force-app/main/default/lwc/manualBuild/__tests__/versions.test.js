@@ -12,7 +12,7 @@ import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWee
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { FIELD } from "c/schema";
-import { find } from "test-support/week-editor";
+import { find, openVersions, versionsOf } from "test-support/week-editor";
 import {
   WITH_SOCCER,
   WITH_SWIM,
@@ -149,9 +149,7 @@ async function clearSwim(element) {
 }
 const restoreButton = (panel) => panel.querySelector('[data-action="open"]');
 const versionsPanel = async (element) => {
-  const versions = q(element, '[data-id="versions"]');
-  versions.shadowRoot.querySelector('[data-id="versions-button"]').click();
-  await flush();
+  const versions = await openVersions(element);
   return versions.shadowRoot;
 };
 
@@ -194,13 +192,13 @@ describe("c-manual-build: versions and Start from another week", () => {
       expect(question.sourceName).toBe("Week 1");
       expect(question.weeks).toEqual([{ label: "Week 2", value: "w2" }]);
       // WEEK-6.1: nothing is asked of another week until the person has opened it, and edits wait.
-      expect(q(element, '[data-id="versions"]').busy).toBe(true);
+      expect(versionsOf(element).busy).toBe(true);
       question.dispatchEvent(
         new CustomEvent("close", { detail: { sourceChanged: false } })
       );
       await flush();
       expect(q(element, "c-apply-weeks")).toBeNull();
-      expect(q(element, '[data-id="versions"]').busy).toBe(false);
+      expect(versionsOf(element).busy).toBe(false);
     }
   );
 
@@ -773,10 +771,7 @@ describe("c-manual-build: versions and Start from another week", () => {
       const panel = await versionsPanel(element);
       const badge = panel.querySelector(".on-screen");
       // Close it again (the same button).
-      q(element, '[data-id="versions"]')
-        .shadowRoot.querySelector('[data-id="versions-button"]')
-        .click();
-      await flush();
+      await openVersions(element);
       return badge !== null;
     };
     async function restored() {
@@ -931,7 +926,7 @@ describe("c-manual-build: versions and Start from another week", () => {
       const save = pending();
       saveSlots.mockReturnValue(save.promise);
       await clearSwim(element);
-      const versions = q(element, '[data-id="versions"]');
+      const versions = versionsOf(element);
       versions.dispatchEvent(new CustomEvent("open", { detail: { id: "v1" } }));
       versions.dispatchEvent(
         new CustomEvent("delete", { detail: { id: "v1" } })
@@ -1126,7 +1121,7 @@ describe("c-manual-build: versions and Start from another week", () => {
       const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));
       const saving = pending();
       saveVersion.mockReturnValue(saving.promise);
-      q(element, '[data-id="versions"]').dispatchEvent(
+      versionsOf(element).dispatchEvent(
         new CustomEvent("save", {
           detail: { name: "Rainy Monday", onDone: () => {} }
         })

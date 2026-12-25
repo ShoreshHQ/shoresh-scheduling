@@ -175,10 +175,6 @@ export default class Schedules extends LightningElement {
     return this.terms.s("Week");
   }
   // No picker beside ‹ Roots: its own divider would stand doubled or alone.
-  get backStandsAlone() {
-    return !this.hasSeveralPrograms && !this.canChoose;
-  }
-
   get hasSeveralPrograms() {
     return this.programOptions.length > 1;
   }
@@ -415,10 +411,14 @@ export default class Schedules extends LightningElement {
   get dayWord() {
     return "Day";
   }
-  get showDayPills() {
-    return (
-      !!this.opened && !this.hasNoDays && this.isDaily && !this.openedEvent
-    );
+  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
+  get showChoice() {
+    return !!this.opened && !this.hasNoDays;
+  }
+  get daysClass() {
+    return this.isDaily && !this.openedEvent
+      ? "bar-group"
+      : "bar-group bar-choice_held";
   }
   get selectedDay() {
     return this.shown.days[this.dayIndex];
@@ -514,7 +514,7 @@ export default class Schedules extends LightningElement {
     return this.t.s("Group");
   }
   get showGroupPicker() {
-    return !!this.opened && !this.hasNoDays && this.isGroup;
+    return this.isGroup;
   }
   /** A special day's block in a week grid: its own schedule, on the Special events screen. */
   handleOpenSpecial(event) {
@@ -775,11 +775,5 @@ export default class Schedules extends LightningElement {
         this.readAgain();
       }
     }
-  }
-
-  /** ‹ Roots on this screen's rail: said again to the page, which goes home (repo ADR 0020). */
-  handleBackToRoots(event) {
-    event.stopPropagation();
-    this.dispatchEvent(new CustomEvent("backtoroots", { bubbles: true }));
   }
 }

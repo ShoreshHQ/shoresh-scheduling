@@ -40,8 +40,6 @@ export default class RailSub extends LightningElement {
   @api mark = false;
   @api disabled = false;
   @api panel = false;
-  // No row and no pop-over: what is in it is part of the menu itself (then leave both marks off).
-  @api flat = false;
 
   isOpen = false;
   // Its place, worked out each time it opens; null until then.
@@ -56,20 +54,8 @@ export default class RailSub extends LightningElement {
     this.template.host.removeEventListener("keydown", this.onKey);
   }
 
-  get isRow() {
-    return !this.flat;
-  }
-  get popClass() {
-    return this.flat ? "" : "scheduler-pop pop";
-  }
-  get ownRole() {
-    return this.flat ? null : this.popRole;
-  }
-  get ownName() {
-    return this.flat ? null : this.label;
-  }
   get closed() {
-    return !this.flat && !this.isOpen;
+    return !this.isOpen;
   }
   get expanded() {
     return String(this.isOpen);
