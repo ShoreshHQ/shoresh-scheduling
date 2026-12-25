@@ -4,7 +4,7 @@
 //! in the block it is broken in, and said once for the whole placement.
 
 use crate::js::compare_text;
-use crate::week_rules::rule;
+use crate::week_rules::Rule;
 use crate::words::{Named, reason_for};
 
 use super::context::{Ctx, Mark, Placed, grouped, push_new};
@@ -34,10 +34,7 @@ pub fn groups_at_once<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 if other_program {
                     with_others.push(&x.p.key);
                 }
-                out.push((
-                    cx.mark_with(x, rule::GROUPS_AT_ONCE, &n, Some(s.at.1)),
-                    limit,
-                ));
+                out.push((cx.mark_with(x, Rule::GroupsAtOnce, &n, Some(s.at.1)), limit));
             }
         }
     }
@@ -48,7 +45,7 @@ pub fn groups_at_once<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 other_program: with_others.contains(&m.p.p.key.as_str()),
                 ..Named::default()
             };
-            m.whole = Some(reason_for(rule::GROUPS_AT_ONCE, &n, cx.t));
+            m.whole = Some(reason_for(Rule::GroupsAtOnce, &n, cx.t));
             m
         })
         .collect()
@@ -85,7 +82,7 @@ pub fn same_division<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 }
             }
             for x in clashing.into_iter().filter(|x| x.is_activity()) {
-                out.push(cx.mark_with(x, rule::SAME_DIVISION, &n, b));
+                out.push(cx.mark_with(x, Rule::SameDivision, &n, b));
             }
         }
         let strict = s.here.iter().copied().filter(|x| x.strict());
@@ -104,7 +101,7 @@ pub fn same_division<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 ..Named::default()
             };
             for x in list {
-                out.push(cx.mark_with(x, rule::SAME_DIVISION, &n, b));
+                out.push(cx.mark_with(x, Rule::SameDivision, &n, b));
             }
         }
     }
@@ -151,7 +148,7 @@ pub fn place_capacity<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                     }
                 }
                 out.push((
-                    cx.mark_with(x, rule::PLACE_CAPACITY, &n, Some(s.at.1)),
+                    cx.mark_with(x, Rule::PlaceCapacity, &n, Some(s.at.1)),
                     place.name.clone(),
                 ));
             }
@@ -170,7 +167,7 @@ pub fn place_capacity<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 in_use_by,
                 ..Named::default()
             };
-            m.whole = Some(reason_for(rule::PLACE_CAPACITY, &n, cx.t));
+            m.whole = Some(reason_for(Rule::PlaceCapacity, &n, cx.t));
             m
         })
         .collect()
@@ -207,7 +204,7 @@ pub fn crowded_by_electives<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 in_use_by: cx.m.other_names(loc, s.at.0, s.block_id()),
                 ..Named::default()
             };
-            out.push(cx.mark_with(p, rule::PLACE_CAPACITY, &n, Some(s.at.1)));
+            out.push(cx.mark_with(p, Rule::PlaceCapacity, &n, Some(s.at.1)));
         }
     }
     out
