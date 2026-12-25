@@ -882,6 +882,24 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     );
   });
 
+  it("has its kept special days go when the version is deleted", async () => {
+    await assign();
+    await putOn("Tuesday");
+    await finalize();
+    const versionId = keptRun().finalSchedule;
+    const keptWith = () =>
+      camp.kept("publishedSpecials").filter(({ id }) => id === versionId);
+    assert.equal(keptWith()[0]?.specials.length, 1);
+    // It can go once no run is shown from it.
+    camp.keep([{ kind: "electiveRuns", id: RUN, row: null }]);
+    await ask("GeneratedScheduleController.deleteVersion", {
+      scheduleId: DRAFT,
+      versionId
+    });
+    assert.ok(camp.kept("schedules").every(({ id }) => id !== versionId));
+    assert.deepEqual(keptWith(), []);
+  });
+
   it("downloads the days as they were when a special day came after Finalize", async () => {
     await assign();
     await finalize();
