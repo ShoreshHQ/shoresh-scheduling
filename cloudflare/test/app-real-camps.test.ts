@@ -34,9 +34,9 @@ it("a visitor and the walks choose from the same addresses", () => {
   );
 });
 
-for (const [key, about, bunks] of [
-  ["small", 150, 11],
-  ["medium", 300, 22]
+for (const [key, about, bunks, keptForRain] of [
+  ["small", 150, 11, 5],
+  ["medium", 300, 22, 6]
 ] as const) {
   describe(`the ${key} camp`, () => {
     const { file, setup } = setupIn(key);
@@ -93,7 +93,7 @@ for (const [key, about, bunks] of [
       const forRain = setup.activities.filter(
         ({ timesPerWeekMax }) => timesPerWeekMax === 0
       );
-      assert.ok(forRain.length >= 5);
+      assert.equal(forRain.length, keptForRain);
       for (const week of setup.weeks) {
         const input = await app.inputOver(
           {
