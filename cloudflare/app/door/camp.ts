@@ -90,7 +90,14 @@ const ARCHIVED = "archivedSeasons";
  * Said where the season the screens open on is truly meant (a camp-wide read or change, or a call that
  * names no season). Every call that takes a season must be given one, so forgetting it doesn't compile.
  */
-export const OPEN_SEASON = undefined;
+export const OPEN_SEASON = Symbol("the season the screens open on");
+
+/**
+ * What a screen sent for a season where Apex takes none to mean the one the screens open on (the setup
+ * read). Everywhere else a blank is no season and is refused, never quietly the open one.
+ */
+export const seasonOrOpen = (sent: unknown): unknown =>
+  sent === undefined || sent === null || sent === "" ? OPEN_SEASON : sent;
 
 /** What a change is about, and so which season's it is. */
 export interface About {
@@ -98,6 +105,11 @@ export interface About {
   readonly of: unknown;
   /** What to say when that is nowhere any more. */
   readonly gone?: FromServer;
+  /**
+   * A change to what belongs to the camp, in no season (its words): an archived season doesn't stop it,
+   * as Apex's CampLabelTrigger asks no season (WEEK-1.10 holds a season's own records).
+   */
+  readonly ofCamp?: true;
   /** What a refusal names. Unsaid, it is the row `of` is; blank, nothing. */
   readonly named?: string;
 }
@@ -253,8 +265,8 @@ const rowIn = (setup: SeasonSetup, id: unknown): object | undefined =>
   LIST_KINDS.flatMap((kind): readonly object[] => setup[kind]).find(
     (row) => "id" in row && row.id === id
   );
-const isNone = (of: unknown): boolean =>
-  of === undefined || of === null || of === "";
+/** Only that is the open season: a blank value from a screen is no season, and is refused as one not found. */
+const isNone = (of: unknown): boolean => of === OPEN_SEASON;
 
 const NOT_FOUND = "That was not found, or you do not have access to it.";
 export const notFound = (): FromServer => refusalFromServer(NOT_FOUND);
@@ -705,7 +717,9 @@ export function campInThisTab(
       inTurn(async () => {
         const camp = await campNow();
         const now = setupOf(camp, about.of, about.gone);
-        refuseArchived(now, about);
+        if (about.ofCamp !== true) {
+          refuseArchived(now, about);
+        }
         const { id } = now.season;
         const seen = camp.seasons.find(({ setup }) => setup.season.id === id);
         return saveSetup(id, seen?.revision ?? null, await plan(now));

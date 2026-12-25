@@ -1,7 +1,7 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
 import type { Day, OpenedWeek } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
+import { seasonOrOpen, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import { weekInOrder } from "./order.ts";
@@ -99,7 +99,7 @@ export function hereIn(
   const opened = async (program?: unknown, week?: unknown): Promise<Week> => {
     const { sIn: word } = setupWordsOf(await camp.campWords());
     const now = await setup(
-      week ?? program,
+      seasonOrOpen(week ?? program),
       refusalFromServer(`That ${word("Week")} wasn't found. Reload the page.`)
     );
     const { season, programs, weeks, campWords } = now;

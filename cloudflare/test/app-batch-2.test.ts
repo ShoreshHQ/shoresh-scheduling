@@ -9,6 +9,8 @@ import { beforeEach, describe, it } from "node:test";
 import { ask, hereIn, OPEN_SEASON, tab } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 import { campWithTimes } from "../app/camps.ts";
+import { trialCamps } from "../build/trial-camps.ts";
+import { answerWith, campInThisTab, doorOver, fileOf } from "./app-doors.ts";
 import {
   answerRow,
   keptAnswer,
@@ -97,6 +99,21 @@ describe("a week with a special day", () => {
     await place("putOnDay", zoo, "Tuesday");
     await place("takeOffDay", zoo, "Tuesday");
     assert.deepEqual(await lines(), alone);
+  });
+
+  it("puts a special day on a built week and takes it off again with nothing said of setup being unable to compare", async () => {
+    await weeks.start("Generated", ONE);
+    const zoo = await added("SpecialDay", { Name: "Zoo" });
+    const problem = async (): Promise<string | null> =>
+      (
+        (await ask("SetupMatchController.getSetupChanges", {
+          scheduleId: weeks.draft("Generated", ONE)
+        })) as { problem: string | null }
+      ).problem;
+    await place("putOnDay", zoo, "Tuesday");
+    assert.equal(await problem(), null);
+    await place("takeOffDay", zoo, "Tuesday");
+    assert.equal(await problem(), null);
   });
 
   it("is applied to another week leaving the day that special day replaces, and says so", async () => {
@@ -434,6 +451,230 @@ describe("a save of setup from special days", () => {
       { of: OPEN_SEASON }
     );
     assert.deepEqual(await guessesOf(), []);
+    assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
+  });
+});
+
+interface Built {
+  readonly scheduleId: string | null;
+  readonly revision: string;
+  readonly days: readonly {
+    readonly dateValue: string;
+    readonly items: readonly {
+      kind: string;
+      id: string | null;
+      name: string;
+    }[];
+    readonly rows: readonly string[];
+    readonly blocks: readonly { id: string }[];
+    readonly groups: readonly { id: string }[];
+    readonly locks: readonly string[];
+  }[];
+}
+
+for (const { key } of trialCamps()) {
+  describe(`Start over in the ${key} camp`, () => {
+    it("clears the locks with the activities, and leaves the set times", async () => {
+      const camp = campInThisTab(fileOf(campWithTimes(key)), tab());
+      answerWith(doorOver(camp));
+      const setup = await camp.setup(OPEN_SEASON);
+      const week = {
+        programId: setup.programs[0]?.id,
+        weekId: setup.weeks[0]?.id
+      };
+      const inputs = (): Promise<Built> =>
+        ask("GeneratedScheduleController.getInputs", week) as Promise<Built>;
+      const save = async (action: string, days: Built["days"], more: object) =>
+        (await ask("GeneratedScheduleController.saveWeek", {
+          request: {
+            ...week,
+            scheduleId: (await inputs()).scheduleId,
+            revision: (await inputs()).revision,
+            action,
+            option: 1,
+            days: days.map(({ dateValue, items, rows }) => ({
+              dateValue,
+              items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+              rows
+            })),
+            engineNotes: null,
+            ...more
+          }
+        })) as { conflict?: boolean };
+      const blank = await inputs();
+      assert.equal((await save("Generate", blank.days, {})).conflict, false);
+      // An activity put by hand on Generated Schedule is locked where it lands.
+      const at = (await inputs()).days[0];
+      assert.ok(at?.groups[0] && at.blocks[0]);
+      let placed = false;
+      for (const { id } of setup.activities) {
+        try {
+          await ask("GeneratedScheduleController.saveSlots", {
+            request: {
+              scheduleId: `generated-${String(week.programId)}-${String(week.weekId)}`,
+              revision: (await inputs()).revision,
+              edits: [
+                {
+                  runs: [
+                    {
+                      day: at.dateValue,
+                      groupId: at.groups[0].id,
+                      firstBlockId: at.blocks[0].id,
+                      blockIds: [at.blocks[0].id],
+                      before: [""],
+                      after: [`A:${id}`],
+                      locksBefore: [""]
+                    }
+                  ]
+                }
+              ],
+              engineNotes: null
+            }
+          });
+          placed = true;
+          break;
+        } catch {
+          // Another activity may fit this camp's cell.
+        }
+      }
+      assert.ok(placed, "an activity was put by hand");
+      // Lock the first cell that is Open, as the editor does.
+      const first = (await inputs()).days[0];
+      assert.ok(first);
+      const block = first.blocks.find(
+        (_, b) => first.rows[0]?.split(",")[b] === ""
+      );
+      assert.ok(block && first.groups[0]);
+      await ask("GeneratedScheduleController.setLocks", {
+        scheduleId: `generated-${String(week.programId)}-${String(week.weekId)}`,
+        changes: [
+          {
+            action: "Lock",
+            dateValue: first.dateValue,
+            groupId: first.groups[0].id,
+            blockId: block.id
+          }
+        ],
+        revision: (await inputs()).revision
+      });
+      assert.ok(
+        (await inputs()).days.some(({ locks }) =>
+          locks.some((row) => row.includes("1"))
+        ),
+        "a cell is locked"
+      );
+      // Start over, as its screen sends it: no activity and no lock.
+      const now = (await inputs()).days;
+      const done = await save(
+        "StartOver",
+        now.map(({ items, rows, ...day }) => {
+          const kept = items.filter(({ kind }) => kind !== "A");
+          let isOut = false;
+          return {
+            ...day,
+            items: kept,
+            rows: rows.map((row) =>
+              row
+                .split(",")
+                .map((cell) => {
+                  const item = items[Number(cell) - 1];
+                  isOut = cell === "^" ? isOut : item?.kind === "A";
+                  return isOut || item === undefined
+                    ? cell === "^" && !isOut
+                      ? "^"
+                      : ""
+                    : String(kept.indexOf(item) + 1);
+                })
+                .join(",")
+            )
+          };
+        }),
+        { option: 4 }
+      );
+      assert.equal(done.conflict, false);
+      assert.ok(
+        (await inputs()).days.every(({ locks }) =>
+          locks.every((row) => !row.includes("1"))
+        ),
+        "no lock is left"
+      );
+    });
+  });
+}
+
+const NOT_FOUND = (error: unknown): boolean => {
+  const { body } = error as { body: { message: string } };
+  assert.match(body.message, /not found|wasn't found/);
+  return true;
+};
+
+describe("a season a screen sent blank", () => {
+  it("is no season: refused as one not found, never the one the screens open on", async () => {
+    for (const blank of ["", null, undefined, "   "]) {
+      await assert.rejects(weeks.camp.setup(blank), NOT_FOUND);
+      await assert.rejects(
+        weeks.camp.changeSetup(() => ({ rows: [] }), { of: blank }),
+        NOT_FOUND
+      );
+    }
+    // The setup read of Apex, which takes none, is the season the screens open on.
+    const read = (await ask("SeasonSetupController.getSeasonSetupInCamp", {
+      campId: "camp"
+    })) as { season: { Id: string } };
+    assert.ok(read.season);
+    await assert.rejects(
+      ask("SeasonSetupController.copySeason", {
+        seasonId: "",
+        newName: "Next",
+        newStartDate: "2031-06-23"
+      }),
+      NOT_FOUND
+    );
+  });
+});
+
+describe("a change to a record of an older season", () => {
+  beforeEach(build);
+
+  it("forgets that season's guess, read before and after in its own season, and leaves the open season's", async () => {
+    const [activity] = (await weeks.camp.setup(OPEN_SEASON)).activities;
+    assert.ok(activity);
+    weeks.camp.keep([keptAnswer(guess(activity.id, "often"))]);
+    const copy = (await ask("SeasonSetupController.copySeason", {
+      seasonId: SEASON,
+      newName: "Next",
+      newStartDate: "2031-06-23"
+    })) as string;
+    assert.equal((await weeks.camp.setup(OPEN_SEASON)).season.id, copy);
+    // The copy's own activity is another record: changing it forgets nothing of the older one.
+    const [theirs] = (await weeks.camp.setup(copy)).activities;
+    assert.ok(theirs);
+    await weeks.camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "change",
+            kind: "activities",
+            row: { ...theirs, timesPerWeekMax: 9 }
+          }
+        ]
+      }),
+      { of: copy }
+    );
+    assert.equal(weeks.camp.kept("learned")[0]?.inBin, false);
+    // The older season's, changed while the open season is the copy.
+    await weeks.camp.changeSetup(
+      () => ({
+        rows: [
+          {
+            do: "change",
+            kind: "activities",
+            row: { ...activity, timesPerWeekMax: 9 }
+          }
+        ]
+      }),
+      { of: SEASON }
+    );
     assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
   });
 });

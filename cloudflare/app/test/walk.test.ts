@@ -438,6 +438,35 @@ describe("the app, walked", () => {
       assert.deepEqual(await cellsOf(page), cells);
     }));
 
+  it("starts a week over that has a cell put by hand, which locks it, and says nothing is wrong", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      await menu(page, "generatedSchedule").click();
+      await page.locator(GENERATE).click();
+      const cells = await built(page);
+      const movable = page.locator(`${BUILT_CELL}[draggable=true]`);
+      await dragTo(page, movable.nth(0), movable.nth(1));
+      await saved(page).waitFor();
+      await page.waitForTimeout(800);
+      const padlock = page.locator("c-schedule-grid .cell-lock");
+      assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
+      await page.locator('[data-action="StartOver"]').click();
+      await page.waitForTimeout(1500);
+      await picture(page, "19-started-over-with-a-lock");
+      assert.equal(
+        await page.locator(".scheduler-refusal:visible").count(),
+        0,
+        "Start over was refused"
+      );
+      const after = await cellsOf(page);
+      assert.ok(
+        after.filter((text) => text !== "").length <
+          cells.filter((text) => text !== "").length,
+        "the activities went"
+      );
+      assert.equal(await padlock.count(), 0, "no cell stays locked");
+    }));
+
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);

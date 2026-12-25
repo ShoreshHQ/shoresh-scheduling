@@ -32,7 +32,7 @@ import {
   type Answer
 } from "../../../screens/records/failure.ts";
 import type { BuiltWeekSave, Saved } from "../../../screens/records/records.ts";
-import type { KeptRow } from "./camp.ts";
+import { seasonOrOpen, type KeptRow } from "./camp.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { Sent } from "./calls.ts";
 import type { Family } from "./door.ts";
@@ -160,7 +160,7 @@ export function weeks(here: Here): Family {
     },
     answers: {
       "RootsController.getTable": async ({ seasonId }) =>
-        whole("roots", await setup(seasonId)),
+        whole("roots", await setup(seasonOrOpen(seasonId))),
       "GeneratedScheduleController.getInputs": async ({
         programId,
         weekId
