@@ -886,7 +886,10 @@ describe("last year's week", () => {
       { ...day, g: [firstGroup, firstGroup] },
       { ...day, g: [firstGroup, ["g00", "Oaks"]] }
     ]) {
-      await refused(lastWeek(twice), UNREADABLE);
+      await refused(
+        lastWeek(twice),
+        "This schedule can't be saved as it is here. Reload the page."
+      );
       assert.deepEqual(schedules(), []);
     }
     await save(lastWeek(day));

@@ -8,6 +8,7 @@ import { day as dayShape } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { readAs } from "../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
+import { refusalFromServer } from "./errors.ts";
 import type { Row } from "./fields.ts";
 import type { Keys } from "./import-entry.ts";
 import { rowIn, unreadable } from "./import-plan.ts";
@@ -80,12 +81,13 @@ function dayIn(sent: Row, keys: Keys): Day {
     rows,
     locks: []
   });
-  if (
-    "failure" in read ||
-    isTwice(read.answer.blocks) ||
-    isTwice(read.answer.groups)
-  ) {
+  if ("failure" in read) {
     throw unreadable();
+  }
+  if (isTwice(read.answer.blocks) || isTwice(read.answer.groups)) {
+    throw refusalFromServer(
+      "This schedule can't be saved as it is here. Reload the page."
+    );
   }
   return read.answer;
 }
