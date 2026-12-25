@@ -1,8 +1,6 @@
 /** Elective seats as their screen reads them: the season's runs, and one run whole (Apex ElectiveSeats, ElectiveRunState). */
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { cellsOf } from "../../../screens/records/slots.ts";
-import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
 import type {
@@ -16,7 +14,6 @@ import { daysOf, type Built, type Here, type Row } from "./here.ts";
 import { linkedChoicesOf } from "./setup-rows.ts";
 import { carriedBy } from "./version-rows.ts";
 import { replacing, withSpecialDays, type Special } from "./week-specials.ts";
-import { setupWordsOf } from "./words.ts";
 
 export const FINAL = "Final";
 
@@ -74,32 +71,39 @@ export interface RunNow {
   /** The set's, by their activity's name. */
   readonly offerings: readonly Offering[];
   readonly linkedChoices: readonly LinkedChoice[];
-  /** Where the set sits on the run's schedule now, and as the run shows it: a final one, as it was finalized. */
+  /** Where the set sits on the run's schedule now (a special day's own time on a day it replaces), and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
   /** The special days on its schedule's days now, for Finalize to keep (ELECT-5.6). */
   readonly specials: readonly Special[];
-  /** The days a special day replaces where this set is on that day or in the special day (ELECT-4.8). */
-  readonly replaced: readonly string[];
   readonly shown: ElectiveTimes;
-  /** The days `shown` is of. */
+  /** The days `shown` is of: a day a special day replaces is the special day's own, or none before it has a schedule (ELECT-4.8). */
   readonly days: readonly Day[];
   /** The campers' choices, by camper; none of one withdrawn. */
   readonly choices: readonly CamperChoices[];
   readonly seats: readonly Seat[];
 }
 
-/** Whether a cell of these days holds the set. */
-const isOn = (
-  days: readonly Pick<Day, "blocks" | "items" | "rows">[],
-  electiveSet: string
-): boolean =>
-  days.some(({ blocks, items, rows }) =>
-    rows
-      .flatMap((row) => cellsOf(row, blocks.length))
-      .some((cell) => {
-        const item = items[Number(cell) - 1];
-        return item?.kind === "E" && item.id === electiveSet;
-      })
+/**
+ * The days as the run reads them: a day a special day replaces is the special day's own, its time blocks
+ * named as its own. Its own blocks are "b1", "b2"... and a made-up camp's regular ones can be too, so a
+ * seat at a regular time would otherwise read as one at the special day's (Salesforce keeps the two apart:
+ * a seat's time block and its special block are different fields, ELECT-6.4).
+ */
+const OWN = "special-";
+export const readDays = (
+  days: readonly Day[],
+  specials: readonly Special[]
+): Day[] =>
+  withSpecialDays(days, specials).map((day) =>
+    specials.some(({ date }) => date === day.date)
+      ? {
+          ...day,
+          blocks: day.blocks.map((block) => ({
+            ...block,
+            id: `${OWN}${block.id}`
+          }))
+        }
+      : day
   );
 
 /** The special days on days its schedule has, as they are now. */
@@ -114,33 +118,6 @@ function specialsOn(
     : replacing({ ...setup, week: its }).filter((special) =>
         days.some(({ date }) => date === special.date)
       );
-}
-
-/** The dates of those where the set is on that day, or in the special day. */
-const replacedFor = (
-  { electiveSet }: ElectiveRun,
-  specials: readonly Special[],
-  days: readonly Day[]
-): string[] =>
-  specials.flatMap(({ date, plan }) =>
-    date !== null &&
-    isOn(
-      [...days.filter((day) => day.date === date), ...(plan ? [plan] : [])],
-      electiveSet
-    )
-      ? [date]
-      : []
-  );
-
-/** Seats aren't read from a special day's own schedule here yet, and the day under it isn't happening. */
-export function refuseReplaced({ setup, replaced }: RunNow): void {
-  const [day] = replaced;
-  if (day !== undefined) {
-    const { pIn, sIn } = setupWordsOf(setup.campWords);
-    throw refusalFromServer(
-      `This copy can't show these ${pIn("Seats")} yet: ${sayDay(setup, day)} has a ${sIn("SpecialDay")}.`
-    );
-  }
 }
 
 export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
@@ -171,7 +148,11 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       groups,
       offerings
     });
-  const live = await timesOf(itsSchedule);
+  const specials = specialsOn(run, setup, itsSchedule.days);
+  // A day a special day replaces is read from the special day's own schedule (ELECT-4.8); the regular
+  // cells under it aren't a time of the set.
+  const liveDays = readDays(itsSchedule.days, specials);
+  const live = await timesOf({ days: liveDays });
   // As it was kept, names too: a final run never changes.
   const final =
     run.status === FINAL
@@ -179,10 +160,9 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       : undefined;
   const days =
     final === undefined
-      ? itsSchedule.days
-      : withSpecialDays(final.days, carriedBy(camp, final.id));
+      ? liveDays
+      : readDays(final.days, carriedBy(camp, final.id));
   const shown = final === undefined ? live : await timesOf({ days });
-  const specials = specialsOn(run, setup, itsSchedule.days);
   const away = new Set(
     camp
       .kept("campers")
@@ -198,7 +178,6 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
     live,
     specials,
-    replaced: replacedFor(run, specials, itsSchedule.days),
     shown,
     days,
     choices: byText(
@@ -212,10 +191,6 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
     )
   };
-  // A final run is shown as it was finalized.
-  if (run.status !== FINAL) {
-    refuseReplaced(now);
-  }
   return now;
 }
 
@@ -257,9 +232,7 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
     sourceFile: run.sourceFile,
     assigned: isAssigned,
     scheduleChanged:
-      isAssigned &&
-      (now.replaced.length > 0 ||
-        (await fingerprint(now.live)) !== run.timesFingerprint),
+      isAssigned && (await fingerprint(now.live)) !== run.timesFingerprint,
     times: now.shown.times,
     offerings: now.offerings.map((one) => ({
       id: one.id,

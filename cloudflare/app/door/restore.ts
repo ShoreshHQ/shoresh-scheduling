@@ -116,8 +116,8 @@ async function intoGenerated(
 
 /**
  * What Generated Schedule is answered: a line for each thing that had no room, or null when refused.
- * Never a line: only an imported week can hold a time block or a group twice (INGEST-4.20), and no
- * week is imported here.
+ * Never a line: only a day with a time block or a group twice has any (INGEST-4.20), and none is kept
+ * here. An imported week comes joined, and its import lists what lost its place (import-versions.ts).
  */
 export const noRoomSaid = (isRestored: boolean): readonly string[] | null =>
   isRestored ? [] : null;

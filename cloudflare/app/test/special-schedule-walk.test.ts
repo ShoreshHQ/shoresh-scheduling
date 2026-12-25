@@ -196,4 +196,42 @@ describe("special schedules and rainy days, walked", () => {
         { at: `try/${key}/` }
       ));
   }
+
+  it("a set held in a special day's own schedule is assigned and finalized there, in the medium camp (ELECT-4.8)", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await openNew(page, "special-days", "Color War");
+        const plan = weekOn(page, "special-schedule");
+        await plan.cells.first().waitFor();
+        const was = await plan.all();
+        const cell = Object.keys(was).find((one) => was[one] === "Open");
+        assert.ok(cell);
+        await plan.type(cell, "Chugim");
+        await page.waitForTimeout(600);
+        assert.match((await plan.all())[cell] ?? "", /^Chugim/);
+        await page.locator('c-special-schedule [data-id="back"]').click();
+        await page.locator('[data-id="put-on-day"]').click();
+        await page.locator('[data-id="place-day"]').selectOption("Wednesday");
+        await page.locator('[data-id="put"]').click();
+        await page
+          .locator('[data-id="place-said"]')
+          .getByText(/^"Color War" is on .+ · .+\.$/)
+          .waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"] button').click();
+        await page.locator('[data-id="publish"]:visible').waitFor();
+        await page.waitForTimeout(900);
+        await go(page, "electiveSeats");
+        const says = page.locator('[data-id="status"]:visible');
+        const primary = page.locator('[data-id="primary"]:visible');
+        await primary.click();
+        await says.getByText(/^\d+ of \d+ placed\.$/).waitFor();
+        await picture(page, "special-10-assigned-on-a-special-day");
+        await primary.click();
+        await says.getByText(/^Finalized: Final/).waitFor();
+        await picture(page, "special-11-final-on-a-special-day");
+      },
+      { at: "try/medium/" }
+    ));
 });
