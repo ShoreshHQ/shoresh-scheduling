@@ -796,6 +796,33 @@ describe("INGEST-4.10: a doubled cell in a week that has a day of its own", () =
   });
 });
 
+/** The camp once a review's files are in it: its one special day, called this, at these times. */
+function withDay(first, weeks, name, change = (periods) => periods) {
+  const existing = existingSetup({ weeks });
+  const [day] = planFor(first, existing, "a00000000000001AAA").specialDays;
+  return {
+    ...existing,
+    special: {
+      specialDays: [{ Id: "sd1", Name: name }],
+      specialEvents: [],
+      briefs: [
+        {
+          itemId: "sd1",
+          periods: change(
+            day.grid.b.map(([, block, startTime, endTime]) => ({
+              name: block,
+              startTime,
+              endTime,
+              items: []
+            }))
+          ),
+          days: [{ weekId: day.weekId, day: day.day }]
+        }
+      ]
+    }
+  };
+}
+
 // INGEST-4.11
 describe("INGEST-4.11: a special day in a camp of two programs covers both", () => {
   const weeks = [
@@ -882,6 +909,84 @@ describe("INGEST-4.11: a special day in a camp of two programs covers both", () 
       (v) => v.programKey === p.timetables[1].key && v.weekId === "w2"
     );
     expect(seniorWeek2.days.map((d) => d.date)).toContain("2027-07-09");
+  });
+
+  const cameIn = (name, change) =>
+    withDay(propose(files, existingSetup({ weeks })), weeks, name, change);
+  const seniorsWeek2 = (existing) => {
+    const p = propose(files, existing);
+    const plan = planFor(p, existing, "a00000000000001AAA");
+    expect(plan.specialDays).toEqual([]);
+    return {
+      days: plan.versions
+        .find((v) => v.programKey === p.timetables[1].key && v.weekId === "w2")
+        .days.map((d) => d.date),
+      listed: p.unmatched.filter(
+        (u) => u.why === "specialDayTaken" && seniors.includes(u.group)
+      ).length
+    };
+  };
+
+  it("INGEST-4.22: the same files again bring in the same weeks: the other program's Friday is still the special day's", () => {
+    // Called something else since, it is still that day.
+    for (const name of ["Week 2 Friday", "Beach Day"]) {
+      const { days, listed } = seniorsWeek2(cameIn(name));
+      expect(days).toEqual([
+        "2027-07-05",
+        "2027-07-06",
+        "2027-07-07",
+        "2027-07-08"
+      ]);
+      expect(listed).toBe(late.length * seniors.length);
+    }
+  });
+
+  it("INGEST-4.22: with two programs' own Fridays, a third is in the one chosen, the second time too", () => {
+    const cubs = ["Cub 1", "Cub 2"];
+    const short = ["Block A 8:05-8:55", "Block B 9:20-10:20"];
+    const early = [
+      "Period 1 8:00-8:40",
+      "Period 2 8:50-9:30",
+      "Lunch 11:20-11:50",
+      "Period 3 12:10-12:50",
+      "Period 4 1:10-1:50"
+    ];
+    const three = [
+      ...files,
+      ...[0, 1, 2].map((w) =>
+        file(`Cubs - Week ${w + 1}.csv`, [
+          sheetOf(
+            "C",
+            weekRows(w, (d) => (w === 1 && d === 4 ? short : early), cubs)
+          )
+        ])
+      )
+    ];
+    const asks = propose(three, existingSetup({ weeks }));
+    expect(asks.timetables).toHaveLength(3);
+    const clash = asks.asks.find((a) => a.type === "specialDayClash");
+    const answers = { [clash.id]: clash.options[0] };
+    const first = propose(three, existingSetup({ weeks }), answers);
+    const again = propose(three, withDay(first, weeks, "Beach Day"), answers);
+    const daysOf = (p) => p.versions.map((v) => v.days.map((d) => d.date));
+    expect(daysOf(again)).toEqual(daysOf(first));
+  });
+
+  it("INGEST-4.22 counter-case: a special day of other times is the camp's own, and the other program's Friday stays under it", () => {
+    for (const change of [
+      (periods) => periods.slice(1),
+      (periods) => [
+        ...periods,
+        { name: "Bonfire", startTime: "20:00", endTime: "21:00", items: [] }
+      ],
+      (periods) =>
+        periods.map((x, i) => (i === 0 ? { ...x, startTime: "08:55" } : x)),
+      () => []
+    ]) {
+      const { days, listed } = seniorsWeek2(cameIn("Color War", change));
+      expect(days).toContain("2027-07-09");
+      expect(listed).toBe(0);
+    }
   });
 });
 
@@ -1394,6 +1499,33 @@ describe("INGEST-4.14: a single-day file", () => {
         .join(" ")
     ).not.toMatch(/Program 2|fixed activity in/);
     expect(unknownKeys(plan, ["w1"])).toEqual([]);
+  });
+
+  it("INGEST-4.16, 4.22: the same single-day file again: the week's own day is still underneath", () => {
+    const colorWar = file("color-war-wednesday.csv", [
+      sheetOf("Sheet1", [
+        ["Time", ...GROUPS],
+        ["9:30-11:00", ...GROUPS.map(() => "Capture the flag")],
+        ["12:00-12:45", ...GROUPS.map(() => "Lunch")]
+      ])
+    ]);
+    const answers = { "week|the file's week": "Week 1" };
+    const files = [
+      file("summer-week.csv", [sheetOf("Sheet1", weekRows(0))]),
+      colorWar
+    ];
+    const first = propose(files, existing, answers);
+    const again = propose(
+      files,
+      withDay(first, existing.weeks, "Color War"),
+      answers
+    );
+    expect(first.versions).toHaveLength(1);
+    expect(again.versions).toEqual(first.versions);
+    expect(again.specialDays).toEqual([]);
+    expect(importNotes(again, terms).map((n) => n.text)).toContain(
+      "Color War is a special day; the week file's Wednesday stays underneath."
+    );
   });
 
   it("INGEST-4.16: two single-day files beside one week's file both join its program", () => {

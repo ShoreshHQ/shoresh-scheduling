@@ -3967,6 +3967,39 @@ describe("c-camp-setup", () => {
     expect(q(element, '[data-id="error"]').textContent.trim()).toBe(done);
   });
 
+  it("keeps the keyboard's place after an Undo on Roots: on Undo while an earlier import stands, else on Roots' heading", async () => {
+    const last = (Id, Files__c) => ({
+      lastImport: { Id, Files__c, CreatedDate: "2026-07-01T12:00:00.000Z" }
+    });
+    const seen = (more) => nsRecord(setupWith(more));
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(seen(last("i2", "second.xlsx")));
+    undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
+    const element = await render();
+    const roots = q(element, "c-roots");
+    const undoButton = () =>
+      roots.shadowRoot.querySelector('[data-id="undo-import"]');
+    const undone = async (after) => {
+      getSeasonSetup.mockResolvedValue(seen(after));
+      // The stub button takes no cursor of its own: it is given one, as the real one has.
+      undoButton().tabIndex = 0;
+      undoButton().focus();
+      expect(roots.shadowRoot.activeElement).toBe(undoButton());
+      undoButton().click();
+      await flush();
+      await answerAsk(element, true);
+      await flush();
+    };
+    await undone(last("i1", "first.xlsx"));
+    expect(roots.shadowRoot.activeElement).toBe(undoButton());
+    await undone({ lastImport: null });
+    expect(undoButton()).toBeNull();
+    expect(roots.shadowRoot.activeElement).toBe(
+      roots.shadowRoot.querySelector("[data-heading]")
+    );
+  });
+
   it("API-2.6: Settings shows each outside system's last batch with its own Undo", async () => {
     getCamps.mockResolvedValue(nsRecord([CAMP]));
     getSeasons.mockResolvedValue(nsRecord([SEASON]));

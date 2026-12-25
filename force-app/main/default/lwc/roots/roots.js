@@ -125,7 +125,8 @@ export default class Roots extends LightningElement {
   travelKey = null;
 
   _active = false;
-  readSeason = null;
+  /** The season's setup the table was last read beside. */
+  readSetup = null;
   reading = 0;
   motion = createMotion();
   built = false;
@@ -141,7 +142,7 @@ export default class Roots extends LightningElement {
   faceCamp = null;
   campOf = null;
 
-  /** True while Roots is the screen shown: it reads its table each time it is shown. */
+  /** True while Roots is the screen shown: it reads its table each time it is shown, and again with the season. */
   @api
   get active() {
     return this._active;
@@ -172,9 +173,9 @@ export default class Roots extends LightningElement {
   }
 
   renderedCallback() {
-    // A season read before Roots was first shown, or another season chosen: read it again.
-    const seasonId = this.setup?.season?.Id || null;
-    if (this._active && seasonId !== this.readSeason) {
+    // The page read the season again while Roots is shown (an Undo or an import pressed here, a
+    // guess confirmed), or another season was chosen: its table may have changed with it.
+    if (this._active && this.setup !== this.readSetup) {
       this.readTable();
     }
     if (!this.built) {
@@ -203,7 +204,7 @@ export default class Roots extends LightningElement {
 
   async readTable() {
     const seasonId = this.setup?.season?.Id || null;
-    this.readSeason = seasonId;
+    this.readSetup = this.setup;
     this.tableRead = false;
     if (!seasonId) {
       this.tableRead = true;
