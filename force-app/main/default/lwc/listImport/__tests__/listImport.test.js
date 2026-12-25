@@ -1928,6 +1928,33 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     expect(rowsOf(element, "new")).toEqual(["Hiking"]);
   });
 
+  it.each([
+    ["a blank paste", (element) => paste(element, "\n\t\n")],
+    [
+      "a kind of file it doesn't read",
+      async (element) => {
+        const input = $(element, 'input[data-id="file"]');
+        Object.defineProperty(input, "files", {
+          value: [file("notes.pdf", "hello")]
+        });
+        input.dispatchEvent(new CustomEvent("change"));
+        await flush();
+      }
+    ]
+  ])(
+    "closing the refusal of %s goes to Choose a file, though the cursor was on the heading",
+    async (_, give) => {
+      const element = await opened();
+      $(element, "[data-heading]").focus();
+      await give(element);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
+
   it("INGEST-1.6: pasted cells keep a file's limits: over 20,000 rows is refused", async () => {
     const element = await opened();
     await paste(
