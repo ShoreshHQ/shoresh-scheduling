@@ -2,12 +2,8 @@
 // (INGEST-4.3). That day's blocks sit between the regular ones by the clock, and never in a
 // regular day.
 import * as XLSX from "xlsx";
-import {
-  buildProposal,
-  planFor,
-  questionCards,
-  workbookFile
-} from "c/importEngine";
+import { workbookFile } from "c/importEngine";
+import { buildProposal, planFor, questionCards } from "./data/engine";
 import { existingSetup, program, terms } from "./data/samples";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];

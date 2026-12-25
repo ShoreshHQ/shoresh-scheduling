@@ -989,11 +989,22 @@ describe("INGEST-4.11: a special day in a camp of two programs covers both", () 
     const asks = propose(three, existingSetup({ weeks }));
     expect(asks.timetables).toHaveLength(3);
     const clash = asks.asks.find((a) => a.type === "specialDayClash");
-    const answers = { [clash.id]: clash.options[0] };
-    const first = propose(three, existingSetup({ weeks }), answers);
-    const again = propose(three, withDay(first, weeks, "Beach Day"), answers);
+    expect(clash.options).toHaveLength(2);
     const daysOf = (p) => p.versions.map((v) => v.days.map((d) => d.date));
-    expect(daysOf(again)).toEqual(daysOf(first));
+    const groupsOf = (program) =>
+      asks.groups
+        .filter((g) => asks.timetables[g.timetable].name === program)
+        .map((g) => g.name);
+    clash.options.forEach((pick) => {
+      const answers = { [clash.id]: pick };
+      const first = propose(three, existingSetup({ weeks }), answers);
+      const inDay = first.specialDays[0].grid.g.map(([, name]) => name);
+      expect(new Set(inDay)).toEqual(new Set([...groupsOf(pick), ...seniors]));
+      const camp = withDay(first, weeks, "Beach Day");
+      expect(daysOf(propose(three, camp, answers))).toEqual(daysOf(first));
+      // The question isn't asked again once the day is there, so its answer may be gone.
+      expect(daysOf(propose(three, camp))).toEqual(daysOf(first));
+    });
   });
 
   it("INGEST-4.22 counter-case: a special day of other times is the camp's own, and the other program's Friday stays under it", () => {

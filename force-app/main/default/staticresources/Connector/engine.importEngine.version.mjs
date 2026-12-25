@@ -342,7 +342,10 @@ function gridOf(parts, context, own) {
   const columnOf = ({ p, part }) => column.get(`${part}|${p.blockIndex}`) ?? 0;
   if (isJoined || groups.length < sent.length) {
     placed.sort(
-      (a, b) => sentAt(a.p, a.t) - sentAt(b.p, b.t) || columnOf(a) - columnOf(b)
+      (a, b) =>
+        sentAt(a.p, a.t) - sentAt(b.p, b.t) ||
+        columnOf(a) - columnOf(b) ||
+        a.p.blockIndex - b.p.blockIndex
     );
   }
   for (const { p, t, part } of placed) {
@@ -430,13 +433,9 @@ function versionFor(t, week, label, context) {
         context.notes.push({ type: "underneath", name, day });
       }
     };
-    const owner = date && !own && context.ownerOf(label, day);
+    const owner = date && !own && context.ownerOf(label, day, week);
     const joins = !there && owner;
-    if (
-      owner &&
-      there &&
-      isTheFilesDay(there.brief, owner, label, day, context)
-    ) {
+    if (owner && there && isTheFilesDay(there.brief, label, day, context)) {
       // INGEST-4.22: the camp's special day is this one, brought in before with these groups in it.
       onDay.forEach((p) =>
         context.unmatched.push({ ...p, why: "specialDayTaken" })
@@ -501,6 +500,9 @@ function versionFor(t, week, label, context) {
   };
 }
 
+/** The question which of two programs' own days a week's day is. */
+const clashId = (weekName, day) => `specialDayClash|${weekName}|${day}`;
+
 /**
  * INGEST-4.9: two programs' own days on the same week's day: a day holds one special day, so
  * which one is asked; until answered (or left out) neither is made, never two.
@@ -518,7 +520,7 @@ function oneSpecialDayADay(context, answers) {
       continue;
     }
     const { weekName, day } = list[0];
-    const id = `specialDayClash|${weekName}|${day}`;
+    const id = clashId(weekName, day);
     context.asks.push({
       id,
       type: "specialDayClash",
@@ -662,7 +664,19 @@ function specialDayOn(context, week, day) {
  * brought in before): it has exactly the times of every program's cells that day, whatever a
  * person has called it since.
  */
-function isTheFilesDay(brief, owner, label, day, context) {
+function isTheFilesDay(brief, label, day, context) {
+  const there = new Set(
+    (brief.periods || []).map((x) => `${x.startTime}-${x.endTime}`)
+  );
+  // Two programs with their own day (INGEST-4.9): it is the one the director chose then.
+  return context.ownersOf(label, day).some((owner) => {
+    const times = timesOfDay(owner, label, day, context);
+    return there.size === times.size && [...times].every((x) => there.has(x));
+  });
+}
+
+/** The times of every cell in the special day `owner`'s own day makes. */
+function timesOfDay(owner, label, day, context) {
   const times = new Set();
   for (const t of context.timetables) {
     const own = ownDayOf(t, label, day);
@@ -677,10 +691,7 @@ function isTheFilesDay(brief, owner, label, day, context) {
       times.add(clocksOf(b).join("-"));
     }
   }
-  const there = new Set(
-    (brief.periods || []).map((x) => `${x.startTime}-${x.endTime}`)
-  );
-  return there.size === times.size && [...times].every((x) => there.has(x));
+  return times;
 }
 
 /**
@@ -786,9 +797,15 @@ export function versionsFor(proposal, input) {
     unmatched: [],
     specialDays: [],
     joining: [],
-    // INGEST-4.11: the program whose day of its own a week's day is, made as a special day.
-    ownerOf: (label, day) =>
-      proposal.timetables.find(
+    // INGEST-4.11: the programs with that week's day of their own, and the one whose it is, made
+    // as a special day: the one the director chose of two (INGEST-4.9).
+    ownerOf(label, day, week) {
+      const owners = this.ownersOf(label, day);
+      const chosen = answers[clashId(week.Name, day)];
+      return owners.find((x) => x.name === chosen) || owners[0];
+    },
+    ownersOf: (label, day) =>
+      proposal.timetables.filter(
         (x) =>
           !x.leftOut &&
           (x.ownDays || []).some(
