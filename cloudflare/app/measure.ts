@@ -59,9 +59,8 @@ async function visit(
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true
+      // Wide enough for the menu to be open: the line and the processor are what make it a phone's.
+      viewport: { width: 1280, height: 800 }
     });
     const page: Page = await context.newPage();
     const client = await context.newCDPSession(page);
