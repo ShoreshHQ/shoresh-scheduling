@@ -1,38 +1,148 @@
-/** Zips made by hand, so that one can say what it likes of itself. */
+/** Zips made by hand, as each kind of writer lays one out, or saying what they like of themselves. */
+import { deflateRawSync } from "node:zlib";
 
-/** A zip of one deflated entry, listed `times` times, saying it is `length` long and unpacks to `says` bytes. */
-export function zip(
-  packed: Buffer,
-  {
-    says,
-    times = 1,
-    method = 8,
-    length = packed.length
-  }: {
-    readonly says: number;
-    readonly times?: number;
-    readonly method?: number;
-    readonly length?: number;
-  }
-): Buffer<ArrayBuffer> {
-  const name = Buffer.from("xl/a.xml");
-  const sizes = (header: Buffer, at: number): void => {
-    header.writeUInt32LE(length, at);
-    header.writeUInt32LE(says, at + 4);
-    header.writeUInt16LE(name.length, at + 8);
-  };
-  const entry = Buffer.alloc(30);
-  entry.writeUInt32LE(0x04034b50, 0);
-  entry.writeUInt16LE(method, 8);
-  sizes(entry, 18);
-  const listed = Buffer.alloc(46);
-  listed.writeUInt32LE(0x02014b50, 0);
-  listed.writeUInt16LE(method, 10);
-  sizes(listed, 20);
-  const list = Array.from({ length: times }, () => [listed, name]).flat();
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(times, 10);
-  end.writeUInt32LE(entry.length + name.length + packed.length, 16);
-  return Buffer.concat([entry, name, packed, ...list, end]);
+/** The least a workbook has, so that a zip is one. */
+export const KINDS_PART = "[Content_Types].xml";
+
+export interface Part {
+  readonly name: string;
+  readonly holds?: Buffer;
+  /** As packed already, when the part is to hold what packing would never make. */
+  readonly packed?: Buffer;
+  readonly method?: number;
+  /** What the headers say, when that isn't so. */
+  readonly says?: number;
+  readonly saysPacked?: number;
+  readonly marker?: number;
+  readonly listedMarker?: number;
+  /** Listed this many times. */
+  readonly times?: number;
+  /** After the name in the part's own header, and in the list. */
+  readonly extra?: Buffer;
+  readonly listedExtra?: Buffer;
+  /** Its sizes only after it: with a marker or without, short or long. */
+  readonly follows?: "marked" | "bare" | "large" | "bare large";
+  /** Both sizes only in the extra field for large files. */
+  readonly isLarge?: boolean;
+  /** Bytes no part has, before it. */
+  readonly before?: Buffer;
 }
+
+const numbers = (...each: readonly (readonly [number, 2 | 4 | 8])[]): Buffer =>
+  Buffer.concat(
+    each.map(([value, length]) => {
+      const bytes = Buffer.alloc(length);
+      if (length === 8) {
+        bytes.writeBigUInt64LE(BigInt(value));
+      } else {
+        bytes.writeUIntLE(value, 0, length);
+      }
+      return bytes;
+    })
+  );
+const NOT_SAID = 0xffffffff;
+
+export function zipOf(
+  parts: readonly Part[],
+  {
+    comment = "",
+    hasLargeEnd = false,
+    says = {}
+  }: {
+    readonly comment?: string;
+    readonly hasLargeEnd?: boolean;
+    readonly says?: { readonly count?: number; readonly beforeEnd?: Buffer };
+  } = {}
+): Buffer<ArrayBuffer> {
+  const [out, list]: [Buffer[], Buffer[]] = [[], []];
+  let at = 0;
+  let count = 0;
+  for (const part of parts) {
+    const { method = 8, holds = Buffer.alloc(0), follows } = part;
+    const packed =
+      part.packed ?? (method === 8 ? deflateRawSync(holds) : holds);
+    const name = Buffer.from(part.name);
+    const [is, isPacked] = [
+      part.says ?? holds.length,
+      part.saysPacked ?? packed.length
+    ];
+    const large = (unpacked: number, inIt: number): Buffer =>
+      part.isLarge === true
+        ? numbers([1, 2], [16, 2], [unpacked, 8], [inIt, 8])
+        : Buffer.alloc(0);
+    const header = (unpacked: number, inIt: number, extra: Buffer): Buffer =>
+      numbers(
+        [follows === undefined ? 0 : 8, 2],
+        [method, 2],
+        [0, 4],
+        [0, 4],
+        [part.isLarge === true ? NOT_SAID : inIt, 4],
+        [part.isLarge === true ? NOT_SAID : unpacked, 4],
+        [name.length, 2],
+        [extra.length, 2]
+      );
+    const before = part.before ?? Buffer.alloc(0);
+    at += before.length;
+    const known = follows === undefined;
+    const extra = Buffer.concat([
+      large(known ? is : 0, known ? isPacked : 0),
+      part.extra ?? Buffer.alloc(0)
+    ]);
+    const size = follows?.includes("large") === true ? 8 : 4;
+    const after = known
+      ? Buffer.alloc(0)
+      : Buffer.concat([
+          numbers([0x08074b50, 4]).subarray(follows.startsWith("bare") ? 4 : 0),
+          numbers([0, 4], [isPacked, size], [is, size])
+        ]);
+    const own = Buffer.concat([
+      before,
+      numbers([part.marker ?? 0x04034b50, 4], [20, 2]),
+      header(known ? is : 0, known ? isPacked : 0, extra),
+      name,
+      extra,
+      packed,
+      after
+    ]);
+    const listedExtra = Buffer.concat([
+      large(is, isPacked),
+      part.listedExtra ?? Buffer.alloc(0)
+    ]);
+    const listed = Buffer.concat([
+      numbers([part.listedMarker ?? 0x02014b50, 4], [20, 2], [20, 2]),
+      header(is, isPacked, listedExtra),
+      numbers([0, 2], [0, 2], [0, 2], [0, 4], [at, 4]),
+      name,
+      listedExtra
+    ]);
+    for (let i = 0; i < (part.times ?? 1); i += 1) {
+      list.push(listed);
+      count += 1;
+    }
+    out.push(own);
+    at += own.length - before.length;
+  }
+  const listed = Buffer.concat(list);
+  const said = says.count ?? count;
+  const largeEnd = Buffer.concat([
+    numbers([0x06064b50, 4], [44, 8], [45, 2], [45, 2], [0, 4], [0, 4]),
+    numbers([said, 8], [said, 8], [listed.length, 8], [at, 8]),
+    numbers([0x07064b50, 4], [0, 4], [at + listed.length, 8], [1, 4])
+  ]);
+  return Buffer.concat([
+    ...out,
+    listed,
+    ...(hasLargeEnd ? [largeEnd] : []),
+    says.beforeEnd ?? Buffer.alloc(0),
+    numbers([0x06054b50, 4], [0, 4], [said, 2], [said, 2]),
+    numbers([listed.length, 4], [at, 4], [comment.length, 2]),
+    Buffer.from(comment)
+  ]);
+}
+
+/** These parts beside the one that makes a zip a workbook. */
+export const workbookWith = (
+  parts: readonly Part[],
+  more?: Parameters<typeof zipOf>[1]
+): Buffer<ArrayBuffer> =>
+  zipOf([{ name: KINDS_PART, holds: Buffer.from("<Types/>") }, ...parts], more);

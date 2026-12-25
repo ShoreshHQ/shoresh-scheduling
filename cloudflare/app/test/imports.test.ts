@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { deflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
-import { zip } from "../../test/zips.ts";
+import { workbookWith } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 
 const { utils, write } = createRequire(
@@ -327,7 +326,12 @@ describe("a list imported in Chrome", () => {
     chrome.walked(DESK, async (page) => {
       const { said, took } = await refused(
         page,
-        zip(deflateRawSync(Buffer.alloc(50 * MB)), { says: 10, times: 20 })
+        workbookWith([
+          {
+            name: "xl/worksheets/sheet1.xml",
+            holds: Buffer.alloc(600 * MB)
+          }
+        ])
       );
       assert.equal(
         said,
