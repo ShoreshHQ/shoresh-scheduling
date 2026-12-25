@@ -48,6 +48,18 @@ export function checkedName(name: unknown, week: Week): string {
   return trimmed;
 }
 
+/**
+ * The name of a week kept before a change replaces it: too long is shortened to fit, never refused,
+ * so the change itself goes ahead (RainyDayController.keep; WEEK-6.14).
+ */
+export function automaticName(name: unknown, week: Week): string {
+  const asked = typeof name === "string" ? name : "";
+  return checkedName(
+    asked.length > NAME_LIMIT ? `${asked.slice(0, NAME_LIMIT - 3)}...` : asked,
+    week
+  );
+}
+
 /** Every version and published schedule there is, newest first. */
 export function listed(camp: CampInTab): Listed[] {
   const known = new Map(camp.kept(FACTS).map((one) => [one.id, one]));

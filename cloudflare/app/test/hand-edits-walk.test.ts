@@ -161,6 +161,37 @@ describe("a week changed by hand, walked", () => {
       ));
   }
 
+  it("clears a manual week, which is kept first as a version of its own", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await go(page, "manualBuild");
+        const week = weekOn(page, "manual-build");
+        await week.within.locator('[data-id="start-week"] button').click();
+        await week.cells.first().waitFor();
+        await page.waitForTimeout(1200);
+        const blank = await week.all();
+        const [one = ""] = Object.keys(blank).filter(
+          (key) => blank[key] === "Open"
+        );
+        await week.type(one, "Kickball");
+        await week.shows(blank, { [one]: "Kickball" });
+        await week.choose("edit-menu", '[data-id="clear-week"]');
+        await week.within
+          .locator('[data-id="clear-ask"] [data-id="yes"]')
+          .click();
+        await week.shows(blank, {});
+        await week.within.locator('[data-id="versions-button"]').click();
+        await week.within
+          .locator('[data-id="versions-panel"] .version-name')
+          .filter({ hasText: /^Before Clear/ })
+          .waitFor();
+        await picture(page, "25-manual-cleared");
+      },
+      { at: "try/small/" }
+    ));
+
   it("by keyboard alone: placed, copied, locked, undone and redone", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
