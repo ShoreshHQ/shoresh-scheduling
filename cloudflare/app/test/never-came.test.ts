@@ -1,8 +1,11 @@
 /** What the page does when one of its first files never comes. Each waits the page's own 15 seconds. */
+import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import type { Locator, Page } from "playwright-core";
+import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
+const PHONE: Size = { width: 390, height: 844, touch: true };
 
 describe("the app, when a file never comes", () => {
   let chrome: Chrome;
@@ -11,39 +14,85 @@ describe("the app, when a file never comes", () => {
   });
   after(() => chrome.stop());
 
+  /** The blank state's look, whatever did not come: the tent, and Reload as our main button. */
+  async function looksRight(page: Page): Promise<void> {
+    const wide = page.viewportSize()?.width ?? 0;
+    const middle = async (what: Locator): Promise<number> => {
+      const box = await what.boundingBox();
+      assert.ok(box);
+      return box.x + box.width / 2;
+    };
+    for (const what of [
+      page.locator("#opening g path").first(),
+      page.getByRole("heading"),
+      page.getByRole("link", { name: "Reload" })
+    ]) {
+      assert.ok(Math.abs((await middle(what)) - wide / 2) < 2);
+    }
+    const drawn = (what: string, how: string): Promise<string> =>
+      page
+        .locator(what)
+        .first()
+        .evaluate(
+          (el, name) => getComputedStyle(el).getPropertyValue(name),
+          how
+        );
+    assert.equal(await drawn("#opening a rect", "fill"), "rgb(31, 102, 81)");
+    assert.equal(await drawn("body", "background-color"), "rgb(243, 245, 242)");
+  }
+
   /** The page says so, and its Reload opens it. */
-  for (const [file, words] of [
-    ["app.js", /Shoresh didn't open/],
-    ["app.css", /Shoresh didn't open/],
-    ["camp.json", /Your camp didn't open/],
-    ["opening.js", null]
+  for (const [files, words, size] of [
+    ["app.js", "Shoresh didn't open", DESK],
+    ["app.js", "Shoresh didn't open", PHONE],
+    ["app.css", "Shoresh didn't open", DESK],
+    ["camp.json", "Your camp didn't open", DESK],
+    // The page alone: nothing can change its words, and its way on is there.
+    ["*.*", "Opening Shoresh", DESK],
+    ["*.*", "Opening Shoresh", PHONE]
   ] as const) {
-    it(`has a way on when ${file} never comes`, () => {
+    const name = `${files === "*.*" ? "any-file" : files}-${String(size.width)}`;
+    it(`has a way on when it never comes: ${name}`, () => {
       let hangs = true;
       return chrome.walked(
-        DESK,
+        size,
         async (page) => {
+          await page.getByRole("heading", { name: words }).waitFor();
           const reload = page.getByRole("link", { name: "Reload" });
-          if (words === null) {
-            // Only the timer is missing: the app itself opens.
-            await page.locator('c-roots [data-card="weeks"]').waitFor();
-            return;
-          }
           await reload.waitFor();
-          await page.getByText(words).waitFor();
-          await picture(page, `12-never-came-${file}`);
+          await looksRight(page);
+          await picture(page, `12-never-came-${name}`);
           hangs = false;
           await reload.click();
           await page.locator('c-roots [data-card="weeks"]').waitFor();
-          await reload.waitFor({ state: "detached" });
+          assert.equal(await page.locator("#opening").count(), 0);
         },
         {
           start: (page) =>
-            page.route(`**/${file}`, (route) =>
+            page.route(`**/${files}`, (route) =>
               hangs ? undefined : route.continue()
             )
         }
       );
     });
   }
+
+  it("opens as ever when only the script that times it never comes", () =>
+    chrome.walked(
+      DESK,
+      (page) => page.locator('c-roots [data-card="weeks"]').waitFor(),
+      { start: (page) => page.route("**/opening.js", () => undefined) }
+    ));
+
+  it("offers no Reload while it is only opening", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.getByRole("heading", { name: "Opening Shoresh" }).waitFor();
+        await page
+          .getByRole("link", { name: "Reload" })
+          .waitFor({ state: "hidden" });
+      },
+      { start: (page) => page.route("**/app.js", () => undefined) }
+    ));
 });

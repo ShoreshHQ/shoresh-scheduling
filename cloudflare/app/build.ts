@@ -21,7 +21,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
-import { transform } from "esbuild";
+import { build, transform } from "esbuild";
 import type { Plugin } from "rollup";
 import { LIVE_CORE, pageScript } from "../build/page.ts";
 import { HEADERS, POLICY } from "../src/policy.ts";
@@ -350,11 +350,15 @@ export async function buildApp(): Promise<void> {
   const { code, from } = await script(path.join(HERE, "page/start.ts"));
   put("app.js", code);
   put("licences.txt", licences(from));
-  const { code: opening } = await transform(
-    text(path.join(HERE, "page/opening.ts")),
-    { loader: "ts", minify: true, format: "iife", target: "es2024" }
-  );
-  put("opening.js", opening);
+  const { outputFiles } = await build({
+    entryPoints: [path.join(HERE, "page/opening.ts")],
+    bundle: true,
+    minify: true,
+    format: "iife",
+    target: "es2024",
+    write: false
+  });
+  put("opening.js", outputFiles[0]?.contents ?? "");
   put("app.css", text(path.join(HERE, "page/page.css")));
   put("index.html", text(path.join(HERE, "page/index.html")));
   put("camp.json", text(CAMP));

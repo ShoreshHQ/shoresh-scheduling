@@ -436,6 +436,78 @@ input[type="radio"] {
   font-weight: 600;
 }
 
+/* ---------- a narrow page's menu, closed to one row (menu-row.ts) ---------- */
+.menu-row,
+.menu-row-mark {
+  display: none;
+}
+
+/* As narrow as c/campSetup puts its menu above the screen. The row lines up with its pieces. */
+@media (max-width: 47.9375em) {
+  body:has(c-menu) .menu-row {
+    --u: clamp(3px, calc(100vw / 360), 5px);
+    /* Over the app, whose own surface starts at the row's edge. */
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% - 6 * var(--u));
+    min-height: 44px;
+    margin: calc(3 * var(--u)) calc(3 * var(--u)) 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: calc(3 * var(--u));
+    background: #eff1ee;
+    box-shadow: 0 0 0 1px #d8dcd4;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .menu-row:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px #f6f8f5,
+      0 0 0 4px #1f6651;
+  }
+
+  body:has(c-menu) .menu-row[aria-expanded="false"] ~ c-app .menu-col {
+    display: none;
+  }
+
+  /* The design system's two marks (c/tokens), each while an entry in the menu has it. */
+  body:has(c-menu [data-mark="needed"]) .menu-row-mark_needed,
+  body:has(c-menu [data-mark="changed"]) .menu-row-mark_changed {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  .menu-row-mark_needed {
+    background: #a87835;
+  }
+
+  .menu-row-mark_changed {
+    border: 1.5px solid #a87835;
+  }
+
+  .menu-row-chevron {
+    margin-left: auto;
+  }
+
+  .menu-row[aria-expanded="true"] .menu-row-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+/* Terms with a blank still in them aren't shown, nor a way in to them (terms.ts). */
+.terms-unfinished
+  c-about
+  :is([data-id="short-title"], [data-id="short-terms"], .document) {
+  display: none;
+}
+
 /* What a finger drags (touch-drag.ts), in the look of what it picked up. */
 .dragged {
   position: fixed;

@@ -9,12 +9,60 @@
     <script src="opening.js" async></script>
     <script src="app.js" defer></script>
   </head>
-  <body>
-    <!-- Goes when the app is up. Its way on works whatever else never came, this page's scripts too. -->
-    <div id="opening">
-      <p role="status">Opening Shoresh.</p>
-      <a href="">Reload</a>
-    </div>
+  <body bgcolor="#f3f5f2">
+    <!-- Goes when the app is up. The blank state's look (c/emptyState) and our main button (c/tokens),
+         all in attributes: it needs no other file, so it is right whichever never came. -->
+    <svg
+      id="opening"
+      width="100%"
+      height="240"
+      font-family="Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+      text-anchor="middle"
+    >
+      <svg x="50%" y="40" overflow="visible" aria-hidden="true">
+        <g
+          transform="translate(-20) scale(1.6667)"
+          fill="none"
+          stroke="#5c6670"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 4 2.5 20h19L12 4z"></path>
+          <path d="M12 11.5 8.5 20M12 11.5l3.5 8.5"></path>
+          <path d="M10.5 3 12 4l1.5-1"></path>
+        </g>
+      </svg>
+      <g role="status">
+        <text
+          x="50%"
+          y="106"
+          fill="#1e2a34"
+          font-size="15"
+          font-weight="600"
+          role="heading"
+          aria-level="1"
+          data-part="title"
+        >
+          Opening Shoresh
+        </text>
+        <text
+          x="50%"
+          y="130"
+          fill="#504f47"
+          font-size="13"
+          data-part="how"
+        ></text>
+      </g>
+      <svg x="50%" y="150" overflow="visible" data-part="reload">
+        <a href="" role="link">
+          <rect x="-42" width="84" height="32" rx="8" fill="#1f6651"></rect>
+          <text y="20.5" fill="#f6f8f5" font-size="13" font-weight="500">
+            Reload
+          </text>
+        </a>
+      </svg>
+    </svg>
     <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
     <link rel="stylesheet" href="app.css" />
   </body>

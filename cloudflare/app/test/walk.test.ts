@@ -4,8 +4,11 @@
  * that isn't so, and at anything the browser complains about (chrome.ts).
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
+import { BUILT } from "../build.ts";
 import {
   focused,
   picture,
@@ -28,8 +31,19 @@ async function tabTo(page: Page, what: RegExp, most = 80): Promise<number> {
   throw new Error(`${String(most)} Tabs never reached ${String(what)}`);
 }
 
+/** A narrow page's one row over the app. */
+const row = (page: Page) => page.getByRole("button", { name: /^Menu/ });
+
 const menu = (page: Page, screen: string) =>
   page.locator(`c-menu [data-screen="${screen}"]`);
+
+/** By finger to a screen, through the closed menu where the page is narrow. */
+async function goByTouch(page: Page, screen: string): Promise<void> {
+  if (await row(page).isVisible()) {
+    await row(page).tap();
+  }
+  await menu(page, screen).tap();
+}
 
 const saved = (page: Page) =>
   page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
@@ -172,14 +186,14 @@ describe("the app, walked", () => {
         await opened(page);
         await page.waitForTimeout(2500);
         await picture(page, `6-roots-${name}`);
-        await menu(page, "groups").tap();
+        await goByTouch(page, "groups");
         const field = page.locator(FIRST_GROUP).first();
         await field.tap();
         await field.fill("Acorn Owls");
         await field.press("Enter");
         await saved(page).waitFor();
         await picture(page, `7-groups-${name}`);
-        await menu(page, "generatedSchedule").tap();
+        await goByTouch(page, "generatedSchedule");
         await page.locator(GENERATE).tap();
         const cells = await built(page);
         await keptAfterReload(page, cells);
@@ -345,23 +359,113 @@ describe("the app, walked", () => {
       assert.equal(await problem.count(), 0);
     }));
 
-  it("has the terms to read under Settings", () =>
+  it("shows the screen first on a phone, its menu closed to one row", () =>
+    chrome.walked(PHONE, async (page) => {
+      await opened(page);
+      const says = () => row(page).getAttribute("aria-expanded");
+      const roots = page.locator("c-roots");
+      assert.equal(await says(), "false");
+      assert.equal(await page.locator("c-menu").isVisible(), false);
+      assert.ok(((await roots.boundingBox())?.y ?? 999) < 100);
+      await row(page).tap();
+      assert.equal(await says(), "true");
+      assert.ok(await menu(page, "roots").isVisible());
+      await picture(page, "13-menu-open-390");
+      await row(page).tap();
+      assert.equal(await says(), "false");
+
+      // Choosing a screen, here by key, closes it, and the cursor is on that screen.
+      await row(page).focus();
+      await page.keyboard.press("Enter");
+      await tabTo(page, /^A Bunks/);
+      await page.keyboard.press("Enter");
+      await page.locator(FIRST_GROUP).first().waitFor();
+      assert.equal(await says(), "false");
+      assert.equal(await page.locator("c-menu").isVisible(), false);
+      await page.waitForTimeout(900);
+      assert.match(await focused(page), /^H2 Bunks/);
+
+      // Wide, the menu is beside the screen as ever, with no row.
+      await page.setViewportSize(DESK);
+      assert.ok(await page.locator("c-menu").isVisible());
+      assert.equal(await row(page).isVisible(), false);
+    }));
+
+  it("says on the closed menu that something in it needs a look", () =>
     chrome.walked(
-      DESK,
+      PHONE,
       async (page) => {
         await opened(page);
-        await menu(page, "learned").click();
-        const terms = page.getByRole("button", { name: /Terms of Use/ });
-        await terms.click();
         await page
-          .locator("c-about c-terms-page.document-text")
-          .getByText(/\w{4}/)
-          .first()
+          .getByRole("button", { name: "Menu Needs a look", exact: true })
           .waitFor();
-        await picture(page, "11-terms");
       },
-      { allowed: NOT_LEARNED }
+      {
+        start: (page) =>
+          page.route("**/camp.json", async (route) => {
+            const camp = (await (await route.fetch()).json()) as {
+              program: object;
+            };
+            await route.fulfill({
+              json: { ...camp, program: { ...camp.program, days: [] } }
+            });
+          })
+      }
     ));
+
+  it("keeps the terms out of Settings until their last blank is filled", async () => {
+    const whole = readFileSync(path.join(BUILT, "app.js"), "utf8");
+    const BLANKS = [
+      "[WEBSITE]",
+      "[EFFECTIVE DATE]",
+      "[GOVERNING LAW]",
+      "[SECURITY CONTACT]"
+    ];
+    /** Settings, with only these left blank. */
+    const settings = (left: readonly string[], shown: boolean) => {
+      const app = BLANKS.filter((one) => !left.includes(one)).reduce(
+        (now, one) => now.replaceAll(one, "filled"),
+        whole
+      );
+      return chrome.walked(
+        DESK,
+        async (page) => {
+          await opened(page);
+          await menu(page, "learned").click();
+          await page.locator('c-about [data-id="copyright"]').waitFor();
+          const ways = page.getByRole("button", {
+            name: /Terms of Use|AI Use Policy/
+          });
+          assert.equal(await ways.count(), shown ? 2 : 0, left.join());
+          const about = page.locator("c-about");
+          assert.equal(
+            (await about.innerText()).includes("The short version"),
+            shown,
+            left.join()
+          );
+          assert.doesNotMatch(await about.innerText(), /\[[A-Z]/);
+          if (shown) {
+            await ways.first().click();
+            await about.getByText("Effective filled.").waitFor();
+          }
+          await about.locator('[data-id="legal"]').scrollIntoViewIfNeeded();
+          await picture(page, `11-legal-${shown ? "filled" : "blank"}`);
+        },
+        {
+          allowed: NOT_LEARNED,
+          start: (page) =>
+            page.route("**/app.js", (route) =>
+              route.fulfill({ contentType: "text/javascript", body: app })
+            )
+        }
+      );
+    };
+    await settings([], true);
+    for (const one of BLANKS) {
+      await settings([one], false);
+    }
+    await settings(BLANKS, false);
+  });
 
   it("is sent squeezed, with every licence", () =>
     chrome.walked(DESK, async (page) => {

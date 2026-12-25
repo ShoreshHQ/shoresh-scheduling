@@ -19,6 +19,10 @@ What Salesforce would supply, and who does here:
 - **The week's builder:** `core/pieces.ts`, the Rust core in a background worker, in the place of
   `generatedSchedule/pieces.js`. `../test/app-core.test.ts` holds its weeks to today's engine's.
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
+- **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
+- **Before the app is up:** `page/index.html` draws the blank state in attributes alone, so it looks right
+  whichever file never came.
+- **The terms:** left out of Settings while any of them still has a `[BLANK]` (`page/terms.ts`).
 
 `build.ts` also swaps three lines of Salesforce's engine, so that it writes styles the way the page's
 policy allows, and stops when a new engine no longer has them. `licences.txt`, made by the build, holds

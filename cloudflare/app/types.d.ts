@@ -7,6 +7,11 @@ declare module "c/standIns" {
   const StandIns: unknown;
   export default StandIns;
 }
+declare module "c/termsText" {
+  export const SHORT_TERMS: string;
+  export const TERMS_OF_USE: string;
+  export const AI_POLICY: string;
+}
 declare module "lwc" {
   export function createElement(tag: string, what: { is: unknown }): Element;
 }
