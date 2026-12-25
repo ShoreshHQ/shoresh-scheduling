@@ -376,4 +376,31 @@ describe("the app, built to be given out at /try/", () => {
     }
     assert.ok(seen > 0, "the check looks at something");
   });
+
+  it("keeps the real web address out of this public repo", () => {
+    const domain = new RegExp(["shoresh", "scheduling\\.org"].join(""), "i");
+    const repo = path.resolve(import.meta.dirname, "../..");
+    const skip = new Set([
+      ".git",
+      "node_modules",
+      "target",
+      "built",
+      "built-app",
+      ".wrangler",
+      "worktrees"
+    ]);
+    const walk = (folder: string): string[] =>
+      readdirSync(folder, { withFileTypes: true }).flatMap((one) =>
+        skip.has(one.name)
+          ? []
+          : one.isDirectory()
+            ? walk(path.join(folder, one.name))
+            : [path.join(folder, one.name)]
+      );
+    for (const file of walk(repo).filter((one) =>
+      /\.(md|ts|js|json|jsonc|sh|yml|yaml|html|css|txt|toml)$/.test(one)
+    )) {
+      assert.doesNotMatch(readFileSync(file, "utf8"), domain, file);
+    }
+  });
 });

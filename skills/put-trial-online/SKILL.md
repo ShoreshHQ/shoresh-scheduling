@@ -85,16 +85,17 @@ and look again before taking anything down.
 5. Nothing of anyone's is stored with us. Tabs already open keep working until closed.
 6. If the other site breaks, do step 1 first and look for the cause afterwards.
 
-## F. The full app at its own address (try.shoreshscheduling.org)
+## F. The full app at its own address (a subdomain of the site)
 
 The full app is not put at `/try` of the main site. It is a Worker of its own, `open-preview`
 (`cloudflare/trial/wrangler.app.jsonc`), at the root of a subdomain of the domain Greg owns, so
 a page of the main site can't read a camp kept in the tab (each address keeps its own). The present
-trial and its Worker `open-trial` are not touched until part F8 says so. The address is written once,
-here, and everything below says `$PREVIEW_HOST`:
+trial and its Worker `open-trial` are not touched until part F8 says so. The real addresses are not
+written in this public repo: whoever deploys sets them once, from Greg's decision (the wiki's plan page
+holds them), and everything below says `$PREVIEW_HOST`:
 
-    PREVIEW_HOST=try.shoreshscheduling.org
-    MAIN_HOST=shoreshscheduling.org
+    PREVIEW_HOST=<the subdomain Greg chose, such as try.example.org>
+    MAIN_HOST=<the site's own address, such as example.org>
 
 Nothing here needs a paid plan or a second domain: a Worker's custom domain and a single redirect rule
 are free. If any screen asks to upgrade or to buy something, stop and tell Greg. No account id, key or
