@@ -461,6 +461,8 @@ jobs:
             core/target
           key: real-screens-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
       - name: Build the browser's core, with no folder of the builder's inside
+        env:
+          DENY_WARNINGS: 1
         run: core/build-wasm.sh --features live --target-dir target/live
       - run: npm ci
       - run: npm ci

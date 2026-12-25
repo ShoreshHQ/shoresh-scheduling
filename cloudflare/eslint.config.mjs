@@ -71,7 +71,8 @@ export default defineConfig([
         project: [
           "./tsconfig.json",
           "./tsconfig.node.json",
-          "./tsconfig.page.json"
+          "./tsconfig.page.json",
+          "./tsconfig.app.json"
         ],
         tsconfigRootDir: import.meta.dirname
       }
