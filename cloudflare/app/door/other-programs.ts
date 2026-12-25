@@ -1,7 +1,8 @@
 /**
  * What the season's other programs do in a week (Apex OtherProgramUse), for places two programs share:
- * their published schedule, else their fixed and recurring activities where a blank week puts them, which
- * the core lays down. A draft never counts, nor a group away, a place closed or an activity off that week.
+ * each day of their published schedule, else that day's fixed and recurring activities where setup puts
+ * them, both of two that overlap. The core lays each down. A draft never counts, nor a group away, a
+ * place closed or an activity off that week.
  */
 import type { WhichWeek } from "../../../screens/records/in-browser.ts";
 import type { Day, Item } from "../../../screens/records/records.ts";
@@ -75,6 +76,62 @@ function usesOn(
   );
 }
 
+/** Only this fixed or recurring activity runs that week: the program's others are off. */
+const alone = (
+  setup: SeasonSetup,
+  { program, week }: WhichWeek,
+  only: string
+): SeasonSetup => {
+  const others = (rows: readonly { id: string; program: string }[]): string[] =>
+    rows
+      .filter((one) => one.program === program && one.id !== only)
+      .map(({ id }) => id);
+  const off = {
+    week,
+    group: null,
+    activity: null,
+    location: null,
+    fixedActivity: null,
+    recurringActivity: null
+  };
+  return {
+    ...setup,
+    weekExceptions: [
+      ...setup.weekExceptions,
+      ...others(setup.fixedActivities).map((id) => ({
+        ...off,
+        id: `off-${id}`,
+        fixedActivity: id
+      })),
+      ...others(setup.recurringActivities).map((id) => ({
+        ...off,
+        id: `off-${id}`,
+        recurringActivity: id
+      }))
+    ]
+  };
+};
+
+/** A program's fixed and recurring activities with a place, each where a blank week puts it when it is alone. */
+async function setTimesOf(
+  camp: Camp,
+  setup: SeasonSetup,
+  which: WhichWeek
+): Promise<Omit<Day, "locks">[]> {
+  const days: Omit<Day, "locks">[] = [];
+  for (const { id, program, location } of [
+    ...setup.fixedActivities,
+    ...setup.recurringActivities
+  ]) {
+    if (program === which.program && location !== null) {
+      days.push(
+        ...(await laidDown(alone(setup, which, id), which, camp.askCoreRaw))
+      );
+    }
+  }
+  return days;
+}
+
 export async function otherProgramsUse(
   camp: Camp,
   setup: SeasonSetup,
@@ -104,13 +161,18 @@ export async function otherProgramsUse(
         one.week === week &&
         one.status === "Published"
     );
-    const days =
-      published?.days ??
-      (await laidDown(
-        setup,
-        { season, program: other.id, week },
-        camp.askCoreRaw
-      ));
+    const itsDays = published?.days ?? [];
+    const setTimes = await setTimesOf(camp, setup, {
+      season,
+      program: other.id,
+      week
+    });
+    const days = [
+      ...itsDays,
+      ...setTimes.filter(({ date }) =>
+        itsDays.every((day) => day.date !== date)
+      )
+    ];
     uses.push(...days.flatMap((day) => usesOn(day, setup, isOff)));
   }
   return uses;

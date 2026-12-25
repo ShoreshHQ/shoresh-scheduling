@@ -44,7 +44,7 @@ private class ElectiveSeatReadCasesTest {
     '{"id":"seat-rule-086","name":"Built and published: unpublish, publish again","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"Chugim · Week 1","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr1","hasDraft":true,"hasPublished":true}],"programs":[{"id":"pr1","name":"Main"}]},"reply":{"answer":{"earlier":[{"build":false,"program":null,"runs":["Chugim · Week 1"],"unpublish":true,"week":"w1"}]}}}',
     '{"id":"seat-rule-087","name":"Built, nothing published: publish","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"Chugim · Week 1","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr1","hasDraft":true,"hasPublished":false}],"programs":[{"id":"pr1","name":"Main"}]},"reply":{"answer":{"earlier":[{"build":false,"program":null,"runs":["Chugim · Week 1"],"unpublish":false,"week":"w1"}]}}}',
     '{"id":"seat-rule-088","name":"Not built: build first","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"Chugim · Week 1","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr1","hasDraft":false,"hasPublished":true}],"programs":[{"id":"pr1","name":"Main"}]},"reply":{"answer":{"earlier":[{"build":true,"program":null,"runs":["Chugim · Week 1"],"unpublish":true,"week":"w1"}]}}}',
-    '{"id":"seat-rule-089","name":"Only finalized runs on an earlier published schedule","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"A","stillWorkedOn":false,"earlier":true,"week":"w1","program":"pr1"},{"name":"B","stillWorkedOn":true,"earlier":false,"week":"w1","program":"pr1"},{"name":"C","stillWorkedOn":false,"earlier":false,"week":"w1","program":"pr1"},{"name":"E","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[],"programs":[]},"reply":{"answer":{"earlier":[{"build":true,"program":null,"runs":["E"],"unpublish":false,"week":"w1"}]}}}',
+    '{"id":"seat-rule-089","name":"Only runs still being worked on, on an earlier published schedule","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"A","stillWorkedOn":false,"earlier":true,"week":"w1","program":"pr1"},{"name":"B","stillWorkedOn":true,"earlier":false,"week":"w1","program":"pr1"},{"name":"C","stillWorkedOn":false,"earlier":false,"week":"w1","program":"pr1"},{"name":"E","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[],"programs":[]},"reply":{"answer":{"earlier":[{"build":true,"program":null,"runs":["E"],"unpublish":false,"week":"w1"}]}}}',
     '{"id":"seat-rule-090","name":"By week and program, in the order of their first run","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"B","stillWorkedOn":true,"earlier":true,"week":"w2","program":"pr1"},{"name":"A","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr2"},{"name":"C","stillWorkedOn":true,"earlier":true,"week":"w2","program":"pr1"},{"name":"D","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr2","hasDraft":true,"hasPublished":false},{"week":"w2","program":"pr1","hasDraft":false,"hasPublished":true}],"programs":[{"id":"pr1","name":"Main"},{"id":"pr2","name":"Teens"}]},"reply":{"answer":{"earlier":[{"build":true,"program":"Main","runs":["B","C"],"unpublish":true,"week":"w2"},{"build":false,"program":"Teens","runs":["A"],"unpublish":false,"week":"w1"},{"build":true,"program":"Main","runs":["D"],"unpublish":false,"week":"w1"}]}}}',
     '{"id":"seat-rule-091","name":"Two rows of one week and program are read together","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"A","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr1","hasDraft":true,"hasPublished":false},{"week":"w1","program":"pr1","hasDraft":false,"hasPublished":true},{"week":"w1","program":"pr1","hasDraft":false,"hasPublished":false}],"programs":[{"id":"pr1","name":"Main"}]},"reply":{"answer":{"earlier":[{"build":false,"program":null,"runs":["A"],"unpublish":true,"week":"w1"}]}}}',
     '{"id":"seat-rule-092","name":"A program another week\'s run has isn\'t this one\'s","protocol":["ELECT-2.12"],"ask":{"call":"clearEarlier","runs":[{"name":"A","stillWorkedOn":true,"earlier":true,"week":"w1","program":"pr1"}],"schedules":[{"week":"w1","program":"pr2","hasDraft":true,"hasPublished":false}],"programs":[{"id":"pr1","name":"Main"},{"id":"pr2","name":"Teens"}]},"reply":{"answer":{"earlier":[{"build":true,"program":"Main","runs":["A"],"unpublish":false,"week":"w1"}]}}}',
@@ -167,7 +167,7 @@ private class ElectiveSeatReadCasesTest {
   }
 
   // ELECT-2.12: Salesforce's own values as Apex compares them, which the core never sees (the
-  // part sends finalized and earlier): a run's status and its schedule's ignore capitals; the
+  // part sends stillWorkedOn and earlier): a run's status and its schedule's ignore capitals; the
   // weeks' schedules' statuses don't.
   @IsTest
   static void clearEarlierReadsStatusesAsApexDoes() {
@@ -203,7 +203,11 @@ private class ElectiveSeatReadCasesTest {
       ),
       new Map<Id, String>()
     );
-    Assert.areEqual(1, found.size(), 'a finalized run on an earlier schedule');
+    Assert.areEqual(
+      1,
+      found.size(),
+      'a run still being worked on, on an earlier schedule'
+    );
     Assert.isTrue(found[0].build, 'a draft in other capitals is none');
     Assert.isFalse(found[0].unpublish, 'nor is a published one');
   }

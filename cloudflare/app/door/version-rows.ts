@@ -161,12 +161,13 @@ export function newSchedule(
   };
 }
 
-/** What it was published with. */
+/** What it was published with, or elective seats were finalized with. */
 export const carriedBy = (camp: CampInTab, published: string): Special[] =>
   camp.kept(CARRIED).find(({ id }) => id === published)?.specials ?? [];
 
 /** A version taken away, with all that is known of it. */
 export const withoutSchedule = (gone: string): KeptRow[] => [
   { kind: SCHEDULES, id: gone, row: null },
-  { kind: FACTS, id: gone, row: null }
+  { kind: FACTS, id: gone, row: null },
+  { kind: CARRIED, id: gone, row: null }
 ];

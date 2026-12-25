@@ -9,6 +9,8 @@ import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { ElectiveRun } from "../app/door/elective-rows.ts";
+import { otherProgramsUse } from "../app/door/other-programs.ts";
+import { rainOf, rainRow } from "../app/door/rain-marks.ts";
 import { laidDown } from "../app/door/start-week.ts";
 import {
   answerWith,
@@ -530,6 +532,68 @@ describe("Finalize", () => {
       await refuses(() => finalize(), IN_USE);
     });
 
+    it("counts its set times on a day its published week lacks", async () => {
+      await teensWeek("Published", true);
+      const [row] = camp
+        .kept("schedules")
+        .filter(({ id }) => id === "teens-week");
+      assert.ok(row);
+      camp.keep([
+        {
+          kind: "schedules",
+          id: row.id,
+          row: {
+            ...row,
+            days: row.days.filter(({ date }) => date !== WEDNESDAY)
+          }
+        }
+      ]);
+      await refuses(() => finalize(), IN_USE);
+    });
+
+    it("counts each of its set times that overlap, once", async () => {
+      const setup = await camp.setup(OPEN_SEASON);
+      const block = setup.timeBlocks.find(({ id }) => id === "teen-block");
+      // Setup refuses to save these; a camp's file can still hold them.
+      const overlapping: typeof setup = {
+        ...setup,
+        recurringActivities: [
+          ...setup.recurringActivities,
+          ...["Teen Targets", "Teen Quivers"].map(
+            (name) =>
+              ({
+                ...setup.recurringActivities[0],
+                id: name,
+                program: "teens",
+                name,
+                location: FIELD,
+                timeBlock: "teen-block",
+                lastTimeBlock: "teen-block",
+                length: 1,
+                days: ["Wednesday"]
+              }) as (typeof setup.recurringActivities)[number]
+          )
+        ]
+      };
+      assert.ok(block);
+      const uses = await otherProgramsUse(
+        { askCoreRaw: (request) => Promise.resolve(replyTo(request)) },
+        overlapping,
+        [],
+        { season: SEASON, program: "p2", week: "w2" }
+      );
+      assert.deepEqual(
+        uses
+          .filter(({ date }) => date === WEDNESDAY)
+          .map(({ start, place, names }) => [start, place, ...names]),
+        [
+          [block.startTime, FIELD, "Teen Archery"],
+          [block.startTime, FIELD, "Teen Targets"],
+          [block.startTime, FIELD, "Teen Quivers"]
+        ]
+      );
+    });
+
     it("goes by this week alone, whatever is published or off in another", async () => {
       await addWeek();
       await teensWeek("Published", true, "w3");
@@ -645,10 +709,22 @@ describe("Finalize", () => {
 });
 
 describe("on a day with a special day (ELECT-4.8)", () => {
-  /** On Tuesday or Wednesday, with a schedule of its own the elective set is in, or none. */
+  /** On this day, with a schedule of its own the elective set is in, or none. */
   const putOn = async (
-    day: "Tuesday" | "Wednesday",
+    day: "Tuesday" | "Wednesday" | "Saturday",
     withSet = false
+  ): Promise<void> => {
+    await putOnWith(day, (plan) => (withSet ? plan : null));
+  };
+  type Built = Awaited<ReturnType<CampInTab["weeks"]>>[number]["days"][number];
+  const putOnWith = async (
+    day: string,
+    planOf: (
+      plan: { revision: number } & Pick<
+        Built,
+        "blocks" | "groups" | "items" | "rows"
+      >
+    ) => object | null
   ): Promise<void> => {
     const { days } = (await camp.weeks())[0] ?? { days: [] };
     const from = days.find(({ date }) => date === WEDNESDAY);
@@ -666,9 +742,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
                 name: "Color War",
                 notes: null,
                 sortOrder: 1,
-                plan: withSet
-                  ? { revision: 1, blocks, groups, items, rows }
-                  : null
+                plan: planOf({ revision: 1, blocks, groups, items, rows })
               }
             },
             {
@@ -710,12 +784,137 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     assert.equal((await finalize()).run["status"], "Final");
   });
 
+  it("changes nothing on a day the program doesn't run", async () => {
+    const before = await assign();
+    await camp.changeSetup(
+      ({ weeks }) =>
+        ({
+          rows: [
+            {
+              do: "change",
+              kind: "weeks",
+              row: {
+                ...weeks.find(({ id }) => id === "w2"),
+                endDate: "2026-07-11"
+              }
+            }
+          ]
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+    await putOn("Saturday", true);
+    assert.deepEqual((await openRun()).seats, before.seats);
+    await finalize();
+    assert.deepEqual(
+      (await downloaded()).map(({ day }) => day),
+      WEEK
+    );
+  });
+
+  const TUESDAY = "2026-07-07";
+  const WEEK = ["2026-07-06", TUESDAY, WEDNESDAY, "2026-07-09", "2026-07-10"];
+  const downloaded = async (): Promise<
+    {
+      day: string;
+      blocks: Row[];
+      bunks: { groupId: string; cells: Row[] }[];
+    }[]
+  > =>
+    (
+      (await ask("ElectiveSeatsController.runDownload", { runId: RUN })) as {
+        days: never;
+      }
+    ).days;
+
+  it("downloads the special day's own schedule in place of the day under it, as it was at Finalize (ELECT-5.6)", async () => {
+    await assign();
+    const war = { kind: "T", id: null, name: "Tug Of War" };
+    await putOnWith("Tuesday", ({ blocks, groups, rows, ...plan }) => ({
+      ...plan,
+      blocks: blocks.slice(0, 1).map((one) => ({ ...one, name: "Morning" })),
+      groups,
+      items: [war],
+      rows: rows.map(() => "1")
+    }));
+    await finalize();
+    const before = await downloaded();
+    assert.deepEqual(
+      before.map(({ day }) => day),
+      WEEK
+    );
+    const its = before.find(({ day }) => day === TUESDAY);
+    assert.ok(its);
+    assert.deepEqual(
+      its.blocks.map(({ name }) => name),
+      ["Morning"]
+    );
+    assert.ok(its.bunks.length > 0);
+    for (const { cells } of its.bunks) {
+      assert.deepEqual(
+        cells.map(({ name, kind, blocks }) => [name, kind, blocks]),
+        [["Tug Of War", "T", 1]]
+      );
+    }
+    // Changed since, it is still the one it was finalized with.
+    await camp.changeSetup(
+      ({ specialDays }) =>
+        ({
+          rows: [
+            {
+              do: "change",
+              kind: "specialDays",
+              row: { ...specialDays[0], plan: null }
+            }
+          ]
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+    assert.deepEqual(await downloaded(), before);
+  });
+
+  it("downloads no such day when the special day has no schedule, never the day under it", async () => {
+    await assign();
+    await putOn("Tuesday");
+    await finalize();
+    assert.deepEqual(
+      (await downloaded()).map(({ day }) => day),
+      WEEK.filter((day) => day !== TUESDAY)
+    );
+  });
+
+  it("downloads the days as they were when a special day came after Finalize", async () => {
+    await assign();
+    await finalize();
+    const before = await downloaded();
+    await putOn("Tuesday");
+    assert.deepEqual(await downloaded(), before);
+  });
+
   it("shows a final run as it was finalized, says the schedule changed, and starts no new version", async () => {
     await assign();
     const before = await finalize();
     await putOn("Wednesday");
     assert.deepEqual(await openRun(), { ...before, scheduleChanged: true });
     await refuses(newVersion, notYet("Day 3"));
+  });
+});
+
+describe("Finalize's kept schedule", () => {
+  it("keeps the marks rainy days left", async () => {
+    await assign();
+    // A mark stands only on a cell that has the activity.
+    const day = (await camp.weeks())[0]?.days[0];
+    assert.ok(day);
+    const cells = (day.rows[0] ?? "").split(",");
+    const itemAt = (cell: string) => day.items[Number(cell) - 1];
+    const at = cells.findIndex((cell) => itemAt(cell)?.kind === "A");
+    const activity = itemAt(cells[at] ?? "");
+    assert.ok(activity);
+    const cell = [day.groups[0]?.id, day.blocks[at]?.id, activity.id].join("|");
+    const days = [{ date: day.date, cells: [cell] }];
+    camp.keep([rainRow(DRAFT, days)]);
+    await finalize();
+    assert.deepEqual(rainOf(camp, keptRun().finalSchedule ?? ""), days);
   });
 });
 
