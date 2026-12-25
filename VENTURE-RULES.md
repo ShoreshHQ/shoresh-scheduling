@@ -135,8 +135,6 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 `~/Dev/dotfiles/claude/hooks/guard.py` blocks these in every session:
 creating a Salesforce scratch org or sandbox; deploying to or testing in `shoresh-test` while a
 CI run is using it (or when CI can't be checked); queueing a full Apex test run; Jest runs
-without `--maxWorkers`; merging a PR whose checks failed or are still running; and merging a
-Shoresh PR that lacks something already on `main`. The git hook in
-`~/Dev/dotfiles/githooks/pre-push` runs `npm run lint`, the old-name check and Rust formatting
-before every push. If either
+without `--maxWorkers`; and merging a PR whose checks failed or are still running. The git
+hook in `~/Dev/dotfiles/githooks/pre-push` runs `npm run lint` before every push. If either
 blocks you, follow its message; don't route around it.
