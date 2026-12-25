@@ -169,6 +169,14 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   person who chose it, with nothing saved. `build.ts` puts this into `c/importEngine`. Unpacking
   takes Chrome or Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv.
   **Not tried:** an .xls that Excel itself saved; those tested are SheetJS's and our own.
+- **Campers' choices** (`door/choices-*.ts`): the screen reads the sheet and asks; the door checks what it sends and
+  keeps the campers, the seats they are for and their choices in one `changeSetup`, all or none. `choices-sheet.ts`
+  is what the screen may send, `choices-place.ts` the set, week and schedule it is for, `choices-match.ts` which
+  camper each row is (never guessed: two of one name are asked about), `choices-names.ts` the activities named, and
+  `choices-merge.ts` what stays when a person changed a camper's choices by hand. A refusal says the sheet's row,
+  never a camper's name. As in today's app, there is no Undo. **Difference:** when two of the season's activities
+  read the same ("Arts & Crafts", "arts and crafts"), today's app refuses a choice of the first as no longer in the
+  season; here it is taken.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
