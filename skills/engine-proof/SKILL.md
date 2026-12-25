@@ -107,13 +107,17 @@ for 2 hours 45 minutes of machine time).
 
 1. Push the branch, then start it and watch it as above. `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
+   A job stops at 120 minutes. The tests take about 9 minutes before the first mistake and about 9 more
+   for each that survives, so 12 survivors in one job nearly fill it; if one is cut off, run it with a smaller `most`.
 
    ```sh
    gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
    ```
 
 2. Read "Changed TypeScript with NO mistake tried in it" first: the run proves nothing about those files.
-   Browser-only app code is always there, since only the walks run it, from a built copy.
+   App code that no test in `cloudflare/test` loads is always there: only the app's own tests
+   (`cloudflare/app/test`), which this doesn't run, might catch a mistake in it. So is a file whose
+   changed lines fit none of the few kinds of mistake this makes (a changed string, a removed check).
    Then read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
    Only CAUGHT (Rust: `caught`) counts as caught. These don't fail the run, so look for them:
    - SURVIVED (`missed`): every test passed.

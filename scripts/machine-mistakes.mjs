@@ -16,7 +16,7 @@
  *
  * Usage: node scripts/machine-mistakes.mjs <root> <base> <shard> <shards> <most per shard>
  *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root> and <root>/cloudflare, and the
- *   built core. Changed TypeScript that no mistake was tried in is always named, with why.
+ *   built core. Changed TypeScript that no mistake was tried in is always named, with why (a deleted file aside).
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -250,7 +250,10 @@ function changedMistakes(root, base) {
   const all = [];
   const untried = [];
   for (const [file, lines] of changedLines(diff.stdout)) {
-    if (/\.d\.ts$|\/(?:test|__tests__)\//.test(file)) continue;
+    if (/\.d\.ts$|\/(?:test|__tests__)\//.test(file)) {
+      untried.push([file, "a test's own code, or only types: never tried"]);
+      continue;
+    }
     const inApp = file.startsWith("cloudflare/app/");
     if (!inApp && !/^(?:cloudflare\/src|screens)\//.test(file)) {
       untried.push([file, "not in the code this tries"]);
@@ -259,12 +262,15 @@ function changedMistakes(root, base) {
     const text = readFileSync(path.join(root, file), "utf8");
     const found = mistakesIn(ts, text, lines);
     if (found.length === 0) {
-      untried.push([file, "nothing in its changed lines to get wrong"]);
-    } else if (inApp && !loaded.has(file)) {
-      // A mistake here would seem to survive: the walks run a copy built before it was made.
       untried.push([
         file,
-        "no Cloudflare test loads it; only the walks run it, built"
+        "none of the mistakes this knows fits its changed lines, or lines were only removed; read it yourself"
+      ]);
+    } else if (inApp && !loaded.has(file)) {
+      // A mistake here would seem to survive: no test asked below runs it.
+      untried.push([
+        file,
+        "no test this runs loads it (cloudflare/test); only the app's own tests might (app/test)"
       ]);
     } else {
       all.push(...found.map((mistake) => ({ file, ...mistake })));

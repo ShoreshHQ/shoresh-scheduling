@@ -95,7 +95,7 @@ describe("the app's own code", () => {
     }
   });
 
-  it("isn't where only the built app has it, which no mistake in the source reaches", () => {
+  it("isn't where no Cloudflare test loads it, so a mistake in it would seem to survive", () => {
     expect(loaded.has("cloudflare/app/page/start.ts")).toBe(false);
     expect(fs.existsSync(path.join(ROOT, "cloudflare/app/page/start.ts"))).toBe(
       true
@@ -193,6 +193,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
     );
     put("cloudflare/app/page/start.ts", "export const yes = true;\n");
     put("cloudflare/app/door/shape.ts", "export type A = 1;\n");
+    put("cloudflare/app/door/names.d.ts", "declare const a: 1;\n");
     put("scripts/other.ts", "export const yes = true;\n");
     const did = go(
       "export type B = 1;\n",
@@ -203,12 +204,14 @@ describe("machine-made mistakes, run on a made-up change", () => {
       "SURVIVED: false  ->  true"
     ]);
     expect(did.stdout.match(/^- `.*$/gm).sort()).toEqual([
-      "- `cloudflare/app/door/shape.ts`: nothing in its changed lines to get wrong",
-      "- `cloudflare/app/page/start.ts`: no Cloudflare test loads it; only the walks run it, built",
-      "- `cloudflare/src/a.ts`: nothing in its changed lines to get wrong",
+      "- `cloudflare/app/door/names.d.ts`: a test's own code, or only types: never tried",
+      "- `cloudflare/app/door/shape.ts`: none of the mistakes this knows fits its changed lines, or lines were only removed; read it yourself",
+      "- `cloudflare/app/page/start.ts`: no test this runs loads it (cloudflare/test); only the app's own tests might (app/test)",
+      "- `cloudflare/src/a.ts`: none of the mistakes this knows fits its changed lines, or lines were only removed; read it yourself",
+      "- `cloudflare/test/a.test.ts`: a test's own code, or only types: never tried",
       "- `scripts/other.ts`: not in the code this tries"
     ]);
-    expect(did.stdout).toContain("NO mistake tried in it: 4");
+    expect(did.stdout).toContain("NO mistake tried in it: 6");
   });
 
   it("an empty run says which changed files it says nothing about", () => {
@@ -216,7 +219,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
     const did = go("export type B = 1;\n", "");
     expect(did.status).toBe(0);
     expect(did.stdout).toContain(
-      "- `cloudflare/app/page/start.ts`: no Cloudflare test loads it"
+      "- `cloudflare/app/page/start.ts`: no test this runs loads it"
     );
     expect(did.stdout).toContain("0 mistakes possible in the whole change");
   });
