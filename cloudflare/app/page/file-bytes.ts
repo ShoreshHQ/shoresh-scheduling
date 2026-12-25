@@ -4,11 +4,12 @@
  * unpack to 10 GB. A check beside it could always read the zip a little otherwise than SheetJS does. So
  * SheetJS never gets the zip: each part listed in it is unpacked here, no further than the limit, and
  * SheetJS gets a plain zip made of what came out. What no part holds isn't handed on; a part that isn't
- * what the zip says of it is a broken file. This runs in the worker that reads files (file-worker.ts).
+ * what the zip says of it is a broken file. What SheetJS then makes of them is held too
+ * (held-sheetjs.ts). This runs in the worker that reads files (file-worker.ts).
  */
 
 import { broken, FileNumbers, type Bytes } from "./file-numbers.ts";
-import { isOldOffice, workbookInOld } from "./old-excel.ts";
+import { isOldOffice, isOldWorkbook, workbookInOld } from "./old-excel.ts";
 
 /** A sheet at today's limit of 1,000,000 cells is about 50 MB of it. */
 export const MOST_UNPACKED = 100 * 1024 * 1024;
@@ -18,16 +19,6 @@ export const MOST_UNPACKED = 100 * 1024 * 1024;
  * under 3,000.
  */
 export const MOST_PARTS = 5000;
-
-/**
- * SheetJS makes something of every tag, and a tab whose worker runs out of memory is gone. This many of
- * the costliest take 1.7 GB; the largest honest file, a million cells, has 2,100,000.
- */
-const MOST_TAGS = 5_000_000;
-/** Excel's own binary kind has records for tags, a cell's no shorter than this. */
-const RECORD_LENGTH = 10;
-const TAG = "<".charCodeAt(0);
-const ENDING = "/".charCodeAt(0);
 
 const PART = 0x04034b50;
 const LISTED = 0x02014b50;
@@ -228,13 +219,19 @@ const text = (bytes: Uint8Array): string =>
 const nameOf = ({ name }: Part): string =>
   text(name).replaceAll("\\", "/").replace(/^\//, "").toLowerCase();
 
-/** A workbook lists the kinds of its parts, a workbook's among them. */
+/**
+ * A workbook lists the kinds of its parts, a workbook's among them; Excel's binary kind (.xlsb), which the
+ * import screens don't offer, names itself there.
+ */
 const isExcel = (parts: readonly Part[]): boolean =>
-  parts.some(
-    (part) =>
-      nameOf(part) === "[content_types].xml" &&
-      /spreadsheetml|ms-excel/i.test(text(part.holds))
-  );
+  parts.some((part) => {
+    const kinds =
+      nameOf(part) === "[content_types].xml" ? text(part.holds) : "";
+    return (
+      /spreadsheetml|ms-excel/i.test(kinds) &&
+      !/<Override [^<>]*sheet\.binary/i.test(kinds)
+    );
+  });
 
 /** SheetJS takes a zip with one of these in it for another kind of file; nothing is read of one here. */
 const ANOTHER_KINDS = [
@@ -243,51 +240,11 @@ const ANOTHER_KINDS = [
   "index/document.iwa"
 ];
 
-const saidIn = (xml: string, inside: RegExp, name: RegExp): string[] =>
-  (xml.match(inside) ?? []).flatMap((one) => name.exec(one)?.[2] ?? []);
+/** What a sheet may bring with it that is no sheet: a printer's settings, macros. SheetJS takes one for .xlsb. */
+const isBinary = (part: Part): boolean => nameOf(part).endsWith(".bin");
+
 const isTwice = (all: readonly string[]): boolean =>
   new Set(all).size < all.length;
-
-/** Whether two sheets are one part of the file: a small file could so have 256 enormous sheets. */
-function sharesASheet(parts: readonly Part[]): boolean {
-  return parts.some((part) => {
-    const name = nameOf(part);
-    if (/^xl\/_rels\/[^/]*\.rels$/.test(name)) {
-      const sheets = saidIn(
-        text(part.holds),
-        /<[^<>]*sheet["'][^<>]*>/gi,
-        /\sTarget\s*=\s*(["'])(.*?)\1/i
-      );
-      return isTwice(
-        sheets.map((to) =>
-          new URL(to, "https://file/xl/").pathname.toLowerCase()
-        )
-      );
-    }
-    return (
-      /^xl\/[^/]*\.xml$/.test(name) &&
-      isTwice(
-        saidIn(
-          text(part.holds),
-          /<(?:\w+:)?sheet\s[^<>]*>/gi,
-          /:id\s*=\s*(["'])(.*?)\1/i
-        )
-      )
-    );
-  });
-}
-
-/** The tags that begin something in a part. */
-function tagsIn({ name, holds }: Part): number {
-  if (text(name).toLowerCase().endsWith(".bin")) {
-    return holds.length / RECORD_LENGTH;
-  }
-  let tags = 0;
-  for (let at = holds.indexOf(TAG); at >= 0; at = holds.indexOf(TAG, at + 1)) {
-    tags += holds[at + 1] === ENDING ? 0 : 1;
-  }
-  return tags;
-}
 
 /** The parts of a workbook that SheetJS is to have. */
 function workbookOf(parts: readonly Part[]): readonly Part[] {
@@ -297,13 +254,9 @@ function workbookOf(parts: readonly Part[]): readonly Part[] {
   if (isTwice(parts.map(nameOf))) {
     throw broken("two parts have one name");
   }
-  if (sharesASheet(parts)) {
-    throw broken("two sheets are one part");
-  }
-  if (parts.reduce((sum, part) => sum + tagsIn(part), 0) > MOST_TAGS) {
-    throw takesTooMuch();
-  }
-  return parts.filter((part) => !ANOTHER_KINDS.includes(nameOf(part)));
+  return parts.filter(
+    (part) => !ANOTHER_KINDS.includes(nameOf(part)) && !isBinary(part)
+  );
 }
 
 /** A plain zip of these parts, none of them packed. */
@@ -348,7 +301,7 @@ function zipped(parts: readonly Part[]): Bytes {
 }
 
 /** What SheetJS opens as a zip, by its first bytes. */
-const isZip = ([p, k, one, other]: Uint8Array): boolean =>
+export const isZip = ([p, k, one, other]: Uint8Array): boolean =>
   p === 0x50 &&
   k === 0x4b &&
   one !== undefined &&
@@ -357,6 +310,16 @@ const isZip = ([p, k, one, other]: Uint8Array): boolean =>
   other < 9;
 /** A PDF or a picture, by how one begins. */
 const NOT_A_TABLE = /^(%PDF|\x89PNG|\xff\xd8\xff|GIF8)/;
+
+/**
+ * A text kind of Excel's from 1986 (SYLK), of which a few letters may ask for a billion rows. A list whose
+ * first heading is ID begins as one does, and isn't: SheetJS takes a file for one as long as its lines begin
+ * with these, or an escape that may stand for one.
+ */
+const isSylk = (bytes: Bytes): boolean =>
+  /^ID\s*(;[^\r\n]*)?[\r\n]\s*(\x1b|(ID|B|C|E|F|O|P|W|NN)\s*([;\r\n]|$))/.test(
+    text(bytes)
+  );
 
 export async function bytesOf(file: Blob): Promise<Bytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -370,9 +333,15 @@ export async function bytesOf(file: Blob): Promise<Bytes> {
     if (!workbook) {
       throw notExcel();
     }
+    if (!isOldWorkbook(workbook)) {
+      throw broken("its workbook is another file");
+    }
     return workbook;
   }
-  if (NOT_A_TABLE.test(String.fromCharCode(...bytes.subarray(0, 8)))) {
+  if (
+    NOT_A_TABLE.test(String.fromCharCode(...bytes.subarray(0, 8))) ||
+    isSylk(bytes)
+  ) {
     throw notExcel();
   }
   return bytes;

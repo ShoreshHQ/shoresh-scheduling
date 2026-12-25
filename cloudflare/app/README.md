@@ -94,13 +94,16 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   slowed computer. SheetJS never gets the file itself. Each part of an .xlsx is unpacked by the browser, no further
   than the zip says of it, its checksum compared, and SheetJS gets a plain zip of what came out
   (`page/file-bytes.ts`). It gets only the workbook out of an old .xls (`page/old-excel.ts`). Parts that share
-  bytes, or two sheets that are one part, are a broken file. A tab dies with a worker that runs out of memory, so
-  what SheetJS may be given is limited before: 100 MB, 5,000 parts and 5,000,000 tags, against 32 MB and 2,100,000
-  tags in the largest honest file. What it read may be 2,000,000 cells, 200,000 merged ones and 100,000,000 letters
-  over all sheets, for the page to take over. A file that isn't Excel's or a .csv is refused, saying to save it as
-  Excel. `build.ts` puts this into `c/importEngine`. Unpacking takes Chrome or
-  Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv. **Not tried:** an
-  .xls that Excel itself saved; those tested are SheetJS's and our own.
+  bytes are a broken file. A tab dies with a worker that runs out of memory, so files are limited to 100 MB
+  unpacked and 5,000 parts, and SheetJS to what it may make (`page/held-sheetjs.ts`): it gets each part as it asks
+  for it, and every time that is counted, against 5,000,000 tags (the largest honest file has 2,100,000), with the
+  cells a link is on and the letters of number formats counted in. What it read may be 2,000,000 cells, 200,000
+  merged ones and 100,000,000 letters over all sheets, for the page to take over. A file that isn't Excel's or a
+  .csv is refused, saying to save it as Excel; so is an .xlsb, which today's app opens when it is named .xlsx.
+  **Limit:** a file made to use up memory in a way not counted here still takes down its own tab, that of the
+  person who chose it, with nothing saved. `build.ts` puts this into `c/importEngine`. Unpacking
+  takes Chrome or Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv.
+  **Not tried:** an .xls that Excel itself saved; those tested are SheetJS's and our own.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

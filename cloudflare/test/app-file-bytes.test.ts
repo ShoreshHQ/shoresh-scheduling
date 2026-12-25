@@ -9,9 +9,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
-import vm from "node:vm";
 import { crc32, deflateRawSync } from "node:zlib";
 import { bytesOf, MOST_PARTS, MOST_UNPACKED } from "../app/page/file-bytes.ts";
+import { inPage } from "./page-sheetjs.ts";
 import { workbookWith, zipOf, type Part } from "./zips.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
@@ -31,18 +31,6 @@ const CFB = sheetJs.CFB as {
 };
 const MB = 1024 * 1024;
 
-/** SheetJS as the page has it: with no zlib of Node's to unpack with. */
-const inPage = ((): SheetJs => {
-  const page = vm.createContext({ console: { error: () => undefined } });
-  vm.runInContext(
-    readFileSync(
-      path.join(REPO, "force-app/main/default/staticresources/SheetJS.js"),
-      "utf8"
-    ),
-    page
-  );
-  return (page as { XLSX: SheetJs }).XLSX;
-})();
 /** Every sheet, as the page's SheetJS reads it. */
 const sheetsIn = (bytes: Uint8Array): string => {
   const { SheetNames, Sheets } = inPage.read([...bytes], { type: "array" });
@@ -116,6 +104,13 @@ describe("SheetJS is given a workbook as it would have read it", () => {
     for (const bytes of [
       Buffer.from("Activity,Location\nChess,Barn"),
       Buffer.from("PK is how this text begins"),
+      Buffer.from("ID\tActivity\n1\tChess"),
+      Buffer.from("ID\n1\n2"),
+      // As Excel saves a list in much of Europe, whatever name it has here.
+      Buffer.from("ID;Activity;Seats\r\n1;Chess;12\r\n2;Archery;8\r\n"),
+      Buffer.from("ID;Activity\n\nBoating;Chess"),
+      Buffer.from("ID;Activity"),
+      Buffer.from("IDEAS;Chess\nC;Y999999999"),
       Buffer.from("PK\t\x01 and this"),
       Buffer.alloc(0)
     ]) {
@@ -138,7 +133,6 @@ describe("SheetJS is given a workbook as it would have read it", () => {
   for (const [writer, bytes] of Object.entries({
     "SheetJS, packed": written("xlsx"),
     "SheetJS, unpacked": written("xlsx", false),
-    "SheetJS, as Excel's own binary kind": written("xlsb"),
     "SheetJS, with macros allowed": written("xlsm"),
     Excel: zipOf(
       PARTS.map((one, i) =>
@@ -212,12 +206,16 @@ describe("SheetJS is given a workbook as it would have read it", () => {
       "Index.zip",
       "Index/Document.iwa",
       "META-INF\\manifest.xml",
+      "xl/printerSettings/printerSettings1.BIN",
       "/META-INF/manifest.xml",
       "ObjectData.xml",
       "xl/embeddings/objectdata.xml"
     ]) {
       const read = await given(zipOf([...PARTS, { name, holds }]));
       assert.equal(sheetsIn(read), sheetsIn(zipOf(PARTS)), name);
+      if (name.endsWith(".BIN")) {
+        assert.ok(!Buffer.from(read).includes(name), "SheetJS never gets it");
+      }
     }
   });
 
@@ -363,54 +361,6 @@ describe("a workbook is refused", () => {
     );
   });
 
-  it("when two sheets are one part, which would make a small file enormous", async () => {
-    const two = utils.book_new();
-    for (const name of ["One", "Two"]) {
-      utils.book_append_sheet(two, utils.aoa_to_sheet([[name]]), name);
-    }
-    const parts = partsIn(write(two, { type: "buffer" }) as Buffer);
-    await opens(zipOf(parts));
-    const changed = (name: string, from: RegExp, to: string): Buffer =>
-      zipOf(
-        parts.map((one) => {
-          const said = String(one.holds);
-          assert.ok(one.name !== name || from.test(said));
-          return one.name === name
-            ? { ...one, holds: Buffer.from(said.replace(from, to)) }
-            : one;
-        })
-      );
-    const links = "xl/_rels/workbook.xml.rels";
-    // Two links to one thing that isn't a sheet are as they should be.
-    await opens(
-      changed(
-        links,
-        /<\/Relationships>/,
-        '<Relationship Id="a" Type="x/theme" Target="t.xml"/><Relationship Id="b" Type="x/theme" Target="t.xml"/></Relationships>'
-      )
-    );
-    for (const bytes of [
-      changed("xl/workbook.xml", /rId2"/, 'rId1"'),
-      changed(
-        "xl/workbook.xml",
-        /<sheets>.*<\/sheets>/s,
-        `<x:sheets><x:sheet r:id="rId1"/><x:sheet r:id = 'rId1'/></x:sheets>`
-      ),
-      changed(
-        links,
-        /Target="worksheets\/sheet2.xml"/,
-        "Target = 'worksheets/sheet1.xml'"
-      ),
-      ...[
-        "worksheets/sheet1.xml",
-        "/xl/worksheets/Sheet1.xml",
-        "./theme/../worksheets/sheet1.xml"
-      ].map((to) => changed(links, /worksheets\/sheet2.xml/, to))
-    ]) {
-      await refused(bytes, /two sheets are one part/);
-    }
-  });
-
   it("when a marker is wrong, though SheetJS would unpack it all the same", async () => {
     for (const [more, why] of [
       [{ marker: 0x05034b50 }, /a part isn't where it is listed/],
@@ -424,30 +374,6 @@ describe("a workbook is refused", () => {
       zipOf(PARTS, { says: { count: PARTS.length + 1 } }),
       /its list stops too soon/
     );
-  });
-
-  it("when it has more to make something of than a tab has memory for", async () => {
-    const takesTooMuch = {
-      message:
-        "That file is too big to open. Nothing was imported. Save a copy with only the sheets you need, and try again.",
-      ownWords: true,
-      importRefused: true
-    };
-    // What a small workbook has besides is not many.
-    const besides = 200;
-    for (const name of ["xl/styles9.xml", "xl/styles9.bin"]) {
-      const filled = (count: number): Buffer =>
-        workbookWith([
-          part({
-            name,
-            holds: name.endsWith(".bin")
-              ? Buffer.alloc(count * 10)
-              : Buffer.from("<x></x>".repeat(count))
-          })
-        ]);
-      await given(filled(5_000_000 - besides));
-      await refused(filled(5_000_001), takesTooMuch);
-    }
   });
 
   it("when the browser has nothing to unpack it with, or nothing for this packing", async () => {
@@ -476,6 +402,11 @@ describe("a workbook is refused", () => {
     for (const bytes of [
       written("ods"),
       zipOf([part({ name: "Index.zip", holds: written("xlsx") })]),
+      written("xlsb"),
+      Buffer.from("ID;PWXL;N;E\nC;Y999999999;X1;K1\nE\n"),
+      Buffer.from("ID\nC;Y999999999;X1;K1\nE\n"),
+      Buffer.from("ID;P\r\n\r\n  F;Y999999999\r\n"),
+      Buffer.from("ID;P\n\x1b$3;Y999999999\n"),
       zipOf([
         part({ name: "Index.zip", holds: written("xlsx") }),
         part({ holds: Buffer.from("spreadsheetml") })
