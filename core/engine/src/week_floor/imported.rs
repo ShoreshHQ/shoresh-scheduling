@@ -160,15 +160,6 @@ mod tests {
             assert!(same_frame(&days, &imported));
             assert_eq!(filled(&cx, &days, &imported), found, "{this} {last_year}");
         }
-        // Ids are told apart by a "|" between them, so one that holds a "|" reads as two.
-        let groups = |ids: &[&str]| {
-            let of = |id: &&str| one_group(&[&json!({ "id": id })]).remove(0).groups;
-            let mut week = one_group(&[&blank]);
-            week[0].groups = ids.iter().flat_map(of).collect();
-            week
-        };
-        assert!(same_frame(&groups(&["a|b"]), &groups(&["b", "a"])));
-        assert!(!same_frame(&groups(&["a|b"]), &groups(&["a"])));
         // Two days of one date: the second has the row the first found, even for another id that
         // reads the same.
         let text = json!({ "id": "null" });
@@ -178,5 +169,23 @@ mod tests {
         let days = one_group(&[&null, &null]);
         assert_eq!(filled(&cx, &days, &one_group(&[&missing, &null])), 2);
         assert_eq!(filled(&cx, &days, &one_group(&[&null, &missing])), 0);
+    }
+
+    /// GEN-8.20: a frame's ids are read with a "|" between them, blocks and groups alike, so an id
+    /// that holds one reads as two ids.
+    #[test]
+    fn gen_8_20_a_bar_in_a_frames_id() {
+        let week = |of: &str, ids: &[&str]| {
+            let ids: Vec<Value> = ids.iter().map(|id| json!({ "id": id })).collect();
+            let mut day = json!({ "dateValue": "2026-07-06", "blocks": [], "groups": [],
+                                  "items": [], "rows": [] });
+            day[of] = ids.into();
+            vec![ShownDay::read(&day)]
+        };
+        for of in ["blocks", "groups"] {
+            let one = week(of, &["a|b"]);
+            assert!(same_frame(&one, &week(of, &["a", "b"])), "{of}");
+            assert!(!same_frame(&one, &week(of, &["a"])), "{of}");
+        }
     }
 }
