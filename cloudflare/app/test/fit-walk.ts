@@ -53,6 +53,8 @@ export const FITS = `(() => {
     const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = texts.nextNode(); n; n = texts.nextNode()) {
       if (!(n.textContent || "").trim()) continue;
+      // Words kept for a screen reader only (a 1 px box, clipped) are not words to see.
+      if (n.parentElement && n.parentElement !== el && n.parentElement.getBoundingClientRect().width <= 2) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
       if ([...range.getClientRects()].some((r) => r.width > 2 && r.height > 2)) return true;

@@ -1,9 +1,8 @@
 /** The setup tables, their details and hover words, a week with no days and a camp still to set up, at a desk's width and a phone's, and whether they fit (fit-walk.ts). */
-import assert from "node:assert/strict";
 import { it } from "node:test";
-import { fitWalk, found, opened, shot, to, toNamed } from "./fit-walk.ts";
+import { fitWalk, opened, shot, to, toNamed } from "./fit-walk.ts";
 
-fitWalk("setup", ({ w, at, walk, chrome, size }) => {
+fitWalk("setup", ({ w, at, walk }) => {
   // A week that is only a Saturday and a Sunday has none of the days a program runs.
   it(`a week with no days, ${w}`, () =>
     walk(async (page) => {
@@ -21,59 +20,41 @@ fitWalk("setup", ({ w, at, walk, chrome, size }) => {
       await field("Name").press("Enter");
       await page.waitForTimeout(800);
       await to(page, "generatedSchedule");
+      await page.waitForTimeout(1500);
+      await shot(page, at("gs-no-days"));
       await page
         .getByText(/has no days/)
         .first()
-        .waitFor();
-      await shot(page, at("gs-no-days"));
+        .waitFor({ timeout: 5000 });
     }));
 
-  it(`a camp with its setup still needed, ${w}`, () =>
-    chrome().walked(
-      size,
-      async (page) => {
-        await page.getByRole("link", { name: "Start From Blank" }).click();
-        const name = page.locator('[data-id="camp-name"] input');
-        await name.waitFor();
-        await name.fill("Maple Grove");
-        await page.getByRole("button", { name: "Create camp" }).click();
-        await page.locator('[data-field="name"] input').waitFor();
-        await page.locator('[data-field="name"] input').fill("Summer 2031");
-        await page.locator('[data-field="start"] input').fill("2031-06-23");
-        await page.locator('[data-field="end"] input').fill("2031-07-04");
-        await page.getByRole("button", { name: /^Create/ }).click();
-        await opened(page);
-        found.length = 0;
-        await to(page, "weeks");
-        const weeks = page.locator('[data-screen="weeks"]:visible');
-        const field = (name: string) =>
-          weeks.locator(`[data-field^="${name}"] input`).last();
-        await field("Name").waitFor();
-        await field("StartDate").fill("2031-06-23");
-        await field("EndDate").fill("2031-06-27");
-        await field("Name").fill("Week 1");
-        await field("Name").press("Enter");
-        await page
-          .getByRole("button", { name: "Delete Week 1" })
-          .waitFor({ state: "attached" });
-        await to(page, "programs");
-        const program = page
-          .locator('[data-screen="programs"]:visible tr[data-row] input')
-          .first();
-        await program.fill("Day Camp");
-        await program.press("Enter");
-        await page
-          .getByRole("button", { name: "Delete Day Camp" })
-          .waitFor({ state: "attached" });
-        await to(page, "generatedSchedule");
-        await page
-          .locator('[data-id="still-needed-box"]')
-          .waitFor({ state: "attached" });
-        await shot(page, at("gs-still-needed"));
-        assert.deepEqual(found, []);
-      },
-      { at: "try/" }
-    ));
+  // A new season has its weeks to add and its programs to make: what building still needs.
+  it(`a new season with its setup still needed, ${w}`, () =>
+    walk(async (page) => {
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="new-season"]').click();
+      await page.locator('[data-field="name"] input').fill("Summer 2031");
+      await page.locator('[data-field="start"] input').fill("2031-06-23");
+      await page.locator('[data-field="end"] input').fill("2031-07-04");
+      await page.getByRole("button", { name: /^Create/ }).click();
+      await opened(page);
+      await to(page, "weeks");
+      const weeks = page.locator('[data-screen="weeks"]:visible');
+      const field = (name: string) =>
+        weeks.locator(`[data-field^="${name}"] input`).last();
+      await field("Name").waitFor();
+      await field("StartDate").fill("2031-06-23");
+      await field("EndDate").fill("2031-06-27");
+      await field("Name").fill("Week 1");
+      await field("Name").press("Enter");
+      await page
+        .getByRole("button", { name: "Delete Week 1" })
+        .waitFor({ state: "attached" });
+      await to(page, "generatedSchedule");
+      await page.waitForTimeout(1500);
+      await shot(page, at("gs-still-needed"));
+      await page.locator('[data-id="still-needed"]').waitFor({ timeout: 5000 });
+    }));
 
   it(`setup tables and details, ${w}`, () =>
     walk(async (page) => {
