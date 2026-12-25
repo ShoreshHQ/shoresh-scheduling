@@ -289,17 +289,31 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 - **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.3, 4.6
   and 9.7 ms (small, medium, large; in Node on the same machine), on top of the save.
 
-**A bigger week costs more time**, all of it locked by nobody (`bench/long-week.ts`, on a Mac, 2026-12-25;
-GitHub's figures come with every run). The free plan carries a built week of 60 groups for 5 days, and
-just about 14; not 56, nor every cell of a week changed by hand in one step:
+**A bigger week costs more time, nearly all of it in the camp's own object** (`bench/long-week.ts`, on a Mac,
+2026-12-25; GitHub's figures come with every run). "In front" is the Worker: sign-in, taking the request in and
+handing it over. The rest is the camp's Durable Object:
 
-| Groups | Time blocks | Days | Built: KB sent | Built: ms | Every cell by hand: KB sent | Every cell by hand: ms |
-| ------ | ----------- | ---- | -------------- | --------- | --------------------------- | ---------------------- |
-| 22     | 8           | 5    | 9              | 5.3       | 30                          | 31                     |
-| 60     | 10          | 5    | 15             | 6.7       | 75                          | 160                    |
-| 60     | 10          | 14   | 33             | 10.0      | 195                         | 436                    |
-| 22     | 8           | 56   | 47             | 15.3      | 258                         | 220                    |
-| 60     | 10          | 56   | 117            | 25.0      | 756                         | 1586                   |
+| Groups | Time blocks | Days | Built: KB sent | Built: ms, all / in front | Every cell by hand: KB sent | Every cell by hand: ms, all / in front |
+| ------ | ----------- | ---- | -------------- | ------------------------- | --------------------------- | -------------------------------------- |
+| 22     | 8           | 5    | 9              | 5.0 / 3.6                 | 30                          | 25 / 3.5                               |
+| 60     | 10          | 5    | 15             | 5.7 / 3.8                 | 75                          | 136 / 3.8                              |
+| 60     | 10          | 14   | 33             | 8.0 / 3.8                 | 195                         | 348 / 4.4                              |
+| 22     | 8           | 56   | 47             | 11.5 / 3.8                | 258                         | 198 / 4.7                              |
+| 60     | 10          | 56   | 117            | 21.0 / 3.8                | 756                         | 1376 / 6.3                             |
+
+**Which limit holds each part** (read 2026-12-25):
+
+- **The Worker in front: 10 ms** on the free plan
+  ([Workers limits, CPU time](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)). All of the above fit.
+  Passed now and then it is let through ("some built-in flexibility"); passed "consistently", the request is
+  stopped with error 1102.
+- **The camp's object: 30 seconds**, by the table for objects like ours, which names no other figure for the free plan
+  ([Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/)); the Workers page also
+  says to move heavy work to an object. Passed, there is "a heightened chance" that the object is stopped and started
+  again. The same page's questions say objects have "the same" limits as any Worker, so it isn't plain that a free
+  account gets the 30 seconds. **A trial on a free account settles it; until then, count on 10 ms.**
+
+The public preview keeps its camp in the browser and asks no Worker for any of this, so no limit here touches it.
 
 ### Its refusals
 
