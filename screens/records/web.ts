@@ -2,7 +2,7 @@
  * Camp records kept behind a web address: how a browser reaches the camp's own Worker. Any place
  * that answers `<base>/records/read` and `<base>/records/save` alike can be reached with it.
  */
-import type { Answer, Failure, Problem } from "./failure.ts";
+import { refused, type Answer, type Failure, type Problem } from "./failure.ts";
 import {
   openedWeek,
   saved,
@@ -50,6 +50,20 @@ function failureIn(reply: Record<string, unknown>): Failure | null {
   return null;
 }
 
+/** Nothing of Shoresh's sends a page elsewhere: the camp's sign-in does, once it has ended. */
+function isSentToSignIn({ status, type }: Response): boolean {
+  return type === "opaqueredirect" || (status >= 300 && status < 400);
+}
+
+/** Why one of Shoresh's own files didn't come, from the reply that came instead of it. */
+export async function whyNotSent(response: Response): Promise<Failure> {
+  if (isSentToSignIn(response)) {
+    return refused("signInNeeded").failure;
+  }
+  const reply: unknown = await response.json().catch(() => null);
+  return (isFields(reply) ? failureIn(reply) : null) ?? NO_ANSWER.failure;
+}
+
 export function recordsOnTheWeb(
   base: string,
   send: Send = (url, init) => fetch(url, init)
@@ -65,8 +79,12 @@ export function recordsOnTheWeb(
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
+        redirect: "manual",
         signal: AbortSignal.timeout(WAIT_MS)
       });
+      if (isSentToSignIn(response)) {
+        return refused("signInNeeded");
+      }
       reply = await response.json();
     } catch {
       return NO_ANSWER;

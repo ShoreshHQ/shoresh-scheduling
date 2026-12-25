@@ -31,10 +31,14 @@ export interface LocalCamp {
   readonly restart: () => Promise<void>;
 }
 
-/** Asked as the made-up owner, unless a request says otherwise. The server is read each time: a test may start it again. */
+/**
+ * Asked as the made-up owner, unless a request says otherwise. The server is read each time: a test
+ * may start it again. `basePath` is where the Worker lives, when not at `/`.
+ */
 export function localCamp(
   server: Pick<LocalServer, "url" | "headers">,
-  name: string
+  name: string,
+  basePath = ""
 ): LocalCamp {
   const { url } = server;
   const send: Send = (address, init) => {
@@ -59,7 +63,7 @@ export function localCamp(
   const run = async (...statements: Statement[]): Promise<Ran[]> =>
     JSON.parse(await local("run", JSON.stringify(statements))) as Ran[];
   return {
-    records: recordsOnTheWeb(url, send),
+    records: recordsOnTheWeb(url + basePath, send),
     send,
     run,
     put: async (camp) => {

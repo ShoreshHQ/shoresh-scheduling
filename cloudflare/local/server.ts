@@ -2,10 +2,11 @@
  * Starts the Worker on this computer: wrangler's local mode, which runs it in workerd, the
  * program Cloudflare itself runs Workers in. Needs no account and no sign-in.
  */
-import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { buildPage } from "../build/page.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
+import { startProgram } from "./program.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 export const WRANGLER = path.join(
@@ -113,6 +114,7 @@ function freePort(): Promise<number> {
 }
 
 export async function startLocal(options: Options): Promise<LocalServer> {
+  await buildPage();
   const port = options.port ?? (await freePort());
   const inspectorPort = await freePort();
   const access = await startAccess();
@@ -135,7 +137,7 @@ export async function startLocal(options: Options): Promise<LocalServer> {
   );
   const records =
     options.recordsIn === undefined ? [] : ["--persist-to", options.recordsIn];
-  const child = spawn(
+  const program = startProgram(
     process.execPath,
     [
       WRANGLER,
@@ -154,25 +156,16 @@ export async function startLocal(options: Options): Promise<LocalServer> {
       // only-local.ts lets this one build go on.
       env: { ...QUIET_ENV, STARTED_BY: "local/server.ts" },
       stdio: ["ignore", "pipe", "pipe"]
-    }
+    },
+    "SIGTERM"
   );
-  const ended = new Promise<void>((resolve) => {
-    child.once("exit", () => {
-      resolve();
-    });
-  });
-  const kill = (): void => {
-    child.kill("SIGTERM");
-  };
-  process.once("exit", kill);
-  const limit = setTimeout(kill, options.minutes * 60_000);
+  const { child } = program;
   const stop = async (): Promise<void> => {
     clearTimeout(limit);
-    process.off("exit", kill);
-    kill();
     access.stop();
-    await ended;
+    await program.stop();
   };
+  const limit = setTimeout(() => void stop(), options.minutes * 60_000);
 
   let said = "";
   await new Promise<void>((resolve, reject) => {
@@ -182,8 +175,8 @@ export async function startLocal(options: Options): Promise<LocalServer> {
         resolve();
       }
     };
-    child.stdout.setEncoding("utf8").on("data", hear);
-    child.stderr.setEncoding("utf8").on("data", hear);
+    child.stdout?.setEncoding("utf8").on("data", hear);
+    child.stderr?.setEncoding("utf8").on("data", hear);
     child.once("error", reject);
     child.once("exit", () => {
       clearTimeout(limit);

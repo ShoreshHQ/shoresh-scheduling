@@ -95,7 +95,7 @@ function brokenLink(camp: CampWeek): string | null {
 }
 
 /** The camp with each kind of record in the order it is read back in: by id, camp words by term. */
-function inOrder(camp: CampWeek): CampWeek {
+function inOrderOfId(camp: CampWeek): CampWeek {
   return Object.fromEntries(
     Object.entries(camp).map(([kind, value]) => [
       kind,
@@ -324,7 +324,7 @@ export function campOf(camp: Fields): { camp: CampWeek } | { why: string } {
   if ("answer" in read) {
     const link = brokenLink(read.answer);
     return link === null
-      ? { camp: inOrder(read.answer) }
+      ? { camp: inOrderOfId(read.answer) }
       : { why: `a link to nothing: ${link}` };
   }
   const { failure } = read;
@@ -343,4 +343,82 @@ export function benchCamp(size: "small" | "medium" | "large"): CampWeek {
     throw new Error(`the ${size} camp isn't one records can hold: ${made.why}`);
   }
   return made.camp;
+}
+
+/** Names a camp might use, in place of the benchmark's ids, by the kind of record. */
+const NAMES = {
+  divisions: ["Lower camp"],
+  groups: [
+    "Acorns",
+    "Badgers",
+    "Cardinals",
+    "Dragonflies",
+    "Eagles",
+    "Foxes",
+    "Geckos",
+    "Herons",
+    "Little Otters",
+    "Juniors",
+    "Kestrels"
+  ],
+  activities: [
+    "Swim",
+    "Archery",
+    "Art",
+    "Dance",
+    "Canoeing",
+    "Music",
+    "Ropes course",
+    "Woodshop",
+    "Nature",
+    "Drama",
+    "Basketball"
+  ],
+  locations: ["Woodshop", "Theater", "Nature center", "Court"]
+} as const;
+
+/** The camp `npm run dev` opens: the medium one, named, with a cell locked and one kept empty. */
+export function campToTry(): CampWeek {
+  const camp = benchCamp("medium");
+  const named = <T extends { readonly name: string }>(
+    records: readonly T[],
+    names: readonly string[]
+  ): T[] =>
+    records.map((record, i) => ({ ...record, name: names[i] ?? record.name }));
+  const inOrder = <T extends { readonly sortOrder: number | null }>(
+    records: readonly T[]
+  ): T[] => records.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const groups = named(inOrder(camp.groups), NAMES.groups);
+  const activities = named(inOrder(camp.activities), NAMES.activities);
+  const nameOf = new Map(groups.map(({ id, name }) => [id, name]));
+  const [first] = activities;
+  return inOrderOfId({
+    ...camp,
+    divisions: named(camp.divisions, NAMES.divisions),
+    groups,
+    activities,
+    locations: named(camp.locations, NAMES.locations),
+    schedule: {
+      ...camp.schedule,
+      days: camp.schedule.days.map((day, d) => ({
+        ...day,
+        groups: day.groups.map((group) => ({
+          ...group,
+          name: nameOf.get(group.id) ?? group.name
+        })),
+        ...(d === 0 &&
+          first !== undefined && {
+            items: [
+              ...day.items,
+              { kind: "A" as const, id: first.id, name: first.name }
+            ],
+            // Lunch is every group's fifth time block; the first group's Swim is its second.
+            rows: day.rows.map((row, g) => (g === 0 ? ",2,,,1," : row)),
+            locks: day.rows.map((_, g) =>
+              g === 0 ? ",1,,,," : g === 1 ? "1,,,,," : ",,,,,"
+            )
+          })
+      }))
+    }
+  });
 }

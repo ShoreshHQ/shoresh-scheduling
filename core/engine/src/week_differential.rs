@@ -132,7 +132,7 @@ fn compare_build(camp: &Value, run_work: u64, strict: bool) -> Result<(), String
         let state = old::steps::state(st, old_through(step));
         a.push(json!([step, state, more_of_old(st)]));
     });
-    steps::build(&model, run_work, strict, false, &mut |step, st| {
+    steps::build(&model, run_work, strict, None, &mut |step, st| {
         b.push(json!([step.name(), steps::state(st, step), more_of(st)]));
     });
     for (a, b) in a.iter().zip(&b) {
@@ -661,7 +661,7 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
         note("6 groups, 8 activities".into());
     }
     let model = read_setup(camp).unwrap();
-    steps::build(&model, work, false, false, &mut |_, st| {
+    steps::build(&model, work, false, None, &mut |_, st| {
         match steps::state(st, Through::Fixed)["keptCells"].as_array() {
             Some(kept) if st.rule_checks == 0 => {
                 for k in kept {
@@ -833,7 +833,7 @@ fn running_out_of_work_anywhere_is_the_same_on_both() {
             &read_setup(&camp).unwrap(),
             RUN_WORK,
             false,
-            false,
+            None,
             &mut |_, st| used = st.rule_checks + st.looks_used,
         );
         assert_eq!(used, needs, "seed {seed}");
@@ -865,7 +865,7 @@ fn unplacing_undoes_placing() {
         let Ok(model) = read_setup(&camp) else {
             continue;
         };
-        steps::build(&model, RUN_WORK, false, false, &mut |step, st| {
+        steps::build(&model, RUN_WORK, false, None, &mut |step, st| {
             if !matches!(step, Through::Options | Through::Place) {
                 return;
             }
