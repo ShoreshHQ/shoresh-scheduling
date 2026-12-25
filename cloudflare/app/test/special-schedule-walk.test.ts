@@ -1,0 +1,169 @@
+/**
+ * The schedule inside a special day and event, and a rainy day, in a real Chrome, in both made-up camps,
+ * as a person uses them.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Page } from "playwright-core";
+import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { go, weekOn } from "./week-screens.ts";
+
+const DESK = { width: 1440, height: 900 };
+const FILE = [
+  "Time,Red,Gold",
+  "9:00 AM - 9:45 AM,Swim,Tug of war",
+  "10:00 AM - 10:45 AM,Relay races,Swim"
+].join("\n");
+
+/** Adds one in the blank row of its table, and opens its schedule from its details. */
+async function openNew(page: Page, table: string, name: string): Promise<void> {
+  await go(page, "specialEvents");
+  const input = page
+    .locator(`[data-id="${table}"] tr[data-row]`)
+    .last()
+    .locator("input")
+    .first();
+  await input.fill(name);
+  await input.press("Enter");
+  await page
+    .getByRole("button", { name: `Delete ${name}` })
+    .waitFor({ state: "attached" });
+  await openAgain(page, name);
+}
+async function openAgain(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole("button", {
+      name: new RegExp(`${name}.*details|Details.*${name}`, "i")
+    })
+    .first()
+    .click();
+  await page.locator('[data-id="open-schedule"]').click();
+  await page.locator('[data-id="plan-name"]').getByText(name).waitFor();
+}
+const inForm = async (
+  page: Page,
+  values: Readonly<Record<string, string>>
+): Promise<void> => {
+  for (const [field, value] of Object.entries(values)) {
+    await page.locator(`[data-id="form-${field}"] input`).fill(value);
+  }
+  await page.locator('[data-id="form-save"] button').click();
+  await page.locator('[data-id="frame-form"]').waitFor({ state: "detached" });
+};
+
+describe("special schedules and rainy days, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  for (const key of ["small", "medium"] as const) {
+    it(`an event's own schedule is made by hand in the ${key} camp, and another from a file`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await openNew(page, "special-events", "Carnival");
+          await page.locator('[data-id="add-station"]').click();
+          await inForm(page, { name: "Blue" });
+          await page.locator('[data-id="add-block"]').click();
+          await inForm(page, { name: "Games", start: "09:00", end: "09:45" });
+          const plan = weekOn(page, "special-schedule");
+          await plan.cells.first().waitFor();
+          const [cell = ""] = Object.keys(await plan.all());
+          await plan.type(cell, "Face painting");
+          await plan.shows({}, { [cell]: "Face painting" });
+          await picture(page, `special-6-event-${key}`);
+
+          await page.reload();
+          await go(page, "specialEvents");
+          await openAgain(page, "Carnival");
+          await plan.cells.first().waitFor();
+          await plan.shows({}, { [cell]: "Face painting" });
+
+          await page.locator('[data-id="back"]').click();
+          await openNew(page, "special-events", "Sports Day");
+          await page.locator('[data-id="import-file"]').setInputFiles({
+            name: "sports-day.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(FILE)
+          });
+          await page.locator('[data-id="import-lines"]').waitFor();
+          await picture(page, `special-7-imported-${key}`);
+          assert.deepEqual(Object.values(await plan.all()).sort(), [
+            "Relay races",
+            "Swim",
+            "Swim",
+            "Tug of war"
+          ]);
+        },
+        { at: `try/${key}/` }
+      ));
+
+    it(`a special day's schedule is changed in the ${key} camp, a time block too`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await openNew(page, "special-days", "Color War");
+          const plan = weekOn(page, "special-schedule");
+          await plan.cells.first().waitFor();
+          const was = await plan.all();
+          const cell = Object.keys(was).find((one) => was[one] === "Open");
+          assert.ok(cell);
+          await plan.type(cell, "Swim");
+          await plan.shows(was, { [cell]: "Swim" });
+          await plan.choose("edit-menu", '[data-id="undo"]');
+          await plan.shows(was, {});
+          await page.keyboard.press("Escape");
+          await page.locator('[data-id="add-block"]').click();
+          await inForm(page, {
+            name: "Closing",
+            start: "20:00",
+            end: "20:30"
+          });
+          await page.getByText("Closing").first().waitFor();
+          const more = Object.keys(await plan.all()).length;
+          assert.ok(more > Object.keys(was).length);
+          await picture(page, `special-8-day-${key}`);
+        },
+        { at: `try/${key}/` }
+      ));
+
+    it(`a day of the ${key} camp's week is made a rainy day, and undone`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await go(page, "generatedSchedule");
+          await page.locator('[data-id="generate"] button').click();
+          const week = weekOn(page, "generated-schedule");
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          const dry = await week.all();
+          await week.choose("edit-menu", '[data-id="rainy-day"]');
+          await week.within
+            .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+            .first()
+            .click();
+          const notice = week.within.locator('[data-id="tool-notice"]');
+          await notice.waitFor();
+          assert.match(await notice.innerText(), /^Rainy /);
+          const wet = await week.all();
+          assert.notDeepEqual(wet, dry);
+          await picture(page, `special-9-rainy-${key}`);
+
+          await page.reload();
+          await week.cells.first().waitFor();
+          await page.waitForTimeout(1200);
+          await week.shows(wet, {});
+          // The dry week is there as a version, from before it rained.
+          await week.within.locator('[data-id="versions-button"]').click();
+          const version = week.within
+            .locator('[data-id="versions-panel"] .version')
+            .filter({ hasText: "Before rainy" });
+          await version.locator('[data-action="open"]').click();
+          await week.shows(dry, {});
+        },
+        { at: `try/${key}/` }
+      ));
+  }
+});
