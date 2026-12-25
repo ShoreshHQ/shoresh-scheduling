@@ -104,12 +104,21 @@ async function refusedThenRead(text, { screenKey, setup }) {
   big.text = jest.fn(big.text);
   const input = $(element, 'input[data-id="file"]');
   Object.defineProperty(input, "files", { value: [big], configurable: true });
+  // A browser lets the cursor fall when the button that has it starts to wait; jsdom doesn't.
+  element.shadowRoot.activeElement.blur();
   input.dispatchEvent(new CustomEvent("change"));
   await flush();
   const refusal = $(element, '[data-id="error"]').textContent;
   expect(big.text).not.toHaveBeenCalled();
   expect(saveList).not.toHaveBeenCalled();
   // The button waited while the file was read: the cursor is back on it (WCAG 2.4.3).
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, 'button[data-id="choose"]')
+  );
+  // Closing it leaves the cursor there, never at the heading.
+  $(element, '[data-id="error-close"]').focus();
+  $(element, '[data-id="error-close"]').click();
+  await flush();
   expect(element.shadowRoot.activeElement).toBe(
     $(element, 'button[data-id="choose"]')
   );
