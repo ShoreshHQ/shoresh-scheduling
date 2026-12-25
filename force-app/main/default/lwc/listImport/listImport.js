@@ -176,8 +176,11 @@ export default class ListImport extends LightningElement {
 
   /** The floating refusal is put away (the next change takes it away too; word walk W4). */
   handleCloseError() {
-    closeRefusal(this, () =>
-      this.template.querySelector('[data-heading], [data-id="open"]')
+    closeRefusal(
+      this,
+      () =>
+        this.template.querySelector('[data-id="choose"]') ||
+        this.template.querySelector('[data-heading], [data-id="open"]')
     );
   }
 

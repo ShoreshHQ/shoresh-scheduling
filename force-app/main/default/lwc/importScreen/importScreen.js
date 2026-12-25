@@ -167,7 +167,12 @@ export default class ImportScreen extends LightningElement {
   handleCloseError() {
     // Put away: a later read never brings a refusal back (CORE-6.33).
     this.refusedSaid = null;
-    closeRefusal(this, () => this.template.querySelector("[data-heading]"));
+    closeRefusal(
+      this,
+      () =>
+        this.template.querySelector('[data-id="choose"]') ||
+        this.template.querySelector("[data-heading]")
+    );
   }
 
   renderedCallback() {

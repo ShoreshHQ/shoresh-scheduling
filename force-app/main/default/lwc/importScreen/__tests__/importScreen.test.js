@@ -289,6 +289,13 @@ describe("c-import-screen", () => {
     expect(element.shadowRoot.activeElement).toBe(
       $(element, '[data-id="choose"]')
     );
+    // Closing it leaves the cursor there, never at the heading (WCAG 2.4.3).
+    $(element, '[data-id="error-close"]').focus();
+    $(element, '[data-id="error-close"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
   });
 
   // INGEST-3.11, CORE-6.12
