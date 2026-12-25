@@ -595,8 +595,37 @@ describe("electives, walked", () => {
       await choose(page, "primary", "finalize");
       await says.getByText(/^Finalized: Final/).waitFor();
 
+      // One more camper, who chose nothing: in no week's seats, and deleted with the season.
+      await page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((one) =>
+          one.startsWith("app-kept")
+        );
+        const all = JSON.parse(
+          sessionStorage.getItem(key ?? "") ?? '{"rows":[]}'
+        ) as { rows: { kind: string; id: string; row: unknown }[] };
+        const run = all.rows.find(({ kind }) => kind === "electiveRuns");
+        all.rows.push({
+          kind: "campers",
+          id: "nowhere",
+          row: {
+            id: "nowhere",
+            season: (run?.row as { season: string }).season,
+            name: "Fern Puddlewick",
+            camperNumber: null,
+            comment: null,
+            withdrawn: false
+          }
+        });
+        sessionStorage.setItem(key ?? "", JSON.stringify(all));
+      });
+      await page.reload();
+      await page.locator(id("build-menu")).waitFor();
       await choose(page, "build-menu", "clear-open");
       await page.locator(id("clear-table")).waitFor();
+      const campersRow = page.locator('[data-row="campers"] .clear-count');
+      assert.equal(await campersRow.first().innerText(), "37");
+      const season = page.locator('[data-scope="season"]');
+      assert.match(await season.innerText(), / · 38 campers$/);
       // On the shared bar: one line, nothing cut or past its edge, whatever the width.
       for (const [name, width] of [
         ["14-clear", 1440],
@@ -616,11 +645,14 @@ describe("electives, walked", () => {
         assert.ok(height < 60, `${name}: ${String(height)} tall`);
         assert.ok(over <= 0, `${name}: ${String(over)} over`);
         // Which camp and season, what goes, and that it can't be undone: always in sight, whole.
-        const isPhone = (await bar.getAttribute("data-fold")) === "3";
-        const said = isPhone
+        const isNarrow = Number(await bar.getAttribute("data-fold")) >= 2;
+        const said = isNarrow
           ? page.locator(`${id("clear-below")} span`)
-          : bar.locator('[data-id="clear-heading"], .no-undo');
-        assert.equal(await said.count(), 2, name);
+          : bar.locator(
+              '[data-id="clear-heading"], [data-scope="season"], .no-undo'
+            );
+        assert.equal(await said.count(), 3, name);
+        assert.match(await said.nth(1).innerText(), /38 campers$/, name);
         for (const one of await said.all()) {
           const box = await one.boundingBox();
           assert.ok(box !== null && box.width > 60, name);
@@ -681,7 +713,7 @@ describe("electives, walked", () => {
       }
       await page.setViewportSize(DESK);
       await page.locator(id("clear-go")).click();
-      await says.getByText(/^Cleared these seats/).waitFor();
+      await says.getByText(/^Cleared these seats and 38 campers\.$/).waitFor();
       await picture(page, "15-cleared");
       await page.reload();
       await page.locator(id("no-run")).waitFor();

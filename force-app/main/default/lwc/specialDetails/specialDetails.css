@@ -1,6 +1,7 @@
+@import "c/tokens";
+
 /*
- * The values are the design system's (c/tokens), inherited from the camp setup page that
- * holds this panel, as activityDetails does: the same zone beside the list, one hairline
+ * In the camp setup page, as activityDetails is: the same zone beside the list, one hairline
  * from it, 288 wide at 1440, sliding in from the row's side. Words at rest are secondary; values
  * are the text colour; a default reads quietly (ADR 0015 choices 2, 11, 12).
  */

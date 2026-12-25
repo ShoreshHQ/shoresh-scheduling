@@ -724,10 +724,12 @@ real-browser check `scripts/a11y-browser-check.mjs` (added, not run in this slic
     sets, offerings and linked choices stay. The whole season, or the week on screen. Deleted for
     good, out of the Recycle Bin too (plan §3, "Real deletion"). The desktop kept campers (a limit
     of its sync); decision 48.4 removes them.
-56. **It is laid out as the schedule grid is** (Greg, 2026-12-25, on seeing clear-b's drawing
-    built: it had "drifted from the types, tokens, spacing"; replaces decision 59's look). Clear
-    takes over the screen. The shared bar: "Clear Summer 2027", **Whole season · 7 weeks** or the
-    week on screen, "Can't be undone", Cancel and Clear, the only red. Below, the schedule grid's
+56. **Proposed: it is laid out as the schedule grid is** (waiting for Greg's yes on the pictures,
+    2026-12-25; it would replace decision 59's look, clear-b, which Greg said on seeing it built
+    had "drifted from the types, tokens, spacing"). Clear
+    takes over the screen. The shared bar: "Clear Summer 2027", **Whole season · 7 weeks · 52
+    campers** or the week on screen the same way (every camper it deletes, counted once, those with
+    no seats in any week too; on a narrow bar the number is under it), "Can't be undone", Cancel and Clear, the only red. Below, the schedule grid's
     own measures (`c/scheduleGrid`: its label column, gaps, row height, cells and two weights of
     one text size): a column a week, rows for Campers, Choices, Seats and Draft / Final, each count
     said once, in its week. What goes is struck through, as what was removed is on the grid; what

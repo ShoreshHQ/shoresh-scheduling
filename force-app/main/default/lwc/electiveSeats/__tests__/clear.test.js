@@ -1,7 +1,7 @@
 // End-of-season Clear as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
 // decision 59): what goes is what Clear removes, the whole season or one week. Names made up.
 import { buildTerms } from "c/terms";
-import { clearBoard, clearCell, workingWords } from "../clear";
+import { campersGoing, clearBoard, clearCell, workingWords } from "../clear";
 import { PICTURE } from "./data/clear";
 
 const t = buildTerms([
@@ -118,6 +118,14 @@ describe("the picture", () => {
 
   it("a week with nothing has nothing to clear", () => {
     expect(clearBoard(PICTURE, "w3", t).nothing).toBe(true);
+  });
+
+  it("how many campers go: every one with the season, those no other week has with one", () => {
+    expect(campersGoing(PICTURE, null)).toBe(52);
+    expect(campersGoing(PICTURE, "w1")).toBe(4);
+    expect(campersGoing(PICTURE, "w3")).toBe(0);
+    expect(campersGoing(PICTURE, "gone")).toBe(0);
+    expect(campersGoing(null, null)).toBe(0);
   });
 
   it("a cell: struck where it goes, plain where it stays, empty for a week with nothing", () => {

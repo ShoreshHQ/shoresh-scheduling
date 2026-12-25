@@ -51,7 +51,7 @@ import {
   rosterPages,
   rosterSheets
 } from "./downloads";
-import { clearBoard, clearCell, workingWords } from "./clear";
+import { campersGoing, clearBoard, clearCell, workingWords } from "./clear";
 
 const MEMO = new WeakMap();
 const COMMITTED = "Committed";
@@ -1787,7 +1787,10 @@ export default class ElectiveSeats extends LightningElement {
     const season = this._setup && this._setup.season;
     return `Clear ${season ? season.Name : ""}`.trim();
   }
-  /** Whole season · 7 weeks, or the week on screen. */
+  /**
+   * "Whole season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
+   * once, those with no seats in any week too.
+   */
   get clearScopes() {
     const weeks = this.clearData ? this.clearData.weeks.length : 0;
     const week = this.weeks.find((w) => w.Id === this.weekId);
@@ -1798,11 +1801,15 @@ export default class ElectiveSeats extends LightningElement {
       ]
     ];
     if (week) scopes.push([week.Id, week.Name]);
-    return scopes.map(([key, label]) => {
+    return scopes.map(([key, name]) => {
+      const goes = campersGoing(this.clearData, key === "season" ? null : key);
+      const campers = goes ? countOf(this.t, goes, "Camper") : "";
       const on = key === this.clearScope;
       return {
         key,
-        label,
+        name,
+        campers,
+        label: campers ? `${name} · ${campers}` : name,
         pressed: String(on),
         className: on
           ? "scheduler-item view-button scheduler-raised"
@@ -1813,9 +1820,15 @@ export default class ElectiveSeats extends LightningElement {
   get clearScope() {
     return this.clearWeekId || "season";
   }
-  /** The same on a narrow bar, as a menu. */
+  /** The same on a narrow bar, as a menu; how many campers go is said under the bar. */
   get clearScopeOptions() {
-    return this.clearScopes.map(({ key, label }) => ({ value: key, label }));
+    return this.clearScopes.map(({ key, name }) => ({
+      value: key,
+      label: name
+    }));
+  }
+  get clearCampers() {
+    return this.clearScopes.find(({ key }) => key === this.clearScope).campers;
   }
   get clearView() {
     return this.clearData

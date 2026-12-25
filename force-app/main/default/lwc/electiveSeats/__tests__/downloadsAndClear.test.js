@@ -284,8 +284,9 @@ describe("end-of-season Clear", () => {
         b.getAttribute("aria-pressed")
       ])
     ).toEqual([
-      ["Whole season · 3 weeks", "true"],
-      ["Week 1", "false"]
+      // Every camper that goes, once: two weeks' share some, and some are in neither.
+      ["Whole season · 3 weeks · 52 campers", "true"],
+      ["Week 1 · 4 campers", "false"]
     ]);
     expect(text($(element, '[data-id="no-undo"]'))).toBe("Can't be undone");
     expect(going(element, "campers")).toEqual(["true", "true", ""]);
@@ -324,8 +325,11 @@ describe("end-of-season Clear", () => {
       picker.dispatchEvent(new CustomEvent("change", { detail: { value } }));
       await flush();
     };
+    const campers = () => text($(element, '[data-id="clear-campers"]'));
+    expect(campers()).toBe("52 campers");
     await pick("w1");
     expect(picker.value).toBe("w1");
+    expect(campers()).toBe("4 campers");
     expect(going(element, "seats")).toEqual(["true", "false", ""]);
     await pick("season");
     expect(going(element, "seats")).toEqual(["true", "true", ""]);

@@ -33,7 +33,6 @@
   "rosterPrint .time-name": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "scheduleGrid .corner": "The accessibility check finds it (scripts/a11y-browser-check.mjs).",
   "scheduleGrid .grid_body": "Its script finds it.",
-  "specialDetails .scheduler-num": "Does nothing: this sheet doesn't import c/tokens, so its times aren't lined up. To be fixed.",
   "specialSchedule .saved": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "specialSchedule .special-schedule": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "weekEditor .conflict-row": "Its test finds it."

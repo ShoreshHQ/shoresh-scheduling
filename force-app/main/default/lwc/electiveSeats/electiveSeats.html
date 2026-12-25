@@ -454,10 +454,13 @@
 
     <template lwc:if={clearing}>
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
-        <!-- What a phone's bar has no room for; read out from the bar itself. -->
-        <div class="clear-below" aria-hidden="true" data-id="clear-below">
-          <span>{clearTitle}</span>
-          <span>Can't be undone</span>
+        <!-- What a narrow bar has no room for; the title and the warning are read out from the bar. -->
+        <div class="clear-below" data-id="clear-below">
+          <span aria-hidden="true">{clearTitle}</span>
+          <template lwc:if={clearCampers}>
+            <span data-id="clear-campers">{clearCampers}</span>
+          </template>
+          <span aria-hidden="true">Can't be undone</span>
         </div>
         <template lwc:if={clearError}>
           <div class="message" role="alert" data-id="clear-error">

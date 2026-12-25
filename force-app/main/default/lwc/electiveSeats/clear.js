@@ -9,6 +9,14 @@
  */
 import { setsBesideElectives, shortDate } from "c/terms";
 
+/** How many campers go with one week (those no other week has), or with the whole season (every one). */
+export function campersGoing(picture, weekId) {
+  if (!picture) return 0;
+  if (!weekId) return picture.campers || 0;
+  const week = picture.weeks.find((one) => one.weekId === weekId);
+  return week ? week.campersOnlyHere : 0;
+}
+
 /** One week's cell in a row: its count (or Draft, Final), and what of it goes; empty for a week with nothing. */
 export function clearCell(row, { key, has, going, [row]: part }) {
   const look = !has ? "empty" : going ? "going" : "";
@@ -29,7 +37,12 @@ export function clearCell(row, { key, has, going, [row]: part }) {
 export function clearBoard(picture, weekId, t) {
   const weeks = (picture && picture.weeks) || [];
   const goes = (week) => !weekId || week.weekId === weekId;
-  const totals = { campers: 0, choices: 0, seats: 0, runs: 0 };
+  const totals = {
+    campers: campersGoing(picture, weekId),
+    choices: 0,
+    seats: 0,
+    runs: 0
+  };
   const working = [];
   const workingEarlierWhy = [];
   const columns = weeks.map((week) => {
@@ -46,7 +59,6 @@ export function clearBoard(picture, weekId, t) {
       totals.choices += week.choices;
       totals.seats += week.seats;
       totals.runs += week.runs;
-      totals.campers += weekId ? week.campersOnlyHere : 0;
       working.push(...(week.working || []));
       workingEarlierWhy.push(...(week.workingEarlierWhy || []));
     }
@@ -83,8 +95,6 @@ export function clearBoard(picture, weekId, t) {
       }
     };
   });
-  // The whole season: every camper goes, those in no run too.
-  if (!weekId) totals.campers = (picture && picture.campers) || 0;
   const stays = [
     [
       "sets",

@@ -350,7 +350,9 @@ table {
   display: none;
 }
 
-/* A phone's bar has room for what to clear and the two buttons: the rest stands under it, whole. */
+/* A narrow bar has room for what to clear and the two buttons: the rest stands under it, whole. */
+.bar[data-fold="2"] .clear-title,
+.bar[data-fold="2"] .no-undo,
 .bar[data-fold="3"] .clear-title,
 .bar[data-fold="3"] .no-undo {
   position: absolute;
@@ -362,6 +364,7 @@ table {
   clip-path: inset(50%);
 }
 
+.bar[data-fold="2"] ~ .clear-body .clear-below,
 .bar[data-fold="3"] ~ .clear-body .clear-below {
   display: flex;
   flex-wrap: wrap;
