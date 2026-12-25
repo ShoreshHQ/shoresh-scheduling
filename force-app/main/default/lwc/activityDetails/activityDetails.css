@@ -49,7 +49,7 @@
   display: flex;
   align-items: center;
   gap: var(--scheduler-s2);
-  height: var(--scheduler-control-h);
+  height: max(var(--scheduler-control-h), 32px);
   padding-left: var(--scheduler-space-control-x);
 }
 
@@ -78,8 +78,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--scheduler-control-h);
-  height: var(--scheduler-control-h);
+  width: max(var(--scheduler-control-h), 32px);
+  height: max(var(--scheduler-control-h), 32px);
   margin: 0;
   padding: 0;
   border: 0;

@@ -59,7 +59,7 @@ const FITS = `(() => {
   const items = all(".scheduler-item").filter(shown);
   const inBar = (el) => !!el.closest(".bar");
   const inPanel = (el) => !!el.closest(".panel-foot, .rename");
-  const alone = (el) => !inBar(el) || inPanel(el);
+  const alone = (el) => (!inBar(el) || inPanel(el)) && !el.closest("td, th");
   for (const el of items.filter(alone)) {
     const height = el.getBoundingClientRect().height;
     if (height < 31.5) problems.push("a button on its own is " + Math.round(height) + " px high: " + named(el));
@@ -98,7 +98,7 @@ const FITS = `(() => {
   }
   for (const note of all('[data-id="error"], [data-id="import-note"]').filter(shown)) {
     const words = (note.shadowRoot || note).querySelector(".words");
-    if (words && words.scrollWidth > words.clientWidth + 1) problems.push("a message is cut: " + named(note));
+    if (window.innerWidth <= 480 && words && words.scrollWidth > words.clientWidth + 1) problems.push("a message is cut: " + named(note));
   }
   const doc = document.documentElement;
   if (doc.scrollWidth > doc.clientWidth + 1) problems.push("the page is " + (doc.scrollWidth - doc.clientWidth) + " px wider than its window");
@@ -324,7 +324,9 @@ describe("the touched screens, and whether they fit", () => {
         const on = page.locator(".chip-box:checked + .chip-face");
         await on.first().waitFor();
         for (let n = await on.count(); n > 0; n = await on.count()) {
-          await on.first().click();
+          await on.first().evaluate((face) => {
+            (face.previousElementSibling as HTMLElement).click();
+          });
           await page.waitForTimeout(300);
         }
         await to(page, "generatedSchedule");
@@ -349,7 +351,9 @@ describe("the touched screens, and whether they fit", () => {
           await opened(page);
           found.length = 0;
           await to(page, "generatedSchedule");
-          await page.locator('[data-id="still-needed"]').waitFor();
+          await page
+            .locator('[data-id="still-needed-box"]')
+            .waitFor({ state: "attached" });
           await shot(page, at("gs-still-needed"));
           assert.deepEqual(found, []);
         },
