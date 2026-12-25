@@ -108,6 +108,10 @@ const notKept = (isFull: boolean): FromServer =>
 export class KeptInTab {
   readonly #tab: Storage;
   readonly #where: string;
+  readonly #follows: (
+    camp: KeptCamp | null,
+    rows: readonly KeptRow[]
+  ) => readonly KeptRow[];
   #camp: KeptCamp | null = null;
   #rows: ReadonlyMap<string, KeptRow> = new Map();
   /**
@@ -116,9 +120,18 @@ export class KeptInTab {
    */
   readonly isLost: boolean;
 
-  constructor(tab: Storage, where: string) {
+  /** `follows`: the rows that change because of what is kept, given all there would then be. */
+  constructor(
+    tab: Storage,
+    where: string,
+    follows: (
+      camp: KeptCamp | null,
+      rows: readonly KeptRow[]
+    ) => readonly KeptRow[]
+  ) {
     this.#tab = tab;
     this.#where = where;
+    this.#follows = follows;
     this.isLost = !this.#read();
   }
 
@@ -148,6 +161,9 @@ export class KeptInTab {
     }
     const rows = new Map(this.#rows);
     for (const one of changed) {
+      rows.set(keyOf(one), one);
+    }
+    for (const one of this.#follows(camp, [...rows.values()])) {
       rows.set(keyOf(one), one);
     }
     try {

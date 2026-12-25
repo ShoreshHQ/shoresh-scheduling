@@ -4,6 +4,7 @@ import { NOT_FOUND } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { namedByPublish } from "./published-names.ts";
+import { rainOf, type RainDays } from "./rain-marks.ts";
 import { dayView, goneFrom } from "./translate.ts";
 import { carriedBy, listed, type Listed } from "./version-rows.ts";
 import { shownSpecials } from "./special-views.ts";
@@ -26,10 +27,14 @@ export const versionRow = (
 });
 
 /** Days as Salesforce sends them, each time block, group and activity since deleted marked `gone`. */
-export function dayViews(days: readonly Day[], setup: Week): Row[] {
+export function dayViews(
+  days: readonly Day[],
+  setup: Week,
+  rain: RainDays
+): Row[] {
   const isGone = goneFrom(setup);
   return days.map((day) => ({
-    ...dayView(day, isGone),
+    ...dayView(day, isGone, rain),
     locks: day.locks.some((row) => row.includes("1")) ? day.locks : []
   }));
 }
@@ -61,7 +66,7 @@ export async function openSchedule(
   return {
     schedule: versionRow(one),
     status: one.status,
-    days: dayViews(one.days, week),
+    days: dayViews(one.days, week, rainOf(here.camp, one.id)),
     revisions: one.revisions,
     specials: {
       ...shownSpecials(

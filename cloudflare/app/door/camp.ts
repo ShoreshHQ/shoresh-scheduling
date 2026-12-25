@@ -34,6 +34,7 @@ import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { KeptAs, KeptKind } from "./kept-kinds.ts";
 import { keptCamp, KeptInTab, type KeptRow } from "./kept.ts";
 import { inOrder } from "./order.ts";
+import { RAIN, rainRow, standing } from "./rain-marks.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
 import { askedOf, startedWeek, type Started } from "./start-week.ts";
 import { eventDates } from "./week-specials.ts";
@@ -254,12 +255,28 @@ const rowsOf = <K extends KeptKind>(
     one.kind === kind && one.row !== null ? [one.row as KeptAs<K>] : []
   );
 
+/** Every rain mark whose cell, in the schedules as they now are, still holds what it marks. */
+function marksStanding(
+  camp: KeptCamp | null,
+  rows: readonly KeptRow[]
+): KeptRow[] {
+  const days = new Map<string, readonly Day[]>([
+    ...(camp === null ? [] : touched(camp)).map(
+      (one) => [draftOf(one.program, one.week), one.days] as const
+    ),
+    ...rowsOf(rows, SCHEDULES).map((one) => [one.id, one.days] as const)
+  ]);
+  return rowsOf(rows, RAIN).map((one) =>
+    rainRow(one.id, standing(one.days, days.get(one.id) ?? []))
+  );
+}
+
 export function campInThisTab(
   file: string,
   tab: Storage,
   askCore: (request: string) => Promise<string>
 ): CampInTab {
-  const kept = new KeptInTab(tab, `${KEPT} ${file}`);
+  const kept = new KeptInTab(tab, `${KEPT} ${file}`, marksStanding);
   // Each was held to its kind's shape as it was kept, or as this page opened.
   const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
     rowsOf(kept.rows, kind);

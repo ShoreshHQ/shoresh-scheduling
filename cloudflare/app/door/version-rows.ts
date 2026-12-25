@@ -7,6 +7,7 @@ import type { CampInTab, KeptRow } from "./camp.ts";
 import { keptSchedules, type Draft } from "./drafts.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Row, Week } from "./here.ts";
+import { rainRow } from "./rain-marks.ts";
 import { FACTS, type Facts } from "./schedule-facts.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";
 import { CARRIED, specialsNow, type Special } from "./week-specials.ts";
@@ -31,7 +32,7 @@ export interface Listed extends Schedule {
 }
 
 /** SchedulesController.NAME_LIMIT; and ScheduleViews lists no more than this many. */
-const NAME_LIMIT = 80;
+export const NAME_LIMIT = 80;
 const MOST_LISTED = 1000;
 
 /** The name without spaces around it; refused if blank or too long (SchedulesController.checkedName). */
@@ -124,6 +125,7 @@ export function newSchedule(
         reason: isPublished ? null : as.reason,
         publishedAt: isPublished ? as.publishedAt : null
       }),
+      ...(draft.week.rain.length === 0 ? [] : [rainRow(made, draft.week.rain)]),
       ...(isPublished
         ? [
             {

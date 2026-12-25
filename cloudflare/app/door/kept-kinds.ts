@@ -5,6 +5,7 @@
  */
 import type { Shape } from "../../../screens/records/shape.ts";
 import { accepted } from "./accepted-lines.ts";
+import { rainMarks } from "./rain-marks.ts";
 import { facts } from "./schedule-facts.ts";
 import { schedule } from "./schedules.ts";
 import {
@@ -23,6 +24,8 @@ export const KINDS = {
   scheduleFacts: facts,
   /** The special days and events one was published with. */
   publishedSpecials: carriedSpecials,
+  /** What a rainy day left on a schedule's days. */
+  rainMarks,
   /** What a person said is fine in a schedule, under its id. */
   acceptedLines: accepted,
   campNamed,

@@ -148,7 +148,7 @@ export async function openManualDraft(
         ...draft
       }),
       status: draft.status,
-      days: dayViews(week.schedule.days, week),
+      days: dayViews(week.schedule.days, week, week.rain),
       revisions: week.seen,
       specials: null
     },

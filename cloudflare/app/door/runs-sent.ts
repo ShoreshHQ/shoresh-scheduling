@@ -52,18 +52,24 @@ function slotSent(slot: unknown, days: readonly Day[]): string {
   return `${carriesOn(slot) ? "^" : ""}${kind}${isNamedOnly ? "=" : ":"}${called}`;
 }
 
-/** The runs of the one edit a screen sends at a time; null when it can't be read as one. */
-export function runsSent(edits: unknown): Row[] | null {
+/** The one edit a screen sends at a time: its runs, and a rainy day's marks as sent. */
+export interface EditSent {
+  readonly runs: Row[];
+  readonly rain: unknown;
+}
+
+/** Null when it can't be read as one. */
+export function editSent(edits: unknown): EditSent | null {
   const [edit, ...more] = listIn(edits) as Row[];
   if (edit === undefined || more.length > 0) {
     return null;
   }
-  refuseTheRest(edit, ["runs"]);
+  refuseTheRest(edit, ["runs", "rain"]);
   const runs = listIn(edit["runs"]) as Row[];
   for (const run of runs) {
     refuseTheRest(run, RUN);
   }
-  return runs;
+  return { runs, rain: edit["rain"] };
 }
 
 /**

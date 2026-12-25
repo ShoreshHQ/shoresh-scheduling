@@ -450,7 +450,7 @@ describe("a hand edit on Generated Schedule", () => {
       edit([], {
         edits: [{ ...twice, rain: [{ day: MONDAY, cells: ["x"] }] }]
       }),
-      refused("Nothing was saved: this copy can't keep all of that yet.")
+      refused(UNREADABLE)
     );
     const [one] = twice.runs;
     await assert.rejects(
