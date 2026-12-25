@@ -117,6 +117,13 @@ describe("back to back, beside a day with its own times", () => {
     expect(set.lastBlockKey).toBeUndefined();
   });
 
+  it("counter-case: two blocks at overlapping times are not one after the other", () => {
+    const regular = ["8:00-8:45", "8:40-9:35", ...REGULAR.slice(2)];
+    const p = propose(week(LISTED, { regular, friday: regular }));
+    expect(p.timetables[0].blocks).toHaveLength(regular.length);
+    expect(linkedOf(p)).toEqual([]);
+  });
+
   it("counter-case: the short day's own blocks are the special day's, so they are no linked choice and no set time", () => {
     const afternoon = ["8:00-8:30", "1:00-1:30", "1:35-2:05"];
     const at = (d, t) => (d === 4 && t > 0 ? LIST : null);

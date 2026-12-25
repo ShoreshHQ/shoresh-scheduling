@@ -301,8 +301,8 @@ function gridOf(parts, context, own) {
         .filter((b) => !b.leftOut && !b.untimed)
         .filter((b) => (own ? used.has(b.index) : !b.ownDay));
     })
-    // A day of its own times has the regular day's blocks and its own, so its order is the clock's.
-    .sort((a, b) => (parts.length > 1 || own ? a.start - b.start : 0));
+    // A special day has regular blocks and its own, of every program in it: the clock's order.
+    .sort((a, b) => (own ? a.start - b.start : 0));
   // Two programs' blocks at the same times (a Dinner for everyone) are one column of the day.
   const shared = new Map();
   const kept = [];
