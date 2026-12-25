@@ -148,4 +148,86 @@ describe("The last tie-breaks", () => {
     });
     expect(changes).toEqual(CAMPS.map(() => 0));
   });
+
+  /**
+   * Where the two disagree. One group has Swim by hand on Monday, and two cells to fill, in the
+   * middle of Tuesday and of Thursday, with a Swim and a Soccer. Swim on Tuesday is on back-to-back
+   * days, with no change of area all week: Tuesday's other cells are by the lake, Thursday's in the
+   * fields. Swim on Thursday is not, and each of the two days changes area twice. High priority goes in
+   * first, so Swim takes the first empty cell, Tuesday's, and the two cells must trade. The `leaders` lead
+   * Swim, and the Archery another group, at camp on Tuesday only, has at that time.
+   */
+  const disagreeing = (programId, leaders = []) => {
+    const byHand = [
+      ["Swim", "Arts", "Drama"],
+      ["Canoe", null, "Kayak"],
+      ["Tag", null, "Hockey"]
+    ];
+    const once = (id, over) =>
+      activity(id, { ...any, min: 1, max: 1, eligible: ["g1"], ...over });
+    return camp({
+      programId,
+      mode: "fillOpen",
+      groups: [group("g1"), group("g2")],
+      blocks: [block(0), block(1), block(2)],
+      days: [0, 1, 3].map(dateAt),
+      locations: [
+        { id: "lake", fit: 10, area: "Lakefront" },
+        { id: "field", fit: 10, area: "Fields" }
+      ],
+      activities: [
+        once("Swim", {
+          min: 2,
+          max: 2,
+          location: "lake",
+          leaders
+        }),
+        once("Soccer", { location: "field", priority: "Low" }),
+        ...["Canoe", "Kayak"].map((id) => once(id, { location: "lake" })),
+        ...["Tag", "Hockey"].map((id) => once(id, { location: "field" })),
+        ...["Arts", "Drama"].map((id) => once(id)),
+        once("Archery", { eligible: ["g2"], leaders }),
+        ...["Games", "Chess"].map((id) => once(id, { eligible: ["g2"] }))
+      ],
+      cells: [
+        ...byHand.flatMap((acts, day) =>
+          acts
+            .map((act, b) => ({ day, group: "g1", block: `b${b}`, act }))
+            .filter(({ act }) => act)
+        ),
+        ...["Games", "Archery", "Chess"].map((act, b) => ({
+          day: 1,
+          group: "g2",
+          block: `b${b}`,
+          act
+        }))
+      ],
+      away: { g2: [0, 2] }
+    });
+  };
+
+  // GEN-8.33 before 8.34: Swim goes on Thursday, whatever it costs in changes of area.
+  it("back-to-back days come before changes of area", () => {
+    const weeks = CAMPS.map((programId) => {
+      const result = generateWeek(disagreeing(programId));
+      return [1, 2].map((d) => at(result, d, "g1", 1)).join(" ");
+    });
+    expect(weeks).toEqual(CAMPS.map(() => "Soccer Swim"));
+  });
+
+  // GEN-9.1: what is said of the week is said of it as it ends. Each day's changes of area are there,
+  // and Dana, who would lead two activities at once with Swim on Tuesday, isn't.
+  it("the week is checked as it is after the last trade", () => {
+    const dana = [{ id: "s1", name: "Dana" }];
+    CAMPS.forEach((programId) => {
+      const { walks = [], leading = [] } = generateWeek(
+        disagreeing(programId, dana)
+      );
+      expect(walks.map((w) => [w.dateValue, w.changes])).toEqual([
+        [dateAt(1), 2],
+        [dateAt(3), 2]
+      ]);
+      expect(leading).toEqual([]);
+    });
+  });
 });
