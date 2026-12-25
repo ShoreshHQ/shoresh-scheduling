@@ -38,6 +38,8 @@ export class Page {
   readonly #send: (method: string, params?: Fields) => Promise<Fields>;
   /** What the browser complained about: errors, and anything the page's policy stopped. */
   readonly complaints: string[] = [];
+  /** Every address this page and what it started asked for, in order. */
+  readonly requests: string[] = [];
   #troubles: { address: string; trouble: Trouble }[] = [];
 
   constructor(send: (method: string, params?: Fields) => Promise<Fields>) {
@@ -56,6 +58,8 @@ export class Page {
       }
     } else if (method === "Runtime.exceptionThrown") {
       this.complaints.push(JSON.stringify(params["exceptionDetails"]));
+    } else if (method === "Network.requestWillBeSent") {
+      this.requests.push((params["request"] as { url: string }).url);
     } else if (method === "Fetch.requestPaused") {
       void this.#passOn(params);
     }

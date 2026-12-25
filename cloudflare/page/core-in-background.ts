@@ -1,6 +1,6 @@
 /** The core as the open week wants it (screens/week/open-week.ts), in a background worker. */
 import type { Failure } from "../../screens/records/failure.ts";
-import { whyNotSent } from "../../screens/records/web.ts";
+import { whyNotSent } from "../../screens/records/not-sent.ts";
 import {
   CoreNotStarted,
   type CoreAtWork

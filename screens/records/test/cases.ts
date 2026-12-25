@@ -130,7 +130,10 @@ export const cases: Readonly<
         change.days.map(({ items }) => items)
       );
       const names = new Set(activities.map(({ name }) => name));
-      const kept = schedule.days.flatMap(({ items }) => items);
+      // An activity is called what setup calls it; a fixed one or an elective set has its own name.
+      const kept = schedule.days
+        .flatMap(({ items }) => items)
+        .filter(({ kind }) => kind === "A");
       assert.ok(kept.length > 0);
       assert.deepEqual(
         kept.filter(({ name }) => !names.has(name)),

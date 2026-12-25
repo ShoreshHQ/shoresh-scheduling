@@ -1,0 +1,108 @@
+/*
+ * What the open trial adds to the page: the bar with the way back, and the choice of camp. Both
+ * use the design system's own items and tokens, so they look like the rest of the app.
+ */
+.trial-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-page-margin) var(--scheduler-space-page-margin)
+    0;
+}
+
+.trial-bar a.scheduler-item {
+  text-decoration: none;
+  /* Beside the same words as the rest of the bar. */
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+/* The page is as tall as the screen, so its one note stays at the bottom, in the flow: nothing is
+   covered, even on a phone. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+.preview {
+  padding: var(--scheduler-s3) var(--scheduler-space-page-margin);
+  color: var(--scheduler-text-2);
+}
+
+.choosing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s4);
+  max-width: 44rem;
+}
+
+.choosing h1 {
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--scheduler-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Large to tap, and the same item as everywhere: the focus ring and the raised look are its own. */
+a.scheduler-item.choice {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--scheduler-s2);
+  height: auto;
+  min-height: 7rem;
+  padding: var(--scheduler-s4);
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-surface-shelf);
+  box-shadow: var(--scheduler-piece-edge);
+  color: var(--scheduler-text-1);
+  text-decoration: none;
+  white-space: normal;
+}
+
+a.scheduler-item.choice:focus-visible {
+  box-shadow: var(--scheduler-piece-edge), var(--scheduler-focus-ring);
+}
+
+.choice-name {
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+}
+
+.choice-size {
+  color: var(--scheduler-text-2);
+}
+
+.choice-size b {
+  color: var(--scheduler-text-1);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  a.scheduler-item,
+  a.scheduler-item.choice {
+    border: 1px solid LinkText;
+    color: LinkText;
+  }
+
+  a.scheduler-item:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

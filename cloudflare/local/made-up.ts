@@ -65,7 +65,7 @@ function locksOf(day: Fields, locks: Fields[]): string[] {
 }
 
 /** Which record points at one that isn't there, or null. */
-function brokenLink(camp: CampWeek): string | null {
+export function brokenLink(camp: CampWeek): string | null {
   const targets: Readonly<Record<string, readonly { readonly id: string }[]>> =
     {
       division: camp.divisions,

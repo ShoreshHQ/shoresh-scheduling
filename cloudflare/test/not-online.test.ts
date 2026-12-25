@@ -30,13 +30,20 @@ function answers(host: string, port: number): Promise<boolean> {
 }
 
 describe("not online by accident", () => {
-  for (const command of [["deploy"], ["versions", "upload"]]) {
-    it(`"wrangler ${command.join(" ")}" stops before it builds anything`, () => {
+  // The Worker's settings, and the open trial's (trial/wrangler.jsonc): neither can be uploaded.
+  const SETTINGS = [[], ["-c", "trial/wrangler.jsonc"]];
+  for (const [command, settings] of [
+    ["deploy"],
+    ["versions", "upload"]
+  ].flatMap((command) =>
+    SETTINGS.map((settings) => [command, settings] as const)
+  )) {
+    it(`"wrangler ${command.join(" ")}"${settings.length > 0 ? " for the open trial" : ""} stops before it builds anything`, () => {
       const out = mkdtempSync(path.join(tmpdir(), "not-online-"));
       try {
         const run = spawnSync(
           process.execPath,
-          [WRANGLER, ...command, "--dry-run", "--outdir", out],
+          [WRANGLER, ...command, ...settings, "--dry-run", "--outdir", out],
           { cwd: FOLDER, env: QUIET_ENV, encoding: "utf8", timeout: 60_000 }
         );
         assert.notEqual(run.status, 0);

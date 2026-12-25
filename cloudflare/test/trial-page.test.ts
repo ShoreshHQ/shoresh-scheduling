@@ -1,0 +1,354 @@
+/**
+ * The open trial in a real browser, served as Cloudflare serves static files (local/server.ts,
+ * `startTrial`): the choice of camp, each camp at its own address, a built week kept through a
+ * reload and a trip to the choice and back, keyboard alone, a browser that keeps nothing, a phone,
+ * high contrast, and that nothing asks for anything outside its own path. With `TRIAL_PICTURES`
+ * set to a folder it also saves pictures of the screens there.
+ */
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { trialCamps } from "../build/trial-camps.ts";
+import { startBrowser, type Browser, type Page } from "../local/browser.ts";
+import { startTrial, type TrialServer } from "../local/server.ts";
+import { PROBLEMS } from "./looks.ts";
+
+const GENERATE = "[data-action=generate]";
+/** Whatever camps are in trial/camps, smallest first. */
+const CAMPS = trialCamps();
+const FIRST = CAMPS[0]?.key ?? "";
+const LAST = CAMPS.at(-1)?.key ?? "";
+
+let server: TrialServer;
+let browser: Browser;
+before(async () => {
+  server = await startTrial({ minutes: 15 });
+  browser = await startBrowser();
+});
+after(async () => {
+  // The server stops even if the browser won't.
+  try {
+    await browser.stop();
+  } finally {
+    await server.stop();
+  }
+});
+
+const address = (...more: string[]): string =>
+  `${server.url}/try/${more.join("/")}`;
+
+/** A new tab, as a visitor's: nothing kept from any other. */
+async function visit(where = ""): Promise<Page> {
+  const page = await browser.page();
+  await page.goto(address(where));
+  return page;
+}
+
+/** On this address, and loaded: a click before its styles come lands on what moves. */
+const arrived = (page: Page, where: string): Promise<void> =>
+  page.until(
+    `location.pathname === ${JSON.stringify(where)} && document.readyState === "complete"`
+  );
+
+const isBuilt = (page: Page): Promise<unknown> =>
+  page.run(`document.querySelector(".cell") !== null`);
+const waitForGenerate = (page: Page): Promise<void> =>
+  page.until(
+    `document.querySelector("${GENERATE}")?.checkVisibility() === true`
+  );
+const waitForWeek = (page: Page): Promise<void> =>
+  page.until(`document.querySelector(".cell") !== null`);
+
+async function generate(page: Page): Promise<void> {
+  await waitForGenerate(page);
+  await page.click(GENERATE);
+  await page.until("document.querySelector('.notice') !== null");
+  await waitForWeek(page);
+}
+
+/** What the focused thing is called. */
+const focused = (page: Page): Promise<unknown> =>
+  page.run(
+    "document.activeElement.getAttribute('aria-label') ?? document.activeElement.innerText"
+  );
+
+/**
+ * The one note every trial page has, at its bottom: those words and no more, in the page's flow so
+ * that it covers nothing, below everything else, and read out like any text.
+ */
+async function isPreview(page: Page): Promise<void> {
+  assert.deepEqual(
+    await page.run(`(() => {
+      const notes = [...document.querySelectorAll("footer")];
+      const [note] = notes;
+      const { bottom, top } = note?.getBoundingClientRect() ?? {};
+      const others = [...document.querySelectorAll("body > :not(footer):not(script):not(noscript)")]
+        .map((one) => one.getBoundingClientRect().bottom);
+      return [
+        notes.length,
+        note?.textContent,
+        note ? getComputedStyle(note).position : "",
+        note?.checkVisibility(),
+        note?.closest("[aria-hidden]") === null,
+        others.every((one) => one <= top),
+        Math.round(bottom) >= document.documentElement.scrollHeight - 1
+      ];
+    })()`),
+    [1, "This is a preview", "static", true, true, true, true]
+  );
+}
+
+const path_ = (page: Page): Promise<unknown> => page.run("location.pathname");
+
+describe("the choice", () => {
+  it("is at /try, with and without the slash, and offers the two camps and nothing else", async () => {
+    for (const where of ["", "/"]) {
+      const page = await browser.page();
+      await page.goto(`${server.url}/try${where}`);
+      assert.equal(await path_(page), "/try/");
+      assert.deepEqual(
+        await page.run(
+          `[...document.querySelectorAll("a")].map((a) => [a.querySelector(".choice-name").textContent, a.getAttribute("href")])`
+        ),
+        CAMPS.map(({ name, key }) => [name, `${key}/`])
+      );
+      // As few words as possible: a heading and each camp's size.
+      assert.equal(
+        await page.text("main"),
+        [
+          "Choose a Camp",
+          ...CAMPS.map(
+            ({ name, camp }) =>
+              `${name}\n${String(camp.groups.length)} Groups · ${String(camp.activities.length)} Activities`
+          )
+        ].join("\n")
+      );
+      await isPreview(page);
+      await page.close();
+    }
+  });
+
+  it("is chosen from by keyboard alone, and the way back is by keyboard too", async () => {
+    const page = await visit();
+    await page.press("Tab");
+    assert.match(String(await focused(page)), /^Small Camp/);
+    await page.press("Tab");
+    assert.match(String(await focused(page)), /^Medium Camp/);
+    await page.press("Tab", true);
+    await page.press("Enter");
+    await arrived(page, `/try/${FIRST}/`);
+    await waitForGenerate(page);
+    // Back to the choice: the link is the first thing reached.
+    await page.press("Tab");
+    assert.equal(await focused(page), "All Camps");
+    await page.press("Enter");
+    await arrived(page, "/try/");
+    await page.close();
+  });
+
+  it("is where the browser's Back and Forward go", async () => {
+    const page = await visit();
+    await page.click(`a[href='${LAST}/']`);
+    await arrived(page, `/try/${LAST}/`);
+    await waitForGenerate(page);
+    await page.run("history.back()");
+    await arrived(page, "/try/");
+    await page.until("document.querySelector('.choice') !== null");
+    await page.run("history.forward()");
+    await arrived(page, `/try/${LAST}/`);
+    await waitForGenerate(page);
+    await page.close();
+  });
+});
+
+for (const { key, name } of CAMPS) {
+  describe(name, () => {
+    it("opens at its own address, ready to generate, with the note at its bottom", async () => {
+      for (const where of [`${key}/`, key]) {
+        const page = await visit(where);
+        assert.equal(await path_(page), `/try/${key}/`);
+        await waitForGenerate(page);
+        assert.equal(await isBuilt(page), false);
+        assert.match(await page.text("h1"), new RegExp(`^${name}`));
+        assert.equal(await page.text(".trial-bar"), "All Camps");
+        await isPreview(page);
+        assert.deepEqual(page.complaints, []);
+        await page.close();
+      }
+    });
+
+    it("keeps a built week through a reload, a trip to the choice and the browser's Back, and not into another tab", async () => {
+      const page = await visit(`${key}/`);
+      await generate(page);
+      await page.reload();
+      await waitForWeek(page);
+      assert.equal(
+        await page.run(
+          `document.querySelector("${GENERATE}")?.checkVisibility() ?? false`
+        ),
+        false
+      );
+      // To the choice by its link, and back in by the choice.
+      await page.click(".trial-bar a");
+      await arrived(page, "/try/");
+      await page.click(`a[href='${key}/']`);
+      await arrived(page, `/try/${key}/`);
+      await waitForWeek(page);
+      // And out and in by the browser's Back and Forward.
+      await page.run("history.back()");
+      await arrived(page, "/try/");
+      await page.run("history.forward()");
+      await arrived(page, `/try/${key}/`);
+      await waitForWeek(page);
+      // Another tab starts with nothing.
+      const other = await visit(`${key}/`);
+      await waitForGenerate(other);
+      assert.equal(await isBuilt(other), false);
+      await other.close();
+      await page.close();
+    });
+
+    it("asks for nothing outside /try, and the page has no script of its own", async () => {
+      const page = await visit();
+      await page.click(`a[href='${key}/']`);
+      await generate(page);
+      await page.reload();
+      await waitForWeek(page);
+      assert.deepEqual(page.complaints, []);
+      const asked = page.requests.filter((one) => !one.startsWith("data:"));
+      assert.ok(asked.length > 5, "it asked for its own files");
+      assert.deepEqual(
+        asked.filter((one) => !one.startsWith(address())),
+        []
+      );
+      // Nothing it holds or draws leads out of it either.
+      assert.deepEqual(
+        await page.run(
+          `[...document.querySelectorAll("[href], [src], [action]")].map((one) => new URL(one.getAttribute("href") ?? one.getAttribute("src") ?? one.getAttribute("action"), location.href).href).filter((one) => !one.startsWith(location.origin + "/try/") && !one.startsWith("data:"))`
+        ),
+        []
+      );
+      assert.equal(
+        await page.run(`document.querySelectorAll("script:not([src])").length`),
+        0
+      );
+      await page.close();
+    });
+  });
+}
+
+describe("a browser that keeps nothing", () => {
+  const refuses = {
+    "refuses it": `Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("no", "SecurityError"); } });`,
+    "is full": `Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };`
+  };
+  for (const [what, script] of Object.entries(refuses)) {
+    it(`still builds a week when it ${what}, and forgets it on a reload`, async () => {
+      const page = await browser.page();
+      await page.first(script);
+      await page.goto(address(`${FIRST}/`));
+      await generate(page);
+      assert.equal(await isBuilt(page), true);
+      await page.reload();
+      await waitForGenerate(page);
+      assert.equal(await isBuilt(page), false);
+      assert.deepEqual(page.complaints, []);
+      await page.close();
+    });
+  }
+});
+
+describe("on a phone, and in high contrast", () => {
+  for (const [name, width, height] of [
+    ["a phone", 375, 812],
+    ["a small phone, or 400% zoom", 320, 640]
+  ] as const) {
+    it(`on ${name}: nothing cut off, big enough to press, dark enough to read, and named`, async () => {
+      const page = await visit();
+      await page.size(width, height);
+      assert.deepEqual(await page.run(PROBLEMS), []);
+      // Big to tap: the choices are tall and as wide as the screen allows.
+      const [tall, wide] = (await page.run(`(() => {
+        const { height, width } = document.querySelector(".choice").getBoundingClientRect();
+        return [height, width];
+      })()`)) as [number, number];
+      assert.ok(
+        tall >= 44 && wide >= width / 2,
+        `${String(tall)} by ${String(wide)}`
+      );
+      await page.click(`a[href='${LAST}/']`);
+      await generate(page);
+      assert.deepEqual(await page.run(PROBLEMS), []);
+      await isPreview(page);
+      await page.close();
+    });
+  }
+
+  it("in high contrast, focus is seen on the choices and the way back", async () => {
+    const page = await visit();
+    await page.prefers("forced-colors", "active");
+    const ring = (): Promise<unknown> =>
+      page.run(`(() => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement);
+        return outlineStyle !== "none" && parseFloat(outlineWidth) >= 2;
+      })()`);
+    await page.press("Tab");
+    assert.equal(await ring(), true);
+    await page.press("Enter");
+    await arrived(page, `/try/${FIRST}/`);
+    await page.prefers("forced-colors", "active");
+    await waitForGenerate(page);
+    await page.press("Tab");
+    assert.equal(await focused(page), "All Camps");
+    assert.equal(await ring(), true);
+    await page.close();
+  });
+});
+
+describe(
+  "pictures",
+  { skip: process.env["TRIAL_PICTURES"] === undefined },
+  () => {
+    it("of the choice, a camp ready, building, built and another chosen", async () => {
+      const folder = process.env["TRIAL_PICTURES"] ?? "";
+      mkdirSync(folder, { recursive: true });
+      for (const [size, width, height] of [
+        ["desktop", 1280, 800],
+        ["phone", 375, 812]
+      ] as const) {
+        const page = await visit();
+        await page.size(width, height);
+        const shot = async (what: string): Promise<void> => {
+          writeFileSync(
+            path.join(folder, `${size}-${what}.png`),
+            await page.picture()
+          );
+        };
+        await page.until("document.querySelector('.choice') !== null");
+        await shot("1-choice");
+        await page.click(`a[href='${FIRST}/']`);
+        await waitForGenerate(page);
+        await shot("2-first-ready");
+        await generate(page);
+        await shot("3-first-built");
+        await page.click(".trial-bar a");
+        await arrived(page, "/try/");
+        await page.click(`a[href='${LAST}/']`);
+        await waitForGenerate(page);
+        await shot("4-another-camp-chosen");
+        await page.click(GENERATE);
+        await page.until(
+          "document.querySelector('.busy')?.checkVisibility() === true"
+        );
+        await shot("5-building");
+        await page.until("document.querySelector('.notice') !== null");
+        await waitForWeek(page);
+        // The day the elective set is on.
+        await page.click("[data-day='2026-07-08']");
+        await shot("6-built-with-electives");
+        await page.close();
+      }
+    });
+  }
+);

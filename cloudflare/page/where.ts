@@ -1,0 +1,29 @@
+/**
+ * Where the page's records are, and which week it opens. This is the real page's: the camp's own
+ * Worker, and the week the address names. The open trial builds another file in its place
+ * (`trial/where.ts`, build/trial.ts), so nothing here can be reached from it.
+ */
+import type { CampRecords, WhatToRead } from "../../screens/records/records.ts";
+import { recordsOnTheWeb } from "../../screens/records/web.ts";
+
+export interface Opening {
+  readonly records: CampRecords;
+  readonly what: WhatToRead;
+  /** Where the page's own files are, from the page: its core, and the worker that runs it. */
+  readonly files: string;
+}
+
+export function opening(): Opening {
+  const asked = new URLSearchParams(location.search);
+  return {
+    // The page is at the base path, with a / at its end (src/page.ts).
+    records: recordsOnTheWeb(new URL(".", location.href).href.slice(0, -1)),
+    files: "",
+    what: {
+      what: "week",
+      season: asked.get("season") ?? "",
+      program: asked.get("program") ?? "",
+      week: asked.get("week") ?? ""
+    }
+  };
+}

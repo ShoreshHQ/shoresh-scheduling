@@ -1,0 +1,1226 @@
+{
+  "season": {
+    "id": "season",
+    "name": "Medium Camp",
+    "startDate": "2026-07-06",
+    "endDate": "2026-07-10",
+    "numberedDays": false,
+    "shrinkShortWeek": false
+  },
+  "program": {
+    "id": "p2",
+    "name": "Day Camp",
+    "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+  },
+  "week": {
+    "id": "w2",
+    "name": "Week 1",
+    "startDate": "2026-07-06",
+    "endDate": "2026-07-10"
+  },
+  "campWords": [
+    {
+      "term": "Group",
+      "singular": "Bunk",
+      "plural": "Bunks"
+    },
+    {
+      "term": "Week",
+      "singular": "Session",
+      "plural": "Sessions"
+    }
+  ],
+  "divisions": [
+    {
+      "id": "div1",
+      "name": "Lower Camp",
+      "noDivision": false,
+      "sortOrder": 1
+    },
+    {
+      "id": "div2",
+      "name": "Middle Camp",
+      "noDivision": false,
+      "sortOrder": 2
+    },
+    {
+      "id": "div3",
+      "name": "Upper Camp",
+      "noDivision": false,
+      "sortOrder": 3
+    }
+  ],
+  "groups": [
+    {
+      "id": "g00",
+      "name": "Acorns",
+      "division": "div1",
+      "availability": "AllDay",
+      "sortOrder": 1
+    },
+    {
+      "id": "g01",
+      "name": "Badgers",
+      "division": "div1",
+      "availability": "AllDay",
+      "sortOrder": 2
+    },
+    {
+      "id": "g02",
+      "name": "Cardinals",
+      "division": "div1",
+      "availability": "AllDay",
+      "sortOrder": 3
+    },
+    {
+      "id": "g03",
+      "name": "Dragonflies",
+      "division": "div1",
+      "availability": "AllDay",
+      "sortOrder": 4
+    },
+    {
+      "id": "g04",
+      "name": "Eagles",
+      "division": "div2",
+      "availability": "AllDay",
+      "sortOrder": 5
+    },
+    {
+      "id": "g05",
+      "name": "Foxes",
+      "division": "div2",
+      "availability": "AllDay",
+      "sortOrder": 6
+    },
+    {
+      "id": "g06",
+      "name": "Geckos",
+      "division": "div2",
+      "availability": "AllDay",
+      "sortOrder": 7
+    },
+    {
+      "id": "g07",
+      "name": "Herons",
+      "division": "div2",
+      "availability": "AllDay",
+      "sortOrder": 8
+    },
+    {
+      "id": "g08",
+      "name": "Ibises",
+      "division": "div3",
+      "availability": "MorningOnly",
+      "sortOrder": 9
+    },
+    {
+      "id": "g09",
+      "name": "Jays",
+      "division": "div3",
+      "availability": "AfternoonOnly",
+      "sortOrder": 10
+    },
+    {
+      "id": "g10",
+      "name": "Kestrels",
+      "division": "div3",
+      "availability": "AllDay",
+      "sortOrder": 11
+    }
+  ],
+  "timeBlocks": [
+    {
+      "id": "b0",
+      "name": "Period 1",
+      "startTime": "08:00",
+      "endTime": "08:45",
+      "partOfDay": "Morning",
+      "sortOrder": 1
+    },
+    {
+      "id": "b1",
+      "name": "Period 2",
+      "startTime": "09:00",
+      "endTime": "09:45",
+      "partOfDay": "Morning",
+      "sortOrder": 2
+    },
+    {
+      "id": "b2",
+      "name": "Period 3",
+      "startTime": "10:00",
+      "endTime": "10:45",
+      "partOfDay": "Morning",
+      "sortOrder": 3
+    },
+    {
+      "id": "b3",
+      "name": "Period 4",
+      "startTime": "11:00",
+      "endTime": "11:45",
+      "partOfDay": "Morning",
+      "sortOrder": 4
+    },
+    {
+      "id": "b4",
+      "name": "Period 5",
+      "startTime": "12:00",
+      "endTime": "12:45",
+      "partOfDay": "Afternoon",
+      "sortOrder": 5
+    },
+    {
+      "id": "b5",
+      "name": "Period 6",
+      "startTime": "13:00",
+      "endTime": "13:45",
+      "partOfDay": "Afternoon",
+      "sortOrder": 6
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc0",
+      "name": "Arts Barn",
+      "groupsThatFit": 3,
+      "area": "Main Building",
+      "sortOrder": 1
+    },
+    {
+      "id": "loc1",
+      "name": "Gym",
+      "groupsThatFit": 2,
+      "area": "Main Building",
+      "sortOrder": 2
+    },
+    {
+      "id": "loc2",
+      "name": "Nature Center",
+      "groupsThatFit": 1,
+      "area": null,
+      "sortOrder": 3
+    },
+    {
+      "id": "loc3",
+      "name": "Lake Dock",
+      "groupsThatFit": 2,
+      "area": "Lakefront",
+      "sortOrder": 4
+    },
+    {
+      "id": "loc4",
+      "name": "Main Field",
+      "groupsThatFit": 4,
+      "area": "Upper Fields",
+      "sortOrder": 5
+    }
+  ],
+  "activities": [
+    {
+      "id": "a0",
+      "name": "Swim",
+      "location": "loc3",
+      "length": 1,
+      "timesPerWeekMin": 2,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 3,
+      "noGroupLimit": false,
+      "sameDivisionOnly": true,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": true,
+      "rainPlan": "a3",
+      "sortOrder": 1
+    },
+    {
+      "id": "a1",
+      "name": "Archery",
+      "location": "loc4",
+      "length": 1,
+      "timesPerWeekMin": 2,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 4,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "High",
+      "earlyWeekCount": 1,
+      "earlyWeekByDay": "Wednesday",
+      "outdoor": true,
+      "rainPlan": "a10",
+      "sortOrder": 2
+    },
+    {
+      "id": "a10",
+      "name": "Basketball",
+      "location": "loc1",
+      "length": 1,
+      "timesPerWeekMin": 1,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": null,
+      "noGroupLimit": true,
+      "sameDivisionOnly": false,
+      "priority": "High",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 11
+    },
+    {
+      "id": "a2",
+      "name": "Arts & Crafts",
+      "location": "loc0",
+      "length": 1,
+      "timesPerWeekMin": 1,
+      "timesPerWeekMax": 1,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 2,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 3
+    },
+    {
+      "id": "a3",
+      "name": "Dance",
+      "location": "loc1",
+      "length": 1,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 3,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "High",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 4
+    },
+    {
+      "id": "a4",
+      "name": "Canoeing",
+      "location": "loc3",
+      "length": 2,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": null,
+      "noWeeklyMax": true,
+      "groupsAtOnce": null,
+      "noGroupLimit": true,
+      "sameDivisionOnly": true,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": true,
+      "rainPlan": "a5",
+      "sortOrder": 5
+    },
+    {
+      "id": "a5",
+      "name": "Music",
+      "location": null,
+      "length": 1,
+      "timesPerWeekMin": 1,
+      "timesPerWeekMax": 2,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 4,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "High",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 6
+    },
+    {
+      "id": "a6",
+      "name": "Ropes Course",
+      "location": "loc4",
+      "length": 2,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": 1,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 3,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "High",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": true,
+      "rainPlan": "a10",
+      "sortOrder": 7
+    },
+    {
+      "id": "a7",
+      "name": "Woodshop",
+      "location": "loc0",
+      "length": 2,
+      "timesPerWeekMin": 2,
+      "timesPerWeekMax": 5,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 1,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 8
+    },
+    {
+      "id": "a8",
+      "name": "Nature Walk",
+      "location": "loc2",
+      "length": 1,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": null,
+      "noGroupLimit": true,
+      "sameDivisionOnly": false,
+      "priority": "Low",
+      "earlyWeekCount": 1,
+      "earlyWeekByDay": "Tuesday",
+      "outdoor": true,
+      "rainPlan": "a2",
+      "sortOrder": 9
+    },
+    {
+      "id": "a9",
+      "name": "Drama",
+      "location": "loc1",
+      "length": 1,
+      "timesPerWeekMin": 0,
+      "timesPerWeekMax": 3,
+      "noWeeklyMax": false,
+      "groupsAtOnce": 2,
+      "noGroupLimit": false,
+      "sameDivisionOnly": false,
+      "priority": "Low",
+      "earlyWeekCount": null,
+      "earlyWeekByDay": null,
+      "outdoor": false,
+      "rainPlan": null,
+      "sortOrder": 10
+    }
+  ],
+  "eligibilities": [
+    {
+      "id": "a1-e0",
+      "activity": "a1",
+      "division": "div2",
+      "group": null
+    },
+    {
+      "id": "a1-e1",
+      "activity": "a1",
+      "division": "div3",
+      "group": null
+    },
+    {
+      "id": "a2-e0",
+      "activity": "a2",
+      "division": "div1",
+      "group": null
+    },
+    {
+      "id": "a6-e0",
+      "activity": "a6",
+      "division": "div3",
+      "group": null
+    },
+    {
+      "id": "a9-e0",
+      "activity": "a9",
+      "division": null,
+      "group": "g08"
+    },
+    {
+      "id": "a10-e0",
+      "activity": "a10",
+      "division": "div1",
+      "group": null
+    },
+    {
+      "id": "a10-e1",
+      "activity": "a10",
+      "division": "div2",
+      "group": null
+    }
+  ],
+  "offTimes": [
+    {
+      "id": "ot1",
+      "activity": "a0",
+      "day": "Wednesday",
+      "timeBlock": null
+    },
+    {
+      "id": "ot2",
+      "activity": "a5",
+      "day": null,
+      "timeBlock": "b0"
+    },
+    {
+      "id": "ot3",
+      "activity": "a4",
+      "day": "Friday",
+      "timeBlock": "b4"
+    }
+  ],
+  "staffMembers": [
+    {
+      "id": "s1",
+      "name": "Coach Ash",
+      "sortOrder": 1
+    },
+    {
+      "id": "s2",
+      "name": "Coach Birch",
+      "sortOrder": 2
+    },
+    {
+      "id": "s3",
+      "name": "Coach Cedar",
+      "sortOrder": 3
+    },
+    {
+      "id": "s4",
+      "name": "Coach Dogwood",
+      "sortOrder": 4
+    }
+  ],
+  "leaders": [
+    {
+      "id": "l1",
+      "activity": "a0",
+      "staffMember": "s1"
+    },
+    {
+      "id": "l2",
+      "activity": "a4",
+      "staffMember": "s1"
+    },
+    {
+      "id": "l3",
+      "activity": "a1",
+      "staffMember": "s2"
+    },
+    {
+      "id": "l4",
+      "activity": "a5",
+      "staffMember": "s3"
+    },
+    {
+      "id": "l5",
+      "activity": "a9",
+      "staffMember": "s3"
+    },
+    {
+      "id": "l6",
+      "activity": "a7",
+      "staffMember": "s4"
+    }
+  ],
+  "fixedActivities": [
+    {
+      "id": "fix1",
+      "name": "Lunch",
+      "location": null,
+      "sortOrder": 1
+    }
+  ],
+  "recurringActivities": [
+    {
+      "id": "rec1",
+      "name": "Cabin Clean-Up",
+      "location": null,
+      "sortOrder": 1
+    }
+  ],
+  "electiveSets": [
+    {
+      "id": "a0K5g00000Chug1",
+      "name": "Chugim"
+    }
+  ],
+  "offerings": [
+    {
+      "id": "of1",
+      "electiveSet": "a0K5g00000Chug1",
+      "activity": "a1",
+      "proposed": false,
+      "seats": 12,
+      "noSeatLimit": false
+    },
+    {
+      "id": "of2",
+      "electiveSet": "a0K5g00000Chug1",
+      "activity": "a9",
+      "proposed": true,
+      "seats": null,
+      "noSeatLimit": true
+    },
+    {
+      "id": "of3",
+      "electiveSet": "a0K5g00000Chug1",
+      "activity": "a8",
+      "proposed": false,
+      "seats": 10,
+      "noSeatLimit": false
+    },
+    {
+      "id": "of4",
+      "electiveSet": "a0K5g00000Chug1",
+      "activity": "a6",
+      "proposed": false,
+      "seats": 6,
+      "noSeatLimit": false
+    }
+  ],
+  "weekExceptions": [
+    {
+      "id": "we1",
+      "activity": null,
+      "location": null,
+      "group": "g06",
+      "fixedActivity": null,
+      "recurringActivity": null
+    },
+    {
+      "id": "we2",
+      "activity": "a7",
+      "location": null,
+      "group": null,
+      "fixedActivity": null,
+      "recurringActivity": null
+    },
+    {
+      "id": "we3",
+      "activity": null,
+      "location": "loc2",
+      "group": null,
+      "fixedActivity": null,
+      "recurringActivity": null
+    }
+  ],
+  "schedule": {
+    "option": null,
+    "days": [
+      {
+        "date": "2026-07-06",
+        "blocks": [
+          {
+            "id": "b0",
+            "name": "Period 1",
+            "startTime": "08:00",
+            "endTime": "08:45"
+          },
+          {
+            "id": "b1",
+            "name": "Period 2",
+            "startTime": "09:00",
+            "endTime": "09:45"
+          },
+          {
+            "id": "b2",
+            "name": "Period 3",
+            "startTime": "10:00",
+            "endTime": "10:45"
+          },
+          {
+            "id": "b3",
+            "name": "Period 4",
+            "startTime": "11:00",
+            "endTime": "11:45"
+          },
+          {
+            "id": "b4",
+            "name": "Period 5",
+            "startTime": "12:00",
+            "endTime": "12:45"
+          },
+          {
+            "id": "b5",
+            "name": "Period 6",
+            "startTime": "13:00",
+            "endTime": "13:45"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g00",
+            "name": "Acorns"
+          },
+          {
+            "id": "g01",
+            "name": "Badgers"
+          },
+          {
+            "id": "g02",
+            "name": "Cardinals"
+          },
+          {
+            "id": "g03",
+            "name": "Dragonflies"
+          },
+          {
+            "id": "g04",
+            "name": "Eagles"
+          },
+          {
+            "id": "g05",
+            "name": "Foxes"
+          },
+          {
+            "id": "g06",
+            "name": "Geckos"
+          },
+          {
+            "id": "g07",
+            "name": "Herons"
+          },
+          {
+            "id": "g08",
+            "name": "Ibises"
+          },
+          {
+            "id": "g09",
+            "name": "Jays"
+          },
+          {
+            "id": "g10",
+            "name": "Kestrels"
+          }
+        ],
+        "items": [
+          {
+            "kind": "A",
+            "id": "a0",
+            "name": "Swim"
+          },
+          {
+            "kind": "F",
+            "id": "fix1",
+            "name": "Lunch"
+          }
+        ],
+        "rows": [
+          ",1,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,2,",
+          ",,,,,",
+          ",,,,2,",
+          ",,,,2,"
+        ],
+        "locks": [
+          ",1,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,"
+        ]
+      },
+      {
+        "date": "2026-07-07",
+        "blocks": [
+          {
+            "id": "b0",
+            "name": "Period 1",
+            "startTime": "08:00",
+            "endTime": "08:45"
+          },
+          {
+            "id": "b1",
+            "name": "Period 2",
+            "startTime": "09:00",
+            "endTime": "09:45"
+          },
+          {
+            "id": "b2",
+            "name": "Period 3",
+            "startTime": "10:00",
+            "endTime": "10:45"
+          },
+          {
+            "id": "b3",
+            "name": "Period 4",
+            "startTime": "11:00",
+            "endTime": "11:45"
+          },
+          {
+            "id": "b4",
+            "name": "Period 5",
+            "startTime": "12:00",
+            "endTime": "12:45"
+          },
+          {
+            "id": "b5",
+            "name": "Period 6",
+            "startTime": "13:00",
+            "endTime": "13:45"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g00",
+            "name": "Acorns"
+          },
+          {
+            "id": "g01",
+            "name": "Badgers"
+          },
+          {
+            "id": "g02",
+            "name": "Cardinals"
+          },
+          {
+            "id": "g03",
+            "name": "Dragonflies"
+          },
+          {
+            "id": "g04",
+            "name": "Eagles"
+          },
+          {
+            "id": "g05",
+            "name": "Foxes"
+          },
+          {
+            "id": "g06",
+            "name": "Geckos"
+          },
+          {
+            "id": "g07",
+            "name": "Herons"
+          },
+          {
+            "id": "g08",
+            "name": "Ibises"
+          },
+          {
+            "id": "g09",
+            "name": "Jays"
+          },
+          {
+            "id": "g10",
+            "name": "Kestrels"
+          }
+        ],
+        "items": [
+          {
+            "kind": "F",
+            "id": "fix1",
+            "name": "Lunch"
+          },
+          {
+            "kind": "A",
+            "id": "a3",
+            "name": "Dance"
+          }
+        ],
+        "rows": [
+          ",,,,1,",
+          ",,,,1,",
+          ",,,2,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,,",
+          ",,,,1,",
+          ",,,,1,"
+        ],
+        "locks": [
+          ",,,,,",
+          ",,,,,",
+          ",,,1,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,"
+        ]
+      },
+      {
+        "date": "2026-07-08",
+        "blocks": [
+          {
+            "id": "b0",
+            "name": "Period 1",
+            "startTime": "08:00",
+            "endTime": "08:45"
+          },
+          {
+            "id": "b1",
+            "name": "Period 2",
+            "startTime": "09:00",
+            "endTime": "09:45"
+          },
+          {
+            "id": "b2",
+            "name": "Period 3",
+            "startTime": "10:00",
+            "endTime": "10:45"
+          },
+          {
+            "id": "b3",
+            "name": "Period 4",
+            "startTime": "11:00",
+            "endTime": "11:45"
+          },
+          {
+            "id": "b4",
+            "name": "Period 5",
+            "startTime": "12:00",
+            "endTime": "12:45"
+          },
+          {
+            "id": "b5",
+            "name": "Period 6",
+            "startTime": "13:00",
+            "endTime": "13:45"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g00",
+            "name": "Acorns"
+          },
+          {
+            "id": "g01",
+            "name": "Badgers"
+          },
+          {
+            "id": "g02",
+            "name": "Cardinals"
+          },
+          {
+            "id": "g03",
+            "name": "Dragonflies"
+          },
+          {
+            "id": "g04",
+            "name": "Eagles"
+          },
+          {
+            "id": "g05",
+            "name": "Foxes"
+          },
+          {
+            "id": "g06",
+            "name": "Geckos"
+          },
+          {
+            "id": "g07",
+            "name": "Herons"
+          },
+          {
+            "id": "g08",
+            "name": "Ibises"
+          },
+          {
+            "id": "g09",
+            "name": "Jays"
+          },
+          {
+            "id": "g10",
+            "name": "Kestrels"
+          }
+        ],
+        "items": [
+          {
+            "kind": "E",
+            "id": "a0K5g00000Chug1",
+            "name": "Chugim"
+          },
+          {
+            "kind": "F",
+            "id": "fix1",
+            "name": "Lunch"
+          },
+          {
+            "kind": "A",
+            "id": "a5",
+            "name": "Music"
+          }
+        ],
+        "rows": [
+          ",,1,,2,",
+          ",,1,,2,",
+          ",,1,,2,",
+          ",,1,,2,",
+          ",,1,,2,",
+          ",,1,3,2,",
+          ",,1,,2,",
+          ",,1,,2,",
+          ",,1,,,",
+          ",,,,2,",
+          ",,1,,2,"
+        ],
+        "locks": [
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,1,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,",
+          ",,,,,"
+        ]
+      },
+      {
+        "date": "2026-07-09",
+        "blocks": [
+          {
+            "id": "b0",
+            "name": "Period 1",
+            "startTime": "08:00",
+            "endTime": "08:45"
+          },
+          {
+            "id": "b1",
+            "name": "Period 2",
+            "startTime": "09:00",
+            "endTime": "09:45"
+          },
+          {
+            "id": "b2",
+            "name": "Period 3",
+            "startTime": "10:00",
+            "endTime": "10:45"
+          },
+          {
+            "id": "b3",
+            "name": "Period 4",
+            "startTime": "11:00",
+            "endTime": "11:45"
+          },
+          {
+            "id": "b4",
+            "name": "Period 5",
+            "startTime": "12:00",
+            "endTime": "12:45"
+          },
+          {
+            "id": "b5",
+            "name": "Period 6",
+            "startTime": "13:00",
+            "endTime": "13:45"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g00",
+            "name": "Acorns"
+          },
+          {
+            "id": "g01",
+            "name": "Badgers"
+          },
+          {
+            "id": "g02",
+            "name": "Cardinals"
+          },
+          {
+            "id": "g03",
+            "name": "Dragonflies"
+          },
+          {
+            "id": "g04",
+            "name": "Eagles"
+          },
+          {
+            "id": "g05",
+            "name": "Foxes"
+          },
+          {
+            "id": "g06",
+            "name": "Geckos"
+          },
+          {
+            "id": "g07",
+            "name": "Herons"
+          },
+          {
+            "id": "g08",
+            "name": "Ibises"
+          },
+          {
+            "id": "g09",
+            "name": "Jays"
+          },
+          {
+            "id": "g10",
+            "name": "Kestrels"
+          }
+        ],
+        "items": [
+          {
+            "kind": "F",
+            "id": "fix1",
+            "name": "Lunch"
+          }
+        ],
+        "rows": [
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,1,",
+          ",,,,,",
+          ",,,,1,",
+          ",,,,1,"
+        ],
+        "locks": []
+      },
+      {
+        "date": "2026-07-10",
+        "blocks": [
+          {
+            "id": "b0",
+            "name": "Period 1",
+            "startTime": "08:00",
+            "endTime": "08:45"
+          },
+          {
+            "id": "b1",
+            "name": "Period 2",
+            "startTime": "09:00",
+            "endTime": "09:45"
+          },
+          {
+            "id": "b2",
+            "name": "Period 3",
+            "startTime": "10:00",
+            "endTime": "10:45"
+          },
+          {
+            "id": "b3",
+            "name": "Period 4",
+            "startTime": "11:00",
+            "endTime": "11:45"
+          },
+          {
+            "id": "b4",
+            "name": "Period 5",
+            "startTime": "12:00",
+            "endTime": "12:45"
+          },
+          {
+            "id": "b5",
+            "name": "Period 6",
+            "startTime": "13:00",
+            "endTime": "13:45"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g00",
+            "name": "Acorns"
+          },
+          {
+            "id": "g01",
+            "name": "Badgers"
+          },
+          {
+            "id": "g02",
+            "name": "Cardinals"
+          },
+          {
+            "id": "g03",
+            "name": "Dragonflies"
+          },
+          {
+            "id": "g04",
+            "name": "Eagles"
+          },
+          {
+            "id": "g05",
+            "name": "Foxes"
+          },
+          {
+            "id": "g06",
+            "name": "Geckos"
+          },
+          {
+            "id": "g07",
+            "name": "Herons"
+          },
+          {
+            "id": "g08",
+            "name": "Ibises"
+          },
+          {
+            "id": "g09",
+            "name": "Jays"
+          },
+          {
+            "id": "g10",
+            "name": "Kestrels"
+          }
+        ],
+        "items": [
+          {
+            "kind": "F",
+            "id": "fix1",
+            "name": "Lunch"
+          },
+          {
+            "kind": "R",
+            "id": "rec1",
+            "name": "Cabin Clean-Up"
+          }
+        ],
+        "rows": [
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,1,2",
+          ",,,,,",
+          ",,,,1,2",
+          ",,,,1,2"
+        ],
+        "locks": []
+      }
+    ],
+    "notes": null
+  }
+}

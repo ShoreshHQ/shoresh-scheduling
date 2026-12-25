@@ -2,7 +2,6 @@
  * The week screen in a browser: draws what the open week says (screens/week/open-week.ts), and passes
  * on what the person does. Which week is in the address: `?season=…&program=…&week=…`.
  */
-import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import {
   openWeek,
   type Action,
@@ -13,6 +12,7 @@ import { drawChecks } from "./checks-view.ts";
 import { coreInBackground } from "./core-in-background.ts";
 import { make } from "./dom.ts";
 import { drawDay } from "./grid-view.ts";
+import { opening } from "./where.ts";
 
 const NAMES: Readonly<Record<Action, string>> = {
   generate: "Generate a schedule",
@@ -34,17 +34,11 @@ function found(id: string): HTMLElement {
 
 const root = found("week");
 const status = found("said");
-const asked = new URLSearchParams(location.search);
+const { records, what, files } = opening();
 const week = openWeek(
-  // The page is at the base path, with a / at its end (src/page.ts).
-  recordsOnTheWeb(new URL(".", location.href).href.slice(0, -1)),
-  coreInBackground("engine.wasm", "core-worker.js"),
-  {
-    what: "week",
-    season: asked.get("season") ?? "",
-    program: asked.get("program") ?? "",
-    week: asked.get("week") ?? ""
-  }
+  records,
+  coreInBackground(`${files}engine.wasm`, `${files}core-worker.js`),
+  what
 );
 
 function button(
