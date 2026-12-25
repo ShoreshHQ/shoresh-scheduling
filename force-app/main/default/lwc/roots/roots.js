@@ -17,6 +17,7 @@ import {
 } from "c/rootsFaces";
 import { createMotion, smooth, W_MOVE } from "c/motion";
 import { looksOf } from "c/rootsLooks";
+import { showWithSeats } from "./seats";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const COARSE_POINTER = "(pointer: coarse)";
@@ -210,14 +211,15 @@ export default class Roots extends LightningElement {
     }
     const mine = ++this.reading;
     try {
-      const table = await getTable({ seasonId });
-      if (mine === this.reading) {
-        this.table = table;
-        this.handTable = table;
-        this.handTableSeason = seasonId;
-        this.tableRead = true;
-        this.refreshHand();
-      }
+      showWithSeats(seasonId, await getTable({ seasonId }), (table) => {
+        if (mine === this.reading) {
+          this.table = table;
+          this.handTable = table;
+          this.handTableSeason = seasonId;
+          this.tableRead = true;
+          this.refreshHand();
+        }
+      });
     } catch (e) {
       // The table still draws everything the setup holds; the schedule cards show their
       // outlines, and the director is told why the rest is missing (never silently).
