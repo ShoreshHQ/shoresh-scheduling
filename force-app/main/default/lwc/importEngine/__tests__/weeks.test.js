@@ -883,6 +883,79 @@ describe("INGEST-4.11: a special day in a camp of two programs covers both", () 
     );
     expect(seniorWeek2.days.map((d) => d.date)).toContain("2027-07-09");
   });
+
+  /** The camp once these files are in it: the special day they made, called this, at these times. */
+  const cameIn = (name, change = (periods) => periods) => {
+    const first = existingSetup({ weeks });
+    const [day] = planFor(
+      propose(files, first),
+      first,
+      "a00000000000001AAA"
+    ).specialDays;
+    return {
+      ...first,
+      special: {
+        specialDays: [{ Id: "sd1", Name: name }],
+        specialEvents: [],
+        briefs: [
+          {
+            itemId: "sd1",
+            periods: change(
+              day.grid.b.map(([, block, startTime, endTime]) => ({
+                name: block,
+                startTime,
+                endTime,
+                items: []
+              }))
+            ),
+            days: [{ weekId: "w2", day: "Friday" }]
+          }
+        ]
+      }
+    };
+  };
+  const seniorsWeek2 = (existing) => {
+    const p = propose(files, existing);
+    const plan = planFor(p, existing, "a00000000000001AAA");
+    expect(plan.specialDays).toEqual([]);
+    return {
+      days: plan.versions
+        .find((v) => v.programKey === p.timetables[1].key && v.weekId === "w2")
+        .days.map((d) => d.date),
+      listed: p.unmatched.filter(
+        (u) => u.why === "specialDayTaken" && seniors.includes(u.group)
+      ).length
+    };
+  };
+
+  it("INGEST-4.22: the same files again bring in the same weeks: the other program's Friday is still the special day's", () => {
+    // Called something else since, it is still that day.
+    for (const name of ["Week 2 Friday", "Beach Day"]) {
+      const { days, listed } = seniorsWeek2(cameIn(name));
+      expect(days).toEqual([
+        "2027-07-05",
+        "2027-07-06",
+        "2027-07-07",
+        "2027-07-08"
+      ]);
+      expect(listed).toBe(late.length * seniors.length);
+    }
+  });
+
+  it("INGEST-4.22 counter-case: a special day of other times is the camp's own, and the other program's Friday stays under it", () => {
+    for (const change of [
+      (periods) => periods.slice(1),
+      (periods) => [
+        ...periods,
+        { name: "Bonfire", startTime: "20:00", endTime: "21:00", items: [] }
+      ],
+      () => []
+    ]) {
+      const { days, listed } = seniorsWeek2(cameIn("Color War", change));
+      expect(days).toContain("2027-07-09");
+      expect(listed).toBe(0);
+    }
+  });
 });
 
 describe("INGEST-4.12: a day with its own times every week", () => {

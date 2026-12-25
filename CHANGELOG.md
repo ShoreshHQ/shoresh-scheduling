@@ -73,6 +73,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Import last year links an elective's double periods also when one day of the week has its own
+  times (a short Friday), and reads how long an activity runs the same way; importing the same
+  files again no longer adds a second copy of a week beside a special day (2026-12-25).
 - When two time blocks or bunks in an imported week are kept as one, the week holds that block or
   bunk once, and whatever had no room is listed instead of going missing, also when the week is
   copied, restored or published (2026-12-25, #861).
