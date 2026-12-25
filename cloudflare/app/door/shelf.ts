@@ -610,17 +610,18 @@ export async function openShelf(where: string): Promise<Shelf> {
         console.error("What this tab kept can't be read, so it isn't used.");
       }
     }
-    // New here; or a copy of a tab that is still open, which keeps its own from now on.
+    // New here; or a copy, as far as anyone can tell: it keeps its own from now on.
     const mine = await newOne();
     await held(LOCK + mine.id);
-    const { file, started } = read.which;
+    const { file } = read.which;
+    const started = read.which.started || Date.now();
     const shelf = new InDatabase(
       db,
       mine,
       {
         ...read,
         head: null,
-        which: { ...EMPTY.which, file, started: started || Date.now() }
+        which: { ...EMPTY.which, file, started }
       },
       isLost
     );
@@ -632,7 +633,7 @@ export async function openShelf(where: string): Promise<Shelf> {
       all: () => read.rows as KeptRow[]
     });
     const key = await crypto.subtle.exportKey("jwk", mine.key);
-    tab.setItem(where, JSON.stringify({ id: mine.id, key }));
+    tab.setItem(where, JSON.stringify({ id: mine.id, key, started }));
     return shelf;
   } catch (error) {
     if (error instanceof TooSlow || error instanceof DayOver) {
