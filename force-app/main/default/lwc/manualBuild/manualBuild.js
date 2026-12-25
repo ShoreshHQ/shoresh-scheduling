@@ -696,7 +696,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.dayReadable) {
         items.push({
           value: "clear-day",
-          label: "Clear day",
+          label: "Clear Day",
           dataId: "clear-day",
           disabled: clearHeld
         });
@@ -704,7 +704,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.canCopyDay) {
         items.push({
           value: "copy-day",
-          label: "Copy day to…",
+          label: "Copy Day To…",
           dataId: "copy-day",
           disabled,
           children: this.copyTargets.map((target) => ({
@@ -718,7 +718,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     if (this.isGroup) {
       items.push({
         value: "clear-group-day",
-        label: "Clear day",
+        label: "Clear Day",
         dataId: "clear-group-day",
         disabled: clearHeld,
         children: this.clearDayTargets.map((target) => ({
@@ -759,7 +759,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   }
 
   get clearWeekLabel() {
-    return `Clear ${this.t.sIn("Week")}`;
+    return `Clear ${this.t.s("Week")}`;
   }
 
   /** The week Copy day to… can copy to: the week's other days, and all of them at once. */
@@ -768,7 +768,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       .filter((d) => d.index !== this.dayIndex)
       .map((d) => ({ value: String(d.index), label: d.label }));
     return others.length > 1
-      ? [...others, { value: "all", label: "All other days" }]
+      ? [...others, { value: "all", label: "All Other Days" }]
       : others;
   }
 

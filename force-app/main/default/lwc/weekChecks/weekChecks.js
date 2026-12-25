@@ -53,6 +53,8 @@ export { checkLines } from "./lines";
  */
 export default class WeekChecks extends LightningElement {
   @api measure;
+  // A week built by hand is Open and short until it is done: those are counted, not marked.
+  @api byHand = false;
   // The camp's words, for an under or over row's unit ("2 bunks short").
   @api terms;
   _resetKey;
@@ -74,7 +76,7 @@ export default class WeekChecks extends LightningElement {
   // After Accept: focus goes to the line now at this place in the list ({ index }).
   focusAfterRender = null;
   // What lookchange last said.
-  told = "";
+  told = { words: "", marked: false };
 
   @api
   get resetKey() {
@@ -188,6 +190,16 @@ export default class WeekChecks extends LightningElement {
   }
   get hasRows() {
     return this.rowWords !== "";
+  }
+  /** Whether it brings the needs-a-look mark: anything does, but by hand only a real problem. */
+  get marked() {
+    if (!this.byHand) {
+      return this.hasRows;
+    }
+    return (
+      this.overRows.length + this.lookRows.length + this.noteRows.length > 0 ||
+      !!this.acceptProblem
+    );
   }
   handleKeydown(event) {
     moveWithin(event, this.rows());
@@ -328,11 +340,10 @@ export default class WeekChecks extends LightningElement {
   }
 
   renderedCallback() {
-    if (this.told !== this.rowWords) {
-      this.told = this.rowWords;
-      this.dispatchEvent(
-        new CustomEvent("lookchange", { detail: { words: this.told } })
-      );
+    const look = { words: this.rowWords, marked: this.marked };
+    if (this.told.words !== look.words || this.told.marked !== look.marked) {
+      this.told = look;
+      this.dispatchEvent(new CustomEvent("lookchange", { detail: look }));
     }
     const focus = this.focusAfterRender;
     if (!focus) {

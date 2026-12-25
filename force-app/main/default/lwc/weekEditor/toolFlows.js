@@ -151,7 +151,7 @@ export function rainyItem(page) {
     }));
   return {
     value: "rainy",
-    label: "Rainy day…",
+    label: "Rainy Day…",
     dataId: "rainy-day",
     disabled: !!page.restoring || page.keepingVersion || page.busy,
     children

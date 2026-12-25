@@ -1,4 +1,5 @@
 @import "c/tokens";
+@import "c/scheduleBar";
 
 /* The editor sits in its host as a plain block. */
 :host {
@@ -8,74 +9,6 @@
 /* Shoresh desktop's schedule screen (ScheduleScreen.jsx and its views), in Salesforce's tokens. */
 .schedules {
   position: relative;
-}
-
-/*
- * The rail (docs/design/manual-build.html #b, spacing-spec.md part 2; Greg 2026-12-25): one item
- * tall plus the zone's inset. Week, then the days or the bunks, then the views, Build and Publish
- * at the right end. Items 4 apart, a thin line with 8 each side between groups. It sits beside
- * the menu, so how much room it has isn't the window's width: when its parts don't fit on one
- * line they wrap, in order.
- */
-.rail {
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: var(--scheduler-s2);
-  align-items: center;
-  min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
-  padding: var(--scheduler-space-pad);
-  font-family: var(--scheduler-font-sans);
-  font-size: var(--scheduler-font-size);
-  line-height: 1.25;
-  color: var(--scheduler-text-1);
-}
-
-.part,
-.days {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-/* The days, or the bunks (which scroll when there are many), take all the free room, so the views,
-   Build and Publish stay where they are whichever is shown, or neither. */
-.days {
-  flex: 1 1 auto;
-}
-
-.days_scroll {
-  flex-basis: 16rem;
-  min-width: 0;
-}
-
-.part_end {
-  gap: var(--scheduler-space-in-group);
-}
-
-.rail_plan .days,
-.rail_plan .part_end {
-  order: 1;
-}
-
-.group {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-}
-
-/* Many bunks in Group View: the row scrolls rather than pushing the rail apart. */
-.group_scroll {
-  min-width: 0;
-  overflow-x: auto;
-  /* Room for the focus ring, without making the rail taller than with the days. */
-  padding: 2px;
-  margin: -2px 0;
-}
-
-.pill-sub {
-  font-weight: 400;
-  color: var(--scheduler-text-2);
 }
 
 /* Movement: a group and its total, its days beneath. */
@@ -95,30 +28,6 @@
 /* A menu row whose rows are open under it turns its chevron up. */
 .chevron_open {
   transform: rotate(180deg);
-}
-
-/* Narrow: a part takes its own line, and wraps inside itself if it's wider than the frame. */
-@media (max-width: 75em) {
-  .part,
-  .days {
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
-}
-
-/* A phone: too narrow for a menu to open from its item, so the rail's open across it, under it
-   (c/railPop, c/versions, c/weekChecks). Only the rail's: a menu elsewhere
-   stays by its own item. */
-@media (max-width: 40em) {
-  .rail {
-    position: relative;
-    --scheduler-pop-host: static;
-    --scheduler-pop-across: none;
-    --scheduler-pop-left: 0;
-    --scheduler-pop-right: 0;
-    --scheduler-pop-width: auto;
-  }
 }
 
 /* The grid's zone and the drawer's: each with its zone's inset on every side, as wide as each
@@ -264,19 +173,7 @@
   font-weight: 600;
 }
 
-/* The message row under the rail (Greg 2026-11-12: a message never moves the screen): always
-   one line high, empty or not, so the grid under it stays put when a message comes or goes. Two
-   messages at once sit side by side. */
-.messages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--scheduler-s4, 16px);
-  min-height: 32px;
-  margin: 0 0 8px;
-}
-
-/* A refused move: a quiet line under the rail. */
+/* A quiet line in the bar: a refused move, a tool's Undo. */
 .notice {
   margin: 0;
   font-size: 13px;

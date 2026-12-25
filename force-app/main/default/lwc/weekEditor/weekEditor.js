@@ -191,6 +191,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // is shown fresh or rebuilt (c-week-checks scheduleId, resetKey).
   @api checksScheduleId;
   @api checksResetKey;
+  /** Built by hand: Open and short cells are counted, not marked, until something is wrong. */
+  @api byHand = false;
   // The host's check of the week: (days, locks) => checkWeek's answer, plus openCells and notes. Left out,
   // the editor checks the week itself (Manual Build).
   @api checkWith;
@@ -383,19 +385,18 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   // What the week has to look at, in the Build menu's first row's words ("3 Open"); "" for nothing.
   lookWords = "";
+  // Whether that brings the mark on Build.
+  lookMarked = false;
   handleLookChange(event) {
     this.lookWords = event.detail.words;
+    this.lookMarked = event.detail.marked;
   }
   get nothingToLookAt() {
     return !this.lookWords;
   }
-  // Marks a row of the menu that opens a pop-over (c-rail-pop): Why only while it shows, and Edit
-  // only where it is one.
+  // Marks Why as a row of the menu (c-rail-pop) only while it shows.
   get lookRow() {
     return this.lookWords ? "" : null;
-  }
-  get editRow() {
-    return this.planName ? null : "";
   }
   /** The last line was accepted, so Why is gone: focus goes to Edit, now first. */
   handleLooked() {
@@ -424,28 +425,16 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
   }
+  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
+  get showChoice() {
+    return !!this.draft && !this.hasNoDays && !this.planName;
+  }
   get daysClass() {
-    return this.showGroupPills ? "days days_scroll" : "days";
-  }
-  get showDaysLine() {
-    return this.showDayPills || this.showGroupPills;
-  }
-  /** A special day's own schedule has no days or views: its Edit stays beside its name. */
-  get railClass() {
-    return this.planName ? "rail rail_plan" : "rail";
-  }
-  /** One menu for all that is done to the week; a special day's own schedule only edits. */
-  get menuWord() {
-    return this.planName ? "Edit" : "Build";
-  }
-  get menuAlign() {
-    return this.planName ? "left" : "right";
+    return this.isDaily ? "bar-group" : "bar-group bar-choice_held";
   }
   /** "Build, needs a look: 3 Open": what the corner says to the eye. */
   get menuName() {
-    return this.lookWords
-      ? `${this.menuWord}, needs a look: ${this.lookWords}`
-      : null;
+    return this.lookMarked ? `Build, needs a look: ${this.lookWords}` : null;
   }
   /** A season only read has nothing to do here, but may have something to look at. */
   get showMenu() {
@@ -937,9 +926,6 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
           : "scheduler-item pill"
     }));
   }
-  get showDayPills() {
-    return !!this.draft && !this.hasNoDays && this.isDaily && !this.planName;
-  }
   /** Daily, Group and Activity: a week's, not a special day's or event's own schedule. */
   get showViews() {
     return !this.planName;
@@ -948,8 +934,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   dayNameOf(dateValue) {
     return dayNameOf(dateValue, this.planName);
   }
-  get showGroupPills() {
-    return !!this.draft && !this.hasNoDays && this.isGroup;
+  get showGroupPicker() {
+    return this.isGroup;
   }
   get dayWord() {
     return "Day";
@@ -982,23 +968,20 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.letGoOfCells();
   }
 
-  get groupPills() {
+  get groupOptions() {
     // DIV-1.4: two groups of one name shown with their divisions.
     return groups(this.schedule, divisionsOfGroups(this.setup)).map((grp) => ({
-      ...grp,
-      pressed: String(grp.key === this.groupKey),
-      className:
-        grp.key === this.groupKey
-          ? "scheduler-item pill pill_on scheduler-raised"
-          : "scheduler-item pill"
+      value: grp.key,
+      label: grp.note ? `${grp.name} ${grp.note}` : grp.name,
+      name: grp.name
     }));
   }
   get groupGridLabel() {
-    const grp = this.groupPills.find((pill) => pill.key === this.groupKey);
+    const grp = this.groupOptions.find((one) => one.value === this.groupKey);
     return grp ? grp.name : null;
   }
   handleGroup(event) {
-    this.groupKey = event.currentTarget.dataset.key;
+    this.groupKey = event.detail.value;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;

@@ -20,6 +20,9 @@ import {
 import { readRow } from "c/savedRow";
 import { pagesOf, planFromPage } from "./fromFile";
 
+// For focusAfter: the editor's Build menu, which Import is in.
+const BUILD_MENU = "build menu";
+
 // A special schedule has no checks of its own (desktop: special days have no engine): no dots.
 const NO_CHECKS = Object.freeze({ flags: new Map(), placements: [] });
 
@@ -146,12 +149,20 @@ export default class SpecialSchedule extends LightningElement {
       const target = []
         .concat(this.focusAfter)
         .reduce(
-          (found, selector) => found || this.template.querySelector(selector),
+          (found, selector) =>
+            found ||
+            (selector === BUILD_MENU
+              ? this.editor
+              : this.template.querySelector(selector)),
           null
         );
       if (target) {
         this.focusAfter = null;
-        target.focus();
+        if (target === this.editor) {
+          target.focusEditMenu();
+        } else {
+          target.focus();
+        }
       }
     }
   }
@@ -370,15 +381,23 @@ export default class SpecialSchedule extends LightningElement {
     return [
       {
         value: "clear",
-        label: "Clear schedule",
+        label: "Clear Schedule",
         dataId: "clear-schedule",
         disabled: this.controlsDisabled || !this.hasEntries
+      },
+      {
+        value: "import",
+        label: "Import",
+        dataId: "import",
+        disabled: this.importDisabled
       }
     ];
   }
 
   handleEditSelect(event) {
-    if (event.detail.value === "clear") {
+    if (event.detail.value === "import") {
+      this.handleImport();
+    } else if (event.detail.value === "clear") {
       this.ask = {
         action: "clear",
         heading: `Clear ${this.name}?`,
@@ -410,7 +429,7 @@ export default class SpecialSchedule extends LightningElement {
       label: "Clear",
       said: `${this.name} cleared`,
       // Back to Clear schedule when it is still there (a no); after a yes, to Import.
-      back: ['[data-id="clear-unreadable"]', '[data-id="import"]']
+      back: ['[data-id="clear-unreadable"]', BUILD_MENU]
     };
   }
 
@@ -539,7 +558,7 @@ export default class SpecialSchedule extends LightningElement {
           "This can't be undone."
         ],
         label: "Import",
-        back: '[data-id="import"]'
+        back: BUILD_MENU
       };
       return;
     }
@@ -550,7 +569,7 @@ export default class SpecialSchedule extends LightningElement {
         heading: `Replace ${this.frameWords} in ${this.name}?`,
         lines: [...this.frameSaid(outcome.frame, ""), "This can't be undone."],
         label: "Import",
-        back: '[data-id="import"]'
+        back: BUILD_MENU
       };
       return;
     }

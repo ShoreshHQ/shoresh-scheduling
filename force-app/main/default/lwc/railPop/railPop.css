@@ -21,8 +21,15 @@
   justify-content: center;
 }
 
-/* The needs-a-look corner sits on the words' cap height, as in the mock-up. */
+/* The needs-a-look corner sits inside the item's own inset, on the words' cap height, so its coming
+   or going moves nothing (Greg 2026-12-25). */
+[data-id="button"] {
+  position: relative;
+}
+
 .mark {
+  position: absolute;
+  left: calc((var(--scheduler-space-control-x) - 6px) / 2);
   transform: translateY(-3px);
 }
 
