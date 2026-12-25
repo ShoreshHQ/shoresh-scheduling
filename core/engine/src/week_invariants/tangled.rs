@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use super::apart::apart;
 use super::camps::Dice;
 use super::{env, pinned, rules, sweep};
 use crate::random::Mulberry32;
@@ -232,7 +233,7 @@ fn tangled_weeks_keep_the_rules() {
     };
     sweep(&seeds, |seed, _| {
         let camp = tangled_camp(seed);
-        let plain = serde_json::from_str(&camp.to_string().replace('|', "_")).unwrap();
+        let plain = apart(&camp);
         if seed / 2 % 10 == 0 {
             rules::hold(&camp, RUN_WORK)?;
         }

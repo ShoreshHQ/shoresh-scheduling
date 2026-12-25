@@ -4,6 +4,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::apart::apart;
 use crate::random::Mulberry32;
 
 pub(super) struct Dice(pub(super) Mulberry32);
@@ -104,11 +105,17 @@ const TIMES: [(&str, &str); 7] = [
     ("14:00", "15:00"),
 ];
 
+/// [`odd_camp`], its ids ones the door takes.
+pub(super) fn random_camp(seed: u32) -> (Value, Odd) {
+    let (camp, odd) = odd_camp(seed);
+    (apart(&camp), odd)
+}
+
 /// A random camp, small enough to build fast and tight enough to need every step. Half are small,
 /// with a few odd ids each; half are wider, with more groups, activities, lengths and odd ids.
 /// Each half reaches what the other misses ([`super::FOUND`]'s are all small).
 #[allow(clippy::too_many_lines)]
-pub(super) fn random_camp(seed: u32) -> (Value, Odd) {
+pub(super) fn odd_camp(seed: u32) -> (Value, Odd) {
     let wide = seed / 4 % 2 == 1;
     let mut d = Dice(Mulberry32::new(seed));
     let odds = [
