@@ -21,6 +21,7 @@ import {
   holdToItsDay,
   idsHere,
   isOwn,
+  letGo,
   signs,
   unsign
 } from "./tab.ts";
@@ -601,6 +602,7 @@ export async function openShelf(where: string): Promise<Shelf> {
         if (isMine) {
           return new InDatabase(db, before, read, false);
         }
+        letGo(LOCK + before.id);
       } catch (error) {
         if (error instanceof TooSlow || error instanceof DayOver) {
           throw error;

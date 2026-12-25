@@ -232,9 +232,12 @@ describe("where a camp is kept", () => {
       assert.equal((await isThere("Two"))["c"], "Barn");
       // Folded.
       await page.evaluate(async () => {
-        for (let n = 0; n < 205; n++) {
-          await (globalThis as unknown as Here).save([["a", String(n)]]);
-        }
+        // All asked at once: a slow computer's pause between two would fold the log before the last.
+        await Promise.all(
+          Array.from({ length: 205 }, (_, n) =>
+            (globalThis as unknown as Here).save([["a", String(n)]])
+          )
+        );
       });
       await folded(page);
       assert.equal((await isThere("Two"))["a"], "204");
@@ -693,11 +696,13 @@ describe("where a camp is kept", () => {
     alone(async (page) => {
       await open(page);
       await page.evaluate(async () => {
-        for (let n = 0; n < 205; n++) {
-          await (globalThis as unknown as Here).save([
-            [`r${String(n % 7)}`, `Name ${String(n)}`]
-          ]);
-        }
+        await Promise.all(
+          Array.from({ length: 205 }, (_, n) =>
+            (globalThis as unknown as Here).save([
+              [`r${String(n % 7)}`, `Name ${String(n)}`]
+            ])
+          )
+        );
       });
       assert.ok((await places(page)).length > 200, "never while saving");
       await folded(page);
