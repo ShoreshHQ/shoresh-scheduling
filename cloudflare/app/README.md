@@ -119,8 +119,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (`other-programs.ts`). Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
   removes only what the picture it was asked from showed (`elective-clear.ts`). A day a special day replaces is read from
   the special day's own schedule, as Salesforce does (ELECT-4.8; `withSpecialDays` in `elective-run.ts`): its own time
-  blocks are the set's times, the regular cells under it are not, and one with no schedule yet holds no time. What
-  other programs do at the same place then reads their regular days, as Salesforce does.
+  blocks are the set's times, the regular cells under it are not, and one with no schedule yet holds no time. On such a
+  day only its own schedule counts at a place: no other program's regular day is, as Salesforce does (ELECT-5.13).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core;
   `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and

@@ -520,6 +520,24 @@ describe("Finalize", () => {
       assert.equal((await finalize()).run["status"], "Final");
     });
 
+    it("counts only the special day's own schedule on a day it replaces, never another program's regular day (ELECT-5.13)", async () => {
+      await refuses(() => finalize(), IN_USE);
+      await putOnWith("Wednesday", ownBlocks);
+      await assign();
+      // The Teens' Archery is on their regular Wednesday, which is not happening: not counted.
+      assert.equal((await finalize()).run["status"], "Final");
+    });
+
+    it("still refuses a real clash inside the special day's own schedule, with no other program named (ELECT-5.13)", async () => {
+      await putOnWith("Wednesday", ownBlocks);
+      await assign();
+      await edit(() => ({ groupsThatFit: 1 }), "locations", FIELD);
+      await refuses(
+        () => finalize(),
+        "Double-booked on the schedule (Archery Field, Day 3, Period 3). Fix it, then finalize."
+      );
+    });
+
     it("counts its published week in place of its set times, and never a draft", async () => {
       await teensWeek("Draft", true);
       await refuses(() => finalize(), IN_USE);
@@ -708,6 +726,64 @@ describe("Finalize", () => {
   });
 });
 
+type Built = Awaited<ReturnType<CampInTab["weeks"]>>[number]["days"][number];
+const putOnWith = async (
+  day: string,
+  planOf: (
+    plan: { revision: number } & Pick<
+      Built,
+      "blocks" | "groups" | "items" | "rows"
+    >
+  ) => object | null
+): Promise<void> => {
+  const { days } = (await camp.weeks())[0] ?? { days: [] };
+  const from = days.find(({ date }) => date === WEDNESDAY);
+  assert.ok(from);
+  const { blocks, groups, items, rows } = from;
+  await camp.changeSetup(
+    () =>
+      ({
+        rows: [
+          {
+            do: "add",
+            kind: "specialDays",
+            row: {
+              id: "color-war",
+              name: "Color War",
+              notes: null,
+              sortOrder: 1,
+              plan: planOf({ revision: 1, blocks, groups, items, rows })
+            }
+          },
+          {
+            do: "add",
+            kind: "specialDates",
+            row: {
+              id: "on-it",
+              week: "w2",
+              day,
+              specialDay: "color-war",
+              specialEvent: null
+            }
+          }
+        ]
+      }) as never,
+    { of: OPEN_SEASON }
+  );
+};
+/** A copy of the day's own schedule with time blocks of its own, so no time of the day under it matches. */
+const ownBlocks = (plan: {
+  blocks: readonly object[];
+}): { blocks: object[] } => ({
+  ...plan,
+  blocks: plan.blocks.map((one) => ({
+    ...one,
+    id: `sb-${(one as { id: string }).id}`
+  }))
+});
+const timesOf = (view: View): string[] =>
+  view.times.map(({ day, blockId }) => `${String(day)}|${String(blockId)}`);
+
 describe("on a day with a special day (ELECT-4.8)", () => {
   /** On this day, with a schedule of its own the elective set is in, or none. */
   const putOn = async (
@@ -716,64 +792,6 @@ describe("on a day with a special day (ELECT-4.8)", () => {
   ): Promise<void> => {
     await putOnWith(day, (plan) => (withSet ? plan : null));
   };
-  type Built = Awaited<ReturnType<CampInTab["weeks"]>>[number]["days"][number];
-  const putOnWith = async (
-    day: string,
-    planOf: (
-      plan: { revision: number } & Pick<
-        Built,
-        "blocks" | "groups" | "items" | "rows"
-      >
-    ) => object | null
-  ): Promise<void> => {
-    const { days } = (await camp.weeks())[0] ?? { days: [] };
-    const from = days.find(({ date }) => date === WEDNESDAY);
-    assert.ok(from);
-    const { blocks, groups, items, rows } = from;
-    await camp.changeSetup(
-      () =>
-        ({
-          rows: [
-            {
-              do: "add",
-              kind: "specialDays",
-              row: {
-                id: "color-war",
-                name: "Color War",
-                notes: null,
-                sortOrder: 1,
-                plan: planOf({ revision: 1, blocks, groups, items, rows })
-              }
-            },
-            {
-              do: "add",
-              kind: "specialDates",
-              row: {
-                id: "on-it",
-                week: "w2",
-                day,
-                specialDay: "color-war",
-                specialEvent: null
-              }
-            }
-          ]
-        }) as never,
-      { of: OPEN_SEASON }
-    );
-  };
-  /** A copy of the day's own schedule with time blocks of its own, so no time of the day under it matches. */
-  const ownBlocks = (plan: {
-    blocks: readonly object[];
-  }): { blocks: object[] } => ({
-    ...plan,
-    blocks: plan.blocks.map((one) => ({
-      ...one,
-      id: `sb-${(one as { id: string }).id}`
-    }))
-  });
-  const timesOf = (view: View): string[] =>
-    view.times.map(({ day, blockId }) => `${String(day)}|${String(blockId)}`);
-
   it("offers no time on the day under a special day that has no schedule yet, and finalizes nothing there (ELECT-4.8)", async () => {
     const before = await assign();
     assert.ok(timesOf(before).some((one) => one.startsWith(WEDNESDAY)));
@@ -838,6 +856,39 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     const week = (await downloaded()).find(({ day }) => day === WEDNESDAY);
     assert.ok(week);
     assert.ok(week.blocks.every(({ id }) => String(id).startsWith("sb-")));
+  });
+
+  it("counts a place at the special day's own times, so a clash there is refused as on any day (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    await assign();
+    const fits = (groupsThatFit: number) =>
+      edit(() => ({ groupsThatFit }), "locations", "loc2");
+    // Nature Walk, once for each of the three divisions choosing then.
+    await fits(2);
+    await refuses(
+      () => finalize(),
+      "Double-booked on the schedule (Nature Center, Day 3, Period 3). Fix it, then finalize."
+    );
+    await fits(3);
+    assert.equal((await finalize()).run["status"], "Final");
+  });
+
+  it("downloads the elective cells of the special day's own times, and none in the blocks it doesn't have (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    await assign();
+    await finalize();
+    const day = (await downloaded()).find(({ day }) => day === WEDNESDAY);
+    assert.ok(day);
+    const [first] = day.bunks;
+    assert.ok(first);
+    assert.ok(first.cells.length > 0);
+    assert.ok(
+      day.bunks.some(({ cells }) => cells.some(({ kind }) => kind === "E"))
+    );
+    assert.ok(
+      day.blocks.every(({ id }) => String(id).startsWith("sb-")) &&
+        day.blocks.length > 0
+    );
   });
 
   it("lets Clear go once the seats on a special day are final, as on any day (ELECT-4.8)", async () => {
