@@ -784,7 +784,7 @@ const REST_OF_CAMP = " ";
  * changes of area, those days inside, the most first, then the groups' own order. A change is
  * counted between one activity's place and the next one's that day. Anything else placed (a fixed
  * or recurring activity, an event, an elective set) starts the count again, since no schedule can
- * save the walk to it; an Open cell, or an activity with no place, is passed over. Noted, never
+ * save the change to it; an Open cell, or an activity with no place, is passed over. Noted, never
  * something to look at; a camp with no areas gets none.
  */
 function walks(ctx, words) {

@@ -275,7 +275,7 @@ These never bend for Shoresh.
   A change is counted between one activity's place and the next one's that day. Once a camp gives
   one location an area, a location with none is "the rest of camp" (Greg, 2026-12-25). A fixed or
   recurring activity, or anything else placed that isn't an activity, starts the count again, since
-  no schedule can save the walk to it (the coordinator's call, 2026-12-25; Greg was told). The build's
+  no schedule can save the change to it (the coordinator's call, 2026-12-25; Greg was told). The build's
   own last tie-break counts differently for now (GEN-4.6; ADR 0031 says why). An Open
   cell, or an activity with no location, is passed over. A camp with no areas MUST get none (ADR
   0031 piece C). "Looks right" kept for such a line before MUST still be read, and does nothing.

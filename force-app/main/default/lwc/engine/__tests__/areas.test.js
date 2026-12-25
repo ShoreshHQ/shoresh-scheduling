@@ -226,7 +226,7 @@ describe("Areas of camp", () => {
     ).toEqual([["g1", 2]]);
   });
 
-  // No schedule can save the walk to a set time, so the count starts again after it.
+  // No schedule can save the change to a set time, so the count starts again after it.
   it.each(["fixed", "recurring"])(
     "CORE-6.21: a %s activity starts the count again, its own place aside",
     (kind) => {

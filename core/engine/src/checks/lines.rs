@@ -195,7 +195,7 @@ pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
 
 /// How many times one group's day changes area of camp: between one activity's place and the next
 /// one's, a place with no area being the rest of camp. Anything else placed starts the count again,
-/// since no schedule can save the walk to it; an activity with no place is passed over.
+/// since no schedule can save the change to it; an activity with no place is passed over.
 fn area_changes(cx: &Ctx<'_>, mut placed: Vec<&Placed<'_>>) -> usize {
     placed.sort_by_key(|x| x.p.first);
     let mut last: Option<Option<&str>> = None;

@@ -223,7 +223,7 @@ approved by Greg on 2026-11-26.
 
 ### Changed 2026-12-25: movement is a note, not a problem
 
-Greg asked for the walking lines to leave the Why list and be kept as a list of their own. The two
+Greg asked for the changes of area to leave the Why list and be kept as a list of their own. The two
 "Why list" points above are what was built first; this is what holds now (CORE-6.21).
 
 - **Its own result.** The engine gives movement beside what needs a look, never in it: no mark, no
@@ -233,14 +233,16 @@ Greg asked for the walking lines to leave the Why list and be kept as a list of 
 - **A location with no area is the rest of camp**, once the camp gives any location one (Greg,
   2026-12-25). It was passed over before, so a camp that named only its waterfront saw nothing.
 - **A fixed or recurring activity starts the count again**, and its own place isn't counted: no
-  schedule can save that walk. This was the coordinator's call, not Greg's; Greg was told on
+  schedule can save that change. This was the coordinator's call, not Greg's; Greg was told on
   2026-12-25 and hadn't objected when it was written here. Events, electives and trips do the same,
   also our call.
 - **The build's last tie-break (GEN-4.6) counts differently, on purpose for now.** It still passes over
-  a location with no area, and still counts the walk to and from fixed and recurring activities.
+  a location with no area, and still counts changes to and from fixed and recurring activities.
   Counting as the notes do was built and measured on 16 study weeks: about a fifth fewer changes of
-  area, but a group had the same activity on back-to-back days more often (up 15% and 12%). Whether
-  that matters more than walking is a choice about the camp's week, so the build was left as it was.
+  area, but a group had the same activity on back-to-back days more often (up 15% and 12%), so
+  the build was left as it was. Greg decided the same day what it will do, in its own change: only when all
+  else is equal, first avoid the same activity on back-to-back days, then changes of area. Crossing
+  sections isn't the same thing as a lot of walking, so a lower count is a bonus, never a target.
 
 **Choices that are hard to undo after release:** the field `Location__c.Area__c` as free text
 (not a list of areas); areas compared with capitals and spacing aside; the AI's field name

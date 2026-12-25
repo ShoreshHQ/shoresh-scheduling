@@ -10,7 +10,7 @@ placed", what is still needed, priorities met, and its lines:
   since; rain plan full.
 - **Notes:** such as a blank groups fit read as 1.
 - **Movement:** groups that change area of camp often in a day (CORE-6.21): a note, never a problem.
-  Nothing to accept or fix; say it only when asked about walking, or apart from the problems.
+  Nothing to accept or fix; say it only when asked about it, or apart from the problems.
 
 ## How to pass them on
 
