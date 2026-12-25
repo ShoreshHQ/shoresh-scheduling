@@ -104,28 +104,44 @@ describe("c/barFit", () => {
     }
   );
 
-  // The part that gives way: a name this long, its edges 4, beside parts that leave it so much.
+  // What gives way, beside parts that leave so much: the long name, then the week.
   it.each([
-    ["a name with room is whole", 60, 90, "90px"],
-    ["a longer one has what is left", 200, 90, "90px"],
-    ["no room for a few letters: its arrow alone", 200, 30, "0px"],
-    ["a short name fits even there", 22, 30, "30px"],
-    ["nothing is left", 200, -20, "0px"]
-  ])("%s", (_, name, left, gets) => {
+    ["a name with room is whole", [60], 90, ["90px", ""]],
+    ["a longer one has what is left", [200], 90, ["90px", ""]],
+    ["no room for a few letters: its arrow alone", [200], 30, ["0px", ""]],
+    ["a short name fits even there", [22], 30, ["30px", ""]],
+    ["the week stays whole beside it", [200, 42], 100, ["58px", ""]],
+    ["and gives way once that name is gone", [200, 42], 30, ["0px", "0px"]],
+    ["two of them share", [0, 90, 90], 120, ["0px", "60px"]]
+  ])("%s", (_, [name, ...weeks], left, [gives, week]) => {
     const bar = barOf(200, NEEDS);
-    const [part, last] = bar.children;
-    part.className = "bar-gives";
-    const shown = () => {
-      const max = part.style.getPropertyValue("--scheduler-bar-gives");
-      return max === "100vw" ? name : Math.min(name, parseFloat(max));
-    };
-    part.getBoundingClientRect = () => ({ width: 4 + shown() });
+    const last = bar.lastElementChild;
+    const max = (names, unset) =>
+      parseFloat(bar.style.getPropertyValue(names) || unset);
     // Too wide at every step before a phone's; there, the others leave this much.
-    last.getBoundingClientRect = () => ({
-      right: bar.dataset.fold === "3" ? 188 - left + (shown() || 0) : 999
-    });
+    last.getBoundingClientRect = () => {
+      const shown =
+        Math.min(name, max("--scheduler-bar-gives", 1024)) +
+        weeks.reduce(
+          (sum, one) =>
+            sum + Math.min(one, max("--scheduler-bar-label-two", 1024)),
+          0
+        );
+      return { right: bar.dataset.fold === "3" ? 188 - left + shown : 999 };
+    };
     new BarFit().watch(bar, "same");
-    expect(part.style.getPropertyValue("--scheduler-bar-gives")).toBe(gets);
+    expect(bar.style.getPropertyValue("--scheduler-bar-gives")).toBe(gives);
+    expect(bar.style.getPropertyValue("--scheduler-bar-label-two")).toBe(week);
     expect(bar.dataset.measured).toBeUndefined();
+  });
+
+  it("gives every name its width back on a wide window", () => {
+    const bar = barOf(200, NEEDS);
+    const fit = new BarFit();
+    fit.watch(bar, "same");
+    expect(bar.style.getPropertyValue("--scheduler-bar-gives")).not.toBe("");
+    bar.wide = 1440;
+    fit.fit();
+    expect(bar.style.getPropertyValue("--scheduler-bar-gives")).toBe("");
   });
 });

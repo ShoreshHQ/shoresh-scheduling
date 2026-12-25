@@ -206,10 +206,15 @@
   display: none;
 }
 
+/* The view in the middle of its room, so it stands clear of the day beside it. */
+.bar[data-fold="3"] .bar-views {
+  --scheduler-steady-at: center;
+}
+
 /* The same width for a day or a bunk's name, so nothing after it moves with the view. */
 .bar[data-fold="3"] .bar-choice {
   flex: none;
-  width: 2.375rem;
+  width: 2.625rem;
   min-width: 0;
 }
 

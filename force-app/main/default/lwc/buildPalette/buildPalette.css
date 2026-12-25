@@ -104,6 +104,13 @@
   cursor: grab;
 }
 
+/* As the cells above: clear of a message at the window's foot (c/scheduleGrid). */
+@media (max-width: 40em) {
+  .tile {
+    scroll-margin-bottom: 5rem;
+  }
+}
+
 .tile:hover {
   background: var(--scheduler-surface-hover);
 }

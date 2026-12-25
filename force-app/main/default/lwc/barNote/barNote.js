@@ -11,13 +11,21 @@ export default class BarNote extends LightningElement {
   cut = false;
   whole = null;
   behind = false;
+  // Whether its words or its button have focus.
+  hasKeys = false;
 
   connectedCallback() {
+    const { host } = this.template;
     this.note = {
-      alert: this.template.host.getAttribute("role") === "alert",
+      alert: host.getAttribute("role") === "alert",
+      // Looked for each time: its button comes after it, and may come later.
+      get button() {
+        return !!host.querySelector('[slot="action"]');
+      },
       show: (is) => {
         this.behind = !is;
-        this.template.host.toggleAttribute("data-behind", !is);
+        host.toggleAttribute("data-behind", !is);
+        return !is && this.hasKeys;
       },
       left: null
     };
@@ -44,6 +52,8 @@ export default class BarNote extends LightningElement {
       }
     };
     window.addEventListener("keydown", this.onKey, true);
+    this.template.host.addEventListener("focusin", this.handleKeys);
+    this.template.host.addEventListener("focusout", this.handleKeys);
     this.template.host.addEventListener("mouseleave", this.handleLeave);
   }
 
@@ -61,6 +71,8 @@ export default class BarNote extends LightningElement {
     this.sizes?.disconnect();
     this.watched = false;
     window.removeEventListener("keydown", this.onKey, true);
+    this.template.host.removeEventListener("focusin", this.handleKeys);
+    this.template.host.removeEventListener("focusout", this.handleKeys);
     this.template.host.removeEventListener("mouseleave", this.handleLeave);
   }
 
@@ -98,6 +110,9 @@ export default class BarNote extends LightningElement {
       .trim();
   }
 
+  handleKeys = (event) => {
+    this.hasKeys = event.type === "focusin";
+  };
   handleEnter() {
     this.whole = this.cut ? this.said : null;
   }
