@@ -1,0 +1,524 @@
+/**
+ * What every place that keeps camp records must do with a change made by hand (records.ts,
+ * edited.ts). Run on a `CampUnderTest` beside the cases in cases.ts.
+ */
+import assert from "node:assert/strict";
+import type {
+  Change,
+  Day,
+  HandEdit,
+  LockChange,
+  OpenedWeek,
+  Run
+} from "../records.ts";
+import { locksIn, slotsIn } from "../slots.ts";
+import { open, type CampUnderTest } from "./cases.ts";
+
+type Cells = readonly string[];
+type Marks = readonly boolean[];
+
+/** One group's first day, as a test needs it: what a cell holds past the end of `cells` is Open. */
+interface Row {
+  readonly day: Day;
+  readonly group: string;
+  readonly slots: string[];
+  readonly locks: boolean[];
+}
+
+function rowOf(opened: OpenedWeek, g = 0): Row {
+  const [day] = opened.schedule.days;
+  const group = day?.groups[g];
+  assert.ok(day && group);
+  return {
+    day,
+    group: group.id,
+    slots: slotsIn(day, g),
+    locks: locksIn(day, g)
+  };
+}
+
+/** A whole row as given, from what it holds now. */
+function runOf(opened: OpenedWeek, cells: Cells, g = 0, leaves?: Marks): Run {
+  const { day, group, slots, locks } = rowOf(opened, g);
+  return {
+    date: day.date,
+    group,
+    timeBlocks: day.blocks.map(({ id }) => id),
+    before: slots,
+    after: slots.map((_, b) => cells[b] ?? ""),
+    locked: locks,
+    leaves: leaves ? slots.map((_, b) => leaves[b] === true) : null
+  };
+}
+
+function editOf(
+  { season, program, week, seen, activities }: OpenedWeek,
+  ...runs: Run[]
+): HandEdit {
+  return {
+    what: "handEdit",
+    season: season.id,
+    program: program.id,
+    week: week.id,
+    seen,
+    runs,
+    items: activities
+      .filter(({ id }) => runs.some(({ after }) => after.includes(`A:${id}`)))
+      .map(({ id, name }) => ({ kind: "A", id, name }))
+  };
+}
+
+function lockOf(
+  { season, program, week, seen }: OpenedWeek,
+  lock: boolean,
+  where: Partial<Pick<LockChange, "date" | "group" | "timeBlock">>
+): LockChange {
+  return {
+    what: "locks",
+    season: season.id,
+    program: program.id,
+    week: week.id,
+    seen,
+    lock,
+    date: null,
+    group: null,
+    timeBlock: null,
+    ...where
+  };
+}
+
+async function saved(camp: CampUnderTest, change: Change): Promise<string> {
+  const reply = await camp.records.save(change);
+  assert.ok("answer" in reply, JSON.stringify(reply));
+  return reply.answer.seen;
+}
+
+/** The week built, then its first group's first day made just this, all of it unlocked. */
+async function begun(
+  camp: CampUnderTest,
+  cells: (one: string, other: string) => Cells
+): Promise<{ opened: OpenedWeek; one: string; other: string }> {
+  if ((await open(camp)).schedule.option === null) {
+    await saved(camp, camp.built(await open(camp), 1));
+  }
+  const now = await open(camp);
+  const [first, second] = now.activities;
+  assert.ok(first && second);
+  const [one, other] = [`A:${first.id}`, `A:${second.id}`];
+  await saved(camp, editOf(now, runOf(now, cells(one, other), 0, [])));
+  return { opened: await open(camp), one, other };
+}
+
+async function refuses(
+  camp: CampUnderTest,
+  change: Change,
+  failure: object
+): Promise<void> {
+  const before = await open(camp);
+  assert.deepEqual(await camp.records.save(change), { failure });
+  assert.deepEqual(await open(camp), before, "nothing is written");
+}
+
+function shown({ slots, locks }: Row): [string[], string] {
+  return [slots, locks.map((one) => (one ? "1" : "-")).join("")];
+}
+
+export const byHandCases: Readonly<
+  Record<string, (camp: CampUnderTest) => Promise<void>>
+> = {
+  "by hand: what is placed is locked, what is emptied isn't, and nothing else changes (LOCK-1.1)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a, b) => [a, b]);
+      const seen = await saved(
+        camp,
+        editOf(opened, runOf(opened, ["", other, one]))
+      );
+      const after = await open(camp);
+      assert.equal(after.seen, seen);
+      assert.notEqual(seen, opened.seen);
+      const [slots, locks] = shown(rowOf(after));
+      assert.deepEqual(slots.slice(0, 4), ["", other, one, ""]);
+      assert.equal(locks.slice(0, 4), "--1-");
+      const others = ({ schedule }: OpenedWeek): object =>
+        schedule.days.map((day) =>
+          day.groups.map((_, g) => slotsIn(day, g)).slice(1)
+        );
+      assert.deepEqual(others(after), others(opened));
+      assert.deepEqual(
+        after.schedule.days.slice(1),
+        opened.schedule.days.slice(1)
+      );
+      assert.deepEqual(after.activities, opened.activities);
+    },
+
+  "by hand: a placement is locked whole, made longer or shorter (LOCK-4.1)":
+    async (camp) => {
+      const { opened, one } = await begun(camp, (a) => [a]);
+      await saved(
+        camp,
+        editOf(opened, runOf(opened, [one, `^${one}`, `^${one}`]))
+      );
+      const longer = await open(camp);
+      assert.equal(shown(rowOf(longer))[1].slice(0, 4), "111-");
+      await saved(
+        camp,
+        editOf(longer, runOf(longer, [one, `^${one}`], 0, [true, true]))
+      );
+      const { opened: unlocked } = await begun(camp, (a) => [
+        a,
+        `^${a}`,
+        `^${a}`
+      ]);
+      await saved(camp, editOf(unlocked, runOf(unlocked, [one, `^${one}`])));
+      assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "11--");
+    },
+
+  "by hand: a set time moves, is never locked, and leaves its cell locked empty (LOCK-1.3, LOCK-4.6, GEN-9.9)":
+    async (camp) => {
+      await camp.setLunch();
+      await saved(camp, camp.built(await open(camp), 1));
+      const opened = await open(camp);
+      const lunch = rowOf(opened).slots[1] ?? "";
+      assert.match(lunch, /^F:/);
+      await saved(camp, editOf(opened, runOf(opened, ["", "", lunch])));
+      const after = await open(camp);
+      const [slots, locks] = shown(rowOf(after));
+      assert.deepEqual(slots.slice(0, 3), ["", "", lunch]);
+      assert.equal(locks.slice(0, 3), "-1-");
+      const item = after.schedule.days[0]?.items.find(
+        ({ kind }) => kind === "F"
+      );
+      assert.equal(item?.name, "Lunch");
+    },
+
+  "by hand: an Undo leaves the locks it names, over locked cells (LOCK-5.2)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, [other, one])));
+      const made = await open(camp);
+      assert.equal(shown(rowOf(made))[1].slice(0, 3), "11-");
+      await saved(
+        camp,
+        editOf(made, runOf(made, [one], 0, [false, false, true]))
+      );
+      const [slots, locks] = shown(rowOf(await open(camp)));
+      assert.deepEqual(slots.slice(0, 3), [one, "", ""]);
+      assert.equal(locks.slice(0, 3), "--1");
+    },
+
+  "by hand: a locked cell stays, and no placement grows out of one (LOCK-4.3, LOCK-4.13)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, ["", "", one])));
+      const now = await open(camp);
+      const { day, group } = rowOf(now);
+      const locked = (b: number): object => ({
+        kind: "refused",
+        problem: {
+          says: "cellLocked",
+          day: day.date,
+          group,
+          timeBlock: day.blocks[b]?.id
+        }
+      });
+      for (const cells of [
+        ["", "", other],
+        ["", "", "", one],
+        ["", "", one, `^${one}`]
+      ]) {
+        await refuses(camp, editOf(now, runOf(now, cells)), locked(2));
+      }
+    },
+
+  "by hand: all of it or none": async (camp) => {
+    const { opened, other } = await begun(camp, (a) => [a]);
+    const second = runOf(opened, [other], 1);
+    const { before } = second;
+    await refuses(
+      camp,
+      editOf(opened, runOf(opened, [other]), {
+        ...second,
+        before: before.map((_, b) => (b === 0 ? "A:never" : ""))
+      }),
+      {
+        kind: "changedSince",
+        problem: {
+          says: "cellChangedSince",
+          day: second.date,
+          group: second.group,
+          timeBlock: second.timeBlocks[0]
+        }
+      }
+    );
+  },
+
+  "by hand, changed since: a cell someone else changed, or its lock, is named (LOCK-4.4)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      const mine = editOf(opened, runOf(opened, ["", other]));
+      const { day, group } = rowOf(opened);
+      const failure = {
+        kind: "changedSince",
+        problem: {
+          says: "cellChangedSince",
+          day: day.date,
+          group,
+          timeBlock: day.blocks[1]?.id
+        }
+      };
+      await saved(camp, editOf(opened, runOf(opened, [one, one], 0, [])));
+      await refuses(camp, mine, failure);
+      const { opened: again } = await begun(camp, (a) => [a]);
+      await saved(
+        camp,
+        lockOf(again, true, {
+          date: day.date,
+          group,
+          timeBlock: day.blocks[1]?.id ?? ""
+        })
+      );
+      await refuses(camp, mine, failure);
+    },
+
+  "by hand, changed since: a placement someone made longer isn't cut": async (
+    camp
+  ) => {
+    const { opened, one, other } = await begun(camp, (a) => [a]);
+    const whole = runOf(opened, [other]);
+    const first: Run = {
+      ...whole,
+      timeBlocks: whole.timeBlocks.slice(0, 1),
+      before: [one],
+      after: [other],
+      locked: [false]
+    };
+    await saved(camp, editOf(opened, runOf(opened, [one, `^${one}`], 0, [])));
+    await refuses(camp, editOf(opened, first), {
+      kind: "changedSince",
+      problem: {
+        says: "cellChangedSince",
+        day: whole.date,
+        group: whole.group,
+        timeBlock: whole.timeBlocks[1]
+      }
+    });
+  },
+
+  "by hand: someone else's change elsewhere doesn't stop it, and isn't passed off as seen":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, [one], 1, [])));
+      const seen = await saved(camp, editOf(opened, runOf(opened, [other])));
+      assert.equal(seen, opened.seen, "read again to see theirs");
+      const after = await open(camp);
+      assert.notEqual(after.seen, seen);
+      assert.equal(rowOf(after, 0).slots[0], other);
+      assert.equal(rowOf(after, 1).slots[0], one);
+    },
+
+  "by hand: setup changed since doesn't stop it, and isn't passed off as seen (GEN-9.9)":
+    async (camp) => {
+      const { opened: full, other } = await begun(camp, (a) => [a]);
+      // Off the day, so that it is placed anew and takes the name setup gives it now.
+      const groups = full.schedule.days[0]?.groups ?? [];
+      await saved(
+        camp,
+        editOf(full, ...groups.map((_, g) => runOf(full, [], g, [])))
+      );
+      const opened = await open(camp);
+      await camp.changeSetup();
+      const seen = await saved(camp, editOf(opened, runOf(opened, [other])));
+      assert.equal(seen, opened.seen);
+      const { activities, schedule } = await open(camp);
+      const name = activities.find(({ id }) => `A:${id}` === other)?.name;
+      assert.ok(
+        schedule.days[0]?.items.some((item) => item.name === name),
+        "called what setup calls it now"
+      );
+    },
+
+  "by hand, no answer: the same change sent again is safe (CORE-6.26)": async (
+    camp
+  ) => {
+    const { opened, one, other } = await begun(camp, (a) => [a]);
+    for (const change of [
+      editOf(opened, runOf(opened, ["", other, `^${other}`])),
+      editOf(opened, runOf(opened, [one, other], 0, [true]))
+    ]) {
+      const from = await begun(camp, (a) => [a]);
+      assert.deepEqual(await camp.repliesLost.save(change), {
+        failure: { kind: "noAnswer" }
+      });
+      const once = await open(camp);
+      assert.notEqual(once.seen, from.opened.seen);
+      await saved(camp, change);
+      assert.deepEqual(await open(camp), once);
+    }
+  },
+
+  "by hand, refused: what no screen sends": async (camp) => {
+    const { opened, one } = await begun(camp, (a) => [a]);
+    const run = runOf(opened, ["", one]);
+    const wrong = (field: string): object => ({
+      kind: "refused",
+      problem: { says: "notThisWeek", field }
+    });
+    await refuses(camp, editOf(opened), wrong("runs"));
+    const spoiltRuns: readonly (readonly [string, Partial<Run>])[] = [
+      ["runs[0].date", { date: "2099-07-05" }],
+      ["runs[0].timeBlocks", { after: run.after.slice(1) }],
+      ["runs[0].timeBlocks", { locked: [] }],
+      ["runs[0].timeBlocks", { leaves: [true] }],
+      ["runs[0].after[0]", { after: run.after.with(0, `^${one}`) }],
+      ["runs[0].after[3]", { after: run.after.with(3, `^${one}`) }]
+    ];
+    for (const [field, spoilt] of spoiltRuns) {
+      await refuses(camp, editOf(opened, { ...run, ...spoilt }), wrong(field));
+    }
+    await refuses(
+      camp,
+      editOf(opened, { ...run, after: run.after.with(0, "A:nobody") }),
+      { kind: "refused", problem: { says: "notSetUp", activity: "nobody" } }
+    );
+    await refuses(
+      camp,
+      { ...editOf(opened, run), what: "nonsense" } as unknown as Change,
+      { kind: "refused", problem: { says: "requestMissing", field: "what" } }
+    );
+  },
+
+  "by hand, refused: a week not built yet (LOCK-1.2)": async (camp) => {
+    const opened = await open(camp);
+    const { program, week } = camp.week;
+    const failure = {
+      kind: "refused",
+      problem: { says: "notBuiltYet", program, week }
+    };
+    const activity = `A:${opened.activities[0]?.id ?? ""}`;
+    await refuses(camp, editOf(opened, runOf(opened, [activity])), failure);
+    const { day } = rowOf(opened);
+    await refuses(camp, lockOf(opened, true, { date: day.date }), failure);
+  },
+
+  "locks: one cell, an empty one too, and a placement whole (LOCK-1.2, LOCK-4.1)":
+    async (camp) => {
+      const { opened } = await begun(camp, (a) => [a, `^${a}`]);
+      const { day, group } = rowOf(opened);
+      const at = (b: number): Partial<LockChange> => ({
+        date: day.date,
+        group,
+        timeBlock: day.blocks[b]?.id ?? ""
+      });
+      const seen = await saved(camp, lockOf(opened, true, at(1)));
+      await saved(camp, lockOf({ ...opened, seen }, true, at(3)));
+      const now = await open(camp);
+      assert.equal(shown(rowOf(now))[1].slice(0, 4), "11-1");
+      assert.deepEqual(rowOf(now).slots, rowOf(opened).slots);
+      await saved(camp, lockOf(now, false, at(0)));
+      assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "---1");
+    },
+
+  "locks: a group's day locks what is placed, never a set time or an Open cell (LOCK-1.3)":
+    async (camp) => {
+      await camp.setLunch();
+      const { opened } = await begun(camp, (a) => [a, "F:lunch", ""]);
+      const { day, group } = rowOf(opened);
+      const where = { date: day.date, group };
+      await saved(camp, lockOf(opened, true, where));
+      const now = await open(camp);
+      assert.equal(shown(rowOf(now))[1].slice(0, 3), "1--");
+      assert.equal(rowOf(now, 1).locks.includes(true), false, "no other group");
+      await saved(camp, lockOf(now, false, where));
+      assert.deepEqual(
+        (await open(camp)).schedule.days[0]?.locks,
+        opened.schedule.days[0]?.locks
+      );
+    },
+
+  "locks: refused from an older week, and safe to send again": async (camp) => {
+    const { opened, other } = await begun(camp, (a) => [a]);
+    const { day, group } = rowOf(opened);
+    const change = lockOf(opened, true, { date: day.date, group });
+    assert.deepEqual(await camp.repliesLost.save(change), {
+      failure: { kind: "noAnswer" }
+    });
+    const once = await open(camp);
+    await saved(camp, change);
+    assert.deepEqual(await open(camp), once);
+    await saved(camp, editOf(once, runOf(once, [other], 1, [])));
+    const { program, week } = camp.week;
+    await refuses(
+      camp,
+      { ...change, lock: false },
+      {
+        kind: "changedSince",
+        problem: { says: "weekChangedSince", program, week }
+      }
+    );
+  },
+
+  "locks, refused: no cell of this week": async (camp) => {
+    const { opened } = await begun(camp, (a) => [a]);
+    const { day } = rowOf(opened);
+    const failure = {
+      kind: "refused",
+      problem: { says: "notThisWeek", field: "timeBlock" }
+    };
+    for (const where of [
+      {},
+      { group: "nobody" },
+      { date: "2099-07-05" },
+      { date: day.date, timeBlock: day.blocks[0]?.id ?? "" }
+    ]) {
+      await refuses(camp, lockOf(opened, true, where), failure);
+    }
+  },
+
+  "by hand: the engine's reason for a cell goes once a person changed it":
+    async (camp) => {
+      const before = await open(camp);
+      const { day, group } = rowOf(before);
+      const built = camp.built(before, 1);
+      const note = (b: number): [string, string, string, "full"] => [
+        day.date,
+        group,
+        day.blocks[b]?.id ?? "",
+        "full"
+      ];
+      await saved(camp, {
+        ...built,
+        notes: {
+          v: 1,
+          open: [note(0), note(1)],
+          blank: [],
+          floor: null,
+          cut: 0
+        }
+      });
+      const opened = await open(camp);
+      const whole = runOf(opened, []);
+      const { slots } = rowOf(opened);
+      // As many cells as the first placement is long, and never the last.
+      const length = slots.findIndex(
+        (slot, b) => b > 0 && !slot.startsWith("^")
+      );
+      const cut = <T>(list: readonly T[]): T[] => list.slice(0, length);
+      const activity = opened.activities.find(
+        ({ id }) => `A:${id}` !== slots[0]
+      );
+      await saved(
+        camp,
+        editOf(opened, {
+          ...whole,
+          timeBlocks: cut(whole.timeBlocks),
+          before: cut(whole.before),
+          after: cut(whole.after).with(0, `A:${activity?.id ?? ""}`),
+          locked: cut(whole.locked)
+        })
+      );
+      assert.deepEqual(
+        (await open(camp)).schedule.notes?.open,
+        [note(0), note(1)].slice(length)
+      );
+    }
+};

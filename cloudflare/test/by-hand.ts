@@ -12,6 +12,7 @@ import {
 import type { Answer, Failure } from "../../screens/records/failure.ts";
 import {
   change as changeShape,
+  type BuiltWeekSave,
   type CampRecords,
   type CampWeek,
   type Change,
@@ -23,8 +24,10 @@ import {
   type Saved
 } from "../../screens/records/records.ts";
 import { readAs } from "../../screens/records/shape.ts";
+import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { benchCamp } from "../local/made-up.ts";
-import { answerTo } from "./engine.ts";
+import { answerTo, generated } from "./engine.ts";
+import { weekOf } from "./place.ts";
 
 export const MONDAY = "2026-07-06";
 export const TUESDAY = "2026-07-07";
@@ -246,11 +249,23 @@ export class HandRecords implements CampRecords {
       return read;
     }
     const { answer: change } = read;
-    if (change.what === "builtWeek") {
-      throw new Error("only changes by hand are saved here");
-    }
-    const reply = this.#save(change);
+    const reply =
+      change.what === "builtWeek" ? this.#build(change) : this.#save(change);
     return wrong === "reply lost" ? NO_ANSWER : reply;
+  }
+
+  #build({ days, notes, option }: BuiltWeekSave): Answer<Saved> {
+    const { schedule } = this.week;
+    this.week = {
+      ...this.week,
+      schedule: {
+        option,
+        notes,
+        days: schedule.days.map((day, d) => ({ ...day, ...days[d] }))
+      }
+    };
+    this.#revision += 1;
+    return { answer: { seen: this.seen } };
   }
 
   #save(change: HandEdit | LockChange): Answer<Saved> {
@@ -296,4 +311,53 @@ export class HandRecords implements CampRecords {
       answer: { seen: seenAfter(was, change.seen, String(this.#revision)) }
     };
   }
+}
+
+/** The stand-in as the shared cases take a camp. It hears nothing of locks but what is saved. */
+export function standInUnderTest(records: HandRecords): CampUnderTest {
+  const lost: CampRecords = {
+    read: () => records.read(),
+    save: (change) => {
+      records.next.push("reply lost");
+      return records.save(change);
+    }
+  };
+  return {
+    week: weekOf(records.week),
+    records,
+    repliesLost: lost,
+    unreachable: {
+      read: () => Promise.resolve(NO_ANSWER),
+      save: () => Promise.resolve(NO_ANSWER)
+    },
+    built: generated,
+    lock: () => Promise.reject(new Error("not used by the cases by hand")),
+    setLunch: () => {
+      records.byAnother((days) =>
+        days.map((day, d) =>
+          d === 0
+            ? {
+                ...day,
+                items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+                rows: day.groups.map((_, g) =>
+                  day.blocks
+                    .map((_block, b) => (g === 0 && b === 1 ? "1" : ""))
+                    .join(",")
+                )
+              }
+            : day
+        )
+      );
+      return Promise.resolve();
+    },
+    changeSetup: () => {
+      records.changeSetup({
+        activities: records.week.activities.map((one) => ({
+          ...one,
+          name: `${one.name}!`
+        }))
+      });
+      return Promise.resolve();
+    }
+  };
 }

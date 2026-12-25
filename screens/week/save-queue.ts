@@ -235,12 +235,12 @@ export class SaveQueue {
     }
   }
 
-  /** The same week read again, with nothing waiting. Undo and Redo stay. */
+  /** The same week read again. Undo and Redo stay. */
   reopen(week: Week): void {
     this.#saved = week;
-    this.#shown = week;
     this.#said = null;
     this.#isLost = false;
+    this.#showWaiting();
   }
 
   /** Makes a person's change, or says why it can't be. */
@@ -500,10 +500,7 @@ export class SaveQueue {
     this.#saved = { ...week, opened };
     if (seen === change.seen) {
       // Someone else's change went in between: read, so it is on the screen and in the next save.
-      const now = await this.#needs.read();
-      this.#saved = now ?? this.#saved;
-      if (now === null) {
-        this.#isLost = true;
+      if (!(await this.#readAgain())) {
         this.#tell(CHANGED_SINCE);
       }
     }
@@ -531,20 +528,24 @@ export class SaveQueue {
     this.#say("done", note === null ? words : `${words}. ${note}`);
   }
 
+  /** The week as it is saved now; false when it can't be read, and what is saved isn't known. */
+  async #readAgain(): Promise<boolean> {
+    const week = await this.#needs.read();
+    this.#isLost = week === null;
+    this.#saved = week ?? this.#saved;
+    return week !== null;
+  }
+
   async #wasNot(entry: Waiting, failure: Failure): Promise<void> {
-    if (failure.kind === "changedSince") {
-      const week = await this.#needs.read();
-      if (week !== null) {
-        this.#saved = week;
-        this.#showWaiting();
-        if (entry.kind === "lock") {
-          entry.unchoose();
-          this.#tell(notLocked(entry.choice, failure));
-        } else {
-          this.#settle(entry);
-        }
-        return;
+    if (failure.kind === "changedSince" && (await this.#readAgain())) {
+      this.#showWaiting();
+      if (entry.kind === "lock") {
+        entry.unchoose();
+        this.#tell(notLocked(entry.choice, failure));
+      } else {
+        this.#settle(entry);
       }
+      return;
     }
     if (
       failure.kind === "refused" &&
@@ -566,9 +567,7 @@ export class SaveQueue {
     if (entry.kind === "lock") {
       entry.unchoose();
     }
-    const week = await this.#needs.read();
-    this.#isLost = week === null;
-    this.#saved = week ?? this.#saved;
+    await this.#readAgain();
     // Whatever was changed while it was read again still waits.
     this.#showWaiting();
     this.#tell(

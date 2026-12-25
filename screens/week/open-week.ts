@@ -416,6 +416,8 @@ export function openWeek(
 
   // Nothing else can be started while this or a save goes on, so neither is ever late.
   async function read(): Promise<void> {
+    // Changes by hand still on their way are in what is read.
+    await queue?.settled();
     const again = state.is === "open";
     // A week already on the screen stays there until its newer self is read.
     show(
@@ -596,7 +598,13 @@ export function openWeek(
   }
 
   /** A change by hand worked out on the week as it is shown now. */
-  function stepOf(byHand: ByHand, action: HandAction): Step {
+  function stepOf(
+    byHand: ByHand,
+    action: Extract<
+      HandAction,
+      { readonly do: "place" | "move" | "takeOut" | "resize" }
+    >
+  ): Step {
     const on = (at: CellAt, work: (spot: Spot) => Step): Step => {
       const spot = byHand.spot(at);
       return spot === null ? null : work(spot);
@@ -618,12 +626,6 @@ export function openWeek(
         return on(action.at, (at) =>
           on(action.to, (to) => byHand.resize(at, to))
         );
-      case "lock":
-      case "undo":
-      case "redo":
-      case "keepTheirs":
-      case "useYours":
-        return null;
     }
   }
 
@@ -655,6 +657,8 @@ export function openWeek(
         break;
     }
     await queue.settled();
+    // Its checks are on the screen too, or can't be worked out.
+    await checksByHand(queue.week).catch(() => undefined);
   }
 
   void read();
