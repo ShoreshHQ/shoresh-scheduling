@@ -724,20 +724,24 @@ real-browser check `scripts/a11y-browser-check.mjs` (added, not run in this slic
     sets, offerings and linked choices stay. The whole season, or the week on screen. Deleted for
     good, out of the Recycle Bin too (plan §3, "Real deletion"). The desktop kept campers (a limit
     of its sync); decision 48.4 removes them.
-56. **Proposed: it is laid out as the schedule grid is** (waiting for Greg's yes on the pictures,
-    2026-12-25; it would replace decision 59's look, clear-b, which Greg said on seeing it built
-    had "drifted from the types, tokens, spacing"). Clear
-    takes over the screen. The shared bar: "Clear Summer 2027", **Whole season · 7 weeks · 52
-    campers** or the week on screen the same way (every camper it deletes, counted once, those with
-    no seats in any week too; on a narrow bar the number is under it), "Can't be undone", Cancel and Clear, the only red. Below, the schedule grid's
-    own measures (`c/scheduleGrid`: its label column, gaps, row height, cells and two weights of
-    one text size): a column a week, rows for Campers, Choices, Seats and Draft / Final, each count
-    said once, in its week. What goes is struck through, as what was removed is on the grid; what
-    stays (Elective sets, Electives, Linked choices) is a plain cell across every week. No marks,
-    padlocks or little pictures. Picking one week strikes only that week. What each cell means is
-    said to screen readers only ("Week 3, campers: 6, goes; 42 stay"). Escape or Cancel goes back
-    with nothing done, the cursor on the menu Clear came from. The walk measures it against
-    Generated Schedule at 1440 and 390.
+56. **It is laid out as the schedule grid is** (Greg, 2026-12-25, "Clear is good", on pictures 65 to
+    67 of `design-research/app-electives`: Clear for eight weeks at 1440 and at 390, and Generated
+    Schedule beside it). It replaces decision 59's look, clear-b, which Greg said on seeing it built
+    had "drifted from the types, tokens, spacing". Clear takes over the screen. The shared bar:
+    "Clear Summer 2027", **Whole season · 7 weeks · 52 campers** or the week on screen the same way
+    (every camper it deletes, counted once, those with no seats in any week too; on a narrow bar the
+    numbers are under it), "Can't be undone", Cancel and Clear, the only red. Below, the schedule
+    grid's own measures (`c/scheduleGrid`: its label column, wider only when a label needs it, gaps,
+    row height, cells and two weights of one text size): a column a week, rows for Campers, Choices,
+    Seats and Draft / Final, each count said once, in its week. What goes is struck through, as what
+    was removed is on the grid. Under a line, as over the schedule's tray, what stays (Elective
+    sets, Electives, Linked choices): the season's, so each is one plain cell across every week. A
+    row that is 0 in every week is left out. No marks, padlocks or little pictures. Too narrow for
+    every week, the weeks scroll sideways: the labels stay in view, and so do the season's counts.
+    Picking one week strikes only that week. What each cell means is said to screen readers only
+    ("Week 3, campers: 6, goes; 42 stay"). Escape or Cancel goes back with nothing done, the cursor
+    on the menu Clear came from. The walk measures it against Generated Schedule on a season of
+    eight weeks at 1440, 768 and 390.
 57. **Exact: only what the picture shows goes** (`ElectiveClear`; the season read by
     `ElectiveClearReading`). The picture is the season read once (nine queries, any size): each week's campers (and of them, those in no other week's
     run), choices (counted from the saved choices), seats and runs, and what stays. Where one

@@ -1249,8 +1249,8 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
 10. **End of season.** **Clear…**, last in the **Build** menu, takes over the screen:
     _Clear Summer 2026_, **Whole season** or the week on screen, _Can't be undone_, **Cancel** and
     **Clear**. Below, laid out as the schedule is, a column a week: campers, choices, seats, and
-    draft or final. What goes is struck through; the elective sets, electives and linked choices
-    stay, in plain cells. Pick the week: only that week is struck. Click
+    draft or final. What goes is struck through; under a line, the elective sets, electives and
+    linked choices stay, each one plain cell across the weeks (none, no row). Pick the week: only that week is struck. Click
     **Clear**: _Cleared these seats and 6 campers._ The menu (Chugim and its three offerings) is still
     there for next summer. **Cancel** or Escape instead goes back with nothing done. A run
     that is not final yet is named and stops Clear until it is finalized.
