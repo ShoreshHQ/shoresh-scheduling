@@ -92,6 +92,27 @@ describe("c-download", () => {
     expect(wb.Sheets.Plain["!cols"]).toBeUndefined();
   });
 
+  it("wraps what is wider than its column, so nothing is cut beside a full cell", async () => {
+    const long = "Chugim (Archery, Basketball, Ceramics)";
+    await downloadWorkbook(
+      {},
+      [{ name: "Monday", rows: [[long, "Bunk 1"]], widths: [12, 16] }],
+      "week.xlsx"
+    );
+    await downloadWorkbook({}, [{ name: "List", rows: [["A"]] }], "list.xlsx");
+    const looks = await Promise.all(
+      clicked.map(async ({ href }) => {
+        const { wb } = await workbookAt(href);
+        const { alignment } = wb.Styles.CellXf[0];
+        return [wb.Sheets[wb.SheetNames[0]].A1.v, !!alignment?.wrapText];
+      })
+    );
+    expect(looks).toEqual([
+      [long, true],
+      ["A", false]
+    ]);
+  });
+
   it("file names leave out what computers refuse", () => {
     expect(fileNameOf('Bunks: "Week 1/2"')).toBe("Bunks Week 1 2.xlsx");
   });

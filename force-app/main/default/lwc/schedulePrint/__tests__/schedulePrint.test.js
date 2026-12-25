@@ -49,6 +49,17 @@ describe("c-schedule-print", () => {
     }
   });
 
+  it("cuts no name on paper, where nothing can show the rest: a long one wraps in its cell", () => {
+    const css = fs.readFileSync(
+      path.join(__dirname, "../schedulePrint.css"),
+      "utf8"
+    );
+    expect(css.match(/\.grid th,\s*\.grid td\s*{[^}]*}/)[0]).toMatch(
+      /overflow-wrap: anywhere;/
+    );
+    expect(css).not.toMatch(/ellipsis|nowrap|overflow: hidden/);
+  });
+
   it("prints a page per day, each titled, with the week and the version", async () => {
     const element = render("day");
     const pages = qa(element, "section.page");

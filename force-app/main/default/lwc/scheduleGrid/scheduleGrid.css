@@ -9,7 +9,8 @@
 .frame-scroll {
   /* Holds the screen-reader words in, so they scroll with the grid, not the whole page. */
   position: relative;
-  overflow-x: auto;
+  /* Where its zone scrolls instead (.below), it doesn't: the times stay in view in one, not two. */
+  overflow-x: var(--scheduler-grid-scroll, auto);
   font-family: var(--scheduler-font-sans);
   font-size: var(--scheduler-font-size);
   line-height: 1.25;
@@ -81,6 +82,17 @@
   white-space: nowrap;
 }
 
+/* The times stay in view as the week scrolls sideways, over the cells passing under them. */
+.corner,
+.row-head {
+  position: sticky;
+  z-index: 6;
+  left: 0;
+  background: var(--scheduler-surface-shelf);
+  box-shadow: 0 0 0 calc(var(--scheduler-space-cell-gap) / 2)
+    var(--scheduler-surface-shelf);
+}
+
 .block-time {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -104,7 +116,8 @@
   position: relative;
   box-sizing: border-box;
   height: 100%;
-  padding: var(--scheduler-s2);
+  /* The sides stay as they are on a large window, where the columns are no wider. */
+  padding: var(--scheduler-s2) min(var(--scheduler-s2), 8px);
   border-radius: var(--scheduler-radius);
   display: flex;
   flex-direction: column;
@@ -127,7 +140,7 @@
 }
 
 /* A name wraps between its words, never inside one. A word wider than the cell ends in "…", and is
-   whole on hover (the cell's title) and read out. */
+   whole on hover (the cell's title), once pressed, and read out. */
 .cell-name {
   max-width: 100%;
   min-width: 0;
@@ -135,6 +148,24 @@
   text-overflow: ellipsis;
   font-weight: 500;
   letter-spacing: -0.005em;
+}
+
+/* Pressed, or with keyboard focus: the whole word, over the cells beside it. */
+.cell_whole {
+  z-index: 5;
+}
+
+.cell_whole .cell-name:not(.slds-assistive-text) {
+  position: relative;
+  min-width: min-content;
+  max-width: none;
+  overflow: visible;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+}
+
+.cell_whole .event-name {
+  max-width: none;
 }
 
 /* A fixed or recurring activity: the lock before the name, on one line, close in at the sides so a

@@ -90,6 +90,8 @@ export default class ScheduleGrid extends LightningElement {
   focusedKey = null;
   // The cell under the pointer, if any (its activity's other cells are outlined).
   hoverKey = null;
+  // The cell last pressed: its name shows whole, for a finger has no hover.
+  pressedKey = null;
   // A stretch by the handle: where it began ({ key, pointerId, x, y, row, column, length, name,
   // moved }), and what it shows now ({ key, name, length, blocked, stopped, above }).
   pressed = null;
@@ -349,6 +351,13 @@ export default class ScheduleGrid extends LightningElement {
     return "";
   }
 
+  /** The cell pressed, or with keyboard focus: its name is never cut. */
+  wholeClass({ key }) {
+    return key === this.pressedKey || key === this.focusedKey
+      ? " cell_whole"
+      : "";
+  }
+
   /** Each time block with the cells that start in it (a row for screen readers). */
   get bodyRows() {
     const current = this.editable ? this.currentKey : null;
@@ -368,7 +377,7 @@ export default class ScheduleGrid extends LightningElement {
         .map((cell) => {
           const look = {
             ...cell,
-            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}`
+            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
           };
           return {
             ...look,
@@ -663,6 +672,8 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   handleClick(event) {
+    const cell = event.target.closest && event.target.closest("[data-cell]");
+    this.pressedKey = cell ? cell.dataset.cell : null;
     if (this.swallowClick) {
       this.swallowClick = false;
       return;
