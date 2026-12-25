@@ -23,14 +23,14 @@ export interface Size {
 export interface Chrome {
   /**
    * Opens the page and does `walk`. Anything the browser complains of on the way, a refusal by the
-   * page's policy too, fails it, but for exactly what `allowed` lists. `start` is done before the
+   * page's policy too, fails it, but for exactly what `allowed` lists, in order. `start` is done before the
    * page is asked for, and then nobody waits for it to finish loading.
    */
   readonly walked: (
     size: Size,
     walk: (page: Page) => Promise<void>,
     but?: {
-      readonly allowed?: readonly string[];
+      readonly allowed?: readonly (string | RegExp)[];
       readonly start?: (page: Page) => Promise<unknown>;
       /** The address opened: the medium camp's, unless said. */
       readonly at?: string;
@@ -79,7 +79,16 @@ export async function startChrome(folder?: string): Promise<Chrome> {
           waitUntil: start === undefined ? "load" : "commit"
         });
         await walk(page);
-        assert.deepEqual(complaints, allowed, "the browser complained");
+        assert.ok(
+          complaints.length === allowed.length &&
+            allowed.every((words, i) => {
+              const said = complaints[i] ?? "";
+              return typeof words === "string"
+                ? words === said
+                : words.test(said);
+            }),
+          `the browser complained: ${JSON.stringify(complaints)}`
+        );
       } finally {
         await context.close();
       }

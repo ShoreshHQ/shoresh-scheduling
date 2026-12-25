@@ -34,12 +34,15 @@ const KEYS_MOVE = new Set(["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"]);
  * and to a screen reader "Nothing needs a look". With reduced motion asked for, nothing moves.
  *
  * cards: from c/rootsLooks looksOf (Roots hands over a new list only when it may change).
+ * waits: another card may still come, so an empty hand says nothing yet.
  * playTo(meld): where that meld's front card is, in the window ({ x, y, w, r }), or null.
  * Fires: open { key }; landed { meld } (a played card reaching its stack); leftfocus { meld } (the
  * card with the cursor was played: the cursor goes to that meld).
  */
 export default class RootsHand extends LightningElement {
   @api playTo;
+  /** Another card may still come, so an empty hand isn't yet a calm camp. */
+  @api waits = false;
 
   /** What the template draws: the hand's cards, then any still being played away. */
   shown = [];
@@ -123,7 +126,7 @@ export default class RootsHand extends LightningElement {
 
   /** Said once the hand is empty (a live region: it is heard when the last card goes). */
   get calmWords() {
-    return this.calm ? "Nothing needs a look" : "";
+    return this.calm && !this.waits ? "Nothing needs a look" : "";
   }
 
   get alive() {
