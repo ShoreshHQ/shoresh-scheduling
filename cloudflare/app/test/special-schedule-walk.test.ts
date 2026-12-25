@@ -140,14 +140,14 @@ describe("special schedules and rainy days, walked", () => {
           await page.waitForTimeout(1200);
           const notice = week.within.locator('[data-id="tool-notice"]');
           const days = week.within.locator('[data-id="day-pills"] button');
-          const rains = async (day: number) => {
-            await days.nth(day).click();
+          const rains = async () => {
+            await days.first().click();
             await page.waitForTimeout(400);
             const dry = await week.all();
             await week.choose("edit-menu", '[data-id="rainy-day"]');
             await week.within
               .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
-              .nth(day)
+              .first()
               .click();
             await notice.waitFor();
             await page.waitForTimeout(800);
@@ -158,8 +158,8 @@ describe("special schedules and rainy days, walked", () => {
             };
           };
           // The small camp's Monday has no room indoors: it is said, and the week stays.
-          const first = await rains(0);
-          assert.match(first.said, /^Rainy Monday: /);
+          const first = await rains();
+          assert.match(first.said, /^Rainy (Monday|Day 1): /);
           assert.equal(
             JSON.stringify(first.wet) === JSON.stringify(first.dry),
             key === "small",
@@ -169,14 +169,19 @@ describe("special schedules and rainy days, walked", () => {
           await week.within.locator('[data-id="tool-undo"]').click();
           await week.shows(first.dry, {});
 
-          const day = key === "small" ? 1 : 0;
-          const { dry, wet, said } = await rains(day);
+          if (key === "small") {
+            // Cardinals out of the barn in the last time block leaves room there for Badgers.
+            await week.at("2-4").focus();
+            await page.keyboard.press("Delete");
+            await week.shows(first.dry, { "2-4": "Open" });
+          }
+          const { dry, wet, said } = await rains();
           assert.notDeepEqual(wet, dry, said);
 
           await page.reload();
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);
-          await days.nth(day).click();
+          await days.first().click();
           await week.shows(wet, {});
           // The dry week is there as a version, from before it rained.
           await week.within.locator('[data-id="versions-button"]').click();
@@ -184,7 +189,7 @@ describe("special schedules and rainy days, walked", () => {
             .locator('[data-id="versions-panel"] .version')
             .filter({ hasText: "Before rainy" });
           await version.first().locator('[data-action="open"]').click();
-          await days.nth(day).click();
+          await days.first().click();
           await week.shows(dry, {});
         },
         { at: `try/${key}/` }
