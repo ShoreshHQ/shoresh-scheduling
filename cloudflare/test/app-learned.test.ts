@@ -418,6 +418,33 @@ describe("undoing a change", () => {
     );
   });
 
+  it("never takes the old answer's question from a newer one, whatever answer it names as new", async () => {
+    plant(
+      learnedAt(1, "a1", "kind|Lunch", "activity"),
+      learnedAt(2, "a2", "kind|Swim", "activity")
+    );
+    await forget("a1");
+    plant(learnedAt(9, "a3", "kind|Lunch", "recurring"));
+    assert.equal(await undoChange("a2", "a1"), false);
+    assert.deepEqual((await getLearned()).map(({ id }) => id).sort(), [
+      "a2",
+      "a3"
+    ]);
+  });
+
+  it("never gives a new answer the id of one that is in the bin", async () => {
+    plant(
+      learnedAt(1, "a1", "kind|Lunch", "activity"),
+      learnedAt(2, "a2", "kind|Swim", "activity")
+    );
+    const first = (await change("a1", "fixed")) as string;
+    await forget(first);
+    const second = (await change("a2", "fixed")) as string;
+    assert.notEqual(second, first);
+    assert.equal(await restore(first), true);
+    assert.equal((await getLearned()).length, 2);
+  });
+
   it("changes nothing when the old answer is not in the bin", async () => {
     plant(
       learnedAt(1, "a1", "kind|Lunch", "activity"),
@@ -633,6 +660,55 @@ describe("what an import guessed", () => {
         `${withWho.id}|who`,
         ...(everyone ? [`${everyone.id}|who`] : [])
       ].sort()
+    );
+  });
+
+  it("says a group in a holding record is in no division", async () => {
+    const { program } = await records();
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "add",
+          kind: "divisions",
+          row: {
+            id: "dHold",
+            name: "Holder",
+            noDivision: true,
+            sortOrder: null,
+            program: program.id
+          }
+        },
+        {
+          do: "add",
+          kind: "groups",
+          row: {
+            id: "gHold",
+            name: "Solo",
+            division: "dHold",
+            availability: "AllDay",
+            sortOrder: null
+          }
+        }
+      ]
+    }));
+    plant(guessedAt(1, "g1", "gHold", "division", ""));
+    assert.deepEqual(await guessesOf(), [
+      { recordId: "gHold", field: "division", value: "" }
+    ]);
+  });
+
+  it("is forgotten for one field of a record and stands for its other", async () => {
+    const { activity } = await records();
+    plant(
+      guessedAt(1, "g1", activity.id, "often", await oftenOf(activity.id)),
+      guessedAt(2, "g2", activity.id, "who", "everyone")
+    );
+    const before = (await guessesOf()).map(({ field }) => field).sort();
+    assert.deepEqual(before, ["often", "who"]);
+    await looksRight(activity.id, "often");
+    assert.deepEqual(
+      (await guessesOf()).map(({ field }) => field),
+      ["who"]
     );
   });
 
