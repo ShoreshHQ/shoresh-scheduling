@@ -238,7 +238,14 @@ describe("a camp's tables brought up to date", () => {
         values: Object.values(row) as (string | number | null)[]
       };
     };
-    const timed = { season, program: camp.program.id, sortOrder: 1 };
+    const [location] = camp.locations;
+    assert.ok(location);
+    const timed = {
+      season,
+      program: camp.program.id,
+      location: location.id,
+      sortOrder: 1
+    };
     await local.run(
       put("fixedActivity", { ...timed, id: "kept-lunch", name: "Lunch" }),
       put("recurringActivity", { ...timed, id: "kept-club", name: "Club" }),
