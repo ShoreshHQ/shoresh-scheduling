@@ -12,6 +12,7 @@ import {
   firstBunk,
   isFirst,
   isFresh,
+  kept,
   MEDIUM,
   PAST_A_MINUTE,
   RealTabs,
@@ -128,6 +129,48 @@ describe("how long a preview camp lives", () => {
       });
       const wakes = await real.sleeps(asleep);
       await isFirst(await wakes(), true);
+    }));
+
+  it("a copied tab ends only what is its own: closed, or its day up, the first tab has all its camps, asleep too", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp("small");
+      await rename(page, "Acorn Owls");
+      await page.goto(real.url("medium"));
+      await up(page);
+      await rename(page, "Oak Owls");
+      const ids = await kept(page);
+      assert.equal(ids.length, 2);
+      const [closed, old] = [await real.copyOf(page), await real.copyOf(page)];
+      for (const copy of [closed, old]) {
+        assert.equal(await firstBunk(copy), "Oak Owls");
+        // The one it shows is a copy of its own by now; the other is still the first tab's.
+        const its = await kept(copy);
+        assert.equal(its.filter((id) => ids.includes(id)).length, 1);
+      }
+      const wakes = await real.sleeps(page);
+      await later(old, 24);
+      await comesBackToIt(old);
+      await isFirst(old, true);
+      // Opened only now, with the first tab asleep: still a copy, and changed as one.
+      await closed.goto(real.url("small"));
+      await up(closed);
+      await rename(closed, "Copied Owls");
+      await closed.close();
+      const signed = await old.evaluate(() =>
+        Object.keys(localStorage)
+          .filter((one) => one.startsWith("app-left "))
+          .map((one) => one.slice("app-left ".length))
+      );
+      assert.equal(signed.length, 3, "each copy's own is signed for");
+      assert.deepEqual(
+        signed.filter((id) => ids.includes(id)),
+        []
+      );
+      const woken = await wakes();
+      assert.equal(await firstBunk(woken), "Oak Owls");
+      await woken.goto(real.url("small"));
+      assert.equal(await firstBunk(woken), "Acorn Owls");
+      assert.equal(await woken.getByRole("alert").count(), 0);
     }));
 
   it("takes a clock set back for no time gone by", () =>

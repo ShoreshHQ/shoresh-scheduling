@@ -15,14 +15,18 @@ export const LEFT = MINUTE;
 /** From the moment a camp is chosen, however much it is used. */
 export const DAY = 24 * 60 * MINUTE;
 const BEAT = 10_000;
+/** A reload may come just before the page it replaces lets go. */
+const LONGEST_HANDOVER = 1_000;
 /** The browser may show a page again as it was left for this long (Chrome's own limit). */
 const SHOWN_AGAIN = 10 * MINUTE;
 
-const [KEPT, HERE, SIGN, CAMP] = [
+const [KEPT, HERE, SIGN, CAMP, TAB, COPIED] = [
   "app-kept ",
   "app-here",
   "app-left ",
-  "app-camp"
+  "app-camp",
+  "app-tab",
+  "app-copied"
 ];
 
 /** What a camp is kept under in its tab. */
@@ -59,6 +63,80 @@ export const unsign = (id: string): void => {
   localStorage.removeItem(SIGN + id);
 };
 
+const holding = new Map<
+  string,
+  { readonly granted: Promise<boolean>; readonly stop: AbortController }
+>();
+/** Holds this name for as long as the page is there, as soon as no other page does. */
+export function hold(
+  name: string
+): NonNullable<ReturnType<typeof holding.get>> {
+  const already = holding.get(name);
+  if (already !== undefined) {
+    return already;
+  }
+  const stop = new AbortController();
+  const granted = new Promise<boolean>((resolve, reject) => {
+    navigator.locks
+      .request(name, { signal: stop.signal }, () => {
+        resolve(true);
+        return new Promise(() => undefined);
+      })
+      .catch((error: unknown) => {
+        if (stop.signal.aborted) {
+          resolve(false);
+        } else {
+          reject(new Error("no locks here", { cause: error }));
+        }
+      });
+  });
+  const one = { granted, stop };
+  holding.set(name, one);
+  return one;
+}
+/** Whether this page has it; when another page goes on having it, this one waits no more. */
+export async function held(name: string): Promise<boolean> {
+  const { granted, stop } = hold(name);
+  const late = setTimeout(() => {
+    // Nothing, once it is granted.
+    stop.abort();
+    holding.delete(name);
+  }, LONGEST_HANDOVER);
+  const isHeld = await granted;
+  if (isHeld) {
+    clearTimeout(late);
+  }
+  return isHeld;
+}
+/** The ids that came with a tab this one was copied from; null until it is known, and where it can't be. */
+let copied: readonly string[] | null = null;
+/**
+ * A tab's name goes with all else when the tab is copied. Whoever finds it held by another page is the
+ * copy: it takes a name of its own, and what it came with stays the first tab's to end.
+ */
+async function named(): Promise<void> {
+  const tab = sessionStorage;
+  const name = tab.getItem(TAB);
+  if (name !== null && (await held(`${TAB} ${name}`))) {
+    copied = JSON.parse(tab.getItem(COPIED) ?? "[]") as string[];
+    return;
+  }
+  const all = name === null ? [] : idsHere();
+  const own = crypto.randomUUID();
+  await held(`${TAB} ${own}`);
+  tab.setItem(COPIED, JSON.stringify(all));
+  tab.setItem(TAB, own);
+  copied = all;
+}
+let naming: Promise<void> | undefined;
+/** Whether this camp was kept by this tab itself, so that its end is the camp's. */
+export async function isOwn(id: string): Promise<boolean> {
+  await (naming ??= named());
+  return isKnownOwn(id);
+}
+const isKnownOwn = (id: string): boolean =>
+  copied !== null && !copied.includes(id);
+
 /** A browser that refuses one of its stores has nothing there to say it of. */
 function trying(work: () => void): void {
   try {
@@ -78,16 +156,13 @@ function sayHere(): void {
   });
 }
 
-/** Forgets these camps: without its key nobody can read one, and `tidy` deletes what is left. */
+/**
+ * Forgets these camps: without its key this tab can read none. What is left is signed for already if a page of
+ * this tab ended; if not, a tab it was copied from may be asleep with it, and it goes with its day.
+ */
 function forget(names: readonly string[]): void {
   for (const name of names) {
-    const id = idOf(sessionStorage.getItem(name));
     sessionStorage.removeItem(name);
-    if (id !== null) {
-      trying(() => {
-        sign(id, 0);
-      });
-    }
   }
   sessionStorage.removeItem(CAMP);
 }
@@ -128,6 +203,7 @@ export function comesBack(): boolean {
 /** Says from now on that this tab is here, and signs for what it keeps when its page is left. */
 export function staysHere(): void {
   setInterval(sayHere, BEAT);
+  (naming ??= named()).catch(() => undefined);
   document.addEventListener("visibilitychange", sayHere);
   addEventListener("pagehide", ({ persisted }) => {
     sayHere();
@@ -138,9 +214,11 @@ export function staysHere(): void {
     // Twice as long as the tab itself has: it may be on its way.
     const until = Date.now() + (persisted ? SHOWN_AGAIN : 0) + 2 * LEFT;
     trying(() => {
-      idsHere().forEach((id) => {
-        sign(id, until);
-      });
+      idsHere()
+        .filter(isKnownOwn)
+        .forEach((id) => {
+          sign(id, until);
+        });
     });
   });
   addEventListener("pageshow", ({ persisted }) => {
@@ -164,7 +242,11 @@ export function holdToItsDay(started: number): void {
 export function endDay(name: string): void {
   document.documentElement.dataset["gone"] = "day";
   trying(() => {
+    const id = idOf(sessionStorage.getItem(name));
     forget([name]);
+    if (id !== null && isKnownOwn(id)) {
+      sign(id, 0);
+    }
   });
 }
 const DAY_OVER = "#day-over";
