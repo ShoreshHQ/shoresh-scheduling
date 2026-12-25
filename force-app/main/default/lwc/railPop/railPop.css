@@ -15,6 +15,12 @@
   white-space: nowrap;
 }
 
+/* A button whose word changes may keep the longer word's width. */
+[data-id="button"] {
+  min-width: var(--scheduler-pop-button-min, 0);
+  justify-content: center;
+}
+
 /* The needs-a-look corner sits on the words' cap height, as in the mock-up. */
 .mark {
   transform: translateY(-3px);

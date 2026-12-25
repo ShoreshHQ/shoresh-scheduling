@@ -1,8 +1,8 @@
 import { LightningElement, api } from "lwc";
 
-// The rows a dropdown's keys move between: a menu's items, or a plain dropdown's marked rows.
-const ROWS =
-  '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [data-pop-row]';
+import { MOVES, backOnPage, focusAt, rowOf, rowsOf } from "./rows";
+
+export { MOVES, focusAt, moveWithin, rowOf, rowsOf } from "./rows";
 
 /**
  * One rail menu (docs/design/spacing-spec-continuous.md, "The grammar"; ADR 0008 part 7): a word
@@ -24,7 +24,8 @@ const ROWS =
  * closes it and moves on. A click outside closes it.
  *
  * Fires select { value } when a row with data-value is chosen (as lightning-button-menu does).
- * A row with aria-expanded opens rows under it and keeps the menu open.
+ * A row with aria-expanded opens rows under it and keeps the menu open. A row that opens a
+ * pop-over beside it is a c-rail-sub, one open at a time; a choice in it is a choice in the menu.
  */
 export default class RailPop extends LightningElement {
   @api label;
@@ -43,6 +44,8 @@ export default class RailPop extends LightningElement {
   @api primary = false;
 
   isOpen = false;
+  // How far the dropdown is moved to stay on the page (style), once it is drawn open.
+  moved = null;
   // Where focus goes once the rows are drawn: "first" or "last".
   focusRow = null;
 
@@ -54,6 +57,8 @@ export default class RailPop extends LightningElement {
     this.template.host.addEventListener("keydown", this.onRowKey);
     this.template.host.addEventListener("click", this.onRowClick);
     this.template.host.addEventListener("focusout", this.onFocusOut);
+    this.onSubOpen = (event) => this.handleSubOpen(event);
+    this.template.host.addEventListener("subopen", this.onSubOpen);
     // A click anywhere else closes it. A click inside is noted as it passes this element (the
     // word's own clicks and the rows'), by the event and by its time: Salesforce's page may hand
     // the page's listener the click in another wrapper, and may not show where it came from.
@@ -77,6 +82,7 @@ export default class RailPop extends LightningElement {
     this.template.host.removeEventListener("keydown", this.onRowKey);
     this.template.host.removeEventListener("click", this.onRowClick);
     this.template.host.removeEventListener("focusout", this.onFocusOut);
+    this.template.host.removeEventListener("subopen", this.onSubOpen);
     this.template.host.removeEventListener("click", this.onInsideClick);
     document.removeEventListener("click", this.onPageClick);
   }
@@ -139,6 +145,8 @@ export default class RailPop extends LightningElement {
       return;
     }
     this.isOpen = false;
+    this.moved = null;
+    this.subs().forEach((sub) => sub.close());
     this.dispatchEvent(new CustomEvent("toggle", { detail: { open: false } }));
     if (refocus) {
       this.focus();
@@ -180,71 +188,37 @@ export default class RailPop extends LightningElement {
     }
   }
 
-  /** The rows that can take focus now, in order. */
-  rows() {
-    return [...this.querySelectorAll(ROWS)].filter(
-      (row) => !row.disabled && row.getAttribute("aria-disabled") !== "true"
-    );
-  }
-
+  /** Focus on its "first" or "last" row (or the "next" or "previous" after from). */
+  @api
   focusAt(where, from = null) {
-    const rows = this.rows();
-    if (!rows.length) {
-      return;
-    }
-    let index = 0;
-    if (where === "last") {
-      index = rows.length - 1;
-    } else if (where === "next" || where === "previous") {
-      const at = rows.indexOf(from);
-      const step = where === "next" ? 1 : -1;
-      index = at < 0 ? 0 : (at + step + rows.length) % rows.length;
-    }
-    rows[index].focus();
+    focusAt(rowsOf(this.template.host), where, from);
   }
 
   /** Keys on a row (the page's, slotted in). */
   handleRowKey(event) {
-    const row = this.rowOf(event.target);
+    const row = rowOf(this.template.host, event.target);
     if (!this.isOpen || !row) {
       return;
     }
-    switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        this.focusAt("next", row);
-        break;
-      case "ArrowUp":
-        event.preventDefault();
-        this.focusAt("previous", row);
-        break;
-      case "Home":
-        event.preventDefault();
-        this.focusAt("first");
-        break;
-      case "End":
-        event.preventDefault();
-        this.focusAt("last");
-        break;
-      case "Escape":
-        event.preventDefault();
-        event.stopPropagation();
-        this.close(true);
-        break;
-      case "Tab":
-        this.close(false);
-        break;
-      default:
+    if (MOVES[event.key]) {
+      event.preventDefault();
+      this.focusAt(MOVES[event.key], row);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close(true);
+    } else if (event.key === "Tab") {
+      this.close(false);
     }
   }
 
-  /** The row an event came from, if it came from one of this dropdown's rows. */
-  rowOf(target) {
-    if (!target || target === this.template.host || !target.closest) {
-      return null;
-    }
-    const row = target.closest(ROWS);
-    return row && this.template.host.contains(row) ? row : null;
+  /** Its pop-overs (c-rail-sub). */
+  subs() {
+    return [...this.querySelectorAll("[data-rail-sub]")];
+  }
+  /** One of them opened: the others close. */
+  handleSubOpen(event) {
+    this.subs().forEach((sub) => sub !== event.target && sub.close());
   }
 
   /**
@@ -253,8 +227,9 @@ export default class RailPop extends LightningElement {
    * (its own onclick) has already done it.
    */
   handleRowClick(event) {
-    const row = this.rowOf(event.target);
-    if (!row || row.disabled) {
+    const row = rowOf(this.template.host, event.target);
+    // A component of rows says for itself when one of its own is chosen.
+    if (!row || row.disabled || row.hasAttribute("data-pop-rows")) {
       return;
     }
     if (row.hasAttribute("aria-expanded")) {
@@ -282,6 +257,14 @@ export default class RailPop extends LightningElement {
   }
 
   renderedCallback() {
+    if (this.isOpen && this.moved === null) {
+      const pop = this.template.querySelector('[data-id="pop"]');
+      const by = backOnPage(
+        pop.getBoundingClientRect(),
+        document.documentElement.clientWidth
+      );
+      this.moved = by ? `transform: translateX(${by}px)` : "";
+    }
     if (this.isOpen && this.focusRow) {
       const where = this.focusRow;
       this.focusRow = null;

@@ -1,0 +1,148 @@
+<template>
+  <c-rail-pop
+    label={label}
+    primary
+    menu
+    mark={changedSince}
+    alternative-text={name}
+    align="right"
+    onselect={handleSelect}
+    ontoggle={handleToggle}
+    data-id="menu"
+  >
+    <template lwc:if={published}>
+      <p id="published" class="scheduler-pop-row published" data-id="published">
+        <span
+          >{published.word}<lightning-formatted-date-time
+            value={published.at}
+            month="short"
+            day="numeric"
+            hour="numeric"
+            minute="2-digit"
+            time-zone={published.zone}
+          ></lightning-formatted-date-time
+          >{published.by}</span
+        >
+        <!-- Changed since it was published: said, and read out. -->
+        <template lwc:if={changedSince}>
+          <c-dot
+            class="changed-since"
+            label="Changed since"
+            data-id="changed-since"
+          ></c-dot>
+        </template>
+      </p>
+    </template>
+    <button
+      type="button"
+      class="scheduler-pop-row"
+      role="menuitem"
+      data-id="publish"
+      disabled={held}
+      onclick={handlePublish}
+    >
+      Publish
+    </button>
+    <template lwc:if={published}>
+      <button
+        type="button"
+        class="scheduler-pop-row"
+        role="menuitem"
+        aria-describedby="published"
+        data-id="unpublish"
+        disabled={held}
+        onclick={handleUnpublish}
+      >
+        Unpublish
+      </button>
+    </template>
+    <div class="scheduler-pop-divider" role="separator"></div>
+    <template for:each={ways} for:item="way">
+      <c-rail-sub
+        key={way.way}
+        label={way.label}
+        alternative-text={way.name}
+        disabled={outHeld}
+        data-pop-rows
+        data-rail-sub
+        data-id={way.id}
+      >
+        <template for:each={way.kinds} for:item="kind">
+          <template lwc:if={kind.whole}>
+            <button
+              key={kind.value}
+              type="button"
+              class="scheduler-pop-row"
+              role="menuitem"
+              data-value={kind.value}
+              data-id="week"
+            >
+              {kind.label}
+            </button>
+          </template>
+          <template lwc:else>
+            <div key={kind.value}>
+              <button
+                type="button"
+                class="scheduler-pop-row kind-row"
+                role="menuitem"
+                aria-expanded={kind.expanded}
+                data-kind={kind.value}
+                onclick={handleKind}
+              >
+                <span class="kind-word">{kind.label}</span>
+                <svg
+                  class={kind.chevron}
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4.5 6 7.5l3-3"></path>
+                </svg>
+              </button>
+              <template lwc:if={kind.open}>
+                <div class="options" role="group" aria-label={kind.label}>
+                  <template for:each={kind.options} for:item="option">
+                    <button
+                      key={option.value}
+                      type="button"
+                      class="scheduler-pop-row"
+                      role="menuitem"
+                      data-value={option.value}
+                    >
+                      {option.label}
+                    </button>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+        </template>
+      </c-rail-sub>
+    </template>
+    <c-rail-sub
+      label={versionsWord}
+      panel
+      data-pop-rows
+      data-rail-sub
+      ontoggle={handleVersions}
+      data-id="versions-row"
+    >
+      <template lwc:if={versionsOpen}>
+        <c-versions
+          list-only
+          restore
+          data-pop-rows
+          lwc:spread={versions}
+          onopen={forward}
+          onrename={forward}
+          ondelete={forward}
+          onsave={forward}
+          onapply={forward}
+          oncopy={forward}
+          onleave={handleLeave}
+          data-id="versions"
+        ></c-versions>
+      </template>
+    </c-rail-sub>
+  </c-rail-pop>
+</template>
