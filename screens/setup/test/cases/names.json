@@ -1,0 +1,235 @@
+{
+  "about": "How setup compares names. looseName: spaces and capitals aside, held to today's c/importEngine looseKey by Jest. sameNameIds: which rows are flagged as having the same name (never refused), within a scope such as a group's division; recorded from c/editableTable sameNameKeys, a getter on a component that Jest cannot call alone, so only the TypeScript runs these.",
+  "loose": [
+    {
+      "name": "capitals",
+      "from": "Art",
+      "to": "art"
+    },
+    {
+      "name": "spaces at the ends",
+      "from": "  Art  ",
+      "to": "art"
+    },
+    {
+      "name": "a run of spaces",
+      "from": "Tent    1",
+      "to": "tent 1"
+    },
+    {
+      "name": "tabs and new lines are spaces",
+      "from": "Tent\t\n1",
+      "to": "tent 1"
+    },
+    {
+      "name": "a no-break space is a space",
+      "from": "Tent 1",
+      "to": "tent 1"
+    },
+    {
+      "name": "accents are kept",
+      "from": "Ärt",
+      "to": "ärt"
+    },
+    {
+      "name": "nothing",
+      "from": "",
+      "to": ""
+    },
+    {
+      "name": "only spaces",
+      "from": "   ",
+      "to": ""
+    }
+  ],
+  "same": [
+    {
+      "name": "two rows of one name, and no more, are both flagged",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Art",
+          "scope": ""
+        },
+        {
+          "id": "b",
+          "name": "Art",
+          "scope": ""
+        },
+        {
+          "id": "c",
+          "name": "Swim",
+          "scope": ""
+        }
+      ],
+      "flagged": ["a", "b"],
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js sameNameKeys (keys.length > 1)"
+    },
+    {
+      "name": "three rows of one name are all flagged",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Art",
+          "scope": ""
+        },
+        {
+          "id": "b",
+          "name": "Art",
+          "scope": ""
+        },
+        {
+          "id": "c",
+          "name": "Art",
+          "scope": ""
+        }
+      ],
+      "flagged": ["a", "b", "c"],
+      "cite": "editableTable.js sameNameKeys"
+    },
+    {
+      "name": "capitals and spacing do not make another name",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Tent 1",
+          "scope": ""
+        },
+        {
+          "id": "b",
+          "name": "  tent   1 ",
+          "scope": ""
+        },
+        {
+          "id": "c",
+          "name": "Tent 2",
+          "scope": ""
+        }
+      ],
+      "flagged": ["a", "b"],
+      "cite": "editableTable.js sameNameKeys (looseKey)"
+    },
+    {
+      "name": "the same name in two divisions is not the same",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Bunk 1",
+          "scope": "d1"
+        },
+        {
+          "id": "b",
+          "name": "Bunk 1",
+          "scope": "d2"
+        }
+      ],
+      "flagged": [],
+      "cite": "editableTable.js sameNameKeys (the key is scope|name); DIV-1.4"
+    },
+    {
+      "name": "the same name in one division and another: only the pair in one division",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Bunk 1",
+          "scope": "d1"
+        },
+        {
+          "id": "b",
+          "name": "Bunk 1",
+          "scope": "d1"
+        },
+        {
+          "id": "c",
+          "name": "Bunk 1",
+          "scope": "d2"
+        }
+      ],
+      "flagged": ["a", "b"],
+      "cite": "editableTable.js sameNameKeys"
+    },
+    {
+      "name": "blank names are never the same",
+      "rows": [
+        {
+          "id": "a",
+          "name": "",
+          "scope": ""
+        },
+        {
+          "id": "b",
+          "name": "  ",
+          "scope": ""
+        }
+      ],
+      "flagged": [],
+      "cite": "editableTable.js sameNameKeys (if (!name) return)"
+    },
+    {
+      "name": "no rows",
+      "rows": [],
+      "flagged": [],
+      "cite": "editableTable.js sameNameKeys"
+    },
+    {
+      "name": "a name that a table elsewhere holds in this scope is flagged",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Bunk 1",
+          "scope": "d1"
+        },
+        {
+          "id": "b",
+          "name": "Bunk 2",
+          "scope": "d1"
+        }
+      ],
+      "elsewhere": {
+        "d1": ["bunk  1"]
+      },
+      "flagged": ["a"],
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js sameNameKeys (elsewhere[scope]); program.js namesElsewhere"
+    },
+    {
+      "name": "a name held elsewhere in another scope is not",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Bunk 1",
+          "scope": "d1"
+        }
+      ],
+      "elsewhere": {
+        "d2": ["Bunk 1"]
+      },
+      "flagged": [],
+      "cite": "editableTable.js sameNameKeys"
+    },
+    {
+      "name": "elsewhere and here together",
+      "rows": [
+        {
+          "id": "a",
+          "name": "Art",
+          "scope": "d1"
+        },
+        {
+          "id": "b",
+          "name": "Art",
+          "scope": "d1"
+        },
+        {
+          "id": "c",
+          "name": "Swim",
+          "scope": "d1"
+        }
+      ],
+      "elsewhere": {
+        "d1": ["Swim"]
+      },
+      "flagged": ["a", "b", "c"],
+      "cite": "editableTable.js sameNameKeys"
+    }
+  ]
+}

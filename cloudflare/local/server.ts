@@ -2,9 +2,11 @@
  * Starts the Worker on this computer: wrangler's local mode, which runs it in workerd, the
  * program Cloudflare itself runs Workers in. Needs no account and no sign-in.
  */
-import { createServer } from "node:net";
+import { once } from "node:events";
+import { createServer, type Server } from "node:net";
 import path from "node:path";
 import { buildPage } from "../build/page.ts";
+import { buildTrial } from "../build/trial.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
 import { startProgram } from "./program.ts";
 
@@ -96,28 +98,128 @@ const PEOPLE = [
   { email: "Twice@camp.example", role: "admin" }
 ];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => {
-        if (address === null || typeof address === "string") {
-          reject(new Error("no free port"));
-        } else {
-          resolve(address.port);
-        }
-      });
+/** How often it is started before giving up, when other programs keep taking its ports. */
+export const TRIES = 5;
+
+/** How long the last of what it said is waited for once it has ended, in ms. */
+const LAST_WORDS = 2000;
+
+/** Holds a port that was free. */
+async function holdPort(): Promise<{ port: number; server: Server }> {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("no free port");
+  }
+  return { port: address.port, server };
+}
+
+/** Two ports free just now, both held until both are picked, so they are never the same. */
+async function freePorts(): Promise<[number, number]> {
+  const first = await holdPort();
+  const second = await holdPort();
+  for (const { server } of [first, second]) {
+    await new Promise((done) => server.close(done));
+  }
+  return [first.port, second.port];
+}
+
+/**
+ * `wrangler dev` with these arguments, once it says it is ready; it stops by itself after `minutes`.
+ * `beforeStop` runs when it stops after it was ready, whichever way; one that never got ready leaves
+ * that to the caller, who may start it again. Only local/server.ts gets past
+ * only-local.ts (STARTED_BY).
+ */
+async function wrangler(
+  args: readonly string[],
+  minutes: number,
+  beforeStop: () => void
+): Promise<{
+  child: ReturnType<typeof startProgram>["child"];
+  stop: () => Promise<void>;
+  log: () => string;
+}> {
+  const program = startProgram(
+    process.execPath,
+    [WRANGLER, "dev", ...args],
+    {
+      cwd: FOLDER,
+      // only-local.ts lets this one build go on.
+      env: { ...QUIET_ENV, STARTED_BY: "local/server.ts" },
+      stdio: ["ignore", "pipe", "pipe"]
+    },
+    "SIGTERM"
+  );
+  const { child } = program;
+  const stop = async (): Promise<void> => {
+    clearTimeout(limit);
+    beforeStop();
+    await program.stop();
+  };
+  const limit = setTimeout(() => void stop(), minutes * 60_000);
+
+  let said = "";
+  let running = true;
+  await new Promise<void>((resolve, reject) => {
+    const hear = (text: string): void => {
+      said += text;
+      if (running && said.includes("Ready on")) {
+        resolve();
+      }
+    };
+    child.stdout?.setEncoding("utf8").on("data", hear);
+    child.stderr?.setEncoding("utf8").on("data", hear);
+    child.once("error", reject);
+    child.once("exit", () => {
+      running = false;
+      clearTimeout(limit);
+      // What it said last may still be on its way; one it started could keep that from ending.
+      const failed = (): void => {
+        reject(new Error(`The Worker did not start:\n${said}`));
+      };
+      child.once("close", failed);
+      setTimeout(failed, LAST_WORDS).unref();
     });
+  }).catch(async (error: unknown) => {
+    clearTimeout(limit);
+    await program.stop();
+    throw error;
   });
+  child.once("exit", beforeStop);
+  return { child, stop, log: () => said };
 }
 
 export async function startLocal(options: Options): Promise<LocalServer> {
   await buildPage();
-  const port = options.port ?? (await freePort());
-  const inspectorPort = await freePort();
+  // Before any port is picked, so that it can't be given one of them.
   const access = await startAccess();
+  // Wrangler listens on a port only after it is let go here, so another program may take it first.
+  for (let tries = 1; ; tries++) {
+    try {
+      const [first, second] = await freePorts();
+      const port = options.port ?? first;
+      const inspectorPort = second === port ? first : second;
+      return await startOn(port, inspectorPort, access, options);
+    } catch (error) {
+      if (
+        options.port !== undefined ||
+        tries === TRIES ||
+        !String(error).includes("Address already in use")
+      ) {
+        access.stop();
+        throw error;
+      }
+    }
+  }
+}
+
+async function startOn(
+  port: number,
+  inspectorPort: number,
+  access: LocalAccess,
+  options: Options
+): Promise<LocalServer> {
   const settings: Record<string, string | undefined> = {
     RUNS_ON: options.saysWhereItRuns === false ? undefined : "this computer",
     BASE_PATH: options.basePath,
@@ -137,11 +239,8 @@ export async function startLocal(options: Options): Promise<LocalServer> {
   );
   const records =
     options.recordsIn === undefined ? [] : ["--persist-to", options.recordsIn];
-  const program = startProgram(
-    process.execPath,
+  const { child, stop, log } = await wrangler(
     [
-      WRANGLER,
-      "dev",
       options.asUploaded === true ? "src/worker.ts" : "local/worker.ts",
       "--local",
       ...["--ip", "127.0.0.1", "--port", String(port)],
@@ -151,39 +250,9 @@ export async function startLocal(options: Options): Promise<LocalServer> {
       ...vars,
       ...records
     ],
-    {
-      cwd: FOLDER,
-      // only-local.ts lets this one build go on.
-      env: { ...QUIET_ENV, STARTED_BY: "local/server.ts" },
-      stdio: ["ignore", "pipe", "pipe"]
-    },
-    "SIGTERM"
+    options.minutes,
+    access.stop
   );
-  const { child } = program;
-  const stop = async (): Promise<void> => {
-    clearTimeout(limit);
-    access.stop();
-    await program.stop();
-  };
-  const limit = setTimeout(() => void stop(), options.minutes * 60_000);
-
-  let said = "";
-  await new Promise<void>((resolve, reject) => {
-    const hear = (text: string): void => {
-      said += text;
-      if (said.includes("Ready on")) {
-        resolve();
-      }
-    };
-    child.stdout?.setEncoding("utf8").on("data", hear);
-    child.stderr?.setEncoding("utf8").on("data", hear);
-    child.once("error", reject);
-    child.once("exit", () => {
-      clearTimeout(limit);
-      access.stop();
-      reject(new Error(`The Worker did not start:\n${said}`));
-    });
-  });
   if (child.pid === undefined) {
     throw new Error("The Worker did not start");
   }
@@ -198,7 +267,64 @@ export async function startLocal(options: Options): Promise<LocalServer> {
     },
     inspectorPort,
     pid: child.pid,
-    log: () => said,
+    log,
     stop
   };
+}
+
+export interface TrialServer {
+  readonly url: string;
+  readonly inspectorPort: number;
+  /** Everything wrangler has logged so far. */
+  readonly log: () => string;
+  readonly stop: () => Promise<void>;
+}
+
+export const TRIAL_SETTINGS = "trial/wrangler.jsonc";
+
+/**
+ * The open trial's files (build/trial.ts) given out as Cloudflare gives out static files, with no
+ * Worker of ours: the same program, wrangler's local mode, and its own `_headers` and addresses.
+ * `base` is where on its site it lives.
+ */
+export async function startTrial(options: {
+  readonly minutes: number;
+  readonly base?: string;
+  readonly port?: number;
+}): Promise<TrialServer> {
+  await buildTrial(options.base);
+  // As for the Worker: wrangler listens only after the ports are let go, so another program may
+  // take one first.
+  for (let tries = 1; ; tries++) {
+    try {
+      const [first, second] = await freePorts();
+      const port = options.port ?? first;
+      const inspectorPort = second === port ? first : second;
+      const { stop, log } = await wrangler(
+        [
+          ...["-c", TRIAL_SETTINGS, "--local"],
+          ...["--ip", "127.0.0.1", "--port", String(port)],
+          ...["--inspector-ip", "127.0.0.1"],
+          ...["--inspector-port", String(inspectorPort)],
+          "--show-interactive-dev-session=false"
+        ],
+        options.minutes,
+        () => undefined
+      );
+      return {
+        url: `http://127.0.0.1:${String(port)}`,
+        inspectorPort,
+        log,
+        stop
+      };
+    } catch (error) {
+      if (
+        options.port !== undefined ||
+        tries === TRIES ||
+        !String(error).includes("Address already in use")
+      ) {
+        throw error;
+      }
+    }
+  }
 }

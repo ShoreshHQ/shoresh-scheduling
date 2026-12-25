@@ -1,0 +1,438 @@
+{
+  "about": "What became of each refusal of a setup save. Counted by scripts/setup-refusals.js; M = moved to screens/setup and tested, R = left, with the register row (docs/conversion/register.md). Edit with the script's counts. A class marked follow:false is counted but its own neighbours are not followed (they are the connector's, the delete piece's or the saving doorway's, each its own piece).",
+  "files": {
+    "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M who-can-do.ts (eligibilityRefusal)"
+    },
+    "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M staff.ts (leaderRefusal)"
+    },
+    "force-app/main/default/classes/ActivityOffTimes.cls": {
+      "sites": 4,
+      "mark": "M off-times.ts (rowsForBoxes)"
+    },
+    "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M off-times.ts (offTimeSeasonRefusal), row 195"
+    },
+    "force-app/main/default/classes/ActivityTriggerHandler.cls": {
+      "sites": 2,
+      "mark": "M activity-links.ts (activityLinkRefusal)"
+    },
+    "force-app/main/default/classes/AgentAddSetup.cls": {
+      "sites": 4,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentChangeCampWords.cls": {
+      "sites": 7,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentChangeSetup.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentDeleteSetup.cls": {
+      "sites": 2,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentFields.cls": {
+      "sites": 4,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentRenameSetup.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupFields.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupNames.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupNotes.cls": {
+      "sites": 1,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupRecords.cls": {
+      "sites": 4,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupTimes.cls": {
+      "sites": 1,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/AgentSetupValues.cls": {
+      "sites": 4,
+      "mark": "R row 200 (the connector's own findings before a save)"
+    },
+    "force-app/main/default/classes/ArchivedSeasons.cls": {
+      "sites": 1,
+      "mark": "M season.ts (archivedRefusal), row 192"
+    },
+    "force-app/main/default/classes/BlankWeek.cls": {
+      "sites": 5,
+      "mark": "M records/start.ts (startWeek)"
+    },
+    "force-app/main/default/classes/CampLabels.cls": {
+      "sites": 1,
+      "mark": "R row 197 (left to the core's campWordsSave)"
+    },
+    "force-app/main/default/classes/CampLabelSaves.cls": {
+      "sites": 2,
+      "mark": "R row 197 (sign-in and the saving step)"
+    },
+    "force-app/main/default/classes/CampLabelTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M camp-words.ts (campWordRefusal)"
+    },
+    "force-app/main/default/classes/CampWordRecords.cls": {
+      "sites": 1,
+      "mark": "R row 197 (sign-in and the saving step)"
+    },
+    "force-app/main/default/classes/CampWordsSeen.cls": {
+      "sites": 2,
+      "mark": "R row 197 (sign-in and the saving step)"
+    },
+    "force-app/main/default/classes/CoverageTriggerHandler.cls": {
+      "sites": 2,
+      "mark": "M who-rows.ts (whoRowRefusal), row 191"
+    },
+    "force-app/main/default/classes/ElectiveSetDeletes.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes)"
+    },
+    "force-app/main/default/classes/ElectiveSetMoves.cls": {
+      "sites": 1,
+      "mark": "M electives.ts (electiveSetMoveRefusal)"
+    },
+    "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls": {
+      "sites": 2,
+      "mark": "M electives.ts (electiveSetBlockRefusal)"
+    },
+    "force-app/main/default/classes/ElectiveSetupTriggers.cls": {
+      "sites": 3,
+      "mark": "M electives.ts (electiveSetNameRefusal), row 194"
+    },
+    "force-app/main/default/classes/ElectiveSetWhoRows.cls": {
+      "sites": 3,
+      "mark": "M who-rows.ts (whoRowRefusal), row 191"
+    },
+    "force-app/main/default/classes/GroupMoves.cls": {
+      "sites": 1,
+      "mark": "M groups.ts (groupMoveRefusal)"
+    },
+    "force-app/main/default/classes/LocationTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M locations.ts (locationTypeSeasonRefusal)"
+    },
+    "force-app/main/default/classes/LocationTypeTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M locations.ts (locationTypeRefusal), row 155"
+    },
+    "force-app/main/default/classes/PlanPartTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "not a setup kind (plans)"
+    },
+    "force-app/main/default/classes/RowSeen.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/ScheduleTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "not a setup kind (schedules)"
+    },
+    "force-app/main/default/classes/ScreenErrors.cls": {
+      "sites": 1,
+      "mark": "R row 202 (the platform's plain sentences; the 80-character rule is names.ts nameTooLong)"
+    },
+    "force-app/main/default/classes/ScreenSaves.cls": {
+      "sites": 5,
+      "mark": "M own rain plan (activity-links.ts) and season name taken (season.ts); the rest row 198"
+    },
+    "force-app/main/default/classes/SeasonNames.cls": {
+      "sites": 1,
+      "mark": "M season.ts (nameTaken)"
+    },
+    "force-app/main/default/classes/SeasonTriggerHandler.cls": {
+      "sites": 2,
+      "mark": "M season.ts (archive and bring back); delete refusals row 196"
+    },
+    "force-app/main/default/classes/SetTimeAround.cls": {
+      "sites": 4,
+      "mark": "R row 198 (needs what the screen saw: the saving doorway)"
+    },
+    "force-app/main/default/classes/SetTimeGuard.cls": {
+      "sites": 2,
+      "mark": "R row 190 (the core's clash check)"
+    },
+    "force-app/main/default/classes/SetTimeItemTriggerHandler.cls": {
+      "sites": 2,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/classes/SetupWrite.cls": {
+      "sites": 1,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/SpecialDateTriggerHandler.cls": {
+      "sites": 4,
+      "mark": "R row 199 (special days not moved)"
+    },
+    "force-app/main/default/classes/SpecialItemTriggerHandler.cls": {
+      "sites": 3,
+      "mark": "R row 199 (special days not moved)"
+    },
+    "force-app/main/default/classes/SpecialSetUp.cls": {
+      "sites": 2,
+      "mark": "R row 199 (special days not moved)"
+    },
+    "force-app/main/default/classes/StaffMemberTriggerHandler.cls": {
+      "sites": 3,
+      "mark": "R row 152 (staff outside fields not in the records)"
+    },
+    "force-app/main/default/classes/WeekExceptions.cls": {
+      "sites": 4,
+      "mark": "M week-exceptions.ts (marksToAdd, weekExceptionRefusal); division deletes row 196"
+    },
+    "force-app/main/default/classes/WeekExceptionTriggerHandler.cls": {
+      "sites": 1,
+      "mark": "M week-exceptions.ts (weekExceptionRefusal), row 154"
+    },
+    "force-app/main/default/classes/WeeksFollowSave.cls": {
+      "sites": 1,
+      "mark": "R row 201 (changing a program's days: the saving doorway, feat/setup-store)"
+    },
+    "force-app/main/default/classes/WeekTriggerHandler.cls": {
+      "sites": 2,
+      "mark": "M weeks.ts (weekRefusal: same start day); delete refusal row 196"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekComplete.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/EarlyWeekCountAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/GroupsAtOnceAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/MaxAtLeastMin.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/Activity__c/validationRules/MinNotNegative.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M activities.ts (activityRefusals)"
+    },
+    "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M who-can-do.ts"
+    },
+    "force-app/main/default/objects/Assignment__c/validationRules/DateRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (assignments)"
+    },
+    "force-app/main/default/objects/Coverage__c/validationRules/ExactlyOneOwner.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M who-rows.ts, row 191"
+    },
+    "force-app/main/default/objects/Coverage__c/validationRules/ExactlyOneTarget.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M who-rows.ts, row 191"
+    },
+    "force-app/main/default/objects/FixedActivity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/objects/FixedActivity__c/validationRules/TimeBlockRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/objects/LinkedChoice__c/validationRules/AppliesToRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (linked choices)"
+    },
+    "force-app/main/default/objects/LinkedChoiceTime__c/validationRules/WeekdayRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (linked choices)"
+    },
+    "force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M locations.ts (groupsThatFitRefusal)"
+    },
+    "force-app/main/default/objects/Offering__c/validationRules/MinimumAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M electives.ts (offeringRefusals)"
+    },
+    "force-app/main/default/objects/Offering__c/validationRules/SeatsNotNegative.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M electives.ts (offeringRefusals)"
+    },
+    "force-app/main/default/objects/PlanPart__c/validationRules/ExactlyOneOwner.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (plans)"
+    },
+    "force-app/main/default/objects/Program__c/validationRules/AtLeastOneDay.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M program.ts (daysRefusal)"
+    },
+    "force-app/main/default/objects/RecurringActivity__c/validationRules/AtLeastOneDay.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/objects/RecurringActivity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/objects/RecurringActivity__c/validationRules/TimeBlockRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M set-times.ts (setTimeRefusals)"
+    },
+    "force-app/main/default/objects/Schedule__c/validationRules/OriginRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (schedules)"
+    },
+    "force-app/main/default/objects/Schedule__c/validationRules/StatusRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "not a setup kind (schedules)"
+    },
+    "force-app/main/default/objects/Season__c/validationRules/EndOnOrAfterStart.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M season.ts (seasonSaveRefusal)"
+    },
+    "force-app/main/default/objects/SpecialDate__c/validationRules/DayRequired.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "R row 199 (special days not moved)"
+    },
+    "force-app/main/default/objects/SpecialDate__c/validationRules/ExactlyOneItem.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "R row 199 (special days not moved)"
+    },
+    "force-app/main/default/objects/TimeBlock__c/validationRules/EndAfterStart.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M time-blocks.ts (timeBlockRefusal)"
+    },
+    "force-app/main/default/objects/Week__c/validationRules/EndOnOrAfterStart.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M weeks.ts (weekRefusal)"
+    },
+    "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml": {
+      "sites": 1,
+      "mark": "M week-exceptions.ts (weekExceptionRefusal)"
+    },
+    "force-app/main/default/classes/ActivityDetails.cls": {
+      "sites": 6,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/ActivityLeaders.cls": {
+      "sites": 4,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/SetTimeWho.cls": {
+      "sites": 3,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RowSaves.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RunsIn.cls": {
+      "sites": 2,
+      "mark": "R row 196 (deletes)"
+    },
+    "force-app/main/default/classes/SeenRequired.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway)"
+    },
+    "force-app/main/default/classes/RowExtras.cls": {
+      "sites": 1,
+      "mark": "R rows 191 and 198 (who rows over facts; the doorway)"
+    },
+    "force-app/main/default/classes/OutsideOwned.cls": {
+      "sites": 4,
+      "mark": "R row 152 (staff outside fields not in the records)"
+    },
+    "force-app/main/default/classes/PublishedHistory.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes)"
+    },
+    "force-app/main/default/classes/SetupDelete.cls": {
+      "sites": 5,
+      "mark": "R row 196 (deletes)",
+      "follow": false
+    },
+    "force-app/main/default/classes/SetupTablesController.cls": {
+      "sites": 2,
+      "mark": "R row 198 (the saving doorway: wraps a failure for the screen)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentAskFirst.cls": {
+      "sites": 1,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentWeeks.cls": {
+      "sites": 6,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/AgentRunsIn.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/FoundByName.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/OutgoingRows.cls": {
+      "sites": 3,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/IncomingBatch.cls": {
+      "sites": 2,
+      "mark": "R row 200 (the connector's own findings before a save)",
+      "follow": false
+    },
+    "force-app/main/default/classes/UserModeWrites.cls": {
+      "sites": 1,
+      "mark": "R row 202 (wraps the platform's refusal in plain words)",
+      "follow": false
+    },
+    "force-app/main/default/classes/PublishedGuard.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes: a season or week with published history)",
+      "follow": false
+    },
+    "force-app/main/default/classes/ImportedWeekGuard.cls": {
+      "sites": 1,
+      "mark": "R row 196 (deletes: a season or week with imported weeks)",
+      "follow": false
+    }
+  },
+  "notASetupSave": {
+    "force-app/main/default/classes/SetupGuessForget.cls": "forgets what an import learned about the camp's setup, asked for by its own screen; it refuses its own access and save-only requests, not a row of setup",
+    "force-app/main/default/classes/PackageSchema.cls": "says the package's own schema is missing, a fault of the install, not of a save",
+    "force-app/main/default/classes/ProgramReads.cls": "reads a program's records for a schedule; its refusals are of a read",
+    "force-app/main/default/classes/LinkedChoiceTriggers.cls": "the rules of linked choices, which are not setup kinds",
+    "force-app/main/default/classes/ScheduleDaySaves.cls": "saving a day of a schedule, not a setup row",
+    "force-app/main/default/classes/ScheduleDays.cls": "the schedule grid's own checks",
+    "force-app/main/default/classes/FailureKind.cls": "gives an error the kind of failure it already had; it refuses nothing of its own",
+    "force-app/main/default/classes/SpecialDates.cls": "special days, left whole (register row 199)",
+    "force-app/main/default/classes/SpecialNamed.cls": "special days, left whole (register row 199)",
+    "force-app/main/default/classes/SpecialDayPlacing.cls": "placing a special day on a day (register row 199)",
+    "force-app/main/default/classes/GeneratedDrafts.cls": "drafts of a generated schedule, not a setup row",
+    "force-app/main/default/classes/ManualDrafts.cls": "drafts of a hand-made schedule, not a setup row"
+  }
+}

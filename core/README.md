@@ -41,7 +41,7 @@ the old engine.
 | `cells.json`     | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
 | `atCamp.json`    | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
 | `week/*.json`    | Ported: 435 of 435 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
-| `steps/*.json`   | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `steps/*.json`   | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,636 of 3,636 pass |
 | `seats/*.json`   | Ported: 597 of 597 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
 | `progress.json`  | Ported: 435 of 435 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `runs.json`      | Ported: 31 of 31 pass, whole Generates at chosen amounts of work                                                                                                                                                                        |
@@ -120,6 +120,10 @@ cargo run -j 2 -p engine --bin rulebook
 cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
+
+A `.wasm` that is published (the open trial, `cloudflare/README.md`) is built with `./build-wasm.sh` instead of
+the `cargo build` line above: the same build, with the builder's own folders written as `/core`, `/cargo` and
+`/rustc`, so the file names no one's computer. The trial's build refuses a core that does.
 
 The long proofs (the rules every week keeps, on thousands of fresh seeds, and deliberate mistakes
 that the tests must catch) need not queue for the Mac: `gh workflow run engine-proof.yml` runs them in
