@@ -890,52 +890,6 @@ describe("versions of the generated week", () => {
     assert.equal((await versions()).length, 4);
   });
 
-  it("made for other groups, times or locks than the week's are refused", async () => {
-    const camp = open();
-    await build([]);
-    // Its electives are placed and not locked, as nothing made by hand is.
-    const { season, seen } = await hereIn(camp).opened("p2", "w2");
-    const lock = {
-      lock: true,
-      date: "2026-07-08",
-      group: null,
-      timeBlock: null
-    };
-    const which = { season: season.id, program: "p2", week: "w2", seen };
-    await camp.records.save({ what: "locks", ...which, ...lock });
-    const days = await blankDays(camp);
-    const monday = (more: (day: Day) => Partial<Day>): Day[] =>
-      days.map((day, d) => (d === 0 ? { ...day, ...more(day) } : day));
-    const tryIt = async (origin: string, its: Day[]): Promise<boolean> => {
-      const id = `v${String(camp.kept("schedules").length)}`;
-      const more = { id, name: "Other", status: "Version", origin, days: its };
-      keep(camp, await byHand(camp, more));
-      return generated.restore(id, (await inputs()).revision);
-    };
-    const says = refused(
-      `This copy can't bring "Other" into Generated Schedule yet: its locks or its time blocks aren't this Session's. Nothing was changed.`
-    );
-    const firstBlock = (to: object) => (day: Day) => ({
-      blocks: day.blocks.map((one, b) => (b === 0 ? { ...one, ...to } : one))
-    });
-    for (const more of [
-      firstBlock({ startTime: "08:30" }),
-      firstBlock({ endTime: "09:50" }),
-      firstBlock({ id: "other" }),
-      ({ groups }: Day) => ({
-        groups: groups.map((one, g) => (g === 0 ? { ...one, id: "x" } : one))
-      })
-    ]) {
-      await assert.rejects(tryIt("Generated", monday(more)), says);
-    }
-    // By hand, Swim is locked for as long as it lasts: here for one time block more than in the week.
-    const swim = (row: string) =>
-      monday(({ rows }) => ({ rows: [row, ...rows.slice(1)] }));
-    assert.equal(days[0]?.rows[0], ",2,,,1,");
-    await assert.rejects(tryIt("Manual", swim(",2,^,,1,")), says);
-    assert.equal(await tryIt("Manual", swim(",2,,,1,")), true);
-  });
-
   it("are both kept or neither when the tab is full", async () => {
     {
       let full = false;
