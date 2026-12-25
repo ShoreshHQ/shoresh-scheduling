@@ -31,6 +31,10 @@ What Salesforce would supply, and who does here:
   answers whether a save leaves what is locked), in the place of
   `generatedSchedule/pieces.js`. It asks with the request the camp's own pages make
   (`screens/records/generate.ts`), and stops at anything that isn't sent yet. `../test/app-core.test.ts` holds its weeks to today's engine's.
+- **A core that never answers:** a save, a seat or Roots' seats wait for it a minute in all (`forSaves`,
+  `../page/core-in-background.ts`), then it is stopped, and the next question gets a fresh one.
+- **Roots** shows its table at once and its elective seats when the core has counted them, or says on their card
+  that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows.
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
@@ -92,10 +96,14 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   into it: the family that keeps locks also changes `restore.ts` (`refuseOtherFrame`).
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
   `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
-  `lwc/electiveSeats/place.js`), given up on after a minute as there is no Cancel. Every save of a run goes
+  `lwc/electiveSeats/place.js`). Every save of a run goes
   through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
   wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
   deleted.
+  Finalize keeps a version of the schedule (`elective-finish.ts`), which a final run is shown from and its
+  downloads are made of. It can't yet where a season has more than one program: another may be at the same place
+  then. Publish and Unpublish take a week's runs with the published schedule (`published-runs.ts`), and Clear
+  removes only what the picture it was asked from showed (`elective-clear.ts`).
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
   which refuses to build a week with one until then; `setup-saves.ts` (their rows), `start-week.ts` (a week no one
   has built), `setup-deletes.ts` and `setup-in-use.ts` (what they use, and what goes with them), and
