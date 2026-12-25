@@ -138,7 +138,7 @@ program fills yet, and would double-book them.
   file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
   over the old one isn't used, and the page says so once.
 - **How long: as long as its tab, and a day at most** (Greg, 2026-12-25; `door/tab.ts`, walked in
-  `test/tab-walk.test.ts`). It goes on through a reload, Back and Forward, other tabs, another window and the first
+  `test/tab-walk.test.ts` and `tab-minute-walk.test.ts`). It goes on through a reload, Back and Forward, other tabs, another window and the first
   page. A day after a camp was chosen it is erased at the next save, opening or look, and the first page says so once.
   A copied tab has the first one's day. A clock set back counts as no time gone by.
 - **Closed or asleep, in Chrome and Edge:** a tab notes the time every 10 seconds and as its page is left. One that

@@ -47,6 +47,9 @@ async function open(page: Page): Promise<{
   await withShelves(page);
   return page.evaluate(async (where) => {
     const here = globalThis as unknown as Here;
+    // As the app's own page does (page/start.ts): so the next one is known for the same tab.
+    here.shelves.comesBack();
+    here.shelves.staysHere();
     here.shelf = await here.shelves.openShelf(where);
     const { had, isLost, isForgetful } = here.shelf;
     const rows = (had?.rows ?? []) as KeptRow[];
