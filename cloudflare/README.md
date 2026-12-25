@@ -106,7 +106,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 ## What is here
 
 A browser test waits for the thing itself (the card can be pressed, a frame was drawn, the font arrived),
-never for a guessed time, and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
+never for a guessed time (the one exception is a wait to see that nothing moves, which has no event to watch and so keeps a fixed window), and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
 `startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three trial tests failed
 there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
 computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
