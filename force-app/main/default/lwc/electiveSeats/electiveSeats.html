@@ -91,7 +91,9 @@
             <template lwc:else>
               <span class="rail-word" data-id="set-name">{setName}</span>
             </template>
-            <template lwc:if={asksSchedule}>
+          </div>
+          <template lwc:if={asksSchedule}>
+            <div class="bar-part bar-week">
               <c-rail-picker
                 class="schedule-picker"
                 data-id="schedule"
@@ -102,8 +104,8 @@
                 disabled={busy}
                 onchange={handleSchedule}
               ></c-rail-picker>
-            </template>
-          </div>
+            </div>
+          </template>
         </template>
         <template lwc:if={showsBoard}>
           <div class="bar-part bar-views">

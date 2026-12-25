@@ -309,6 +309,17 @@ describe("electives, walked", () => {
         .getByText(/^\d+ of 37 placed\.$/)
         .waitFor();
       await measured("assigned");
+
+      // A schedule by hand as well, so the week has two and the bar asks which.
+      await go(page, "manualBuild");
+      await page.locator('[data-id="start-week"]:visible button').click();
+      await page.locator('[data-id="start-week"]:visible').waitFor({
+        state: "detached"
+      });
+      await page.waitForTimeout(1200);
+      await go(page, "electiveSeats");
+      await page.locator(id("schedule")).waitFor();
+      await measured("two-schedules");
     }));
 
   it("finalizes, downloads every list, starts a new version, and clears the season", () =>
