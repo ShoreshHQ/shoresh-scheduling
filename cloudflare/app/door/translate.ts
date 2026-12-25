@@ -169,7 +169,7 @@ export const dayView = (day: Day, isGone: (id: string) => boolean): Row => {
 };
 
 /** Whether a record a saved day names is deleted from this setup since. */
-export function goneFrom(setup: Week): (id: string) => boolean {
+export function goneFrom(setup: object): (id: string) => boolean {
   const there = new Set(
     Object.values(setup)
       .filter(Array.isArray)

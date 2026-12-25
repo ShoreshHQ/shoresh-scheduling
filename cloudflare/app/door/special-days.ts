@@ -6,6 +6,14 @@ import { cellsOf } from "../../../screens/records/slots.ts";
 import type { Family } from "./door.ts";
 import { asRecord, type Row } from "./fields.ts";
 import type { Here } from "./here.ts";
+import { importPlan } from "./special-import.ts";
+import { hasEntries } from "./special-plan.ts";
+import {
+  addToPlan,
+  changeFrame,
+  openPlan,
+  saveCells
+} from "./special-schedule.ts";
 import {
   putOnDay,
   setUpItem,
@@ -33,12 +41,6 @@ function periodsOf(plan: Plan): Row[] {
     items: [...new Set(rows.flatMap((row) => row[b]?.name ?? []))]
   }));
 }
-
-/** Whether a person put anything in it: the fixed and recurring activities it started with aren't. */
-const hasEntries = (plan: Plan): boolean =>
-  plan.rows
-    .flatMap((row) => itemsIn(row, plan))
-    .some((item) => item !== undefined && !/^[FR]$/.test(item.kind));
 
 /** SpecialItems.forSeason: each with its schedule in brief and the days it is on. */
 function specialRows(now: SeasonSetup): Row {
@@ -70,7 +72,12 @@ export const specialDays = (here: Here): Family => ({
     "SpecialPlacingController.putOnDay": (sent) => putOnDay(here, sent),
     "SpecialPlacingController.takeOffDay": (sent) => takeOffDay(here, sent),
     "SpecialPlacingController.setUpItem": (sent) => setUpItem(here, sent),
-    "SpecialPlacingController.setUpNamed": (sent) => setUpNamed(here, sent)
+    "SpecialPlacingController.setUpNamed": (sent) => setUpNamed(here, sent),
+    "SpecialScheduleController.openPlan": (sent) => openPlan(here, sent),
+    "SpecialScheduleController.saveCells": (sent) => saveCells(here, sent),
+    "SpecialScheduleController.changeFrame": (sent) => changeFrame(here, sent),
+    "SpecialScheduleController.addActivity": (sent) => addToPlan(here, sent),
+    "SpecialScheduleController.importPlan": (sent) => importPlan(here, sent)
   },
   parts: {
     seasonSetup: (now) => ({ special: specialRows(now) }),

@@ -365,8 +365,7 @@ describe("special days and events in setup", () => {
 
   it("a week says it changed when a special day goes on it, not for an event or a plan", async () => {
     const then = await setupNow(camp, "w2");
-    const changed = (): Promise<string[]> =>
-      changedSince(camp, then, "w2");
+    const changed = (): Promise<string[]> => changedSince(camp, then, "w2");
     const { id: day } = await added("SpecialDay", { Name: "Field Day" });
     const { id: event } = await added("SpecialEvent", { Name: "Carnival" });
     await setUp(onDay("d1", "Thursday", { specialEvent: event }));
