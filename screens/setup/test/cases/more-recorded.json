@@ -1,0 +1,3931 @@
+{
+  "about": "What only Salesforce holds for the kinds PR 2 adds, drawn from Apex tests, validation rules and trigger handlers, each case citing its source. Apex was not run. A case citing only a rule or handler has no Apex test that says its sentence.",
+  "groupsThatFit": [
+    {
+      "name": "0 groups fit",
+      "name_": "Pool",
+      "value": 0,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (aRefusedRowIsNamedInTheMessage, Pool); force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "blank",
+      "name_": "Pool",
+      "value": null,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml (ISBLANK)"
+    },
+    {
+      "name": "1 group fits",
+      "name_": "Pool",
+      "value": 1,
+      "says": null,
+      "cite": "force-app/main/default/objects/Location__c/validationRules/GroupsThatFitAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "name_": "Renamed",
+      "saved": "Pool",
+      "value": 0,
+      "says": "\"Pool\": Must be 1 or more.",
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ],
+  "locationTypes": [
+    {
+      "name": "another type has the name, capitals and end spaces aside",
+      "type": " pool ",
+      "others": ["Pool"],
+      "words": "standard",
+      "says": "There is already a location type called \" pool \" in this season.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf; withName finds the name in the message"
+    },
+    {
+      "name": "said in the camp's words",
+      "type": "Pool",
+      "others": ["pool"],
+      "words": "morewords",
+      "says": "There is already a Area called \"Pool\" in this season.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls (singularInSentence('LocationType')); article is literal 'a'"
+    },
+    {
+      "name": "spaces inside a name make another name",
+      "type": "Big  Pool",
+      "others": ["Big Pool"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf (trim and lower case only)"
+    },
+    {
+      "name": "no other type",
+      "type": "Pool",
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls"
+    },
+    {
+      "name": "said in the camp's word for a season",
+      "type": "Pool",
+      "others": ["Pool"],
+      "words": "camp",
+      "says": "There is already a location type called \"Pool\" in this Session.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls (singularInSentence('Season'))"
+    },
+    {
+      "name": "a refused rename is named by the name the type has",
+      "type": "Pool",
+      "saved": "Lake",
+      "others": ["pool"],
+      "words": "standard",
+      "says": "\"Lake\": There is already a location type called \"Pool\" in this season.",
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls; UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a rename to a name no other type has",
+      "type": "Pool",
+      "saved": "Lake",
+      "others": ["Dock"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf"
+    },
+    {
+      "name": "only spaces at the ends are ignored, not inside",
+      "type": "Swim  pool",
+      "saved": null,
+      "others": ["Swim pool"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTypeTriggerHandler.cls keyOf (trim, not deleteWhitespace)"
+    }
+  ],
+  "locationSeasons": [
+    {
+      "name": "a type of another season",
+      "location": "Pool",
+      "seasons": ["s1", "s2"],
+      "words": "standard",
+      "says": "\"Pool\": This location type belongs to a different season than the location.",
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave; SetupSeasons.cls otherSeason"
+    },
+    {
+      "name": "the same season",
+      "location": "Pool",
+      "seasons": ["s1", "s1"],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "no type",
+      "location": "Pool",
+      "seasons": ["s1", null],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls (typeIds empty returns)"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "location": "Typed",
+      "saved": "Pool",
+      "seasons": ["s1", "s2"],
+      "words": "standard",
+      "says": "\"Pool\": This location type belongs to a different season than the location.",
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave; UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a type whose season is not known is not refused",
+      "location": "Pool",
+      "seasons": ["s1", null],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/LocationTriggerHandler.cls beforeSave (a type not found)"
+    }
+  ],
+  "activityLinks": [
+    {
+      "name": "its own rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different rain plan: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls ownRainPlanRefusalUsesTheCampsWords; ActivityDetails.cls ownRainPlanProblem (unnamed: ScreenErrors.of)"
+    },
+    {
+      "name": "its own rain plan, in the camp's words",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "morewords",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different Plan B: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls ownRainPlanRefusalUsesTheCampsWords"
+    },
+    {
+      "name": "an outdoor rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": The rain plan has to be indoors. Pick an indoor one, or choose None."
+      },
+      "cite": "force-app/main/default/classes/RainPlanIndoorsTest.cls (line 60)"
+    },
+    {
+      "name": "an outdoor rain plan kept by a copy or an undo",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "options": {
+        "keepsRainPlans": true
+      },
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls refuseOutdoorRainPlans (SetupWrite.keepsRainPlans)"
+    },
+    {
+      "name": "a save that is no edit of the activity does not look at its rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "options": {
+        "editing": false
+      },
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls editsTheActivity"
+    },
+    {
+      "name": "an indoor rain plan",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/RainPlanIndoorsTest.cls"
+    },
+    {
+      "name": "a location of another season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (Swim at another season's Gym)"
+    },
+    {
+      "name": "a rain plan of another season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": This rain plan belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivitiesAndLocationsTest.cls (Soccer, rain plan of another season)"
+    },
+    {
+      "name": "an outdoor rain plan of another season: the outdoor sentence first",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": The rain plan has to be indoors. Pick an indoor one, or choose None."
+      },
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls (refuseOutdoorRainPlans runs before the seasons loop)"
+    },
+    {
+      "name": "its own rain plan with an outdoor one and another season's location: alone, unnamed",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": "a1"
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "Choose a different rain plan: an activity cannot be its own."
+      },
+      "cite": "force-app/main/default/classes/ScreenSaves.cls refuseWhatCannotBeSaved (before the write)"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "activity": {
+        "id": "a1",
+        "name": "Renamed",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "options": {
+        "savedName": "Swim"
+      },
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "links to nothing",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls"
+    },
+    {
+      "name": "a location and a rain plan both of another season: the location first",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": "s2",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "location",
+        "says": "\"Swim\": This location belongs to a different season than the activity."
+      },
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls TARGETS (Location, then RainPlan; addError keeps the first)"
+    },
+    {
+      "name": "an outdoor rain plan and a location of another season: the outdoor sentence first",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": "s2",
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": true
+      },
+      "words": "standard",
+      "refusal": {
+        "field": "rainPlan",
+        "says": "\"Swim\": The rain plan has to be indoors. Pick an indoor one, or choose None."
+      },
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls handle, refuseOutdoorRainPlans (the outdoor check runs before the seasons check)"
+    },
+    {
+      "name": "a rain plan with no id yet (a new activity) is not its own",
+      "activity": {
+        "id": null,
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "ActivityDetails.cls ownRainPlanProblem (a saved activity only)"
+    },
+    {
+      "name": "a location of the activity's own season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": "l1",
+        "rainPlan": null
+      },
+      "targets": {
+        "locationSeason": "s1",
+        "rainPlanSeason": null,
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls handle, refuseOutdoorRainPlans"
+    },
+    {
+      "name": "a rain plan of the activity's own season",
+      "activity": {
+        "id": "a1",
+        "name": "Swim",
+        "season": "s1",
+        "outdoor": false,
+        "location": null,
+        "rainPlan": "a2"
+      },
+      "targets": {
+        "locationSeason": null,
+        "rainPlanSeason": "s1",
+        "rainPlanOutdoor": false
+      },
+      "words": "standard",
+      "refusal": null,
+      "cite": "force-app/main/default/classes/ActivityTriggerHandler.cls handle, refuseOutdoorRainPlans"
+    }
+  ],
+  "eligibility": [
+    {
+      "name": "a division only",
+      "row": {
+        "division": "d1",
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a group only",
+      "row": {
+        "division": null,
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "both",
+      "row": {
+        "division": "d1",
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s1"
+      },
+      "words": "standard",
+      "says": "Name exactly one target, not both and not neither.",
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml (no Apex test says the sentence)"
+    },
+    {
+      "name": "neither",
+      "row": {
+        "division": null,
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": null
+      },
+      "words": "standard",
+      "says": "Name exactly one target, not both and not neither.",
+      "cite": "force-app/main/default/objects/ActivityEligibility__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a division of another season",
+      "row": {
+        "division": "d1",
+        "group": null
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls checkSeasons; not named (a numbered row)"
+    },
+    {
+      "name": "a group of another season, in the camp's words",
+      "row": {
+        "division": null,
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "camp",
+      "says": "This Bunk belongs to a different Session than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "of another season and naming both: the trigger speaks first, about the division",
+      "row": {
+        "division": "d1",
+        "group": "g1"
+      },
+      "seasons": {
+        "activity": "s1",
+        "target": "s2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityEligibilityTriggerHandler.cls (the trigger runs before the validation rule; the target is the division when there is one)"
+    }
+  ],
+  "whoCanDo": [
+    {
+      "name": "no row: everyone (CORE-3.5)",
+      "activity": "a1",
+      "rows": [],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "a division",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": "d1",
+          "group": null
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"],
+        ["g3", "d1"]
+      ],
+      "gets": ["g1", "g3"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "a group and a division",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": "d1",
+          "group": null
+        },
+        {
+          "activity": "a1",
+          "division": null,
+          "group": "g2"
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"],
+        ["g3", "d3"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "another activity's rows are not this one's",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a2",
+          "division": "d1",
+          "group": null
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d2"]
+      ],
+      "gets": ["g1", "g2"],
+      "cite": "CORE-3.5"
+    },
+    {
+      "name": "two groups named: both count",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": null,
+          "group": "g1"
+        },
+        {
+          "activity": "a1",
+          "division": null,
+          "group": "g3"
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d1"],
+        ["g3", "d2"],
+        ["g4", "d2"]
+      ],
+      "gets": ["g1", "g3"],
+      "cite": "CORE-3.5; ActivityEligibility__c"
+    },
+    {
+      "name": "two divisions named: both count, in the groups' own order",
+      "activity": "a1",
+      "rows": [
+        {
+          "activity": "a1",
+          "division": "d2",
+          "group": null
+        },
+        {
+          "activity": "a1",
+          "division": "d1",
+          "group": null
+        }
+      ],
+      "groups": [
+        ["g1", "d1"],
+        ["g2", "d3"],
+        ["g3", "d2"]
+      ],
+      "gets": ["g1", "g3"],
+      "cite": "CORE-3.5; ActivityEligibility__c"
+    }
+  ],
+  "offTimes": [
+    {
+      "name": "a time block on a day is a box",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": ["t1|Monday"],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (row.TimeBlock__c != null && row.Day__c != null)"
+    },
+    {
+      "name": "a day alone counts for nothing",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": null
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
+    },
+    {
+      "name": "a time block alone counts for nothing",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": null,
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of"
+    },
+    {
+      "name": "another activity's rows are not this one's",
+      "rows": [
+        {
+          "activity": "a2",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (read per activity)"
+    },
+    {
+      "name": "a box twice is once",
+      "rows": [
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        },
+        {
+          "activity": "a1",
+          "day": "Monday",
+          "timeBlock": "t1"
+        }
+      ],
+      "boxes": ["t1|Monday"],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls of (a Set)"
+    }
+  ],
+  "offTimeBoxes": [
+    {
+      "name": "a box of a time block and a day",
+      "boxes": ["t1|Monday"],
+      "rows": [
+        {
+          "timeBlock": "t1",
+          "day": "Monday"
+        }
+      ],
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls",
+      "words": "standard"
+    },
+    {
+      "name": "a box sent twice is one row",
+      "boxes": ["t1|Monday", "t1|Monday"],
+      "rows": [
+        {
+          "timeBlock": "t1",
+          "day": "Monday"
+        }
+      ],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows (new Set)",
+      "words": "standard"
+    },
+    {
+      "name": "no weekday",
+      "boxes": ["t1|"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne, line 158)",
+      "words": "standard"
+    },
+    {
+      "name": "not a time block",
+      "boxes": ["zz|Monday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne)",
+      "words": "standard"
+    },
+    {
+      "name": "not a weekday",
+      "boxes": ["t1|Funday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimesTest.cls (notOne)",
+      "words": "standard"
+    },
+    {
+      "name": "no box at all",
+      "boxes": [],
+      "rows": [],
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows",
+      "words": "standard"
+    },
+    {
+      "name": "a weekday is spelled as stored, capitals and all",
+      "boxes": ["t1|monday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/WeekCalendar.indexOfWeekday; ActivityOffTimes.cls rows"
+    },
+    {
+      "name": "a time block of another season is the trigger's sentence",
+      "boxes": ["t3|Monday"],
+      "refused": "This time block belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons; ActivityOffTimesTest.cls (line 176)"
+    },
+    {
+      "name": "the same, in the camp's words",
+      "boxes": ["t3|Monday"],
+      "words": "sessions",
+      "refused": "This time block belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "a box that is no box is said before another season's, whichever comes first",
+      "boxes": ["t3|Monday", "t1|Funday"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows (every row is made before the trigger sees one)"
+    },
+    {
+      "name": "a box of its own season beside one of another is still refused",
+      "boxes": ["t1|Monday", "t3|Tuesday"],
+      "refused": "This time block belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "a time block alone is no box",
+      "boxes": ["t1"],
+      "refused": "When it runs can only name days and time blocks of this season.",
+      "cite": "force-app/main/default/classes/ActivityOffTimes.cls rows (substringAfter of no separator)"
+    }
+  ],
+  "offTimeSeasons": [
+    {
+      "name": "a time block of another season",
+      "seasons": {
+        "activity": "s1",
+        "block": "s2"
+      },
+      "words": "standard",
+      "says": "This time block belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons; ActivityOffTimesTest.cls"
+    },
+    {
+      "name": "the same season, in the camp's words",
+      "seasons": {
+        "activity": "s1",
+        "block": "s1"
+      },
+      "words": "camp",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    },
+    {
+      "name": "another season, in the camp's words",
+      "seasons": {
+        "activity": "s1",
+        "block": "s2"
+      },
+      "words": "camp",
+      "says": "This Period belongs to a different Session than the activity.",
+      "cite": "force-app/main/default/classes/ActivityOffTimeTriggerHandler.cls checkSeasons"
+    }
+  ],
+  "leaders": [
+    {
+      "name": "a staff member of another season",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": false,
+      "words": "standard",
+      "says": "This staff member belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls checkSeasons; ActivityLeadersTest.cls"
+    },
+    {
+      "name": "a staff member of the season",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": true,
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls"
+    },
+    {
+      "name": "an activity whose season is not known is not refused",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": false,
+      "inSeason": false,
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls (seasonId != null)"
+    },
+    {
+      "name": "in the camp's words",
+      "row": {
+        "staffMember": "p1"
+      },
+      "seasonKnown": true,
+      "inSeason": false,
+      "words": "morewords",
+      "says": "This Counselor belongs to a different season than the activity.",
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls"
+    },
+    {
+      "name": "a leader row with no staff member is not refused by the trigger (the platform's required check says it)",
+      "row": {
+        "staffMember": null
+      },
+      "seasonKnown": true,
+      "inSeason": false,
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ActivityLeaderTriggerHandler.cls checkSeasons (a staff member not found)"
+    }
+  ],
+  "setTimes": [
+    {
+      "name": "a fixed activity as it starts, with a time block",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/AgentSetupNewRow.cls defaults"
+    },
+    {
+      "name": "no time block",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": null
+      },
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": Choose when it starts."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "length 0",
+      "item": {
+        "name": "Rest",
+        "length": 0,
+        "timeBlock": "t1"
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Rest\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "length blank",
+      "item": {
+        "name": "Rest",
+        "length": null,
+        "timeBlock": "t1"
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Rest\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/objects/FixedActivity__c/validationRules/LengthAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "no day ticked (recurring)",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": []
+      },
+      "refusals": [
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeSetupTest.cls aRowNeedsATimeBlockALengthAndADay"
+    },
+    {
+      "name": "a day ticked (recurring)",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": ["Monday"]
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/RecurringActivity__c/validationRules/AtLeastOneDay.validationRule-meta.xml"
+    },
+    {
+      "name": "nothing right: every rule, in field order",
+      "item": {
+        "name": "Swim",
+        "length": 0,
+        "timeBlock": null,
+        "days": []
+      },
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        },
+        {
+          "field": "timeBlock",
+          "says": "\"Swim\": Choose when it starts."
+        },
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "all three rules at once; Salesforce shows one"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "item": {
+        "name": "Renamed",
+        "length": 0,
+        "timeBlock": "t1"
+      },
+      "savedName": "Swim",
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        }
+      ],
+      "cite": "force-app/main/default/classes/UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a refused rename of a recurring activity, every rule, is named by the saved name",
+      "item": {
+        "name": "Typed",
+        "length": 0,
+        "timeBlock": null,
+        "days": []
+      },
+      "savedName": "Swim",
+      "refusals": [
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        },
+        {
+          "field": "timeBlock",
+          "says": "\"Swim\": Choose when it starts."
+        },
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "a fixed activity has no days to tick",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "refusals": [],
+      "cite": "objects/FixedActivity__c/validationRules"
+    },
+    {
+      "name": "every day of the week ticked is a day",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": ["Sunday"]
+      },
+      "refusals": [],
+      "cite": "objects/RecurringActivity__c/validationRules/AtLeastOneDay"
+    }
+  ],
+  "offerings": [
+    {
+      "name": "seats -1",
+      "offering": {
+        "minimumToRun": null,
+        "seats": -1,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "seats 0",
+      "offering": {
+        "minimumToRun": null,
+        "seats": 0,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "seats -1 with No limit ticked",
+      "offering": {
+        "minimumToRun": null,
+        "seats": -1,
+        "noSeatLimit": true
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Offering__c/validationRules/SeatsNotNegative.validationRule-meta.xml"
+    },
+    {
+      "name": "minimum 0",
+      "offering": {
+        "minimumToRun": 0,
+        "seats": 0,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore"
+    },
+    {
+      "name": "minimum 1",
+      "offering": {
+        "minimumToRun": 1,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/objects/Offering__c/validationRules/MinimumAtLeastOne.validationRule-meta.xml"
+    },
+    {
+      "name": "seats and minimum blank: not filled in yet",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls (not filled in yet)"
+    },
+    {
+      "name": "both wrong: every rule, in field order",
+      "offering": {
+        "minimumToRun": -1,
+        "seats": -2,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        },
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "both rules at once"
+    },
+    {
+      "name": "minimum 0 with No limit ticked: No limit is about seats, the minimum is still refused",
+      "offering": {
+        "minimumToRun": 0,
+        "seats": null,
+        "noSeatLimit": true
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls seatsAreZeroOrMoreAndAMinimumIsOneOrMore; objects/Offering__c/validationRules/MinimumAtLeastOne"
+    },
+    {
+      "name": "seats -1 and a good minimum",
+      "offering": {
+        "minimumToRun": 2,
+        "seats": -1,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "objects/Offering__c/validationRules/SeatsNotNegative"
+    },
+    {
+      "name": "minimum -1 and good seats",
+      "offering": {
+        "minimumToRun": -1,
+        "seats": 5,
+        "noSeatLimit": false
+      },
+      "refusals": [
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        }
+      ],
+      "cite": "objects/Offering__c/validationRules/MinimumAtLeastOne"
+    }
+  ],
+  "weekExceptions": [
+    {
+      "name": "a group",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "each other target alone",
+      "rows": [
+        {
+          "activity": "a1",
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": "l1",
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": "f1",
+          "recurringActivity": null
+        },
+        {
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": "r1"
+        }
+      ],
+      "weekSeason": "s1",
+      "targetSeasons": {},
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "none",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {},
+      "words": "standard",
+      "says": "Choose what does not run this week.",
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml (no Apex test says the sentence)"
+    },
+    {
+      "name": "two",
+      "row": {
+        "activity": "a1",
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1",
+        "activity": "s1"
+      },
+      "words": "standard",
+      "says": "Choose what does not run this week.",
+      "cite": "force-app/main/default/objects/WeekException__c/validationRules/ExactlyOneTarget.validationRule-meta.xml"
+    },
+    {
+      "name": "a group of another season",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s2"
+      },
+      "words": "standard",
+      "says": "This group belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a location of another season, in the camp's words",
+      "row": {
+        "activity": null,
+        "location": "l1",
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "location": "s2"
+      },
+      "words": "morewords",
+      "says": "This Spot belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a fixed activity of another season",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": "f1",
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "fixedActivity": "s2"
+      },
+      "words": "standard",
+      "says": "This fixed activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (SetupSeasons.ofSetTimeItems)"
+    },
+    {
+      "name": "two targets, one of another season: the season first",
+      "row": {
+        "activity": "a1",
+        "location": null,
+        "group": "g1",
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "group": "s1",
+        "activity": "s2"
+      },
+      "words": "standard",
+      "says": "This activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls (the trigger runs before the validation rule)"
+    },
+    {
+      "name": "a recurring activity of another season is said as recurring, not fixed",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": "r1"
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "recurringActivity": "s2"
+      },
+      "words": "setwords",
+      "says": "This Daily belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (TARGETS)"
+    },
+    {
+      "name": "a fixed activity of another season, in the camp's words",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": "f1",
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "fixedActivity": "s2"
+      },
+      "words": "setwords",
+      "says": "This Standing belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (TARGETS)"
+    },
+    {
+      "name": "an activity of another season",
+      "row": {
+        "activity": "a1",
+        "location": null,
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": null
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "activity": "s2"
+      },
+      "words": "standard",
+      "says": "This activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (TARGETS)"
+    },
+    {
+      "name": "a recurring activity of the week's season",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": "r1"
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "recurringActivity": "s1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "the first target of another season is the one said, in the order group, activity, location, fixed, recurring",
+      "row": {
+        "activity": null,
+        "location": "l1",
+        "group": null,
+        "fixedActivity": null,
+        "recurringActivity": "r1"
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "location": "s2",
+        "recurringActivity": "s2"
+      },
+      "words": "standard",
+      "says": "This location belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (TARGETS order)"
+    },
+    {
+      "name": "a fixed and a recurring activity both of another season: the fixed one first",
+      "row": {
+        "activity": null,
+        "location": null,
+        "group": null,
+        "fixedActivity": "f1",
+        "recurringActivity": "r1"
+      },
+      "weekSeason": "s1",
+      "targetSeasons": {
+        "fixedActivity": "s2",
+        "recurringActivity": "s2"
+      },
+      "words": "standard",
+      "says": "This fixed activity belongs to a different season than the week.",
+      "cite": "force-app/main/default/classes/WeekExceptionTriggerHandler.cls beforeSave (TARGETS order)"
+    }
+  ],
+  "campWords": [
+    {
+      "name": "a term the camp has no word for yet",
+      "term": "Group",
+      "others": ["Season"],
+      "says": null,
+      "cite": "force-app/main/default/classes/CampLabelTriggerHandler.cls beforeSave"
+    },
+    {
+      "name": "a term the camp already has a word for",
+      "term": "Group",
+      "others": ["Season", "Group"],
+      "says": "This camp already has its own word for this term. Change that one instead.",
+      "cite": "force-app/main/default/classes/CampLabelsTest.cls (line 260)"
+    },
+    {
+      "name": "the camp's first word",
+      "term": "Group",
+      "others": [],
+      "says": null,
+      "cite": "force-app/main/default/classes/CampLabelTriggerHandler.cls beforeSave"
+    }
+  ],
+  "electiveSets": [
+    {
+      "name": "another set has the name, ignoring all spaces and capitals",
+      "set": {
+        "name": "chu gim",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["Chugim"],
+        "blocks": {}
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "Another elective set in this season is called \"chu gim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals"
+    },
+    {
+      "name": "every kind of space is ignored",
+      "set": {
+        "name": "Chu\tgim",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["chu  gim"],
+        "blocks": {}
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "Another elective set in this season is called \"Chu\tgim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals"
+    },
+    {
+      "name": "no other set has the name",
+      "set": {
+        "name": "Chugim",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["Chug", "Chugim 2"],
+        "blocks": {}
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals"
+    },
+    {
+      "name": "the name has spaces around it: said trimmed, the set named as sent",
+      "set": {
+        "name": " chu gim ",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["Chugim"],
+        "blocks": {}
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "\" chu gim \": Another elective set in this season is called \"chu gim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals; ScreenErrors.cls withName"
+    },
+    {
+      "name": "a refused rename is named by the name the set has",
+      "set": {
+        "name": "Chugim",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["chu gim"],
+        "blocks": {},
+        "savedName": "Evening"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "\"Evening\": Another elective set in this season is called \"Chugim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals; UserModeWrites.cls nameOf (API-1.105)"
+    },
+    {
+      "name": "in the camp's words",
+      "set": {
+        "name": "Chugim",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": null,
+        "others": ["chugim"],
+        "blocks": {}
+      },
+      "words": "setwords",
+      "refusals": [
+        {
+          "field": "name",
+          "says": "Another Choice in this season is called \"Chugim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving, setKey; force-app/main/default/classes/ElectivesDataTest.cls aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals"
+    },
+    {
+      "name": "a time block of another season",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s2",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": That time block belongs to another season."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectivesDataTest.cls aSetsTimeBlockIsOfItsOwnSeason (line 198); force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "a later block of the same program is a double period",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "10:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater (ELECT-7.5)"
+    },
+    {
+      "name": "a last block that starts earlier",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "08:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "a last block of another program, though later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p2",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "10:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the block itself is not later than itself",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b1",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "a last block that is not found is not later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "zz",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the same start: its order decides, a higher one is later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the same start: a lower order is not later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 2
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the same start: the same order is not later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the same start: no order counts as 0, so 1 is later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "the same start: 1 is not later than no order (0), the other way round",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "a block with no start comes first: a later one follows it",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "00:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater minuteOf"
+    },
+    {
+      "name": "a block with no start is not later than one that has",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater minuteOf"
+    },
+    {
+      "name": "no time: a last block is cleared, never checked",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": null,
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "08:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater blockIdsOf"
+    },
+    {
+      "name": "a time block that is not found is not refused",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "zz",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "08:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "another season's block is said, not the last block",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s2",
+            "startTime": "09:00",
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "08:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": That time block belongs to another season."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls refuseOne, isLater"
+    },
+    {
+      "name": "moved to another program than who it is for, and not told to replace who",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p1"]
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": Choose Who for Teens in the same change."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetMoves.cls refuse; ElectiveSetWhoTest.cls (line 523)"
+    },
+    {
+      "name": "moved: who names the block's program and another",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p2", "p1"]
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": Choose Who for Teens in the same change."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetMoves.cls namesOtherProgram"
+    },
+    {
+      "name": "moved, and who it is for is all of the block's program",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p2"]
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetMoves.cls namesOtherProgram"
+    },
+    {
+      "name": "not moved, or the same save replaces who: nothing to say",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": null
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetMoves.cls movedOf (SetTimeWho.replaces)"
+    },
+    {
+      "name": "moved with no who rows",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": []
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetMoves.cls programsNamedBy"
+    },
+    {
+      "name": "the block, then the move, then the name",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": ["evening"],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s2",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p1"]
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": That time block belongs to another season."
+        },
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": Choose Who for Teens in the same change."
+        },
+        {
+          "field": "name",
+          "says": "Another elective set in this season is called \"Evening\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving (ElectiveSetSeasonBlocks.refuse, ElectiveSetMoves.refuse, then the name)"
+    },
+    {
+      "name": "a block with no start is before midnight: 00:00 is later than it, whatever their orders",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 2
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "00:00",
+            "sortOrder": 1
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "no start and 00:00 are not the same time: a later order after no start is fine, an earlier one is refused",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": null,
+            "sortOrder": 1
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "00:00",
+            "sortOrder": 2
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "both with no order: neither is later",
+      "set": {
+        "name": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": "b2",
+        "others": [],
+        "blocks": {
+          "b1": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          },
+          "b2": {
+            "program": "p1",
+            "programName": "Main",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": null
+          }
+        }
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "lastTimeBlock",
+          "says": "\"Evening\": Choose a later time block of the same program."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetSeasonBlocks.cls isLater, minuteOf"
+    },
+    {
+      "name": "a saved set renamed and moved: named by the name it has, refused by the new one",
+      "set": {
+        "name": "Chugim",
+        "savedName": "Evening",
+        "season": "s1",
+        "timeBlock": "b1",
+        "lastTimeBlock": null,
+        "others": ["chu gim"],
+        "blocks": {
+          "b1": {
+            "program": "p2",
+            "programName": "Teens",
+            "season": "s1",
+            "startTime": "09:00",
+            "sortOrder": 1
+          }
+        },
+        "whoPrograms": ["p1"]
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Evening\": Choose Who for Teens in the same change."
+        },
+        {
+          "field": "name",
+          "says": "\"Evening\": Another elective set in this season is called \"Chugim\"."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls setsSaving; UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ],
+  "offeringLinks": [
+    {
+      "name": "an activity already offered in the set",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s1",
+        "alreadyOffered": true
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "activity",
+          "says": "This activity is already offered in this elective set."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "in the camp's words",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s1",
+        "alreadyOffered": true
+      },
+      "words": "setwords",
+      "refusals": [
+        {
+          "field": "activity",
+          "says": "This activity is already offered in this Choice."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "an activity of another season",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s2",
+        "alreadyOffered": false
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "activity",
+          "says": "This activity belongs to a different season than the elective set."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "another season's, which is also offered: the season is said",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s2",
+        "alreadyOffered": true
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "activity",
+          "says": "This activity belongs to a different season than the elective set."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "an activity whose season is not known is not refused",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": null,
+        "alreadyOffered": false
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "a set whose season is not known is not refused",
+      "offering": {
+        "minimumToRun": null,
+        "seats": null,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": null,
+        "activitySeason": "s2",
+        "alreadyOffered": false
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    },
+    {
+      "name": "its activity first, then the fields",
+      "offering": {
+        "minimumToRun": 0,
+        "seats": -1,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s1",
+        "alreadyOffered": true
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "activity",
+          "says": "This activity is already offered in this elective set."
+        },
+        {
+          "field": "minimumToRun",
+          "says": "Must be 1 or more, or blank for no minimum."
+        },
+        {
+          "field": "seats",
+          "says": "Must be 0 or more, or tick No limit."
+        }
+      ],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187); a trigger runs before the validation rules"
+    },
+    {
+      "name": "a good offering",
+      "offering": {
+        "minimumToRun": 1,
+        "seats": 10,
+        "noSeatLimit": false
+      },
+      "links": {
+        "setSeason": "s1",
+        "activitySeason": "s1",
+        "alreadyOffered": false
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/ElectiveSetupTriggers.cls offeringsSaving; force-app/main/default/classes/ElectivesDataTest.cls anActivityIsOfferedOnceInASetAndOnlyFromItsSeason (lines 175, 187)"
+    }
+  ],
+  "setTimeLinks": [
+    {
+      "name": "a time block of another program",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s1"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": This time block belongs to a different program than the fixed activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls (line 195)"
+    },
+    {
+      "name": "a time block of another program, said of a recurring activity",
+      "kind": "RecurringActivity",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": ["Monday"]
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s1"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Swim\": This time block belongs to a different program than the recurring activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "a location of another season",
+      "kind": "RecurringActivity",
+      "item": {
+        "name": "Swim",
+        "length": 1,
+        "timeBlock": "t1",
+        "days": ["Monday"]
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p1",
+        "locationSeason": "s2"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "location",
+          "says": "\"Swim\": This location belongs to a different season than the recurring activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls (line 213)"
+    },
+    {
+      "name": "a location of another season, said of a fixed activity",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p1",
+        "locationSeason": "s2"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "location",
+          "says": "\"Rest\": This location belongs to a different season than the fixed activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "both are said, the time block first",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s2"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": This time block belongs to a different program than the fixed activity."
+        },
+        {
+          "field": "location",
+          "says": "\"Rest\": This location belongs to a different season than the fixed activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "in the camp's words",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s2"
+      },
+      "words": "setwords",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": This time block belongs to a different program than the Standing."
+        },
+        {
+          "field": "location",
+          "says": "\"Rest\": This location belongs to a different season than the Standing."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "the links are ahead of the validation rules",
+      "kind": "RecurringActivity",
+      "item": {
+        "name": "Swim",
+        "length": 0,
+        "timeBlock": "t1",
+        "days": []
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s2"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Swim\": This time block belongs to a different program than the recurring activity."
+        },
+        {
+          "field": "location",
+          "says": "\"Swim\": This location belongs to a different season than the recurring activity."
+        },
+        {
+          "field": "length",
+          "says": "\"Swim\": Must be 1 or more."
+        },
+        {
+          "field": "days",
+          "says": "\"Swim\": Tick at least one day."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Renamed",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p2",
+        "locationSeason": "s2"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": This time block belongs to a different program than the fixed activity."
+        },
+        {
+          "field": "location",
+          "says": "\"Rest\": This location belongs to a different season than the fixed activity."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls ",
+      "savedName": "Rest"
+    },
+    {
+      "name": "a time block and a location of its own program and season",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": "p1",
+        "locationSeason": "s1"
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "a time block or a location whose owner is not known is not refused",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": "t1"
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": null,
+        "locationSeason": null
+      },
+      "words": "standard",
+      "refusals": [],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    },
+    {
+      "name": "no time block: only the validation rule",
+      "kind": "FixedActivity",
+      "item": {
+        "name": "Rest",
+        "length": 1,
+        "timeBlock": null
+      },
+      "links": {
+        "program": "p1",
+        "programSeason": "s1",
+        "timeBlockProgram": null,
+        "locationSeason": "s1"
+      },
+      "words": "standard",
+      "refusals": [
+        {
+          "field": "timeBlock",
+          "says": "\"Rest\": Choose when it starts."
+        }
+      ],
+      "cite": "force-app/main/default/classes/SetTimeItemTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls "
+    }
+  ],
+  "weekMarks": [
+    {
+      "name": "a target not yet marked is added",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g2",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks"
+    },
+    {
+      "name": "a target already marked in that week is dropped",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks (lines 55-75)"
+    },
+    {
+      "name": "the same target in another week is added",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w2",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks"
+    },
+    {
+      "name": "another target in the same week is added",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": "l1",
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": "a1",
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks"
+    },
+    {
+      "name": "the same mark twice in one save is added once",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": "a1",
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": "a1",
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks (taken.add)"
+    },
+    {
+      "name": "each kind of target is a target",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": "f1",
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": "r1"
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": "f1",
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": "r1"
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": "r2"
+        }
+      ],
+      "kept": [2],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls targetOf"
+    },
+    {
+      "name": "a row naming no target counts as one thing: a second is dropped",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": null,
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls targetOf (null) and newMarks"
+    },
+    {
+      "name": "a row naming two targets is marked by its first",
+      "existing": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": "a1",
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls targetOf"
+    },
+    {
+      "name": "one save marking a group off in two weeks adds both",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w2",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0, 1],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks (the key is the week and the target)"
+    },
+    {
+      "name": "one save marking two groups off in a week adds both",
+      "existing": [],
+      "toAdd": [
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g1",
+          "fixedActivity": null,
+          "recurringActivity": null
+        },
+        {
+          "week": "w1",
+          "activity": null,
+          "location": null,
+          "group": "g2",
+          "fixedActivity": null,
+          "recurringActivity": null
+        }
+      ],
+      "kept": [0, 1],
+      "cite": "force-app/main/default/classes/WeekExceptions.cls newMarks"
+    }
+  ],
+  "whoRows": [
+    {
+      "name": "a recurring activity's row for a division of its program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; "
+    },
+    {
+      "name": "a recurring activity's row of another season than its activity",
+      "row": {
+        "season": "s2",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "This row belongs to a different season than its recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; "
+    },
+    {
+      "name": "the same, in the camp's words",
+      "row": {
+        "season": "s2",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "setwords",
+      "says": "This row belongs to a different season than its Daily.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; "
+    },
+    {
+      "name": "a recurring activity's row for a division of another program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different program than the recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; force-app/main/default/classes/SetTimeSetupTest.cls (line 227)"
+    },
+    {
+      "name": "a recurring activity's row for a group of another program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This group belongs to a different program than the recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; "
+    },
+    {
+      "name": "a recurring activity's row for a target whose program is not known",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": null
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; (programOf.containsKey)"
+    },
+    {
+      "name": "a season is said before a program",
+      "row": {
+        "season": "s2",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This row belongs to a different season than its recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; "
+    },
+    {
+      "name": "a recurring row's target season is not looked at",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s2",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; (only the program)"
+    },
+    {
+      "name": "an elective set's row for a division of its program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; "
+    },
+    {
+      "name": "an elective set's row naming a division and a group",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Each row names one elective set and one division or group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; force-app/main/default/classes/ElectiveSetWhoTest.cls (line 337)"
+    },
+    {
+      "name": "an elective set's row naming neither",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": null,
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Each row names one elective set and one division or group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; force-app/main/default/classes/ElectiveSetWhoTest.cls (line 337)"
+    },
+    {
+      "name": "an elective set's row that also names a recurring activity",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Each row names one elective set and one division or group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; "
+    },
+    {
+      "name": "an elective set's row that also names a linked choice",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": "c1",
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Each row names one elective set and one division or group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; "
+    },
+    {
+      "name": "the same, in the camp's words",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": null,
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "setwords",
+      "says": "Each row names one Choice and one division or group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; "
+    },
+    {
+      "name": "an elective set's row of another season than the set",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the elective set.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; force-app/main/default/classes/ElectiveSetWhoTest.cls (line 338)"
+    },
+    {
+      "name": "an elective set's row for a group of another season",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s2",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "This group belongs to a different season than the elective set.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; inOtherSeason"
+    },
+    {
+      "name": "an elective set's row for a target whose season is not known",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": null,
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": null,
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; inOtherSeason"
+    },
+    {
+      "name": "an elective set's row for a division of another program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different program than the elective set.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; force-app/main/default/classes/ElectiveSetWhoTest.cls (line 518)"
+    },
+    {
+      "name": "an elective set with no time block names any program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; inOtherProgram (a set with no block)"
+    },
+    {
+      "name": "a season is said before a program",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s2",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different season than the elective set.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls refuse; "
+    },
+    {
+      "name": "a row that names no owner",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose what this row is for.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneOwner"
+    },
+    {
+      "name": "a row that names a linked choice alone is its own rules'",
+      "row": {
+        "season": "s1",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": "c1",
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls afterOtherChecks (LinkedChoiceTriggers)"
+    },
+    {
+      "name": "a recurring activity's row naming neither a division nor a group",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose one division or one group.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneTarget"
+    },
+    {
+      "name": "a recurring activity's row naming both",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose one division or one group.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneTarget"
+    },
+    {
+      "name": "a recurring activity and a linked choice at once",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": "c1",
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose what this row is for.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneOwner"
+    },
+    {
+      "name": "the owner's check is said before the validation rules",
+      "row": {
+        "season": "s2",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": null,
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "This row belongs to a different season than its recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check; a trigger runs before the validation rules"
+    },
+    {
+      "name": "a recurring activity whose season is not known is not checked by the trigger, whatever else is wrong",
+      "row": {
+        "season": "s2",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": null,
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls beforeSave (owners.get null: skipped)"
+    },
+    {
+      "name": "a linked choice's row of another season is the linked choice's own rules, not a recurring activity's",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": "c1",
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls afterOtherChecks"
+    },
+    {
+      "name": "a row with no owner and another season is asked to choose what it is for",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose what this row is for.",
+      "cite": "objects/Coverage__c/validationRules/ExactlyOneOwner; CoverageTriggerHandler.cls beforeSave (no owner found)"
+    },
+    {
+      "name": "an elective set whose season is not known: not checked, only the validation rules say a row names both",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": null,
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p1"
+      },
+      "words": "standard",
+      "says": "Choose one division or one group.",
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls check (seasonId != null); objects/Coverage__c/validationRules/ExactlyOneTarget"
+    },
+    {
+      "name": "an elective set whose season is not known and a good row",
+      "row": {
+        "season": "s2",
+        "recurringActivity": null,
+        "electiveSet": "e1",
+        "linkedChoice": null,
+        "division": "d1",
+        "group": null
+      },
+      "facts": {
+        "ownerSeason": null,
+        "ownerProgram": null,
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/ElectiveSetWhoRows.cls check (seasonId != null)"
+    },
+    {
+      "name": "a recurring activity's row naming a division and a group: the program check says the division first",
+      "row": {
+        "season": "s1",
+        "recurringActivity": "r1",
+        "electiveSet": null,
+        "linkedChoice": null,
+        "division": "d1",
+        "group": "g1"
+      },
+      "facts": {
+        "ownerSeason": "s1",
+        "ownerProgram": "p1",
+        "targetSeason": "s1",
+        "targetProgram": "p2"
+      },
+      "words": "standard",
+      "says": "This division belongs to a different program than the recurring activity.",
+      "cite": "force-app/main/default/classes/CoverageTriggerHandler.cls check (row.Division__c != null ? Division : Group)"
+    }
+  ],
+  "archived": [
+    {
+      "name": "a refused rename is named by the name the row has, then the screen's advice",
+      "season": "Summer 2026",
+      "savedName": "Pool",
+      "screen": true,
+      "says": "\"Pool\": \"Summer 2026\" is archived, so it can't be changed. Bring it back first.",
+      "cite": "force-app/main/default/classes/RowSavesTest.cls aRefusedRenameNamesTheRowByTheNameItHas; ArchivedSeasons.cls refusal"
+    },
+    {
+      "name": "a row named by a number is not named",
+      "season": "Summer 2026",
+      "screen": false,
+      "says": "\"Summer 2026\" is archived, so it can't be changed.",
+      "cite": "force-app/main/default/classes/ArchivedSeasons.cls refusal; UserModeWrites.cls nameOf (numbered kinds)"
+    },
+    {
+      "name": "a row whose name is the season's is not named twice",
+      "season": "Summer 2026",
+      "savedName": "Summer 2026",
+      "screen": false,
+      "says": "\"Summer 2026\" is archived, so it can't be changed.",
+      "cite": "force-app/main/default/classes/ScreenErrors.cls withName"
+    }
+  ],
+  "groupMoves": [
+    {
+      "name": "to another division of its own program",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "to a division of another program",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Groups can move only to another division of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "the same, in the camp's words",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": false,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "camp",
+      "says": "\"Bunk 3\": Bunks can move only to another Edah of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot (labels.plural, singularInSentence)"
+    },
+    {
+      "name": "to no division that is found",
+      "name_": "Bunk 3",
+      "target": null,
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot (target == null)"
+    },
+    {
+      "name": "to another group's holding record",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": true,
+        "holdsAnotherGroup": true
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls joinable, heldByAnother (DIV-1.1)"
+    },
+    {
+      "name": "to an empty holding record, or its own: allowed",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": true,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls heldByAnother"
+    },
+    {
+      "name": "to a holding record of another program: the program is said, not 'Pick'",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p2",
+        "noDivision": true,
+        "holdsAnotherGroup": false
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Groups can move only to another division of their own program.",
+      "cite": "force-app/main/default/classes/GroupMoves.cls whyNot"
+    },
+    {
+      "name": "a division that is not a holding record, though it holds another group",
+      "name_": "Bunk 3",
+      "target": {
+        "program": "p1",
+        "noDivision": false,
+        "holdsAnotherGroup": true
+      },
+      "origin": "p1",
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/classes/GroupMoves.cls heldByAnother (NoDivision__c only)"
+    },
+    {
+      "name": "a refused rename is named by the saved name",
+      "name_": "Typed",
+      "savedName": "Bunk 3",
+      "target": null,
+      "origin": "p1",
+      "words": "standard",
+      "says": "\"Bunk 3\": Pick its division.",
+      "cite": "UserModeWrites.cls nameOf (API-1.105)"
+    }
+  ]
+}

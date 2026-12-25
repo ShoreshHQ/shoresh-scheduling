@@ -129,6 +129,10 @@ jobs:
         # scripts/apex-name-clash.js: Apex ignores case, so a local `scheduleUses` beside class
         # ScheduleUses fails only in the org (#46, #48).
         run: npm run check:name-clash
+      - name: Every refusal of a setup save is on the conversion list
+        # scripts/setup-refusals.js: counts the refusals in force-app against
+        # docs/conversion/setup-refusals.json (moved, or left under a register row).
+        run: npm run check:setup-refusals
       - name: No Apex name that is a reserved word
         # scripts/apex-reserved-words.js: `Integer number` fails only in the org's compiler (#46).
         run: npm run check:reserved-words

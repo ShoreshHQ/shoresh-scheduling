@@ -358,6 +358,107 @@
       "words": "standard",
       "says": null,
       "cite": "no validation rule or trigger on Week__c checks its length (WeekTriggerHandler.cls, Week__c validationRules/EndOnOrAfterStart only)"
+    },
+    {
+      "name": "a week with no name waits: nothing is said",
+      "typed": {
+        "name": " ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "waits": true,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete (a required column left blank keeps Add waiting)"
+    },
+    {
+      "name": "a saved week whose name is cleared: required, as a blank date is",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week whose name is only spaces: required",
+      "typed": {
+        "name": "   ",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week with no name and the same start day: the trigger first",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-07-03"
+      },
+      "others": [
+        {
+          "name": "Week 2",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": "\"Week 1\": \"Week 2\" already starts on 6/29/2026. Each week in a season needs its own start date.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING (before-save triggers run before the required check)",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a saved week with no name that also ends before it starts: required, not 'before the start'",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [],
+      "words": "standard",
+      "says": "\"Week 1\": Something required is blank. Fill it in and save again.",
+      "cite": "force-app/main/default/classes/WeekTriggerHandler.cls; ScreenErrors.cls PLAIN REQUIRED_FIELD_MISSING (validation rules run only when nothing required is blank)",
+      "savedName": "Week 1"
+    },
+    {
+      "name": "a new week with only spaces for a name waits, whatever else is blank",
+      "typed": {
+        "name": "   ",
+        "startDate": "",
+        "endDate": ""
+      },
+      "others": [],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete",
+      "waits": true
+    },
+    {
+      "name": "a new week with no name waits, though it starts on another week's day",
+      "typed": {
+        "name": "",
+        "startDate": "2026-06-29",
+        "endDate": "2026-06-28"
+      },
+      "others": [
+        {
+          "name": "Week 1",
+          "startDate": "2026-06-29"
+        }
+      ],
+      "words": "standard",
+      "says": null,
+      "cite": "force-app/main/default/lwc/editableTable/editableTable.js complete",
+      "waits": true
     }
   ],
   "fill": [
@@ -1257,7 +1358,7 @@
         "field": "name",
         "says": "Something required is blank. Fill it in and save again."
       },
-      "cite": "ScreenErrors.cls withName (a blank name is not named)"
+      "cite": "our own rule, not shown by any Apex test or rule: the box stops a blank name before anything is sent, so the server's answer for one is the plain required-field sentence, unnamed because there is no name"
     },
     {
       "name": "a refused rename is named by the name the season has",

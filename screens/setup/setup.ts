@@ -50,3 +50,49 @@ export interface Setup {
   readonly timeBlocks: readonly TimeBlock[];
   readonly activities: readonly Activity[];
 }
+
+/** The other kinds of setup (`setupKinds`), and the fields their rules need that it doesn't hold yet. */
+export type Location = Of<typeof setupKinds.locations>;
+export type Eligibility = Of<typeof setupKinds.eligibilities>;
+export type OffTime = Of<typeof setupKinds.offTimes>;
+export type StaffMember = Of<typeof setupKinds.staffMembers>;
+export type Leader = Of<typeof setupKinds.leaders>;
+export type ElectiveSet = Of<typeof setupKinds.electiveSets>;
+export type WeekException = Of<typeof setupKinds.weekExceptions>;
+
+/**
+ * A fixed activity as the rules see it: `setupKinds` holds its name, place and order only; its
+ * length and time block are in Salesforce today (`FixedActivity__c`), so the rules ask for them here.
+ */
+export interface FixedActivity {
+  readonly id: string;
+  readonly name: string;
+  readonly location: string | null;
+  readonly length: number | null;
+  readonly timeBlock: string | null;
+  readonly sortOrder: number | null;
+}
+
+/** A recurring activity: a fixed one on the days ticked. */
+export interface RecurringActivity extends FixedActivity {
+  readonly days: readonly Weekday[];
+}
+
+/** An offering as the rules see it: `setupKinds` leaves out `minimumToRun`. */
+export interface Offering {
+  readonly id: string;
+  readonly electiveSet: string;
+  readonly activity: string;
+  readonly proposed: boolean;
+  readonly seats: number | null;
+  readonly noSeatLimit: boolean;
+  readonly minimumToRun: number | null;
+}
+
+/** One of the camp's own words for a term (`CampLabel__c`). */
+export interface CampLabel {
+  readonly id: string;
+  readonly term: string;
+  readonly singular: string;
+  readonly plural: string;
+}

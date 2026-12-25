@@ -7,15 +7,15 @@ description: Put Shoresh's open trial (the made-up camps at /try, static files o
 
 The trial is static files in `cloudflare/trial/built`, served by a Worker with no code of ours
 (`cloudflare/trial/wrangler.jsonc`). It lives on a path (`/try`) of a site another site owns, so
-the one real risk is touching that site. Nothing here names a host or an account: Greg says which,
-and signs in to Cloudflare himself. An agent never signs in, accepts terms or types a password.
+the one real risk is touching that site. Nothing here names a host or an account: Greg signs in to Cloudflare; an agent never does, and never accepts terms or types a password.
 
-Greg decides to go online and which hostname; nobody else does (`CLAUDE.md`, "Stop and ask Greg").
+Greg has decided to go online, at the site already named to the agent who does this; the steps
+need not ask that again, only who decides what is left (the routes, the settings, taking it down).
 The real app is never put on this hostname, not even to rehearse it.
 
 ## A. Look first, change nothing
 
-1. Greg has said yes to going online, and to this hostname.
+1. Greg has said yes to going online, and named the hostname.
 2. The hostname is proxied through Cloudflare, and `/try` and `/try/` show nothing the other site needs.
 3. Write down every existing Worker route on it. Look for one that already covers `/try`.
 4. Look for anything site-wide that would touch `/try`: redirects, header or cache rules, firewall

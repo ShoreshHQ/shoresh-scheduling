@@ -4,11 +4,12 @@
  * these numbers; it sends the row and shows what the server says. None of today's JavaScript
  * holds them, so they are held to the recorded cases (`test/cases/apex-recorded.json`, "activities").
  */
-import { named } from "./names.ts";
+import { named, nameTooLong } from "./names.ts";
 import type { Activity } from "./setup.ts";
 
 export interface ActivityRefusal {
   readonly field:
+    | "name"
     | "length"
     | "timesPerWeekMin"
     | "timesPerWeekMax"
@@ -45,6 +46,10 @@ export function activityRefusals(
   const add = (field: ActivityRefusal["field"], says: string): void => {
     found.push({ field, says: named(savedName ?? activity.name, says) });
   };
+  const tooLong = nameTooLong(activity.name, savedName);
+  if (tooLong !== null) {
+    return [{ field: "name", says: tooLong }];
+  }
   const { length, timesPerWeekMin: least, timesPerWeekMax: most } = activity;
   // LengthAtLeastOne: a placement takes at least one block.
   if (blank(length) || length < 1) {

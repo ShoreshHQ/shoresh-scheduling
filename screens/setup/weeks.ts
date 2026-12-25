@@ -5,7 +5,7 @@
  * and `SeasonWeeks.toFill`, the validation rule `Week__c.EndOnOrAfterStart` and
  * `WeekTriggerHandler`.
  */
-import { named, REQUIRED_BLANK } from "./names.ts";
+import { named, nameTooLong, REQUIRED_BLANK } from "./names.ts";
 import type { SetupWords } from "./words.ts";
 import {
   dateOf,
@@ -111,16 +111,28 @@ export interface WeekTyped {
 }
 
 /**
+ * Whether a new week's Add waits, saying nothing, for a name: every required column is filled
+ * before the blank row is sent (editableTable `complete`), so a new week with no name never reaches
+ * the server's refusals. (A name of only spaces is blank.)
+ */
+export function weekWaitsForAName(name: string): boolean {
+  return name.trim() === "";
+}
+
+/**
  * Why a week is refused, in the words it is shown with its name (WEEK-1.3), the first thing
  * Salesforce meets, in its own order of work:
- * 1. no start day: required (a week saved has one, so no other week can share it);
- * 2. another week of the season starts on its day (`WeekTriggerHandler`, a before-save trigger,
- *    which runs before the required check);
- * 3. no end day: required;
- * 4. it ends before it starts (validation rule `Week__c.EndOnOrAfterStart`).
- * A week one day long is a week, and no length is too long: nothing in today's app limits it.
- * `others`: the season's other weeks. A week already saved is named by the name it has, so a
- * refused rename takes `savedName`.
+ * 1. another week of the season starts on its day (`WeekTriggerHandler`, a before-save trigger,
+ *    which runs before the required check; a week with no start day has none to share);
+ * 2. no name, no start day or no end day: required (one sentence for all, `REQUIRED_BLANK`);
+ * 3. it ends before it starts (validation rule `Week__c.EndOnOrAfterStart`).
+ * A week one day long is a week, and none is too long here: nothing in today's app limits it
+ * (`startWeek` refuses one holding more days than a week record can, `MOST_DAYS`). A new week with
+ * no name waits: the table's Add does not send it (`weekWaitsForAName`), so nothing is said, and
+ * nothing else about it either. A week already saved is sent with whatever is typed, so a blank
+ * name is refused like a blank date, and it never hides the problems after it. A week already saved
+ * is named by the name it has, so a refused rename takes `savedName`. `others`: the season's other
+ * weeks.
  */
 export function weekRefusal(
   typed: WeekTyped,
@@ -128,18 +140,29 @@ export function weekRefusal(
   words: SetupWords,
   savedName?: string
 ): string | null {
+  if (savedName === undefined && weekWaitsForAName(typed.name)) {
+    return null;
+  }
   const says = (message: string): string =>
     named(savedName ?? typed.name, message);
-  if (typed.startDate === "") {
-    return says(REQUIRED_BLANK);
+  const tooLong = nameTooLong(typed.name, savedName);
+  if (tooLong !== null) {
+    return tooLong;
   }
-  const same = others.find(({ startDate }) => startDate === typed.startDate);
+  const same =
+    typed.startDate === ""
+      ? undefined
+      : others.find(({ startDate }) => startDate === typed.startDate);
   if (same !== undefined) {
     return says(
       `"${same.name}" already starts on ${dateInWords(typed.startDate)}. Each ${words.sIn("Week")} in a ${words.sIn("Season")} needs its own start date.`
     );
   }
-  if (typed.endDate === "") {
+  if (
+    typed.startDate === "" ||
+    typed.endDate === "" ||
+    weekWaitsForAName(typed.name)
+  ) {
     return says(REQUIRED_BLANK);
   }
   return typed.endDate < typed.startDate
