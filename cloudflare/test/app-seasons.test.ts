@@ -321,12 +321,20 @@ describe("with a newer season beside it, which the screens open on, a season", (
       }
     })) as Row;
   };
-  const setupChanges = async (scheduleId: string): Promise<unknown> =>
-    (
-      (await ask("SetupMatchController.getSetupChanges", {
-        scheduleId
-      })) as Row
-    )["problem"];
+  /** Each difference as the preview says it. */
+  const setupChanges = async (scheduleId: string): Promise<string[]> => {
+    const { problem, changes } = (await ask(
+      "SetupMatchController.getSetupChanges",
+      { scheduleId }
+    )) as {
+      problem: string | null;
+      changes: { lines: { before: string; reason: string | null }[] }[];
+    };
+    assert.equal(problem, null);
+    return changes.flatMap(({ lines }) =>
+      lines.map(({ before, reason }) => `${before}: ${reason ?? ""}`)
+    );
+  };
   const sources = async (call: string, weekId: string): Promise<unknown> =>
     (
       (await ask(`${call}.getWeekSources`, {
@@ -357,18 +365,15 @@ describe("with a newer season beside it, which the screens open on, a season", (
         await outOfRain();
         const id = await build();
         const none = await setupChanges(id);
-        // It has no name of its own, so it is said by its activity's.
-        const { offTimes } = await camp.setup(SEASON.id);
-        await ask("ActivitiesController.saveWhenItRuns", {
-          activityId: "a2",
-          offTimes: ["b0|Monday"],
-          seen: offTimes
-            .filter(({ activity }) => activity === "a2")
-            .map(({ timeBlock, day }) => `${timeBlock}|${day}`)
-        });
+        await camp.changeSetup(
+          () => ({ rows: [{ do: "delete", kind: "activities", id: "a7" }] }),
+          { of: SEASON.id }
+        );
         return [none, await setupChanges(id)];
       },
-      (said) => /^\[null,".*since it was made: Arts & Crafts\."\]$/.test(said)
+      (said) =>
+        said.startsWith("[[],[") &&
+        said.includes("Woodshop: Deleted from setup")
     ],
     "says what changed in setup since a week was opened": [
       async () => {
