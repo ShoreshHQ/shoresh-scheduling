@@ -4,19 +4,27 @@ import { it } from "node:test";
 import { fitWalk, found, opened, shot, to, toNamed } from "./fit-walk.ts";
 
 fitWalk("setup", ({ w, at, walk, chrome, size }) => {
+  // A week that is only a Saturday and a Sunday has none of the days a program runs.
   it(`a week with no days, ${w}`, () =>
     walk(async (page) => {
-      await to(page, "programs");
-      const on = page.locator(".chip-box:checked + .chip-face");
-      await on.first().waitFor();
-      for (let n = await on.count(); n > 0; n = await on.count()) {
-        await on.first().evaluate((face) => {
-          (face.previousElementSibling as HTMLElement).click();
-        });
-        await page.waitForTimeout(300);
-      }
+      await to(page, "weeks");
+      const weeks = page.locator('[data-screen="weeks"]');
+      const field = (name: string) =>
+        weeks.locator(`[data-field^="${name}"] input`).first();
+      await field("StartDate").waitFor();
+      const first = new Date(await field("StartDate").inputValue());
+      first.setUTCDate(first.getUTCDate() + ((6 - first.getUTCDay() + 7) % 7));
+      const next = new Date(first);
+      next.setUTCDate(next.getUTCDate() + 1);
+      await field("EndDate").fill(next.toISOString().slice(0, 10));
+      await field("StartDate").fill(first.toISOString().slice(0, 10));
+      await field("Name").press("Enter");
+      await page.waitForTimeout(800);
       await to(page, "generatedSchedule");
-      await page.getByText(/has no days/).first().waitFor();
+      await page
+        .getByText(/has no days/)
+        .first()
+        .waitFor();
       await shot(page, at("gs-no-days"));
     }));
 

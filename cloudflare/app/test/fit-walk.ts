@@ -50,9 +50,14 @@ export const FITS = `(() => {
     return (top + bottom) / 2;
   };
   const seen = (el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return [...range.getClientRects()].some((r) => r.width > 2 && r.height > 2);
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+      if (!(n.textContent || "").trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      if ([...range.getClientRects()].some((r) => r.width > 2 && r.height > 2)) return true;
+    }
+    return false;
   };
   const middle = (el) => {
     const box = el.getBoundingClientRect();
