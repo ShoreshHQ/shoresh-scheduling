@@ -466,54 +466,11 @@ jobs:
           fi
 
   real-screens:
-    # Today's Lightning components as a plain web page (cloudflare/app/README.md): built, then walked
-    # in the runner's own Chrome by mouse, keyboard and touch, under the page's own policy. Any
-    # console error fails it, and so does a Salesforce engine the build no longer knows. Nothing
-    # here goes online, and no secret is used.
-    name: The real screens, walked
+    # Its steps are in walk-screens.yml, so a builder can run the walk alone.
+    name: Real screens
     needs: screens-changes
     if: ${{ needs.screens-changes.outputs.run != 'no' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      CARGO_TERM_COLOR: never
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            cloudflare/package-lock.json
-      - name: The Rust pinned in core/rust-toolchain.toml
-        working-directory: core
-        run: rustup toolchain install
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: real-screens-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
-      - name: Build the browser's core, with no folder of the builder's inside
-        env:
-          DENY_WARNINGS: 1
-        run: core/build-wasm.sh --features live --target-dir target/live
-      - run: npm ci
-      - run: npm ci
-        working-directory: cloudflare
-      - name: Build the app, and walk it
-        working-directory: cloudflare
-        env:
-          PICTURES: ${{ runner.temp }}/pictures
-        run: npm run app:test
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: real-screens-pictures
-          path: ${{ runner.temp }}/pictures
-          if-no-files-found: ignore
+    uses: ./.github/workflows/walk-screens.yml
 
   static:
     # The one check the merge procedure looks for: passes only when all the jobs above pass.
