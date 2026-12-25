@@ -634,7 +634,7 @@ Manual Build passes none of these and behaves as before.
 - **Nobody's lock is covered unseen.** When a save comes back as a conflict and a cell the edit
   touches is locked on the server but was not locked when the edit was made, the edit is not sent
   again, not even by Use yours: it is dropped (no Undo step left, no lock shown for it) and said
-  as "<cell> is locked." (the same words as any other refusal, naming that cell). This holds for
+  as "Locked: <cell>" (the same words as any other refusal, naming that cell). This holds for
   an Undo and a Redo too. A conflict that changed no lock on the cells it touches is sent again
   as before, after its question if there is one. An edit sent again with nothing new to ask is
   given up after two more tries ("Your change wasn't saved: ... The <week word> kept changing"), rather than sent
@@ -651,8 +651,8 @@ Manual Build passes none of these and behaves as before.
   `locksBefore` whenever it is sent: first, after a wait behind a slow save, again after a
   question or a tool worked out again, and for an Undo or Redo (the locks on screen when it was
   pressed). Never the newest locks the server has since sent, which would cover a lock that
-  arrived while the edit waited. The server then refuses and the editor says "<cell> is locked."
-- **A clash with another director's hand edit ends in "<cell> is locked."** (coordinator call). A
+  arrived while the edit waited. The server then refuses and the editor says "Locked: <cell>"
+- **A clash with another director's hand edit ends in "Locked: <cell>"** (coordinator call). A
   hand edit locks the cell it changes, so when two directors change one cell the second one's edit
   is refused with the same words, with no keep-theirs / use-yours question. Reason: the question
   would let the second director cover a lock the first one made on purpose, and a lock is only

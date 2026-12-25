@@ -223,7 +223,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     const unknown = await asked({
       group: "Bunk 1",

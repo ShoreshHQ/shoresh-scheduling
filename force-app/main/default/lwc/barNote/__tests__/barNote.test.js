@@ -3,7 +3,7 @@ import { createElement } from "lwc";
 import BarNoteFixture from "c/barNoteFixture";
 import { flush } from "test-support/flush";
 
-const SAID = "Bunk 3 · Monday · Period 2 is locked.";
+const SAID = "Locked: Bunk 3 · Monday · Period 2";
 
 /** One with these words, in a place too narrow for them or not (jest draws no layout). */
 async function render({ cut }) {

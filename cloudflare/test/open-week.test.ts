@@ -810,7 +810,7 @@ describe("a save that isn't done", () => {
     await week.do("generate");
     assert.equal(
       shown(week.state).said?.words,
-      `Week 1 isn't saved. ${day?.groups[1]?.name ?? ""} · Monday · Period 1 is locked.`
+      `Week 1 isn't saved. Locked: ${day?.groups[1]?.name ?? ""} · Monday · Period 1`
     );
   });
 });

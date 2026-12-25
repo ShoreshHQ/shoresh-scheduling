@@ -1276,7 +1276,7 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
         "a lock wins: longer over a cell locked empty is refused",
         lockedOpen.kind === "done" &&
           refused.kind === "refused" &&
-          /is locked/.test(refused.text),
+          /^Locked: /.test(refused.text),
         `${lockedOpen.text} ${refused.text}`
       );
       d = await draft(season);
