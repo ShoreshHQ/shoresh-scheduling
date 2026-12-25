@@ -25,8 +25,9 @@ use crate::random::Mulberry32;
 use crate::read::read_setup;
 use crate::setup::read_parts_of_day;
 use crate::terms::Terms;
+use crate::week_rules::Rule;
 
-use super::{CheckModel, Checked, ShownDay, check_week, counted_cells, reference};
+use super::{CheckModel, Checked, ShownDay, check_week, codes, counted_cells, reference};
 
 /// Every recorded week case that built a week: its camp and days.
 fn recorded() -> Vec<(String, Value, Vec<Value>)> {
@@ -97,7 +98,7 @@ fn new_view(c: &Checked) -> Value {
         .collect();
     json!({
         "placements": ps,
-        "bends": c.bends,
+        "bends": c.bends.iter().map(|(k, r)| json!([k, codes(r)])).collect::<Vec<_>>(),
         "flags": c.flags,
         "whole": c.whole_flags,
         "rest": c.rest,
@@ -628,14 +629,14 @@ fn old_and_typed_checks_agree() {
     println!("checks differential reached: {reached:?}");
     if seeds >= 1000 {
         for code in [
-            crate::week_rules::rule::WEEKLY_MAX,
-            crate::week_rules::rule::ONCE_A_DAY,
-            crate::week_rules::rule::ELIGIBILITY,
-            crate::week_rules::rule::GROUPS_AT_ONCE,
-            crate::week_rules::rule::SAME_DIVISION,
-            crate::week_rules::rule::PLACE_CAPACITY,
-            crate::week_rules::why::BUSY,
-            crate::week_rules::why::OFF_TIME,
+            Rule::WeeklyMax.code(),
+            Rule::OnceADay.code(),
+            Rule::Eligibility.code(),
+            Rule::GroupsAtOnce.code(),
+            Rule::SameDivision.code(),
+            Rule::PlaceCapacity.code(),
+            Rule::Busy.code(),
+            Rule::OffTime.code(),
             "overlapping",
             "leading",
             "walks",
@@ -695,7 +696,7 @@ fn checks_invariants() {
                 keys.contains(&k.as_str()),
                 "seed {seed}: a dot on no placement"
             );
-            let ranks: Vec<usize> = rules.iter().map(|r| super::rank(r)).collect();
+            let ranks: Vec<Rule> = rules.iter().map(|r| *r).collect();
             assert!(
                 ranks.windows(2).all(|w| w[0] <= w[1]),
                 "seed {seed}: give-way order"

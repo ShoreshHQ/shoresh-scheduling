@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 
 use crate::terms::Terms;
+use crate::week_rules::Rule;
 use crate::words::{Named, reason_for};
 
 use super::day::ShownDay;
@@ -193,15 +194,15 @@ pub fn slots<'c>(placed: &'c [Placed<'c>]) -> Vec<Slot<'c>> {
         .collect()
 }
 
-/// A rule broken: the placement, the code, the reason, the block it is broken in for the rules
+/// A rule broken: the placement, the rule, the reason, the block it is broken in for the rules
 /// a block shares with other cells, and the placement's one sentence for a rule broken in
 /// several of its blocks.
 #[derive(Clone)]
 pub struct Mark<'c> {
     /// The placement.
     pub p: &'c Placed<'c>,
-    /// The rule's code.
-    pub rule: &'static str,
+    /// The rule.
+    pub rule: Rule,
     /// Why, in the camp's words.
     pub reason: String,
     /// The block it is broken in, for a rule a block shares with other cells.
@@ -247,7 +248,7 @@ impl<'c> Ctx<'c> {
     }
 
     /// A mark on a placement, with a reason that names nothing.
-    pub fn mark(&self, p: &'c Placed<'c>, rule: &'static str, b: Option<usize>) -> Mark<'c> {
+    pub fn mark(&self, p: &'c Placed<'c>, rule: Rule, b: Option<usize>) -> Mark<'c> {
         self.mark_with(p, rule, &Named::default(), b)
     }
 
@@ -255,7 +256,7 @@ impl<'c> Ctx<'c> {
     pub fn mark_with(
         &self,
         p: &'c Placed<'c>,
-        rule: &'static str,
+        rule: Rule,
         n: &Named,
         b: Option<usize>,
     ) -> Mark<'c> {

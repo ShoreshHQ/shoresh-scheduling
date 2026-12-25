@@ -5,6 +5,7 @@
 use serde_json::Value;
 
 use crate::terms::area_word;
+use crate::week_rules::Rule;
 
 use super::context::{Ctx, Mark, Placed, grouped, push_new};
 use super::day::ShownDay;
@@ -20,7 +21,7 @@ pub struct CellLine<'c> {
     /// Its time block.
     pub b: usize,
     /// The rules, in the order met.
-    pub rules: Vec<&'static str>,
+    pub rules: Vec<Rule>,
     /// What the line says.
     pub text: String,
 }
@@ -57,7 +58,7 @@ pub fn cell_lines<'c>(cx: &Ctx<'c>, marks: &[Mark<'c>]) -> Vec<CellLine<'c>> {
     struct Cell<'c> {
         p: &'c Placed<'c>,
         b: usize,
-        rules: Vec<&'static str>,
+        rules: Vec<Rule>,
         reasons: Vec<String>,
     }
     let in_cells = marks.iter().filter_map(|m| m.b.map(|b| (m, b)));

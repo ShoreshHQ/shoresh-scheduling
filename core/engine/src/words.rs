@@ -5,7 +5,7 @@
 
 use crate::js::text;
 use crate::terms::{Terms, article, listed};
-use crate::week_rules::{OpenWhy, rule, why};
+use crate::week_rules::{OpenWhy, Rule};
 use serde_json::Value;
 
 /// What a sentence names: each only where its rule uses it. A name that is empty counts as
@@ -29,12 +29,12 @@ pub struct Named {
 
 /// GEN-9.3: the reason for one rule a placement bends, or what else marks it, in camp words.
 /// Manual Build says its dots in the same words.
-pub fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
-    match code {
-        rule::WEEKLY_MAX => "Over its weekly limit".into(),
-        rule::ONCE_A_DAY => "Twice in a day".into(),
-        rule::ELIGIBILITY => format!("Not set up for {}", n.group),
-        rule::GROUPS_AT_ONCE => format!(
+pub fn reason_for(rule: Rule, n: &Named, t: &Terms) -> String {
+    match rule {
+        Rule::WeeklyMax => "Over its weekly limit".into(),
+        Rule::OnceADay => "Twice in a day".into(),
+        Rule::Eligibility => format!("Not set up for {}", n.group),
+        Rule::GroupsAtOnce => format!(
             "Over its limit of {} {} at once{}",
             crate::canonical::js_number(n.groups_at_once),
             if n.groups_at_once == 1.0 {
@@ -48,14 +48,14 @@ pub fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
                 String::new()
             }
         ),
-        rule::SAME_DIVISION => {
+        Rule::SameDivision => {
             if n.place.is_empty() {
                 format!("With another {} at the same time", t.s_in("Division"))
             } else {
                 format!("Shares {} with another {}", n.place, t.s_in("Division"))
             }
         }
-        rule::PLACE_CAPACITY => format!(
+        Rule::PlaceCapacity => format!(
             "More {} at {} than fit{}",
             t.p_in("Group"),
             n.place,
@@ -65,9 +65,8 @@ pub fn reason_for(code: &str, n: &Named, t: &Terms) -> String {
                 format!(", in use by {}", listed(&n.in_use_by))
             }
         ),
-        why::BUSY => open_reason(OpenWhy::Overlap, n, t),
-        why::OFF_TIME => open_reason(OpenWhy::OffTime, n, t),
-        _ => String::new(),
+        Rule::Busy => open_reason(OpenWhy::Overlap, n, t),
+        Rule::OffTime => open_reason(OpenWhy::OffTime, n, t),
     }
 }
 
@@ -162,7 +161,7 @@ mod tests {
             ..Named::default()
         };
         assert_eq!(
-            reason_for(rule::GROUPS_AT_ONCE, &n, &t),
+            reason_for(Rule::GroupsAtOnce, &n, &t),
             "Over its limit of 1 group at once, with another program"
         );
         assert_eq!(

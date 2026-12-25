@@ -16,7 +16,7 @@ use crate::checks::{Checked, ShownDay};
 use crate::js::truthy;
 use crate::read::Model;
 use crate::setup::{list, read_days};
-use crate::week_rules::rule;
+use crate::week_rules::Rule;
 use crate::week_run::{Built, Run};
 use crate::week_written::write_days;
 
@@ -179,7 +179,7 @@ fn fuller(a: &Checked, b: &Checked) -> bool {
     let sessions = |c: &Checked| c.needed.iter().map(|s| s.missing).sum::<f64>();
     let over_max = |c: &Checked| {
         let rules = c.bends.iter().flat_map(|(_, rules)| rules);
-        rules.filter(|r| **r == rule::WEEKLY_MAX).count()
+        rules.filter(|r| **r == Rule::WeeklyMax).count()
     };
     let order = b
         .filled
@@ -214,7 +214,7 @@ mod tests {
         Checked {
             placements: Vec::new(),
             bends: (0..max_bends)
-                .map(|i| (i.to_string(), vec![rule::WEEKLY_MAX]))
+                .map(|i| (i.to_string(), vec![Rule::WeeklyMax]))
                 .collect(),
             flags: Vec::new(),
             whole_flags: Vec::new(),
@@ -242,7 +242,7 @@ mod tests {
         }
         let first = checked(5, &[("g1", 1.0)], 2);
         let mut other_rule = checked(5, &[("g2", 1.0)], 2);
-        other_rule.bends.push(("x".into(), vec![rule::ONCE_A_DAY]));
+        other_rule.bends.push(("x".into(), vec![Rule::OnceADay]));
         assert!(!fuller(&first, &other_rule) && !fuller(&other_rule, &first));
     }
     /// What decided between the first build and the one from the imported week, where that week

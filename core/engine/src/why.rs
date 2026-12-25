@@ -6,7 +6,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::checks::{CheckModel, Checked, ShownDay, check_week};
+use crate::checks::{CheckModel, Checked, ShownDay, check_week, codes};
 use crate::js::{JsMap, text, truthy};
 use crate::measure::{Listed, measure_week};
 use crate::notes::{notes_of, why_of};
@@ -110,7 +110,7 @@ pub fn flag_cells(days: &[ShownDay], checked: &Checked) -> Vec<Value> {
                 "groupId": day.group_value(&p.group_id),
                 "blockId": day.blocks.get(b).map(|x| x.id_value.clone()),
                 "activityId": p.id,
-                "bends": bends,
+                "bends": codes(bends),
                 "reason": reason,
             }));
         }

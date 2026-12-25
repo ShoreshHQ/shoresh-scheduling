@@ -257,13 +257,13 @@ fn worse(a: &Checked, b: &Checked) -> bool {
 mod tests {
     use super::*;
     use crate::checks::Needed;
-    use crate::week_rules::rule;
+    use crate::week_rules::Rule;
     use serde_json::Map;
 
     /// GEN-8.4: more lines still needed is worse; as many, more bends of any rule.
     #[test]
     fn gen_8_4_worse_weighs_lines_then_bends() {
-        let week = |lines: usize, bends: Vec<&'static str>| Checked {
+        let week = |lines: usize, bends: Vec<Rule>| Checked {
             placements: Vec::new(),
             bends: vec![("x".into(), bends)],
             flags: Vec::new(),
@@ -278,7 +278,7 @@ mod tests {
             ],
             rest: Map::new(),
         };
-        let (two, one) = ([rule::WEEKLY_MAX, rule::ONCE_A_DAY], [rule::WEEKLY_MAX]);
+        let (two, one) = ([Rule::WeeklyMax, Rule::OnceADay], [Rule::WeeklyMax]);
         assert!(worse(&week(2, vec![]), &week(1, two.to_vec())));
         assert!(!worse(&week(1, two.to_vec()), &week(2, vec![])));
         assert!(worse(&week(1, two.to_vec()), &week(1, one.to_vec())));

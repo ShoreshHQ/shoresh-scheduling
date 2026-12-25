@@ -38,12 +38,13 @@ use std::collections::HashMap;
 use serde_json::{Map, Value};
 
 use crate::terms::Terms;
-use crate::week_rules::{RELAX_ORDER, why};
+use crate::week_rules::Rule;
 
 use context::{Ctx, Mark};
 
 pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
 pub use model::{CheckModel, not_for};
+pub use output::codes;
 pub use placements::{Counted, Kind, Placement, counted_cells};
 
 /// A group short of an activity's weekly minimum (GEN-9.4).
@@ -60,7 +61,7 @@ pub struct Checked {
     /// The placements.
     pub placements: Vec<Placement>,
     /// Each dotted placement's rules, in give-way order, by key, in the order met.
-    pub bends: Vec<(String, Vec<&'static str>)>,
+    pub bends: Vec<(String, Vec<Rule>)>,
     /// Each dotted placement's reasons joined, by key.
     pub flags: Vec<(String, String)>,
     /// Only the reasons about the placement as a whole, by key.
@@ -72,15 +73,6 @@ pub struct Checked {
     /// The rest of the answer, as JSON (overlapping, leading, walks, still needed, spread,
     /// cells, hasCoverageTargets, hasSpreadTargets, activityIds, lowered).
     pub rest: Map<String, Value>,
-}
-
-/// The rules in the order they give way, then busy at an overlapping time, then When it runs.
-fn rank(code: &str) -> usize {
-    RELAX_ORDER
-        .iter()
-        .chain([why::BUSY, why::OFF_TIME].iter())
-        .position(|r| *r == code)
-        .unwrap_or(usize::MAX)
 }
 
 /// Lists by key, keys in the order first met.
@@ -135,7 +127,7 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
         limits::off_time(&cx),
     ]
     .concat();
-    marks.sort_by_key(|m| rank(m.rule));
+    marks.sort_by_key(|m| m.rule);
     let (mut reasons, mut whole, mut bends) = (Keyed::new(), Keyed::new(), Keyed::new());
     for mk in &marks {
         let key = &mk.p.p.key;

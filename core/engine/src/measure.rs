@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::checks::{Checked, ShownDay};
 use crate::js::{num, text};
 use crate::setup::Activity;
-use crate::week_rules::rule;
+use crate::week_rules::Rule;
 
 /// An activity as the screens list it for the measure.
 pub struct Listed<'a> {
@@ -116,7 +116,7 @@ pub fn measure_week(checked: &Checked, list: &[Listed<'_>], days: &[ShownDay]) -
                         && checked
                             .bends
                             .iter()
-                            .any(|(k, r)| *k == p.key && r.contains(&rule::WEEKLY_MAX))
+                            .any(|(k, r)| *k == p.key && r.contains(&Rule::WeeklyMax))
                 }) {
                     match flagged.iter_mut().find(|(g, _)| *g == p.group_id) {
                         Some((_, n)) => *n += 1.0,

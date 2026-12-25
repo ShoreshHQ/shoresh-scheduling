@@ -15,7 +15,7 @@ use crate::steps;
 use crate::week::run_generate;
 use crate::week_floor::{Reason, Used, floor};
 use crate::week_options::allowed;
-use crate::week_rules::{OpenWhy, rule};
+use crate::week_rules::{OpenWhy, Rule};
 use crate::week_run::{self, Built, Run, Through};
 use crate::week_state::WeekState;
 
@@ -294,7 +294,7 @@ impl<'a> Week<'a> {
         let built = &self.built.checked;
         for (key, bends) in &built.bends {
             let p = built.placements.iter().find(|p| p.key == *key).unwrap();
-            let bent: Vec<_> = bends.iter().filter(|r| **r != rule::WEEKLY_MAX).collect();
+            let bent: Vec<_> = bends.iter().filter(|r| **r != Rule::WeeklyMax).collect();
             holds(
                 !p.is_activity() || bent.is_empty() || self.was_there(p),
                 || format!("{key} ({}) bends {bent:?}", p.id),

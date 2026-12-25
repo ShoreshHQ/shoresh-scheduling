@@ -4,6 +4,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::js::num;
+use crate::week_rules::Rule;
 
 use super::lines::{CellLine, LeadLine, WalkLine};
 use super::model::CheckModel;
@@ -21,6 +22,11 @@ pub struct Rest<'c> {
     pub still: Still<'c>,
     /// Cells filled, and cells to fill.
     pub cells: (usize, usize),
+}
+
+/// Rules by their codes.
+pub fn codes(rules: &[Rule]) -> Vec<&'static str> {
+    rules.iter().map(|r| r.code()).collect()
 }
 
 fn short(s: &Short<'_>) -> Value {
@@ -46,7 +52,7 @@ pub fn write(rest: Rest<'_>, m: &CheckModel<'_>) -> Map<String, Value> {
                 "dateValue": l.day.date_value,
                 "groupId": l.day.group_value(l.group_id),
                 "blockId": l.day.block_value(l.b),
-                "rules": l.rules,
+                "rules": codes(&l.rules),
                 "text": l.text,
             })
         })
