@@ -154,13 +154,13 @@
                 >
                   <template for:each={notPlaced} for:item="row">
                     <button
-                      key={row.key}
+                      key={row.camperId}
                       type="button"
                       class="scheduler-pop-row not-placed"
                       role="menuitem"
                       data-pop-row
                       data-camper={row.camperId}
-                      data-cell={row.cell}
+                      data-opens={row.opens}
                       onclick={handleNotPlaced}
                     >
                       <span class="problem-text">{row.name}</span>

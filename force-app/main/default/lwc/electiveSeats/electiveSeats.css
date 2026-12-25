@@ -678,8 +678,17 @@ table {
   flex: none;
 }
 
+/* Who has no seat: the names, bunks and times each start in line. */
 .not-placed {
+  display: grid;
+  grid-template-columns: 10rem 6rem 8rem minmax(0, 1fr);
   gap: var(--scheduler-s4);
+  text-align: left;
+}
+
+/* A phone's bar has no room for a name there is no choosing from. */
+.bar[data-fold="3"] .rail-word {
+  display: none;
 }
 
 /* A phone: every time keeps a width its words fit in, and the board goes by sideways under its
@@ -713,5 +722,14 @@ table {
 
   .work {
     padding-left: 0;
+  }
+
+  .not-placed {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--scheduler-s4);
+  }
+
+  .not-placed-choices {
+    grid-column: 1 / 3;
   }
 }

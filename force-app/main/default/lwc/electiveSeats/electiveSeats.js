@@ -36,7 +36,8 @@ import {
   needsLook,
   rankAt,
   problemSections,
-  readRun
+  readRun,
+  timeLabel
 } from "./seats";
 import { askedFor } from "./asked";
 import { electiveAt } from "./time";
@@ -1236,7 +1237,13 @@ export default class ElectiveSeats extends LightningElement {
   get notPlaced() {
     const board = this.board;
     if (!board || !this.isAssigned) return [];
-    return board.problems.unplaced.map(({ camper, column }) => {
+    // One row for a camper, with every time they have no seat; it opens at the first.
+    const columnsOf = new Map();
+    for (const { camper, column } of board.problems.unplaced) {
+      columnsOf.set(camper, [...(columnsOf.get(camper) || []), column]);
+    }
+    return [...columnsOf].map(([camper, columns]) => {
+      const [column] = columns;
       const cell = board.offeringRows
         .flatMap(({ cells }) => cells)
         .filter((one) => one.offered && one.column.key === column.key)
@@ -1246,14 +1253,13 @@ export default class ElectiveSeats extends LightningElement {
         )[0];
       const asked = askedFor(this.run, board.seatAt, camper.id, this.t);
       return {
-        key: `${camper.id}|${column.key}`,
         camperId: camper.id,
-        cell: cell ? cell.key : null,
+        opens: cell ? cell.key : null,
         name: camper.name,
         bunk: camper.group
           ? bunkName(this.run, camper.group.name, camper.groupId)
           : `No ${this.t.sIn("Group")}`,
-        time: column.label,
+        time: columns.map(({ time }) => timeLabel(time)).join(", "),
         choices: asked.unreadable
           ? "Choices couldn't be read"
           : asked.lists
@@ -1277,8 +1283,8 @@ export default class ElectiveSeats extends LightningElement {
   }
   /** At their time, on what they asked for first. */
   handleNotPlaced(event) {
-    const { cell } = event.currentTarget.dataset;
-    if (cell) this.openTime(cell);
+    const { opens } = event.currentTarget.dataset;
+    if (opens) this.openTime(opens);
   }
 
   /**
