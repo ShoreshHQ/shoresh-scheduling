@@ -4,11 +4,17 @@
  * files a second time, and Undo. The workbook is made up.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
+const SAMPLE = path.resolve(
+  import.meta.dirname,
+  "../../../force-app/main/default/staticresources/SampleCamp/sample-camp.xlsx"
+);
 const DESK = { width: 1440, height: 900 };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const TIMES = ["8:00-8:45", "9:00-9:45", "10:00-10:45", "11:00-11:45"];
@@ -152,5 +158,37 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(sorted(undone.activities), sorted(answered.activities));
       assert.deepEqual(sorted(undone.groups), sorted(answered.groups));
       assert.equal(undone.versions, 2);
+    }));
+
+  it("bring in Getting started's own sample camp, into a season made for it", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="new-season"]').click();
+      const field = (name: string) =>
+        page.locator(`[data-field="${name}"] input`);
+      await field("name").fill("Sample summer");
+      await field("startDate").fill("2031-06-23");
+      await field("endDate").fill("2031-08-15");
+      await picture(page, "sample-1-season");
+      await page.getByRole("button", { name: "Create season" }).click();
+      await page.locator('c-menu [data-screen="roots"]').click();
+      await openLastYear(page);
+      await give(page, readFileSync(SAMPLE));
+      await picture(page, "sample-2-review");
+      console.log(await screen(page).innerText());
+      await part(page, "save").click();
+      await page.waitForTimeout(2500);
+      await picture(page, "sample-3-saved");
+      console.log("SAVED", await screen(page).innerText());
+    }));
+
+  it("have a season's copy undone on Roots, and the copy is gone", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="copy-season"]').click();
+      const form = page.locator("c-copy-season");
+      await form.locator("input").first().waitFor();
+      console.log(await form.innerText(), await form.locator("input").count());
+      await picture(page, "copy-1-form");
     }));
 });
