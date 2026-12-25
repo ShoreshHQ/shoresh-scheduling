@@ -15,11 +15,13 @@ import {
   learned,
   tab
 } from "./app-doors.ts";
+import { FIELDS } from "../app/door/learned-guesses.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
   answerRow,
   keptAnswer,
+  keptEvent,
   type Answer,
   type Event
 } from "../app/door/learned-book.ts";
@@ -37,9 +39,12 @@ const open = (): CampInTab => {
   );
   return camp;
 };
+/** Set when the tab can keep nothing more. */
+let full = false;
 beforeEach(() => {
   now = new Date(2026, 6, 4, 9, 30);
-  storage = tab();
+  full = false;
+  storage = tab(() => full);
   open();
 });
 
@@ -156,6 +161,53 @@ describe("what is learned, read", () => {
         fromLearned: false
       }
     ]);
+  });
+
+  it("changes two answers asked at once, each its own new answer and its own history", async () => {
+    plant(
+      learnedAt(1, "a1", "kind|Lunch", "activity"),
+      learnedAt(2, "a2", "kind|Swim", "activity")
+    );
+    const both = (await Promise.all([
+      change("a1", "fixed"),
+      change("a2", "fixed")
+    ])) as string[];
+    assert.equal(new Set(both).size, 2);
+    assert.equal((await getLearned()).length, 2);
+    const made = await events();
+    assert.equal(made.length, 2);
+    assert.equal(new Set(made.map(({ id }) => id)).size, 2);
+  });
+
+  it("cuts an answer at 255 in its history, and lists it whole", async () => {
+    const long = "x".repeat(300);
+    plant(learnedAt(1, "a1", "spellings|Swim", long));
+    assert.equal(await forget("a1"), true);
+    assert.equal((await events())[0]?.answer, long.slice(0, 255));
+  });
+
+  it("lists no more than 5,000 events of history, the newest", async () => {
+    camp.keep(
+      Array.from({ length: 5002 }, (_, at) =>
+        keptEvent({
+          id: `e${String(at).padStart(5, "0")}`,
+          what: "answered",
+          question: "kind|Lunch",
+          answer: "fixed",
+          shape: null,
+          fromSuggestion: false,
+          answerId: null,
+          savedAt: new Date(Date.UTC(2026, 6, 3, 0, at)).toISOString(),
+          answeredOn: "2026-07-03",
+          byYou: true,
+          byName: null
+        })
+      )
+    );
+    const rows = await events();
+    assert.equal(rows.length, 5000);
+    assert.equal(rows[0]?.id, "e05001");
+    assert.equal(rows[4999]?.id, "e00002");
   });
 
   it("lists no more than 5,000, the newest", async () => {
@@ -621,34 +673,19 @@ describe("what an import guessed", () => {
     );
   });
 
-  it("stands for times a week and for who, as the values they were kept as", async () => {
+  it("stands for times a week and for who until a save changes them", async () => {
     const { setup, activity } = await records();
     const withWho = setup.activities.find(({ id }) =>
       setup.eligibilities.some((one) => one.activity === id)
     );
     assert.ok(withWho);
-    const targets = setup.eligibilities
-      .filter((one) => one.activity === withWho.id)
-      .map((one) => {
-        const group = setup.groups.find(({ id }) => id === one.group);
-        const division = setup.divisions.find(
-          ({ id }) => id === (group?.division ?? one.division)
-        );
-        const program = setup.programs.find(
-          ({ id }) => id === division?.program
-        );
-        return `${program?.name ?? ""}/${(group ?? division)?.name ?? ""}`.toLowerCase();
-      })
-      .sort();
     const everyone = setup.activities.find(
       ({ id }) => !setup.eligibilities.some((one) => one.activity === id)
     );
     plant(
-      guessedAt(1, "g1", activity.id, "often", await oftenOf(activity.id)),
-      guessedAt(2, "g2", withWho.id, "who", targets.join("|")),
-      ...(everyone ? [guessedAt(3, "g3", everyone.id, "who", "everyone")] : []),
-      // Not what the activity holds now: someone changed it, so it is not marked.
-      guessedAt(4, "g4", withWho.id, "often", "99-98")
+      guessedAt(1, "g1", activity.id, "often", "any"),
+      guessedAt(2, "g2", withWho.id, "who", "any"),
+      ...(everyone ? [guessedAt(3, "g3", everyone.id, "who", "everyone")] : [])
     );
     const standing = (await guessesOf()).map(
       ({ recordId, field }) => `${recordId}|${field}`
@@ -661,6 +698,274 @@ describe("what an import guessed", () => {
         ...(everyone ? [`${everyone.id}|who`] : [])
       ].sort()
     );
+  });
+
+  it("keeps a guess through a rename of its division, its program or the record itself", async () => {
+    const { group, division, program, location } = await records();
+    plant(
+      guessedAt(1, "g1", group.id, "division", division.name),
+      guessedAt(2, "g2", location.id, "fits", "any")
+    );
+    await camp.changeSetup(() => ({
+      rows: [
+        {
+          do: "change",
+          kind: "divisions",
+          row: { ...division, name: "Juniors" }
+        },
+        {
+          do: "change",
+          kind: "programs",
+          row: { ...program, name: "Day Camp 2" }
+        },
+        {
+          do: "change",
+          kind: "locations",
+          row: { ...location, name: "The Big Field" }
+        }
+      ]
+    }));
+    assert.deepEqual(
+      (await guessesOf()).map(({ recordId, field, value }) => [
+        recordId,
+        field,
+        value
+      ]),
+      [
+        [group.id, "division", "Juniors"],
+        [location.id, "fits", null]
+      ]
+    );
+    assert.deepEqual(await events(), []);
+    const asked = (await getLearned()).map(({ question }) => question);
+    assert.ok(
+      asked.some(
+        (q) => q.includes("|Day Camp 2|") && q.includes("|The Big Field|")
+      ) || asked.length === 2
+    );
+  });
+
+  it("is read, and never written, by a read: a full tab reads all of it", async () => {
+    const { activity, location } = await records();
+    plant(
+      guessedAt(1, "g1", activity.id, "often", "any"),
+      guessedAt(2, "g2", location.id, "fits", "7")
+    );
+    full = true;
+    assert.equal((await guessesOf()).length, 2);
+    assert.equal((await getLearned()).length, 2);
+    assert.deepEqual(await events(), []);
+  });
+
+  it("forgets a guess in the step of its save: a full tab keeps neither", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { location } = await records();
+    plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    full = true;
+    await assert.rejects(
+      camp.changeSetup(({ locations }) => {
+        const row = locations.find(({ id }) => id === location.id);
+        assert.ok(row);
+        return {
+          rows: [
+            {
+              do: "change",
+              kind: "locations",
+              row: { ...row, groupsThatFit: 9 }
+            }
+          ]
+        };
+      }),
+      says(/didn't keep it/)
+    );
+    full = false;
+    assert.equal((await guessesOf()).length, 1);
+    assert.deepEqual(await events(), []);
+  });
+
+  it("forgets the kept place's guess when places are merged, even to the same count", async () => {
+    const { location } = await records();
+    const [other] = (await camp.setup()).locations.filter(
+      ({ id }) => id !== location.id
+    );
+    assert.ok(other);
+    plant(guessedAt(1, "g1", location.id, "fits", "any"));
+    await camp.changeSetup(({ locations }) => {
+      const keep = locations.find(({ id }) => id === location.id);
+      assert.ok(keep);
+      return {
+        rows: [
+          {
+            do: "change",
+            kind: "locations",
+            row: { ...keep, groupsThatFit: keep.groupsThatFit }
+          }
+        ],
+        picked: [{ id: location.id, field: "fits" }]
+      };
+    });
+    assert.deepEqual(await guessesOf(), []);
+  });
+
+  it("forgets the kept place's guess through Same location?, to the count it had", async () => {
+    const place = (id: string) => ({
+      do: "add" as const,
+      kind: "locations" as const,
+      row: { id, name: "Dock", groupsThatFit: 3, area: null, sortOrder: null }
+    });
+    await camp.changeSetup(() => ({ rows: [place("dockA"), place("dockB")] }));
+    plant(
+      guessedAt(1, "g1", "dockA", "fits", "any"),
+      guessedAt(2, "g2", "dockB", "fits", "any")
+    );
+    await ask("SetupTablesController.mergeLocations", {
+      keepId: "dockA",
+      groupsThatFit: 3,
+      seen: [
+        { Id: "dockA", Name: "Dock", GroupsThatFit__c: 3 },
+        { Id: "dockB", Name: "Dock", GroupsThatFit__c: 3 }
+      ]
+    });
+    assert.deepEqual(await guessesOf(), []);
+    // The other's went with it, and the pick is a history of its own.
+    assert.deepEqual((await events()).map(({ answerId }) => answerId).sort(), [
+      "g1"
+    ]);
+  });
+
+  it("forgets who can do an activity when any of its who rows is added, changed or taken away", async () => {
+    const { setup } = await records();
+    const withWho = setup.activities.find(({ id }) =>
+      setup.eligibilities.some((one) => one.activity === id)
+    );
+    assert.ok(withWho);
+    const [row] = setup.eligibilities.filter(
+      (one) => one.activity === withWho.id
+    );
+    assert.ok(row);
+    plant(guessedAt(1, "g1", withWho.id, "who", "any"));
+    // Saved as it was: it was still had a say on.
+    await camp.changeSetup(() => ({
+      rows: [{ do: "change", kind: "eligibilities", row }]
+    }));
+    assert.deepEqual(await guessesOf(), []);
+    plant(guessedAt(2, "g2", withWho.id, "who", "any"));
+    await camp.changeSetup(() => ({
+      rows: [{ do: "delete", kind: "eligibilities", id: row.id }]
+    }));
+    assert.deepEqual(await guessesOf(), []);
+  });
+
+  it("leaves times a week alone while only the maximum moves under no weekly maximum", async () => {
+    const { activity } = await records();
+    const edit = (patch: object) =>
+      camp.changeSetup(({ activities }) => {
+        const row = activities.find(({ id }) => id === activity.id);
+        assert.ok(row);
+        return {
+          rows: [
+            { do: "change", kind: "activities", row: { ...row, ...patch } }
+          ]
+        };
+      });
+    await edit({ noWeeklyMax: true, timesPerWeekMin: 2, timesPerWeekMax: 3 });
+    plant(guessedAt(1, "g1", activity.id, "often", "2-none"));
+    await edit({ timesPerWeekMax: 8 });
+    assert.equal((await guessesOf()).length, 1);
+    await edit({ timesPerWeekMin: 3 });
+    assert.deepEqual(await guessesOf(), []);
+  });
+
+  it("gives each of two guesses forgotten in one save its own history", async () => {
+    const { location } = await records();
+    const { activity } = await records();
+    plant(
+      guessedAt(1, "g1", location.id, "fits", "any"),
+      guessedAt(2, "g2", activity.id, "often", "any")
+    );
+    await camp.changeSetup(({ locations, activities }) => {
+      const place = locations.find(({ id }) => id === location.id);
+      const act = activities.find(({ id }) => id === activity.id);
+      assert.ok(place && act);
+      return {
+        rows: [
+          {
+            do: "change",
+            kind: "locations",
+            row: { ...place, groupsThatFit: (place.groupsThatFit ?? 0) + 1 }
+          },
+          {
+            do: "change",
+            kind: "activities",
+            row: {
+              ...act,
+              timesPerWeekMin: ((act.timesPerWeekMin ?? 0) % 50) + 5,
+              timesPerWeekMax: 99,
+              noWeeklyMax: false
+            }
+          }
+        ]
+      };
+    });
+    const made = await events();
+    assert.equal(made.length, 2);
+    assert.equal(new Set(made.map(({ id }) => id)).size, 2);
+    assert.deepEqual(made.map(({ answerId }) => answerId).sort(), ["g1", "g2"]);
+    assert.ok(made.every(({ what }) => what === "forgotten"));
+  });
+
+  it("lists guesses among answers newest first, and on the setup screens in the order of its records", async () => {
+    const { group, location, activity } = await records();
+    plant(
+      guessedAt(5, "g1", activity.id, "often", "any"),
+      guessedAt(7, "g2", group.id, "division", "any"),
+      guessedAt(6, "g3", location.id, "fits", "any"),
+      learnedAt(8, "a1", "kind|Lunch", "fixed")
+    );
+    assert.deepEqual(
+      (await getLearned()).map(({ id }) => id),
+      ["a1", "g2", "g3", "g1"]
+    );
+    assert.deepEqual(
+      (await guessesOf()).map(({ recordId }) => recordId),
+      [group.id, location.id, activity.id]
+    );
+  });
+
+  it("is the fields the core says can be guessed", async () => {
+    const asked = async (kind: string, field: string): Promise<boolean> => {
+      const reply = JSON.parse(
+        await camp.askCore(
+          JSON.stringify({
+            call: "guessOf",
+            question: `guessed|s|${kind}|p|n|${field}|r1`,
+            record: { id: "r1", kind }
+          })
+        )
+      ) as { answer?: { guess: string | null } };
+      return reply.answer?.guess === `r1|${field}`;
+    };
+    const every = ["often", "who", "fits", "division", "periods", "nothing"];
+    for (const kind of [
+      "Activity",
+      "Location",
+      "Group",
+      "LinkedChoice",
+      "Other"
+    ]) {
+      const core = [];
+      for (const field of every) {
+        if (await asked(kind, field)) core.push(field);
+      }
+      assert.deepEqual(
+        core,
+        [
+          ...((FIELDS as Record<string, readonly string[] | undefined>)[kind] ??
+            [])
+        ],
+        kind
+      );
+    }
   });
 
   it("says a group in a holding record is in no division", async () => {

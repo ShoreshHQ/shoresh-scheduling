@@ -41,6 +41,22 @@ export interface ChangedRow {
 export interface SetupEdit {
   readonly rows: readonly RowChange[];
   readonly beside?: readonly KeptRow[];
+  /** Fields a person picked in this change, even to the value they had ("Same location?" keeps one's count). */
+  readonly picked?: readonly Picked[];
+}
+
+/** A field of a record a person had their say on. */
+export interface Picked {
+  readonly id: string;
+  readonly field: string;
+}
+
+/** What a save of setup did: asked of every family that has something to keep along with it. */
+export interface SetupDone {
+  readonly before: SeasonSetup;
+  readonly after: SeasonSetup;
+  readonly rows: readonly RowChange[];
+  readonly picked: readonly Picked[];
 }
 
 /** One program's week as it is kept. */
@@ -78,6 +94,14 @@ export interface CampInTab {
    * changed. So a call keeps all it changes at once.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
+  /**
+   * A family's say on every save of setup, whoever makes it: given what the save did, it answers the
+   * rows to keep in the same step, so no save can miss it. One per name; a second replaces the first.
+   */
+  readonly alongSetup: (
+    name: string,
+    along: (save: SetupDone) => readonly KeptRow[]
+  ) => void;
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
   /** Every row of setup that isn't as the file has it. */
@@ -195,6 +219,20 @@ export function campInThisTab(
   /** What goes with the save under way, and what became of keeping it. */
   let beside: readonly KeptRow[] = [];
   let outcome: { readonly error?: unknown } | null = null;
+  /** Setup as the save under way found it, and what its change says a person picked. */
+  let before: SeasonSetup | null = null;
+  let picks: SetupDone["picked"] = [];
+  let changes: SetupDone["rows"] = [];
+  const alongs = new Map<string, (save: SetupDone) => readonly KeptRow[]>();
+  /** What the families keep along with the save under way, given setup as it came out. */
+  const alongOf = (after: SeasonSetup): KeptRow[] => {
+    const was = before;
+    return was === null
+      ? []
+      : [...alongs.values()].flatMap((one) =>
+          one({ before: was, after, rows: changes, picked: picks })
+        );
+  };
   const storeOver = (camp: KeptCamp): Store =>
     campInThisBrowser(
       {
@@ -206,7 +244,11 @@ export function campInThisTab(
         write: (text) => {
           const next = JSON.parse(text) as KeptCamp;
           try {
-            kept.keep({ ...next, schedules: touched(next) }, beside);
+            const along = alongOf(setupOf(next));
+            kept.keep({ ...next, schedules: touched(next) }, [
+              ...beside,
+              ...along
+            ]);
             outcome = {};
           } catch (error) {
             outcome = { error };
@@ -232,19 +274,30 @@ export function campInThisTab(
     save: (store: Store) => Promise<Answer<T>>,
     rows: readonly KeptRow[]
   ): Promise<Answer<T>> {
-    store ??= storeOver(await campNow());
+    const camp = await campNow();
+    store ??= storeOver(camp);
+    before = setupOf(camp);
     beside = rows;
     outcome = null;
     const answer = await save(store);
     const wrote = outcome as { readonly error?: unknown } | null;
     beside = [];
+    const along = wrote === null ? alongOf(setupOf(await campNow())) : [];
+    before = null;
+    picks = [];
+    changes = [];
     if (wrote !== null && "error" in wrote) {
       store = undefined;
       throw wrote.error;
     }
-    if (wrote === null && "answer" in answer && rows.length > 0) {
-      // Nothing of the store's changed, so it kept nothing: these still are.
-      kept.keep(kept.camp, rows);
+    if (
+      wrote === null &&
+      "answer" in answer &&
+      rows.length + along.length > 0
+    ) {
+      // Nothing of the store's changed, so it kept nothing: these still are. A person's say on a
+      // field still counts, though it came out the same (MEMO-8.2).
+      kept.keep(kept.camp, [...rows, ...along]);
     }
     return answer;
   }
@@ -294,10 +347,13 @@ export function campInThisTab(
   return {
     isLost: kept.isLost,
     setup: async () => setupOf(await campNow()),
+    alongSetup: (name, along) => {
+      alongs.set(name, along);
+    },
     changeSetup: (plan) =>
       inTurn(async () => {
         const camp = await campNow();
-        const { rows, beside: more = [] } = plan(setupOf(camp));
+        const { rows, beside: more = [], picked = [] } = plan(setupOf(camp));
         if (rows.length === 0) {
           if (more.length > 0) {
             kept.keep(kept.camp, more);
@@ -305,6 +361,8 @@ export function campInThisTab(
           return null;
         }
         const [season] = camp.seasons;
+        picks = picked;
+        changes = rows;
         const answer = await saved(
           ({ setup }) =>
             setup.save({

@@ -7,7 +7,7 @@ import {
 } from "../../../screens/records/setup.ts";
 import { named, TOO_LONG } from "../../../screens/setup/names.ts";
 import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
-import type { CampInTab, KeptRow, SetupEdit } from "./camp.ts";
+import type { CampInTab, KeptRow, Picked, SetupEdit } from "./camp.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
 import { listOf, TERMS, type Row, type Term } from "./fields.ts";
 import {
@@ -145,6 +145,7 @@ export function blankRow(term: Term): Whole {
 export class Edit implements SetupEdit {
   readonly rows: RowChange[] = [];
   readonly beside: KeptRow[] = [];
+  readonly picked: Picked[] = [];
 
   /** Adds the row, or changes the one with its id. */
   put(how: "add" | "change", term: Term, row: Whole): void {
@@ -170,6 +171,11 @@ export class Edit implements SetupEdit {
       const locationType = (row["locationType"] ?? null) as string | null;
       this.beside.push(moreRow(id, { id, locationType, notes }));
     }
+  }
+
+  /** A field a person picked, even to the value it had: what was guessed about it is forgotten. */
+  pick(id: string, field: string): void {
+    this.picked.push({ id, field });
   }
 
   /** Remembers a holder the store takes away, so that an undo can name it. */
