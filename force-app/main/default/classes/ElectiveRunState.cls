@@ -22,6 +22,8 @@ public with sharing class ElectiveRunState {
   public List<Offering__c> offerings = new List<Offering__c>();
   public Map<Id, Offering__c> offeringsById = new Map<Id, Offering__c>();
   private ElectiveOpenness openness;
+  // As it was before the week's closures: a final run's rosters are as it was finalized (ELECT-4.13).
+  private ElectiveOpenness openAsFinalized;
   // The set's linked choices (slice E8), with their periods and divisions.
   public List<LinkedChoice__c> linkedChoices = new List<LinkedChoice__c>();
   // The run's schedule's days, with the special days replacing some of them (ELECT-4.8).
@@ -97,9 +99,9 @@ public with sharing class ElectiveRunState {
     live = new ElectiveTimes(days.live, run.ElectiveSet__c, groups);
     live.offer(offerings, openness);
     shown = live;
-    if (days.shown != days.live) {
+    if (days.shown != days.live || isFinal()) {
       shown = new ElectiveTimes(days.shown, run.ElectiveSet__c, groups);
-      shown.offer(offerings, openness);
+      shown.offer(offerings, isFinal() ? openAsFinalized : openness);
     }
     readChoices();
     if (withSeats) {
@@ -200,37 +202,53 @@ public with sharing class ElectiveRunState {
     }
   }
 
+  /**
+   * The set's offerings and who can take them, in one query rooted at the activities (their
+   * offerings in this set, and their eligibility rows below), so the week's closures (ELECT-4.13),
+   * one more query, cost the request no more than it did.
+   */
   private void readOfferings() {
-    offerings = [
+    offerings = new List<Offering__c>();
+    List<ActivityEligibility__c> eligibility = new List<ActivityEligibility__c>();
+    for (Activity__c activity : [
       SELECT
         Id,
-        Activity__c,
-        Activity__r.Name,
-        Activity__r.Location__c,
-        Activity__r.Location__r.Name,
-        Seats__c,
-        NoSeatLimit__c,
-        MinimumToRun__c,
-        Proposed__c
-      FROM Offering__c
-      WHERE ElectiveSet__c = :run.ElectiveSet__c
+        Name,
+        Location__c,
+        Location__r.Name,
+        (
+          SELECT
+            Id,
+            Activity__c,
+            Seats__c,
+            NoSeatLimit__c,
+            MinimumToRun__c,
+            Proposed__c
+          FROM Offerings__r
+          WHERE ElectiveSet__c = :run.ElectiveSet__c
+          ORDER BY Id
+        ),
+        (SELECT Activity__c, Division__c, Group__c FROM Eligibilities__r)
+      FROM Activity__c
+      WHERE
+        Id IN (
+          SELECT Activity__c
+          FROM Offering__c
+          WHERE ElectiveSet__c = :run.ElectiveSet__c
+        )
       WITH USER_MODE
-      ORDER BY Activity__r.Name, Id
-    ];
-    Set<Id> activityIds = new Set<Id>();
-    for (Offering__c offering : offerings) {
-      offeringsById.put(offering.Id, offering);
-      activityIds.add(offering.Activity__c);
+      ORDER BY Name, Id
+    ]) {
+      for (Offering__c offering : activity.Offerings__r) {
+        offering.putSObject('Activity__r', activity);
+        offerings.add(offering);
+        offeringsById.put(offering.Id, offering);
+      }
+      eligibility.addAll(activity.Eligibilities__r);
     }
+    openAsFinalized = new ElectiveOpenness(eligibility);
     openness = new ElectiveOpenness(
-      activityIds.isEmpty()
-        ? new List<ActivityEligibility__c>()
-        : [
-            SELECT Activity__c, Division__c, Group__c
-            FROM ActivityEligibility__c
-            WHERE Activity__c IN :activityIds
-            WITH USER_MODE
-          ],
+      eligibility,
       ElectiveClosures.activitiesClosed(run.Week__c, offerings)
     );
   }

@@ -128,8 +128,13 @@ export async function clashesOf(
       ...setup.recurringActivities
     ].map(({ id, location }) => [id, location])
   );
+  // A closed elective takes no room at its place (ELECT-4.13).
+  const closed = new Set(closedIn(setup, run.week));
   const offered = (set: string): SeasonOffering[] =>
-    setup.offerings.filter((one) => one.electiveSet === set && !one.proposed);
+    setup.offerings.filter(
+      (one) =>
+        one.electiveSet === set && !one.proposed && !closed.has(one.activity)
+    );
   const inSetup = new Set(setup.groups.map(({ id }) => id));
   const taken: (At & { readonly place: string | null })[] = [];
   for (const { day, block, group, kind, id } of doing) {
@@ -157,7 +162,6 @@ export async function clashesOf(
     const offerings = offered(electiveSet);
     const { times } = await electiveTimes(camp, setup, {
       electiveSet,
-      closed: closedIn(setup, run.week),
       days: now.days,
       groups,
       offerings

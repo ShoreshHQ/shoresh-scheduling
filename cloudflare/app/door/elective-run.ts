@@ -145,10 +145,13 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const offerings = setup.offerings.filter(
     ({ electiveSet }) => electiveSet === run.electiveSet
   );
+  // A closed elective is offered at no time (ELECT-4.13), but a final run keeps its rosters as it
+  // was finalized: what is closed after that is not looked at.
+  const closed = run.status === FINAL ? [] : closedIn(setup, run.week);
   const timesOf = ({ days }: Pick<Built, "days">): Promise<ElectiveTimes> =>
     electiveTimes(camp, setup, {
       electiveSet: run.electiveSet,
-      closed: closedIn(setup, run.week),
+      closed,
       days,
       groups,
       offerings

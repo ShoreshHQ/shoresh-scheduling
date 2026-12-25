@@ -45,10 +45,18 @@ private class ElectiveClosuresTest {
     Assert.isTrue(ElectiveClosures.activitiesClosed(null, offerings).isEmpty());
   }
 
+  /** An activity's Id that is not in the database, with its real key prefix. */
+  private static Id madeUp(Integer n) {
+    return Id.valueOf(
+      Activity__c.SObjectType.getDescribe().getKeyPrefix() +
+      String.valueOf(n).leftPad(12, '0')
+    );
+  }
+
   @IsTest
   static void aClosedActivityIsOfferedAtNoTime() {
-    Id swim = Id.valueOf('a0K5g00000Chug1AAA');
-    Id soccer = Id.valueOf('a0K5g00000Chug2AAA');
+    Id swim = madeUp(1);
+    Id soccer = madeUp(2);
     ElectivePeriod at = new ElectivePeriod();
     at.day = Date.newInstance(2026, 6, 29);
     at.blockId = 'b1';

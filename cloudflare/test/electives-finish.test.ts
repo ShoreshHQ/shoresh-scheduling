@@ -27,7 +27,8 @@ import {
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { todaysSeats, type TodaysSeats } from "./todays-seats.ts";
 
-const CAMP = withElectivesOpen(campWithTimes("medium"));
+const MADE_UP = campWithTimes("medium");
+const CAMP = withElectivesOpen(MADE_UP);
 const SEASON = CAMP.season.id;
 const SET = "a0K5g00000Chug1";
 const RUN = `run-${SET}`;
@@ -66,6 +67,35 @@ beforeEach(async () => {
   });
   assert.ok("answer" in saved);
 });
+
+/** The week w2 closed on this activity or this place, as Setup's week marks do. */
+const closeThe = (
+  what: { activity?: string; location?: string },
+  week = "w2"
+) =>
+  camp.changeSetup(
+    () =>
+      ({
+        rows: [
+          {
+            do: "add",
+            kind: "weekExceptions",
+            row: {
+              id: "we-closed",
+              activity: null,
+              location: null,
+              group: null,
+              fixedActivity: null,
+              recurringActivity: null,
+              week,
+              ...what
+            }
+          }
+        ],
+        beside: []
+      }) as never,
+    { of: OPEN_SEASON }
+  );
 
 const says = (sentence: string) => (error: unknown) => {
   const { body } = error as { body?: { message: string } };
@@ -353,55 +383,72 @@ describe("Finalize", () => {
     assert.equal((await finalize()).run["status"], "Final");
   });
 
-  it("counts a carried-on activity at a place, and a deleted group's electives, but no proposed one", async () => {
-    const CLASH =
-      "Double-booked on the schedule (Nature Center, Day 3, Period 3). Fix it, then finalize.";
-    await assign();
-    await finalize();
-    const { finalSchedule } = keptRun();
-    const built = camp.kept("schedules").find(({ id }) => id === finalSchedule);
-    const wednesday = built?.days.find(({ date }) => date === WEDNESDAY);
-    assert.ok(built && wednesday);
-    type Day = typeof wednesday;
-    /** The seats assigned again, on a schedule whose Wednesday is this. */
-    const assignOn = async (day: Day): Promise<void> => {
-      const days = built.days.map((one) => (one === wednesday ? day : one));
-      const row = { ...built, id: "changed", days };
-      camp.keep([{ kind: "schedules", id: row.id, row }]);
-      setRun({ status: "Committed", schedule: row.id, finalSchedule: null });
+  for (const [way, takeOut] of [
+    [
+      "no proposed one",
+      () => edit(() => ({ proposed: true }), "offerings", NATURE ?? "")
+    ],
+    [
+      "no closed one",
+      async () => {
+        await closeThe({
+          activity:
+            CAMP.offerings.find(({ id }) => id === NATURE)?.activity ?? ""
+        });
+      }
+    ]
+  ] as const)
+    it(`counts a carried-on activity at a place, and a deleted group's electives, but ${way}`, async () => {
+      const CLASH =
+        "Double-booked on the schedule (Nature Center, Day 3, Period 3). Fix it, then finalize.";
       await assign();
-    };
-    // Its place holds the three divisions' electives and no more.
-    const at = wednesday.blocks.findIndex(({ id }) => id === "b2");
-    const swim = wednesday.items.findIndex(({ kind }) => kind === "A");
-    const activity = wednesday.items[swim]?.id;
-    assert.ok(at > 0 && activity);
-    await edit(() => ({ location: "loc2" }), "activities", activity);
-    const [first = "", ...others] = wednesday.rows;
-    const cells = first.split(",");
-    cells.splice(at - 1, 2, String(swim + 1), "^");
-    await assignOn({ ...wednesday, rows: [cells.join(","), ...others] });
-    await refuses(() => finalize(), CLASH);
+      await finalize();
+      const { finalSchedule } = keptRun();
+      const built = camp
+        .kept("schedules")
+        .find(({ id }) => id === finalSchedule);
+      const wednesday = built?.days.find(({ date }) => date === WEDNESDAY);
+      assert.ok(built && wednesday);
+      type Day = typeof wednesday;
+      /** The seats assigned again, on a schedule whose Wednesday is this. */
+      const assignOn = async (day: Day): Promise<void> => {
+        const days = built.days.map((one) => (one === wednesday ? day : one));
+        const row = { ...built, id: "changed", days };
+        camp.keep([{ kind: "schedules", id: row.id, row }]);
+        setRun({ status: "Committed", schedule: row.id, finalSchedule: null });
+        await assign();
+      };
+      // Its place holds the three divisions' electives and no more.
+      const at = wednesday.blocks.findIndex(({ id }) => id === "b2");
+      const swim = wednesday.items.findIndex(({ kind }) => kind === "A");
+      const activity = wednesday.items[swim]?.id;
+      assert.ok(at > 0 && activity);
+      await edit(() => ({ location: "loc2" }), "activities", activity);
+      const [first = "", ...others] = wednesday.rows;
+      const cells = first.split(",");
+      cells.splice(at - 1, 2, String(swim + 1), "^");
+      await assignOn({ ...wednesday, rows: [cells.join(","), ...others] });
+      await refuses(() => finalize(), CLASH);
 
-    const [group, ...groups] = wednesday.groups;
-    assert.ok(group);
-    await assignOn({
-      ...wednesday,
-      groups: [{ ...group, id: "deleted" }, ...groups]
-    });
-    await refuses(() => finalize(), CLASH);
+      const [group, ...groups] = wednesday.groups;
+      assert.ok(group);
+      await assignOn({
+        ...wednesday,
+        groups: [{ ...group, id: "deleted" }, ...groups]
+      });
+      await refuses(() => finalize(), CLASH);
 
-    await edit(() => ({ groupsThatFit: 1 }), "locations", "loc2");
-    await edit(() => ({ proposed: true }), "offerings", NATURE ?? "");
-    await edit(() => ({ groupsThatFit: 20 }), "locations", "loc4");
-    await assignOn({
-      ...wednesday,
-      groups: wednesday.groups.map((one, i) =>
-        i < 2 ? { ...one, id: `deleted ${String(i)}` } : one
-      )
+      await edit(() => ({ groupsThatFit: 1 }), "locations", "loc2");
+      await takeOut();
+      await edit(() => ({ groupsThatFit: 20 }), "locations", "loc4");
+      await assignOn({
+        ...wednesday,
+        groups: wednesday.groups.map((one, i) =>
+          i < 2 ? { ...one, id: `deleted ${String(i)}` } : one
+        )
+      });
+      assert.equal((await finalize()).run["status"], "Final");
     });
-    assert.equal((await finalize()).run["status"], "Final");
-  });
 
   describe("with another program that shares a place (ELECT-5.13)", () => {
     const IN_USE =
@@ -1062,31 +1109,6 @@ describe("on a day with a special day (ELECT-4.8)", () => {
 });
 
 describe("a closed elective (ELECT-4.13)", () => {
-  /** The week w2 closed on this activity or this place, as Setup's week marks do. */
-  const closeThe = (what: { activity?: string; location?: string }) =>
-    camp.changeSetup(
-      () =>
-        ({
-          rows: [
-            {
-              do: "add",
-              kind: "weekExceptions",
-              row: {
-                id: "we-closed",
-                activity: null,
-                location: null,
-                group: null,
-                fixedActivity: null,
-                recurringActivity: null,
-                week: "w2",
-                ...what
-              }
-            }
-          ],
-          beside: []
-        }) as never,
-      { of: OPEN_SEASON }
-    );
   /** The offering with the most seats once assigned, and its activity and place. */
   const busiest = async (): Promise<{
     id: string;
@@ -1135,6 +1157,47 @@ describe("a closed elective (ELECT-4.13)", () => {
     await closeThe({ location: "loc2" });
     await assign();
     assert.equal((await finalize()).run["status"], "Final");
+  });
+
+  it("offers Nature Walk at no time on the made-up camp as it is, its place being closed in the week", async () => {
+    storage = tab();
+    camp = campInThisTab(fileOf(MADE_UP), storage);
+    answerWith(doorOver(camp));
+    const week = await hereIn(camp).opened("p2", "w2");
+    assert.ok(
+      "answer" in
+        (await camp.records.save({ ...generated(week, 1), season: SEASON }))
+    );
+    const view = await assign();
+    assert.ok(view.seats.length > 0);
+    assert.equal(seatedIn(view, String(NATURE)), 0);
+    assert.ok(
+      view.times.every(
+        ({ offeringIds }) => !(offeringIds as string[]).includes(String(NATURE))
+      )
+    );
+  });
+
+  it("does not count another week's closure", async () => {
+    await addWeek();
+    await closeThe({ location: "loc2" }, "w3");
+    const view = await openRun();
+    assert.ok(
+      view.times.some(({ offeringIds }) =>
+        (offeringIds as string[]).includes(String(NATURE))
+      )
+    );
+  });
+
+  it("keeps a final run's rosters as finalized, whatever is closed after", async () => {
+    const top = await busiest();
+    const done = await finalize();
+    assert.equal(done.run["status"], "Final");
+    const before = JSON.stringify([done.seats, done.times]);
+    await closeThe({ activity: top.activity });
+    const later = await openRun();
+    assert.equal(JSON.stringify([later.seats, later.times]), before);
+    assert.equal(later["scheduleChanged"], false);
   });
 
   it("changes nothing when what is closed is none of the set's electives", async () => {

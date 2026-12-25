@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { asFile, type Camp } from "../app/camps.ts";
+import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
+
+export { withElectivesOpen };
 import { replyTo } from "./engine.ts";
 
 /** The app's own modules the door reads, by the name a screen gives them. */
@@ -54,18 +56,6 @@ const { answerWith, apexCall, isAnswered } =
 const door = await import("../app/door/camp.ts");
 /** Said where a test means the season the screens open on. */
 export const OPEN_SEASON = door.OPEN_SEASON;
-
-/**
- * The camp with its electives' places left open. The made-up camps close Nature Walk's place in a
- * week (we3), and a closed elective is offered at no time (ELECT-4.13): tests of what is not about
- * closing take it open. "a closed elective" in electives-finish.test.ts closes things itself.
- */
-export const withElectivesOpen = (camp: Camp): Camp => ({
-  ...camp,
-  weekExceptions: camp.weekExceptions.filter(
-    ({ location }) => location !== "loc2"
-  )
-});
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
 const { hereIn } = await import("../app/door/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");
