@@ -2553,9 +2553,12 @@ export default class CampSetup extends LightningElement {
         }
         const held = focusedElement();
         await this.loadSeason();
-        // Roots' Undo goes with the last import there was: the cursor goes to its heading.
+        // Roots' Undo goes with the last import there was: the cursor, if it went with it and
+        // the person hasn't moved it since, goes to Roots' heading.
         await Promise.resolve();
-        if (held && !held.isConnected && this.screen === "roots") {
+        const isLost =
+          held && !held.isConnected && focusedElement() === document.body;
+        if (isLost && this.screen === "roots") {
           this.focusScreenHeading("roots");
         }
       },

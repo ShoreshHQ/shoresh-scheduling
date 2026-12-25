@@ -2,12 +2,8 @@
 // (INGEST-4.3). That day's blocks sit between the regular ones by the clock, and never in a
 // regular day.
 import * as XLSX from "xlsx";
-import {
-  buildProposal,
-  planFor,
-  questionCards,
-  workbookFile
-} from "c/importEngine";
+import { workbookFile } from "c/importEngine";
+import { buildProposal, planFor, questionCards } from "./data/engine";
 import { existingSetup, program, terms } from "./data/samples";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -162,6 +158,22 @@ describe("back to back, beside a day with its own times", () => {
       "8:00-8:30",
       "Period 2",
       "9:40-10:10"
+    ]);
+  });
+
+  it("draws last year's week at the times the camp's blocks are changed to", () => {
+    const camp = campOf(["8:00-8:40", ...REGULAR.slice(1)]);
+    const regular = REGULAR.map((time, i) => `Period ${i + 1} ${time}`);
+    const file = week(() => null, { regular, friday: regular });
+    const { asks } = propose(file, [camp]);
+    const [ask] = asks.filter((x) => /block/i.test(x.type));
+    const p = propose(file, [camp], { [ask.id]: "change" });
+    const [version] = planFor(p, setup([camp]), "s").versions;
+    expect(version.days[0].grid.b[0]).toEqual([
+      "b1",
+      "Period 1",
+      "08:00",
+      "08:45"
     ]);
   });
 
