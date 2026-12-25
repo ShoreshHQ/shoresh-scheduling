@@ -4000,6 +4000,42 @@ describe("c-camp-setup", () => {
     );
   });
 
+  it("leaves the cursor where the person moved it while an Undo on Roots was read", async () => {
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          lastImport: {
+            Id: "i1",
+            Files__c: "first.xlsx",
+            CreatedDate: "2026-07-01T12:00:00.000Z"
+          }
+        })
+      )
+    );
+    undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
+    const element = await render();
+    const roots = q(element, "c-roots").shadowRoot;
+    let answer;
+    getSeasonSetup.mockReturnValue(new Promise((done) => (answer = done)));
+    const undoButton = roots.querySelector('[data-id="undo-import"]');
+    undoButton.tabIndex = 0;
+    undoButton.focus();
+    undoButton.click();
+    await flush();
+    await answerAsk(element, true);
+    await flush();
+    const elsewhere = document.createElement("button");
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    answer(nsRecord(setupWith({ lastImport: null })));
+    await flush();
+    await flush();
+    expect(roots.querySelector('[data-id="undo-import"]')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("API-2.6: Settings shows each outside system's last batch with its own Undo", async () => {
     getCamps.mockResolvedValue(nsRecord([CAMP]));
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
