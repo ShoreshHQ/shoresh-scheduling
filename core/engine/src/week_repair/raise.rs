@@ -49,12 +49,12 @@ impl Chain<'_> {
             || (depth > 0 && self.raise(act, group, depth - 1, held, None))
     }
 
-    /// The room for a session starting here; none when it can't be made: the activity isn't the
-    /// group's or its length doesn't fit, or a cell isn't one to fill, is held, has the activity
-    /// already, or has a placement that can't be lifted.
+    /// The room for a session starting here; none when it can't be made: the activity's length
+    /// doesn't fit, or a cell isn't one to fill, is held, has the activity already, or has a
+    /// placement that can't be lifted.
     fn room(&self, act: Act, head: &Slot, held: &IdSet<Cell>) -> Option<Room> {
         let st = &self.st;
-        if !st.board.is_for(act, head.group) || !st.board.fits_day(act, head.period) {
+        if !st.board.fits_day(act, head.period) {
             return None;
         }
         let periods = st.board.covers(act, head.period);
