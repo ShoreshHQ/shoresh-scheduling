@@ -254,6 +254,20 @@ const CAMP: Camp = {
   ]
 };
 
+/** A Manual Build draft, as its family keeps one. */
+const BY_HAND = {
+  id: "by-hand",
+  program: "p",
+  week: "w",
+  status: "Draft",
+  origin: "Manual",
+  name: "Manual Build",
+  revision: 7,
+  option: null,
+  notes: null,
+  days: [{ ...CAMP.schedule.days[0], locks: [",", ",", ","] }]
+};
+
 const NO_DAY = {
   Monday__c: false,
   Tuesday__c: false,
@@ -597,6 +611,160 @@ describe("one camp, as today's screens are sent it", () => {
       specials: { days: [] },
       engine: { imported: null, notes: null }
     });
+  });
+
+  it("is Manual Build's week, with what each group and activity can do", async () => {
+    const own = campInThisTab(fileOf(CAMP), tab());
+    own.keep([
+      {
+        kind: "schedules",
+        id: "by-hand",
+        row: BY_HAND
+      }
+    ]);
+    answerWith(doorOver(own));
+    const { schedule, ...draft } = (await ask(
+      "ManualBuildController.getDraft",
+      { programId: "p", weekId: "w" }
+    )) as { schedule: { days: { rows: string[]; locks: string[] }[] } };
+    answerWith(doorOver(campInThisTab(fileOf(CAMP), tab())));
+    const { days, ...about } = schedule;
+    assert.deepEqual(about, {
+      schedule: {
+        id: "by-hand",
+        name: "Manual Build",
+        origin: "Manual",
+        reason: null,
+        savedAt: null,
+        publishedAt: null,
+        namedByPublish: false
+      },
+      status: "Draft",
+      revisions: "7",
+      specials: null
+    });
+    assert.deepEqual(days[0]?.rows, ["1,", ",", ","]);
+    assert.deepEqual(days[0].locks, []);
+    assert.deepEqual(draft, {
+      activities: [
+        {
+          id: "a1",
+          name: "Swim",
+          length: 2,
+          minPerWeek: 3,
+          maxPerWeek: 4,
+          notFor: [],
+          created: false
+        },
+        {
+          id: "a2",
+          name: "Kickball",
+          length: 1,
+          minPerWeek: 0,
+          maxPerWeek: null,
+          notFor: [],
+          created: false
+        }
+      ],
+      away: [
+        { groupId: "g2", blockIds: ["b2"] },
+        { groupId: "g3", blockIds: ["b1"] }
+      ],
+      activityRecords: ACTIVITIES,
+      locationRecords: LOCATIONS,
+      groupRecords: [ANTS, BEARS, CROWS],
+      fixedActivityRecords: [
+        {
+          Id: "f1",
+          Name: "Lunch",
+          Program__c: "p",
+          TimeBlock__c: "b1",
+          LastTimeBlock__c: "b2",
+          Length__c: 2,
+          EarlyDay__c: "Thursday",
+          EarlyBlocks__c: 1,
+          Location__c: "l1",
+          SortOrder__c: 7
+        }
+      ],
+      recurringActivityRecords: [
+        {
+          Id: "r1",
+          Name: "Clean-Up",
+          Program__c: "p",
+          TimeBlock__c: "b2",
+          Length__c: 1,
+          ...NO_DAY,
+          Thursday__c: true,
+          Location__c: "l1",
+          SortOrder__c: 8,
+          Coverages__r: [
+            { Id: "v1", Division__c: "d1" },
+            { Id: "v2", Group__c: "g3" }
+          ]
+        }
+      ],
+      otherPrograms: [],
+      closed: ["a2", "l1"],
+      notPlaced: [],
+      leftOut: [],
+      startedBySomeoneElse: false,
+      changedSince: false,
+      published: null,
+      specials: { days: [] },
+      // Lunch and Clean-Up are both off this week.
+      setUpCells: []
+    });
+  });
+
+  it("says where setup puts what meets in Manual Build's week", async () => {
+    const cellsWith = async (more: Partial<Camp>): Promise<unknown> => {
+      const own = campInThisTab(fileOf({ ...CAMP, ...more }), tab());
+      own.keep([{ kind: "schedules", id: "by-hand", row: BY_HAND }]);
+      answerWith(doorOver(own));
+      const { setUpCells } = (await ask("ManualBuildController.getDraft", {
+        programId: "p",
+        weekId: "w"
+      })) as { setUpCells: unknown };
+      answerWith(doorOver(campInThisTab(fileOf(CAMP), tab())));
+      return setUpCells;
+    };
+    const on = (...kinds: ("fixedActivity" | "recurringActivity")[]) =>
+      CAMP.weekExceptions.filter(
+        (one) =>
+          one.location === null &&
+          one.group === null &&
+          kinds.every((kind) => one[kind] === null)
+      );
+    const lunch = { id: "f1", earlyDay: null, earlyBlocks: null };
+    // Lunch in the first time block, for those here in the morning; Clean-Up after it on Thursday.
+    assert.deepEqual(
+      await cellsWith({
+        weekExceptions: on("fixedActivity", "recurringActivity"),
+        fixedTimes: [
+          { ...lunch, timeBlock: "b1", lastTimeBlock: null, length: 1 }
+        ]
+      }),
+      [
+        { key: "2026-07-06|g1|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-06|g2|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g1|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g1|b2", slot: "R:r1", name: "Clean-Up" },
+        { key: "2026-07-09|g2|b1", slot: "F:f1", name: "Lunch" },
+        { key: "2026-07-09|g3|b2", slot: "R:r1", name: "Clean-Up" }
+      ]
+    );
+    // It carries on into the second.
+    const long = (await cellsWith({
+      weekExceptions: on("fixedActivity"),
+      fixedTimes: [
+        { ...lunch, timeBlock: "b1", lastTimeBlock: null, length: 2 }
+      ]
+    })) as object[];
+    assert.deepEqual(long.slice(0, 2), [
+      { key: "2026-07-06|g1|b1", slot: "F:f1", name: "Lunch" },
+      { key: "2026-07-06|g1|b2", slot: "^F:f1", name: "Lunch" }
+    ]);
   });
 
   it("is its own words, and Shoresh's for the rest", async () => {

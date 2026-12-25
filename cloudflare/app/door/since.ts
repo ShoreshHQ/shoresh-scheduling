@@ -96,6 +96,20 @@ export const startedFrom = async (
   row: { id, setup: [...(await setupNow(camp))] }
 });
 
+/** The same setup for another schedule made of that one's days; null: of none. */
+export const startedAs = (
+  camp: CampInTab,
+  from: string | null,
+  id: string
+): KeptRow => {
+  const row = camp.kept(STARTED, started).find((one) => one.id === from);
+  return {
+    kind: STARTED,
+    id,
+    row: row === undefined ? null : { ...row, id }
+  };
+};
+
 /** What changed since that schedule was started or built, names aside. */
 export async function changedSinceStart(
   camp: CampInTab,

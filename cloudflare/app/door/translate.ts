@@ -34,7 +34,7 @@ interface Listed extends Pick<
   readonly staffMembers: readonly SeasonSetup["staffMembers"][number][];
 }
 
-const activityRows = (camp: Listed): Row[] =>
+export const activityRows = (camp: Listed): Row[] =>
   camp.activities.map((a) =>
     asRecord("Activity", a, {
       Eligibilities: camp.eligibilities
@@ -84,6 +84,19 @@ export const scheduleRow = (one: Built): Row =>
     Origin: one.origin
   });
 
+/** With when each meets, as setup's own screens read them. */
+export const fixedRows = (rows: SeasonSetup["fixedActivities"]): Row[] =>
+  rows.map((one) => asRecord("FixedActivity", one));
+export const recurringRows = (
+  camp: Pick<SeasonSetup, "whoRows">,
+  rows: SeasonSetup["recurringActivities"]
+): Row[] =>
+  rows.map((one) =>
+    asRecord("RecurringActivity", one, {
+      Coverages: coverageRows(camp, "recurringActivity", one.id)
+    })
+  );
+
 const exceptionRows = (
   rows: readonly SeasonSetup["weekExceptions"][number][]
 ): Row[] => rows.map((one) => asRecord("WeekException", one));
@@ -106,14 +119,8 @@ export const setupRows = (camp: FullSetup): Row => ({
           .filter(({ division }) => division === d.id)
           .map((one) => asRecord("Group", one))
       })),
-      fixedActivities: its(camp.fixedActivities).map((one) =>
-        asRecord("FixedActivity", one)
-      ),
-      recurringActivities: its(camp.recurringActivities).map((one) =>
-        asRecord("RecurringActivity", one, {
-          Coverages: coverageRows(camp, "recurringActivity", one.id)
-        })
-      )
+      fixedActivities: fixedRows(its(camp.fixedActivities)),
+      recurringActivities: recurringRows(camp, its(camp.recurringActivities))
     };
   }),
   locationTypes: camp.locationTypes.map((one) => asRecord("LocationType", one)),
@@ -134,15 +141,25 @@ const setTimeNames = (
     })
   );
 
-const dayView = (day: Day): Row => ({
-  dateValue: day.date,
-  blocks: day.blocks.map((block) => ({ ...block, gone: false })),
-  groups: day.groups.map((group) => ({ ...group, gone: false })),
-  items: day.items.map((item) => ({ ...item, gone: false })),
-  rows: day.rows,
-  locks: day.locks,
-  rain: []
-});
+/** `isGone`: whether the record is deleted. What was never one, an activity with no id, can't be. */
+export const dayView = (
+  day: Day,
+  isGone: (id: string) => boolean = () => false
+): Row => {
+  const marked = <T extends { readonly id: string | null }>(one: T) => ({
+    ...one,
+    gone: one.id !== null && isGone(one.id)
+  });
+  return {
+    dateValue: day.date,
+    blocks: day.blocks.map(marked),
+    groups: day.groups.map(marked),
+    items: day.items.map(marked),
+    rows: day.rows,
+    locks: day.locks,
+    rain: []
+  };
+};
 
 /** The week's own part of GeneratedInputs.Inputs: what the engine and the screen read. */
 export function weekInputs(
@@ -159,7 +176,7 @@ export function weekInputs(
     // Opaque to the screen, which sends it back with the save.
     revision: camp.seen,
     option,
-    days: days.map(dayView),
+    days: days.map((day) => dayView(day)),
     notPlaced,
     // Groups away this week are left out, so the engine leaves their rows as they are.
     groups: camp.groups

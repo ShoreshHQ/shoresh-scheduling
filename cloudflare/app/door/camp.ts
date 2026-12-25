@@ -90,6 +90,8 @@ export interface CampInTab {
       plan: (now: KeptWeek) => WeekReplaced | null
     ) => Promise<string | null>;
   };
+  /** This week as setup alone lays it down now, whatever is built in it. */
+  readonly asSetUp: (program: string, week: string) => Promise<Started>;
   /** What had no room in this week as it was opened, a line each; none once anyone changes it. */
   readonly notPlaced: (program: string, week: string) => readonly string[];
   /** Every week that has been built or changed by hand. */
@@ -248,6 +250,10 @@ export function campInThisTab(
       askCore
     );
 
+  /** The week as it is now: laid down by setup's names now when no one has built it. */
+  const weekThere = (camp: KeptCamp, which: WhichWeek): KeptWeek | undefined =>
+    [...touched(camp), ...started.map(({ week }) => week)].find(isWeek(which));
+
   let last: Promise<unknown> = Promise.resolve();
   /** One at a time: a save waits for the core between looking at the camp and keeping it. */
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -288,10 +294,9 @@ export function campInThisTab(
   async function startIfNew(which: WhichWeek): Promise<void> {
     const camp = await campNow();
     const { season, program, week } = which;
-    const isThis = isWeek(which);
     const setup = setupOf(camp);
     if (
-      [...touched(camp), ...started.map((one) => one.week)].some(isThis) ||
+      weekThere(camp, which) !== undefined ||
       setup.season.id !== season ||
       !setup.programs.some(({ id }) => id === program) ||
       !setup.weeks.some(({ id }) => id === week)
@@ -364,7 +369,7 @@ export function campInThisTab(
         inTurn(async () => {
           refuseSetups(rows);
           await startIfNew(change);
-          const there = touched(await campNow()).find(isWeek(change));
+          const there = weekThere(await campNow(), change);
           const named =
             change.what === "builtWeek"
               ? {
@@ -379,10 +384,7 @@ export function campInThisTab(
           await startIfNew(which);
           const camp = await campNow();
           const isThis = isWeek(which);
-          const now = [
-            ...touched(camp),
-            ...started.map(({ week }) => week)
-          ].find(isThis);
+          const now = weekThere(camp, which);
           if (now === undefined) {
             const { program, week } = which;
             throw thrown(refused("noSuchWeek", { program, week }).failure);
@@ -421,6 +423,11 @@ export function campInThisTab(
               ?.revision ?? "";
           return `${revision}.${String(next.rev)}`;
         })
+    },
+    asSetUp: async (program, week) => {
+      const setup = setupOf(await campNow());
+      const which = { season: setup.season.id, program, week };
+      return startedWeek(setup, which, [], askCore);
     },
     notPlaced: (program, week) =>
       started.find(
