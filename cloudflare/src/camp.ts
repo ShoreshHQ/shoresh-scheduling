@@ -6,11 +6,21 @@ import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../screens/records/failure.ts";
 import { change, whatToRead } from "../../screens/records/records.ts";
 import { readAs, type Shape } from "../../screens/records/shape.ts";
+import {
+  setupChange,
+  setupToRead,
+  usesToRead,
+  weekToStart
+} from "../../screens/records/setup.ts";
+import { printOf, SetupStore } from "../../screens/records/setup-store.ts";
+import { CampSetupRows, campWordsNow } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
 import { logFailure } from "./log.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "./people.ts";
+
+export type SetupAction = "read" | "uses" | "save" | "start-week";
 
 const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
@@ -46,6 +56,34 @@ export class Camp extends DurableObject {
     return this.#reply(request, change, (asked) =>
       this.#weeks.save(asked, person)
     );
+  }
+
+  /** The season's setup: `action` is the address's own (requests.ts). */
+  async setup(
+    action: SetupAction,
+    request: string,
+    person: Person
+  ): Promise<string> {
+    // Worked out first: from here on nothing else runs until the reply is ready.
+    const print = action === "save" ? await printOf(request) : "";
+    const store = new SetupStore(
+      new CampSetupRows(this.#storage, person),
+      (words) => campWordsNow(core, words)
+    );
+    switch (action) {
+      case "read":
+        return this.#reply(request, setupToRead, (what) => store.read(what));
+      case "uses":
+        return this.#reply(request, usesToRead, (of) => store.uses(of));
+      case "save":
+        return this.#reply(request, setupChange, (change) =>
+          store.save(change, print)
+        );
+      case "start-week":
+        return this.#reply(request, weekToStart, (week) =>
+          store.startWeek(week)
+        );
+    }
   }
 
   /** Everyone on the camp's list; null when it can't be read. */

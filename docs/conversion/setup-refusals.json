@@ -79,7 +79,7 @@
     },
     "force-app/main/default/classes/CampLabels.cls": {
       "sites": 1,
-      "mark": "R row 197 (left to the core's campWordsSave)"
+      "mark": "M records/setup-words.ts (asks the core's campWordsSave), row 197"
     },
     "force-app/main/default/classes/CampLabelSaves.cls": {
       "sites": 2,
@@ -203,7 +203,7 @@
     },
     "force-app/main/default/classes/WeeksFollowSave.cls": {
       "sites": 1,
-      "mark": "R row 201 (changing a program's days: the saving doorway, feat/setup-store)"
+      "mark": "M weeks-follow.ts (weeksCouldNotFollow), row 201"
     },
     "force-app/main/default/classes/WeekTriggerHandler.cls": {
       "sites": 2,
@@ -347,7 +347,7 @@
     },
     "force-app/main/default/classes/RunsIn.cls": {
       "sites": 2,
-      "mark": "R row 196 (deletes)"
+      "mark": "R row 198 (the saving doorway)"
     },
     "force-app/main/default/classes/SeenRequired.cls": {
       "sites": 2,
@@ -355,7 +355,7 @@
     },
     "force-app/main/default/classes/RowExtras.cls": {
       "sites": 1,
-      "mark": "R rows 191 and 198 (who rows over facts; the doorway)"
+      "mark": "R row 198 (the saving doorway)"
     },
     "force-app/main/default/classes/OutsideOwned.cls": {
       "sites": 4,
@@ -419,10 +419,13 @@
       "sites": 1,
       "mark": "R row 196 (deletes: a season or week with imported weeks)",
       "follow": false
+    },
+    "force-app/main/default/classes/SetupGuessForget.cls": {
+      "sites": 3,
+      "mark": "R row 202 (runs inside a setup save; comes with imports)"
     }
   },
   "notASetupSave": {
-    "force-app/main/default/classes/SetupGuessForget.cls": "forgets what an import learned about the camp's setup, asked for by its own screen; it refuses its own access and save-only requests, not a row of setup",
     "force-app/main/default/classes/PackageSchema.cls": "says the package's own schema is missing, a fault of the install, not of a save",
     "force-app/main/default/classes/ProgramReads.cls": "reads a program's records for a schedule; its refusals are of a read",
     "force-app/main/default/classes/LinkedChoiceTriggers.cls": "the rules of linked choices, which are not setup kinds",

@@ -28,12 +28,32 @@ function isFields(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Text of 1 to `most` characters, not all spaces. */
+/** Whether it is a record with this field, whatever the field holds: which of two records it is. */
+export function hasField(value: unknown, field: string): boolean {
+  return isFields(value) && Object.hasOwn(value, field);
+}
+
+/**
+ * Text of 1 to `most` characters, not all spaces, and none of them half an emoji: a camp's own
+ * tables can't hold one, and would change it unsaid.
+ */
 export function text(most: number): Shape<string> {
   return (value, at) =>
-    typeof value === "string" && value.length <= most && value.trim() !== ""
+    typeof value === "string" &&
+    value.length <= most &&
+    value.trim() !== "" &&
+    value.isWellFormed()
       ? value
       : wrong(at);
+}
+
+/** Text just as someone typed it: any length, or blank; what is wrong with it is a rule's to say. */
+export const typed: Shape<string> = (value, at) =>
+  typeof value === "string" && value.isWellFormed() ? value : wrong(at);
+
+/** What `shape` reads, or "" where nothing was typed. */
+export function orBlank<T>(shape: Shape<T>): Shape<T | ""> {
+  return (value, at) => (value === "" ? "" : shape(value, at));
 }
 
 /** An id: opaque, compared exactly, never read for meaning. */
@@ -95,12 +115,15 @@ export function texts(...lengths: number[]): Shape<string[]> {
   };
 }
 
-/** A record with exactly these fields; `fields` names them. */
-export function record<S extends Record<string, Shape<unknown>>>(
-  shapes: S
-): Shape<{ readonly [K in keyof S]: Of<S[K]> }> & {
-  readonly fields: readonly string[];
-} {
+type Shapes = Record<string, Shape<unknown>>;
+
+/** The shape of a record: `fields` names them, `shapes` reads each. */
+export type RecordShape<S extends Shapes> = Shape<{
+  readonly [K in keyof S]: Of<S[K]>;
+}> & { readonly fields: readonly string[]; readonly shapes: S };
+
+/** A record with exactly these fields. */
+export function record<S extends Shapes>(shapes: S): RecordShape<S> {
   const fields = Object.keys(shapes);
   const read: Shape<{ readonly [K in keyof S]: Of<S[K]> }> = (value, at) => {
     if (!isFields(value)) {
@@ -120,7 +143,15 @@ export function record<S extends Record<string, Shape<unknown>>>(
       ])
     ) as { readonly [K in keyof S]: Of<S[K]> };
   };
-  return Object.assign(read, { fields });
+  return Object.assign(read, { fields, shapes });
+}
+
+/** The same record with these fields as well, or read another way where it has them already. */
+export function recordAnd<S extends Shapes, M extends Shapes>(
+  base: { readonly shapes: S },
+  more: M
+): RecordShape<Omit<S, keyof M> & M> {
+  return record({ ...base.shapes, ...more });
 }
 
 export function readAs<T>(
