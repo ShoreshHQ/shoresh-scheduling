@@ -6,6 +6,39 @@ import { dragTo } from "./gestures.ts";
 export const go = (page: Page, screen: string): Promise<void> =>
   page.locator(`c-menu [data-screen="${screen}"]`).click();
 
+/** The green menu at the end of a week's bar: Publish, and what takes the week out. */
+export function publishMenu(within: Locator) {
+  const menu = within.locator('[data-id="publish-menu"]');
+  const word = menu.locator(".scheduler-item_primary");
+  const row = (id: string): Locator => menu.locator(`[data-id="${id}"]`);
+  const open = async (): Promise<void> => {
+    if ((await word.getAttribute("aria-expanded")) !== "true") {
+      await word.click();
+    }
+  };
+  /** A row's pop-over, opened. */
+  const beside = async (id: string): Promise<void> => {
+    await open();
+    const button = row(id).locator('[data-id="button"]').first();
+    if ((await button.getAttribute("aria-expanded")) !== "true") {
+      await button.click();
+    }
+  };
+  return {
+    word,
+    row,
+    open,
+    beside,
+    /** There once the week is published, as it is on the screen. */
+    published: word.filter({ hasText: "Published" }),
+    async publish(): Promise<void> {
+      await open();
+      await row("publish").click();
+    },
+    versions: (): Promise<void> => beside("versions-row")
+  };
+}
+
 /** One of them, once it is on the page: "generated-schedule" or "manual-build". */
 export function weekOn(page: Page, screen: string) {
   const within = page.locator(`[data-id="${screen}"]:visible`).first();
@@ -40,6 +73,15 @@ export function weekOn(page: Page, screen: string) {
     all,
     choose,
     cells,
+    out: publishMenu(within),
+    /** Another week, by its place in the list. */
+    async week(nth: number): Promise<void> {
+      await within.locator('[data-id="week"] [data-id="button"]').click();
+      await within
+        .locator('[data-id="week"] [role="menuitemradio"]')
+        .nth(nth)
+        .click();
+    },
     tile: (name: string): Locator =>
       within
         .locator("c-build-palette [draggable=true]")

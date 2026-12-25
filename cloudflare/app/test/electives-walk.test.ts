@@ -16,7 +16,7 @@ const id = (name: string): string => `[data-id="${name}"]:visible`;
 async function buildTheWeek(page: Page): Promise<void> {
   await go(page, "generatedSchedule");
   await page.locator('[data-id="generate"] button').click();
-  await page.locator('[data-id="publish"]:visible').waitFor();
+  await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
 }
 

@@ -144,9 +144,9 @@ describe("special schedules and rainy days, walked", () => {
             await days.first().click();
             await page.waitForTimeout(400);
             const dry = await week.all();
-            await week.choose("edit-menu", '[data-id="rainy-day"]');
+            await week.choose("build-menu", '[data-id="rainy-day"]');
             await week.within
-              .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+              .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
               .first()
               .click();
             await notice.waitFor();
@@ -183,7 +183,7 @@ describe("special schedules and rainy days, walked", () => {
           await days.first().click();
           await week.shows(wet, {});
           // The dry week is there as a version, from before it first rained.
-          await week.within.locator('[data-id="versions-button"]').click();
+          await week.out.versions();
           // Only the newest kept by itself is listed until the others are asked for.
           await week.within.locator('[data-id="versions-unfold"]').click();
           const version = week.within
