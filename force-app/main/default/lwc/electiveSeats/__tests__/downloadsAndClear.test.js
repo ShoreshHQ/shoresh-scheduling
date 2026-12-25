@@ -194,7 +194,9 @@ describe("downloads come once seats are final", () => {
       expect(text($(element, '[data-id="status"]'))).toBe(
         `Downloaded ${file}.`
       );
-      expect(element.shadowRoot.activeElement).toBe(pop(element, "primary"));
+      expect(element.shadowRoot.activeElement === pop(element, "primary")).toBe(
+        true
+      );
     }
   );
 
@@ -263,9 +265,10 @@ describe("end-of-season Clear", () => {
     expect(text($(element, '[data-id="clear-heading"]'))).toBe(
       "Clear Summer 2027"
     );
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="clear-heading"]')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, '[data-id="clear-heading"]')
+    ).toBe(true);
     // The board is gone while Clear is open.
     expect($(element, '[data-id="by-offering"]')).toBeNull();
     expect(
@@ -406,9 +409,9 @@ describe("end-of-season Clear", () => {
       'Nothing was cleared. "Chugim · Week 2" is still being worked on. Finalize first, then clear.'
     );
     expect(clearPicture).toHaveBeenCalledTimes(2);
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="clear-go"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="clear-go"]')
+    ).toBe(true);
   });
 
   // Architecture review 2026-11-30 (#3): about 15 seconds of bad network while a big Clear went
@@ -507,7 +510,9 @@ describe("end-of-season Clear", () => {
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
     expect($(element, '[data-id="clear-heading"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "build-menu"));
+    expect(
+      element.shadowRoot.activeElement === pop(element, "build-menu")
+    ).toBe(true);
     clearPicture.mockResolvedValue(PICTURE);
     await choose(element, "build-menu", "clear");
     $(element, '[data-id="clear-body"], [data-id="clear"]').dispatchEvent(
@@ -527,6 +532,8 @@ describe("end-of-season Clear", () => {
     );
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "build-menu"));
+    expect(
+      element.shadowRoot.activeElement === pop(element, "build-menu")
+    ).toBe(true);
   });
 });

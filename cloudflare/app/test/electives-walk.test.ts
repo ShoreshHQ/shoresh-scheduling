@@ -254,7 +254,11 @@ describe("electives, walked", () => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
       await buildTheWeek(page);
       await go(page, "electives");
-      const name = page.locator('[data-id="elective-sets"] input').last();
+      const name = page
+        .locator(
+          '[data-id="elective-sets"] lightning-input[data-field="Name"] input'
+        )
+        .last();
       await name.fill("Afternoon Clubs");
       await name.press("Enter");
       await go(page, "electiveSeats");

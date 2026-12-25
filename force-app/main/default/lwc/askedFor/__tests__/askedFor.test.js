@@ -137,7 +137,7 @@ describe("c-asked-for (ELECT-6.7)", () => {
     expect(box.getAttribute("role")).toBe("dialog");
     expect(box.getAttribute("aria-label")).toBe("Ivy Snowberry");
     panel.focus();
-    expect(panel.shadowRoot.activeElement).toBe(box);
+    expect(panel.shadowRoot.activeElement === box).toBe(true);
   });
 
   it("closes with Escape and Tab, giving the cursor back, and with no other key", () => {

@@ -633,7 +633,7 @@ describe("By offering", () => {
     const panel = within(element, "c-asked-for")[0];
     const lines = [...panel.shadowRoot.querySelectorAll('[data-id="bunk"]')];
     expect(lines.map(text)).toEqual(["Aspen (Juniors)"]);
-    expect(popOut(element).shadowRoot.activeElement).toBe(panel);
+    expect(popOut(element).shadowRoot.activeElement === panel).toBe(true);
     await expect(element).toBeAccessible();
     // Escape: the panel alone closes, the cursor back on the name.
     panel.shadowRoot.querySelector('[data-id="panel"]').dispatchEvent(
@@ -645,9 +645,9 @@ describe("By offering", () => {
     );
     await flush();
     expect(within(element, "c-asked-for")).toEqual([]);
-    expect(popOut(element).shadowRoot.activeElement).toBe(
-      nameOf(element, "c1")
-    );
+    expect(
+      popOut(element).shadowRoot.activeElement === nameOf(element, "c1")
+    ).toBe(true);
   });
 
   it("an elective along the bottom opens at Tuesday's time from Tuesday's cell", async () => {
@@ -667,13 +667,14 @@ describe("By offering", () => {
     await flush();
     const heading = within(element, '[data-id="heading"]')[0];
     expect(text(heading)).toBe("Drama · Mon 12:30");
-    expect(popOut(element).shadowRoot.activeElement).toBe(heading);
+    expect(popOut(element).shadowRoot.activeElement === heading).toBe(true);
     expect(changeSeat).not.toHaveBeenCalled();
     within(element, '[data-id="close"]')[0].click();
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
+    ).toBe(true);
   });
 
   it("ELECT-6.8: a cell opens over the screen, the cursor on its heading, and Close goes back to it", async () => {
@@ -681,14 +682,15 @@ describe("By offering", () => {
     await openCell(element);
     const heading = within(element, '[data-id="heading"]')[0];
     expect(text(heading)).toBe("Archery · Mon 12:30");
-    expect(popOut(element).shadowRoot.activeElement).toBe(heading);
+    expect(popOut(element).shadowRoot.activeElement === heading).toBe(true);
     await expect(element).toBeAccessible();
     within(element, '[data-id="close"]')[0].click();
     await flush();
     expect(popOut(element)).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, `button[data-cell="${ARCHERY_MONDAY}"]`)
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, `button[data-cell="${ARCHERY_MONDAY}"]`)
+    ).toBe(true);
   });
 
   it("the padlock locks a seat as it is, and the cursor stays on that camper", async () => {
@@ -778,9 +780,10 @@ describe("By offering", () => {
       refuse();
       $$(element, '[data-id="stray"] button')[1].click();
       await flush();
-      expect(element.shadowRoot.activeElement).toBe(
-        $(element, '[data-id="stray"] button[data-seat="x10"]')
-      );
+      expect(
+        element.shadowRoot.activeElement ===
+          $(element, '[data-id="stray"] button[data-seat="x10"]')
+      ).toBe(true);
     });
   });
 
@@ -799,16 +802,17 @@ describe("By offering", () => {
     $(element, '[data-id="stray"] button').click();
     await flush();
     expect($$(element, '[data-id="stray"]')).toHaveLength(1);
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="stray"] button')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, '[data-id="stray"] button')
+    ).toBe(true);
     changeSeat.mockResolvedValue(assignedView({ revision: 4, seats: base }));
     $(element, '[data-id="stray"] button').click();
     await flush();
     expect($(element, '[data-id="stray"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 });
 
@@ -909,14 +913,14 @@ describe("a camper's name, and what they asked for (ELECT-6.7)", () => {
     ]);
     const panel = inside(element, '[data-id="panel"]');
     expect(panel.getAttribute("aria-label")).toBe("Ari Brookfield");
-    expect(element.shadowRoot.activeElement).toBe(panelOf(element));
+    expect(element.shadowRoot.activeElement === panelOf(element)).toBe(true);
     await expect(element).toBeAccessible();
     panel.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
     await flush();
     expect(panelOf(element)).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(names(element)[0]);
+    expect(element.shadowRoot.activeElement === names(element)[0]).toBe(true);
   });
 
   it("closes on its name again, on another name, and with a press anywhere else", async () => {
@@ -1028,9 +1032,9 @@ describe("Assign seats", () => {
     ).toBe("menuitem");
     expect(green(element)).toBe("Finalize");
     // The main button was held while saving: the cursor is back on it, not lost.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("a large camp's seats are saved in the background: the main button counts up, then the board shows them (ADR 0018 choice 59)", async () => {
@@ -1223,9 +1227,9 @@ describe("Assign seats", () => {
     $(element, '[data-id="assign-again"]').click();
     await flush();
     expect(assignSeats).toHaveBeenCalled();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="build-menu"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="build-menu"]')
+    ).toBe(true);
   });
 
   it("the Build menu holds Import Choices, Assign Again and Clear, opened and chosen by keys", async () => {
@@ -1249,7 +1253,7 @@ describe("Assign seats", () => {
     await flush();
     expect(assignSeats).toHaveBeenCalled();
     expect(word.getAttribute("aria-expanded")).toBe("false");
-    expect(element.shadowRoot.activeElement).toBe(menu);
+    expect(element.shadowRoot.activeElement === menu).toBe(true);
   });
 
   it("assigns even when an offering's seats aren't filled in", async () => {
@@ -1297,9 +1301,10 @@ describe("Assign seats", () => {
     // Closed, the cursor is on the board's cell, not on the menu's row for it.
     within(element, '[data-id="close"]')[0].click();
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
+    ).toBe(true);
   });
 
   it("Not Placed goes by name, whatever the order they came in", async () => {
@@ -1338,9 +1343,9 @@ it("Why says how many campers' choices couldn't be read, and leads to the first 
   expect(
     $(element, 'button[data-view="camper"]').getAttribute("aria-pressed")
   ).toBe("true");
-  expect(element.shadowRoot.activeElement).toBe(
-    $(element, '[data-camper-row="c3"]')
-  );
+  expect(
+    element.shadowRoot.activeElement === $(element, '[data-camper-row="c3"]')
+  ).toBe(true);
 });
 
 describe("Finalize, Final, and a new version", () => {
@@ -1368,9 +1373,9 @@ describe("Finalize, Final, and a new version", () => {
     expect($(element, '[data-id="assign-again"]')).toBeNull();
     expect($(element, '[data-id="bring-in"]')).toBeNull();
     // The green button was held while saving: the cursor is back on it, not lost.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
     // A final run's campers can be read, not changed.
     await openCell(element);
     expect(within(element, '[data-id="lock"]')).toEqual([]);
@@ -1414,18 +1419,18 @@ describe("Finalize, Final, and a new version", () => {
     );
     expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     // Refused: the cursor is back on Finalize.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
     assignSeats.mockResolvedValue(assignedView({ revision: 3 }));
     $(element, '[data-id="error-action"]').click();
     await flush();
     expect(assignSeats).toHaveBeenCalled();
     // The button went with the message: the cursor is on the main button, not lost.
     expect($(element, '[data-id="error-action"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("final seats whose schedule changed read Changed since, and offer Change seats (Greg's picks, 2026-11-12)", async () => {
@@ -1469,9 +1474,9 @@ describe("Finalize, Final, and a new version", () => {
     );
     expect(green(element)).toBe("Assign Seats");
     // The green button was held while saving: the cursor is back on it.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("ELECT-5.11: says when the run's menu couldn't be read again after a save, with a support code", async () => {
