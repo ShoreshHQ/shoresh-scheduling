@@ -132,6 +132,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
+  **Not yet, so last year's import isn't offered to visitors:** a build isn't compared with the imported week, so
+  one emptier than last year's doesn't say so (`weekInputs` in `door/imports.ts` hands over none); and Roots
+  doesn't offer to set up the special days, events and trips that last year's weeks name.
 - **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
   one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
   told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
