@@ -2,12 +2,12 @@
 //! the protocol rather than from another build: [`hold`] finds the first rule a camp's Generate
 //! breaks.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
 use crate::at_camp::at_camp;
-use crate::checks::{Dot, Placement, ShownDay};
+use crate::checks::{Dot, LeadLine, Placement, ShownDay};
 use crate::js::text;
 use crate::progress::{Listener, Points};
 use crate::read::{Model, read_setup};
@@ -19,6 +19,7 @@ use crate::week_rules::{OpenWhy, Rule};
 use crate::week_run::{self, Built, Run, Through};
 use crate::week_search::explain_open;
 use crate::week_state::WeekState;
+use crate::week_ties::break_last_ties;
 
 /// What a rule says when it is broken.
 type Broken = Result<(), String>;
@@ -49,11 +50,18 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     run.points = Some(Points::default());
     let (found, mut built) = keep_fuller(&mut run, &model);
     let (rest, before) = (all_but_ties(&built), ties(&built.state));
+    let led = two_at_once(&built);
     run.break_ties(&model, &mut built);
     // GEN-8.33, 8.34: the last tie-breaks change nothing else, and leave no more of what they weigh.
     holds(all_but_ties(&built) == rest, || {
         format!("a last tie-break cost: {rest}")
     })?;
+    // CORE-6.20: nobody leads two activities at once who didn't, nor one activity more.
+    for (at, now) in two_at_once(&built) {
+        holds(led.get(&at).is_some_and(|was| now.is_subset(was)), || {
+            format!("a last tie-break has {at} leading {now:?}")
+        })?;
+    }
     // Asked again of the week as it ends, each cell left Open is Open for the reason it says.
     let mut asked = built.state.clone();
     explain_open(&mut asked);
@@ -90,6 +98,23 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     }
     week.says_why_of_each_open_cell(&answer)?;
     Ok(answer)
+}
+
+/// Who leads two activities at once, by day, block and person, and which.
+fn two_at_once(built: &Built) -> BTreeMap<String, BTreeSet<String>> {
+    let lines = built.checked.leading.iter();
+    let acts = |l: &LeadLine| l.activities.iter().map(Value::to_string).collect();
+    lines
+        .map(|l| (format!("{}|{}|{}", l.date, l.block, l.staff), acts(l)))
+        .collect()
+}
+
+/// Whether the last tie-breaks trade anything in this camp's week (GEN-8.33, 8.34).
+pub(super) fn trades_last(camp: &Value, work: u64) -> bool {
+    read_setup(camp).is_ok_and(|model| {
+        let (_, mut built) = keep_fuller(&mut Run::new(camp, work), &model);
+        break_last_ties(&mut built.state)
+    })
 }
 
 /// All a week is judged by but its last tie-breaks (GEN-8.33): how many of each activity each group

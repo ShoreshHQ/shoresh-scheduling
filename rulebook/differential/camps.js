@@ -7,6 +7,7 @@
  *   3: importedCamp (randomCamp with elective sets on the grid, some Salesforce-shaped so the
  *      platform marks them placed, and an imported week to compare with and build from, of each
  *      shape in IMPORTS)
+ * Every other four also have staff leading activities and places in areas (withStaffAndAreas).
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
@@ -194,10 +195,33 @@ function reshaped(days, shape, seed) {
   }
 }
 
+/**
+ * The same camp with staff leading most activities, some leading several, and its places in areas of
+ * camp, some with none: what the last tie-breaks read (GEN-8.33, 8.34).
+ */
+function withStaffAndAreas(spec, seed) {
+  const r = mulberry32(seed * 15485863 + 13);
+  const pick = (list) => list[Math.floor(r() * list.length)];
+  const staff = spec.activities
+    .filter((_, i) => i % 2 === 0)
+    .map((_, i) => ({ id: `staff${i}`, name: `Staff ${i}` }));
+  return {
+    ...spec,
+    activities: spec.activities.map((a) => ({
+      ...a,
+      leaders: r() < 0.8 ? [pick(staff)] : []
+    })),
+    locations: (spec.locations || []).map((l) => ({
+      ...l,
+      area: pick(["Lakefront", "Upper fields", ""])
+    }))
+  };
+}
+
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
 export function seededCamp(seed) {
   const kind = KINDS[seed % KINDS.length];
-  const spec =
+  const plain =
     kind === "random"
       ? withHistory(randomCamp(seed), seed)
       : kind === "shared"
@@ -205,6 +229,10 @@ export function seededCamp(seed) {
         : kind === "medium"
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
+  const spec =
+    Math.floor(seed / KINDS.length) % 2 === 1
+      ? withStaffAndAreas(plain, seed)
+      : plain;
   const input = camp(spec);
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));
