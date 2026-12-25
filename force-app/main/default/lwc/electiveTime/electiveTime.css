@@ -180,7 +180,14 @@ ul {
 
 .lock_on {
   background: var(--scheduler-text-1);
-  --scheduler-text-2: var(--scheduler-color-primary-50);
+}
+
+.lock_on:hover {
+  background: var(--scheduler-text-2);
+}
+
+.lock_on .padlock {
+  color: var(--scheduler-color-primary-50);
 }
 
 /* The name's press is the whole row's. */
@@ -361,12 +368,14 @@ ul {
   }
 
   .tile-words {
+    order: 2;
     flex: none;
     align-self: auto;
+    margin-left: auto;
   }
 
   .tile-mark {
-    top: 3px;
-    right: 3px;
+    position: static;
+    order: 1;
   }
 }

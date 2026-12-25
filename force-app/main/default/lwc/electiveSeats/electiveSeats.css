@@ -725,6 +725,18 @@ table {
     background: var(--scheduler-surface-shelf);
   }
 
+  .camper-head,
+  .camper-name {
+    width: calc(var(--scheduler-u) * 34);
+    min-width: calc(var(--scheduler-u) * 34);
+    max-width: calc(var(--scheduler-u) * 34);
+  }
+
+  /* What a camper asked for lies over the names below. */
+  .camper-name:focus-within {
+    z-index: 3;
+  }
+
   .work {
     padding-left: 0;
   }

@@ -97,11 +97,11 @@
                       data-id="lock"
                       onclick={handleLock}
                     >
-                      <c-lock open={one.open}></c-lock>
+                      <c-lock class="padlock" open={one.open}></c-lock>
                     </button>
                   </template>
                   <template lwc:elseif={one.locked}>
-                    <span class="lock lock_on"><c-lock label="Locked"></c-lock></span>
+                    <span class="lock lock_on"><c-lock class="padlock" label="Locked"></c-lock></span>
                   </template>
                 </span>
                 <button
