@@ -17,8 +17,11 @@ What Salesforce would supply, and who does here:
 - **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
-- **The camp:** `door/camp.ts` keeps it in the tab: `camps.ts` puts the trial's camp and when its set times
-  meet (`camps/`) in one file.
+- **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
+  (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `camps.ts` makes its file from
+  the trial's camp and when its set times meet (`camps/`). A week no one has built is laid down from setup each
+  time it is opened (`door/start-week.ts`), and what has no room is said.
+- **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
 - **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
@@ -46,16 +49,18 @@ files, and stops the build at a notice or a library it has no licence for.
 
 All of it goes in the family's own file in `door/`; no shared file changes.
 
-- **Keep what a save changes** with `camp.keep`: rows whole, all or none. A kind of setup (`groups`,
-  `fixedTimes`) is then in every read of the camp, in Salesforce's order; any other kind is yours, read back
-  with `camp.kept` and your own shape. A schedule is a row of the kind `schedules`, found by
-  `ofSchedule(id)`. Keep `startedFrom` with one that is started, so what changed in setup since can be said.
-  Keep all a call changes in one `camp.keep`: what the tab can't keep is refused whole, in plain words.
+- **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
+  rows to change, so nothing is saved over a change it didn't see.
+- **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept` and your
+  own shape. A schedule is a row of the kind `schedules`, found by `ofSchedule(id)`. Keep `startedFrom` with one
+  that is started, so what changed in setup since can be said.
+- **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
+  rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
   schedule's id.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
-  saves it to; `schedules()` and `ofSchedule("generated-draft")` give it with the others.
+  saves it to; `schedules()` and `ofSchedule(draftOf(program, week))` give it with the others.
 - **Publishing and versions** (`versions.ts`) go to one builder: each needs what the other keeps. Whether a week is
   published is that family's part (`weekInputs.published`), and a build answers with it.
 - **Special days** also need `core/request.ts` and `../../screens/records/generate.ts` to send them to the core,
@@ -66,9 +71,8 @@ All of it goes in the family's own file in `door/`; no shared file changes.
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
 
-**First step after this merges, before setup's calls are answered:** move the camp's setup onto the store
-every camp uses (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. `keep` is then
-for a family's own rows only. Until then the door saves a group's name and refuses any other setup.
+A season with more than one program opens in setup, but not its weeks: the store can't read the places another
+program fills yet, and would double-book them.
 
 Until a week can be compared with setup cell by cell (`SetupMatch` in Salesforce), `getSetupChanges` names
 what changed since the week was made and says the two can't be compared yet.
