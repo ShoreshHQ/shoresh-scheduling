@@ -21,8 +21,8 @@ interface Zip {
 }
 
 /**
- * SheetJS makes something of every tag. This many of the costliest take 1.7 GB; the largest honest file, a
- * million cells, has 2,100,000.
+ * SheetJS makes something of every tag. This many of the costliest take 1.7 GB; a million plain
+ * cells have 2,100,000.
  */
 const MOST_TAGS = 5_000_000;
 /** As much memory as a tag's goes to about this many letters of a number format, on a cell. */
@@ -66,27 +66,14 @@ function cellsIn(range: string): number {
     Math.max(0, column(to) - column(from) + 1)
   );
 }
-/** The letters of a number format a cell may be shown with: it shows one of the parts between semicolons. */
-const shownOf = (format: string): number =>
-  format.length > LONGEST_FORMAT
-    ? Infinity
-    : Math.max(
-        0,
-        ...(format.match(/(?:"[^"]*"|\\.|[^;"\\])+/g) ?? [format]).map(
-          (shown) => shown.length
-        )
-      );
-/** What a tag says of itself, by name; said twice, both. Any mark written as a code, but a quote, is an x. */
+/** What a tag says of itself, by name; said twice, both. A mark written as a code is one letter. */
 const saidIn = (tag: string, name: string): string[] =>
   [
     ...tag.matchAll(
       new RegExp(`[\\s:]${name}\\s*=\\s*("[^"]*"|'[^']*'|[^'">\\s]+)`, "gi")
     )
   ].map(([, said = ""]) =>
-    said
-      .replace(/^["']|["']$/g, "")
-      .replace(/&(quot|#0*34|#x0*22);/gi, '"')
-      .replace(/&[^&;]*;/g, "x")
+    said.replace(/^["']|["']$/g, "").replace(/&[^&;]*;/g, "x")
   );
 const tagsNamed = (xml: string, name: string): string[] =>
   xml.match(
@@ -111,14 +98,14 @@ function longestFormat(xml: string): number {
         saidIn(tag, "numFmtId").some((id) => used.has(parseInt(id)))
       )
       .flatMap((tag) => saidIn(tag, "formatCode"))
-  ].reduce((most, format) => Math.max(most, shownOf(format)), 0);
+  ].reduce((most, format) => Math.max(most, format.length), 0);
 }
 
 /** What a part, or a whole old workbook, has SheetJS make. */
 interface Makes {
   readonly tags: number;
   readonly cells: number;
-  /** The letters of its longest number format, or Infinity when Excel has none so long. */
+  /** The letters of its longest number format. */
   readonly format: number;
 }
 function xmlMakes(holds: Bytes): Makes {
@@ -131,6 +118,7 @@ function xmlMakes(holds: Bytes): Makes {
 }
 
 const FORMAT = 0x041e;
+const OLDER_FORMAT = 0x001e;
 const MORE = 0x003c;
 const NUMBERS = 0x00bd;
 /**
@@ -145,9 +133,9 @@ function oldMakes(bytes: Bytes): Makes {
   for (let at = 0; at + 4 <= bytes.length;) {
     const kind = numbers.short(at);
     const length = numbers.short(at + 2);
-    if (kind === FORMAT) {
+    if (kind === FORMAT || kind === OLDER_FORMAT) {
       const its = text(bytes.subarray(at + 9, at + 4 + length));
-      format = Math.max(format, shownOf(its));
+      format = Math.max(format, its.length);
     } else if (kind === MORE && last === FORMAT) {
       format = Infinity;
     }
@@ -178,7 +166,7 @@ class Count {
     const { tags, cells, format } = makes();
     this.#format = Math.max(this.#format, format);
     this.#tags += tags + (cells * this.#format) / LETTERS_A_TAG;
-    if (this.#format === Infinity) {
+    if (this.#format > LONGEST_FORMAT) {
       this.#refused = broken("a number format is longer than Excel's longest");
     } else if (this.#tags > MOST_TAGS) {
       this.#refused = takesTooMuch();
