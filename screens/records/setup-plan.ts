@@ -407,8 +407,30 @@ function takeEmptyHolders(rows: Rows): void {
   );
 }
 
+/**
+ * Whether what an Undo puts back would end at a time block of another program, or before it starts:
+ * where it ends is the one thing of a row that is otherwise never taken as sent.
+ */
+function endsNowhere(change: SentChange, rows: Rows): boolean {
+  if (
+    change.do !== "putBack" ||
+    (change.kind !== "fixedActivities" &&
+      change.kind !== "recurringActivities") ||
+    change.row.lastTimeBlock === null
+  ) {
+    return false;
+  }
+  const { program, timeBlock, lastTimeBlock } = change.row;
+  const day = blocksOf([...rows.timeBlocks.values()], program).map(
+    ({ id }) => id
+  );
+  // One of another program is nowhere in the day.
+  return day.indexOf(lastTimeBlock) < day.findIndex((id) => id === timeBlock);
+}
+
 /** Why one row sent can't be, whatever its kind's own rules say. */
-function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
+function misplaced(change: SentChange, was: Rows, rows: Rows): Refused {
+  const { kind, row } = change;
   const id = keyOf(kind, row);
   const about = { kind, id };
   const fields = row as AnyRow;
@@ -434,6 +456,9 @@ function misplaced({ kind, row }: SentChange, was: Rows, rows: Rows): Refused {
   );
   if (blanked !== undefined) {
     return refused("linkToNothing", { ...about, link: blanked.field });
+  }
+  if (endsNowhere(change, rows)) {
+    return refused("endsNowhere", { ...about, link: "lastTimeBlock" });
   }
   const before = anyRows(was, kind).get(id);
   if (before === undefined) {

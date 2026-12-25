@@ -112,8 +112,11 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
 - **Files** (`page/file-bytes.ts`): a workbook is unpacked once as a counted stream before SheetJS gets it, and
-  refused over 100 MB. Today's limits on sheets, rows and cells look only after SheetJS has unpacked it all, so
-  a small file made to unpack to gigabytes would hang the page. `build.ts` puts this into `c/importEngine`.
+  refused over 100 MB or 5,000 parts. Today's limits on sheets, rows and cells look only after SheetJS has
+  unpacked it all, so a small file made to unpack to gigabytes would hang the page. What the check can't account
+  for to the last byte is refused, never passed over: when SheetJS is updated, read how it finds a zip's parts
+  again. Only Excel's own kind of zip is taken, as the screens' pickers offer: an .ods or .numbers file dropped on
+  one is refused. `build.ts` puts this into `c/importEngine`.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

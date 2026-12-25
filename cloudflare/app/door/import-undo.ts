@@ -167,6 +167,19 @@ function heldAgain(draft: Draft, was: Whole, before: Row): Row {
   return { ...before, division: holder.id };
 }
 
+/** Whether where it ended is still a time block of its program, no earlier than where it starts. */
+function isEndStillAfterStart(draft: Draft, row: Whole): boolean {
+  const [first, last] = [
+    draft.row("TimeBlock", row["timeBlock"]),
+    draft.row("TimeBlock", row["lastTimeBlock"])
+  ];
+  return (
+    last === undefined ||
+    first === undefined ||
+    String(first["startTime"]) <= String(last["startTime"])
+  );
+}
+
 /** Values the import changed, as they were. */
 function putBackValues(
   draft: Draft,
@@ -189,7 +202,13 @@ function putBackValues(
       `${called}: couldn't put back what it was before. That was removed. Reload the page.`
     );
   }
-  draft.putBack(term, { ...row, ...back });
+  const whole = { ...row, ...back };
+  if (isEndStillAfterStart(draft, whole)) {
+    draft.putBack(term, whole);
+  } else {
+    // Its time blocks were changed about since, so where it ends is worked out again.
+    draft.put(term, whole);
+  }
   undone.restored += 1;
 }
 
