@@ -94,16 +94,6 @@ suppressions:
     - rule_selector: "pmd:TooManyFields"
       max_suppressed_violations: 1
       reason: "One answer carrying the season as every setup screen reads it."
-  # The same for ElectiveRunState: one run read once and held in memory for every elective action
-  # (Open, Assign, Move, Finalize); its parts are read together and used together, so splitting it
-  # would add objects to pass around for nothing. ELECT-4.13 added what is closed that week.
-  "main/default/classes/ElectiveRunState.cls":
-    - rule_selector: "pmd:TooManyFields"
-      max_suppressed_violations: 1
-      reason: "One run held in memory for every elective action."
-    - rule_selector: "pmd:ExcessivePublicCount"
-      max_suppressed_violations: 1
-      reason: "One run held in memory for every elective action."
   # The same for ElectiveSeats.RunView: one answer carrying a run as the screen and the AI show it,
   # with a large camp's save progress (repo ADR 0018 choice 59).
   "main/default/classes/ElectiveSeats.cls":

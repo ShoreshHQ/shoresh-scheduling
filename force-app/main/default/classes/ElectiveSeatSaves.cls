@@ -147,7 +147,7 @@ public with sharing class ElectiveSeatSaves {
         ? new List<Id>()
         : request.closedOfferingIds
     );
-    if (!saw.equals(state.closedOfferings)) {
+    if (!saw.equals(state.live.closed.offerings)) {
       throw new SchedulingException(
         AgentRefusal.reload(
           'What is closed that week has changed since you opened these ' +

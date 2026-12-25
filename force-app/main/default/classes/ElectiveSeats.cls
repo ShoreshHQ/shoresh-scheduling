@@ -311,9 +311,9 @@ public with sharing class ElectiveSeats {
     view.scheduleChanged =
       view.assigned &&
       (state.live.fingerprint() != run.TimesFingerprint__c ||
-      state.closedSinceFinal);
+      state.live.closed.sinceFinal);
     view.times = state.shown.periods;
-    view.closedOfferingIds = new List<Id>(state.closedOfferings);
+    view.closedOfferingIds = new List<Id>(state.live.closed.offerings);
     view.closedOfferingIds.sort();
     view.unreadable = state.live.unreadable;
     view.dropped = run.Dropped__c;

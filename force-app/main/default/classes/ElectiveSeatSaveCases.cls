@@ -101,7 +101,12 @@ public class ElectiveSeatSaveCases {
     );
     state.run = new ElectiveRun__c(Season__r = new Season__c());
     // Deserialized, so field initializers did not run.
-    state.closedOfferings = new Set<Id>();
+    state.live = new ElectiveTimes(
+      new List<ScheduleDays.DayGrid>(),
+      null,
+      new Map<Id, Group__c>()
+    );
+    state.live.closed = new ElectiveClosedWeek();
     return state;
   }
 
@@ -110,11 +115,6 @@ public class ElectiveSeatSaveCases {
     ElectiveRunState state = runState();
     state.linkedChoices = linkedChoices();
     Map<String, ElectivePeriod> byKey = new Map<String, ElectivePeriod>();
-    state.live = new ElectiveTimes(
-      new List<ScheduleDays.DayGrid>(),
-      null,
-      new Map<Id, Group__c>()
-    );
     for (Map<String, Object> t : rowsOf('times')) {
       ElectivePeriod at = new ElectivePeriod();
       at.key = (String) t.get('key');

@@ -20,6 +20,8 @@ public with sharing class ElectiveTimes {
   public List<String> cells = new List<String>();
   // Days that could not be read ("Tuesday: it was saved by a newer version of Shoresh").
   public List<String> unreadable = new List<String>();
+  // What the run's week has closed among the set's offerings (ELECT-4.13), set by the run's state.
+  public ElectiveClosedWeek closed = new ElectiveClosedWeek();
   private String setId;
   private Map<Id, Group__c> groups;
   private Map<String, ElectivePeriod> periodsByKey = new Map<String, ElectivePeriod>();

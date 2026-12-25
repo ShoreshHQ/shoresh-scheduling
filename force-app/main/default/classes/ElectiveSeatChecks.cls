@@ -24,7 +24,7 @@ public with sharing class ElectiveSeatChecks {
    * camper is seated again (ELECT-4.13).
    */
   public static Boolean held(ElectiveRunState state, Assignment__c seat) {
-    return kept(seat) && !state.closedOfferings.contains(seat.Offering__c);
+    return kept(seat) && !state.live.closed.offerings.contains(seat.Offering__c);
   }
 
   /**
@@ -109,7 +109,7 @@ public with sharing class ElectiveSeatChecks {
     Assignment__c seat,
     String activity
   ) {
-    return state.closedOfferings.contains(seat.Offering__c)
+    return state.live.closed.offerings.contains(seat.Offering__c)
       ? activity + ' is closed that week.'
       : activity +
         ' isn\'t offered to their ' +

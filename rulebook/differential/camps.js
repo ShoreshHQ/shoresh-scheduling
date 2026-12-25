@@ -166,14 +166,19 @@ export function withElectives(input, spec, seed) {
       (d.items || []).filter((i) => i.kind === "A").map((i) => i.id)
     )
   );
-  const closing = spec.activities.find((a) => a.id === offered[0].Activity__c);
-  const byPlace = r() < 0.5 && closing && closing.location;
-  const inUse = byPlace
-    ? spec.activities.some(
-        (a) => a.location === closing.location && held.has(a.id)
-      )
-    : held.has(offered[0].Activity__c);
-  if (inUse) {
+  // The first offered activity that the imported week does not hold; a place counts as held when
+  // any activity at it is.
+  const byPlace = r() < 0.5;
+  const closing = offered
+    .map((o) => spec.activities.find((a) => a.id === o.Activity__c))
+    .find((a) =>
+      byPlace && a.location
+        ? !spec.activities.some(
+            (b) => b.location === a.location && held.has(b.id)
+          )
+        : !held.has(a.id)
+    );
+  if (!closing) {
     return;
   }
   input.weekExceptions = [
@@ -182,9 +187,9 @@ export function withElectives(input, spec, seed) {
       {
         Id: "we-elective",
         Week__c: input.weekId,
-        ...(byPlace
+        ...(byPlace && closing.location
           ? { Location__c: closing.location }
-          : { Activity__c: offered[0].Activity__c })
+          : { Activity__c: closing.id })
       }
     ])
   ];

@@ -22,10 +22,6 @@ public with sharing class ElectiveRunState {
   public List<Offering__c> offerings = new List<Offering__c>();
   public Map<Id, Offering__c> offeringsById = new Map<Id, Offering__c>();
   private ElectiveOpenness openness;
-  // The set's confirmed offerings closed in the run's week (ELECT-4.13); none on a final run.
-  public Set<Id> closedOfferings = new Set<Id>();
-  // A final run whose set has something closed now: shown as out of date.
-  public Boolean closedSinceFinal = false;
   // The set's linked choices (slice E8), with their periods and divisions.
   public List<LinkedChoice__c> linkedChoices = new List<LinkedChoice__c>();
   // The run's schedule's days, with the special days replacing some of them (ELECT-4.8).
@@ -95,11 +91,12 @@ public with sharing class ElectiveRunState {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
     readGroups();
-    readOfferings();
+    ElectiveClosedWeek closed = readOfferings();
     readLinkedChoices();
     days = ElectiveDays.ofRun(run);
     live = new ElectiveTimes(days.live, run.ElectiveSet__c, groups);
     live.offer(offerings, openness);
+    live.closed = closed;
     shown = live;
     if (days.shown != days.live) {
       shown = new ElectiveTimes(days.shown, run.ElectiveSet__c, groups);
@@ -209,7 +206,7 @@ public with sharing class ElectiveRunState {
    * offerings in this set, and their eligibility rows below), so the week's closures (ELECT-4.13),
    * one more query, cost the request no more than it did.
    */
-  private void readOfferings() {
+  private ElectiveClosedWeek readOfferings() {
     offerings = new List<Offering__c>();
     List<ActivityEligibility__c> eligibility = new List<ActivityEligibility__c>();
     for (Activity__c activity : [
@@ -254,6 +251,7 @@ public with sharing class ElectiveRunState {
       run.Week__c,
       offerings
     );
+    ElectiveClosedWeek closed = new ElectiveClosedWeek();
     Set<Id> closedNow = ElectiveClosures.offeringsClosed(
       offerings,
       closedActivities
@@ -264,11 +262,12 @@ public with sharing class ElectiveRunState {
       // (ELECT-4.13), when a final seat is in something closed: closing what nobody sits in changes
       // nothing.
       openness = new ElectiveOpenness(eligibility);
-      closedSinceFinal = ElectiveClosures.seatedIn(run.Id, closedNow);
+      closed.sinceFinal = ElectiveClosures.seatedIn(run.Id, closedNow);
     } else {
       openness = new ElectiveOpenness(eligibility, closedActivities);
-      closedOfferings = closedNow;
+      closed.offerings = closedNow;
     }
+    return closed;
   }
 
   /** The set's linked choices: one query, their periods and divisions with them. */
