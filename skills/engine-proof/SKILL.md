@@ -1,6 +1,6 @@
 ---
 name: engine-proof
-description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The rules every built week must keep, on chosen fresh seeds (ordinary camps, the three kinds of tangled camp, camps with a week imported over them, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the unit tests and the rulebook: caught, survived, or not tried). Use when a builder or reviewer needs a long random-camp run or a mutation check and would otherwise queue for the Mac's heavy lock for hours.
+description: Run the Rust core's long proofs on GitHub's Linux runners instead of the shared Mac. The rules every built week must keep, on chosen fresh seeds (ordinary camps, the three kinds of tangled camp, camps with a week imported over them, every recorded week, in release plus a small debug repeat), and deliberate mistakes (patch files applied one at a time to a clean copy, then the unit tests and the rulebook: caught, survived, or not tried). Use when a builder or reviewer needs a long random-camp run or a mutation check (deliberate mistakes, or machine-made ones on the changed Rust or Cloudflare lines) and would otherwise queue for the Mac's heavy lock for hours.
 ---
 
 # Engine proof on GitHub
@@ -87,6 +87,40 @@ first job, and every job checks out exactly that commit; every summary prints it
    mistakes" job's summary has the table, one row written as each verdict comes in: CAUGHT (with
    every failing test), SURVIVED, DID NOT APPLY, DID NOT COMPILE, NO VERDICT. Only CAUGHT counts as
    caught. A survivor is a gap in the tests: report it, don't hide it.
+
+## Machine-made mistakes, before asking for review
+
+A builder's own mistakes test what the builder already thought of. This makes them from the changed
+lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/` and `screens/`
+(`scripts/machine-mistakes.mjs`), in `.github/workflows/machine-mistakes.yml`.
+
+Run it once, on the final code, for changes to camp records or other code in `cloudflare/src/` and
+`screens/`, and for new behaviour in `core/`. Skip it for a `core/` change that only moves code: the
+rulebook's recorded answers cover that (trial, with the old build beside the new, 2026-12-24: 5 of
+48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
+for 2 hours 45 minutes of machine time).
+
+1. Push the branch, then start it and watch it as above. `most` is how many each of the 4 Rust and 4
+   TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
+
+   ```sh
+   gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
+   ```
+
+2. Read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
+   Only CAUGHT (Rust: `caught`) counts as caught. These don't fail the run, so look for them:
+   - SURVIVED (`missed`): every test passed.
+   - TYPES ONLY: every test passed, but TypeScript refuses it, so no test covers the line.
+   - TIMED OUT (`timeout`) and NO VERDICT: nobody knows. Rust's `unviable` did not compile, so it
+     says nothing about the tests.
+3. For each SURVIVED, `missed` or TYPES ONLY add a test that catches it, or say in the pull request
+   why it changes nothing a camp could see. List them all there, with how many were tried of how
+   many, and list TIMED OUT, NO VERDICT and `unviable` as unknown. Rust in `wasm.rs` always shows as missed: only the WebAssembly checks run it.
+
+GitHub gives us 20 machines at once, shared with every pull request's checks. This workflow uses 6
+at most; give any other mistakes run a `max-parallel` too.
+
+The reviewer still hunts for mistakes of their own; this doesn't replace that.
 
 ## What fails the run
 

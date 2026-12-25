@@ -100,7 +100,7 @@ describe("every rulebook week camp records can hold", () => {
   const DONT_FIT = {
     // Not in this piece: special days, imports, seasons with several programs.
     "special days": 5,
-    "an imported week": 13,
+    "an imported week": 14,
     "other programs' places": 43,
     // Setup no camp can have: Salesforce's own rules refuse it too.
     "not a value setup takes: activities.length": 1,
@@ -315,6 +315,27 @@ describe("the same save twice", () => {
     assert.equal(before[0]?.rows[0]?.["savedBy"], OWNER);
     await local.records.save(change);
     assert.deepEqual(await local.run(kept), before);
+  });
+
+  it("a week kept with no reasons, saved again with none: nothing is written", async () => {
+    const camp = benchCamp("small");
+    const built = generated({ ...camp, seen: "" }, 1);
+    const { local, opened: first } = await put({
+      ...camp,
+      schedule: {
+        option: 1,
+        notes: null,
+        days: camp.schedule.days.map((day, d) => ({
+          ...day,
+          items: built.days[d]?.items ?? [],
+          rows: built.days[d]?.rows ?? []
+        }))
+      }
+    });
+    assert.deepEqual(
+      await local.records.save({ ...built, seen: first.seen, notes: null }),
+      { answer: { seen: first.seen } }
+    );
   });
 
   it("after setup changed: nothing is saved, and it isn't told of a setup it never saw", async () => {
@@ -786,6 +807,11 @@ describe("the tables' own rules", () => {
       "text for a number",
       `UPDATE "activity" SET "length" = 'two'`,
       /cannot store TEXT/
+    ],
+    [
+      "an early-week count of 0",
+      `UPDATE "activity" SET "earlyWeekCount" = 0`,
+      /CHECK/
     ],
     [
       "two seasons of one name",

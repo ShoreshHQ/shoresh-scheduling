@@ -1,0 +1,27 @@
+name: Rerun when GitHub had no Mac
+
+# Reruns "CI on GitHub's Macs" when GitHub cancelled a job it never started. A job that ran is
+# never rerun (scripts/ci-mac-retry.js; docs/ci-setup.md, rule CI-11). GitHub always runs main's
+# copy of this file and, below, of the script, never a pull request's.
+on:
+  workflow_run:
+    workflows: ["CI on GitHub's Macs"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun the Mac checks GitHub never started
+    if: ${{ github.event.workflow_run.conclusion != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/ci-mac-retry.js "$RUN_ID"
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}

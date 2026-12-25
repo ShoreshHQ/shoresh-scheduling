@@ -44,7 +44,7 @@ the old engine.
 | `steps/*.json`   | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
 | `seats/*.json`   | Ported: 597 of 597 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
 | `progress.json`  | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
-| `runs.json`      | Ported: @@ of @@ pass, whole Generates at chosen amounts of work                                                                                                                                                                        |
+| `runs.json`      | Ported: 31 of 31 pass, whole Generates at chosen amounts of work                                                                                                                                                                        |
 | `why/*.json`     | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 | `campWords/`     | Rules area from Apex: 30 of 30 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
 | `seatRules/`     | Rules area from Apex: 119 of 119 pass (door calls `seatLimit`, `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`, `placeClashes`, `clearEarlier`, `linkedChoiceEdit`)               |
@@ -116,7 +116,7 @@ cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
 
-The long proofs (the old build against the new on thousands of fresh seeds, and deliberate mistakes
+The long proofs (the rules every week keeps, on thousands of fresh seeds, and deliberate mistakes
 that the tests must catch) need not queue for the Mac: `gh workflow run engine-proof.yml` runs them in
 parallel on GitHub's Linux runners (`scripts/engine-proof.sh`, `skills/engine-proof/SKILL.md`).
 
