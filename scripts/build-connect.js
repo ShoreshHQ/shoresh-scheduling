@@ -425,7 +425,7 @@ function bump(files) {
 /**
  * Makes the folder match `files` and nothing else: a file is written only when it differs (so a
  * second build in step with this one, in another Jest run, leaves it alone), each by a rename so
- * nobody reads half of one, and one build at a time. The folder is never empty while it happens.
+ * nobody reads half of one, and one build at a time.
  */
 function writeFolder(files, to = TO) {
   fs.mkdirSync(to, { recursive: true });
