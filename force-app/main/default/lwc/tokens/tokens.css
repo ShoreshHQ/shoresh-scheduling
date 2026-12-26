@@ -248,7 +248,7 @@
 }
 
 /* The needs-a-look mark (design guide §3, word walk W3): the bronze dot, 6 px, the same on a
-   cell's corner, beside a count and on a menu entry. It carries no words; its words are on hover
+   beside a count, on a menu entry and on Publish. It carries no words; its words are on hover
    or focus and in assistive text. One mark, one meaning: Guessed has its own mark below. */
 .scheduler-look-mark {
   display: inline-block;
@@ -257,19 +257,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--scheduler-caution-mark);
-}
-
-/* Changed since (something changed after it was finished): a hollow ring in the mark bronze, the
-   dot's size, so it never reads as needs a look, with or without colour (CORE-6.14). */
-.scheduler-changed-mark {
-  display: inline-block;
-  flex: none;
-  box-sizing: border-box;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid var(--scheduler-caution-mark);
-  background: transparent;
 }
 
 /* Guessed (from an imported file, until Looks right): a small solid corner in the text colour,
@@ -291,11 +278,6 @@
   .scheduler-guess-mark {
     forced-color-adjust: none;
     background: CanvasText;
-  }
-
-  .scheduler-changed-mark {
-    forced-color-adjust: none;
-    border-color: CanvasText;
   }
 }
 

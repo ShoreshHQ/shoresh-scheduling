@@ -89,10 +89,6 @@ ul {
   white-space: nowrap;
 }
 
-.mark {
-  transform: translateY(-3px);
-}
-
 /* A line to look at can be long: it wraps, one item tall at least. */
 .look-row {
   white-space: normal;

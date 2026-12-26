@@ -774,9 +774,9 @@ describe("c-week-editor: special days and events", () => {
   });
 });
 
-// What needs a look is said by the Why list and Build's spoken name; its row's mark is the menu's,
-// and the Build button itself carries none (Greg, 2026-12-26).
-describe("Build's spoken name and row's mark go with what they are about", () => {
+// What needs a look is said by the Why list and Build's spoken name; neither the Build button nor its
+// row carries a dot (Greg, 2026-12-26).
+describe("Build's spoken name goes with what it is about", () => {
   const fixed = (id, name) => ({ kind: "F", id, name, gone: false });
   const items = [
     fixed("f1", "Flagpole"),
@@ -796,7 +796,7 @@ describe("Build's spoken name and row's mark go with what they are about", () =>
     const build = q(element, '[data-id="build-menu"]');
     const why = q(element, '[data-id="why"]');
     return {
-      // The button has no mark of its own: only the row inside the menu has one.
+      // Neither the button nor its row has a mark.
       button: build.mark,
       mark: !!why && why.mark,
       name: build.alternativeText,
@@ -805,7 +805,7 @@ describe("Build's spoken name and row's mark go with what they are about", () =>
   };
   const MARKED = {
     button: undefined,
-    mark: true,
+    mark: false,
     name: expect.stringMatching(/^Build, needs a look: .*Open/),
     why: true
   };

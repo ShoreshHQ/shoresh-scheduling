@@ -11,18 +11,13 @@ import { LightningElement, api } from "lwc";
  * (WCAG 1.4.1). The dot is the tokens' needs-a-look mark (.scheduler-look-mark, c/tokens),
  * the same everywhere (word walk W3: one mark, one meaning; Guessed has its own corner).
  *
- * label: a few words in the camp's terms ("Not set up for Bunk 2"). open: the row it sits on has
- * focus or is highlighted, so the tooltip shows. focusable: the dot is its own tab stop (when the
- * row around it isn't focusable itself). inCell: the dot sits in a grid cell, which carries
- * focus and taps: a tap goes to the cell (whose focus shows the words), so the dot never swallows
- * a tap meant for the cell; while the words show because the cell has keyboard focus, Escape hides
- * them and still reaches the cell (where it also puts back what was picked up), so one press does
- * both; and the words open toward the cell, wrapping, so the grid's edge never cuts them off.
+ * label: a few words in the camp's terms ("Same name as another"). focusable: the dot is its own
+ * tab stop (when the row around it isn't focusable itself). The schedule screens draw none but
+ * Publish's (Greg, 2026-12-26).
  */
 export default class Dot extends LightningElement {
   @api label;
   @api focusable = false;
-  @api inCell = false;
   @api shape = "dot";
 
   hovered = false;
@@ -30,19 +25,6 @@ export default class Dot extends LightningElement {
   focused = false;
   // Escape closed the words; they stay closed until the pointer, focus, or row moves on.
   dismissed = false;
-  _open = false;
-
-  /** The row the dot sits on has focus or is highlighted. */
-  @api
-  get open() {
-    return this._open;
-  }
-  set open(value) {
-    if (!!value !== this._open) {
-      this.dismissed = false;
-    }
-    this._open = !!value;
-  }
 
   connectedCallback() {
     // Escape closes the words wherever focus is (the row, or the dot), as tooltips must.
@@ -51,11 +33,8 @@ export default class Dot extends LightningElement {
     this.onKey = (event) => {
       if (event.key === "Escape" && this.showTip) {
         this.dismissed = true;
-        // Through to the cell only when its keyboard focus brought the words up.
-        if (!(this.inCell && this._open)) {
-          event.stopPropagation();
-          event.preventDefault();
-        }
+        event.stopPropagation();
+        event.preventDefault();
       }
     };
     window.addEventListener("keydown", this.onKey, true);
@@ -73,14 +52,15 @@ export default class Dot extends LightningElement {
     return (
       !!this.label &&
       !this.dismissed &&
-      (this._open || this.hovered || this.tapped || this.focused)
+      (this.hovered || this.tapped || this.focused)
     );
   }
 
   /** The words can be pointed at only when the pointer brought them up (hover or tap). */
   get tipClass() {
-    const where = this.inCell ? "tip-area tip-area_cell" : "tip-area";
-    return this.hovered || this.tapped ? `${where} tip-area_pointer` : where;
+    return this.hovered || this.tapped
+      ? "tip-area tip-area_pointer"
+      : "tip-area";
   }
 
   get tabIndex() {
@@ -110,10 +90,6 @@ export default class Dot extends LightningElement {
    * neither is taken as a click on the row (picking an activity, say).
    */
   handleTap(event) {
-    // In a grid cell the tap is the cell's (its focus shows the words).
-    if (this.inCell) {
-      return;
-    }
     // A click on the words themselves is left alone.
     if (event.target.closest && event.target.closest(".tip-area")) {
       return;

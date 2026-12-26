@@ -130,11 +130,7 @@
     </template>
     <template lwc:if={notPlaced}>
       <div class="not-placed" role="status" data-id="not-placed">
-        <c-dot
-          label="Not placed: the cell was taken"
-          focusable
-          data-id="not-placed-dot"
-        ></c-dot>
+        <p data-id="not-placed-words">Not placed: the cell was taken</p>
         <ul>
           <template for:each={notPlaced} for:item="line">
             <li key={line.key}>{line.text}</li>
@@ -275,13 +271,9 @@
                 <span class="frame-name"
                   >{block.name}
                   <template lwc:if={block.overlaps}>
-                    <c-dot
-                      data-id="overlaps"
-                      shape="overlap"
-                      label={block.overlapLabel}
-                      focusable
-                    ></c-dot> </template
-                ></span>
+                    <span data-id="overlaps">· {block.overlapLabel}</span>
+                  </template></span
+                >
                 <span class="frame-buttons">
                   <button
                     type="button"
@@ -348,12 +340,9 @@
                 <span class="frame-name"
                   >{station.name}
                   <template lwc:if={station.sameName}>
-                    <c-dot
-                      data-id="same-name"
-                      label="Same name as another"
-                      focusable
-                    ></c-dot> </template
-                ></span>
+                    <span data-id="same-name">· Same name as another</span>
+                  </template></span
+                >
                 <span class="frame-buttons">
                   <button
                     type="button"

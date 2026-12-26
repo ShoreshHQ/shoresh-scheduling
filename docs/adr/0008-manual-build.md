@@ -1522,3 +1522,14 @@ goals or limits (the desktop's grey 0 is gone). A zero that asks for attention i
 (CORE-6.13), so the counter shows its under line (since W2 worded _N short_) and _N over_ only
 when there is one, on screen and in what the AI connector reads; a camp's typed minimum of 0 is a
 value and still shows.
+
+## Amendment (2026-12-26, one dot on the schedule screens)
+
+Greg, 2026-12-26: "see the dot on music in this picture - it goes. the only dot I want to see is the
+one on publish". Every bronze dot this ADR promises on Manual Build (parts 3, 6, 20 and the typing
+box's _Not set up for <bunk>_ option, the not-placed and left-out lists, the drawer tiles' over
+dot) is no longer drawn; the schedule screens show no dot but Publish's "Changed since published".
+Each one's words are kept without a dot: the Why list names each problem and takes you to its cell;
+the not-placed and left-out lists open with their words; the option says _Not set up for <bunk>_
+beside its name; a tile says it is over its limit in its spoken name. See ADR 0015's amendment of
+the same date and CORE-6.14.

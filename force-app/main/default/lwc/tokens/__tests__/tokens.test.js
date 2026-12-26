@@ -169,17 +169,11 @@ describe("c/tokens", () => {
       expect(contrast(mark, colour(surface))).toBeGreaterThanOrEqual(3)
     );
     expect(contrast(mark, "#ffffff")).toBeGreaterThanOrEqual(3);
-    // Both marks are drawn in it, not in the lighter bronze kept for borders.
+    // The mark is drawn in it, not in the lighter bronze kept for borders.
     const rule = (name) =>
       new RegExp(`\\${name}\\s*\\{([^}]*)\\}`).exec(css)[1];
     expect(rule(".scheduler-look-mark")).toContain(
       "background: var(--scheduler-caution-mark)"
-    );
-    expect(rule(".scheduler-changed-mark")).toContain(
-      "var(--scheduler-caution-mark)"
-    );
-    expect(rule(".scheduler-changed-mark")).toContain(
-      "background: transparent"
     );
   });
 

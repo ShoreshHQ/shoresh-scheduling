@@ -511,3 +511,29 @@ mark. These choices above are superseded; the text above is kept as it was decid
 Rules: CORE-6.12 (one phrase, its count what is left), CORE-6.13 (no zero that asks for
 attention), CORE-6.14 (one mark, one meaning) in `docs/protocol/core.md`; the marks' contrast is
 tested in `shoreshTokens.test.js`.
+
+## Amendment (2026-12-26, the schedule screens' one dot)
+
+Greg, pointing at the bronze dot on the Music tile in Generated Schedule's drawer, 2026-12-26: "see
+the dot on music in this picture - it goes. the only dot I want to see is the one on publish". And,
+about problems left after a rainy day: "that is what we are supposed to know and to do. we cannot
+solve everything, we can help make the choice knowable". These supersede the text above wherever it
+promises a dot on a schedule screen; the text is kept as it was decided.
+
+- **The schedule screens** (Generated Schedule, Manual Build, a special day's or event's schedule)
+  **draw no dot except Publish's "Changed since published".** Gone: the drawer tiles' dot (an
+  activity over its limit), the Build menu's row, the over rows in its list, the not-placed and
+  left-out lists' dots, the typing box's _Not set up for <bunk>_ dot, the special schedule's overlap
+  and same-name dots, and the schedule menu's _Changed since: setup_ ring on the entry and at the
+  foot (the ring, `.shoresh-changed-mark`, is no longer drawn anywhere). Choice 8's ring is
+  superseded the same way.
+- **The words stay (CORE-6.1).** The Build menu's list still names each problem and takes you to
+  its cell. Where a dot carried words they are plain text: the not-placed and left-out lists open
+  with them, the typing box's option says _Not set up for <bunk>_ beside its name, a period's or
+  station's row says _Overlaps another Period_ or _Same name as another_ beside its name, and a
+  tile says it over its limit in its spoken name. No badge, icon, colour or border takes a dot's
+  place.
+- **Other screens are unchanged** (setup, Elective Seats, imports, versions): their dots stay until
+  Greg decides. The chosen-item dot in a pop-up menu is a check mark by another name and stays.
+
+Rule: CORE-6.14 in `docs/protocol/core.md`.

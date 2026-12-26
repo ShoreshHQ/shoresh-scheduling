@@ -44,7 +44,7 @@
   padding: 0 var(--scheduler-space-control-x);
 }
 
-/* After Start a blank week: what could not be placed, with the "needs a look" dot. */
+/* After Start a blank week: what could not be placed, its words first. */
 .not-placed {
   margin-bottom: var(--scheduler-s4);
   padding: var(--scheduler-s2) var(--scheduler-s3);

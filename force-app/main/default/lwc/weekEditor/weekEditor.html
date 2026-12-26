@@ -115,7 +115,6 @@
               <template lwc:if={showChecks}>
                 <c-rail-sub
                   label={lookWords}
-                  mark={lookMarked}
                   hidden={nothingToLookAt}
                   data-pop-rows={lookRow}
                   data-rail-sub
@@ -697,7 +696,7 @@
                 >{option.label}</span
               >
               <template lwc:if={option.tag}>
-                <c-dot label={option.tag} open={option.highlighted}></c-dot>
+                <span data-id="option-tag">{option.tag}</span>
               </template>
             </li>
           </template>

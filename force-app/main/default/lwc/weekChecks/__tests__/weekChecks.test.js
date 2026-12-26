@@ -189,11 +189,11 @@ describe("c-week-checks: the counter", () => {
     expect(under[0].getAttribute("aria-label")).toBe(
       "Swim: 3 short · 2 groups"
     );
-    // Soccer: one a week at most, Bunk 1 has two: 2 of 1, 1 over, with the corner.
+    // Soccer: one a week at most, Bunk 1 has two: 2 of 1, 1 over, said in words, no dot.
     expect(text(q(element, '[data-id="over"]'))).toBe("1over");
     const over = q(element, 'button[data-activity="a2"]');
     expect(text(over)).toBe("Soccer1 over · 1 group");
-    expect(over.querySelector(".scheduler-look-mark")).not.toBeNull();
+    expect(over.querySelector(".scheduler-look-mark")).toBeNull();
     expect(over.getAttribute("aria-label")).toBe("Soccer: 1 over · 1 group");
     expect(text(q(element, '[data-id="look"]'))).toBe("1to look at");
     expect(qa(element, ".look-row").map(text)).toEqual([

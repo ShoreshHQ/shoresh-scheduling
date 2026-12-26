@@ -30,6 +30,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Schedule screens (Generated Schedule, Manual Build, a special day's or event's schedule) draw no
+  dot except Publish's "changed since published": the Build menu's problem rows, the drawer's tiles, the
+  Match To Setup entry and the not-placed and left-out lists say it in plain words instead
+  (Greg, 2026-12-26).
+
 - Every screen now follows the one look: the same type, colours and spacing, buttons that stand on
   their own are 32 px tall at every window width, and a focus ring stays visible in Windows high
   contrast mode (2026-12-26).

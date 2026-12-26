@@ -5530,12 +5530,6 @@ async function measureLocks() {
         const lock = c.querySelector(window.__own(".cell-lock c-lock"));
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(window.__own(".cell-dot c-dot"));
-        const mark =
-          corner &&
-          (corner.shadowRoot || corner).querySelector(
-            '[data-id="corner-mark"]'
-          );
         return {
           key: c.dataset.cell,
           cell: box(inner),
@@ -5547,8 +5541,7 @@ async function measureLocks() {
             st.outlineStyle !== "none" &&
             parseFloat(st.outlineWidth) > 0,
           lock: svg && seen(svg) ? box(svg) : null,
-          name: nameEl && nameEl.textContent.trim() ? box(nameEl) : null,
-          mark: mark ? (seen(mark) ? box(mark) : "hidden") : null
+          name: nameEl && nameEl.textContent.trim() ? box(nameEl) : null
         };
       });
       return { cells, dots };
@@ -5562,7 +5555,6 @@ async function judgeLocks(S, name, found, dots) {
   }
   const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
   const wrong = [];
-  let withMark = 0;
   found.forEach((c) => {
     if (!c.lock) {
       wrong.push(`${c.key}: no padlock`);
@@ -5579,12 +5571,6 @@ async function judgeLocks(S, name, found, dots) {
       wrong.push(`${c.key}: the padlock is not in the bottom-right corner`);
     if (c.name && overlap(c.lock, c.name))
       wrong.push(`${c.key}: the padlock covers the name`);
-    if (c.mark === "hidden") wrong.push(`${c.key}: the corner mark is hidden`);
-    else if (c.mark) {
-      withMark += 1;
-      if (overlap(c.lock, c.mark))
-        wrong.push(`${c.key}: the padlock covers the corner mark`);
-    }
   });
   if (args.includes("--shots")) {
     await page.screenshot({ path: join(shotsDir, "locked-cell.png") });
@@ -5593,21 +5579,11 @@ async function judgeLocks(S, name, found, dots) {
     await shot(S, "Lock look");
     results.fail(S, name, wrong.join("; ") + ".");
   } else {
-    results.pass(
-      S,
-      name,
-      `${found.length} locked cell(s), ${withMark} with the corner mark as well.`
-    );
+    results.pass(S, name, `${found.length} locked cell(s).`);
   }
-  const clean =
-    "A locked cell shows its padlock and no mark; the grid has no needs-a-look dot";
-  const marked = found.filter((c) => c.mark);
-  if (marked.length || dots) {
-    results.fail(
-      S,
-      clean,
-      `${dots} dot(s) on the grid; marked: ${marked.map((c) => c.key).join(", ") || "none"}.`
-    );
+  const clean = "A locked cell shows its padlock; the grid has no dot";
+  if (dots) {
+    results.fail(S, clean, `${dots} dot(s) on the grid.`);
   } else {
     results.pass(
       S,

@@ -273,12 +273,6 @@
     var(--scheduler-raise);
 }
 
-.tile-mark {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-
 .no-matches {
   margin: 0;
   align-self: center;

@@ -11,6 +11,7 @@ import { downloadWorkbook } from "c/download";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
+import { drawnDots } from "test-support/week-editor";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/SpecialScheduleController.openPlan", () => apex(), {
@@ -217,7 +218,11 @@ describe("c-special-schedule", () => {
     expect(
       [...list.querySelectorAll("li")].map((li) => li.textContent)
     ).toEqual(["Art · Cedar · Opening", "Art · Cedar · Opening"]);
-    expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
+    // Its words are plain text first, with no dot (Greg, 2026-12-26).
+    expect(q(element, '[data-id="not-placed-words"]').textContent).toBe(
+      "Not placed: the cell was taken"
+    );
+    expect(drawnDots(element).outsidePublish).toEqual([]);
     await expect(element).toBeAccessible();
   });
 
@@ -390,10 +395,20 @@ describe("c-special-schedule", () => {
     await flush();
     const marked = (selector, attr) =>
       [...element.shadowRoot.querySelectorAll(selector)]
-        .filter((li) => li.querySelector("c-dot"))
+        .filter((li) =>
+          li.querySelector("[data-id=overlaps], [data-id=same-name]")
+        )
         .map((li) => li.dataset[attr]);
     expect(marked("li[data-block]", "block")).toEqual(["b1", "b2"]);
     expect(marked("li[data-station]", "station")).toEqual(["g1", "g2"]);
+    // Said in plain words beside the name, with no dot.
+    expect(drawnDots(element).outsidePublish).toEqual([]);
+    expect(
+      element.shadowRoot.querySelector("[data-id=overlaps]").textContent
+    ).toBe("· Overlaps another Period");
+    expect(
+      element.shadowRoot.querySelector("[data-id=same-name]").textContent
+    ).toBe("· Same name as another");
   });
 
   it("taking out a period with something in it asks first", async () => {
