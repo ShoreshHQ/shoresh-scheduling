@@ -538,10 +538,10 @@ promises a dot on a schedule screen; the text is kept as it was decided.
   only dot I want to see is the one on publish") it became the check mark the left menu draws for
   Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as
   checked (`aria-checked`). One rule, `.scheduler-pop-row[aria-checked="true"]`, draws it, so it
-  changed in every menu built from that row: the week pickers (`c-rail-picker`) of Generated
-  Schedule, Manual Build, Saved versions, Elective Seats (Week and Set) and Choices import (Set,
-  Week, Schedule); the Build menu's options and the Edit menu's checked rows on the two build
-  screens; and Elective Seats' Versions rows. Their dots other than that one are unchanged.
+  changed in every menu built from that row: every picker (`c-rail-picker`) on Generated
+  Schedule, Manual Build, Saved versions, Elective Seats and Choices import, Build's options on
+  Generated Schedule, and Elective Seats' Versions rows (the Edit menus have no checked rows).
+  Their dots other than that one are unchanged.
   "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening
   Update to match setup; `read_week_checks` lists it first too, on the same condition.
 
