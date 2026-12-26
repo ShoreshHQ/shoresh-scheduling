@@ -53,11 +53,19 @@ function fill(bar, names) {
     room = Math.floor(room / 2);
   }
   if (leftAt(room) > whole) {
-    // An arrow alone is wider than no name at all: what that hid.
-    room += Math.max(0, Math.floor(roomLeft(bar)));
-    // Two names each took all of it.
-    for (let left = leftAt(room); left < -1; left = leftAt(room)) {
-      room -= Math.ceil(-left);
+    // An arrow alone is wider than no name at all: what that hid, as much of it as fits, since two
+    // names each take it. Halved each time, so it ends however little there is.
+    let more = Math.max(0, Math.floor(roomLeft(bar)));
+    if (leftAt(room + more) >= 0) {
+      room += more;
+      more = 0;
+    }
+    while (more > 1) {
+      const half = Math.floor(more / 2);
+      if (leftAt(room + half) >= 0) {
+        room += half;
+      }
+      more -= half;
     }
   }
   if (leftAt(room) <= whole) {

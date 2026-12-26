@@ -146,6 +146,73 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
+  // At 280 a bar may have no room for all of it: the page still answers, and says so in its picture.
+  for (const key of ["small", "medium"] as const) {
+    it(`never stops the page on the narrowest phones, in the ${key} camp`, () =>
+      chrome.walked(
+        DESK,
+        async (page) => {
+          const past: Record<string, number> = {};
+          const narrow = async (screen: string): Promise<void> => {
+            for (const width of [360, 320, 280]) {
+              await page.setViewportSize({ width, height: 900 });
+              const edit = page
+                .locator('[data-id="edit-menu"]:visible button')
+                .first();
+              await page.waitForTimeout(500);
+              const name = `${screen}-${key}-${String(width)}`;
+              await picture(page, `narrow-${name}`);
+              // Pressed by key, as one past the edge is out of a finger's reach.
+              await edit.press("Enter");
+              await page
+                .locator('[data-id="edit-menu"] [aria-expanded="true"]')
+                .first()
+                .waitFor();
+              await page.keyboard.press("Escape");
+              past[name] = Math.round(
+                await pastMargin(page.locator("body")).catch(() => 0)
+              );
+            }
+            await page.setViewportSize(DESK);
+          };
+          await built(page);
+          await narrow("generated");
+          await go(page, "electiveSeats");
+          await page.locator('[data-id="primary"]:visible').click();
+          await page
+            .locator('[data-id="status"]:visible')
+            .getByText(/^\d+ of \d+ placed\.$/)
+            .waitFor();
+          await narrow("seats");
+          await go(page, "specialEvents");
+          const day = page
+            .locator('[data-id="special-days"] tr[data-row]')
+            .last()
+            .locator("input")
+            .first();
+          await day.fill("Color War");
+          await day.press("Enter");
+          await page
+            .getByRole("button", {
+              name: /Color War.*details|Details.*Color War/i
+            })
+            .first()
+            .click();
+          await page.locator('[data-id="open-schedule"]').click();
+          await weekOn(page, "special-schedule").cells.first().waitFor();
+          await narrow("special");
+          console.log("past the margin", JSON.stringify(past));
+          assert.deepEqual(
+            Object.entries(past).filter(
+              ([name, over]) => over > 0 && !name.endsWith("280")
+            ),
+            []
+          );
+        },
+        { at: `try/${key}/` }
+      ));
+  }
+
   it("keeps a mark wholly inside its button, level with the word and clear of it", () =>
     chrome.walked(
       DESK,

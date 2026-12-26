@@ -1742,6 +1742,45 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     return element;
   }
 
+  it("ELECT-4.13: whom Assign moved is Week 1's alone, and there again on coming back to it", async () => {
+    const weekOne = assignedView({ closedOfferingIds: ["o1"] });
+    weekOne.times = weekOne.times.map((time) => ({
+      ...time,
+      offeringIds: ["o2", "o3"]
+    }));
+    const weekTwo = assignedView({ run: WEEK_TWO_RUN });
+    const element = await renderTwoWeeks(weekOne, weekTwo);
+    let after;
+    assignSeats.mockImplementation(({ request }) => {
+      const seats = JSON.parse(request).seats.map((one, n) => ({
+        ...one,
+        id: `n${n}`,
+        locked: false
+      }));
+      after = { ...weekOne, revision: 3, seats };
+      return Promise.resolve(after);
+    });
+    const moved = () =>
+      $$(element, '[data-list="moved"] button').map((row) => text(row));
+    $(element, 'c-rail-pop[data-id="build-menu"]').dispatchEvent(
+      new CustomEvent("select", { detail: { value: "assign-again" } })
+    );
+    await flush();
+    await flush();
+    const were = ["Ari Brookfield", "Eli Marblecrest", "Maya Fernwood"];
+    expect(moved()).toEqual(were);
+    openRun.mockImplementation(({ runId }) =>
+      Promise.resolve(runId === "r2" ? weekTwo : after)
+    );
+    element.openWeek("w2", "e1");
+    await flush();
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w2");
+    expect(moved()).toEqual([]);
+    element.openWeek("w1", "e1");
+    await flush();
+    expect(moved()).toEqual(were);
+  });
+
   it("ELECT-5.12: Week 1's refused Finalize, answered on Week 2, offers no Assign again there and names its seats", async () => {
     const element = await render({ view: assignedView() });
     let refuse;

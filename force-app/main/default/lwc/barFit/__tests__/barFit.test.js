@@ -223,6 +223,34 @@ describe("c/barFit", () => {
     );
   });
 
+  // An endless loop can't be timed out from outside: the bar itself refuses to be measured for ever.
+  it.each([
+    ["one name", [60]],
+    ["two names that share a width", [60, 44]]
+  ])("%s, at its arrow alone and still too wide: it ends there", (_, names) => {
+    const bar = barOf(200, NEEDS);
+    const until = Date.now() + 2000;
+    bar.lastElementChild.getBoundingClientRect = () => {
+      if (Date.now() > until) {
+        throw new Error("Still measuring after 2 seconds");
+      }
+      const room = Math.min(
+        ...["--scheduler-bar-gives", "--scheduler-bar-label-two"].map((one) =>
+          parseFloat(bar.style.getPropertyValue(one) || "1024")
+        )
+      );
+      const shown = names.reduce(
+        (sum, one) => sum + Math.max(20, Math.min(one, room)),
+        0
+      );
+      // The others alone are past the edge.
+      return { right: bar.dataset.fold === "3" ? 220 + shown : 999 };
+    };
+    new BarFit().watch(bar, "same");
+    expect(bar.dataset.fold).toBe("3");
+    expect(bar.style.getPropertyValue("--scheduler-bar-gives")).toBe("0px");
+  });
+
   it("gives every name its width back on a wide window", () => {
     const bar = barOf(200, NEEDS);
     const fit = new BarFit();
