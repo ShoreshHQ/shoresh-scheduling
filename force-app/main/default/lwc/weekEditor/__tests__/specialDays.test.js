@@ -135,13 +135,19 @@ describe("c-week-editor: special days and events", () => {
       "Tue · Visiting Day"
     );
     expect(pills[1].getAttribute("aria-label")).toBe(
-      "Tue · Visiting Day, Jun 30"
+      "Tue, Visiting Day, Jun 30"
     );
-    // WCAG 2.5.3: each name begins with the words on its pill.
+    // The hover text, said as its description, has the full day.
+    expect(pills[0].getAttribute("title")).toBe("Monday, Jun 29");
+    expect(pills[1].getAttribute("title")).toBe(
+      "Tuesday, Jun 30, Visiting Day"
+    );
+    // WCAG 2.5.3: each name begins with the words on its pill, a comma where the pill has its dot.
     for (const pill of pills) {
-      expect(pill.getAttribute("aria-label")).toMatch(
-        new RegExp(`^${pill.textContent.replace(/\s+/g, " ").trim()}`)
-      );
+      const seen = pill.textContent.replace(/\s+/g, " ").trim();
+      expect(
+        pill.getAttribute("aria-label").startsWith(seen.replace(" ·", ","))
+      ).toBe(true);
     }
   });
 

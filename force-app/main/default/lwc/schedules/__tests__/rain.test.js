@@ -131,6 +131,7 @@ describe("c-schedules: a rainy day's raindrop", () => {
       ["Tue, Jun 30, rainy day", true],
       ["Wed, Jul 1", false]
     ]);
+    expect(pills[1].title).toBe("Tuesday, Jun 30, rainy day");
     await expect(element).toBeAccessible();
   });
 

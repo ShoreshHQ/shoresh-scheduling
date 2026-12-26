@@ -91,7 +91,7 @@
  *   open, for docs/design/screens/);
  * - the Saved versions page's raindrop (issue #129; ADR 0005 §14, ADR 0019 choice 9): on a version made
  *   for the check (by Apex, through the server's own day save) with the first bunk's Monday first
- *   time block switched to Gym games, the rain plan, the Monday pill is named "…, rainy day" and
+ *   time block switched to Gym games, the rain plan, the Monday pill ("Mon") is named "…, rainy day" and
  *   carries the drop; Daily View draws one raindrop, before Gym games, said "Gym games, rain plan";
  *   so does Group View for that bunk and Activity View for Gym games (before the bunk's name);
  *   axe on each. The version is deleted after;
@@ -5873,8 +5873,8 @@ async function schedulesPage() {
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
       await openVersion(CHECK_VERSION);
-      // "Tue" and the special day's flag on the rail, named "Tuesday, Jun 30, <special day>".
-      const tuesday = named(new RegExp(`^Tuesday\\b.*, ${CHECK_DAY}$`), {
+      // "Tue" and the special day's flag on the rail, named "Tue, Jun 30, <special day>" (its title says "Tuesday, Jun 30").
+      const tuesday = named(new RegExp(`^Tue\\b.*, ${CHECK_DAY}$`), {
         tag: "button"
       });
       if (
@@ -5901,7 +5901,7 @@ async function schedulesPage() {
       }
       await axe("Saved versions, a day a special day replaces");
       if (
-        !(await tabTo(named(/^Monday\b/, { tag: "button" }), {
+        !(await tabTo(named(/^Mon\b/, { tag: "button" }), {
           max: 10,
           back: true
         }))
@@ -6170,7 +6170,7 @@ async function schedulesRain() {
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
       await openVersion(CHECK_RAIN_VERSION);
-      const rainyMonday = named(/^Monday\b.*, rainy day$/, { tag: "button" });
+      const rainyMonday = named(/^Mon\b.*, rainy day$/, { tag: "button" });
       const monday =
         (await tabTo(rainyMonday, { max: 40, back: true })) ||
         (await tabTo(rainyMonday, { max: 40 }));

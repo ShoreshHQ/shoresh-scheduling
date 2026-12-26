@@ -1018,12 +1018,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         ...day,
         // A day a special day replaces carries its name: "Fri · Visiting Day".
         special: named && ` · ${named}`,
-        // Said as it is seen, "Tue · Visiting Day", then the date (WCAG 2.5.3).
-        name: [`${day.short}${named ? ` · ${named}` : ""}`, day.sub]
-          .filter(Boolean)
-          .join(", "),
+        // Said from what is seen, "Tue, Visiting Day", then the date (WCAG 2.5.3); the full day is its title.
+        name: [day.short, named, day.sub].filter(Boolean).join(", "),
         pressed: String(day.index === this.dayIndex),
-        title: named,
+        title: [day.label, day.sub, named].filter(Boolean).join(", "),
         className: [
           "scheduler-item pill",
           day.index === this.dayIndex && "pill_on scheduler-raised",

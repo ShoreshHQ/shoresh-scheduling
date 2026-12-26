@@ -90,6 +90,26 @@ async function keeps(page: Page, wanted: object[]): Promise<void> {
   assert.deepEqual(await now(), wanted);
 }
 
+/** The seats screen, assigned, with an elective open and the others along the bottom. */
+async function openedWithTiles(page: Page): Promise<void> {
+  await page.locator('c-roots [data-card="weeks"]').waitFor();
+  await goAnywhere(page, "generatedSchedule");
+  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="publish-menu"]:visible').waitFor();
+  await page.waitForTimeout(900);
+  await goAnywhere(page, "electiveSeats");
+  await page.locator(id("primary")).click();
+  await page
+    .locator(id("status"))
+    .getByText(/^\d+ of 37 placed\.$/)
+    .waitFor();
+  await page
+    .locator('tr[data-offering="of1"] button[data-cell]')
+    .last()
+    .click();
+  await page.locator(id("tile")).first().waitFor();
+}
+
 describe("electives, walked", () => {
   let chrome: Chrome;
   before(async () => {
@@ -935,4 +955,130 @@ describe("electives, walked", () => {
         }
       ));
   }
+  // A mark in a tile's corner is never written over by a long name (the mark is drawn by the
+  // screen only when an elective is over its seats, so this puts one where it would sit).
+  it("keeps a long name off the mark in a tile's corner, on a desktop", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await openedWithTiles(page);
+        const overlaps = await page.evaluate(() => {
+          const found: Element[] = [];
+          const look = (root: ParentNode): void => {
+            found.push(...root.querySelectorAll('[data-id="tile"]'));
+            for (const one of root.querySelectorAll("*")) {
+              if (one.shadowRoot) look(one.shadowRoot);
+            }
+          };
+          look(document);
+          return [...new Set(found)]
+            .filter((one) => one.getClientRects().length > 0)
+            .map((tile) => {
+              const name = tile.querySelector(".tile-name");
+              const mark = document.createElement("span");
+              mark.className = "scheduler-look-mark tile-mark";
+              if (name === null) {
+                return true;
+              }
+              name.classList.add("tile-name_marked");
+              tile.append(mark);
+              const text = document.createRange();
+              text.selectNodeContents(name);
+              const m = mark.getBoundingClientRect();
+              return [...text.getClientRects()].some(
+                (r) =>
+                  r.left < m.right &&
+                  r.right > m.left &&
+                  r.top < m.bottom &&
+                  r.bottom > m.top
+              );
+            });
+        });
+        assert.ok(overlaps.length >= 2);
+        assert.deepEqual(overlaps.filter(Boolean), []);
+      },
+      { start: (page) => page.route("**/camps/medium.json", renameNature) }
+    ));
+
+  // A short phone with many long-named tiles: the row scrolls, its last tile is reached by key, and
+  // the campers are still there above it.
+  it("keeps campers in view above a scrolling row of long-named tiles, on a short phone", () =>
+    chrome.walked(
+      { width: 320, height: 568, touch: true },
+      async (page) => {
+        await openedWithTiles(page);
+        const done = await page.evaluate(() => {
+          const find = (selector: string): Element[] => {
+            const found: Element[] = [];
+            const look = (root: ParentNode): void => {
+              found.push(...root.querySelectorAll(selector));
+              for (const one of root.querySelectorAll("*")) {
+                if (one.shadowRoot) look(one.shadowRoot);
+              }
+            };
+            look(document);
+            return [...new Set(found)].filter(
+              (one) => one.getClientRects().length > 0
+            );
+          };
+          const [first] = find('[data-id="tile"]');
+          const before = find('[data-id="tile"]').length;
+          const item = first?.parentElement;
+          for (let n = 0; n < 6; n++) {
+            item?.parentElement?.append(item.cloneNode(true));
+          }
+          return [before, find('[data-id="tile"]').length];
+        });
+        assert.deepEqual(done, [done[0], (done[0] ?? 0) + 6]);
+        assert.ok((done[0] ?? 0) >= 2, String(done));
+        const last = page.locator(id("tile")).last();
+        await last.focus();
+        const state = await page.evaluate(() => {
+          const find = (selector: string): Element[] => {
+            const found: Element[] = [];
+            const look = (root: ParentNode): void => {
+              found.push(...root.querySelectorAll(selector));
+              for (const one of root.querySelectorAll("*")) {
+                if (one.shadowRoot) look(one.shadowRoot);
+              }
+            };
+            look(document);
+            return [...new Set(found)].filter(
+              (one) => one.getClientRects().length > 0
+            );
+          };
+          const [row] = find('[data-id="tiles"]');
+          const tiles = find('[data-id="tile"]');
+          let at = document.activeElement;
+          while (at?.shadowRoot?.activeElement) {
+            at = at.shadowRoot.activeElement;
+          }
+          const end =
+            at !== null && tiles.includes(at)
+              ? at.getBoundingClientRect()
+              : undefined;
+          const box = row?.getBoundingClientRect();
+          const top = box?.top ?? 0;
+          const campers = find('[data-id="name"]').filter((one) => {
+            const r = one.getBoundingClientRect();
+            return r.height > 0 && r.top >= 0 && r.bottom <= top;
+          });
+          return {
+            scrolls: (row?.scrollHeight ?? 0) > (row?.clientHeight ?? 0),
+            reached:
+              end !== undefined &&
+              box !== undefined &&
+              end.top >= box.top - 0.5 &&
+              end.bottom <= box.bottom + 0.5 &&
+              end.bottom <= window.innerHeight,
+            campers: campers.length
+          };
+        });
+        await picture(page, "tiles-short-phone");
+        assert.ok(state.scrolls, JSON.stringify(state));
+        assert.ok(state.reached, JSON.stringify(state));
+        assert.ok(state.campers >= 3, JSON.stringify(state));
+      },
+      { start: (page) => page.route("**/camps/medium.json", renameNature) }
+    ));
 });

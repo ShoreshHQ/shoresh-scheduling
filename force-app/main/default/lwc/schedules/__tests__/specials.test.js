@@ -162,6 +162,7 @@ describe("c-schedules: special days and events", () => {
       ["Tue", "Tue, Jun 30, Field Day", true],
       ["Wed", "Wed, Jul 1", false]
     ]);
+    expect(pills(element)[1].title).toBe("Tuesday, Jun 30, Field Day");
     expect(q(element, '[data-id="special-line"]')).toBeNull();
     pills(element)[1].click();
     await flush();

@@ -404,6 +404,18 @@ describe("a tile's spoken name", () => {
   });
 });
 
+// A name leaves room for the mark in its tile's corner, only where there is a mark.
+describe("a tile's name beside its mark", () => {
+  it("is set short of the mark on an elective over its seats, and only there", async () => {
+    const view = await open();
+    const marked = ["o2", "o3", "o4"].filter((id) =>
+      view.tile(id).querySelector(".tile-name_marked")
+    );
+    expect(marked).toEqual(["o2"]);
+    expect(view.tile("o2").querySelector(".tile-mark")).not.toBeNull();
+  });
+});
+
 describe("an elective along the bottom", () => {
   // As the page answers "open": the same time, the other elective.
   const answer = (view, own, tiles) => {

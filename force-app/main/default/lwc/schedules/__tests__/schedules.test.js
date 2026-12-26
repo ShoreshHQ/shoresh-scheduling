@@ -368,6 +368,9 @@ describe("c-schedules", () => {
       ["Tue", "Tue, Jun 30"],
       ["Wed", "Wed, Jul 1"]
     ]);
+    expect(
+      qa(element, '[data-id="day-pills"] button').map((b) => b.title)
+    ).toEqual(["Monday, Jun 29", "Tuesday, Jun 30", "Wednesday, Jul 1"]);
     // WCAG 2.5.3: each name begins with the words on its pill.
     for (const pill of qa(element, '[data-id="day-pills"] button')) {
       expect(

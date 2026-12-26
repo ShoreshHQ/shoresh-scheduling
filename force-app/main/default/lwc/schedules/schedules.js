@@ -419,6 +419,10 @@ export default class Schedules extends LightningElement {
         .filter(Boolean)
         .join(", "),
       specialText: day.special ? ` · ${day.special}` : "",
+      // Under the pointer, and said as its description: the full day.
+      title: [`${day.label}, ${day.sub}`, day.special, day.rain && "rainy day"]
+        .filter(Boolean)
+        .join(", "),
       className:
         day.index === this.dayIndex
           ? "scheduler-item pill scheduler-raised"

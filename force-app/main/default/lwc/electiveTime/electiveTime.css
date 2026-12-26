@@ -297,6 +297,11 @@ ul {
   overflow-wrap: anywhere;
 }
 
+/* The mark sits in the corner (6 px wide, 6 px in): a long name wraps short of it. */
+.tile-name_marked {
+  padding-right: 12px;
+}
+
 .tile-words {
   flex: none;
   align-self: flex-end;
@@ -357,8 +362,11 @@ ul {
     padding: var(--scheduler-s1) var(--scheduler-s2);
   }
 
-  .tile-name {
+  /* On a phone the mark is a box in the row, not in the corner. */
+  .tile-name,
+  .tile-name_marked {
     min-width: 0;
+    padding-right: 0;
   }
 
   .tile-words {
