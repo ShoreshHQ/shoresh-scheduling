@@ -186,12 +186,12 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **353 of the rulebook's 435 week cases are stored and opened the same.**
-- **349 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
-- **313 of those are built to the rulebook's own week.** The other 36 are compared only with a fresh full
-  build by the same core: 34 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+- **361 of the rulebook's 443 week cases are stored and opened the same.**
+- **357 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **313 of those are built to the rulebook's own week.** The other 44 are compared only with a fresh full
+  build by the same core: 42 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
-- Only one case has an elective set in it, so electives are the least proven part.
+- Only two cases have an elective set in them, so electives are the least proven part.
 
 The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
 hold setup no camp can have, or a deleted group's row (which `setup-store.test.ts` has a case of).
@@ -432,6 +432,9 @@ Gates, not advice: until each is true, no real camp's data goes in.
   activities, before the engine's notes (at most about 120 KB): 22 bunks with 8 time blocks for 5 days are 27 KB, and
   for 56 days 304 KB; 60 bunks with 10 time blocks for 56 days are 374 KB, so with full notes about 490 KB. Most of it
   is the list of activities, said again for each day. Settle it by saying that list once for the week.
+- **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
+  an old week there can hold one time block or group twice. From then on, and from the first import here,
+  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
 
 ## Planned
 

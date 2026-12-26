@@ -89,15 +89,9 @@ fn draw_ties(st: &WeekState, scarce: &[(Act, f64)]) -> (Vec<(Scarce, f64)>, Tabl
         draws.set(id.clone(), stream.next_draw());
     }
     let tie = |id| draws.get(id).copied().unwrap_or_default();
-    let scarce = scarce.iter().map(|&(act, at_once)| {
-        let named = board.named_act(act);
-        let seats = Scarce {
-            act,
-            named,
-            at_once,
-        };
-        (seats, tie(&board.act(act).id))
-    });
+    let scarce = scarce
+        .iter()
+        .map(|&(act, at_once)| (Scarce { act, at_once }, tie(&board.act(act).id)));
     let groups = board.grid_groups().map(|g| tie(board.group_id(g)));
     (scarce.collect(), Table::new(groups.collect(), 0.0))
 }
@@ -212,10 +206,10 @@ fn seats(
     free: &[Slot],
     wants: &Table<Group, Vec<Scarce>>,
 ) -> Vec<Option<Act>> {
-    let named = |x: &Weighed| x.scarce.named;
-    let mut can_wait: IdSet<Act> = weighed.iter().map(named).collect();
+    let act = |x: &Weighed| x.scarce.act;
+    let mut can_wait: IdSet<Act> = weighed.iter().map(act).collect();
     let critical = weighed.iter().filter(|x| x.urgency >= 1.0 - 1e-9);
-    let critical = critical.map(named);
+    let critical = critical.map(act);
     critical.for_each(|a| can_wait.remove(a));
 
     let mut matching = Matching::new(st, wants);
@@ -338,17 +332,19 @@ mod tests {
         st.place(swim, g1, st.period_id(1, "b0"));
         assert_eq!(owed(&st, swim, g1), 0.0);
     }
-    /// GEN-4.4: the cells a group has left are this period's too. One with two of them (a day can
-    /// list a block twice) has more to spare than one with one, whatever the draws say.
+    /// GEN-4.4: the cells a group has left are this period's and the later ones'. One with two of them
+    /// has more to spare than one with one, whatever the draws say.
     #[test]
-    fn gen_4_4_this_periods_cells_count_as_left() {
-        let st = ready(&camp(&["g1", "g2"], 1, 1, &seats_of_one(&["art"])));
-        let here = periods_to_fill(&st).remove(0);
-        let (one, two) = (here[0], here[1]);
+    fn gen_4_4_the_group_with_fewest_cells_left_is_first() {
+        let mut c = camp(&["g1", "g2"], 1, 2, &seats_of_one(&["art"]));
+        c["days"][0]["items"] = json!([{ "kind": "S", "id": "s", "name": "Show" }]);
         let ties = Table::new(vec![0.1, 0.2], 0.0);
-        let first = |here: Vec<Slot>| free_groups(&st, &[], &ties, &[here])[0].group;
-        assert_eq!(first(vec![one, two]), one.group);
-        assert_eq!(first(vec![one, one, two]), two.group);
+        for (rows, first) in [([",1", ","], "g1"), ([",", ",1"], "g2")] {
+            c["days"][0]["rows"] = json!(rows);
+            let st = ready(&c);
+            let free = free_groups(&st, &[], &ties, &periods_to_fill(&st));
+            assert_eq!(free[0].group, st.group_id(first));
+        }
     }
 
     /// GEN-4.4: a period no group has a cell to fill in isn't one of those left.
@@ -371,7 +367,6 @@ mod tests {
         let st = ready(&camp(&["g1"], 1, 1, &seats_of_one(&["art", "swim"])));
         let [art, swim] = ["art", "swim"].map(|id| Scarce {
             act: st.act_id(id),
-            named: st.act_id(id),
             at_once: 1.0,
         });
         let wants = Table::new(vec![vec![swim, art]], Vec::new());

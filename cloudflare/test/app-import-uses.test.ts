@@ -184,10 +184,45 @@ describe("Undo keeps what is used by", () => {
       );
       undid(await undo(importId), {
         removed: 3,
-        keptInUse: ["Cricket", "Pitch", "Yaks"]
+        keptInUse: ["Cricket", "Pitch", "Yaks"].map(
+          (one) => `${one} (Field Day uses it)`
+        )
       });
     });
   }
+
+  it("a special day, said so though a week uses it as a rain plan too", async () => {
+    const importId = await save([
+      activity("Crafts"),
+      {
+        ...activity("Kites", { RainPlan__c: "Crafts" }),
+        fields: { Name: "Kites", Length__c: 1, Outdoor__c: true }
+      }
+    ]);
+    const { activities } = await camp.setup(SEASON);
+    await put(
+      special("specialDays", planOf("g00", named(activities, "Crafts").id))
+    );
+    weekKept("mine", {
+      days: [
+        {
+          date: "2026-07-07",
+          blocks: [
+            { id: "b1", name: "A", startTime: "09:00", endTime: "09:45" }
+          ],
+          groups: [{ id: "g00", name: "Theirs" }],
+          items: [
+            { kind: "A", id: named(activities, "Kites").id, name: "Kites" }
+          ],
+          rows: ["1"],
+          locks: []
+        }
+      ]
+    });
+    undid(await undo(importId), {
+      keptInUse: ["Crafts (Field Day uses it)", "Kites"]
+    });
+  });
 
   it("a special event that is there, and a day one is on", async () => {
     const importId = await save([row("Location", "Pitch")]);
@@ -516,5 +551,11 @@ describe("a second import won't take out an activity in", () => {
       }
     ]);
     await refused("Kites is on Mine");
+    // And Undo keeps it, as no one special day's: that one may be gone.
+    const { lastImport } = (await ask("ImportController.getSetupToReview", {
+      seasonId: SEASON,
+      campId: "camp"
+    })) as Read;
+    undid(await undo(String(lastImport?.["Id"])), { keptInUse: ["Kites"] });
   });
 });

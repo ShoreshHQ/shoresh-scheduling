@@ -104,3 +104,20 @@ export const WITH_SWIM = [
   FLAGPOLE,
   { kind: "A", id: "a1", name: "Swim", gone: false }
 ];
+
+/** Bunk 1 at Swim, Soccer, then Swim on Monday, their two places in these areas of camp. */
+export function walkingDraft([swimArea, soccerArea]) {
+  const placed = ({ id, name }) => ({ kind: "A", id, name, gone: false });
+  const [swim, , soccer] = ACTIVITIES;
+  return {
+    ...draft([placed(swim), placed(soccer)], ["1,2,1", ",,"]),
+    activityRecords: [
+      { Id: swim.id, Name: swim.name, Location__c: "lake" },
+      { Id: soccer.id, Name: soccer.name, Location__c: "field" }
+    ],
+    locationRecords: [
+      { Id: "lake", Name: "Lake", GroupsThatFit__c: 9, Area__c: swimArea },
+      { Id: "field", Name: "Field", GroupsThatFit__c: 9, Area__c: soccerArea }
+    ]
+  };
+}

@@ -634,7 +634,7 @@ Manual Build passes none of these and behaves as before.
 - **Nobody's lock is covered unseen.** When a save comes back as a conflict and a cell the edit
   touches is locked on the server but was not locked when the edit was made, the edit is not sent
   again, not even by Use yours: it is dropped (no Undo step left, no lock shown for it) and said
-  as "<cell> is locked." (the same words as any other refusal, naming that cell). This holds for
+  as "Locked: <cell>" (the same words as any other refusal, naming that cell). This holds for
   an Undo and a Redo too. A conflict that changed no lock on the cells it touches is sent again
   as before, after its question if there is one. An edit sent again with nothing new to ask is
   given up after two more tries ("Your change wasn't saved: ... The <week word> kept changing"), rather than sent
@@ -651,8 +651,8 @@ Manual Build passes none of these and behaves as before.
   `locksBefore` whenever it is sent: first, after a wait behind a slow save, again after a
   question or a tool worked out again, and for an Undo or Redo (the locks on screen when it was
   pressed). Never the newest locks the server has since sent, which would cover a lock that
-  arrived while the edit waited. The server then refuses and the editor says "<cell> is locked."
-- **A clash with another director's hand edit ends in "<cell> is locked."** (coordinator call). A
+  arrived while the edit waited. The server then refuses and the editor says "Locked: <cell>"
+- **A clash with another director's hand edit ends in "Locked: <cell>"** (coordinator call). A
   hand edit locks the cell it changes, so when two directors change one cell the second one's edit
   is refused with the same words, with no keep-theirs / use-yours question. Reason: the question
   would let the second director cover a lock the first one made on purpose, and a lock is only
@@ -1053,6 +1053,8 @@ pointer events with a pointerId (as Safari sends them), and touch.
 
 ## Choices (part 7: the rail, Edit and the counter, 2026-10-21)
 
+_Where things are changed on 2026-12-25: part 13._
+
 Design build step 2a (ADR 0015 is step 1). Source: Greg's decisions 36 to 41 (wiki
 `projects/shoresh-scheduling-sf.md`, "round 13 with rail layout B"), the visual spec in
 `docs/design/` (`manual-build.html` `#b` and `#open`, `spacing-spec.md`,
@@ -1441,6 +1443,43 @@ place it). Now: both weeks in one query, the copy saves into the days as read, t
 season's activities already read (`GeneratedSetup.rules`), and the set read for the check is the
 one placed (`SlotRules.withEvents(edits, known)`). Three queries fewer (39 to 36), four with an
 elective set (40 to 36); `ManualWeekStartTest` asserts 36 for both.
+
+## Choices (part 13: one bar for every schedule, 2026-12-25)
+
+Greg, on pictures of the running app: the bar above a schedule took two lines and changed height with
+the view; "all of the schedule bars needs to be synced"; "let's pull edit out to be it's own menu";
+"let's spread them out a little more so that it fills the space? but also moves with screen sizing";
+"no two lines. if you want the message there, keep a place it". This replaces part 7's points 2
+and 4 to 8 for where things are; what each control does and says is unchanged.
+
+1. **The order.** Week, the days, Daily / Bunk / Activity, **Build**, **Edit**, the place for a
+   message, **Publish**. Generated Schedule, Manual Build, Saved versions, a special day's or event's
+   own schedule and Elective seats all take it from `c/scheduleBar`; a bar leaves out what its screen
+   can't do.
+2. **The week is a drop-down**, as every other choice, without the arrows either side. In Bunk View
+   and Activity View the bunk or the activity is chosen in the days' place.
+3. **Two menus, by who does the work.** Edit is what the director does by hand (Undo, Redo, Copy,
+   Paste, Lock, Clear). Build is what Shoresh does (Rebuild, Try Another, Fill The Open Cells, Rainy
+   Day…, the options tried, Start Over), after what there is to know: **Why**, the counter's list,
+   and **Movement**, the changes of area, which is never marked. A row that opens a list opens it
+   beside the menu (`c-rail-sub`).
+4. **What needs a look is marked on Build**, and its spoken name says what. The mark takes no room. On
+   Manual Build only a problem marks it (over, to look at, a note): Open and short are the week not
+   done yet, and are counted in the menu.
+5. **Publish holds what takes the week out**: Publish (or when it was published, and Unpublish), then
+   Print, Excel and Versions. They stay when the week can't be published.
+6. **One line, spread.** The free width is shared evenly between the groups; Week is at the left
+   edge, Publish at the right. What can change keeps its widest room (the week's name, the days of a
+   short week, Publish becoming Published, a message), so only the window's width moves anything. Too
+   narrow with no space left, the days become a drop-down, then the views, then (a phone) the thin
+   lines go and a message floats at the foot of the window (`c/barFit`, measured, since a camp's own
+   words decide how long the bar is).
+7. **A message is cut to its place** and shows whole on hover and focus; its buttons never are
+   (`c-bar-note`, WEEK-6.4).
+
+Checked by `generatedSchedule/__tests__/bar.test.js` (every control the old bar had, and where it is),
+`weekChecks.test.js` (each kind of line brings the mark), `barFit`, `barNote`, `railSub` and
+`publishMenu` tests, and in a real browser by `cloudflare/app/test/bar-walk.test.ts`.
 
 ## Choices that are hard to undo after release
 

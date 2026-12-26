@@ -2,8 +2,8 @@
 
 /*
  * The schedule inside a special day or event (design-research special-r1 special-day.html): the
- * week editor's rail and grid, with the way back and the name at the rail's left, Saved, Import
- * and Download at its right, the time blocks (and stations) under the grid, then the notes.
+ * week editor's bar and grid, with the way back and the name at the bar's left, Saved and
+ * Download at its right, the time blocks (and stations) under the grid, then the notes.
  * Everything in the design system's words (ADR 0015).
  */
 :host {
@@ -41,8 +41,27 @@
   height: 14px;
 }
 
+/* A phone: the way back is its arrow, still read out in words, and the name has the room. */
+@media (max-width: 40em) {
+  .back {
+    justify-content: center;
+    min-width: var(--scheduler-control-h);
+  }
+
+  .back-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .plan-name {
+  max-width: var(--scheduler-bar-label-max, none);
   margin: 0 var(--scheduler-s2);
+  /* Level with the bar's words, which sit over their arrows on a phone (c/scheduleBar). */
+  padding-bottom: var(--scheduler-bar-word-up, 0);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -66,7 +85,7 @@
 /* A line on the message row, as on Manual Build. */
 .problem-row {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--scheduler-space-in-group);
 }

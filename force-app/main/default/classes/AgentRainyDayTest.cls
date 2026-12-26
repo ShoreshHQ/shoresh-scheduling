@@ -296,7 +296,7 @@ private class AgentRainyDayTest {
       List<Object> answer = send(new AgentRainyDay(), body);
       Test.stopTest();
       Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
-      Assert.areEqual('Group A · Monday · Period 2 is locked.', answer[1]);
+      Assert.areEqual('Locked: Group A · Monday · Period 2', answer[1]);
       Assert.areEqual(a('Gym games'), monday(draftId)[0]);
       Assert.isTrue(versionsOf(draftId).isEmpty(), 'No version kept');
     }

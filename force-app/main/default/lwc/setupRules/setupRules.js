@@ -763,8 +763,13 @@ export function rainPlanChoices(activities, held) {
     .map(rainPlanOption);
 }
 
+/** How many days a program runs in a whole week. */
+export function daysAWeek(program) {
+  return WEEKDAYS.filter((day) => program[FIELD.Program[day]]).length;
+}
+
 function runsOnADay(program) {
-  return WEEKDAYS.some((day) => program[FIELD.Program[day]]);
+  return daysAWeek(program) > 0;
 }
 
 /**

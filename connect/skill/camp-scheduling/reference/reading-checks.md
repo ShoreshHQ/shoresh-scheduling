@@ -6,9 +6,12 @@ placed", what is still needed, priorities met, and its lines:
 - **Open:** a cell nothing fills, each with one reason (CORE-6.2).
 - **Still needed / under:** a group short of an activity's minimum this week.
 - **Over:** past an activity's maximum. The maximum may be exceeded, and it is shown (CORE-4.7).
-- **To look at:** clashes; a staff member leading two activities at once (CORE-6.20); a group
-  changing area of camp often in a day (CORE-6.21); setup changed since; rain plan full.
+- **To look at:** clashes; a staff member leading two activities at once (CORE-6.20); setup changed
+  since; rain plan full.
 - **Notes:** such as a blank groups fit read as 1.
+- **Movement:** groups that change area of camp often in a day (CORE-6.21): a note, never a problem.
+  Nothing to accept or fix; say it only when asked about it, or apart from the problems. Once one
+  place has an area, a place with none is the rest of camp.
 
 ## How to pass them on
 

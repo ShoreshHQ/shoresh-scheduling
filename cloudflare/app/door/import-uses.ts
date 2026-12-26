@@ -17,15 +17,23 @@ export interface Used {
   readonly days: readonly Schedule["days"][number][];
 }
 
-/** Each special day's and event's own schedule, with where it is, as Apex PlanUses says it. */
+/**
+ * Each special day's and event's own schedule, with where it is, as Apex PlanUses says it, and whose it
+ * is: no one's once a week is published with it.
+ */
 export function plansIn(
   camp: CampInTab,
   draft: Draft,
   schedules: readonly Schedule[]
-): { readonly where: string; readonly plan: Plan }[] {
+): {
+  readonly where: string;
+  readonly whose: string | null;
+  readonly plan: Plan;
+}[] {
   const now = (["SpecialDay", "SpecialEvent"] as const).flatMap((term) =>
     draft.rows(term).map(({ name, plan }) => ({
       where: `is in ${String(name)}'s plan`,
+      whose: String(name),
       plan: plan as Plan | null
     }))
   );
@@ -35,11 +43,12 @@ export function plansIn(
       ? []
       : specials.map(({ plan }) => ({
           where: `is on ${its.name ?? ""}`,
+          whose: null,
           plan
         }));
   });
-  return [...now, ...published].flatMap(({ where, plan }) =>
-    plan === null ? [] : [{ where, plan }]
+  return [...now, ...published].flatMap(({ where, whose, plan }) =>
+    plan === null ? [] : [{ where, whose, plan }]
   );
 }
 
@@ -66,17 +75,20 @@ function inRuns(camp: CampInTab, schedules: readonly Used[]): unknown[] {
   ];
 }
 
-/** `draft`: setup as it is by then, so a place an activity has gone back from isn't used by it. */
+/**
+ * What is used, by id, each with the special day or event whose own schedule uses it, if one does.
+ * `draft`: setup as it is by then, so a place an activity has gone back from isn't used by it.
+ */
 export function usedBy(
   camp: CampInTab,
   built: readonly Used[],
   schedules: readonly Schedule[],
   draft: Draft
-): Set<string> {
-  const used = new Set<string>();
-  const add = (id: unknown): void => {
+): Map<string, string | null> {
+  const used = new Map<string, string | null>();
+  const add = (id: unknown, by: string | null = null): void => {
     if (typeof id === "string") {
-      used.add(id);
+      used.set(id, used.get(id) ?? by);
     }
   };
   const all = [...built, ...schedules];
@@ -89,12 +101,15 @@ export function usedBy(
       });
     }
   }
-  for (const { plan } of plansIn(camp, draft, schedules)) {
-    [...plan.groups, ...plan.items].forEach(({ id }) => {
-      add(id);
-    });
+  for (const { plan, whose } of plansIn(camp, draft, schedules)) {
+    for (const { id } of [...plan.groups, ...plan.items]) {
+      add(id, whose);
+      add(draft.row("Activity", id)?.["location"], whose);
+    }
   }
-  inRuns(camp, all).forEach(add);
+  inRuns(camp, all).forEach((id) => {
+    add(id);
+  });
   // Its campers are in the season itself.
   camp.kept("campers").forEach(({ season }) => {
     add(season);

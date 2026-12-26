@@ -15,9 +15,9 @@ pub fn walks_added(st: &WeekState, a: Act, g: Group, p: Period) -> i8 {
     }
     let day = board.periods_of(board.day_of(p));
     let area = |&q: &Period| area_at(st, g, q);
-    let first = board.index_of(p).unwrap_or(0);
+    let first = board.index_of(p);
     let before = day.iter().take(first).rev().find_map(area);
-    let last = board.covers(a, p).last().and_then(|q| board.index_of(q));
+    let last = board.covers(a, p).last().map(|q| board.index_of(q));
     let after = last.and_then(|last| day.iter().skip(last + 1).find_map(area));
     let walk = |x: Option<&str>, y| i8::from(x.zip(y).is_some_and(|(x, y)| x != y));
     walk(before, here) + walk(here, after) - walk(before, after)

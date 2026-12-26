@@ -40,9 +40,9 @@ describe("the camps of a real size, walked", () => {
           const open = Object.values(built).filter((one) => one === "Open");
           assert.ok(open.length <= 3, `${String(open.length)} open`);
 
-          await week.choose("edit-menu", '[data-id="rainy-day"]');
+          await week.choose("build-menu", '[data-id="rainy-day"]');
           await week.within
-            .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+            .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
             .first()
             .click();
           // Room indoors for all of it: none is said to be full.
@@ -56,12 +56,9 @@ describe("the camps of a real size, walked", () => {
           assert.notDeepEqual(wet, built);
           await picture(page, `real-3-${key}-rainy-day`);
 
-          const publish = week.within.locator('[data-id="publish"]');
           const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-          const published = week.within.locator(
-            '[data-id="published-menu"] [data-id="button"]'
-          );
-          await publish.click();
+          const { published } = week.out;
+          await week.out.publish();
           await ask.or(published).first().waitFor();
           if (await ask.isVisible()) {
             await ask.locator('[data-id="yes"]').click();

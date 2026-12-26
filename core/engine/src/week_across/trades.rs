@@ -9,12 +9,12 @@ use crate::week_state::{Act, Group, WeekState};
 /// day and time block first, then the same group, else the chain's first), and keeps its own
 /// reason.
 pub(super) fn note(st: &mut WeekState, group: Group, act: Act, moves: &[SearchMove]) {
-    let cut = |m: &SearchMove| st.board.cut(m.cell);
+    let sides = |m: &SearchMove| st.board.sides(m.cell);
     let opened = moves.iter().filter(|m| m.from.is_some() && m.to.is_none());
     let mut opened: Vec<&SearchMove> = opened.collect();
     for filled in moves.iter().filter(|m| m.from.is_none() && m.to.is_some()) {
-        let then = |m: &&SearchMove| cut(m).period == cut(filled).period;
-        let theirs = |m: &&SearchMove| cut(m).group == cut(filled).group;
+        let then = |m: &&SearchMove| sides(m).1 == sides(filled).1;
+        let theirs = |m: &&SearchMove| sides(m).0 == sides(filled).0;
         let at = opened.iter().position(then);
         let at = at.or_else(|| opened.iter().position(theirs)).unwrap_or(0);
         if at < opened.len() {
@@ -23,10 +23,8 @@ pub(super) fn note(st: &mut WeekState, group: Group, act: Act, moves: &[SearchMo
     }
     let count = st.sessions(group, act);
     for m in opened {
-        let cut = st.board.cut(m.cell);
-        let left = st.board.cell(cut.group, cut.period);
         let trade = Trade { group, act, count };
-        st.search.trade_open.set(left, trade);
+        st.search.trade_open.set(m.cell, trade);
     }
 }
 
@@ -34,14 +32,13 @@ pub(super) fn note(st: &mut WeekState, group: Group, act: Act, moves: &[SearchMo
 mod tests {
     use serde_json::json;
 
-    use super::super::tests::{moved, week_of};
+    use super::super::tests::{moved, week};
     use super::*;
 
     /// The cells kept as trades for g's Swim after a chain left these Open and filled this one.
     fn traded(opened: &[(&str, usize, &str)], filled: Option<(&str, usize, &str)>) -> Vec<String> {
         let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 }]);
-        let blocks = ["b0", "b1", "0", "0|b"];
-        let mut st = week_of(2, &blocks, &["g", "h", "k"], &acts, &json!([]));
+        let mut st = week(2, &["g", "h", "k"], &acts, &json!([]));
         let opened = opened.iter().map(|&(g, d, b)| (g, d, b, "swim", ""));
         let filled = filled.map(|(g, d, b)| (g, d, b, "", "swim"));
         let moves: Vec<SearchMove> = opened.chain(filled).map(|m| moved(&st, m)).collect();
@@ -61,12 +58,5 @@ mod tests {
         assert_eq!(of(Some(("g", 0, "b0"))), ["h|0|b1", "g|1|b1"]);
         assert_eq!(of(Some(("g", 1, "b0"))), ["h|0|b1", "h|0|b0"]);
         assert_eq!(of(Some(("k", 1, "b0"))), ["g|1|b1", "h|0|b0"]);
-    }
-
-    /// The cell kept is the one the opened cell's key names, as it reads back: with a "|" in the
-    /// block's id, another.
-    #[test]
-    fn a_trade_is_kept_by_the_cell_its_key_names() {
-        assert_eq!(traded(&[("h", 0, "0|b")], None), ["h|0|0"]);
     }
 }

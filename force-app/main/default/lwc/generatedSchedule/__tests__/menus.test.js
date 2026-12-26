@@ -94,7 +94,7 @@ describe("the Generated Schedule screen's menus, open", () => {
     const element = await render();
     await open(find(element, '[data-id="build-menu"]'));
     expect(
-      find(element, '[data-id="option"] [role="menuitemradio"]')
+      find(element, '[data-id="build-menu"] [role="menuitemradio"]')
     ).not.toBeNull();
     await expect(element).toBeAccessible();
   });

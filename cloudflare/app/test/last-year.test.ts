@@ -24,7 +24,16 @@ const GROUPS = ["Acorns", "Badgers", "Marmots"];
 /** A sheet for each day: a row for each time, a column for each group, `cell` saying what is in one. */
 const week = (
   cell: (group: number, time: number, day: number) => string,
-  { times = TIMES, groups = GROUPS } = {}
+  {
+    times = TIMES,
+    groups = GROUPS,
+    friday
+  }: {
+    readonly times?: readonly string[];
+    readonly groups?: readonly string[];
+    /** Friday's own times, when it has some. */
+    readonly friday?: readonly string[];
+  } = {}
 ): Buffer =>
   workbook(
     Object.fromEntries(
@@ -32,7 +41,7 @@ const week = (
         day,
         [
           ["Time", ...groups],
-          ...times.map((time, t) => [
+          ...((day === "Friday" ? friday : null) ?? times).map((time, t) => [
             time,
             ...groups.map((_, g) => cell(g, t, d))
           ])
@@ -106,6 +115,25 @@ async function setupNow(page: Page) {
     groups: names(setup?.groups ?? []),
     activities: names(setup?.activities ?? []),
     versions: (await versionsKept(page)).length
+  };
+}
+
+/** The special days, the days they are on, and the linked choices kept in this tab. */
+async function keptOf(page: Page) {
+  const { camp, rows } = await keptIn(page);
+  const { setup } = (camp?.seasons[0] ?? {}) as {
+    setup?: { specialDays: Named; specialDates: readonly { day: string }[] };
+  };
+  return {
+    specialDays: setup?.specialDays.map(({ name }) => name) ?? [],
+    dates: setup?.specialDates.map(({ day }) => day) ?? [],
+    linked: rows
+      .flatMap(({ kind, row }) =>
+        kind === "linkedChoices" && row !== null
+          ? [(row as { name: string }).name]
+          : []
+      )
+      .sort()
   };
 }
 
@@ -191,6 +219,90 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(sorted(undone.groups), sorted(answered.groups));
       assert.equal(undone.versions, 2);
     }));
+
+  // The double periods are linked whether or not another day has times of its own (INGEST-4.21).
+  for (const { what, shot, friday, brings } of [
+    {
+      what: "a short Friday as a special day",
+      shot: "short-friday",
+      friday: ["8:00-8:30", "8:40-9:10", "9:20-9:50"],
+      brings: {
+        specialDays: ["Week 1 Friday"],
+        dates: ["Friday"],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
+    },
+    {
+      what: "double periods as linked choices",
+      shot: "double-periods",
+      friday: null,
+      brings: {
+        specialDays: [],
+        dates: [],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
+    }
+  ]) {
+    it(`bring in ${what}, and a trip to set up`, () =>
+      chrome.walked(DESK, async (page) => {
+        // One more period, five minutes before Period 1: the two are a double period.
+        const times = ["7:10-7:55", ...TIMES];
+        const cell = (g: number, t: number, d: number): string => {
+          if (d === 1 && t < 2) {
+            return "Hiking, Fishing, Kayaking";
+          }
+          return d === 2 && t === 4 ? "Zoo Trip" : cellAt(g, t, d);
+        };
+        const sheet = (day: string, d: number): Cells => [
+          ["Time", "Acorns", "Badgers"],
+          ...((day === "Friday" ? friday : null) ?? times).map((time, t) => [
+            time,
+            cell(0, t, d),
+            cell(1, t, d)
+          ])
+        ];
+        await openLastYear(page);
+        await give(
+          page,
+          workbook(
+            Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)]))
+          )
+        );
+        await picture(page, `${shot}-1-review`);
+        if (friday !== null) {
+          await screen(page)
+            .getByRole("button", { name: /^Just this once/ })
+            .click();
+          await picture(page, `${shot}-2-answered`);
+        }
+        const nothing = { specialDays: [], dates: [], linked: [] };
+        assert.deepEqual(await keptOf(page), nothing);
+        await save(page, "Add");
+        await picture(page, `${shot}-3-saved`);
+        assert.deepEqual(await keptOf(page), brings);
+        await part(page, "continue").click();
+        const offered = page.locator("c-roots").getByText("Zoo Trip").first();
+        await offered.waitFor();
+        await picture(page, `${shot}-4-trip-on-roots`);
+        await page.locator('c-roots [data-id="undo-import"]').click();
+        await page
+          .locator("c-ask")
+          .getByRole("button", { name: /^Undo/ })
+          .click();
+        await page
+          .getByText("Import undone. Removed what it added", { exact: false })
+          .first()
+          .waitFor();
+        // Until Roots reads its table again after an Undo (branch fix/double-periods-own-times).
+        await page.locator('c-menu [data-screen="activities"]').click();
+        await offered.waitFor({ state: "hidden" });
+        await page.locator('c-menu [data-screen="roots"]').click();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await offered.waitFor({ state: "detached" });
+        await picture(page, `${shot}-5-undone`);
+        assert.deepEqual(await keptOf(page), nothing);
+      }));
+  }
 
   for (const { twice, file, same, says, many, each, example, asKept } of [
     {
@@ -359,7 +471,7 @@ describe("last year's schedules in Chrome", () => {
       );
     }));
 
-  it("leave nothing behind when the camp's day is up: not the import, its versions, nor a copied season", () =>
+  it("leave nothing behind when the camp's day is up: not the import, its versions, its special day, nor a copied season", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('[data-id="season-menu"]').click();
       await page.locator('[data-id="copy-season"]').click();
@@ -372,12 +484,18 @@ describe("last year's schedules in Chrome", () => {
       await form.waitFor({ state: "hidden" });
       await page.locator('c-menu [data-screen="roots"]').click();
       await openLastYear(page);
-      await give(page, week(cellAt));
+      // Friday has times of its own, so it comes in as a special day.
+      const friday = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];
+      await give(page, week(cellAt, { friday }));
+      await screen(page)
+        .getByRole("button", { name: /^Just this once/ })
+        .click();
       await save(page, "Add, 1 question for later");
       assert.deepEqual(
         (await seasonsNow(page)).map(({ name }) => name),
         ["Medium Camp", "Next Summer"]
       );
+      assert.deepEqual((await keptOf(page)).specialDays, ["Week 1 Friday"]);
       const { rows } = await keptIn(page);
       const kinds = new Set(rows.map(({ kind }) => kind));
       for (const kind of [

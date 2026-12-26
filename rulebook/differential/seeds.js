@@ -67,6 +67,8 @@ export function runSeeds(n) {
         // Camps whose build compared with, or kept, the imported week (step 8's floor, GEN-8.21).
         let floors = 0;
         const imports = {};
+        // Camps with a group whose day changes area of camp often (CORE-6.21).
+        let movement = 0;
         for (const seed of seeds) {
           const { kind, spec, input } = seededCamp(seed);
           kinds[kind] = (kinds[kind] || 0) + 1;
@@ -89,6 +91,7 @@ export function runSeeds(n) {
           if (answer.floor && answer.floor.used !== "none") {
             floors++;
           }
+          movement += answer.walks ? 1 : 0;
           // A cell left Open because the build's work ran out (why "budget") says so; it doesn't
           // claim nothing fits there (rulebook/README.md, "A week case"). The checker, written
           // for small camps that never run out, reads every Open cell as that claim.
@@ -121,7 +124,7 @@ export function runSeeds(n) {
         }
         // Said in the log, so a run shows what it covered.
         console.log(
-          `differential shard ${n + 1}: ${seeds.length} seeds, ${JSON.stringify(kinds)}, imported weeks ${JSON.stringify(imports)}, ${notOk} answered not ok, ${floors} built against an imported week, ${differ.length} differ, ${broken.length} invariants broken`
+          `differential shard ${n + 1}: ${seeds.length} seeds, ${JSON.stringify(kinds)}, imported weeks ${JSON.stringify(imports)}, ${notOk} answered not ok, ${floors} built against an imported week, ${movement} with movement, ${differ.length} differ, ${broken.length} invariants broken`
         );
         expect(few(differ)).toEqual([]);
         expect(few(broken)).toEqual([]);
@@ -130,6 +133,10 @@ export function runSeeds(n) {
         // The imported camps must reach the floor, or the import path goes untested.
         if (kinds.imported >= 5) {
           expect(floors).toBeGreaterThan(0);
+        }
+        // And some of the camps with areas, a group that moves about.
+        if (seeds.length >= 50) {
+          expect(movement).toBeGreaterThan(0);
         }
       }
     );

@@ -1,0 +1,34 @@
+<template>
+  <button
+    type="button"
+    role="menuitem"
+    class="scheduler-pop-row row"
+    aria-haspopup={popRole}
+    aria-expanded={expanded}
+    aria-controls="pop"
+    aria-label={alternativeText}
+    disabled={disabled}
+    onclick={handleClick}
+    onkeydown={handleRowKey}
+    data-id="button"
+  >
+    <template lwc:if={mark}>
+      <span class="scheduler-look-mark mark" aria-hidden="true"></span>
+    </template>
+    <span class="label">{label}</span>
+    <svg class="scheduler-chevron" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M4.5 3 7.5 6l-3 3"></path>
+    </svg>
+  </button>
+  <div
+    class="scheduler-pop pop"
+    id="pop"
+    role={popRole}
+    aria-label={label}
+    hidden={closed}
+    style={place}
+    data-id="pop"
+  >
+    <slot></slot>
+  </div>
+</template>

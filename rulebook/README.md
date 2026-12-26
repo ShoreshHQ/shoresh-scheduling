@@ -156,6 +156,15 @@ To add one, add its line with only each run's `work` and run `npm run rulebook:r
 (`harvest/makeRuns.js`), which answers every run again. CI checks the file in both engines
 (`__tests__/runs.test.js` and the Rust runner).
 
+A case may hold a camp the core refuses instead, with what its door says of it in place of `runs`:
+`"refused": { "says": "idTwice", "field": "groups" }` (GEN-1.14). Only the Rust runner checks those:
+the JavaScript engine is given only what Salesforce's own records say, and doesn't ask. Eight cases
+that once pinned the week of such a camp are kept this way (2026-12-25); beside them, `runs-026` to
+`runs-033` are the same camps with each id and date its own, at work that reaches the same steps.
+`runs-034` and `runs-038` reach what no other case does (a chain that can't lift a placement with a
+held cell, and one that lifts two placements at once); `runs-035` to `runs-037` once caught a mistake
+as random camps.
+
 ## A step 9 case
 
 `cases/why/<file>.json` holds, for each week case of `cases/week/<file>.json` (same id), protocol

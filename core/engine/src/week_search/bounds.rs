@@ -217,17 +217,14 @@ impl Bounds {
             }
         };
         let day = self.board.periods_of(self.day);
-        // A block id the day has twice is one period, at its last place.
-        let starts = |(t, &p): (usize, &Period)| {
-            self.starts.get(a).has(p) && self.board.index_of(p) == Some(t)
-        };
+        let starts = |p: &&Period| self.starts.get(a).has(**p);
         let long = self.board.length(a);
         if long == 1 {
-            let at = day.iter().enumerate().filter(|&x| starts(x));
-            return min(groups, at.fold(0.0, |n, (_, &p)| n + cap(p)));
+            let at = day.iter().filter(starts);
+            return min(groups, at.fold(0.0, |n, &p| n + cap(p)));
         }
         let caps = day.iter().map(|&p| cap(p)).collect();
-        let starts: Vec<bool> = day.iter().enumerate().map(starts).collect();
+        let starts: Vec<bool> = day.iter().map(|p| starts(&p)).collect();
         self.board.act(a).span * sessions_most(long, caps, &starts, groups)
     }
 }

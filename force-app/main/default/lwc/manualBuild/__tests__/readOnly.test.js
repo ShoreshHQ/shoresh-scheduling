@@ -4,7 +4,7 @@ import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
-import { find, findAll } from "test-support/week-editor";
+import { find, findAll, versionsOf } from "test-support/week-editor";
 import { draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
@@ -120,7 +120,7 @@ const q = (element, selector) => find(element, selector);
 const EDIT_CONTROLS = [
   '[data-id="edit-menu"]',
   '[data-id="publish"]',
-  '[data-id="versions"]',
+  "c-publish-menu",
   '[data-id="start-week"]',
   "c-build-palette"
 ];
@@ -163,7 +163,7 @@ describe("c-manual-build: an archived season (read-only)", () => {
     expect(q(element, '[data-id="edit-grid"]').editable).toBe(true);
     expect(q(element, '[data-id="edit-menu"]')).not.toBeNull();
     expect(q(element, '[data-id="publish"]')).not.toBeNull();
-    expect(q(element, '[data-id="versions"]')).not.toBeNull();
+    expect(versionsOf(element)).not.toBeNull();
     expect(q(element, "c-build-palette")).not.toBeNull();
   });
 });
