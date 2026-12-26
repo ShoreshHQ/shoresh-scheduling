@@ -1,5 +1,14 @@
 /** Week exceptions: what doesn't run must belong to the same season as the week. */
 public with sharing class WeekExceptionTriggerHandler {
+  // The order a refusal reads the targets in, as the first page's week-exceptions.ts does: a
+  // Map's keySet order is not promised, and the first sentence said must not depend on it.
+  private static final List<Schema.SObjectField> TARGET_ORDER = new List<Schema.SObjectField>{
+    WeekException__c.Group__c,
+    WeekException__c.Activity__c,
+    WeekException__c.Location__c,
+    WeekException__c.FixedActivity__c,
+    WeekException__c.RecurringActivity__c
+  };
   private static final Map<Schema.SObjectField, String> TARGETS = new Map<Schema.SObjectField, String>{
     WeekException__c.Group__c => 'Group',
     WeekException__c.Activity__c => 'Activity',
@@ -51,7 +60,7 @@ public with sharing class WeekExceptionTriggerHandler {
     );
     for (WeekException__c row : exceptions) {
       Week__c week = weeks.get(row.Week__c);
-      for (Schema.SObjectField field : TARGETS.keySet()) {
+      for (Schema.SObjectField field : TARGET_ORDER) {
         Id targetSeason = seasonByTarget.get((Id) row.get(field));
         if (
           week != null &&
