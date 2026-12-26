@@ -8,6 +8,7 @@ const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(
   __dirname,
@@ -41,6 +42,7 @@ if [ -n "$expr" ]; then jq -r "$expr" <"$file"; else cat "$file"; fi
 `;
 
 let at;
+let seal;
 let started;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -69,16 +71,14 @@ const calls = (kind) =>
     .map((l) => Number(l.split(" ")[0]));
 
 const waitFor = (args, extraEnv = {}) => {
-  const env = {
-    PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
+  const env = seal.env({
     FAKE: at,
     TMPDIR: at,
     WAIT_POLL_SECS: "0.1",
     // The tests' checks are called lint, tests and so on: the required names get their own tests.
     WAIT_REQUIRED_CHECKS: "",
     ...extraEnv
-  };
-  Object.keys(env).forEach((k) => env[k] === undefined && delete env[k]);
+  });
   const child = spawn("bash", [SCRIPT, ...args], {
     env,
     stdio: ["ignore", "pipe", "pipe"]
@@ -107,8 +107,11 @@ describe("wait-for-run.sh", () => {
   beforeEach(() => {
     at = fs.mkdtempSync(path.join(os.tmpdir(), "wait-run-"));
     started = [];
-    fs.mkdirSync(path.join(at, "bin"));
-    fs.writeFileSync(path.join(at, "bin", "gh"), FAKE_GH, { mode: 0o755 });
+    // Only gh (the stand-in) and git on local folders (the repository's name) are expected; any
+    // other program, or a git push, fetch or pull, fails the test.
+    seal = createSeal();
+    seal.expect("gh", FAKE_GH);
+    seal.expectLocalGit();
     fs.writeFileSync(path.join(at, "calls"), "");
   });
   afterEach(async () => {
@@ -130,6 +133,7 @@ describe("wait-for-run.sh", () => {
     });
     await Promise.all(started.map((w) => w.done));
     fs.rmSync(at, { recursive: true, force: true });
+    seal.finish();
   });
 
   describe("for a commit", () => {
@@ -370,10 +374,9 @@ describe("wait-for-run.sh", () => {
       pr(1, [pending("tests")]);
       const ask = async (env) => {
         // A stand-in `sleep` that notes how long it was asked to rest and stops the script.
-        fs.writeFileSync(
-          path.join(at, "bin", "sleep"),
-          `#!/bin/bash\necho "$1" >>"$FAKE/sleeps"\nkill -9 "$PPID"\n`,
-          { mode: 0o755 }
+        seal.replace(
+          "sleep",
+          `#!/bin/bash\necho "$1" >>"$FAKE/sleeps"\nkill -9 "$PPID"\n`
         );
         await prRun({ WAIT_POLL_SECS: undefined, ...env });
         return fs

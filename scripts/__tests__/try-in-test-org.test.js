@@ -2,6 +2,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(__dirname, "..", "try-in-test-org.sh");
 
@@ -14,29 +15,25 @@ case "$1 $2" in
     if [ -n "$NAMESPACE_FAILS" ]; then echo '{"status":1,"message":"expired"}'; exit 1; fi
     jq -cn --arg n "$NAMESPACE" '{status:0,result:{records:[{NamespacePrefix:(if $n == "" then null else $n end)}]}}' ;;
   "org open") echo "$*" > "$STATE/open" ;;
-  *) echo "unexpected sf $*" >&2; exit 1 ;;
+  *) echo "unexpected sf $*" >&2; exit 99 ;;
 esac
 `;
 
 function tryIt(env) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "try-"));
-  const bin = path.join(state, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "sf"), FAKE_SF, { mode: 0o755 });
+  // Only sf is expected; any other program the script starts fails the test.
+  const seal = createSeal();
+  seal.expect("sf", FAKE_SF);
   const run = spawnSync("bash", [SCRIPT], {
     encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${bin}:${process.env.PATH}`,
-      STATE: state,
-      ...env
-    }
+    env: seal.env({ STATE: state, ...env })
   });
   const openFile = path.join(state, "open");
   const opened = fs.existsSync(openFile)
     ? fs.readFileSync(openFile, "utf8").trim()
     : null;
   fs.rmSync(state, { recursive: true, force: true });
+  seal.finish();
   return { status: run.status, out: run.stdout, opened };
 }
 

@@ -6,6 +6,7 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(__dirname, "..", "engine-proof.sh");
 const CARGO = `#!/usr/bin/env bash
@@ -27,13 +28,17 @@ function run(files, settings = {}) {
   const code = path.join(at, "code");
   const patches = path.join(code, "core", "mistakes");
   fs.mkdirSync(patches, { recursive: true });
-  fs.mkdirSync(path.join(at, "bin"));
-  fs.writeFileSync(path.join(at, "bin", "cargo"), CARGO, { mode: 0o755 });
+  // Only cargo (the stand-in) and git on these folders are expected; any other program, or a git
+  // push, fetch or pull, fails the test.
+  const seal = createSeal();
+  seal.expect("cargo", CARGO);
+  seal.expectLocalGit();
   fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
   for (const [name, text] of Object.entries(files)) {
     fs.writeFileSync(path.join(patches, name), text);
   }
-  const git = (...args) => execFileSync("git", ["-C", code, ...args]);
+  const git = (...args) =>
+    execFileSync("git", ["-C", code, ...args], { env: seal.env() });
   git("init", "-q");
   git("add", ".");
   git(
@@ -45,15 +50,14 @@ function run(files, settings = {}) {
     [SCRIPT, "mutants", "core/mistakes"],
     {
       encoding: "utf8",
-      env: {
-        PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
-        HOME: at,
+      env: seal.env({
         PROOF_CODE: code,
         PROOF_WORK: path.join(at, "work"),
         ...settings
-      }
+      })
     }
   );
+  seal.finish();
   return { status, said: stdout + stderr };
 }
 

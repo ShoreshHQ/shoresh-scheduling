@@ -91,6 +91,7 @@ describe("CI-8: the org job", () => {
 describe("which single changes need no batch", () => {
   const { spawnSync } = require("child_process");
   const os = require("os");
+  const { createSeal } = require("./data/sealed-run");
   const step = WORKFLOW.jobs["pr-category"].steps.find(
     (s) => s.id === "decide"
   );
@@ -99,21 +100,20 @@ describe("which single changes need no batch", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-decide-"));
     const git = judge === null ? "exit 1" : `cat "${dir}/judge.js"`;
     fs.writeFileSync(path.join(dir, "judge.js"), judge || "");
-    fs.writeFileSync(path.join(dir, "git"), `#!/bin/sh\n${git}\n`, {
-      mode: 0o755
-    });
+    // Only git is expected (it hands back the judge); any other program fails the test.
+    const seal = createSeal();
+    seal.expect("git", `#!/bin/sh\n${git}\n`);
     const out = path.join(dir, "out");
     spawnSync("bash", ["-e", "-c", step.run], {
-      env: {
-        ...process.env,
-        PATH: `${dir}:${process.env.PATH}`,
+      env: seal.env({
         GITHUB_EVENT_NAME: "pull_request",
         GITHUB_OUTPUT: out,
         RUNNER_TEMP: dir,
         BASE_REF: base,
         HEAD_REF: branch
-      }
+      })
     });
+    seal.finish();
     const text = fs.readFileSync(out, "utf8");
     fs.rmSync(dir, { recursive: true, force: true });
     return text.match(/^category=(.*)$/m)[1];

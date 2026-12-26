@@ -3,15 +3,19 @@
 // (@salesforce/i18n, from c/campClock): this runs it, so the next one is caught here.
 const { execFileSync } = require("child_process");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 it("npm run score:import scores the made-up camps", () => {
+  // Sealed: an empty HOME, no sign-in variables, stand-ins for every program that reaches an account.
+  const seal = createSeal();
   const out = execFileSync(
     process.execPath,
     [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       path.join(__dirname, "..", "import-corpus-score.mjs")
     ],
-    { encoding: "utf8", timeout: 120000 }
+    { encoding: "utf8", timeout: 120000, env: seal.env() }
   );
+  seal.finish();
   expect(out).toContain("Greg's camp (plant-camp.xlsx):");
 });

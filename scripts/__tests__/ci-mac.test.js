@@ -59,6 +59,7 @@ describe("CI-11: the Mac checks' own workflow", () => {
 describe("CI-11: the rerun, run against a made-up GitHub", () => {
   const { execFileSync } = require("child_process");
   const os = require("os");
+  const { createSeal } = require("./data/sealed-run");
   const rerunAsked = (newest) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-mac-"));
     const log = path.join(dir, "asked");
@@ -89,27 +90,25 @@ describe("CI-11: the rerun, run against a made-up GitHub", () => {
         workflow_runs: [{ id: newest }]
       }
     };
-    fs.writeFileSync(
-      path.join(dir, "gh"),
+    // Only gh is expected; any other program the script starts fails the test.
+    const seal = createSeal();
+    seal.expect(
+      "gh",
       `#!${process.execPath}
 const args = process.argv.slice(2);
 require("fs").appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
 const answer = ${JSON.stringify(answers)}[args.at(-1).replace("repos/o/r/", "")];
 if (!args.includes("POST")) console.log(JSON.stringify(answer));
-`,
-      { mode: 0o755 }
+`
     );
     execFileSync(
       process.execPath,
       [path.join(__dirname, "..", "ci-mac-retry.js"), "7"],
       {
-        env: {
-          ...process.env,
-          PATH: `${dir}:${process.env.PATH}`,
-          GITHUB_REPOSITORY: "o/r"
-        }
+        env: seal.env({ GITHUB_REPOSITORY: "o/r" })
       }
     );
+    seal.finish();
     const asked = fs.readFileSync(log, "utf8").split("\n");
     fs.rmSync(dir, { recursive: true, force: true });
     return asked.filter((line) => line.includes("POST"));
