@@ -7,12 +7,14 @@ import { NotePlace } from "./notePlace";
  *   1: the days are a drop-down, as the week is
  *   2: the views too
  *   3: a phone: no thin lines, items close together, a message at the window's foot, and one
- *      part's name cut to what the others leave; where that hides which week it is, or all of
- *      the program's name, the view's room is less too (data-short)
+ *      part's name cut to what the others leave. Where that hides which week it is, or all of
+ *      the program's name, the arrows go under their words (data-under), and then the view's
+ *      room is less too (data-short)
  * Measured rather than set by width, because a camp's own words decide how long the bar is. Only
  * the bar's width and what is on it change the answer: never a message, or which day or view shows.
  */
 const LAST = 3;
+const TIGHTER = ["under", "short"];
 
 /** Whether the bar's last part ends inside it. An open menu may reach outside: it doesn't count. */
 const fits = (bar) => roomLeft(bar) >= -1;
@@ -25,8 +27,8 @@ function roomLeft(bar) {
 
 // A name's start: "Spe…". Less than this says nothing of it, and its arrow alone shows.
 const ITS_START = 24;
-// A week's name cut to less than this doesn't say which week.
-const WHICH_WEEK = 48;
+// "Week 1…": a week's name cut to less than this doesn't say which week.
+const WHICH_WEEK = 56;
 
 // What a name may be wide: the part that gives way, then the week beside it (c/scheduleBar).
 const GIVES = "--scheduler-bar-gives";
@@ -77,21 +79,29 @@ function weekIsBeside(bar) {
 
 /**
  * On a phone the part whose name may be long (bar-gives) has just what the others leave, so the
- * last part is never past the edge: its name ends in "…", or shows as its arrow alone. The week
- * gives way only when that isn't enough. Answers whether the bar says enough: which week it is, and the
- * start of the program's name beside it.
+ * last part is never past the edge: its name ends in "…", or shows as its arrow alone. A week
+ * beside it has its room first, all but the start of that name. Answers whether the bar says
+ * enough: which week it is, and that start.
  */
 function giveWay(bar) {
   bar.dataset.measured = "";
   uncut(bar);
-  const shown = fill(bar, GIVES);
-  const enough = weekIsBeside(bar) ? ITS_START : WHICH_WEEK;
-  const saysEnough = shown >= enough && fits(bar);
-  if (!fits(bar)) {
-    fill(bar, WEEK);
-  }
+  const saysEnough = weekIsBeside(bar)
+    ? weekFirst(bar)
+    : fill(bar, GIVES) >= WHICH_WEEK;
   delete bar.dataset.measured;
-  return saysEnough;
+  return saysEnough && fits(bar);
+}
+
+function weekFirst(bar) {
+  bar.style.setProperty(GIVES, `${ITS_START}px`);
+  if (fill(bar, WEEK) >= WHICH_WEEK && fill(bar, GIVES) >= ITS_START) {
+    return true;
+  }
+  // No room for both: that name is its arrow alone, and the week has what that leaves.
+  bar.style.setProperty(GIVES, "0px");
+  fill(bar, WEEK);
+  return false;
 }
 
 const isDrawn = (element) => element.getClientRects().length > 0;
@@ -129,16 +139,18 @@ export class BarFit {
     }
     const held = bar.getRootNode().activeElement;
     uncut(bar);
-    delete bar.dataset.short;
+    TIGHTER.forEach((step) => delete bar.dataset[step]);
     let fold = 0;
     bar.dataset.fold = fold;
     while (fold < LAST && !fits(bar)) {
       fold += 1;
       bar.dataset.fold = fold;
     }
-    if (fold === LAST && !giveWay(bar)) {
-      bar.dataset.short = "";
-      giveWay(bar);
+    if (fold === LAST) {
+      const steps = [...TIGHTER];
+      while (!giveWay(bar) && steps.length) {
+        bar.dataset[steps.shift()] = "";
+      }
     }
     this.keepFocus(held);
   }
