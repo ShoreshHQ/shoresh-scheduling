@@ -76,36 +76,43 @@ public with sharing class RootsPlaced {
     if (String.isBlank(text)) {
       return false;
     }
-    // The quick answer, for the many days where only what setup lays down is there: the text names
-    // no item of a placed kind, so there is nothing to parse (a full parse of every day cost over
-    // 10 ms each on a camp's size, measured on the test org).
-    // Text that is not shaped like a grid is not given the quick answer: it is unreadable below.
-    Boolean mayHold = !(text.startsWith('{') &&
-    text.endsWith('}') &&
-    text.contains('"i":[') &&
-    text.contains('"r":['));
+    return mayHold(text) && holdsCell(text);
+  }
+
+  /**
+   * The quick look, for the many days where only what setup lays down is there: false when the
+   * text names no item of a placed kind, so there is nothing to parse (a full parse of every day
+   * cost over 10 ms each on a camp's size, measured on the test org). Text that is not shaped like
+   * a grid is never given this answer: it is unreadable, and holdsCell says so.
+   */
+  private static Boolean mayHold(String text) {
+    if (!isShapedLikeAGrid(text)) {
+      return true;
+    }
     for (String mark : PLACED_MARKS) {
-      mayHold = mayHold || text.contains(mark);
+      if (text.contains(mark)) {
+        return true;
+      }
     }
-    if (!mayHold) {
-      return false;
-    }
+    return false;
+  }
+
+  private static Boolean isShapedLikeAGrid(String text) {
+    return text.startsWith('{') &&
+      text.endsWith('}') &&
+      text.contains('"i":[') &&
+      text.contains('"r":[');
+  }
+
+  /** The cell-by-cell read: a row names an item of a placed kind. Text that can't be read counts. */
+  private static Boolean holdsCell(String text) {
     Set<String> placedItems = new Set<String>();
     List<Object> rows;
     try {
       Map<String, Object> raw = (Map<String, Object>) JSON.deserializeUntyped(
         text
       );
-      Integer at = 0;
-      for (Object item : (List<Object>) raw.get('i')) {
-        at++;
-        if (PLACED.contains(String.valueOf(((List<Object>) item)[0]))) {
-          placedItems.add(String.valueOf(at));
-        }
-      }
-      if (placedItems.isEmpty()) {
-        return false;
-      }
+      placedItems = placedItemsOf((List<Object>) raw.get('i'));
       rows = (List<Object>) raw.get('r');
     } catch (Exception e) {
       // Something was saved there; its own screen says why it can't be read.
@@ -119,5 +126,18 @@ public with sharing class RootsPlaced {
       }
     }
     return false;
+  }
+
+  /** The 1-based numbers of the items of a placed kind. */
+  private static Set<String> placedItemsOf(List<Object> items) {
+    Set<String> numbers = new Set<String>();
+    Integer at = 0;
+    for (Object item : items) {
+      at++;
+      if (PLACED.contains(String.valueOf(((List<Object>) item)[0]))) {
+        numbers.add(String.valueOf(at));
+      }
+    }
+    return numbers;
   }
 }

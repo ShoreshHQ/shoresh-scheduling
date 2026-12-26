@@ -40,13 +40,11 @@ public with sharing class RootsTable {
     @AuraEnabled
     public Glimpse manual;
     /**
-     * Whether the shown week's Generated draft, and its Manual draft, hold a placed cell on any
-     * day (not only the day the glimpse draws): which one leads the Schedules pile.
+     * Whether the shown week's Generated draft holds a placed cell on any day (not only the day the
+     * glimpse draws) and its Manual draft holds none: Generated Schedule leads the Schedules pile.
      */
     @AuraEnabled
-    public Boolean generatedPlaced = false;
-    @AuraEnabled
-    public Boolean manualPlaced = false;
+    public Boolean generatedLeads = false;
     @AuraEnabled
     public List<Seat> seats = new List<Seat>();
     /**
