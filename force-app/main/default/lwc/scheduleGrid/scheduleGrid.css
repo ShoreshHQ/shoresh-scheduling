@@ -337,6 +337,18 @@
   bottom: var(--scheduler-s2);
 }
 
+/* Across and down both: the box that slides sideways slides down too (the name inside it has no
+   room of its own to). */
+.cell_across.cell_down .cell-view {
+  top: calc(var(--names-h, 0px) + var(--scheduler-space-cell-gap));
+  bottom: var(--scheduler-s2);
+}
+
+.cell_across.cell_down .cell-said {
+  top: auto;
+  bottom: auto;
+}
+
 /* Not set up yet: the raised cell with a dashed edge inside, so it reads as unfinished. */
 .cell_not-set-up .cell-inner {
   outline: 1px dashed var(--scheduler-text-2);
