@@ -1,7 +1,4 @@
 <template>
-  <span class="slds-assistive-text" aria-live="polite" data-id="accept-said"
-    >{acceptSaid}</span
-  >
   <template lwc:if={hasRows}>
     <div
       class="list"
@@ -13,7 +10,6 @@
       <template lwc:if={acceptProblem}>
         <p
           class="scheduler-pop-row slds-text-color_error"
-          role="alert"
           data-id="accept-problem"
         >
           {acceptProblem}
@@ -108,8 +104,10 @@
                   aria-label={row.said}
                   onclick={handleActivity}
                 >
-                  <span class="name">{row.name}</span>
-                  <span class="scheduler-pop-end"><span>{row.unit}</span></span>
+                  <span class="name">{row.name}</span>{space}<span
+                    class="scheduler-pop-end"
+                    ><span>{row.unit}</span></span
+                  >
                 </button>
                 <button
                   type="button"
@@ -150,8 +148,8 @@
                   aria-label={row.said}
                   onclick={handleActivity}
                 >
-                  <span class="name">{row.name}</span>
-                  <span class="scheduler-pop-end"
+                  <span class="name">{row.name}</span>{space}<span
+                    class="scheduler-pop-end"
                     ><span
                       class="scheduler-look-mark mark"
                       aria-hidden="true"

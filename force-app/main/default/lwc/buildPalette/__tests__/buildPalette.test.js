@@ -1,6 +1,7 @@
 import { createElement } from "lwc";
 import BuildPalette from "c/buildPalette";
 import { flush } from "test-support/flush";
+import { nameHoldsWhatIsSeen } from "test-support/label-in-name";
 
 // From the week editor's counts.js: Soccer under its goal first, then Swim (over) and Boating.
 const TILES = [
@@ -207,5 +208,31 @@ describe("c-build-palette (the drawer)", () => {
   it("is accessible", async () => {
     const element = render({ pickedId: "a1" });
     await expect(element).toBeAccessible();
+  });
+
+  // WCAG 2.5.3, axe label-content-name-mismatch in the org (2026-12-26): the words seen beside a
+  // tile's name (hovered, held, or an elective set's count) are in its spoken name, in order, and
+  // a space divides them (else "Art" and "0 of 6" read as "Art0 of 6").
+  it("a tile's spoken name holds what is seen on it, words shown or not", async () => {
+    const element = render({
+      pickedId: "a3",
+      electives: [
+        {
+          id: "e1",
+          name: "Chugim",
+          words: "3 electives",
+          said: "Chugim, 3 electives, Elective set"
+        }
+      ]
+    });
+    await flush();
+    q(element, '[data-id="a1"]').dispatchEvent(new CustomEvent("mouseenter"));
+    await flush();
+    const tiles = qa(element, "button[data-id]");
+    expect(tiles.length).toBeGreaterThan(3);
+    expect(qa(element, '[data-id="tile-words"]').length).toBeGreaterThan(0);
+    for (const tile of tiles) {
+      expect(nameHoldsWhatIsSeen(tile, { includeHidden: true })).toBe(true);
+    }
   });
 });

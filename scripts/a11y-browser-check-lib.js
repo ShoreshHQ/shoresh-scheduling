@@ -155,6 +155,57 @@ function scrub(text) {
     );
 }
 
+/**
+ * What axe found wrong, element by element: each one's own markup and axe's own reason (its size,
+ * the roles it owns), so a failure says which elements and why, not only the first. Up to six.
+ */
+function failingElements(nodes) {
+  const list = Array.isArray(nodes) ? nodes : [];
+  const text = (v, n) =>
+    String(v || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, n);
+  const shown = list.slice(0, 6).map((n) => {
+    const why = [...(n.any || []), ...(n.all || []), ...(n.none || [])]
+      .map((c) => text(c.message, 160))
+      .filter(Boolean)
+      .join(" / ");
+    return `\`${text(n.html, 200)}\`${why ? ` (${why})` : ""}`;
+  });
+  if (!shown.length) return "";
+  return ` Elements: ${shown.join("; ")}${list.length > shown.length ? "; and more" : ""}.`;
+}
+
+/**
+ * The one named exception to axe's 24 px target size (WCAG 2.5.8): the small calendar button
+ * inside Salesforce's own date field (lightning-input type="date", drawn by lightning-datepicker).
+ * It is 16 by 16 px, drawn in Salesforce's component, which gives an app no way to size it; the
+ * date is also typed into the field beside it, the equivalent way WCAG 2.5.8 allows instead.
+ * Only that button, by its markup and axe's own "insufficient size" reason, matches; any other
+ * target that is too small still fails. node: one of axe's failing nodes.
+ */
+function isSalesforceDateButton(node) {
+  const html = String((node && node.html) || "");
+  const reasons = [...((node && node.any) || []), ...((node && node.all) || [])]
+    .map((c) => String(c.message || ""))
+    .join(" ");
+  return (
+    /^<button\b/.test(html) &&
+    /\bclass="[^"]*\bslds-button_icon\b/.test(html) &&
+    /\btitle="Select a date for [^"]+"/.test(html) &&
+    /\bpart="button button-icon"/.test(html) &&
+    /insufficient size/i.test(reasons)
+  );
+}
+
+/**
+ * Where focus goes after a line's own Undo (Start over's, Rebuild's, Clear day's): the Edit menu,
+ * where Undo is, once the line is gone (ADR 0008 part 7; Jest: c/generatedSchedule versions test).
+ * Not Build, not the page: a pattern that fails when focus is anywhere else.
+ */
+const AFTER_LINE_UNDO = { name: /^Edit$/ };
+
 /** The checks one run makes, in order, each passed, failed or not run. */
 class Results {
   constructor() {
@@ -250,6 +301,9 @@ module.exports = {
   describeFocus,
   formatFocus,
   focusMatches,
+  failingElements,
+  AFTER_LINE_UNDO,
+  isSalesforceDateButton,
   scrub,
   Results,
   renderReport

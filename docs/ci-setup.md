@@ -577,7 +577,7 @@ first (published schedules are kept history and stay), so the camp gains no more
 deletes and adds again a fixed activity _Assembly_ there so that week stops matching setup, and
 adds a program card and deletes it again. Each run first deletes what an earlier run left in its camp under the check's own names (a run stopped part way, or a save that went through but answered "can't tell"), so one run can't throw the next off. It opens Electives and Elective seats from the menu
 (repo ADR 0018 choice 59) with an elective set of its own, _Check chugim_, made by Apex and
-deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
+deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, `--only lists` just Import a list on Groups, Programs and Electives, and `--only roots` just Roots' axe check and the season form with its date pickers. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
 ## Running Apex tests: one class at a time

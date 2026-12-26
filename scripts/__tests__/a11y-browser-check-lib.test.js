@@ -6,6 +6,9 @@ const {
   describeFocus,
   formatFocus,
   focusMatches,
+  failingElements,
+  isSalesforceDateButton,
+  AFTER_LINE_UNDO,
   scrub,
   Results,
   renderReport
@@ -287,5 +290,91 @@ describe("ownTags in a page", () => {
     ]);
     expect(find("c-app")).toEqual(["herecomesthe-app"]);
     expect(find("c-missing")).toEqual([]);
+  });
+});
+
+const DATE_BUTTON = {
+  html: '<button lwc-485vfn4rmof="" class="slds-button slds-button_icon" title="Select a date for First day" type="button" part="button button-icon">',
+  any: [
+    {
+      message:
+        "Target has insufficient size (16px by 16px, should be at least 24px by 24px)"
+    }
+  ]
+};
+
+describe("isSalesforceDateButton: the one named exception to the 24 px target size", () => {
+  it("accepts Salesforce's calendar button, as axe listed it in the org", () => {
+    expect(isSalesforceDateButton(DATE_BUTTON)).toBe(true);
+  });
+
+  it("does not accept any other target that is too small", () => {
+    const small = {
+      html: '<button class="slds-button slds-button_icon" title="Close" type="button">',
+      any: DATE_BUTTON.any
+    };
+    expect(isSalesforceDateButton(small)).toBe(false);
+    // Our own control that happens to be named like it, outside Salesforce's picker.
+    const ours = {
+      ...DATE_BUTTON,
+      html: DATE_BUTTON.html.replace(' part="button button-icon"', "")
+    };
+    expect(isSalesforceDateButton(ours)).toBe(false);
+    expect(
+      isSalesforceDateButton({
+        ...DATE_BUTTON,
+        html: DATE_BUTTON.html.replace("<button", "<a")
+      })
+    ).toBe(false);
+  });
+
+  it("stops applying once axe no longer calls the button too small, or it has no reason at all", () => {
+    expect(
+      isSalesforceDateButton({
+        ...DATE_BUTTON,
+        any: [{ message: "Target has insufficient space to its neighbors" }]
+      })
+    ).toBe(false);
+    expect(isSalesforceDateButton({ html: DATE_BUTTON.html })).toBe(false);
+    expect(isSalesforceDateButton(null)).toBe(false);
+  });
+});
+
+describe("failingElements", () => {
+  it("lists each failing element's markup and axe's reason, not only the first", () => {
+    const text = failingElements([
+      { html: "<b>one</b>", any: [{ message: "too small" }] },
+      { html: "<i>two</i>", none: [{ message: "not allowed" }] }
+    ]);
+    expect(text).toContain("`<b>one</b>` (too small)");
+    expect(text).toContain("`<i>two</i>` (not allowed)");
+  });
+
+  it("stops at six and says there are more; says nothing for no elements", () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ html: `<p>${i}</p>` }));
+    const text = failingElements(many);
+    expect(text).toContain("<p>5</p>");
+    expect(text).not.toContain("<p>6</p>");
+    expect(text).toContain("and more");
+    expect(failingElements([])).toBe("");
+    expect(failingElements(undefined)).toBe("");
+  });
+});
+
+describe("AFTER_LINE_UNDO: focus after a line's own Undo", () => {
+  const on = (name) => ({ tag: "button", name, components: ["c-week-editor"] });
+
+  it("is the Edit menu, where Undo is", () => {
+    expect(focusMatches(on("Edit"), AFTER_LINE_UNDO)).toBe(true);
+  });
+
+  it("fails when focus is on Build, on another button, on the page, or on nothing", () => {
+    expect(focusMatches(on("Build"), AFTER_LINE_UNDO)).toBe(false);
+    expect(
+      focusMatches(on("Build, needs a look: 3 Open"), AFTER_LINE_UNDO)
+    ).toBe(false);
+    expect(focusMatches(on("Edit menu"), AFTER_LINE_UNDO)).toBe(false);
+    expect(focusMatches(on("Publish"), AFTER_LINE_UNDO)).toBe(false);
+    expect(focusMatches(null, AFTER_LINE_UNDO)).toBe(false);
   });
 });

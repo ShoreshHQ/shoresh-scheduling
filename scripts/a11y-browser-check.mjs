@@ -162,7 +162,7 @@
  * download).
  *
  * Usage: node scripts/a11y-browser-check.mjs [--report <path>] [--headed] [--shots <dir>]
- *   [--only electives|lists|settings]
+ *   [--only electives|lists|settings|roots]
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
@@ -187,6 +187,9 @@ const {
   describeFocus,
   formatFocus,
   focusMatches,
+  failingElements,
+  AFTER_LINE_UNDO,
+  isSalesforceDateButton,
   scrub,
   Results,
   renderReport
@@ -261,12 +264,12 @@ const headed = args.includes("--headed");
 // asked for: --hand-shots <folder>.
 const handShotsDir = argValue("--hand-shots", null);
 // Some steps on their own (the camp is still seeded first): "electives", "lists" (Import a
-// list on Groups and on Electives, ADR 0007 choice 33), or "settings" (Settings with About and
-// Legal).
+// list on Groups and on Electives, ADR 0007 choice 33), "settings" (Settings with About and
+// Legal), or "roots" (Roots' axe check and the season form with its date pickers).
 const only = argValue("--only", null);
-if (only && !["electives", "lists", "settings"].includes(only)) {
+if (only && !["electives", "lists", "settings", "roots"].includes(only)) {
   console.log(
-    `--only knows "electives", "lists" and "settings"; not "${only}".`
+    `--only knows "electives", "lists", "settings" and "roots"; not "${only}".`
   );
   process.exit(1);
 }
@@ -800,6 +803,126 @@ async function axeInclude() {
   return path.length ? [path] : APP;
 }
 
+/**
+ * For a label-in-name failure: each failing control's spoken name beside the words axe reads on it
+ * (what is seen, pieces joined as axe joins them), so the difference shows in the report. axe is run
+ * again over the whole page and the controls are matched to the failures by their markup.
+ */
+async function namesAndSeen(failing) {
+  try {
+    const rows = await page.evaluate(
+      async (htmls) => {
+        const out = [];
+        const run = await window.axe.run(document, {
+          runOnly: { type: "rule", values: ["label-content-name-mismatch"] },
+          resultTypes: ["violations"],
+          elementRef: true
+        });
+        window.axe.setup(document);
+        for (const v of run.violations) {
+          for (const n of v.nodes) {
+            if (out.length >= 8) break;
+            if (!htmls.some((h) => h && n.html.startsWith(h.slice(0, 80)))) {
+              continue;
+            }
+            const vn = window.axe.utils.getNodeFromTree(n.element);
+            const name = window.axe.commons.text.accessibleTextVirtual(vn);
+            const seen = window.axe.commons.text.subtreeText(vn, {
+              subtreeDescendant: true,
+              ignoreIconLigature: true,
+              pixelThreshold: 0.1,
+              occurrenceThreshold: 3
+            });
+            const parts = [...n.element.querySelectorAll("*")]
+              .filter(
+                (el) =>
+                  el.childNodes.length &&
+                  [...el.childNodes].some(
+                    (c) => c.nodeType === 3 && c.textContent.trim()
+                  )
+              )
+              .map(
+                (el) =>
+                  `${el.tagName.toLowerCase()}${el.closest("[aria-hidden='true']") ? "(hidden)" : ""}:${el.textContent.trim().slice(0, 30)}`
+              );
+            out.push(
+              `name "${name}" / seen "${seen}" / text in: ${parts.join(", ")}`
+            );
+          }
+        }
+        window.axe.teardown();
+        return out;
+      },
+      failing.map((n) => n.html)
+    );
+    return ` Name and what is seen: ${rows.length ? rows.join("; ") : "none matched"}.`;
+  } catch (e) {
+    return ` (Name and what is seen not read: ${e.message.split("\n")[0]})`;
+  }
+}
+
+/**
+ * Proof for the one named exception to the 24 px target size: Salesforce's calendar button in its
+ * date field. When axe lists such buttons as too small, this measures them in the page and checks
+ * what makes the exception hold: each is drawn by lightning-datepicker inside lightning-input
+ * (Salesforce's components, not ours: lightning-input passes no ::part through, so the app's own
+ * styles can't reach it), and the date can be typed into the field's own box, the equivalent
+ * control WCAG 2.5.8 allows. Returns true, and records the exception as a pass with the proof,
+ * only when all of that is seen; otherwise false and the buttons stay failures.
+ */
+async function dateButtonProof(screen, violations) {
+  const size = violations.find((v) => v.id === "target-size");
+  const nodes = size ? size.nodes.filter(isSalesforceDateButton) : [];
+  if (!nodes.length) return false;
+  const found = await page.evaluate(() => {
+    const out = [];
+    const walk = (root) => {
+      root
+        .querySelectorAll('button[title^="Select a date for "]')
+        .forEach((b) => {
+          const box = b.getBoundingClientRect();
+          // Earlier screens stay in the page, hidden: only what is on screen counts.
+          if (!box.width || !box.height) return;
+          const picker = b.closest("lightning-datepicker");
+          const field = b.closest("lightning-input");
+          const typed =
+            field && field.querySelector('input[type="text"], input');
+          out.push({
+            title: b.getAttribute("title"),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+            inPicker: !!picker,
+            inField: !!field,
+            exportsParts: !!(field && field.getAttribute("exportparts")),
+            typed: !!typed && typed.getBoundingClientRect().height >= 24
+          });
+        });
+      root.querySelectorAll("*").forEach((el) => {
+        if (el.shadowRoot) walk(el.shadowRoot);
+      });
+    };
+    walk(document);
+    return out;
+  });
+  const small = found.filter((b) => b.width < 24 || b.height < 24);
+  const proven =
+    small.length >= nodes.length &&
+    small.every((b) => b.inPicker && b.inField && !b.exportsParts && b.typed);
+  if (!proven) {
+    say(
+      `${screen}: the date picker exception was not applied; seen: ${JSON.stringify(found)}`
+    );
+    return false;
+  }
+  const sizes = [...new Set(small.map((b) => `${b.width} by ${b.height} px`))];
+  results.pass(
+    screen,
+    "axe: target-size, Salesforce's date picker button (named exception)",
+    `${small.length} calendar button(s), ${sizes.join(" and ")}, each drawn by lightning-datepicker inside lightning-input (Salesforce's own: no ::part is passed through, so the app's styles cannot size it); the date is also typed into its own box, 24 px or more tall (WCAG 2.5.8, the equivalent control). Any other small target still fails.`
+  );
+  return true;
+}
+
 async function axe(screen) {
   try {
     const r = await new AxeBuilder({ page })
@@ -807,17 +930,33 @@ async function axe(screen) {
       .withTags(AXE_TAGS)
       .analyze();
     results.axeVersion = r.testEngine.version;
-    for (const v of r.violations) {
+    // Salesforce's own date picker button is the one named exception to the 24 px target size.
+    const dateButtons = await dateButtonProof(screen, r.violations);
+    const withoutDatePickerButtons = (v) =>
+      v.id === "target-size" && dateButtons
+        ? {
+            ...v,
+            nodes: v.nodes.filter((n) => !isSalesforceDateButton(n))
+          }
+        : v;
+    const violations = r.violations
+      .map(withoutDatePickerButtons)
+      .filter((v) => v.nodes.length);
+    for (const v of violations) {
       results.fail(
         screen,
         `axe: ${v.id}`,
-        `${v.help} (${v.impact}). ${v.nodes.length} element(s), first: ${lastPart(v.nodes[0].target)}.`
+        `${v.help} (${v.impact}). ${v.nodes.length} element(s), first: ${lastPart(v.nodes[0].target)}.` +
+          failingElements(v.nodes) +
+          (v.id === "label-content-name-mismatch"
+            ? await namesAndSeen(v.nodes)
+            : "")
       );
     }
     const unsure = r.incomplete
       .map((v) => `${v.id} (${v.nodes.length})`)
       .join(", ");
-    if (!r.violations.length) {
+    if (!violations.length) {
       results.pass(
         screen,
         "axe",
@@ -901,7 +1040,8 @@ async function pickWeek() {
  */
 async function weekPicker(screen) {
   const last = named(new RegExp(`^${week}$`), { tag: "button" });
-  const at = await tabTo(last, { back: true, max: 10 });
+  // Back from the grid: the bar's other stops (Publish, Edit, Build, the views, the days) come first.
+  const at = await tabTo(last, { back: true, max: 30 });
   if (!at) throw new Error(`The week ("${week}") was not reached with Tab.`);
   await press("Enter", 400);
   await arrowTo(new RegExp(`^${week}$`));
@@ -961,7 +1101,7 @@ async function chooseOption(re, { max = 30 } = {}) {
 /** Every enabled rail control is reached by Tab, in one pass from the first. */
 async function toolbarReach(screen) {
   const controls = page
-    .locator(drawn("c-week-editor .rail"))
+    .locator(drawn('c-week-editor [data-id="rail"]'))
     .locator(
       'button, input, select, a[href], [role="combobox"], [tabindex="0"]'
     );
@@ -4007,21 +4147,28 @@ async function settingsList() {
 
 /**
  * Settings' About and Legal (after Help, on the Settings screen settingsList leaves open): About's
- * five footnote numbers are links, Enter on Note 1 moves focus to its note at the foot and the
+ * two footnote numbers are links, Enter on Note 1 moves focus to its note at the foot and the
  * note's way back returns it; Legal shows the copyright line, the licence's full text and the
  * code. With --shots it saves both sections for docs/design/screens/.
  */
+const ABOUT_NOTES = 2;
+
 async function aboutLegal() {
   const S = "Settings";
   const about = drawn("c-about");
   const refs = await shown(`${about} a.ref`).count();
   const notes = await shown(`${about} li[data-note]`).count();
-  if (refs === 5 && notes === 5) {
-    results.pass(S, "About: five footnotes, each linked", "5 and 5.");
+  // Greg's About (2026-12-13) has two footnotes: the first for the story, the second for its credit line.
+  if (refs === ABOUT_NOTES && notes === ABOUT_NOTES) {
+    results.pass(
+      S,
+      `About: ${ABOUT_NOTES} footnotes, each linked`,
+      `${ABOUT_NOTES} and ${ABOUT_NOTES}.`
+    );
   } else {
     results.fail(
       S,
-      "About: five footnotes, each linked",
+      `About: ${ABOUT_NOTES} footnotes, each linked`,
       `${refs} links, ${notes} notes.`
     );
   }
@@ -4459,7 +4606,6 @@ const WHY = /\d+ (Open|short|over|to look at|notes?)\b/;
 async function manualBuild(openManual) {
   const S = "Manual Build";
   await step(S, "Open", openManual);
-  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "Start the week (when not started)", async () => {
     if (!(await exists('[data-id="start-week"]'))) {
       results.pass(S, "Start the week (when not started)", "Already started.");
@@ -4475,6 +4621,8 @@ async function manualBuild(openManual) {
       "Start a blank week: focus not lost when the button goes"
     );
   });
+  // The bar (and its week drop-down) is drawn once the week has a schedule: after Start, not before.
+  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "axe", () => axe(S));
   await step(S, "Rail", () => toolbarReach(S));
   await step(S, "The counter: open, Escape", () => counterMenu(S));
@@ -5304,7 +5452,6 @@ async function acceptLine(S) {
 async function generated(openGenerated) {
   const S = "Generated Schedule";
   await step(S, "Open", openGenerated);
-  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "Generate (when not generated)", async () => {
     if (!(await exists('[data-id="generate"]'))) {
       results.pass(S, "Generate (when not generated)", "Already generated.");
@@ -5327,6 +5474,8 @@ async function generated(openGenerated) {
     results.pass(S, "Generate: how long", `${generateSeconds} s.`);
     await expectFocusKept(S, "Generate: focus not lost when the button goes");
   });
+  // The bar (and its week drop-down) is drawn once the week has a schedule: after Generate, not before.
+  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "axe", () => axe(S));
   await step(S, "Rail", () => toolbarReach(S));
   await step(S, "The counter: open, Escape", () => counterMenu(S));
@@ -5407,9 +5556,9 @@ async function generated(openGenerated) {
     );
     if (f && f.dataId === "start-over-undo") {
       await press("Enter", 300);
-      await expectFocus(S, "Its Undo: focus back on Build", {
-        name: BUILD
-      });
+      // The line's Undo is a row of Edit now (ADR 0008 part 7; c/generatedSchedule's test): focus
+      // goes to Edit, never to Build and never to the page.
+      await expectFocus(S, "Its Undo: focus back on Edit", AFTER_LINE_UNDO);
       await pause(3000);
     }
   });
@@ -5726,9 +5875,11 @@ async function publish(S, openScreen) {
       await expectFocus(S, "Escape: focus back on Publish", { name: PUBLISH });
       if (!(await toPublish())) throw new Error("Publish not reached again.");
       await press("Enter", 300);
-      await waitFocus({ inDialog: true }, 8000);
+      const again = await waitFocus({ inDialog: true }, 8000);
       if (!(await tabTo(named(/^Publish$/, { inDialog: true }), { max: 6 }))) {
-        throw new Error("The question's Publish not reached.");
+        throw new Error(
+          `The question's Publish not reached (the question opened again: ${again && again.inDialog ? "yes" : "no"}; focus on ${formatFocus(await focus())}).`
+        );
       }
     }
     await expectLive(
@@ -7688,6 +7839,24 @@ async function main() {
         settingsList
       );
       await step("Settings", "About and Legal", aboutLegal);
+    } else if (only === "roots") {
+      // Roots' axe check and the season form (its date pickers), for a change to either.
+      await step("Camp setup", "Roots", async () => {
+        if (!(await tabTo(isMenuLink(/^Roots/)))) {
+          throw new Error("The menu was not reached with Tab.");
+        }
+        await press("Enter", 1500);
+        await expectFocus("Roots", "Open from the menu: focus on the heading", {
+          tag: /^h[1-3]$/,
+          name: /^Roots$/
+        });
+        await axe("Roots");
+      });
+      await step(
+        "Camp setup",
+        "Season details: a blank name says why, readably",
+        seasonError
+      );
     } else if (only === "lists") {
       await step(
         "Camp setup",
@@ -7744,7 +7913,7 @@ async function main() {
       await schedulesRain();
       await scheduleDoor();
     }
-    if (only !== "lists" && only !== "settings") {
+    if (only !== "lists" && only !== "settings" && only !== "roots") {
       await electives();
       await electivesOnGrid(openManual);
     }

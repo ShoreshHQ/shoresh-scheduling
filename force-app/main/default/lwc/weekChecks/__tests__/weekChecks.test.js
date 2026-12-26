@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import WeekChecks from "c/weekChecks";
+import { nameHoldsWhatIsSeen } from "test-support/label-in-name";
 import { counterWords } from "../lines";
 import { measureWeek } from "c/engine";
 import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
@@ -56,7 +57,11 @@ function render(props = {}) {
   const element = createElement("c-week-checks", {
     is: WeekChecks
   });
-  Object.assign(element, { measure: MEASURE, resetKey: 1, ...props });
+  const { onsaid, ...rest } = props;
+  if (onsaid) {
+    element.addEventListener("said", onsaid);
+  }
+  Object.assign(element, { measure: MEASURE, resetKey: 1, ...rest });
   // Its rows are a menu's: the Build menu's pop-over (c/railSub) in the app.
   const menu = document.createElement("div");
   menu.setAttribute("role", "menu");
@@ -86,6 +91,36 @@ describe("c-week-checks: the counter", () => {
   afterEach(() => {
     while (document.body.firstChild) {
       document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  // axe aria-required-children, in the org 2026-12-26: Why's pop-over is a menu, and a menu may hold
+  // only its rows, so the counter draws no live region (said through the editor) and no alert of
+  // its own. The check runs on the menu around it: on the counter alone, axe never looks at it.
+  it("holds nothing in its menu but rows: no live region, and no alert, inside it", async () => {
+    keepAccepted.mockRejectedValue(new Error("timed out"));
+    const element = render({ scheduleId: "s1" });
+    await flush();
+    q(element, ".accept").click();
+    await flush();
+    expect(q(element, '[data-id="accept-problem"]')).not.toBeNull();
+    expect(q(element, "[aria-live], [role=alert], [role=status]")).toBeNull();
+    await expect(element.parentElement).toBeAccessible();
+  });
+
+  // WCAG 2.5.3, axe label-content-name-mismatch in the org (2026-12-26): "Art" beside "6 short ·
+  // 6 groups" was read "Art6 short · 6 groups", which the row's name "Art: 6 short · 6 groups"
+  // does not hold.
+  it("every activity row's spoken name holds what is seen on it, its name and its numbers apart by a space", async () => {
+    const element = render();
+    await flush();
+    const rows = qa(element, "button[data-activity]");
+    expect(rows.length).toBeGreaterThan(1);
+    expect(qa(element, "button[data-activity] .mark").length).toBeGreaterThan(
+      0
+    );
+    for (const row of rows) {
+      expect(nameHoldsWhatIsSeen(row)).toBe(true);
     }
   });
 
@@ -185,14 +220,14 @@ describe("c-week-checks: the counter", () => {
     // Swim: two a week for two bunks; Bunk 1 has one, Bunk 2 none: 1 of 4, 3 under.
     expect(text(q(element, '[data-id="under"]'))).toBe("3short");
     const under = qa(element, 'ul[aria-labelledby] button[data-activity="a1"]');
-    expect(under.map(text)).toEqual(["Swim3 short · 2 groups"]);
+    expect(under.map(text)).toEqual(["Swim 3 short · 2 groups"]);
     expect(under[0].getAttribute("aria-label")).toBe(
       "Swim: 3 short · 2 groups"
     );
     // Soccer: one a week at most, Bunk 1 has two: 2 of 1, 1 over, with the corner.
     expect(text(q(element, '[data-id="over"]'))).toBe("1over");
     const over = q(element, 'button[data-activity="a2"]');
-    expect(text(over)).toBe("Soccer1 over · 1 group");
+    expect(text(over)).toBe("Soccer 1 over · 1 group");
     expect(over.querySelector(".scheduler-look-mark")).not.toBeNull();
     expect(over.getAttribute("aria-label")).toBe("Soccer: 1 over · 1 group");
     expect(text(q(element, '[data-id="look"]'))).toBe("1to look at");
@@ -311,6 +346,8 @@ describe("c-week-checks: the counter", () => {
       const element = await open();
       const accepted = jest.fn();
       element.addEventListener("accept", accepted);
+      const said = jest.fn();
+      element.addEventListener("said", said);
       q(element, '.accept[data-key^="under|a1|"]').click();
       await flush();
       expect(q(element, 'button[data-activity="a1"]')).toBeNull();
@@ -319,9 +356,11 @@ describe("c-week-checks: the counter", () => {
         placed: 1,
         goal: 4
       });
-      expect(q(element, '[data-id="accept-said"]').textContent).toBe(
+      // Said through the editor's one live region, never one of its own inside the menu.
+      expect(said.mock.calls.map((c) => c[0].detail.text)).toEqual([
         "Accepted: Swim, 3 short · 2 groups."
-      );
+      ]);
+      expect(q(element, "[aria-live]")).toBeNull();
       expect(element.shadowRoot.activeElement).toBe(
         q(element, 'button[data-activity="a2"]')
       );
@@ -431,7 +470,7 @@ describe("c-week-checks: the counter", () => {
       // Worse: 1 of 4. It comes back, no longer accepted.
       element.measure = swimSoccer(["g1"], []);
       await flush();
-      expect(text(swimRow(element))).toBe("Swim3 short · 2 groups");
+      expect(text(swimRow(element))).toBe("Swim 3 short · 2 groups");
       // Back to 2 of 4, what was accepted: tucked away again, as on the desktop.
       element.measure = swimSoccer(["g1", "g2"], []);
       await flush();
@@ -443,7 +482,7 @@ describe("c-week-checks: the counter", () => {
       const element = await open({
         measure: swimSoccer([], ["g1", "g1", "g2", "g2"])
       });
-      expect(text(soccerRow(element))).toBe("Soccer2 over · 2 groups");
+      expect(text(soccerRow(element))).toBe("Soccer 2 over · 2 groups");
       q(element, '.accept[data-key^="over|a2|"]').click();
       await flush();
       expect(soccerRow(element)).toBeNull();
@@ -455,7 +494,7 @@ describe("c-week-checks: the counter", () => {
       element.measure = swimSoccer([], ["g1", "g1", "g1", "g2", "g2"]);
       await flush();
       // Back, and its words say it is worse: 3 over now, in the same two bunks.
-      expect(text(soccerRow(element))).toBe("Soccer3 over · 2 groups");
+      expect(text(soccerRow(element))).toBe("Soccer 3 over · 2 groups");
     });
 
     it("CORE-6.8: an accepted early-week goal comes back when more is missing by its day", async () => {
@@ -509,7 +548,7 @@ describe("c-week-checks: the counter", () => {
         measure: swimSoccer(["g1"], []),
         scheduleId: "s1"
       });
-      expect(text(swimRow(worse))).toBe("Swim3 short · 2 groups");
+      expect(text(swimRow(worse))).toBe("Swim 3 short · 2 groups");
       worse.parentNode.removeChild(worse);
       const better = await open({
         measure: swimSoccer(["g1", "g2", "g2"], []),
@@ -595,16 +634,24 @@ describe("c-week-checks: the counter", () => {
 
     it("WEEK-6.12: accepts that can't be read are said; every line shows", async () => {
       readAccepted.mockRejectedValue(new Error("offline"));
+      const told = [];
       const element = await open({
         measure: swimSoccer(["g1", "g2"], []),
-        scheduleId: "s1"
+        scheduleId: "s1",
+        onsaid: (e) => told.push(e.detail.text)
       });
       expect(swimRow(element)).not.toBeNull();
       const problem = q(element, '[data-id="accept-problem"]');
       expect(problem.textContent.trim()).toMatch(
         /^Couldn't read what you accepted for this week\. Try again\. For support: [\w-]+\.$/
       );
-      expect(problem.getAttribute("role")).toBe("alert");
+      // Said through the editor, and shown in the list: no alert of its own inside the menu.
+      expect(problem.getAttribute("role")).toBeNull();
+      expect(told).toEqual([
+        expect.stringMatching(
+          /^Couldn't read what you accepted for this week\./
+        )
+      ]);
       // Still said after another Accept: the week's earlier accepts are still unread.
       q(element, '.accept[data-key^="under|a1|"]').click();
       await flush();
@@ -628,9 +675,11 @@ describe("c-week-checks: the counter", () => {
 
     it("CORE-6.9, CORE-6.25: an Accept whose keeping had no answer says Shoresh can't tell, on screen", async () => {
       keepAccepted.mockRejectedValue(new Error("timed out"));
+      const told = [];
       const element = await open({
         measure: swimSoccer(["g1", "g2"], ["g1", "g1", "g2", "g2"]),
-        scheduleId: "s1"
+        scheduleId: "s1",
+        onsaid: (e) => told.push(e.detail.text)
       });
       q(element, '.accept[data-key^="under|a1|"]').click();
       await flush();
@@ -640,8 +689,11 @@ describe("c-week-checks: the counter", () => {
       expect(problem.textContent.trim()).toMatch(
         /^Shoresh can't tell whether the Accept on Swim, 2 short · 2 groups was kept with the week\. Open this week again to see whether it stayed\. For support: [\w-]+\.$/
       );
-      expect(problem.getAttribute("role")).toBe("alert");
+      expect(problem.getAttribute("role")).toBeNull();
       expect(problem.classList.contains("slds-text-color_error")).toBe(true);
+      expect(told.pop()).toMatch(
+        /^Shoresh can't tell whether the Accept on Swim/
+      );
       await expect(element).toBeAccessible();
       // The next Accept that is kept clears it.
       keepAccepted.mockResolvedValue("[]");
@@ -685,8 +737,8 @@ describe("c-week-checks: the counter", () => {
       expect(text(q(element, '[data-id="notes"]'))).toBe("Notes");
       expect(qa(element, "[data-line]").map(text)).toEqual([
         "Bunk 2 · Monday · Period 3: No activity fits here",
-        "Swim3 short · 2 groups",
-        "Soccer1 over · 1 group",
+        "Swim 3 short · 2 groups",
+        "Soccer 1 over · 1 group",
         "Bunk 1 · Monday · Period 2: Over its limit of 1 Bunk at once",
         // A note's row for focus is its Accept.
         "Accept"
@@ -716,6 +768,8 @@ describe("c-week-checks: the counter", () => {
 
     it("both can be accepted for the visit", async () => {
       const element = await opened();
+      const said = jest.fn();
+      element.addEventListener("said", said);
       const accept = (label) =>
         qa(element, ".accept")
           .find((b) => b.getAttribute("aria-label") === label)
@@ -726,7 +780,7 @@ describe("c-week-checks: the counter", () => {
       await flush();
       expect(q(element, '[data-id="open"]')).toBeNull();
       expect(q(element, '[data-id="notes"]')).toBeNull();
-      expect(text(q(element, '[data-id="accept-said"]'))).toBe(
+      expect(said.mock.calls.pop()[0].detail.text).toBe(
         "Accepted: Arts: Groups at once is blank, so it counts as 1."
       );
     });

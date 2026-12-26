@@ -777,9 +777,9 @@ describe("c-generated-schedule", () => {
     next.click();
     await flush();
     expect(answer.ok).toBe(true);
+    // The connector says what the screen says, through the editor's one live region.
     expect(answer.text).toBe(
-      checks(element).shadowRoot.querySelector('[data-id="accept-said"]')
-        .textContent
+      q(element, '[data-id="announce"]').textContent.trim()
     );
     const posted = JSON.parse(seen[seen.length - 1].stdin);
     expect(seen[seen.length - 1].args[3]).toBe(
@@ -1556,7 +1556,7 @@ describe("c-generated-schedule", () => {
       "button[data-activity]"
     );
     expect(swim.textContent.replace(/\s+/g, " ").trim()).toMatch(
-      /^Swim\d+ short · \d+ Bunks?$/
+      /^Swim \d+ short · \d+ Bunks?$/
     );
     swim.click();
     await flush();

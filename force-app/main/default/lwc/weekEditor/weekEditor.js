@@ -379,6 +379,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get nothingToLookAt() {
     return !this.lookWords;
   }
+  /** What the counter says (an Accept, a problem keeping one): said in the editor's one live region. */
+  handleChecksSaid(event) {
+    this.announce(event.detail.text);
+  }
   // Marks Why as a row of the menu (c-rail-pop) only while it shows.
   get lookRow() {
     return this.lookWords ? "" : null;
@@ -1448,7 +1452,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         id: e.id,
         name: e.name,
         words: this.electiveCount(e),
-        said: [e.name, word, this.electiveCount(e)].filter(Boolean).join(", ")
+        said: [e.name, this.electiveCount(e), word].filter(Boolean).join(", ")
       }));
   }
 

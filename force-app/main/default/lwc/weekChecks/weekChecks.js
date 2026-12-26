@@ -66,8 +66,6 @@ export default class WeekChecks extends LightningElement {
   readTicket = 0;
   // Accepts still on their way to the server ({ scheduleId, line }): a read meanwhile keeps them.
   saving = [];
-  // What Accept just said, for screen readers.
-  acceptSaid = "";
   // An Accept that couldn't be kept with the week, shown at the top of the dropdown (red text,
   // as a field error) until the next Accept or the week is read again.
   acceptProblem = "";
@@ -127,6 +125,7 @@ export default class WeekChecks extends LightningElement {
       if (ticket === this.readTicket) {
         this.unreadProblem = `Couldn't read what you accepted for this week. ${reasonOf(e)}`;
         this.acceptProblem = this.unreadProblem;
+        this.say(this.unreadProblem);
       }
       return;
     }
@@ -301,12 +300,31 @@ export default class WeekChecks extends LightningElement {
     const said = saidOf(line);
     const accepted = { key, same: line.same, size: line.size, said };
     this.accepted = [...this.accepted, accepted];
-    this.acceptSaid = `Accepted: ${said}.`;
+    // Said through the week editor's one live region (the `said` event), never one of this
+    // component's own: the dropdown is a menu (c/railSub), and a menu holds only its rows (axe
+    // aria-required-children, found in the org 2026-12-26).
+    this.say(`Accepted: ${said}.`);
     // The week's accepts still unread stay said (WEEK-6.12).
     this.acceptProblem = this.unreadProblem;
+    if (this.acceptProblem) {
+      this.say(this.acceptProblem);
+    }
     this.focusAfterRender = { index };
     this.dispatchEvent(new CustomEvent("accept", { detail: line }));
     this.keep(accepted, said);
+  }
+
+  /**
+   * A space between a row's name and its numbers: separate pieces of text are read as one word by
+   * the check that the spoken name holds what is seen (WCAG 2.5.3, axe label-content-name).
+   */
+  get space() {
+    return " ";
+  }
+
+  /** Words for screen readers: the week editor says them in its own live region (event `said`). */
+  say(text) {
+    this.dispatchEvent(new CustomEvent("said", { detail: { text } }));
   }
 
   /** Keeps the accept with the week; if it can't be, says it lasts only until the week is left. */
@@ -323,8 +341,7 @@ export default class WeekChecks extends LightningElement {
         line: keptLine(line)
       });
     } catch (e) {
-      // Shown in the dropdown, where role="alert" also says it: the live line stays quiet.
-      this.acceptSaid = "";
+      // Shown in the dropdown and said once through the editor.
       // CORE-6.25: with no answer it may have been kept.
       this.acceptProblem = saveFailed(
         `Couldn't keep this Accept with the week: ${said}.`,
@@ -334,6 +351,7 @@ export default class WeekChecks extends LightningElement {
           look: "Open this week again to see whether it stayed."
         }
       );
+      this.say(this.acceptProblem);
     } finally {
       this.saving = this.saving.filter((e) => e !== entry);
     }
