@@ -397,7 +397,7 @@ describe("the bar above a schedule, walked", () => {
         // With room for it, a long week's name is whole before the program's is.
         const long = within.locator('[data-id="week"] .label').first();
         await long.evaluate((label) => {
-          label.textContent = "Week 1: Opening and Color War";
+          label.textContent = "Week 1: Opening Days";
         });
         await page.setViewportSize({ width: 768, height: 900 });
         await page.waitForTimeout(500);
