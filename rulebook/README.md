@@ -353,8 +353,8 @@ builds the camp's words from `campWords`. Nothing else changes.
 The cases are a picture of the engine as it stands (the characterization tests of
 `working-with-legacy-code`): they were not written by hand, and are never edited by hand.
 `npm run rulebook:regenerate` makes every derived file again in the right order, in a temporary
-copy, and prints which cases would change; `-- --write <rule id>` writes them (the recipe is
-`skills/change-a-scheduling-rule`). What each step of it does:
+copy, and shows what would change; `-- --write` then writes exactly that (the recipe is
+`skills/change-a-scheduling-rule`). What its steps do:
 
 1. `harvest` runs the engine's own tests (all but `performance.test.js`, whose camps are too big to
    keep) with a stand-in engine that writes down the first week each test builds, and every week
@@ -371,7 +371,7 @@ copy, and prints which cases would change; `-- --write <rule id>` writes them (t
    paths no engine test's camp reaches: a short week whose minimums the camp lowered, a season
    that numbers its days, and so many Open cells that the notes kept with the week are trimmed.
 4. `steps`, `why`, `progress`, `work` and `runs` are made from the week cases; `patterns`,
-   `learnedScreen` (also `headings.rs`), `learned`, `letters` (`letters.rs`), `setTimes` and `seats`
+   `learnedScreen` (also `headings.rs`), `learned`, `letters` (`letters.rs`, which follows the Node's Unicode version and is never written), `setTimes` and `seats`
    (its own harvest of the elective engine's tests, `harvest/seatsSpy.js`) stand alone; `apex` writes
    the rules areas' cases into their Apex tests. Each is `npm run rulebook:<name>`; run one alone
    only to debug it (the week's `make` and the seats need `RULEBOOK_HARVEST_OUT` to be an empty

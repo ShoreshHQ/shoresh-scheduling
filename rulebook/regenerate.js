@@ -21,7 +21,7 @@ const ROOT = path.join(__dirname, "..");
 const LETTERS = "core/engine/src/letters.rs";
 
 const npm = (script) => ["npm", "run", script];
-const jest = (names) => [
+const makeJest = (names) => [
   "npx",
   "sfdx-lwc-jest",
   "--",
@@ -41,11 +41,11 @@ const STEPS = [
   step("make", npm("rulebook:make"), "week"),
   step(
     "synthetic, patterns, learnedScreen",
-    jest("Synthetic|Patterns|LearnedScreen")
+    makeJest("Synthetic|Patterns|LearnedScreen")
   ),
   step(
     "steps, why, progress, work, runs",
-    jest("Steps|Why|Progress|Work|Runs")
+    makeJest("Steps|Why|Progress|Work|Runs")
   ),
   step("learned", npm("rulebook:learned")),
   step("letters", npm("rulebook:letters")),
@@ -220,9 +220,9 @@ function describe(file, before, after) {
   const made = diff
     .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
     .map((l) => l.slice(1));
-  const ids = [
-    ...(made.length ? made : gone).join("\n").matchAll(/"id":"([^"]+)"/g)
-  ].map((m) => m[1]);
+  const ids = (made.length ? made : gone)
+    .map((l) => /"([A-Za-z]+-\d+)"/.exec(l)?.[1])
+    .filter(Boolean);
   const lines = [
     `  ${file}: ${gone.length} lines out, ${made.length} lines in`
   ];

@@ -74,6 +74,9 @@ describe("rulebook:regenerate", () => {
     expect(seen.areas).toEqual(["a", "b"]);
     expect(seen.letters).toBe(true);
     expect(at(root, "rulebook/cases/a.json")).toContain("one");
+    const shown = console.log.mock.calls.map((c) => c[0]).join("\n");
+    expect(shown).toMatch(/a\.json: 1 lines out, 1 lines in\n\s+ids: a-1/);
+    expect(shown).toContain(`${LETTERS} differs`);
     expect(write(root).wrote).toEqual(seen.changed);
     expect(at(root, "rulebook/cases/a.json")).toContain("two");
     expect(at(root, LETTERS)).toBe("L1\n");
