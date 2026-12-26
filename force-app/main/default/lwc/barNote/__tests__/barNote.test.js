@@ -78,6 +78,7 @@ describe("c-bar-note", () => {
     document.body.removeEventListener("keydown", heard);
   });
 
+  // WEEK-6.4 (a refusal is read without a hover)
   it.each([
     [
       "a problem cut on the bar goes to the window's foot, whole",
