@@ -571,6 +571,40 @@ describe("where a choices sheet goes", () => {
     );
   });
 
+  it("compares with that run's own choices, not another's", async () => {
+    await bring([MAYA, camper(3, "Eli Marblecrest", "1002")]);
+    keepSchedule("other", { origin: "Generated" });
+    await bring([MAYA], { scheduleId: "other" });
+    assert.equal(
+      (await checked(sheet([MAYA], { scheduleId: "other" }))).notOnSheet,
+      0
+    );
+    assert.equal((await checked(sheet([MAYA]))).notOnSheet, 1);
+  });
+
+  it("is refused when the schedule is another week's", async () => {
+    const { week } = NOBODY;
+    await setUp({
+      do: "add",
+      kind: "weeks",
+      row: {
+        ...week,
+        id: "w3",
+        name: "Week 2",
+        startDate: "2026-07-13",
+        endDate: "2026-07-17",
+        sortOrder: null
+      }
+    });
+    keepSchedule("later", { week: "w3" });
+    for (const asked of [checked, send]) {
+      await refused(
+        () => asked(sheet([MAYA], { scheduleId: "later" })),
+        "That elective set, Session or schedule is no longer there. Reload the page."
+      );
+    }
+  });
+
   it("names it by its program when the other is another program's", async () => {
     await bring([MAYA]);
     await setUp({
@@ -847,6 +881,20 @@ describe("campers of one name (ELECT-2.7)", () => {
       () => bring(both, { runRevision: 1 }),
       "Row 5: more than one camper in this season has this name. Choose which, or a new one."
     );
+  });
+
+  it("are never found among another season's campers", async () => {
+    await bring([ari(2)]);
+    const here = theOne(camp.kept("campers"));
+    camp.keep([
+      {
+        kind: "campers",
+        id: here.id,
+        row: { ...here, season: "another" }
+      }
+    ]);
+    const { known, added } = await checked(sheet([ari(2)]));
+    assert.deepEqual([known, added], [0, 1]);
   });
 
   it("are told apart by bunk, then by who was added first", async () => {

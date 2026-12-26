@@ -137,7 +137,6 @@ export async function checkChoices(
 
 /** Whether a number is saved under another name: Shoresh's is kept, and said. */
 const isRenamed = (row: SheetCamper, camper: Camper): boolean =>
-  !isBlank(row.camperNumber) &&
   !isBlank(row.name) &&
   oneSpaced(row.name).toLowerCase() !== oneSpaced(camper.name).toLowerCase();
 
