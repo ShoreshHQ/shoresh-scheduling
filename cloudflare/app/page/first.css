@@ -1,0 +1,10 @@
+/* Why the first page is here again (first.ts). */
+#day-over {
+  margin: 0;
+  color: var(--scheduler-text-1);
+}
+
+/* It has the cursor only to be read out. */
+h1[tabindex="-1"]:focus {
+  outline: none;
+}

@@ -12,8 +12,17 @@ Don't copy those rules into the brief.
 ## Steps
 
 1. **Cut the piece.** One outcome a camp or the next piece can use, small enough to review in one
-   sitting. Pieces that touch different files start now, side by side.
-2. **Write the brief**, in this order:
+   sitting. Pieces that touch different files start now, side by side. One helper builds one piece:
+   it stays for that piece's review fixes and join, then ends. The next piece goes to a fresh
+   helper, whose brief carries what the last one learned (2026-12-25: eight helpers kept for piece
+   after piece re-read over 100 million tokens each).
+2. **A new or redesigned screen starts with one picture.** Before building it, the helper makes a
+   picture from the app's own parts, with real-looking made-up data, in its fullest state, at 1440 and
+   390, made where `helper-rules.md` says pictures are made. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
+   Greg's yes; any later change a person would see in its
+   layout, colors or words goes back the same way (2026-12-24 and 12-25: four screens
+   were built whole, then sent back).
+3. **Write the brief**, in this order:
    - First line: "Read `skills/helper-brief/helper-rules.md` in full and follow it", with the path
      in a checkout that has it (a worktree made from an older commit may not).
    - The goal, and what done looks like to the person using it.
@@ -24,9 +33,10 @@ Don't copy those rules into the brief.
      long runs.
    - What not to touch, and which other pieces are being built beside it.
    - Where this piece is most likely to go wrong.
-3. **Pick the model.** Sonnet or Haiku for docs, small well-described fixes, second looks and
-   searches. The top model for design, proofs, and the first review of tricky logic.
-4. **For a review**, add:
+4. **Pick the model: Sonnet for building and second looks, Haiku for searches and docs.** The top
+   model needs its reason on the brief's second line: any change to how the engine schedules, a proof, the design of a new part, or the first
+   review of tricky logic (2026-12-25: 8 of every 10 steps ran on the top model out of habit).
+5. **For a review**, add:
    - A fresh helper that built none of it, told what the change is for. The builder's results are
      claims to check, never the conclusion.
    - Core: follow `.claude/agents/core-reviewer.md`. Anything Salesforce can see:
@@ -37,7 +47,7 @@ Don't copy those rules into the brief.
      checks every one and says which it couldn't.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.
-5. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new
+6. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new
    push replaces the older run, so nobody waits for one that no longer counts. Findings go to the
    builder as each reviewer finishes; the builder pushes once, with all of them fixed.
 

@@ -398,7 +398,7 @@ fn break_a_field(r: &mut Draw, input: &mut Value) {
 // ---- what a camp reached ----
 
 /// Every rule a run of the test must reach, read from the request and the old code's answer.
-const RULES: [&str; 43] = [
+const RULES: &[&str] = &[
     "seat asked for",
     "NOT_REQUESTED",
     "NOT_TOP_CHOICE",
@@ -837,7 +837,7 @@ fn random_camps_answer_as_before() {
         return;
     }
     let count = |rule: &str| counts.get(rule).copied().unwrap_or(0);
-    let rare: Vec<&str> = RULES.into_iter().filter(|r| count(r) < 10).collect();
+    let rare: Vec<&str> = RULES.iter().copied().filter(|r| count(r) < 10).collect();
     assert!(rare.is_empty(), "reached fewer than 10 times: {rare:?}");
     let missed: Vec<String> = refusals().into_iter().filter(|r| count(r) == 0).collect();
     assert!(missed.is_empty(), "never reached: {missed:?}");

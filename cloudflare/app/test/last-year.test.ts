@@ -10,6 +10,7 @@ import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
+import { everythingOnDisk, keptIn } from "./kept-in-tab.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -23,7 +24,16 @@ const GROUPS = ["Acorns", "Badgers", "Marmots"];
 /** A sheet for each day: a row for each time, a column for each group, `cell` saying what is in one. */
 const week = (
   cell: (group: number, time: number, day: number) => string,
-  { times = TIMES, groups = GROUPS } = {}
+  {
+    times = TIMES,
+    groups = GROUPS,
+    friday
+  }: {
+    readonly times?: readonly string[];
+    readonly groups?: readonly string[];
+    /** Friday's own times, when it has some. */
+    readonly friday?: readonly string[];
+  } = {}
 ): Buffer =>
   workbook(
     Object.fromEntries(
@@ -31,7 +41,7 @@ const week = (
         day,
         [
           ["Time", ...groups],
-          ...times.map((time, t) => [
+          ...((day === "Friday" ? friday : null) ?? times).map((time, t) => [
             time,
             ...groups.map((_, g) => cell(g, t, d))
           ])
@@ -65,100 +75,81 @@ async function save(page: Page, says: string): Promise<void> {
   await part(page, "save").click();
   await part(page, "continue").waitFor();
 }
-const setupNow = (page: Page) =>
-  page.evaluate(() => {
-    const { camp, rows } = JSON.parse(
-      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
-    ) as {
-      camp: {
-        seasons: {
-          setup: Record<"groups" | "activities", { name: string }[]>;
-        }[];
-      };
-      rows: { kind: string; row: object | null }[];
-    };
-    const names = (kind: "groups" | "activities"): string[] =>
-      camp.seasons[0]?.setup[kind].map(({ name }) => name) ?? [];
-    return {
-      groups: names("groups"),
-      activities: names("activities"),
-      versions: rows.filter(
-        ({ kind, row }) => kind === "schedules" && row !== null
-      ).length
-    };
-  });
+type Named = readonly { readonly name: string }[];
+const names = (rows: Named): string[] => rows.map(({ name }) => name).sort();
+interface KeptSetup {
+  readonly season: { readonly name: string };
+  readonly groups: Named;
+  readonly activities: Named;
+  readonly fixedActivities: Named;
+  readonly electiveSets: Named;
+}
+/** Each season's setup kept in this tab. */
+async function setupsKept(page: Page): Promise<KeptSetup[]> {
+  const { camp } = await keptIn(page);
+  return (camp?.seasons ?? []).map(
+    (one) => (one as { setup: KeptSetup }).setup
+  );
+}
+/** Each saved version's days. */
+async function versionsKept(page: Page) {
+  const { rows } = await keptIn(page);
+  return rows.flatMap(({ kind, row }) =>
+    kind === "schedules" && row !== null
+      ? [
+          (
+            row as {
+              days: Record<
+                "blocks" | "groups",
+                { id: string; name: string }[]
+              >[];
+            }
+          ).days
+        ]
+      : []
+  );
+}
+async function setupNow(page: Page) {
+  const [setup] = await setupsKept(page);
+  return {
+    groups: names(setup?.groups ?? []),
+    activities: names(setup?.activities ?? []),
+    versions: (await versionsKept(page)).length
+  };
+}
 
 /** The special days, the days they are on, and the linked choices kept in this tab. */
-const keptOf = (page: Page) =>
-  page.evaluate(() => {
-    const { camp, rows } = JSON.parse(
-      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
-    ) as {
-      camp?: {
-        seasons: {
-          setup: {
-            specialDays: { name: string }[];
-            specialDates: { day: string }[];
-          };
-        }[];
-      };
-      rows?: { kind: string; row: { name: string } | null }[];
-    };
-    const setup = camp?.seasons[0]?.setup;
-    return {
-      specialDays: setup?.specialDays.map(({ name }) => name) ?? [],
-      dates: setup?.specialDates.map(({ day }) => day) ?? [],
-      linked: (rows ?? [])
-        .flatMap(({ kind, row }) =>
-          kind === "linkedChoices" && row !== null ? [row.name] : []
-        )
-        .sort()
-    };
-  });
+async function keptOf(page: Page) {
+  const { camp, rows } = await keptIn(page);
+  const seasons = (camp?.seasons ?? []) as {
+    setup?: { specialDays: Named; specialDates: readonly { day: string }[] };
+  }[];
+  return {
+    specialDays: seasons.flatMap(
+      ({ setup }) => setup?.specialDays.map(({ name }) => name) ?? []
+    ),
+    dates: seasons.flatMap(
+      ({ setup }) => setup?.specialDates.map(({ day }) => day) ?? []
+    ),
+    linked: rows
+      .flatMap(({ kind, row }) =>
+        kind === "linkedChoices" && row !== null
+          ? [(row as { name: string }).name]
+          : []
+      )
+      .sort()
+  };
+}
 
 /** Each season kept in this tab, and what a sample camp should bring into one. */
-const seasonsNow = (page: Page) =>
-  page.evaluate(() => {
-    const { camp } = JSON.parse(
-      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
-    ) as {
-      camp: {
-        seasons: {
-          setup: { season: { name: string } } & Record<
-            "groups" | "activities" | "fixedActivities" | "electiveSets",
-            { name: string }[]
-          >;
-        }[];
-      };
-    };
-    const names = (rows: { name: string }[]): string[] =>
-      rows.map(({ name }) => name).sort();
-    return camp.seasons.map(({ setup }) => ({
-      name: setup.season.name,
-      groups: setup.groups.length,
-      activities: names(setup.activities),
-      fixedActivities: names(setup.fixedActivities),
-      electiveSets: names(setup.electiveSets)
-    }));
-  });
-
-/** Each saved version's days. */
-const versionsKept = (page: Page) =>
-  page.evaluate(() => {
-    const { rows } = JSON.parse(
-      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
-    ) as {
-      rows: {
-        kind: string;
-        row: {
-          days: Record<"blocks" | "groups", { id: string; name: string }[]>[];
-        } | null;
-      }[];
-    };
-    return rows.flatMap(({ kind, row }) =>
-      kind === "schedules" && row !== null ? [row.days] : []
-    );
-  });
+const seasonsNow = async (page: Page) =>
+  (await setupsKept(page)).map((setup) => ({
+    name: setup.season.name,
+    groups: setup.groups.length,
+    activities: names(setup.activities),
+    fixedActivities: names(setup.fixedActivities),
+    electiveSets: names(setup.electiveSets)
+  }));
 
 describe("last year's schedules in Chrome", () => {
   let chrome: Chrome;
@@ -482,5 +473,72 @@ describe("last year's schedules in Chrome", () => {
         (await seasonsNow(page)).map(({ name }) => name),
         ["Medium Camp"]
       );
+    }));
+
+  it("leave nothing behind when the camp's day is up: not the import, its versions, its special day, nor a copied season", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="copy-season"]').click();
+      const form = page.locator("c-copy-season");
+      await form.locator("input").first().waitFor();
+      await form.locator("input").first().fill("Next Summer");
+      await form.locator('[data-id="start"] input').fill("2027-07-05");
+      await form.locator('[data-id="new-weeks"]').waitFor();
+      await form.locator('[data-id="copy"]').click();
+      await form.waitFor({ state: "hidden" });
+      await page.locator('c-menu [data-screen="roots"]').click();
+      await openLastYear(page);
+      // Friday has times of its own, so it comes in as a special day.
+      const friday = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];
+      await give(page, week(cellAt, { friday }));
+      await screen(page)
+        .getByRole("button", { name: /^Just this once/ })
+        .click();
+      await save(page, "Add, 1 question for later");
+      assert.deepEqual(
+        (await seasonsNow(page)).map(({ name }) => name),
+        ["Medium Camp", "Next Summer"]
+      );
+      assert.deepEqual((await keptOf(page)).specialDays, ["Week 1 Friday"]);
+      const { rows } = await keptIn(page);
+      const kinds = new Set(rows.map(({ kind }) => kind));
+      for (const kind of [
+        "imports",
+        "importFiles",
+        "copiedFrom",
+        "schedules"
+      ]) {
+        assert.ok(kinds.has(kind), `${kind} in ${[...kinds].join()}`);
+      }
+      // All of it is in the one store, by its size too: what is sealed is as long as what it says.
+      const before = await everythingOnDisk(page);
+      assert.ok(before.bytes > JSON.stringify(rows).length);
+      assert.deepEqual(before.databases, ["app-kept"]);
+      assert.deepEqual([before.camps, before.caches], [1, 0]);
+
+      const aDayOn = (): void => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 24 * 3_600_000;
+      };
+      await page.addInitScript(aDayOn);
+      await page.evaluate(aDayOn);
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.waitForURL(/\/try\/$/);
+      await page.locator("#day-over").waitFor();
+      let left = await everythingOnDisk(page);
+      for (let n = 0; left.camps > 0 && n < 50; n++) {
+        await page.waitForTimeout(100);
+        left = await everythingOnDisk(page);
+      }
+      assert.deepEqual(left, {
+        databases: ["app-kept"],
+        camps: 0,
+        records: 0,
+        bytes: 0,
+        caches: 0,
+        inTab: left.inTab.filter((one) => !one.startsWith("app-kept "))
+      });
     }));
 });

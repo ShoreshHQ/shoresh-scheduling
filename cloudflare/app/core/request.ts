@@ -38,6 +38,7 @@ const CARRIED = new Set([
   // Their own schedules, which only the screen's check of the finished week reads (GEN-9.12).
   "specials",
   "programs",
+  "otherPrograms",
   "firstDay",
   "shortWeek"
 ]);
@@ -89,7 +90,12 @@ export async function requestFor(input: Fields): Promise<string> {
     dayOf(day, locks)
   );
   return generateRequest(
-    { ...week, schedule: { ...week.schedule, days } },
+    {
+      ...week,
+      schedule: { ...week.schedule, days },
+      // As the screen read them, for its own check of the finished week is against the same.
+      otherPrograms: (input["otherPrograms"] ?? []) as CampWeek["otherPrograms"]
+    },
     Number(input["option"]),
     input["mode"] === "fillOpen" ? "fillOpen" : "full"
   );

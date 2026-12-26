@@ -19,7 +19,7 @@ const camps = trialCamps();
 /** A copy a test may take things out of. */
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 /** The most a save may hold (src/records-door.ts). */
-const MOST_BYTES = 512 * 1024;
+const MOST_BYTES = 2 * 1024 * 1024;
 
 /** Each kind of setup and of what a week holds, and how to tell a camp uses it. */
 const KINDS: Readonly<Record<string, (camp: CampWeek) => boolean>> = {

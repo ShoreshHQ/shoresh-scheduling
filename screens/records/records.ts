@@ -194,6 +194,8 @@ export type Item = Of<typeof item>;
 
 /** What one cell holds, by itself (slots.ts): nothing, `A:swim`, or `^A:swim` carrying on. */
 const slot = matching(/^(?:\^?[AFREDST][:=][^]{1,255})?$/);
+/** The same for one that holds something, and doesn't carry on. */
+export const startingSlot = matching(/^[AFREDST][:=][^]{1,255}$/);
 
 /**
  * One group's cells in a day, by comma, one per time block: nothing is Open, `3` is the day's third
@@ -316,6 +318,20 @@ export const campWord = record({
   plural: text(80)
 });
 
+/** How many groups of other programs are at a place, or doing an activity, in one of their time blocks. */
+const otherProgramUse = record({
+  date,
+  startTime: clock,
+  endTime: clock,
+  /** None while the activity's place is closed, or when it has none. */
+  locationId: orNull(id),
+  /** None for a fixed or recurring activity, which counts only at its place. */
+  activityId: orNull(id),
+  groups: whole(1, MANY),
+  /** What they do there. */
+  names: list(name, MANY)
+});
+
 const campWeekFields = {
   season,
   program: record({ id, name, days: list(weekday, 7) }),
@@ -324,6 +340,8 @@ const campWeekFields = {
   ...kinds,
   /** The week's dates a special day takes the place of, in order (SPECIAL-1.1): nothing is built there. */
   replacedDates: list(date, 7),
+  /** What the season's other programs do in the week at each place and activity (other-programs.ts). */
+  otherPrograms: list(otherProgramUse, MANY),
   schedule: record({
     /** The option the week was built with; null until it is built. */
     option: orNull(option),

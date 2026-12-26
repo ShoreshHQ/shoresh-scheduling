@@ -7,6 +7,7 @@
 import { refused, type Answer, type Failure } from "./failure.ts";
 import type { ListKind, SeasonSetup } from "./setup.ts";
 import type { Written } from "./setup-store.ts";
+import { setTimesForCore } from "./set-times-for-core.ts";
 import {
   setTimeClashSays,
   type ClashSide,
@@ -144,51 +145,6 @@ function sideOf(
   return item ? "item" : null;
 }
 
-/**
- * The setup as the core reads it, without the rows that can't clash. A fixed or recurring activity
- * kept before the records held times has none until someone chooses it (migrations.ts, step 7): it
- * never happens, so it is left out with its rows, and stops no other from being saved.
- */
-function requestOf(next: SeasonSetup): string {
-  const { programs, weeks, divisions, groups, timeBlocks, locations } = next;
-  const timed = <T extends { readonly timeBlock: string | null }>(
-    rows: readonly T[]
-  ): T[] => rows.filter(({ timeBlock }) => timeBlock !== null);
-  const fixedActivities = timed(next.fixedActivities);
-  const recurringActivities = timed(next.recurringActivities);
-  const isAsked = (
-    rows: readonly { readonly id: string }[],
-    id: string | null
-  ): boolean => id === null || byId(rows, id) !== undefined;
-  return JSON.stringify({
-    call: "setTimeClash",
-    setup: {
-      programs,
-      weeks,
-      divisions,
-      groups,
-      timeBlocks,
-      locations,
-      activities: [],
-      fixedActivities,
-      recurringActivities,
-      electiveSets: [],
-      coverages: next.whoRows.filter(
-        ({ recurringActivity }) =>
-          recurringActivity !== null &&
-          isAsked(recurringActivities, recurringActivity)
-      ),
-      weekExceptions: next.weekExceptions.filter(
-        ({ activity, fixedActivity, recurringActivity }) =>
-          activity === null &&
-          isAsked(fixedActivities, fixedActivity) &&
-          isAsked(recurringActivities, recurringActivity)
-      ),
-      specialDates: []
-    }
-  });
-}
-
 /** The clash with every record's name in place of its id. */
 function withNames(found: Found, next: SeasonSetup): SetTimeClash {
   const the = <T extends { readonly id: string }>(
@@ -263,7 +219,10 @@ export function clashQuestion(
     return null;
   }
   return {
-    request: requestOf(next),
+    request: JSON.stringify({
+      call: "setTimeClash",
+      setup: setTimesForCore(next, "timed")
+    }),
     refusal: (reply) => {
       if ("failure" in reply) {
         throw new Error("the core refused the clash question");

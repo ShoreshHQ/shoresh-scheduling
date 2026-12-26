@@ -1,5 +1,11 @@
 /** One made-up camp in a Worker on this computer: its records as a browser reaches them, and its tables. */
-import type { CampRecords, CampWeek } from "../../screens/records/records.ts";
+import type {
+  CampRecords,
+  CampWeek,
+  Change,
+  WhatToRead
+} from "../../screens/records/records.ts";
+import { asSent } from "../../screens/records/sent.ts";
 import type { CampSetup } from "../../screens/records/setup.ts";
 import {
   recordsOnTheWeb,
@@ -32,7 +38,10 @@ export interface LocalCamp {
   readonly run: (...statements: Statement[]) => Promise<Ran[]>;
   readonly put: (camp: CampWeek) => Promise<void>;
   /** Does a read or a save, and says what it cost in rows. */
-  readonly count: (action: "read" | "save", body: object) => Promise<Cost>;
+  readonly count: (
+    action: "read" | "save",
+    body: WhatToRead | Change
+  ) => Promise<Cost>;
   readonly startAt: (step: number) => Promise<void>;
   readonly restart: () => Promise<void>;
 }
@@ -77,7 +86,12 @@ export function localCamp(
       await run(...statementsFor(camp));
     },
     count: async (action, body) =>
-      JSON.parse(await local(`count-${action}`, JSON.stringify(body))) as Cost,
+      JSON.parse(
+        await local(
+          `count-${action}`,
+          JSON.stringify(body.what === "week" ? body : asSent(body))
+        )
+      ) as Cost,
     startAt: async (step) => {
       await local("start-at", String(step));
     },
