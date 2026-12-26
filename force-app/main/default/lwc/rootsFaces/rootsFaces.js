@@ -70,7 +70,7 @@ export const MELD_REST = {
  */
 export function restOf(meld, camp) {
   const rest = MELD_REST[meld] || [];
-  if (meld === "schedules" && camp?.generatedPlaced && !camp.manualPlaced) {
+  if (meld === "schedules" && camp?.generatedLeads) {
     return ["generatedSchedule", "manualBuild", ...rest.slice(2)];
   }
   return rest;
@@ -249,8 +249,7 @@ export function readCamp(setup, table) {
     sets,
     generated: tb.generated || null,
     manual: tb.manual || null,
-    generatedPlaced: !!tb.generatedPlaced,
-    manualPlaced: !!tb.manualPlaced,
+    generatedLeads: !!tb.generatedLeads,
     seats: tb.seats || [],
     seatsUnread: !!tb.seatsUnread,
     versions: {

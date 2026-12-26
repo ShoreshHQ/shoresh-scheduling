@@ -837,7 +837,7 @@ describe("c-roots: the melds move", () => {
       ...TABLE,
       manual: null,
       generated: GENERATED,
-      generatedPlaced: true
+      generatedLeads: true
     };
     const front = (element) =>
       [...meld(element, "schedules").querySelectorAll("[data-card]")]
@@ -863,14 +863,13 @@ describe("c-roots: the melds move", () => {
     });
 
     it.each([
-      ["only Manual Build holds one", { ...TABLE, manualPlaced: true }],
+      ["only Manual Build holds one", { ...TABLE, generatedLeads: false }],
       [
         "both hold one",
         {
           ...TABLE,
           generated: GENERATED,
-          generatedPlaced: true,
-          manualPlaced: true
+          generatedLeads: false
         }
       ],
       ["neither holds one", { ...TABLE, manual: null }]
@@ -958,7 +957,7 @@ describe("c-roots: the melds move", () => {
       run(2000);
       expect(front(element)).toEqual(["generatedSchedule"]);
       // Read again, now holding Manual Build's: the card in front does not change under the eye.
-      getTable.mockResolvedValue({ ...TABLE, manualPlaced: true });
+      getTable.mockResolvedValue({ ...TABLE, generatedLeads: false });
       element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
       await flush();
       run(2000);

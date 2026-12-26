@@ -110,8 +110,8 @@ async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
       .map(({ id }) => id),
     generated: firstDay("Generated"),
     manual: firstDay("Manual"),
-    generatedPlaced: holds("Generated"),
-    manualPlaced: holds("Manual")
+    // Generated Schedule leads the Schedules pile when only it holds a placed cell.
+    generatedLeads: holds("Generated") && !holds("Manual")
   };
 }
 
