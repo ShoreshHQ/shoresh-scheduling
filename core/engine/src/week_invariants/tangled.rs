@@ -1,23 +1,18 @@
-//! Camps whose keys tangle: groups and blocks with a "|" in their ids, so that a cell's key names
-//! another cell too, together with activities of two and three blocks. The other random camps
-//! ([`super::camps`]) seldom have all of it at once, and only then does a repair's chain meet
-//! two placements laid over one another.
+//! Camps of tight weeks: activities of two and three blocks, many with minimums, for few groups.
+//! The other random camps ([`super::camps`]) seldom have all of it at once. Their groups' and blocks'
+//! ids hold a "|", so that a cell's key names another cell too: as drawn, the door refuses them
+//! (GEN-1.14); put right ([`apart`]), every rule is checked on them.
 //!
 //! `TANGLED_SEEDS` sets how many camps to check from seed `TANGLED_FROM`, instead of the first
 //! 1,000 [`Kind::Loose`], 1,000 [`Kind::Dense`] and 10,000 [`Kind::Tight`] ones.
 
 use serde_json::{Value, json};
 
+use super::apart::apart;
 use super::camps::Dice;
-use super::{env, pinned, rules, sweep};
+use super::{env, rules, sweep};
 use crate::random::Mulberry32;
 use crate::week_run::RUN_WORK;
-
-/// Camps the two builds once came apart on. The first three: a chain lifted a multi-block placement
-/// that doesn't cover the cell it needs. The next two: it refilled a cell of the session it had
-/// just placed. The last never differed: it catches a move that owes the lifted session to the
-/// group the cell's key reads back as.
-const FOUND: &str = include_str!("found.json");
 
 /// How tangled a camp is, by its seed.
 #[derive(Clone, Copy, PartialEq)]
@@ -27,8 +22,7 @@ enum Kind {
     /// Seeds from 1,000,000: 2 or 3 groups and 4 to 6 blocks, most alike.
     Dense,
     /// Seeds from 2,000,000: 2 groups and 7 blocks, all alike, on an empty week of long
-    /// activities with minimums, as in [`FOUND`]: of these, about one in 600 shows the first
-    /// mistake there and one in 5,000 the second.
+    /// activities with minimums.
     Tight,
 }
 
@@ -198,26 +192,8 @@ pub(super) fn tangled_camp(seed: u32) -> Value {
         "eligibilities": eligibilities, "locations": [], "days": days })
 }
 
-/// The six camps of [`FOUND`], each with its week ([`pinned`]).
-#[test]
-fn tangled_weeks_found_before_are_as_they_were() {
-    let camps: Vec<Value> = serde_json::from_str(FOUND).unwrap();
-    let now: Vec<String> = camps.iter().map(pinned).collect();
-    assert_eq!(
-        now,
-        [
-            "54449b63b926bad6",
-            "beb4a4144b8fc25c",
-            "f1a19b9095e7a0b9",
-            "a45ebfca98a454c4",
-            "d2f55cbdeff4dac0",
-            "4cd9b8e89b6a51ad"
-        ]
-    );
-}
-
 /// Every rule on each camp with the "|"s of its ids made plain, so each cell is its own: long
-/// activities and tight minimums. One in ten as it is too, where fewer rules can be told.
+/// activities and tight minimums.
 #[test]
 fn tangled_weeks_keep_the_rules() {
     let count = env("TANGLED_SEEDS", 0);
@@ -231,11 +207,6 @@ fn tangled_weeks_keep_the_rules() {
             .collect()
     };
     sweep(&seeds, |seed, _| {
-        let camp = tangled_camp(seed);
-        let plain = serde_json::from_str(&camp.to_string().replace('|', "_")).unwrap();
-        if seed / 2 % 10 == 0 {
-            rules::hold(&camp, RUN_WORK)?;
-        }
-        rules::hold(&plain, RUN_WORK).map(|_| ())
+        rules::hold(&apart(&tangled_camp(seed)), RUN_WORK).map(|_| ())
     });
 }

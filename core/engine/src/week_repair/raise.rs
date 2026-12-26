@@ -49,12 +49,12 @@ impl Chain<'_> {
             || (depth > 0 && self.raise(act, group, depth - 1, held, None))
     }
 
-    /// The room for a session starting here; none when it can't be made: the activity isn't the
-    /// group's or its length doesn't fit, or a cell isn't one to fill, is held, has the activity
-    /// already, or has a placement that can't be lifted.
+    /// The room for a session starting here; none when it can't be made: the activity's length
+    /// doesn't fit, or a cell isn't one to fill, is held, has the activity already, or has a
+    /// placement that can't be lifted.
     fn room(&self, act: Act, head: &Slot, held: &IdSet<Cell>) -> Option<Room> {
         let st = &self.st;
-        if !st.board.is_for(act, head.group) || !st.board.fits_day(act, head.period) {
+        if !st.board.fits_day(act, head.period) {
             return None;
         }
         let periods = st.board.covers(act, head.period);
@@ -89,8 +89,7 @@ impl Chain<'_> {
         let mut lifted: Vec<Act> = Vec::new();
         let mut vacated: Vec<Cell> = Vec::new();
         for &span in &room.spans {
-            // Not the session's own cells: where keys with a "|" in an id lay one placement over
-            // another, putting the rest right can empty one again, and it isn't refilled.
+            // The session fills its own cells.
             let beyond = self.span_cells(span).into_iter();
             vacated.extend(beyond.filter(|x| !room.cells.contains(x)));
             lifted.extend(self.lift(span));
@@ -112,8 +111,6 @@ impl Chain<'_> {
         let mut held = held.clone();
         held.extend(room.cells.iter().copied());
         held.extend(moved.iter().map(|s| s.cell));
-        // A peer's cell is refilled as the peer it is: with a "|" in an id, its key can also name
-        // another slot.
         let at = &self.cells.at;
         lifted
             .iter()
@@ -140,5 +137,38 @@ impl Chain<'_> {
             }
         }
         moved
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::chain::May;
+    use super::super::{Cells, tests::ready};
+    use super::*;
+
+    /// GEN-8.3: a session can take the place of a multi-block placement, but not of one with a cell
+    /// the chain holds, even where the cell the session needs isn't held.
+    #[test]
+    fn gen_8_3_a_placement_with_a_held_cell_is_no_room() {
+        let acts = json!([{ "id": "hike", "name": "Hike", "length": 2 },
+                          { "id": "swim", "name": "Swim" }]);
+        let mut st = ready(&["g1"], 1, 2, &acts);
+        let swim = st.act_id("swim");
+        st.place(st.act_id("hike"), st.group_id("g1"), st.period_id(0, "b0"));
+        let [head, tail] = ["b0", "b1"].map(|b| st.cell_id("g1", 0, b));
+        let slot = st.open_slots.iter().find(|s| s.cell == head).cloned();
+        let slot = slot.unwrap();
+        let cells = Cells::new(&st);
+        let may = May {
+            lift_spans: true,
+            ..May::default()
+        };
+        let chain = Chain::new(&mut st, &cells, may);
+        let mut held = IdSet::default();
+        assert!(chain.room(swim, &slot, &held).is_some());
+        held.insert(tail);
+        assert!(chain.room(swim, &slot, &held).is_none());
     }
 }

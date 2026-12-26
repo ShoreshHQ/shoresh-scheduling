@@ -173,6 +173,10 @@ export class Edit implements SetupEdit {
       this.beside.push(typeRow(id, { id, season, name, sortOrder }));
       return;
     }
+    if (term === "LinkedChoice") {
+      this.beside.push({ kind: "linkedChoices", id: row.id, row });
+      return;
+    }
     const kind = listOf(term) as Kind;
     const { fields } = rowKinds[kind];
     this.rows.push({

@@ -23,7 +23,7 @@ pub use check::{Blocker, allowed, blocked_by, can_place, runs_here};
 pub use early::{early_score, early_sessions, read_early_goals};
 pub use fillable::fillable;
 pub use held::{busy_at, head_of};
-pub use shortfall::{ShortCounts, Shortfall, short_counts, shortfall};
+pub use shortfall::{ShortCounts, Shortfall, short_counts, short_pairs, shortfall};
 pub use ties::{draw_tie_keys, tie_of};
 pub use walks::walks_added;
 

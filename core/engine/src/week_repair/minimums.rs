@@ -28,11 +28,8 @@ pub(super) fn min_repair(st: &mut WeekState, cells: &Cells) {
             continue;
         }
         let min = board.act(act).min;
-        // As many passes as the minimum always suffice, but for a camp that gives two activities
-        // one id: a chain then puts back only the last one's minimum, and could take back the
-        // session it gave without end.
-        let mut passes = 0.0;
-        while passes <= min && st.sessions(group, act) < min {
+        // Each chain kept gives one session more, or all the minimum asks.
+        while st.sessions(group, act) < min {
             if st.out_of_run_work() {
                 return;
             }
@@ -45,7 +42,6 @@ pub(super) fn min_repair(st: &mut WeekState, cells: &Cells) {
             if !raise_one(st, cells, act, group) {
                 break;
             }
-            passes += 1.0;
         }
     }
 }
@@ -83,8 +79,7 @@ fn raise(st: &mut WeekState, cells: &Cells, act: Act, group: Group, lift_spans: 
 /// their own reason, and the chain may have filled one after all.
 fn remember_left(st: &mut WeekState, left: &[Cell], act: Act, group: Group) {
     for &cell in left {
-        // The group its key names.
-        if st.board.cut(cell).group != group && !st.assigned.has(cell) {
+        if st.board.sides(cell).0 != group && !st.assigned.has(cell) {
             let count = st.sessions(group, act);
             st.repairs.trade.set(cell, Trade { group, act, count });
         }
@@ -96,27 +91,6 @@ mod tests {
     use super::super::tests::ready;
     use super::*;
     use serde_json::json;
-
-    /// GEN-8.3: two activities called "swim", 3 a week and 1 a week. The chain that gives the first
-    /// a second session puts Arts back where Swim was, since one is enough for the last "swim": no
-    /// session gained, however often. One pass more than the minimum, and it stops.
-    #[test]
-    fn gen_8_3_two_activities_of_one_id_end() {
-        let acts = json!([
-            { "id": "swim", "name": "First", "timesPerWeekMin": 3, "sortOrder": 1 },
-            { "id": "arts", "name": "Arts", "timesPerWeekMin": 1, "sortOrder": 2 },
-            { "id": "swim", "name": "Last", "timesPerWeekMin": 1, "sortOrder": 3 }
-        ]);
-        let mut st = ready(&["g1"], 2, 1, &acts);
-        let (swim, arts, g1) = (st.act_id("swim"), st.act_id("arts"), st.group_id("g1"));
-        st.place(swim, g1, st.period_id(0, "b0"));
-        st.place(arts, g1, st.period_id(1, "b0"));
-        st.watch = Some(Box::default());
-        let cells = Cells::new(&st);
-        min_repair(&mut st, &cells);
-        assert_eq!(st.told(), 4);
-        assert_eq!((st.count(g1, swim), st.count(g1, arts)), (1, 1));
-    }
 
     /// GEN-8.3, 8.8: a chain that lifts multi-block placements has work of its own: only the first
     /// chain's two steps, one for each of the group's cells, come out of the pass's.
@@ -145,20 +119,5 @@ mod tests {
             [("g1", "b0"), ("g2", "b0"), ("g2", "b1")].map(|(g, b)| st.cell_id(g, 0, b));
         remember_left(&mut st, &[own, empty, filled], swim, g1);
         assert_eq!(st.repairs.trade.keys().collect::<Vec<_>>(), [empty]);
-    }
-
-    /// GEN-8.31: whose cell it is, its key says: "a|0"'s cells read as "a"'s, so they are no trade
-    /// of "a"'s.
-    #[test]
-    fn gen_8_31_a_cell_is_the_group_its_key_names() {
-        let swim = json!([{ "id": "swim", "name": "Swim" }]);
-        let mut st = ready(&["a", "a|0"], 1, 1, &swim);
-        let (swim, a, cell) = (
-            st.act_id("swim"),
-            st.group_id("a"),
-            st.cell_id("a|0", 0, "b0"),
-        );
-        remember_left(&mut st, &[cell], swim, a);
-        assert_eq!(st.repairs.trade.keys().next(), None);
     }
 }

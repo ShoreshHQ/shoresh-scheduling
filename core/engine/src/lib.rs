@@ -36,6 +36,7 @@ mod door;
 mod failure;
 pub mod grid;
 pub mod headings;
+mod ids_apart;
 pub mod js;
 pub mod kept;
 pub mod learned;
