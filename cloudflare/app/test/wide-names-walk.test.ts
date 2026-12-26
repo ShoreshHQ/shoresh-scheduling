@@ -127,7 +127,8 @@ async function inView(
         name: parts.length > 0 ? union() : box(shown ?? each),
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
-        partial
+        partial,
+        detail: `said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
     { where: at, words }
@@ -194,7 +195,7 @@ async function slimWalk(
         worst[at] = Math.max(worst[at], gap);
         assert.ok(
           gap <= TOLERANCE,
-          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
+          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)}; ${after.detail})`
         );
       }
     }
