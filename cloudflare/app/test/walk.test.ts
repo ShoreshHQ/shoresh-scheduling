@@ -1373,6 +1373,32 @@ describe("the app, walked", () => {
     }
   });
 
+  it("sets every built-in menu name on one line at 1440, with its tick", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      const tall = await page.locator("c-menu").evaluate((menu) => {
+        const found: string[] = [];
+        const rows = menu.shadowRoot.querySelectorAll(".menu-action");
+        for (const row of rows) {
+          const label = row.querySelector(".menu-label");
+          if (label === null || row.getClientRects().length === 0) {
+            continue;
+          }
+          const line = parseFloat(getComputedStyle(label).lineHeight);
+          if (label.getBoundingClientRect().height > line * 1.5) {
+            found.push(label.textContent.trim());
+          }
+        }
+        return { found, count: rows.length };
+      });
+      assert.ok(
+        tall.count > 10,
+        `only ${String(tall.count)} menu rows were seen`
+      );
+      assert.deepEqual(tall.found, []);
+      await picture(page, "12-menu-one-line");
+    }));
+
   it("says in Settings only what is so on this page", () =>
     chrome.walked(
       DESK,
