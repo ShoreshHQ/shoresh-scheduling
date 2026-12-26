@@ -532,6 +532,11 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: 7 }),
       { field: "week", says: "requestMissing" }
     ],
+    ...["|", "\0"].map((joint): (typeof badly)[number] => [
+      `an id with ${JSON.stringify(joint)} in it, which the core joins ids with`,
+      (change) => ({ ...change, week: `week${joint}1` }),
+      { field: "week", says: "requestMissing" }
+    ]),
     ...NO_PROGRAM.map((program): (typeof badly)[number] => [
       `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
       (change) => ({ ...change, program }),
