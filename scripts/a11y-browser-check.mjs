@@ -1076,8 +1076,15 @@ async function step(screen, name, body) {
 const isMenuLink = (re) => (f) =>
   f.tag === "a" && f.components.includes("c-menu") && re.test(f.name);
 
+// The report names a screen as it always has ("Special events"); the screen's heading capitalizes each word.
+const eachWord = (name) => name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
 /** Opens a screen from the Shoresh menu by keyboard; focus should be on its heading. */
-async function openFromMenu(screen, re, heading = new RegExp(`^${screen}$`)) {
+async function openFromMenu(
+  screen,
+  re,
+  heading = new RegExp(`^${eachWord(screen)}$`)
+) {
   // The menu comes before every screen, so Shift+Tab reaches it first from a heading or a
   // table row (focus stays on the next row after a delete, and a long Weeks table outgrows
   // going forward). From near the page's end, forward wraps round.
@@ -1950,7 +1957,7 @@ insert new SpecialEvent__c(Season__c = season.Id, Name = '${CHECK_LIST_EVENT}', 
 async function specialListIntoTable() {
   const S = "Special events";
   await reloadApp();
-  await openFromMenu(S, /^Special events\b/);
+  await openFromMenu(S, /^Special Events\b/);
   const screen = '[data-screen="specialEvents"] [data-id="special-list"]';
   const listEl = () => page.locator(APP).locator(screen);
   if (args.includes("--shots")) {
@@ -2317,11 +2324,11 @@ async function setupShots() {
   for (const [screen, re] of [
     ["Weeks", /^Weeks\b/],
     ["Divisions", /^Divisions\b/],
-    ["Time blocks", /^Time blocks\b/],
+    ["Time blocks", /^Time Blocks\b/],
     ["Locations", /^Locations\b/],
     ["Activities", /^Activities\b/],
-    ["Fixed activities", /^Fixed activities/],
-    ["Recurring activities", /^Recurring activities/],
+    ["Fixed activities", /^Fixed Activities/],
+    ["Recurring activities", /^Recurring Activities/],
     ["Groups", /^Groups\b/]
   ]) {
     await openFromMenu(screen, re);
@@ -3262,7 +3269,7 @@ async function rootsHand() {
   await type("Swim");
   await press("Enter", 2500);
   if (
-    !(await tabTo(named(/^Special events$/, { tag: "button" }), {
+    !(await tabTo(named(/^Special Events$/, { tag: "button" }), {
       max: 40,
       back: true
     }))
@@ -3797,7 +3804,7 @@ async function campSetup() {
     S,
     "New season: from Season actions, heading, then Cancel back to the menu",
     async () => {
-      await seasonAction(/^New season$/);
+      await seasonAction(/^New Season$/);
       await expectFocus("New season", "Opening it: focus on its heading", {
         tag: /^h[1-3]$/,
         name: /new season/i
@@ -3816,7 +3823,7 @@ async function campSetup() {
     S,
     "Copy this season: from Season actions, heading, then Cancel back to the menu",
     async () => {
-      await seasonAction(/^Copy this season$/);
+      await seasonAction(/^Copy This Season$/);
       await expectFocus(
         "Copy this season",
         "Opening it: focus on its heading",
@@ -3913,7 +3920,7 @@ async function campSetup() {
     guessedMark
   );
   await step(S, "Fixed activities", async () => {
-    await openFromMenu("Fixed activities", /^Fixed activities/);
+    await openFromMenu("Fixed activities", /^Fixed Activities/);
     await axe("Fixed activities");
   });
   await step(
@@ -3938,7 +3945,7 @@ async function campSetup() {
 async function specialEvents() {
   const E = "Special events";
   const DAY = "Check day";
-  await openFromMenu(E, /^Special events/);
+  await openFromMenu(E, /^Special Events/);
   await axe(E);
   const days = drawn('c-editable-table[data-id="special-days"]');
   const names = () =>
@@ -4057,7 +4064,7 @@ async function specialSchedule(E, DAY) {
     () => press("Enter")
   );
   if (
-    !(await tabTo(named(/^Special events$/, { tag: "button" }), {
+    !(await tabTo(named(/^Special Events$/, { tag: "button" }), {
       max: 40,
       back: true
     }))
@@ -4219,7 +4226,7 @@ async function settingsList() {
   // Past 25 lines the rest wait behind "Show 25 more", what Shoresh already knew with them.
   const more = await shown(`${list} [data-id="more"]`).count();
   if (
-    title.trim() === "What Shoresh has learned" &&
+    title.trim() === "What Shoresh Has Learned" &&
     count > 0 &&
     hows.length === count &&
     hows.every((h) => h.trim()) &&
@@ -4638,7 +4645,7 @@ async function activityChangesPriority() {
  */
 async function recurringRow() {
   const R = "Recurring activities";
-  await openFromMenu(R, /^Recurring activities/);
+  await openFromMenu(R, /^Recurring Activities/);
   await axe("Recurring activities");
   if (!(await rowNameBox())) {
     results.notRun(
@@ -6576,7 +6583,7 @@ async function schedulesShot(name) {
 
 /** Deletes the made-up fixed activity by keyboard; false when it isn't there. */
 async function deleteSetupChange(S) {
-  await openFromMenu(S, /^Fixed activities/);
+  await openFromMenu(S, /^Fixed Activities/);
   const del = await tabTo(named(new RegExp(`^Delete ${SETUP_CHANGE}$`)), {
     max: 40
   });
@@ -6613,7 +6620,7 @@ async function deleteSetupChange(S) {
 
 /** Adds the made-up fixed activity in the blank row, by keyboard. */
 async function addSetupChange(S) {
-  await openFromMenu(S, /^Fixed activities/);
+  await openFromMenu(S, /^Fixed Activities/);
   const blank = await tabTo(named(/^Add Fixed activity\b/, { tag: "input" }), {
     max: 40
   });
@@ -7496,7 +7503,7 @@ async function bringInChoices() {
       .locator(drawn("c-menu"))
       .waitFor({ timeout: 60000 });
     await pause(3000);
-    await openFromMenu("Elective seats", /^Elective seats\b/);
+    await openFromMenu("Elective seats", /^Elective Seats\b/);
     await page
       .locator(APP)
       .locator(drawn("c-elective-seats"))
@@ -7738,7 +7745,7 @@ async function electiveSeats() {
           .locator(drawn("c-menu"))
           .waitFor({ timeout: 60000 });
         await pause(3000);
-        await openFromMenu(S, /^Elective seats\b/);
+        await openFromMenu(S, /^Elective Seats\b/);
         await page
           .locator(APP)
           .locator(drawn("c-elective-seats"))
