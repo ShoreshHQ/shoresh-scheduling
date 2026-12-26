@@ -31,7 +31,9 @@ const lines = (all: readonly Part[]): number =>
 
 /** How far the bar's last part goes past the bar's own margin. */
 const pastMargin = (within: Locator): Promise<number> =>
-  within.locator('[data-id="rail"]').evaluate((rail) => {
+  pastItsMargin(within.locator('[data-id="rail"]'));
+const pastItsMargin = (bar: Locator): Promise<number> =>
+  bar.evaluate((rail) => {
     const { right } = rail.getBoundingClientRect();
     const margin = parseFloat(getComputedStyle(rail).paddingRight);
     const last = rail.lastElementChild?.getBoundingClientRect();
@@ -146,13 +148,15 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
-  // At 280 a bar may have no room for all of it: the page still answers, and says so in its picture.
+  // At 280 a bar may have no room for all of it: the page still answers, and says how far it goes past.
   for (const key of ["small", "medium"] as const) {
     it(`never stops the page on the narrowest phones, in the ${key} camp`, () =>
       chrome.walked(
         DESK,
         async (page) => {
           const past: Record<string, number> = {};
+          const isPast = (over: number): boolean => over > 0.5;
+          const bar = page.locator('.bar[data-id="rail"]:visible');
           const narrow = async (screen: string): Promise<void> => {
             for (const width of [360, 320, 280]) {
               await page.setViewportSize({ width, height: 900 });
@@ -165,25 +169,36 @@ describe("the bar above a schedule, walked", () => {
               // Pressed by key, as one past the edge is out of a finger's reach.
               await edit.press("Enter");
               await page
-                .locator('[data-id="edit-menu"] [aria-expanded="true"]')
+                .locator('[data-id="edit-menu"]:visible [aria-expanded="true"]')
                 .first()
                 .waitFor();
               await page.keyboard.press("Escape");
-              past[name] = Math.round(
-                await pastMargin(page.locator("body")).catch(() => 0)
-              );
+              past[name] = await pastItsMargin(bar);
             }
+            // The measure sees a last part that is one pixel past.
+            const byOne = 1 - (past[`${screen}-${key}-280`] ?? 0);
+            await bar.evaluate((rail, more) => {
+              (rail.lastElementChild as HTMLElement).style.translate =
+                `${String(more)}px`;
+            }, byOne);
+            assert.ok(isPast(await pastItsMargin(bar)), screen);
+            await bar.evaluate((rail) => {
+              (rail.lastElementChild as HTMLElement).style.translate = "";
+            });
             await page.setViewportSize(DESK);
           };
           await built(page);
           await narrow("generated");
-          await go(page, "electiveSeats");
-          await page.locator('[data-id="primary"]:visible').click();
-          await page
-            .locator('[data-id="status"]:visible')
-            .getByText(/^\d+ of \d+ placed\.$/)
-            .waitFor();
-          await narrow("seats");
+          // The small camp has no electives, so no seats and no bar for them.
+          if (key === "medium") {
+            await go(page, "electiveSeats");
+            await page.locator('[data-id="primary"]:visible').click();
+            await page
+              .locator('[data-id="status"]:visible')
+              .getByText(/^\d+ of \d+ placed\.$/)
+              .waitFor();
+            await narrow("seats");
+          }
           await go(page, "specialEvents");
           const day = page
             .locator('[data-id="special-days"] tr[data-row]')
@@ -204,7 +219,7 @@ describe("the bar above a schedule, walked", () => {
           console.log("past the margin", JSON.stringify(past));
           assert.deepEqual(
             Object.entries(past).filter(
-              ([name, over]) => over > 0 && !name.endsWith("280")
+              ([name, over]) => isPast(over) && !name.endsWith("280")
             ),
             []
           );
