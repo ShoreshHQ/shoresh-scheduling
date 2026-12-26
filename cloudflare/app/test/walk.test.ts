@@ -441,6 +441,60 @@ describe("the app, walked", () => {
       ]);
     }));
 
+  it("lets go of a finger's drag when the page is drawn again without the cell it carries", () =>
+    chrome.walked(TABLET, async (page) => {
+      await opened(page);
+      await goByTouch(page, "generatedSchedule");
+      await page.locator(GENERATE).tap();
+      await built(page);
+      await page.evaluate(() => {
+        const heard: string[] = [];
+        Object.assign(window, { heard });
+        for (const kind of ["dragstart", "dragend"]) {
+          document.addEventListener(kind, () => heard.push(kind));
+        }
+      });
+      const touch = await finger(page);
+      const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
+      const ghosts = (): Promise<number> =>
+        page.evaluate(
+          () => document.querySelectorAll("body > .dragged").length
+        );
+      for (const [how, end] of [
+        ["lifted", () => touch.up()],
+        ["cut off", () => touch.cancel()]
+      ] as const) {
+        await page.getByRole("button", { name: "Daily", exact: true }).click();
+        await cells.first().waitFor();
+        await page.waitForTimeout(800);
+        await touch.down(await middle(cells.nth(0)));
+        await page.waitForTimeout(400);
+        await touch.move(await middle(cells.nth(1)));
+        assert.equal(await ghosts(), 1, `${how}: nothing was picked up`);
+        // The week is drawn again by the mouse (another way of looking), and that cell is gone.
+        await page.getByRole("button", { name: "Bunk", exact: true }).click();
+        // The drag does not outlast its cell, though the finger is still down.
+        await page.waitForFunction(
+          () => document.querySelectorAll("body > .dragged").length === 0,
+          undefined,
+          { timeout: 5000, polling: 25 }
+        );
+        await end();
+        const heard = await page.evaluate(() =>
+          (window as unknown as { heard: string[] }).heard.splice(0)
+        );
+        assert.deepEqual(heard, ["dragstart", "dragend"], how);
+      }
+      // And the next finger picks up as ever.
+      await page.getByRole("button", { name: "Daily", exact: true }).click();
+      await cells.first().waitFor();
+      await page.waitForTimeout(800);
+      await touch.down(await middle(cells.nth(0)));
+      await page.waitForTimeout(400);
+      assert.equal(await ghosts(), 1);
+      await touch.up();
+    }));
+
   it("shows a hand edit a full tab didn't keep as not kept, and the week as it was", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);

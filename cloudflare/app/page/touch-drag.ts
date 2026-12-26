@@ -179,11 +179,21 @@ export function dragByTouch(document: Document): void {
     if (one.over) {
       send(drop && one.taken ? "drop" : "dragleave", one.over, one);
     }
-    send("dragend", one.source, one);
+    // A cell drawn away from under the finger can't pass the end up the page: what is under the finger now can.
+    const heard = [one.source, one.over, innermost(document, one.at)].find(
+      (it) => it?.isConnected
+    );
+    send("dragend", heard ?? one.source, one);
   };
 
   const scroll = (): void => {
     if (!drag) {
+      return;
+    }
+    // The browser sends a finger's later events to the element it began on, and sends none once that
+    // element has left the page (the week drawn again): the drag ends with its cell, finger still down.
+    if (!drag.source.isConnected) {
+      end(false);
       return;
     }
     if (scrollUnder(drag.over, drag.at)) {
