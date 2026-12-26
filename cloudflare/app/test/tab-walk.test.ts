@@ -102,10 +102,12 @@ describe("how long a preview camp lives", () => {
       );
       await picture(page, "room-day-over");
       // The same page at the two sizes the preview is looked at.
+      const was = page.viewportSize() ?? { width: 1440, height: 900 };
       await page.setViewportSize({ width: 1440, height: 900 });
       await picture(page, "room-day-over-1440");
       await page.setViewportSize({ width: 390, height: 844 });
       await picture(page, "room-day-over-390");
+      await page.setViewportSize(was);
       await page.reload();
       await isFirst(page);
       await page.getByRole("link", { name: /Medium Camp/ }).click();
