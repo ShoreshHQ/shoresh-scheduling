@@ -35,21 +35,31 @@ async function go(page: Page, screen: string): Promise<void> {
 /** The week's lines to look at that name the Teens' swim. */
 async function besideTeens(
   page: Page,
-  { within }: ReturnType<typeof weekOn>,
+  week: ReturnType<typeof weekOn>,
   pictured?: string
 ): Promise<string[]> {
-  await within.locator('[data-id="counter"] [data-id="button"]').click();
-  const lines = await within
-    .locator('[data-id="counter"] .look-row')
-    .allInnerTexts();
+  // The lines are worked out after the week shows.
+  await page.waitForTimeout(800);
+  const why = week.within.locator('[data-id="why"]');
+  if ((await why.getAttribute("hidden")) !== null) {
+    return [];
+  }
+  await week.choose(
+    "build-menu",
+    '[data-id="why"] >> [data-id="button"] >> nth=0'
+  );
+  const list = why.locator('[data-id="counter-list"]');
+  const rows = list.locator(".look-row");
+  await list.waitFor();
+  const lines = await rows.allInnerTexts();
   if (pictured !== undefined) {
-    await within
-      .locator('[data-id="counter"] .look-row', { hasText: "Teen Swim" })
-      .last()
-      .scrollIntoViewIfNeeded();
+    await rows.filter({ hasText: "Teen Swim" }).last().scrollIntoViewIfNeeded();
     await picture(page, pictured);
   }
+  // The lines, then the menu they are beside.
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
   return lines.filter((line) => line.includes("in use by Teen Swim"));
 }
 
@@ -103,8 +113,8 @@ describe("a season with two programs, walked", () => {
       week: ReturnType<typeof weekOn>
     ): Promise<void> => {
       const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-      const published = week.within.locator('[data-id="published-menu"]');
-      await week.within.locator('[data-id="publish"]').click();
+      const { published } = week.out;
+      await week.out.publish();
       await ask.or(published).first().waitFor();
       if (await ask.isVisible()) {
         await ask.locator('[data-id="yes"]').click();
@@ -151,7 +161,7 @@ describe("a season with two programs, walked", () => {
         await showing(page, "generated-schedule", "Day Camp");
         assert.deepEqual(await settled(page, week), main);
 
-        await week.within.locator('[data-id="versions-button"]').click();
+        await week.out.versions();
         await week.within.locator('[data-id="apply-weeks"]').click();
         const box = page.locator('[data-id="apply"]:visible');
         await box.locator('[data-id="yes"]').click();
@@ -159,7 +169,7 @@ describe("a season with two programs, walked", () => {
         assert.match(await box.innerText(), /\d+ cells changed/);
         await box.locator('[data-id="close"]').click();
         await publish(page, week);
-        await week.within.locator('[data-id="week"] [data-id="next"]').click();
+        await week.week(1);
         await page.waitForTimeout(1500);
         const next = await week.all();
         assert.equal(next[DUCKLINGS], `${SWIM}*`);

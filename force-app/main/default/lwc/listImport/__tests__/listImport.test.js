@@ -1955,6 +1955,115 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     }
   );
 
+  describe("closed while a file was read, and opened again", () => {
+    const LIST = ["Activity", "Canoeing"].join("\n");
+    const slowly = (mock) => {
+      let finish;
+      mock.mockReturnValueOnce(new Promise((done) => (finish = done)));
+      return (value) => finish(value);
+    };
+    const failing = () => Promise.reject(new Error("gone"));
+
+    /** Chooses the file, closes the list while `slow` waits, opens it again, then lets it answer. */
+    async function closedMeanwhile(
+      element,
+      slow,
+      { holds, answer, then = async () => {} }
+    ) {
+      const reading = jest.fn().mockResolvedValue(holds);
+      const finish = slowly(slow === "file" ? reading : slow);
+      const input = $(element, 'input[data-id="file"]');
+      Object.defineProperty(input, "files", {
+        value: [{ name: "slow.csv", text: reading }]
+      });
+      input.dispatchEvent(new CustomEvent("change"));
+      await flush();
+      expect($(element, '[data-id="choose"]').disabled).toBe(true);
+      $(element, '[data-id="close"]').click();
+      await flush();
+      $(element, '[data-id="open"]').click();
+      await flush();
+      await then();
+      finish(answer);
+      await flush();
+      await flush();
+    }
+    const shownOf = (element) =>
+      ["error", "save", "choices-file"].filter((id) =>
+        $(element, `[data-id="${id}"]`)
+      );
+
+    it.each([
+      ["the file, a list", "file", () => LIST],
+      ["the file, one that can't be read", "file", failing],
+      ["the season's setup, which can't be read", getSetupToReview, failing],
+      ["what was answered before", getAnswers, () => []],
+      ["what was answered before, which can't be read", getAnswers, failing]
+    ])("shows nothing of it: %s", async (_, slow, answer) => {
+      const element = await opened();
+      await closedMeanwhile(element, slow, { holds: LIST, answer: answer() });
+      expect(shownOf(element)).toEqual([]);
+      expect($(element, '[data-id="choose"]').disabled).toBe(false);
+      await paste(element, ["Activity", "Hiking"].join("\n"));
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    });
+
+    it("never ends the read of the next file early", async () => {
+      const element = await opened();
+      let finishNext;
+      await closedMeanwhile(element, getAnswers, {
+        holds: LIST,
+        answer: [],
+        then: async () => {
+          finishNext = slowly(getAnswers);
+          await paste(element, ["Activity", "Hiking"].join("\n"));
+        }
+      });
+      expect(shownOf(element)).toEqual([]);
+      finishNext([]);
+      await flush();
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    });
+
+    it("never gives the next file's review its older setup", async () => {
+      const element = await opened();
+      let finishNext;
+      await closedMeanwhile(element, getSetupToReview, {
+        holds: LIST,
+        // As it was before: Hiking was still there.
+        answer: nsRecord({
+          ...SETUP,
+          activities: [{ ...SETUP.activities[0], Name: "Hiking" }]
+        }),
+        then: async () => {
+          finishNext = slowly(getAnswers);
+          await paste(element, ["Activity", "Hiking"].join("\n"));
+        }
+      });
+      finishNext([]);
+      await flush();
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    });
+
+    it("doesn't say a file of camper choices is one", async () => {
+      const element = await openWith("", {
+        screenKey: "electives",
+        setup: SETUP
+      });
+      $(element, '[data-id="close"]').click();
+      await flush();
+      $(element, '[data-id="open"]').click();
+      await flush();
+      await closedMeanwhile(element, "file", {
+        answer: [
+          "Camper ID,Child's name,Chug choice 1,Chug choice 2",
+          "SYN-1,Maya Fernwood,Archery,Drama"
+        ].join("\n")
+      });
+      expect(shownOf(element)).toEqual([]);
+    });
+  });
+
   it("INGEST-1.6: pasted cells keep a file's limits: over 20,000 rows is refused", async () => {
     const element = await opened();
     await paste(

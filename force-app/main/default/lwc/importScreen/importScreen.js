@@ -1188,7 +1188,10 @@ export default class ImportScreen extends LightningElement {
       this.savedPlan = plan;
       this.savedOpen = plan.open;
       this.stage = "done";
-      this.focusNext = { selector: '[data-id="done"]' };
+      // To what was added; an import that added nothing has no such heading.
+      this.focusNext = {
+        selector: this.hasAdded ? '[data-id="done"]' : "[data-heading]"
+      };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
@@ -1248,6 +1251,9 @@ export default class ImportScreen extends LightningElement {
       withoutHolders(this.result && this.result.added, this.savedPlan),
       this.terms
     );
+  }
+  get hasAdded() {
+    return this.addedTiles.length > 0;
   }
   get changedTiles() {
     return countTiles(this.result && this.result.changed, this.terms);
@@ -1345,6 +1351,7 @@ export default class ImportScreen extends LightningElement {
         const pressed = o.value === m.answer;
         return {
           ...o,
+          spoken: `${o.label} ${m.name}`,
           key: `${m.key}::${o.value}`,
           pressed: pressed ? "true" : "false",
           className: pressed

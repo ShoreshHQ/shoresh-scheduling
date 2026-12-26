@@ -268,6 +268,101 @@ const ONE_DAY = grid(
 const ONE_DAY_OF_SWIM = grid([["A", "a0", "Swim"]], ["1,", ","]);
 const schedules = () => camp.kept("schedules");
 
+describe("the imported week a build is held to (GEN-8.19)", () => {
+  interface Imported {
+    readonly name: string;
+    readonly days: readonly Fields[];
+  }
+  const heldTo = async (weekId = "w2"): Promise<Imported | null> => {
+    const { engine } = (await ask("GeneratedScheduleController.getInputs", {
+      programId: "p2",
+      weekId
+    })) as { engine: { imported: Imported | null } };
+    return engine.imported;
+  };
+
+  it("is the one brought in last for that program and week, until its import is undone", async () => {
+    open((all) => {
+      const [week] = all["weeks"] as [object];
+      all["weeks"] = [week, { ...week, id: "w3", name: "Week 2" }];
+    });
+    assert.equal(await heldTo(), null);
+    await save(lastWeek(ONE_DAY_OF_SWIM, { name: "First" }));
+    const { importId } = await save(
+      lastWeek(grid([["A", "a0", "Swim"]], ["1,1", ","]), { name: "Second" })
+    );
+    const held = await heldTo();
+    assert.equal(held?.name, "Second");
+    assert.deepEqual(
+      held.days.map(({ dateValue, rows }) => [dateValue, rows]),
+      [["2026-07-06", ["1,1", ","]]]
+    );
+    assert.equal(await heldTo("w3"), null);
+    // Another program's, brought in later, is not this one's. Only its week is kept here: a season
+    // with two programs in setup doesn't open its weeks in this copy yet.
+    const imported = schedules().find(({ name }) => name === "Second");
+    assert.ok(imported);
+    const teens = {
+      ...imported,
+      id: "teens-week",
+      program: "teens",
+      name: "Theirs"
+    };
+    camp.keep([{ kind: "schedules", id: teens.id, row: teens }]);
+    assert.equal(schedules().at(-1)?.id, teens.id);
+    assert.equal((await heldTo())?.name, "Second");
+    camp.keep([{ kind: "schedules", id: teens.id, row: null }]);
+    await undo(importId);
+    assert.equal((await heldTo())?.name, "First");
+  });
+
+  it("leaves an undone import its record, as on Salesforce, without what its items held", async () => {
+    const { importId } = await save({ activities: [activity(OLD)] });
+    const record = (): Fields | undefined =>
+      (camp.kept("imports") as unknown as Fields[]).find(
+        ({ id }) => id === importId
+      );
+    const { made, left } = record() as { made: object[]; left: object[] };
+    assert.equal(left.length, 1);
+    await undo(importId);
+    assert.deepEqual(record()?.["made"], made);
+    assert.notEqual(record()?.["undoneAt"], null);
+    assert.deepEqual(record()?.["left"], []);
+  });
+
+  it("is never a version a person saved, and marks what was deleted since", async () => {
+    await save({ activities: [activity(OLD)], ...lastWeek(ONE_DAY) });
+    const [kept] = schedules() as { id: string }[];
+    assert.ok(kept);
+    camp.keep([
+      {
+        kind: "schedules",
+        id: "mine",
+        row: { ...kept, id: "mine", name: "Mine", origin: "Manual" }
+      }
+    ]);
+    assert.equal((await heldTo())?.name, "Imported from last year.xlsx");
+    const { id } = named((await camp.setup(OPEN_SEASON)).activities, OLD);
+    const items = async (): Promise<unknown[]> =>
+      ((await heldTo())?.days[0]?.["items"] as Fields[]).map((one) => [
+        one["name"],
+        one["gone"]
+      ]);
+    assert.deepEqual(await items(), [
+      [OLD, false],
+      ["Swim", false]
+    ]);
+    await camp.changeSetup(
+      () => ({ rows: [{ do: "delete", kind: "activities", id }] }),
+      { of: OPEN_SEASON }
+    );
+    assert.deepEqual(await items(), [
+      [OLD, true],
+      ["Swim", false]
+    ]);
+  });
+});
+
 describe("a whole setup saved", () => {
   it("adds every kind, each naming the others, and Undo takes all of it away", async () => {
     const before = JSON.stringify(await setup());

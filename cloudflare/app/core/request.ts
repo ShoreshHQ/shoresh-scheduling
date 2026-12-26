@@ -40,7 +40,10 @@ const CARRIED = new Set([
   "programs",
   "otherPrograms",
   "firstDay",
-  "shortWeek"
+  "shortWeek",
+  // The week as it was imported, which the build is held to (GEN-8.19).
+  "imported",
+  "importedName"
 ]);
 const isNothing = (value: unknown): boolean =>
   value === null ||
@@ -97,7 +100,13 @@ export async function requestFor(input: Fields): Promise<string> {
       otherPrograms: (input["otherPrograms"] ?? []) as CampWeek["otherPrograms"]
     },
     Number(input["option"]),
-    input["mode"] === "fillOpen" ? "fillOpen" : "full"
+    input["mode"] === "fillOpen" ? "fillOpen" : "full",
+    {
+      name: (input["importedName"] ?? null) as string | null,
+      days: ((input["imported"] ?? []) as readonly ShownDay[]).map((day) =>
+        dayOf(day, [])
+      )
+    }
   );
 }
 

@@ -516,6 +516,15 @@ describe("c-choices-import", () => {
     expect(row.querySelector('[data-id="remembered"]').textContent).toBe(
       "Answered as before · a former user, Jul 3"
     );
+    // A person who speaks the words on a button presses it (WCAG 2.5.3).
+    for (const button of row.querySelectorAll("button[aria-label]")) {
+      expect(button.getAttribute("aria-label")).toContain(
+        button.textContent.trim()
+      );
+    }
+    expect(
+      row.querySelector('[data-answer="add"]').getAttribute("aria-label")
+    ).toBe("Add as an activity: Pottery Wheel");
     await click(element, '[data-settle="potterywheel"] [data-answer="add"]');
     await click(element, '[data-id="primary"]');
     const sent = JSON.parse(checkChoices.mock.calls[0][0].request);
@@ -1034,5 +1043,22 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="step"]').textContent).toBe("3 of 3");
     // Nothing changed in the season, so the page isn't asked to read it again.
     expect(seasonChanged).not.toHaveBeenCalled();
+    // The refusal is said by itself; nothing still says it is importing.
+    expect($(element, '[data-id="status"]').textContent.trim()).toBe("");
+    // Import has the cursor back; pressed again, the refusal goes.
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="primary"]')
+    );
+    bringInChoices.mockResolvedValue({
+      runId: "r1",
+      runName: "Chugim · Week 1",
+      campers: 3,
+      added: 3,
+      handKept: 0,
+      activitiesAdded: 0
+    });
+    await click(element, '[data-id="primary"]');
+    expect($(element, '[data-id="done"]')).not.toBeNull();
+    expect($(element, '[data-id="error"]')).toBeNull();
   });
 });
