@@ -130,9 +130,11 @@
   gap: 0;
 }
 
+/* A bare arrow, but a target of 24 px at every width (WCAG 2.5.8): its 12 px arrow, centred. */
 .season-menu {
-  --scheduler-bar-item-x: var(--scheduler-s1);
+  --scheduler-bar-item-x: 6px;
   --scheduler-bar-item-gap: 0;
+  --scheduler-bar-item-min: 24px;
 }
 
 /* WEEK-1.10: an archived season's mark (a closed box) where its pencil would be, in the

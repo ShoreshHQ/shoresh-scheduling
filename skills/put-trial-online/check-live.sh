@@ -1,0 +1,115 @@
+#!/bin/sh
+# Looks at what an address gives out and says what is wrong. It changes nothing.
+#   sh check-live.sh <host>          the host's name only, such as try.example.org (the app at its root)
+#   PREFIX=/try sh check-live.sh <host>     the present trial, at /try/ of a site
+#   MAIN=www.example.org sh check-live.sh <host>   also looks that /try and /try/ of that site lead here
+# Needs curl. It prints one line for each thing looked at: ok, or WRONG with what it saw.
+# SCHEME=http (and a host with its port) is for trying this on this computer first (npm run app).
+host="$1"
+scheme="${SCHEME:-https}"
+p="${PREFIX-}"
+case "$host" in
+  "" | */*) echo "Give the host's name only, such as www.example.org"; exit 2 ;;
+  *:*) [ "$scheme" = http ] || { echo "Give the host's name only, such as www.example.org"; exit 2; } ;;
+esac
+base="$scheme://$host"
+bad=0
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+say() { # ok|WRONG, what, detail
+  if [ "$1" = ok ]; then echo "ok     $2"; else echo "WRONG  $2: $3"; bad=1; fi
+}
+head_of() { # the headers, lower case, of a request: path, then any curl options
+  p="$1"; shift
+  curl -sS -o /dev/null -D - "$@" "$base$p" | tr 'A-Z' 'a-z' | tr -d '\r'
+}
+has() { printf '%s\n' "$1" | grep -q "$2"; }
+
+# The pages: strict policy, nothing may rewrite them, and they are looked at again each time.
+build=""
+for page in "$p/" "$p/small/" "$p/medium/" "$p/blank/"; do
+  h="$(head_of "$page")"
+  has "$h" '^http/[0-9.]* 200' && say ok "$page answers" || say WRONG "$page answers" "$(printf '%s' "$h" | head -1)"
+  has "$h" "^content-security-policy: default-src 'none'" && say ok "$page has the strict policy" || say WRONG "$page has the strict policy" "none"
+  has "$h" '^x-content-type-options: nosniff' && say ok "$page nosniff" || say WRONG "$page nosniff" "missing"
+  has "$h" '^cache-control: .*no-transform' && has "$h" '^cache-control: .*must-revalidate' && say ok "$page is looked at again, and not changed on the way" || say WRONG "$page cache-control" "$(printf '%s' "$h" | grep '^cache-control' | head -1)"
+  has "$h" '^set-cookie' && say WRONG "$page has no cookie" "a cookie is set" || say ok "$page sets no cookie"
+done
+
+# Every file a page asks for is in one folder for one build, and is kept for a year.
+curl -sS "$base$p/small/" > "$tmp/small.html"
+build="$(grep -o 'v/[0-9a-f]\{12\}/' "$tmp/small.html" | sort -u)"
+[ "$(printf '%s\n' "$build" | grep -c .)" = 1 ] && say ok "the camp's page names one build ($build)" || say WRONG "the camp's page names one build" "$build"
+for other in "$p/" "$p/medium/" "$p/blank/"; do
+  now="$(curl -sS "$base$other" | grep -o 'v/[0-9a-f]\{12\}/' | sort -u)"
+  [ "$now" = "$build" ] && say ok "$other names the same build" || say WRONG "$other names the same build" "$now"
+done
+id="$(printf '%s' "$build" | sed 's#^v/##; s#/$##')"
+for file in app.js opening.js app.css core-worker.js file-worker.js sheetjs.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
+  h="$(head_of "$p/v/$id/$file" -H 'accept-encoding: br, gzip')"
+  has "$h" '^http/[0-9.]* 200' || { say WRONG "$file answers" "$(printf '%s' "$h" | head -1)"; continue; }
+  has "$h" '^cache-control: public, max-age=31536000, immutable' && say ok "$file kept for a year" || say WRONG "$file cache-control" "$(printf '%s' "$h" | grep '^cache-control' | head -1)"
+  has "$h" "^content-security-policy: default-src 'none'" || say WRONG "$file has the strict policy" "missing"
+  has "$h" '^x-content-type-options: nosniff' || say WRONG "$file nosniff" "missing"
+  has "$h" '^set-cookie' && say WRONG "$file has no cookie" "a cookie is set"
+  case "$file" in
+    *.js | *.css | *.wasm | *.json | *.txt)
+      has "$h" '^content-encoding: \(br\|gzip\|zstd\)' && say ok "$file is squeezed" || say WRONG "$file is squeezed" "no content-encoding" ;;
+  esac
+done
+
+# Addresses that are not there are 404, and the last slash is added.
+for none in "$p/nothing-here" "$p/nothing-here/" "$p/v/" "$p/v/$id/" "$p/v/000000000000/app.js" "$p/v/$id/nothing.js" "$p/_headers" "$p/try/"; do
+  h="$(head_of "$none")"
+  has "$h" '^http/[0-9.]* 404' && say ok "$none is 404" || say WRONG "$none is 404" "$(printf '%s' "$h" | head -1)"
+  # A file missing for a moment in a deploy must not be kept as missing.
+  # (Cloudflare's header rules go by address: a made-up file in this build's own folder is 404 and
+  # "kept a year" there, so those are left out. Another build's address must not be kept.)
+  case "$none" in
+    "$p/v/$id/"*) ;;
+    *) has "$h" '^cache-control: .*\(immutable\|max-age=[1-9]\)' && say WRONG "$none (404) is not kept" "$(printf '%s' "$h" | grep '^cache-control')" ;;
+  esac
+done
+for slash in "$p/small" "$p/medium" "$p/blank"; do
+  h="$(head_of "$slash")"
+  has "$h" "^location: \(https://$host\)\?$slash/\$" && say ok "$slash goes to $slash/" || say WRONG "$slash goes to $slash/" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
+done
+if [ "$scheme" = https ]; then
+  curl -sS -o /dev/null -D - "http://$host$p/" | tr 'A-Z' 'a-z' | tr -d '\r' | grep -q '^location: https://' && say ok "http goes to https" || say WRONG "http goes to https" "no redirect: add this address's own redirect rule (part F5), never the whole site's"
+fi
+
+# A 404 and a slash redirect are looked at too: a page or a file that is not there must not go out bare.
+for odd in "$p/nothing-here" "$p/small"; do
+  h="$(head_of "$odd")"
+  has "$h" "^content-security-policy: default-src 'none'" && say ok "$odd has the strict policy" || say WRONG "$odd has the strict policy" "missing"
+  has "$h" '^x-content-type-options: nosniff' && say ok "$odd nosniff" || say WRONG "$odd nosniff" "missing"
+done
+
+# Nothing but ours runs in a page: no script the site or Cloudflare puts in (Rocket Loader, Web Analytics,
+# Zaraz, the tag gateway), no mail obfuscation. Ours come from this build's own folder.
+for page in "$p/" "$p/small/" "$p/medium/" "$p/blank/"; do
+  curl -sS "$base$page" > "$tmp/page.html"
+  scripts="$(grep -io '<script[^>]*>' "$tmp/page.html" | grep -v "src=\"\(\.\./\)\?v/[0-9a-f]\{12\}/" || true)"
+  [ -z "$scripts" ] && say ok "$page has only our scripts" || say WRONG "$page has only our scripts" "$(printf '%s' "$scripts" | head -2 | tr '\n' ' ')"
+  grep -qi 'cdn-cgi\|rocket-loader\|zaraz\|__cf_email__\|beacon.min.js' "$tmp/page.html" && say WRONG "$page has nothing put in by Cloudflare" "found a Cloudflare script or mark: part F5's Configuration Rule" || say ok "$page has nothing put in by Cloudflare"
+done
+
+# What the site itself keeps: its own home page is not ours.
+h="$(head_of "$p/small/")"
+for header in nel report-to; do
+  has "$h" "^$header:" && echo "note   $header is set by the site itself; turning it off is Greg's choice"
+done
+
+# The site that used to hold it only leads here: /try and /try/ (not /tryouts) go to this address.
+if [ -n "${MAIN:-}" ]; then
+  for from in /try /try/; do
+    h="$(curl -sS -o /dev/null -D - "$scheme://$MAIN$from" | tr 'A-Z' 'a-z' | tr -d '\r')"
+    has "$h" "^location: $scheme://$host/\?\$" && say ok "$MAIN$from leads to $host" || say WRONG "$MAIN$from leads to $host" "$(printf '%s' "$h" | head -2 | tr '\n' ' ')"
+  done
+  h="$(curl -sS -o /dev/null -D - "$scheme://$MAIN/tryouts" | tr 'A-Z' 'a-z' | tr -d '\r')"
+  has "$h" "^location: $scheme://$host" && say WRONG "$MAIN/tryouts is left alone" "it leads here" || say ok "$MAIN/tryouts is left alone"
+fi
+
+[ "$bad" = 0 ] && echo "Everything looked at is as it should be." || echo "Something is WRONG (above): take it down (part E or F8) if it is more than a wording."
+exit "$bad"

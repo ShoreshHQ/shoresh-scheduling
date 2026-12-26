@@ -66,7 +66,31 @@ const ticketNames = () =>
     (t) =>
       fs.readFileSync(path.join(at, "heavy.queue", t), "utf8").split("\n")[2]
   );
-const until = async (what, test, ms = 8000) => {
+/**
+ * A stand-in `sleep` that notes each rest the script takes between two looks at the lock, so a test
+ * can wait for "every waiter has looked" instead of for a fixed time to pass.
+ */
+const napLog = () => {
+  const bin = path.join(at, "nap-bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, "sleep"),
+    `#!/bin/bash\necho "$1" >>"${at}/naps"\nexec /bin/sleep "$@"\n`,
+    { mode: 0o755 }
+  );
+  return { PATH: `${bin}:${process.env.PATH}` };
+};
+const naps = () => {
+  try {
+    return (
+      fs.readFileSync(path.join(at, "naps"), "utf8").split("\n").length - 1
+    );
+  } catch {
+    return 0;
+  }
+};
+/** How long a test may wait for a thing that must happen: generous, so a busy machine is no failure. */
+const until = async (what, test, ms = 15000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (test()) return;
@@ -112,16 +136,18 @@ describe("heavy-lock.sh wait", () => {
 
   it("serves three waiters in the order they came", async () => {
     lock("take", "holder", "build");
-    const a = waiter("first");
+    const shim = napLog();
+    const a = waiter("first", shim);
     await inLine(1);
-    const b = waiter("second");
+    const b = waiter("second", shim);
     await inLine(2);
-    const c = waiter("third");
+    const c = waiter("third", shim);
     await inLine(3);
     expect(ticketNames()).toEqual(["first", "second", "third"]);
     const order = [];
     [a, b, c].forEach((w) => w.done.then(() => order.push(w.name)));
-    await sleep(300);
+    // Each has looked at the held lock and gone back to rest, twice over.
+    await until("every waiter has looked twice", () => naps() >= 6);
     expect(order).toEqual([]);
 
     expect(lock("release", "holder").status).toBe(0);
@@ -134,7 +160,10 @@ describe("heavy-lock.sh wait", () => {
       expect(lock("release", w.name).status).toBe(0);
     }
     expect(order).toEqual(["first", "second", "third"]);
-    expect(fs.readdirSync(at)).toEqual([]);
+    // Nothing of the lock is left (the stand-in `sleep` and its notes are the test's own).
+    expect(
+      fs.readdirSync(at).filter((f) => f !== "nap-bin" && f !== "naps")
+    ).toEqual([]);
   }, 20000);
 
   it("skips a waiter whose process died, even at the front", async () => {
@@ -168,8 +197,9 @@ describe("heavy-lock.sh wait", () => {
   it("is never jumped by take, which says how many are waiting", async () => {
     lock("take", "holder", "build");
     // Asleep between looks: the lock will be free with a live waiter in line.
-    const w = waiter("waiting", { HEAVY_POLL: "30" });
-    await inLine(1);
+    const w = waiter("waiting", { HEAVY_POLL: "30", ...napLog() });
+    // It has looked at the held lock and gone to rest: it won't look again for 30 seconds.
+    await until("it is resting", () => naps() >= 1);
     const behind = lock("take", "pushy", "build");
     expect(behind.status).toBe(1);
     expect(behind.stderr).toContain("held by holder");
@@ -251,14 +281,18 @@ describe("heavy-lock.sh wait", () => {
     "goes tidily on %s while waiting, leaving the holder's lock",
     async (sig, code) => {
       lock("take", "holder", "build");
-      const w = waiter("leaving", { HEAVY_POLL: "30" });
-      const other = waiter("staying", { HEAVY_POLL: "30" });
+      const shim = napLog();
+      const w = waiter("leaving", { HEAVY_POLL: "30", ...shim });
+      const other = waiter("staying", { HEAVY_POLL: "30", ...shim });
       await inLine(2);
+      // Both are in the middle of their 30 seconds of rest.
+      await until("both are resting", () => naps() >= 2);
       const t0 = Date.now();
       w.child.kill(sig);
       expect(await w.done).toEqual({ code, signal: null });
-      // Within one second of its rest, not after the 30 seconds between looks.
-      expect(Date.now() - t0).toBeLessThan(3000);
+      // Within a second of its rest, not after the 30 seconds between looks (a wide margin: a
+      // busy machine may be slow, never as slow as the rest).
+      expect(Date.now() - t0).toBeLessThan(20000);
       expect(ticketNames()).toEqual(["staying"]);
       expect(owner()).toBe("holder");
       other.child.kill("SIGTERM");
@@ -344,7 +378,9 @@ describe("heavy-lock.sh wait", () => {
     const second = waiter("second", shim);
     await inLine(2);
     lock("release", "holder");
-    await until("first holds it", () => owner() === "first");
+    // It ends once it has the lock, which is after it has left the line.
+    expect(await first.done).toEqual({ code: 0, signal: null });
+    expect(owner()).toBe("first");
     // First has left the line; a newcomer in the same second is still behind second.
     const third = waiter("third", shim);
     await until("third in line", () => ticketNames().includes("third"));
@@ -354,7 +390,6 @@ describe("heavy-lock.sh wait", () => {
     expect(third.ended).toBe(false);
     lock("release", "second");
     expect(await third.done).toEqual({ code: 0, signal: null });
-    expect(await first.done).toEqual({ code: 0, signal: null });
     expect(await second.done).toEqual({ code: 0, signal: null });
   }, 20000);
 

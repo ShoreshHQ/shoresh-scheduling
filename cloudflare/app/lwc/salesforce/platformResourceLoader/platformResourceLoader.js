@@ -13,7 +13,13 @@ function load(address, make) {
           late.removeEventListener("abort", fail);
           el.remove();
           asked.delete(address);
-          reject(new Error(`${address} didn't come`));
+          console.error(`${address} didn't come`);
+          // A file of this page's own, which a new version of the page may have taken away: reloading helps.
+          reject(
+            Object.assign(new Error("Reload the page and try again."), {
+              ownWords: true
+            })
+          );
         };
         const late = AbortSignal.timeout(LONGEST_WAIT);
         late.addEventListener("abort", fail);

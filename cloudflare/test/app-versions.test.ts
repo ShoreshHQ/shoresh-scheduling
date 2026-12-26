@@ -996,6 +996,45 @@ describe("a build that replaces the week", () => {
     }
   });
 
+  it("keeps the week first by name before a rainy day or a clear, and the week itself is as it was", async () => {
+    open();
+    await build([0], { option: 3 });
+    const before = await inputs();
+    const keep = (name: unknown): Promise<string> =>
+      of<string>("RainyDayController.keepGeneratedWeek")({
+        scheduleId: DRAFT,
+        name
+      });
+    const id = await keep("Before rainy Monday");
+    const { schedule, days } = await view(id);
+    assert.deepEqual(
+      [schedule.name, schedule.origin, schedule.reason],
+      ["Before rainy Monday", "Generated", "AutoSaved"]
+    );
+    assert.equal(mondays(days), mondays(before.days));
+    assert.deepEqual(
+      (await versions()).map((one) => one.id),
+      [id]
+    );
+    const now = await inputs();
+    assert.deepEqual([now.revision, now.option], [before.revision, 3]);
+    // Too long a name is shortened to fit, never refused: the change after it goes ahead.
+    const long = await keep(`Before Clear ${"Acorns ".repeat(20)}`);
+    const { name } = (await view(long)).schedule;
+    assert.equal(name.length, 80);
+    assert.ok(name.startsWith("Before Clear Acorns") && name.endsWith("..."));
+    // A blank one is refused, and nothing is kept.
+    await assert.rejects(keep("  "), refused("Give the version a name."));
+    assert.equal((await versions()).length, 2);
+    await assert.rejects(
+      of("RainyDayController.keepGeneratedWeek")({
+        scheduleId: id,
+        name: "Again"
+      }),
+      refused("A saved version can't be changed.")
+    );
+  });
+
   it("keeps none when it fills only the open cells, or is refused", async () => {
     open();
     await build([0]);
@@ -1827,6 +1866,31 @@ describe("Manual Build's versions and publishing", () => {
     assert.equal(days[0]?.groups[0]?.name, "Acorns");
     await manual.remove(id);
     assert.deepEqual(await versions(), []);
+  });
+
+  it("keeps the draft first by name before a rainy day or a clear, as an automatic version", async () => {
+    const { camp } = await started();
+    await change(camp, "groups", "g00", { name: "Acorn Owls" });
+    const kept = of<string>("RainyDayController.keepManualWeek");
+    const id = await kept({
+      scheduleId: "by-hand",
+      name: " Before rainy Monday "
+    });
+    const { schedule, days } = await view(id);
+    assert.deepEqual(
+      [schedule.name, schedule.origin, schedule.reason],
+      ["Before rainy Monday", "Manual", "AutoSaved"]
+    );
+    assert.equal(days[0]?.groups[0]?.name, "Acorns");
+    // Only a draft of this screen: a version, or the Generated week's, is not.
+    await assert.rejects(
+      kept({ scheduleId: id, name: "Again" }),
+      refused("A saved version can't be changed.")
+    );
+    await assert.rejects(
+      kept({ scheduleId: DRAFT, name: "Again" }),
+      refused(NOT_FOUND)
+    );
   });
 
   it("come back after the draft is kept, a day the version lacks going", async () => {

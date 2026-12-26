@@ -49,6 +49,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
   day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
   only the one walk you are writing.
+- A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
+  to prove it: a full walk on GitHub is for the real branch, not for finding out where a test should look
+  (2026-12-26: four rounds of three full walks went into one button's measurement).
 - When a change alters what another open branch's walk expects, walk the two joined before you say
   READY, and name the changed step in your report.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Make the
@@ -93,6 +96,7 @@ These take seconds and have each cost a full round when left to GitHub:
 - A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
+- A test of anything that can reach a live service (an account, a network, a deploy) runs with an empty home of its own and stand-ins first on its PATH that note the call and fail, so a planted mistake can't reach the service (2026-12-26: a planted mistake made a real upload).
 - Report twice at most: when the pull request is up for review, and when it's done. In between, write
   only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the

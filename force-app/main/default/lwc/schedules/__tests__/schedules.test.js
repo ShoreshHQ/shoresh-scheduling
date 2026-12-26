@@ -364,10 +364,19 @@ describe("c-schedules", () => {
         b.getAttribute("aria-label")
       ])
     ).toEqual([
-      ["Mon", "Monday, Jun 29"],
-      ["Tue", "Tuesday, Jun 30"],
-      ["Wed", "Wednesday, Jul 1"]
+      ["Mon", "Mon, Jun 29"],
+      ["Tue", "Tue, Jun 30"],
+      ["Wed", "Wed, Jul 1"]
     ]);
+    expect(
+      qa(element, '[data-id="day-pills"] button').map((b) => b.title)
+    ).toEqual(["Monday, Jun 29", "Tuesday, Jun 30", "Wednesday, Jul 1"]);
+    // WCAG 2.5.3: each name begins with the words on its pill.
+    for (const pill of qa(element, '[data-id="day-pills"] button')) {
+      expect(
+        pill.getAttribute("aria-label").startsWith(pill.textContent.trim())
+      ).toBe(true);
+    }
     expect(
       qa(element, '[data-id="day-pills"] button').map((b) =>
         b.getAttribute("aria-pressed")

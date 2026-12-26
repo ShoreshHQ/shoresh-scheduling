@@ -89,6 +89,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective Seats: an elective's name shows whole on its tile along the bottom of the full screen, at
+  every width, and the bar shows "Week 1" whole on the narrowest phones. The season's menu is easier
+  to press, and a screen reader hears each day and elective as it is written (2026-12-26).
 - Last year's schedules, when two programs each have a day with its own times on the same day of a
   week: a third program's groups are in the special day you choose, whichever it is. They were left
   out when the second was chosen.

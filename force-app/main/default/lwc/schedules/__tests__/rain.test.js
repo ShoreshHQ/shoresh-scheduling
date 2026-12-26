@@ -127,10 +127,11 @@ describe("c-schedules: a rainy day's raindrop", () => {
         !!b.querySelector('[data-id="rain-drop"]')
       ])
     ).toEqual([
-      ["Monday, Jun 29", false],
-      ["Tuesday, Jun 30, rainy day", true],
-      ["Wednesday, Jul 1", false]
+      ["Mon, Jun 29", false],
+      ["Tue, Jun 30, rainy day", true],
+      ["Wed, Jul 1", false]
     ]);
+    expect(pills[1].title).toBe("Tuesday, Jun 30, rainy day");
     await expect(element).toBeAccessible();
   });
 

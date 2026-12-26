@@ -36,6 +36,8 @@ const END_LENGTH = 22;
 /** As the import screens' own refusals are made (c/importEngine `refusal`). */
 export const refusal = (why: string): Error =>
   Object.assign(new Error(why), { ownWords: true, importRefused: true });
+/** A file of this page's own didn't come, which a new version of the page may well be the reason for. */
+export const didntCome = (): Error => refusal("Reload the page and try again.");
 const tooMuch = (): Error =>
   refusal(
     `That file is too large to import (over ${String(MOST_UNPACKED / (1024 * 1024))} MB once it is opened). Nothing was imported.`

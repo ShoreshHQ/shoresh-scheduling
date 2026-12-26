@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { BUILT } from "../build.ts";
+import { BUILT_FOR_WALKS, versionIn } from "../build.ts";
 import { notYet } from "../../test/app-doors.ts";
 import {
   focused,
@@ -52,6 +52,14 @@ async function goByTouch(page: Page, screen: string): Promise<void> {
 
 const saved = (page: Page) =>
   page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
+
+/** What has the keyboard's place, once it has had a moment to be put on the heading. */
+async function focusedAfterOpening(page: Page): Promise<string> {
+  for (let n = 0; n < 50 && (await focused(page)) === ""; n++) {
+    await page.waitForTimeout(100);
+  }
+  return focused(page);
+}
 
 /** Roots drawn, so the camp is there. */
 const opened = (page: Page): Promise<void> =>
@@ -122,6 +130,8 @@ describe("the app, walked", () => {
   it("by mouse", (t) =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
+      // Opened, the keyboard is on Roots' heading, so a screen reader says it is there.
+      assert.match(await focusedAfterOpening(page), /^H2 Roots$/);
       const cards = await page.evaluate(() => Math.round(performance.now()));
       t.diagnostic(`Roots' cards by ${String(cards)} ms`);
       await page.waitForTimeout(2500);
@@ -329,10 +339,27 @@ describe("the app, walked", () => {
           document.addEventListener(kind, () => heard.push(kind));
         }
       });
-      const heard = (): Promise<string[]> =>
-        page.evaluate(() =>
+      /**
+       * What the page has heard since last asked. Chrome may answer a finger's event before the page
+       * has run its listeners, so when something is expected, it waits (to a limit) until that many
+       * events are there, and what is then wrong shows in the comparison, not as a wait that ran out.
+       */
+      const heard = async (...expected: string[]): Promise<string[]> => {
+        if (expected.length > 0) {
+          await page
+            .waitForFunction(
+              (count) =>
+                (window as unknown as { heard: string[] }).heard.length >=
+                count,
+              expected.length,
+              { timeout: 5000, polling: 25 }
+            )
+            .catch(() => undefined);
+        }
+        return page.evaluate(() =>
           (window as unknown as { heard: string[] }).heard.splice(0)
         );
+      };
       const touch = await finger(page);
       const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
       const from = await middle(cells.nth(0));
@@ -352,16 +379,22 @@ describe("the app, walked", () => {
       // Meanwhile the browser's own long press waits.
       await touch.pressLong(to);
       await touch.cancel();
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
       await touch.pressLong({ x: 5, y: 5 });
-      assert.deepEqual(await heard(), ["contextmenu"]);
+      assert.deepEqual(await heard("contextmenu"), ["contextmenu"]);
 
       // A second finger ends the drag, over a cell that would take it: nothing is dropped.
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.move(to);
       await touch.second(to, from);
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
       // Nor does it pick anything up, however long both are held.
       await page.waitForTimeout(600);
       assert.deepEqual(await heard(), []);
@@ -374,7 +407,10 @@ describe("the app, walked", () => {
       await touch.move(to);
       await touch.move({ x: -20, y: to.y });
       await touch.up();
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
 
       // The handle that stretches a cell has the finger to itself.
       const handle = await page.evaluate(() => {
@@ -408,7 +444,129 @@ describe("the app, walked", () => {
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.up();
-      assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
+      assert.deepEqual(await heard("dragstart", "dragend", "click"), [
+        "dragstart",
+        "dragend",
+        "click"
+      ]);
+    }));
+
+  it("lets go of a finger's drag, dropping nothing, when what it carries is drawn away", () =>
+    chrome.walked(TABLET, async (page) => {
+      await opened(page);
+      await goByTouch(page, "generatedSchedule");
+      await page.locator(GENERATE).tap();
+      await built(page);
+      await page.evaluate(() => {
+        const heard: string[] = [];
+        Object.assign(window, { heard });
+        for (const kind of ["dragstart", "drop", "dragend"]) {
+          document.addEventListener(kind, () => heard.push(kind));
+        }
+        // What listens on the dragged cell itself (as a screen may), drawn away or not.
+        Object.assign(window, { own: 0 });
+        document.addEventListener("dragstart", (event) => {
+          event.composedPath()[0]?.addEventListener("dragend", () => {
+            (window as unknown as { own: number }).own++;
+          });
+        });
+      });
+      const touch = await finger(page);
+      const week = weekOn(page, "generated-schedule");
+      const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
+      const daily = page.getByRole("button", { name: "Daily", exact: true });
+      const ghosts = (): Promise<number> =>
+        page.evaluate(
+          () => document.querySelectorAll("body > .dragged").length
+        );
+      /** What the screen shows and keeps: the week's cells, what Undo would undo, what the tab saved. */
+      const result = async () => {
+        await daily.click();
+        await cells.first().waitFor();
+        await page.waitForTimeout(800);
+        const menu = week.within.locator(
+          '[data-id="edit-menu"] [data-id="button"]'
+        );
+        await menu.first().click();
+        const undo = await week.within
+          .locator('[data-id="edit-menu"] [data-id="undo"]')
+          .getAttribute("title");
+        await menu.first().click();
+        return {
+          week: await week.all(),
+          undo,
+          kept: (await keptIn(page)).rows
+        };
+      };
+      const before = await result();
+      // Where a drop would take the cell out of the week, and where the redraw leaves the finger.
+      const palette = await middle(page.locator("c-build-palette").first());
+      for (const [how, end] of [
+        ["lifted", () => touch.up()],
+        ["cut off", () => touch.cancel()]
+      ] as const) {
+        for (const drawn of ["cell", "touched part of it"] as const) {
+          const why = `${how}, ${drawn} drawn away`;
+          await touch.down(await middle(cells.nth(0)));
+          await page.waitForTimeout(400);
+          await touch.move(palette);
+          assert.equal(await ghosts(), 1, `${why}: nothing was picked up`);
+          if (drawn === "cell") {
+            // The week is drawn again by the mouse (another way of looking), and the cell is gone.
+            await page
+              .getByRole("button", { name: "Bunk", exact: true })
+              .click();
+          } else {
+            // Only what the finger is on goes: the cell's own element stays.
+            const gone = await page.evaluate(() => {
+              const all = (root: ParentNode): Element[] =>
+                [...root.querySelectorAll("*")].flatMap((el) => [
+                  el,
+                  ...(el.shadowRoot ? all(el.shadowRoot) : [])
+                ]);
+              const part = all(document).find(
+                (el) =>
+                  el.classList.contains("cell-inner") &&
+                  el.parentElement?.getAttribute("draggable") === "true" &&
+                  el.getClientRects().length > 0
+              );
+              part?.remove();
+              return part !== undefined;
+            });
+            assert.ok(gone, `${why}: nothing to draw away`);
+          }
+          // The drag does not outlast it, though the finger is still down.
+          await page.waitForFunction(
+            () => document.querySelectorAll("body > .dragged").length === 0,
+            undefined,
+            { timeout: 5000, polling: 25 }
+          );
+          await end();
+          const heard = await page.evaluate(() =>
+            (window as unknown as { heard: string[] }).heard.splice(0)
+          );
+          assert.deepEqual(heard, ["dragstart", "dragend"], why);
+          assert.equal(
+            await page.evaluate(
+              () => (window as unknown as { own: number }).own--
+            ),
+            1,
+            `${why}: the dragged cell itself was not told`
+          );
+          if (drawn === "touched part of it") {
+            // The week drawn anew gives the cell its part back.
+            await page
+              .getByRole("button", { name: "Bunk", exact: true })
+              .click();
+          }
+          assert.deepEqual(await result(), before, `${why}: the week changed`);
+        }
+      }
+      // And the next finger picks up as ever.
+      await touch.down(await middle(cells.nth(0)));
+      await page.waitForTimeout(400);
+      assert.equal(await ghosts(), 1);
+      await touch.up();
     }));
 
   it("shows a hand edit a full tab didn't keep as not kept, and the week as it was", () =>
@@ -498,6 +656,68 @@ describe("the app, walked", () => {
         { at: `try/${key}/` }
       ));
   }
+
+  it("starts a week over that has a special day on it, leaving that day as it is", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        await built(page, "small");
+        const week = weekOn(page, "generated-schedule");
+        const before = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        await week.choose("build-menu", '[data-id="build-StartOver"]');
+        await page.waitForTimeout(1500);
+        assert.equal(
+          await page.locator(".scheduler-refusal:visible").count(),
+          0,
+          "Start over was refused"
+        );
+        const left = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        assert.ok(left.length < before.length, "the activities went");
+        await picture(page, "19-started-over-special-day");
+      },
+      {
+        at: "try/small/",
+        start: (page) =>
+          page.route("**/small.json", async (route) => {
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                specialDays: [
+                  {
+                    id: "zoo",
+                    name: "Zoo",
+                    notes: null,
+                    plan: null,
+                    sortOrder: 1
+                  }
+                ],
+                specialDates: [
+                  {
+                    id: "zoo-date",
+                    week: "w1",
+                    day: "Tuesday",
+                    specialDay: "zoo",
+                    specialEvent: null
+                  }
+                ]
+              }
+            }));
+            await route.fulfill({ json: { camp: { ...camp, seasons }, rows } });
+          })
+      }
+    ));
 
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
@@ -1086,9 +1306,11 @@ describe("the app, walked", () => {
     ));
 
   it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
-    const file = (name: string): string =>
-      readFileSync(path.join(BUILT, name), "utf8");
-    const [whole, html] = [file("try/app.js"), file("try/medium/index.html")];
+    const file = (name: string): string => readFileSync(name, "utf8");
+    const [whole, html] = [
+      file(path.join(versionIn(BUILT_FOR_WALKS), "app.js")),
+      file(path.join(BUILT_FOR_WALKS, "try/medium/index.html"))
+    ];
     const BLANKS = [
       "[WEBSITE]",
       "[EFFECTIVE DATE]",
@@ -1205,7 +1427,16 @@ describe("the app, walked", () => {
           .locator('c-about [data-id="parts"] li')
           .allInnerTexts();
         const licences = await page.evaluate(async () =>
-          (await fetch("../licences.txt")).text()
+          (
+            await fetch(
+              new URL(
+                "licences.txt",
+                document.querySelector<HTMLScriptElement>(
+                  "script[src*='app.js']"
+                )?.src ?? ""
+              )
+            )
+          ).text()
         );
         assert.deepEqual(
           parts.map((part) => part.replace(/ \([^(]*\)$/, "")),
@@ -1213,9 +1444,11 @@ describe("the app, walked", () => {
             .split(`\n${"-".repeat(72)}\n`)
             .map((one) => /^\s*(.*), in /.exec(one)?.[1])
         );
-        assert.equal(
-          await page.locator('[data-id="licence-text"]').getAttribute("href"),
-          "../licences.txt"
+        assert.match(
+          (await page
+            .locator('[data-id="licence-text"]')
+            .getAttribute("href")) ?? "",
+          /^\.\.\/v\/[0-9a-f]{12}\/licences\.txt$/
         );
       },
       { allowed: LEARNED }
@@ -1517,10 +1750,21 @@ describe("the app, walked", () => {
       for (const file of ["app.js", "engine.wasm", "app.css"]) {
         const headers = await page.evaluate(
           async (name) =>
-            Object.fromEntries((await fetch(`../${name}`)).headers),
+            Object.fromEntries(
+              (
+                await fetch(
+                  new URL(
+                    name,
+                    document.querySelector<HTMLScriptElement>(
+                      "script[src*='app.js']"
+                    )?.src ?? ""
+                  )
+                )
+              ).headers
+            ),
           file
         );
-        assert.equal(headers["content-encoding"], "gzip", file);
+        assert.match(headers["content-encoding"] ?? "", /^(gzip|br)$/, file);
         assert.doesNotMatch(headers["cache-control"] ?? "", /no-transform/);
         assert.ok(headers["content-security-policy"], file);
       }
@@ -1535,7 +1779,13 @@ describe("the app, walked", () => {
         assert.ok(headers["content-security-policy"], where);
       }
       const sample = await page.evaluate(async () => {
-        const reply = await fetch("../sample-camp/sample-camp.xlsx");
+        const reply = await fetch(
+          new URL(
+            "sample-camp/sample-camp.xlsx",
+            document.querySelector<HTMLScriptElement>("script[src*='app.js']")
+              ?.src ?? ""
+          )
+        );
         return `${String(reply.status)} ${reply.headers.get("content-type") ?? ""}`;
       });
       assert.match(sample, /^200 .*spreadsheetml/);

@@ -9,12 +9,12 @@
  */
 import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -38,8 +38,12 @@ import {
   VARIANT
 } from "../build/trial.ts";
 import { appCamps, testCamps, type AppCamp } from "./camps.ts";
+import { STARTS_OVER } from "./door/tab.ts";
+import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
+/** What the first page says of itself in a tag, and the deploy script (skills/put-trial-online) looks for. */
+export const PREVIEW_MARKER = "open-preview";
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
@@ -61,8 +65,8 @@ const GIVE_WAY = [
 export const BUILT = path.join(HERE, "built");
 /** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
 export const BUILT_FOR_WALKS = path.join(HERE, "built-for-walks");
-/** The trial's own addresses, which people have: /try/ to choose a camp, /try/<camp>/ for each. */
-const APP = path.join(BUILT, DEFAULT_BASE);
+/** What the `open-preview` Worker serves (trial/wrangler.app.jsonc): the app at the root of its own address. */
+export const ONLINE = path.join(REPO, "cloudflare/trial/built-app");
 
 /** Salesforce's tools are the repo's own, one folder up; this folder adds none. */
 const fromRepo = createRequire(path.join(REPO, "package.json"));
@@ -134,14 +138,14 @@ const made = (name: string): boolean =>
 /** Where such a one is said to be: a place, so the compiler finds `lwc` from it. */
 const NOT_MADE = path.join(HERE, "lwc/not-made");
 /** The app's own files that it asks Salesforce for by name, and where each is here, from a camp's page. */
-const RESOURCES: Readonly<Record<string, string>> = {
-  Fonts: "../fonts",
+export const RESOURCES: Readonly<Record<string, string>> = {
+  Fonts: "fonts",
   // The app's own licence, and everyone else's after it (licences.ts).
-  License: "../licences.txt",
-  Print: "../print.css",
-  SampleCamp: "../sample-camp",
-  SheetJS: "../sheetjs.js",
-  Table: "../table.css"
+  License: "licences.txt",
+  Print: "print.css",
+  SampleCamp: "sample-camp",
+  SheetJS: "sheetjs.js",
+  Table: "table.css"
 };
 const inForce = (resource: string): string => {
   const folder = path.join(FORCE, "staticresources");
@@ -179,7 +183,7 @@ export default class extends LightningElement {
         return `export default ${JSON.stringify(fieldApiName === undefined ? { objectApiName } : { objectApiName, fieldApiName })};`;
       }
       case "resourceUrl":
-        return `export default ${JSON.stringify(RESOURCES[name] ?? `not-here/${name}`)};`;
+        return `export default ${JSON.stringify(RESOURCES[name] === undefined ? `not-here/${name}` : `${ASSETS}${RESOURCES[name]}`)};`;
       case "i18n":
         return "export default undefined;";
       default:
@@ -371,38 +375,51 @@ const WITH_KEPT: Variant = {
 
 const text = (file: string): string => readFileSync(file, "utf8");
 
-/** Puts these camps in a built app: a page and a file each, the choice of them, and the pages' headers. */
-function putCamps(built: string, camps: readonly AppCamp[]): void {
-  const page = text(path.join(HERE, "page/index.html"));
-  const put = (name: string, content: string): void => {
-    const file = path.join(built, DEFAULT_BASE, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  };
-  for (const { key, name, file } of camps) {
-    put(
-      `${key}/index.html`,
-      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
-    );
-    put(`camps/${key}.json`, JSON.stringify(file));
-  }
-  // The choice of camp is the trial's own page, with its own files.
-  put("index.html", choicePage(camps));
-  writeFileSync(
-    path.join(built, "_headers"),
-    headersFor(
-      DEFAULT_BASE,
-      camps.map(({ key }) => key)
-    )
-  );
+/** Every file under a folder, by its path from it. */
+function filesIn(folder: string, from = folder): [string, Uint8Array][] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(folder, entry.name);
+    return entry.isDirectory()
+      ? filesIn(file, from)
+      : [
+          [path.relative(from, file), readFileSync(file)] as [
+            string,
+            Uint8Array
+          ]
+        ];
+  });
 }
 
-export async function buildApp(): Promise<void> {
-  rmSync(BUILT, { recursive: true, force: true });
+/** The files that carry the build's name, which is put in them once it is known. */
+const WORDS = /\.(?:js|css|html|txt)$/;
+
+/**
+ * The build's name: what its files are, so that two builds with any difference between them never
+ * share one, and the same files are always the same build. 12 hex digits, plenty for the few that
+ * are ever up at once.
+ */
+export function nameOf(
+  files: ReadonlyMap<string, string | Uint8Array>
+): string {
+  const hash = createHash("sha256");
+  for (const name of [...files.keys()].sort()) {
+    hash
+      .update(`${name}\0`)
+      .update(files.get(name) ?? "")
+      .update("\0");
+  }
+  return hash.digest("hex").slice(0, 12);
+}
+
+/** What every build of the app has the same: the files the camps and their pages are laid beside. */
+export async function everythingButCamps(): Promise<{
+  kept: Map<string, string | Uint8Array>;
+  code: string;
+}> {
+  /** Everything but the pages: in one folder, named for the build (page/assets.ts). */
+  const kept = new Map<string, string | Uint8Array>();
   const put = (name: string, content: string | Uint8Array): void => {
-    const file = path.join(APP, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
+    kept.set(name, content);
   };
   const core = coreForPage();
   const made = await script(path.join(HERE, "page/start.ts"));
@@ -428,8 +445,9 @@ export async function buildApp(): Promise<void> {
     target: "es2024",
     write: false
   });
-  put("opening.js", outputFiles[0]?.contents ?? "");
+  put("opening.js", new TextDecoder().decode(outputFiles[0]?.contents));
   put("app.css", text(path.join(HERE, "page/page.css")));
+  // The choice of camp is the trial's own page, with its own files.
   put("choice.js", await pageScript(CHOICE, WITH_KEPT));
   put(
     "page.css",
@@ -454,20 +472,119 @@ export async function buildApp(): Promise<void> {
     if (name === "License") {
       continue;
     }
-    cpSync(inForce(name), path.join(APP, path.basename(as)), {
-      recursive: true
-    });
+    const folder = inForce(name);
+    if (statSync(folder).isDirectory()) {
+      for (const [file, content] of filesIn(folder)) {
+        put(path.join(as, file), content);
+      }
+    } else {
+      put(as, readFileSync(folder));
+    }
   }
-  // Everything but the camps is the same file in both.
-  rmSync(BUILT_FOR_WALKS, { recursive: true, force: true });
-  cpSync(BUILT, BUILT_FOR_WALKS, { recursive: true });
-  putCamps(BUILT, appCamps());
-  putCamps(BUILT_FOR_WALKS, testCamps());
-  console.log(
-    `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB`
+  return { kept, code };
+}
+
+/**
+ * These camps laid in a copy of the app's files: a page and a file each (in the build's folder), the choice
+ * of them, and the pages' headers. Returns the build's name, which is what its files are.
+ */
+export function laidOut(
+  shared: Map<string, string | Uint8Array>,
+  into: string,
+  base: string,
+  camps: readonly AppCamp[],
+  /** A page of the app's own address with nothing on it, which a walk goes to first: the tests' build only. */
+  hasEmptyPage = false
+): string {
+  rmSync(into, { recursive: true, force: true });
+  const out = path.join(into, base);
+  const kept = new Map(shared);
+  const pages = new Map<string, string>();
+  const page = text(path.join(HERE, "page/index.html"));
+  for (const { key, name, file } of camps) {
+    pages.set(
+      `${key}/index.html`,
+      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
+    );
+    kept.set(`camps/${key}.json`, JSON.stringify(file));
+  }
+  pages.set(
+    "index.html",
+    choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER, PREVIEW_MARKER)
   );
+  const id = nameOf(kept);
+  const named = (
+    content: string | Uint8Array,
+    file: string
+  ): string | Uint8Array =>
+    typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
+      ? content.replaceAll(BUILD_ID, id)
+      : content;
+  for (const [file, content] of kept) {
+    const to = path.join(out, "v", id, file);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, named(content, file));
+  }
+  for (const [file, content] of pages) {
+    const to = path.join(out, file);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, named(content, file));
+  }
+  if (hasEmptyPage) {
+    writeFileSync(path.join(out, "empty.txt"), "");
+  }
+  writeFileSync(
+    path.join(into, "_headers"),
+    headersFor(
+      base,
+      camps.map(({ key }) => key),
+      id
+    )
+  );
+  return id;
+}
+
+/**
+ * The app as files a static host gives out, in `into`: a folder of the app's own tests (under /try),
+ * or `ONLINE`, which the `open-preview` Worker serves at the root of its own address (`base` ""). It holds
+ * the camps a visitor is offered (`appCamps`), and nothing else. Built into `BUILT`, the same app is also
+ * built into `BUILT_FOR_WALKS` with the tests' camps, which a visitor is never given. Returns the build's
+ * name (of `into`).
+ */
+export async function buildApp(
+  into = BUILT,
+  /** The path the app is given out under: "/try" for the tests, "" for an address of its own. */
+  base = DEFAULT_BASE,
+  /** Where the tests' camps go, built in the same go: beside `BUILT` only, unless a test says. */
+  forWalks = into === BUILT ? BUILT_FOR_WALKS : undefined
+): Promise<string> {
+  const { kept, code } = await everythingButCamps();
+  const id = laidOut(kept, into, base, appCamps());
+  if (forWalks !== undefined) {
+    laidOut(kept, forWalks, base, testCamps(), true);
+  }
+  if (into === ONLINE) {
+    // Which commit these files are of is written by `npm run app:online` after this, so none is stale.
+    rmSync(`${ONLINE}.commit`, { force: true });
+  }
+  console.log(
+    `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB, build ${id}`
+  );
+  return id;
+}
+
+/** The folder of the build's own files, in a folder `buildApp` made. */
+export function versionIn(into = BUILT, base = DEFAULT_BASE): string {
+  const [one, ...more] = readdirSync(path.join(into, base, "v"));
+  if (one === undefined || more.length > 0) {
+    throw new Error(
+      "There should be one build's files here, and there aren't."
+    );
+  }
+  return path.join(into, base, "v", one);
 }
 
 if (process.argv[1] === import.meta.filename) {
-  await buildApp();
+  // `online`: into what the open-preview Worker serves, at the root of its own address.
+  await (process.argv[2] === "online" ? buildApp(ONLINE, "") : buildApp(BUILT));
 }

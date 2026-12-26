@@ -532,6 +532,14 @@ table {
   --scheduler-pop-label-max: none;
 }
 
+/* Which week it is comes first: "Week 10" whole, and the schedule's name has what that leaves.
+   Narrower than this there is no room for it beside two schedules, and its arrow alone shows. */
+@media (min-width: 300px) {
+  .bar[data-fold="3"] .bar-week:first-child {
+    --scheduler-bar-label-max: max(var(--scheduler-bar-label-two), 3.25rem);
+  }
+}
+
 /* The view is never cut here: the set's and the schedule's names give way for it (c/barFit). */
 .bar[data-short] .bar-views {
   --scheduler-bar-label-max: none;
