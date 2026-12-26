@@ -263,7 +263,7 @@ abbr[title] {
 
 /* Salesforce lays the chevron over the field: here too, where a name needs the room. */
 .herecomesthe-row_name .slds-input_faux .slds-input__icon {
-  margin-left: -18px;
+  margin-left: calc(-1 * var(--scheduler-fit-18));
 }
 
 .slds-textarea {
@@ -415,7 +415,7 @@ fieldset .slds-radio {
 
 .slds-dropdown__item:hover,
 .slds-dropdown__item:focus {
-  outline: none;
+  outline: 2px solid transparent;
   background: var(--scheduler-surface-grid);
 }
 

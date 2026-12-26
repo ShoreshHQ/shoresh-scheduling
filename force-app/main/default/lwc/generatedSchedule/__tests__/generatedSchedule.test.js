@@ -188,7 +188,7 @@ describe("c-generated-schedule", () => {
     expect(q(element, '[data-id="start"]').textContent).toContain(
       "Let Shoresh propose one"
     );
-    expect(q(element, '[data-id="generate"]').label).toBe(
+    expect(q(element, '[data-id="generate"]').textContent.trim()).toBe(
       "Generate a schedule"
     );
     expect(action(element, "Rebuild")).toBeNull();

@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   gap: var(--scheduler-s2);
-  height: var(--scheduler-control-h);
+  height: var(--scheduler-touch-h);
   padding-left: var(--scheduler-space-control-x);
 }
 
@@ -62,9 +62,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 .panel-close {
@@ -73,8 +73,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--scheduler-control-h);
-  height: var(--scheduler-control-h);
+  width: var(--scheduler-touch-h);
+  height: var(--scheduler-touch-h);
   margin: 0;
   padding: 0;
   border: 0;
@@ -90,7 +90,7 @@
 }
 
 .panel-close:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
   color: var(--scheduler-color-highlight);
 }
@@ -106,7 +106,7 @@
 /* A linked choice being made: missing shows by its outline, as a proposed offering's row. */
 .choice_draft {
   padding: var(--scheduler-s3) 0;
-  border: 1px dashed rgba(38, 35, 27, 0.28);
+  border: 1px dashed var(--scheduler-text-2);
   border-radius: var(--scheduler-radius);
 }
 
@@ -177,7 +177,7 @@
 }
 
 .period:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -188,7 +188,7 @@
 .period_on,
 .period_on:hover {
   background: var(--scheduler-color-highlight);
-  color: #fff;
+  color: var(--scheduler-color-primary-50);
 }
 
 .tick {
@@ -229,7 +229,7 @@
 }
 
 .choice-delete:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -254,7 +254,7 @@
   height: var(--scheduler-control-h);
   margin: 0;
   padding: 0 var(--scheduler-space-control-x);
-  border: 1px dashed rgba(38, 35, 27, 0.28);
+  border: 1px dashed var(--scheduler-text-2);
   border-radius: var(--scheduler-radius);
   background: transparent;
   color: var(--scheduler-text-2);
@@ -269,7 +269,7 @@
 }
 
 .add-choice:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 

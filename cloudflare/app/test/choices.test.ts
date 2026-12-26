@@ -44,7 +44,7 @@ async function addElectives(page: Page): Promise<void> {
 async function buildTheWeek(page: Page): Promise<void> {
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await page.locator('c-menu [data-screen="generatedSchedule"]').click();
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
 }

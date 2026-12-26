@@ -19,6 +19,11 @@ jobs:
     name: The real screens, walked
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Three machines at once, each with its share of the test files: every file runs on one of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     env:
       CARGO_TERM_COLOR: never
     steps:
@@ -51,10 +56,11 @@ jobs:
         working-directory: cloudflare
         env:
           PICTURES: ${{ runner.temp }}/pictures
+          WALK_PART: ${{ matrix.part }}/3
         run: npm run app:test
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: real-screens-pictures
+          name: real-screens-pictures-${{ matrix.part }}
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore

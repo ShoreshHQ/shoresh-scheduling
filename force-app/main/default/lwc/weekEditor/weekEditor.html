@@ -574,7 +574,8 @@
         <div class="drawer-zone" style={sheetStyle}>
           <c-build-palette
             tiles={tiles}
-            under={underCount}
+            short={shortActivities}
+            short-only={isShortOnly}
             columns={drawerColumns}
             heading={paletteHeading}
             filter={filter}
@@ -587,6 +588,7 @@
             onpickelective={handlePickElective}
             onelectivedragstart={handleElectiveDragStart}
             onfilter={handleFilter}
+            onshortonly={handleShortOnly}
             onpickactivity={handlePickActivity}
             onactivitydragstart={handleActivityDragStart}
             onpickevent={handlePickEvent}

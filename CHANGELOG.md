@@ -9,6 +9,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Filter under a week can show only the activities short of their goal, each with how far; the
+  "3 short" beside it is gone (2026-12-25).
 - Your AI can look up a support code and explain it, and problems only the AI met get a code too
   (2026-11-29, #615 in #617).
 - Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,
@@ -28,6 +30,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Every screen now follows the one look: the same type, colours and spacing, buttons that stand on
+  their own are 32 px tall at every window width, and a focus ring stays visible in Windows high
+  contrast mode (2026-12-26).
 - An elective closed for a week is offered at no time that week. When Assign is pressed again, its
   campers are placed by their own next choices, and nobody else moves; a camper with no choice left
   is Not Placed. Build lists who moved. Finalized seats never change (2026-12-25).

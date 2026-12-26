@@ -407,7 +407,7 @@ describe("last year's schedules in Chrome", () => {
       await save(page, "Add");
       await part(page, "continue").click();
       await page.locator('c-menu [data-screen="generatedSchedule"]').click();
-      await page.locator('[data-id="generate"] button').click();
+      await page.locator('[data-id="generate"]').click();
       const built = page.locator('div[data-id="generated-schedule"]:visible');
       await built.locator("c-schedule-grid [data-cell]").first().waitFor();
       await weekOn(page, "generated-schedule").choose(

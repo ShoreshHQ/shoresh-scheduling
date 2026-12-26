@@ -91,7 +91,7 @@ describe("who moved, walked", () => {
         async (page) => {
           await page.locator('c-roots [data-card="weeks"]').waitFor();
           await go(page, "generatedSchedule");
-          await page.locator(`${id("generate")} button`).click();
+          await page.locator(id("generate")).click();
           await weekOn(page, "generated-schedule").cells.first().waitFor();
           await page.waitForTimeout(900);
           await go(page, "electiveSeats");

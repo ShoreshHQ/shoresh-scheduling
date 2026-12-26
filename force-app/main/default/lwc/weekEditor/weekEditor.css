@@ -49,6 +49,11 @@
   padding: var(--scheduler-space-pad);
 }
 
+/* Filter's box opens over this inset: with room for it, nothing there has to scroll. */
+.drawer-zone {
+  padding-bottom: max(var(--scheduler-space-pad), var(--scheduler-fit-12));
+}
+
 /* Activity View's cards: the one raised look, on the grid's surface. */
 .cards {
   display: grid;
@@ -163,7 +168,7 @@
 @media (forced-colors: active) {
   .option_on {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
+    outline-offset: calc(-1 * var(--scheduler-fit-2));
   }
 }
 

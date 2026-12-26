@@ -66,7 +66,7 @@ import {
   handlePaste
 } from "./clipboard";
 import { SaveQueue } from "./saveQueue";
-import { drawerTiles } from "./counts";
+import { drawerTiles, shortCount } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
@@ -255,6 +255,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   unrepeated = null;
   // The activity list's Filter box.
   filter = "";
+  shortOnly = false;
   // "Cleared Monday" after a day or week tool: { text, stepId }, shown with Undo while Undo
   // would take back that step.
   toolNotice = null;
@@ -1323,6 +1324,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** The drawer's Events section: the events, filtered as the activities are. */
   get eventTiles() {
+    if (this.isShortOnly) {
+      return [];
+    }
     const typed = loose(this.filter);
     return this.events
       .filter((e) => !typed || loose(e.name).includes(typed))
@@ -1440,6 +1444,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
    * only when the camp has any: filtered as the activities are.
    */
   get electiveTiles() {
+    if (this.isShortOnly) {
+      return [];
+    }
     const typed = loose(this.filter);
     const word = this.t.s("ElectiveSet");
     return this.electives
@@ -2604,12 +2611,25 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return drawerTiles(
       this.drawerMeasure,
       (this.draft && this.draft.activities) || [],
-      this.filter
+      this.filter,
+      this.isShortOnly
     );
   }
-  get underCount() {
-    const m = this.drawerMeasure;
-    return m ? m.under.count : 0;
+  get shortActivities() {
+    return shortCount(
+      this.drawerMeasure,
+      (this.draft && this.draft.activities) || []
+    );
+  }
+  /** Filter's "Short of Goal", while any activity is. */
+  get isShortOnly() {
+    return this.shortOnly && this.shortActivities > 0;
+  }
+  /** The last one was placed: the choice is off, and doesn't come back by itself. */
+  endShortOnly() {
+    if (this.shortOnly && this.drawerMeasure && !this.shortActivities) {
+      this.shortOnly = false;
+    }
   }
   get drawerColumns() {
     const grid = this.editGrid;
@@ -2720,6 +2740,15 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   handleFilter(event) {
     this.filter = event.detail.value;
+    // What is typed takes the place of "Short of Goal".
+    this.shortOnly = false;
+  }
+  /** Chosen, every short activity shows: what was typed goes. */
+  handleShortOnly(event) {
+    this.shortOnly = event.detail.on;
+    if (this.shortOnly) {
+      this.filter = "";
+    }
   }
 
   /** Enter, Space, or a click on a list activity picks it up; then a slot puts it down. */
@@ -3044,6 +3073,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   renderedCallback() {
     this.fitBar();
     this.tellOut();
+    this.endShortOnly();
     // A list whose counter went to zero is closed, so it doesn't open again by itself later.
     if (this.focusUndoAfterRender) {
       // The line's Undo is gone with the line: focus goes to the Edit menu, where Undo and Redo

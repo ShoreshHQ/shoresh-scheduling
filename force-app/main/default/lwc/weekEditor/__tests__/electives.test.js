@@ -170,6 +170,38 @@ describe("c-week-editor: elective sets", () => {
     );
   });
 
+  it("Filter's Short of Goal leaves only activities: no set, no special event", async () => {
+    const { element } = await render(undefined, undefined, {
+      setup: {
+        ...SETUP,
+        special: { specialEvents: [{ Id: "ev1", Name: "Color War" }] }
+      },
+      draft: {
+        activityRecords: ACTIVITY_RECORDS.map((one) => ({
+          ...one,
+          TimesPerWeekMin__c: 3,
+          TimesPerWeekMax__c: 5
+        }))
+      }
+    });
+    const shown = () => [
+      palette(element).electives.length,
+      palette(element).events.length
+    ];
+    const only = async (on) => {
+      palette(element).dispatchEvent(
+        new CustomEvent("shortonly", { detail: { on } })
+      );
+      await flush();
+    };
+    expect(shown()).toEqual([1, 1]);
+    await only(true);
+    expect(palette(element).shortOnly).toBe(true);
+    expect(shown()).toEqual([0, 0]);
+    await only(false);
+    expect(shown()).toEqual([1, 1]);
+  });
+
   it("CORE-6.13: a set with no open offerings shows no 0, on its tile or its cell", async () => {
     const { element } = await render(undefined, undefined, {
       setup: { ...SETUP, electives: { ...ELECTIVES, offerings: [] } }

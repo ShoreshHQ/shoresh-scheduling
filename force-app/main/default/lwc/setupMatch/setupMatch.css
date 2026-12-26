@@ -10,9 +10,9 @@
 .change {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
+  gap: var(--scheduler-s3);
+  padding: var(--scheduler-s2) 0;
+  border-bottom: 1px solid var(--scheduler-rule);
 }
 
 .what {
@@ -20,35 +20,48 @@
 }
 
 .summary {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .line {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 8px;
+  column-gap: var(--scheduler-s2);
 }
 
 .place {
-  color: var(--slds-g-color-neutral-base-30, #444);
+  color: var(--scheduler-text-2);
+}
+
+/* On a phone the place and the change would share a line only when they happen to fit: the place
+   always gets its own, so every row reads the same. */
+@media (max-width: 480px) {
+  .place {
+    flex-basis: 100%;
+  }
 }
 
 .from-to {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .reason {
   flex-basis: 100%;
-  font-size: 12px;
-  color: var(--slds-g-color-neutral-base-50, #747474);
+  color: var(--scheduler-text-2);
 }
 
 .update-one {
-  min-height: 24px;
-  min-width: 24px;
+  flex: none;
+}
+
+/* Our own buttons in Salesforce's footer: side by side at its right, a gap between. */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--scheduler-s2);
 }
 
 .notice {
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: var(--scheduler-s2);
+  font-size: var(--scheduler-font-size);
 }

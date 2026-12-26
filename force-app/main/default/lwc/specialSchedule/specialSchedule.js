@@ -93,7 +93,12 @@ export default class SpecialSchedule extends LightningElement {
   loading = true;
   error = null;
   // What an import did, line by line.
+  /** The short part of what a file's import said, for the bar's message place. */
+  importHeadline = "";
+  /** The rest, whole, for under the grid. */
   importLines = [];
+  /** How many things the import left out, counted as the lines under the grid list them. */
+  importLeftOut = 0;
   // Saving a change to the frame (time blocks, stations, Clear) or importing.
   busy = false;
   editorBusy = false;
@@ -497,7 +502,9 @@ export default class SpecialSchedule extends LightningElement {
       return;
     }
     this.error = null;
+    this.importHeadline = "";
     this.importLines = [];
+    this.importLeftOut = 0;
     if (!isReadable(file.name)) {
       this.error = `${file.name} wasn't imported: Shoresh reads Excel (.xlsx, .xls) and comma-separated (.csv) files.`;
       return;
@@ -589,7 +596,7 @@ export default class SpecialSchedule extends LightningElement {
     }
     // Read again, so activities the import added join the ones to type in.
     await this.load(false, true);
-    this.importLines = this.importSaid(
+    const { lines: said, leftOut } = this.importSaid(
       pending.fileName,
       outcome,
       pending.noTimes,
@@ -597,7 +604,11 @@ export default class SpecialSchedule extends LightningElement {
       pending.pageCount,
       pending.skipped
     );
-    this.announce(this.importLines.join(" "));
+    this.importHeadline = `Imported: ${outcome.placed} ${outcome.placed === 1 ? "cell" : "cells"} placed`;
+    this.importLeftOut = leftOut;
+    // The bar's note is short; what came from which file, and what it added or left out, is here.
+    this.importLines = [`From ${pending.fileName}.`, ...said.slice(1)];
+    this.announce([`${this.importNote}.`, ...this.importLines].join(" "));
     this.markSaved();
     this.dispatchEvent(new CustomEvent("changed"));
   }
@@ -666,6 +677,7 @@ export default class SpecialSchedule extends LightningElement {
   /** What an import did and left out, line by line, in the camp's words. */
   importSaid(fileName, outcome, noTimes, places, pageCount, skipped = []) {
     const t = this.t;
+    let leftOut = 0;
     const lines = [
       `Imported ${fileName}: ${outcome.placed} ${outcome.placed === 1 ? "cell" : "cells"} placed.`
     ];
@@ -677,15 +689,18 @@ export default class SpecialSchedule extends LightningElement {
       lines.push(`Added to ${t.pIn("Activity")}: ${listed(outcome.added)}.`);
     }
     if (outcome.notGroups.length) {
+      leftOut += outcome.notGroups.length;
       lines.push(
         `Left out, not ${article(t.sIn("Group"))} here: ${listed(outcome.notGroups)}.`
       );
     }
     if (noTimes.length) {
+      leftOut += noTimes.length;
       lines.push(`Left out, no times: ${listed(noTimes)}.`);
     }
     // INGEST-2.7: a line read as no schedule's ("DRAFT v3") is said, never dropped quietly.
     if (skipped.length) {
+      leftOut += skipped.length;
       lines.push(`Left out: ${listed(skipped.map((line) => `“${line}”`))}.`);
     }
     if (places) {
@@ -695,15 +710,33 @@ export default class SpecialSchedule extends LightningElement {
     }
     // Word walk W4: said as what was left out, never "Only the first schedule … was read."
     if (pageCount > 1) {
+      leftOut += pageCount - 1;
       lines.push(
         `Left out: the file's other ${pageCount - 1 === 1 ? "page" : `${pageCount - 1} pages`}.`
       );
     }
-    return lines;
+    return { lines, leftOut };
+  }
+
+  get hasImportNote() {
+    return this.importHeadline !== "";
   }
 
   get hasImportLines() {
     return this.importLines.length > 0;
+  }
+
+  /** What a file's import said first, short enough to stand whole in the bar's message place. */
+  get importNote() {
+    // Whatever is left out or not placed is said here too, from what the lists under the grid hold.
+    const notPlaced = this.notPlaced ? this.notPlaced.length : 0;
+    return [
+      this.importHeadline,
+      this.importLeftOut ? `${this.importLeftOut} left out` : "",
+      notPlaced ? `${notPlaced} not placed` : ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   // ---------- time blocks and stations ----------

@@ -1337,11 +1337,12 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     jest.clearAllMocks();
   });
 
-  it("says N under with the counter's number, under first, each tile's numbers in the counter's words", async () => {
+  it("has how many activities are short, those first, each tile's numbers in the counter's words", async () => {
     const element = await render(withRecords());
     const drawer = palette(element);
     // Swim: one a week for Bunk 1 (Bunk 1 has it); Soccer: two each for two bunks, Bunk 2 has 1.
-    expect(drawer.under).toBe(3);
+    // Three Soccer are missing: one activity.
+    expect(drawer.short).toBe(1);
     expect(q(element, "c-week-checks").measure.under.count).toBe(3);
     expect(drawer.tiles.map((t) => [t.name, t.words])).toEqual([
       ["Soccer", "1 of 4"],
@@ -1350,6 +1351,55 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     ]);
     // On the grid's columns: two bunks.
     expect(drawer.columns).toBe(2);
+  });
+
+  const tell = async (element, name, detail) => {
+    palette(element).dispatchEvent(new CustomEvent(name, { detail }));
+    await flush();
+  };
+  const names = (element) => palette(element).tiles.map((t) => t.name);
+
+  it("Short of Goal shows as many activities as its count, and typing takes its place", async () => {
+    const element = await render(withRecords());
+    await tell(element, "filter", { value: "boat" });
+    await tell(element, "shortonly", { on: true });
+    expect(palette(element).shortOnly).toBe(true);
+    // What was typed goes: every short one shows.
+    expect(palette(element).filter).toBe("");
+    expect(names(element)).toEqual(["Soccer"]);
+    expect(names(element)).toHaveLength(palette(element).short);
+    await tell(element, "filter", { value: "boat" });
+    expect(palette(element).shortOnly).toBe(false);
+    expect(names(element)).toEqual(["Boating"]);
+    await tell(element, "filter", { value: "" });
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+  });
+
+  it("the last short one placed takes Short of Goal off, and Undo doesn't put it on again", async () => {
+    // Once a week is Soccer's goal: Bunk 2 has it, Bunk 1 doesn't.
+    const start = withRecords();
+    const activities = start.activities.map((one) => ({
+      ...one,
+      minPerWeek: Math.min(one.minPerWeek || 0, 1)
+    }));
+    const element = await render({ ...start, activities });
+    await tell(element, "shortonly", { on: true });
+    expect(names(element)).toEqual(["Soccer"]);
+    chip(element, "a3").click();
+    await flush();
+    saveSlots.mockResolvedValueOnce({
+      conflicts: [],
+      schedule: schedule(MONDAY_ITEMS, ["1,2,3", "1,3,"])
+    });
+    await press(cell(element, "0-2"), " ");
+    await flush();
+    expect(palette(element).short).toBe(0);
+    expect(palette(element).shortOnly).toBe(false);
+    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+    await press(cell(element, "0-2"), "z", { ctrlKey: true });
+    await flush();
+    expect(palette(element).short).toBe(1);
+    expect(palette(element).shortOnly).toBe(false);
   });
 
   it("a tile under the pointer outlines its activity's cells; leaving it takes them away", async () => {
@@ -1415,7 +1465,7 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     await flush();
     const drawer = palette(element);
     // Bunk 1: Soccer 0 of 2 (it has none), Swim 1 of 1.
-    expect(drawer.under).toBe(2);
+    expect(drawer.short).toBe(1);
     expect(drawer.tiles[0]).toMatchObject({ name: "Soccer", words: "0 of 2" });
     // Group View's columns are the days.
     expect(drawer.columns).toBe(2);

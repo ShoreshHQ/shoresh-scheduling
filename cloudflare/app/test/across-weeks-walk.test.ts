@@ -12,7 +12,7 @@ const DESK = { width: 1440, height: 900 };
 
 const generated = async (page: Page) => {
   await go(page, "generatedSchedule");
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   const week = weekOn(page, "generated-schedule");
   await week.cells.first().waitFor();
   await page.waitForTimeout(1200);

@@ -103,7 +103,7 @@
 
 .row {
   min-height: var(--scheduler-control-h);
-  padding: 2px var(--scheduler-s1);
+  padding: 0 var(--scheduler-s1);
 }
 
 .row:hover,

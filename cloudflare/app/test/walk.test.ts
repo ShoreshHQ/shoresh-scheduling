@@ -106,7 +106,7 @@ async function keptAfterReload(page: Page, cells: string[]): Promise<void> {
 const DESK: Size = { width: 1440, height: 900 };
 const TABLET: Size = { width: 1024, height: 768, touch: true };
 const PHONE: Size = { width: 390, height: 844, touch: true };
-const GENERATE = '[data-id="generate"] button';
+const GENERATE = '[data-id="generate"]';
 
 /** What Settings asks that this page can't answer yet. */
 const LEARNED = notYet(

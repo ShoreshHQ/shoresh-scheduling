@@ -1,7 +1,7 @@
 import { checkWeek, measureWeek, readActivities } from "c/engine";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
-import { drawerTiles } from "../counts";
+import { drawerTiles, shortCount } from "../counts";
 import { ACTIVITIES, WITH_SOCCER, schedule } from "./data/draftFixture";
 
 // The fixture's activities as setup records, for the engine's checkWeek (what is placed comes
@@ -50,6 +50,35 @@ function tiles(week, groupId, filter = "") {
 const byName = (list, name) => list.find((t) => t.name === name);
 
 describe("the drawer's tiles", () => {
+  it("only those short of their goal: as many as the count, whatever is missing from each", () => {
+    // Soccer is 3 short, Swim 1: two activities, not four.
+    const { measure } = tiles(schedule(WITH_SOCCER, ["1,2,", "1,,"]), null);
+    expect(measure.under.count).toBe(4);
+    const short = drawerTiles(measure, ACTIVITIES, "", true);
+    expect(short.map((t) => [t.name, t.words])).toEqual([
+      ["Soccer", "1 of 4"],
+      ["Swim", "0 of 1"]
+    ]);
+    expect(shortCount(measure, ACTIVITIES)).toBe(2);
+    expect(
+      drawerTiles(measure, ACTIVITIES, "sw", true).map((t) => t.name)
+    ).toEqual(["Swim"]);
+    expect(shortCount(null, ACTIVITIES)).toBe(0);
+  });
+
+  it("one short for a bunk and over its limit for another says how far short it is", () => {
+    const row = { id: "a3", name: "Soccer" };
+    const measure = {
+      under: { rows: [{ ...row, placed: 2, goal: 4 }] },
+      over: { rows: [{ ...row, placed: 4, goal: 3 }] },
+      byActivity: new Map([["a3", { short: 2, extra: 1, placed: 4, goal: 4 }]])
+    };
+    const words = (only) =>
+      byName(drawerTiles(measure, ACTIVITIES, "", only), "Soccer").words;
+    expect(words(false)).toBe("4 of 3");
+    expect(words(true)).toBe("2 of 4");
+  });
+
   it("Daily View: under first, then the rest, by name; the numbers are the counter's", () => {
     // Soccer for Bunk 1 on Monday; Swim is set up for Bunk 1 only.
     const week = schedule(WITH_SOCCER, ["1,2,", "1,,"]);
