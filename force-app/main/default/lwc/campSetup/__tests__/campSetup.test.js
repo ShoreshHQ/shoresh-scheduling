@@ -1309,8 +1309,8 @@ describe("c-camp-setup", () => {
           )
         ];
         expect(rows().map((r) => r.textContent.trim())).toEqual([
-          "New season",
-          "Copy this season"
+          "New Season",
+          "Copy This Season"
         ]);
         expect(rows().map((r) => r.dataset.value)).toEqual(["new", "copy"]);
         // While the page is busy (filling in weeks, here) nothing opens from it.
@@ -1497,7 +1497,7 @@ describe("c-camp-setup", () => {
       ].map((f) => f.value)
     ).toEqual(["Summer 2026", "2026-06-29", "2026-08-07"]);
     validAll(element);
-    button(element, "Create season").click();
+    button(element, "Create Season").click();
     await flush();
     await flush();
 
@@ -1550,7 +1550,7 @@ describe("c-camp-setup", () => {
     // Overlapping weeks get a heads-up, in the camp's word.
     expect(weeks.overlapLabel).toBe("Overlaps another week");
     expect(q(element, '[data-id="copy-season"]').textContent.trim()).toBe(
-      "Copy this season"
+      "Copy This Season"
     );
   });
 
@@ -2093,7 +2093,7 @@ describe("c-camp-setup", () => {
       expect(
         q(element, '[data-screen="weeks"] [data-form="season"]')
       ).toBeNull();
-      expect(button(element, "Delete season")).toBeUndefined();
+      expect(button(element, "Delete Season")).toBeUndefined();
 
       pencil.click();
       await flush();
@@ -2127,7 +2127,7 @@ describe("c-camp-setup", () => {
         lines: ["1 Week", "1 Program"]
       });
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(deletePreview).toHaveBeenCalledWith({ recordId: "s1" });
       const ask = q(element, "c-ask");
@@ -2135,7 +2135,7 @@ describe("c-camp-setup", () => {
       expect(ask.tone).toBe("danger");
       expect(ask.heading).toBe("Delete Summer 2026?");
       expect(ask.lines).toEqual(["1 Week", "1 Program"]);
-      expect(ask.confirmLabel).toBe("Delete season");
+      expect(ask.confirmLabel).toBe("Delete Season");
       expect(deleteRecord).not.toHaveBeenCalled();
       ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
       await flush();
@@ -2151,8 +2151,8 @@ describe("c-camp-setup", () => {
       );
       deleteRecord.mockResolvedValue();
       const element = await renderSeason();
-      button(element, "Delete season").click();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(deletePreview).toHaveBeenCalledTimes(1);
       answer({ label: "Delete Summer 2026?", lines: ["1 Week"] });
@@ -2173,7 +2173,7 @@ describe("c-camp-setup", () => {
         })
       );
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       const other = { ...SEASON, Id: "s2", Name: "Summer 2027" };
       getSeasons.mockResolvedValue(nsRecord([SEASON, other]));
@@ -2192,7 +2192,7 @@ describe("c-camp-setup", () => {
         refusal: "It has published schedules, kept as history."
       });
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(q(element, "c-ask")).toBeNull();
       expect(deleteRecord).not.toHaveBeenCalled();
@@ -2203,7 +2203,7 @@ describe("c-camp-setup", () => {
 
     it("Cancel on delete season deletes nothing, and the cursor is back on the button", async () => {
       const element = await renderSeason();
-      const del = button(element, "Delete season");
+      const del = button(element, "Delete Season");
       // The director's cursor is on Delete season when they press it (jsdom can't focus the stub).
       const active = jest
         .spyOn(document, "activeElement", "get")
@@ -2802,7 +2802,7 @@ describe("c-camp-setup", () => {
     await openScreen(element, "weeks");
     expect(element.shadowRoot.activeElement).toBe(heading);
     // Nothing left waiting: the next redraw puts the cursor where that action says.
-    await seasonAction(element, "New season");
+    await seasonAction(element, "New Season");
     await flush();
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="new-season-title"]')
@@ -3309,7 +3309,7 @@ describe("c-camp-setup", () => {
       });
     try {
       const element = await render();
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
       expect(focused.pop().dataset.id).toBe("new-season-title");
       expect(element.shadowRoot.textContent).not.toContain("Give it a name");
@@ -3318,7 +3318,7 @@ describe("c-camp-setup", () => {
       await flush();
       // Back on the camp row's menu that opened it (its rows show only while it is open).
       expect(focused.pop().dataset.id).toBe("button");
-      await seasonAction(element, "Copy this season");
+      await seasonAction(element, "Copy This Season");
       await flush();
       q(element, "c-copy-season").dispatchEvent(new CustomEvent("cancel"));
       await flush();
@@ -3333,7 +3333,7 @@ describe("c-camp-setup", () => {
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
     getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
     const element = await render();
-    await seasonAction(element, "Copy this season");
+    await seasonAction(element, "Copy This Season");
     await flush();
     expect(q(element, "c-copy-season")).not.toBeNull();
     expect(shownScreens(element)).toEqual([]);
@@ -3353,7 +3353,7 @@ describe("c-camp-setup", () => {
     );
     getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
     const element = await render();
-    await seasonAction(element, "Copy this season");
+    await seasonAction(element, "Copy This Season");
     await flush();
     q(element, "c-copy-season").dispatchEvent(
       new CustomEvent("copied", { detail: { seasonId: "s2" } })
@@ -4794,7 +4794,7 @@ describe("c-camp-setup", () => {
       await openScreen(element, "campWords");
       const words = q(element, "c-camp-labels");
       // Leaving the box starts the save; the click lands before it answers.
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
       words.dispatchEvent(new CustomEvent("saved"));
       await flush();
@@ -4805,7 +4805,7 @@ describe("c-camp-setup", () => {
 
       button(element, "Cancel").click();
       await flush();
-      await seasonAction(element, "Copy this season");
+      await seasonAction(element, "Copy This Season");
       await flush();
       words.dispatchEvent(new CustomEvent("saved"));
       await flush();
@@ -5148,7 +5148,7 @@ describe("c-camp-setup", () => {
       expect(element.shadowRoot.textContent).not.toContain(
         "Start a new season"
       );
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
       expect(element.shadowRoot.textContent).toContain("Start a new season");
     });
@@ -6360,7 +6360,7 @@ describe("an archived season", () => {
     const element = await render();
     q(element, '[data-id="edit-season"]').click();
     await flush();
-    button(element, "Delete season").click();
+    button(element, "Delete Season").click();
     await flush();
     const ask = q(element, "c-ask");
     expect(ask.heading).toContain("Archive it instead.");
@@ -6384,7 +6384,7 @@ describe("an archived season", () => {
     const element = await render();
     q(element, '[data-id="edit-season"]').click();
     await flush();
-    button(element, "Delete season").click();
+    button(element, "Delete Season").click();
     await flush();
     q(element, "c-ask").dispatchEvent(
       new CustomEvent("answer", { detail: { yes: false } })
@@ -6401,8 +6401,8 @@ describe("an archived season", () => {
     expect(picker.value).toBe("s1");
     expect(picker.options.map((o) => o.label)).toEqual(["Summer 2026"]);
     expect(menuRows(element)).toEqual([
-      "New season",
-      "Copy this season",
+      "New Season",
+      "Copy This Season",
       "Summer 2025"
     ]);
     expect(
@@ -6430,7 +6430,7 @@ describe("an archived season", () => {
     expect(q(element, '[data-id="season-picker"]').value).toBe("s0");
     expect(q(element, '[data-id="archived-mark"]')).not.toBeNull();
     expect(q(element, '[data-id="edit-season"]')).toBeNull();
-    expect(menuRows(element)).toContain("Copy this season");
+    expect(menuRows(element)).toContain("Copy This Season");
     expect(menuRows(element)).toContain("Bring Back Summer 2025");
     await expect(element).toBeAccessible();
   }, 60000); // axe over the whole page: 4 s on a quiet Mac, past 20 s on CI

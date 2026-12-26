@@ -127,7 +127,7 @@ describe("c-guide (CORE-6.17)", () => {
   it("the season, week, electives and publish steps click what the screens say", async () => {
     const element = await opened();
     expect(clicks(element, "season")).toEqual([
-      ["▾", "New season", "Create season"],
+      ["▾", "New Season", "Create Season"],
       ["Roots", "Import Last Year", "Sample camp (made up).xlsx"]
     ]);
     expect(clicks(element, "week")).toEqual([
@@ -175,13 +175,16 @@ describe("c-guide (CORE-6.17)", () => {
     const read = (file) =>
       readFileSync(join(ROOT, "force-app/main/default/lwc", file), "utf8");
     const has = (file, words) => expect(read(file)).toContain(words);
-    has("campSetup/campSetup.js", 'newSeason: `New ${t.sIn("Season")}`');
-    has("campSetup/campSetup.js", 'createSeason: `Create ${t.sIn("Season")}`');
+    has("campSetup/campSetup.js", "newSeason: newSeasonLabel(t)");
+    has("screens/screens.js", "export const newSeasonLabel");
+    has("campSetup/campSetup.js", "createSeason: createSeasonLabel(t)");
     has("campSetup/campSetup.html", "alternative-text={labels.seasonActions}");
     // The rest are read from the screens that own them: the guide types none of them again, and
     // each owner draws its button from the same word.
     const guide = read("guide/guideSteps.js");
     for (const word of [
+      "newSeasonLabel",
+      "createSeasonLabel",
       "GENERATE_LABEL",
       "IMPORT_LIST_LABEL",
       "BUILD_MENU_LABEL",

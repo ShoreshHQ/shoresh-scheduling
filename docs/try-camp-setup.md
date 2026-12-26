@@ -22,7 +22,7 @@ The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 
 1. Type a camp name (for example _Camp Willow_) and click **Create Camp**.
 2. On the left is the Shoresh menu. At its top is the camp row: the camp name, and under it a
-   small **▾** (**Season Actions**, which holds **New season**). Below it is the menu (Roots; **Camp**: Weeks, Programs, Divisions, Groups, Time blocks, Locations,
+   small **▾** (**Season Actions**, which holds **New Season**). Below it is the menu (Roots; **Camp**: Weeks, Programs, Divisions, Groups, Time blocks, Locations,
    Camp words; **Activities & Events**: Activities, Fixed activities, Recurring activities, and
    Special events marked **Coming**; **Schedules**: **Generated Schedule**, **Manual Build**,
    **Elective seats** and **Saved Versions**). Until there is a season, only
@@ -48,10 +48,10 @@ The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 ## 4. Create a season
 
 1. Click the small **▾** under the camp name in the menu (**Season Actions**) and choose
-   **New season**. In **Start a new season**, type _Summer 2026_, set
+   **New Season**. In **Start a new season**, type _Summer 2026_, set
    **First day** to Jun 29, 2026 and **Last day** to Aug 7, 2026 (type the dates or pick them
    from the calendar).
-2. Click **Create season**. (If a calendar was still open, the first click only closes it;
+2. Click **Create Season**. (If a calendar was still open, the first click only closes it;
    click again.)
 3. You land on **Roots**, the home screen. It has:
    - **The table**: three stacks of cards, **Camp**, **Activities & Events** and **Schedules**,
@@ -319,7 +319,7 @@ Does this work the way you think in practice? Note anything that feels awkward.
    and **Stretch to Period 1 – Period 2**. Rename Flagpole to _Flag_ and press **Enter**: the note stays.
    Click **Stretch to Period 1 – Period 2**: the length becomes 3 and the note goes. (Deleting
    a block inside an activity offers **Keep the Shorter …** or **Extend to …** instead.)
-3. Click the pencil beside the season's name in the menu, then **Delete season**, and
+3. Click the pencil beside the season's name in the menu, then **Delete Season**, and
    confirm. It and everything in it are gone;
    _Summer 2026_ is untouched.
 4. Deleting a unit, program, week, time block, location, activity, fixed activity, or
@@ -397,9 +397,9 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 
 **Into an empty season**
 
-1. Choose **New season** from **Season Actions** (the **▾** in the menu's camp row), name it
+1. Choose **New Season** from **Season Actions** (the **▾** in the menu's camp row), name it
    _Import test_ (any dates), and click
-   **Create season**. You land on Roots.
+   **Create Season**. You land on Roots.
 2. Click **Import Last Year** at the bottom of Roots. The import screen is one large shaded
    well: an upload arrow, _Drop last year's files_, _.xlsx · .xls · .csv_, and a **Choose
    files** button. Along the top: **‹ Roots** (the way back) and _Import last year_.
@@ -461,8 +461,8 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 
 **Last year's week as a version, and undoing an import**
 
-12. Start a fresh season for this: **Season Actions** → **New season**, _Import test 2_, first day Jun 28, 2027,
-    last day Jul 9, 2027, **Create season**. Don't add weeks: from Roots, import
+12. Start a fresh season for this: **Season Actions** → **New Season**, _Import test 2_, first day Jun 28, 2027,
+    last day Jul 9, 2027, **Create Season**. Don't add weeks: from Roots, import
     `maple-grove-2026-all-camp.xlsx` again. The answers you gave last time are filled in
     already, each row marked _Remembered_; click another answer in a row to change it.
 13. The season has no weeks yet, so Shoresh adds them from its dates, as **Fill in weeks**

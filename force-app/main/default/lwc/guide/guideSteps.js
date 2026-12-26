@@ -2,7 +2,7 @@
 // the words on screen, drawn as a row of buttons; no sentences. The Salesforce clicks are
 // Salesforce's own words in November 2026 (docs/try-camp-setup.md section 34). Screen names
 // come from c/screens, so a camp that calls electives Chugim reads Chugim here too.
-import { screenLabels } from "c/screens";
+import { createSeasonLabel, newSeasonLabel, screenLabels } from "c/screens";
 import { article, capital } from "c/terms";
 // The button words come from the screens that own them (never typed again here), so a renamed
 // button changes this row too.
@@ -45,7 +45,7 @@ export function guideSteps(t) {
       title: capital(article(t.sIn("Season"))),
       // Season actions is the bare ▾ beside the season picker.
       paths: [
-        ["▾", `New ${t.sIn("Season")}`, `Create ${t.sIn("Season")}`],
+        ["▾", newSeasonLabel(t), createSeasonLabel(t)],
         [screens.roots, screens.import, SAMPLE_CAMP_FILE]
       ]
     },

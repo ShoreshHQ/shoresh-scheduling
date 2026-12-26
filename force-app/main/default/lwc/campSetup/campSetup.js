@@ -34,7 +34,9 @@ import {
 } from "c/errors";
 import {
   canOpen,
+  createSeasonLabel,
   menuSections,
+  newSeasonLabel,
   nextScreen,
   previewScreen,
   screenLabels
@@ -2230,9 +2232,9 @@ export default class CampSetup extends LightningElement {
       screens,
       camp: "Camp",
       season: t.s("Season"),
-      newSeason: `New ${t.sIn("Season")}`,
+      newSeason: newSeasonLabel(t),
       seasonActions: `${t.s("Season")} Actions`,
-      copySeason: `Copy this ${t.sIn("Season")}`,
+      copySeason: `Copy This ${t.s("Season")}`,
       seasonName: `${t.s("Season")} name`,
       // A field's refusal names the field (word walk W4), never "Complete this field."
       seasonNameMissing: `${t.s("Season")} name: needed.`,
@@ -2242,8 +2244,8 @@ export default class CampSetup extends LightningElement {
       lastDayBad: "Last day: not a date.",
       editSeason: `Edit ${(this.setup && this.setup.season.Name) || t.sIn("Season")}`,
       seasonDetails: `${t.s("Season")} Details`,
-      deleteSeason: `Delete ${t.sIn("Season")}`,
-      createSeason: `Create ${t.sIn("Season")}`,
+      deleteSeason: `Delete ${t.s("Season")}`,
+      createSeason: createSeasonLabel(t),
       newSeasonTitle: `Start a new ${t.sIn("Season")}`,
       problems: "Needs a look",
       addWeek: `Add ${t.s("Week")}`,
