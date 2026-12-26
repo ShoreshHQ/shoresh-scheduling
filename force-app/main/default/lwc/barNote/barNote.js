@@ -5,6 +5,8 @@ import { LightningElement } from "lwc";
  * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
+ * A problem (role alert) must be read without a hover: cut, it goes to the window's foot, whole, on
+ * as many lines as it needs (data-foot).
  * data-only-way: its button is the only way on from a problem, so no other message takes its place.
  * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
@@ -12,6 +14,8 @@ export default class BarNote extends LightningElement {
   cut = false;
   whole = null;
   behind = false;
+  // At the window's foot its own size says nothing of the room on the bar.
+  onResize = () => this.measure();
 
   connectedCallback() {
     const { host } = this.template;
@@ -50,6 +54,7 @@ export default class BarNote extends LightningElement {
       }
     };
     window.addEventListener("keydown", this.onKey, true);
+    window.addEventListener("resize", this.onResize);
     this.template.host.addEventListener("focusin", this.handleKeys);
     this.template.host.addEventListener("focusout", this.handleKeys);
     this.template.host.addEventListener("mouseleave", this.handleLeave);
@@ -69,6 +74,7 @@ export default class BarNote extends LightningElement {
     this.sizes?.disconnect();
     this.watched = false;
     window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("resize", this.onResize);
     this.template.host.removeEventListener("focusin", this.handleKeys);
     this.template.host.removeEventListener("focusout", this.handleKeys);
     this.template.host.removeEventListener("mouseleave", this.handleLeave);
@@ -94,7 +100,11 @@ export default class BarNote extends LightningElement {
   measure() {
     const { words } = this;
     if (words) {
-      this.cut = words.scrollWidth > words.clientWidth;
+      const isCut = () => words.scrollWidth > words.clientWidth;
+      const { host } = this.template;
+      host.toggleAttribute("data-foot", false);
+      host.toggleAttribute("data-foot", this.note.alert && isCut());
+      this.cut = isCut();
       this.whole = this.whole && this.cut ? this.said : null;
     }
   }
@@ -113,8 +123,9 @@ export default class BarNote extends LightningElement {
     const to = event.relatedTarget;
     if (event.type === "focusin") {
       this.note.held = true;
-    } else if (to ? !host.contains(to) : document.hasFocus()) {
-      // Not for another window in front: focus is here still when this one is back.
+    } else if (!to || !host.contains(to)) {
+      // For another window or another frame of Salesforce's page too: they can't be told apart, and
+      // a message held for a frame would never go. Back in this window, focus holds it again.
       this.note.held = false;
       this.note.freed?.();
     }

@@ -360,7 +360,7 @@
       </template>
       <!-- A message has its own place, kept with or without one, so it coming or going moves nothing
            (Greg 2026-11-12: a message never moves the screen; 2026-12-25: never a second line). -->
-      <div class="bar-messages" data-id="messages">
+      <div class={messagesClass} data-id="messages">
         <template lwc:if={toolNoticeText}>
           <c-bar-note class="notice" data-id="tool-notice">
             <span>{toolNoticeText} ·</span>

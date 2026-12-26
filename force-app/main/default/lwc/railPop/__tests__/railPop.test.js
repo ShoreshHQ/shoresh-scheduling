@@ -73,10 +73,11 @@ describe("c-rail-pop", () => {
     button.dispatchEvent(new CustomEvent("mouseenter"));
     await flush();
     expect(whole().textContent).toBe("Specialty Camps");
-    key(button, "Escape");
+    // Only the pointer is on it: focus is somewhere else.
+    button.blur();
+    key(document.body, "Escape");
     await flush();
     expect(whole()).toBeNull();
-    button.blur();
     button.focus();
     await flush();
     expect(whole().textContent).toBe("Specialty Camps");

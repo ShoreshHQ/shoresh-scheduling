@@ -445,6 +445,49 @@ describe("the bar above a schedule, walked", () => {
       WITHOUT_THE_CORE
     ));
 
+  it("says all of a refusal on a special event's bar, or at the window's foot, and moves nothing", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await go(page, "specialEvents");
+        const rows = page.locator('[data-id="special-events"] tr[data-row]');
+        const name = rows.last().locator("input").first();
+        await name.fill("Sports Day");
+        await name.press("Enter");
+        await page
+          .getByRole("button", { name: /Details.*Sports|Sports.*details/i })
+          .first()
+          .click();
+        await page.locator('[data-id="open-schedule"]').first().click();
+        const plan = page.locator("c-special-schedule");
+        const file = plan.locator('[data-id="import-file"]');
+        await file.waitFor({ state: "attached" });
+        await page.waitForTimeout(500);
+        for (const width of [1440, 1024, 390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          const before = await parts(page);
+          await file.setInputFiles({
+            name: "picture.png",
+            mimeType: "image/png",
+            buffer: Buffer.from("not a schedule")
+          });
+          const refusal = plan.locator('[data-id="error"]');
+          await refusal.waitFor();
+          await page.waitForTimeout(300);
+          await picture(page, `special-refused-${String(width)}`);
+          assert.deepEqual(await parts(page), before, "nothing moved");
+          const at = String(width);
+          assert.ok(await isWhole(refusal.locator(".words")), `${at}: whole`);
+          const box = await refusal.boundingBox();
+          assert.ok(box && box.x >= 0 && box.x + box.width <= width, at);
+          assert.ok(box.y >= 0 && box.y + box.height <= 900, at);
+          assert.equal(box.y > 600, width < 1440, `${at}: at the foot`);
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
   it("gives its place to the newest message, whole, and still has the older one read out", () =>
     chrome.walked(
       DESK,
