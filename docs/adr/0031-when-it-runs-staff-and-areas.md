@@ -241,9 +241,10 @@ Greg asked for the changes of area to leave the Why list and be kept as a list o
   a location with no area, and still counts changes to and from fixed and recurring activities.
   Counting as the notes do was built and measured on 16 study weeks: about a fifth fewer changes of
   area, but a group had the same activity on back-to-back days more often (up 15% and 12%), so
-  the build was left as it was. Greg decided the same day what it will do, in its own change: only when all
-  else is equal, first avoid the same activity on back-to-back days, then changes of area. Crossing
-  sections isn't the same thing as a lot of walking, so a lower count is a bonus, never a target.
+  the build was left as it was. Greg decided the same day what a finished week does: only when all else is
+  equal, first avoid the same activity on back-to-back days, then changes of area (GEN-8.33, 8.34, which
+  count as GEN-4.6 does). Crossing sections isn't the same thing as a lot of walking, so a lower count is
+  a bonus, never a target.
 
 **Choices that are hard to undo after release:** the field `Location__c.Area__c` as free text
 (not a list of areas); areas compared with capitals and spacing aside; the AI's field name
