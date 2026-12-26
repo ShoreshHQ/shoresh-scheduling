@@ -2250,7 +2250,7 @@ export default class CampSetup extends LightningElement {
       deleteSeason: `Delete ${t.s("Season")}`,
       createSeason: createSeasonLabel(t),
       newSeasonTitle: `Start a New ${t.s("Season")}`,
-      problems: "Needs a look",
+      problems: "Needs a Look",
       addWeek: `Add ${t.s("Week")}`,
       noWeeks: `No ${t.pIn("Week")} yet`,
       overlapsWeek: `Overlaps another ${t.sIn("Week")}`,

@@ -89,7 +89,7 @@ export default class CopySeason extends LightningElement {
       copy: this.trimmedName
         ? `Copy to ${this.trimmedName}`
         : `Copy ${t.sIn("Season")}`,
-      comesAlong: "Comes along",
+      comesAlong: "Comes Along",
       staysBehind: `Stays in ${this.season.Name}`
     };
   }

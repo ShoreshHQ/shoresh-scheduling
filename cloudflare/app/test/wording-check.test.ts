@@ -35,7 +35,7 @@ describe("the wording rule after a walk", () => {
     // Shoresh's own standard words are not masked: they keep the rule too.
     assert.equal(withoutCampWords("Time blocks"), "Time blocks");
     assert.deepEqual(wordingBreaks([button("Time blocks")]), [
-      'button "Time blocks": blocks'
+      'button "Time blocks": the screens say "Time Blocks"'
     ]);
     assert.deepEqual(wordingBreaks([button("Time Blocks")]), []);
     assert.deepEqual(
@@ -150,7 +150,8 @@ describe("the wording rule after a walk", () => {
       name,
       labelled: true
     });
-    assert.deepEqual(wordingBreaks([said("3 short · 10 to look at")]), []);
+    // The counter's and the problem lines' words are let off in the page, not here.
+    assert.notDeepEqual(wordingBreaks([said("3 short · 10 to look at")]), []);
     assert.deepEqual(
       wordingBreaks([said("Music has no location.")], ["Music"]),
       []
@@ -176,6 +177,12 @@ describe("the wording rule after a walk", () => {
     // "Needs a look" is a mark's words; as the whole name of a button it is the screens' "Needs a Look".
     assert.notDeepEqual(wordingBreaks([button("Needs a look")]), []);
     assert.notDeepEqual(wordingBreaks([button("Last name")]), []);
+    // The words of a problem line are no one's button: a line is let off by where it comes from
+    // (a mark in the page), never by its words.
+    assert.notDeepEqual(wordingBreaks([button("Still needed")]), []);
+    assert.notDeepEqual(wordingBreaks([button("short")]), []);
+    assert.notDeepEqual(wordingBreaks([button("to look at")]), []);
+    assert.notDeepEqual(wordingBreaks([button("Change it to")]), []);
     assert.deepEqual(
       wordingBreaks([
         {

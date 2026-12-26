@@ -205,7 +205,7 @@ describe("adding to a season that has setup already", () => {
     );
     expect(boating.options.map((o) => o.label)).toEqual([
       "Keep 1 time block",
-      "Change it to 2 time blocks",
+      "Change It to 2 time blocks",
       "Leave it out for now"
     ]);
     const plan = planFor(
