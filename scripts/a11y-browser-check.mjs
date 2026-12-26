@@ -190,8 +190,9 @@ const {
   failingElements,
   AFTER_LINE_UNDO,
   isSalesforceDateButton,
+  matchDateButtons,
+  missingAxeScreens,
   describeDateButtons,
-  isSalesforcePickerFact,
   describeRootsCards,
   isRootsPictureMismatch,
   scrub,
@@ -428,24 +429,37 @@ System.debug('A11Y_WEEK[' + week.Name + ']');
  * What the check's own steps add, left in its camp by a run that stopped part way or by a save
  * that answered "can't tell" but went through (runs of 2026-12-08 and 12-09): each step expects to
  * add these afresh, so a leftover one throws it (and the steps after it) off. Only the check's own
- * names, only in the check's camp; "pool" only as the check types it (the seed has "Pool").
+ * names, matched letter for letter (a person's "check program" stays), only in the check's camp; "pool" only as the check types it (the seed has "Pool").
  * Returns how many were deleted.
  */
 function clearLeftovers() {
+  // SOQL's IN ignores case, so a person's "check program" would match 'Check program': every
+  // name is kept only when it equals the check's own, letter for letter (Set.contains does).
   const logs = apex(`
 Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
 List<SObject> gone = new List<SObject>();
-gone.addAll([SELECT Id FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN ('Check new bunk', 'Check pasted bunk')]);
-gone.addAll([SELECT Id FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN ('Check program', 'Check import program')]);
+Set<String> bunks = new Set<String>{'Check new bunk', 'Check pasted bunk'};
+for (Group__c g : [SELECT Id, Name FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN :bunks]) {
+  if (bunks.contains(g.Name)) gone.add(g);
+}
+Set<String> programs = new Set<String>{'Check program', 'Check import program'};
+for (Program__c p : [SELECT Id, Name FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN :programs]) {
+  if (programs.contains(p.Name)) gone.add(p);
+}
 for (Location__c l : [SELECT Id, Name FROM Location__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'pool']) {
   if (l.Name.equals('pool')) gone.add(l);
 }
 // Deleting the type puts a place in it back to none (its lookup clears), as the step leaves Pool.
-gone.addAll([SELECT Id FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']);
+for (LocationType__c t : [SELECT Id, Name FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']) {
+  if (t.Name.equals('Check type')) gone.add(t);
+}
 // A special day still on a day can't be deleted: a run stopped between Put on and Take off
 // leaves it on one, so its days go first.
-delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__r.Name = 'Check day' AND Season__r.Camp__c = :camp.Id];
-gone.addAll([SELECT Id FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']);
+Set<Id> dayIds = new Set<Id>();
+for (SpecialDay__c d : [SELECT Id, Name FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']) {
+  if (d.Name.equals('Check day')) { dayIds.add(d.Id); gone.add(d); }
+}
+delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__c IN :dayIds];
 Integer deleted = 0;
 List<String> why = new List<String>();
 for (Database.DeleteResult r : Database.delete(gone, false)) {
@@ -814,55 +828,53 @@ async function axeInclude() {
 
 /**
  * For a label-in-name failure: each failing control's spoken name beside the words axe reads on it
- * (what is seen, pieces joined as axe joins them), so the difference shows in the report. axe is run
- * again over the whole page and the controls are matched to the failures by their markup.
+ * (what is seen, pieces joined as axe joins them), so the difference shows in the report. The
+ * controls are found again by the selectors axe gave for them; axe is not run a second time.
  */
 async function namesAndSeen(failing) {
   try {
+    // The nodes axe already gave are looked up by their own selectors (a selector per shadow
+    // root, outermost first): axe is not run again on the whole page to print a few names.
     const rows = await page.evaluate(
-      async (htmls) => {
+      async (targets) => {
         const out = [];
-        const run = await window.axe.run(document, {
-          runOnly: { type: "rule", values: ["label-content-name-mismatch"] },
-          resultTypes: ["violations"],
-          elementRef: true
-        });
         window.axe.setup(document);
-        for (const v of run.violations) {
-          for (const n of v.nodes) {
-            if (out.length >= 8) break;
-            if (!htmls.some((h) => h && n.html.startsWith(h.slice(0, 80)))) {
-              continue;
-            }
-            const vn = window.axe.utils.getNodeFromTree(n.element);
-            const name = window.axe.commons.text.accessibleTextVirtual(vn);
-            const seen = window.axe.commons.text.subtreeText(vn, {
-              subtreeDescendant: true,
-              ignoreIconLigature: true,
-              pixelThreshold: 0.1,
-              occurrenceThreshold: 3
-            });
-            const parts = [...n.element.querySelectorAll("*")]
-              .filter(
-                (el) =>
-                  el.childNodes.length &&
-                  [...el.childNodes].some(
-                    (c) => c.nodeType === 3 && c.textContent.trim()
-                  )
-              )
-              .map(
-                (el) =>
-                  `${el.tagName.toLowerCase()}${el.closest("[aria-hidden='true']") ? "(hidden)" : ""}:${el.textContent.trim().slice(0, 30)}`
-              );
-            out.push(
-              `name "${name}" / seen "${seen}" / text in: ${parts.join(", ")}`
-            );
+        for (const target of targets) {
+          if (out.length >= 8) break;
+          let el = document;
+          for (const sel of [].concat(target).flat(Infinity)) {
+            el = (el.shadowRoot || el).querySelector(sel);
+            if (!el) break;
           }
+          if (!el || el === document) continue;
+          const vn = window.axe.utils.getNodeFromTree(el);
+          const name = window.axe.commons.text.accessibleTextVirtual(vn);
+          const seen = window.axe.commons.text.subtreeText(vn, {
+            subtreeDescendant: true,
+            ignoreIconLigature: true,
+            pixelThreshold: 0.1,
+            occurrenceThreshold: 3
+          });
+          const parts = [...el.querySelectorAll("*")]
+            .filter(
+              (e) =>
+                e.childNodes.length &&
+                [...e.childNodes].some(
+                  (c) => c.nodeType === 3 && c.textContent.trim()
+                )
+            )
+            .map(
+              (e) =>
+                `${e.tagName.toLowerCase()}${e.closest("[aria-hidden='true']") ? "(hidden)" : ""}:${e.textContent.trim().slice(0, 30)}`
+            );
+          out.push(
+            `name "${name}" / seen "${seen}" / text in: ${parts.join(", ")}`
+          );
         }
         window.axe.teardown();
         return out;
       },
-      failing.map((n) => n.html)
+      failing.map((n) => n.target)
     );
     return ` Name and what is seen: ${rows.length ? rows.join("; ") : "none matched"}.`;
   } catch (e) {
@@ -887,9 +899,9 @@ async function dateButtonProof(screen, violations) {
     `(${describeDateButtons.toString()})(document)`
   );
   const small = found.filter((b) => b.width < 24 || b.height < 24);
-  const proven =
-    small.length >= nodes.length && small.every(isSalesforcePickerFact);
-  if (!proven) {
+  // Each button axe listed is matched, by its own title, to its own proof (not a count).
+  const titles = matchDateButtons(nodes, found);
+  if (!titles) {
     say(
       `${screen}: the date picker exception was not applied; seen: ${JSON.stringify(found)}`
     );
@@ -899,7 +911,7 @@ async function dateButtonProof(screen, violations) {
   results.pass(
     screen,
     "axe: target-size, Salesforce's date picker button (named exception)",
-    `${small.length} calendar button(s), ${sizes.join(" and ")}, each drawn by lightning-datepicker inside lightning-input (Salesforce's own: no ::part is passed through, so the app's styles cannot size it); the date is also typed into its own box, 24 px or more tall (WCAG 2.5.8, the equivalent control). Any other small target still fails.`
+    `${screen}: ${titles.length} calendar button(s) (${titles.join("; ")}), ${sizes.join(" and ")}, each drawn by lightning-datepicker inside lightning-input (Salesforce's own: no ::part is passed through, so the app's styles cannot size it); the date is also typed into its own box, 24 px or more tall and neither disabled nor read-only (WCAG 2.5.8, the equivalent control). Any other small target still fails.`
   );
   return true;
 }
@@ -938,8 +950,26 @@ async function axe(screen) {
       .withTags(AXE_TAGS)
       .analyze();
     results.axeVersion = r.testEngine.version;
+    // Each proof is a named exception: an error inside one leaves the violation standing, as a
+    // failure with the error beside it, and never drops the screen from the report.
+    const proofFailed = async (name, proof, none) => {
+      try {
+        return await proof();
+      } catch (e) {
+        results.fail(
+          screen,
+          `axe: ${name} proof stopped`,
+          `The proof for the named exception stopped (${e.message.split("\n")[0]}); the violation stands.`
+        );
+        return none;
+      }
+    };
     // Salesforce's own date picker button is the one named exception to the 24 px target size.
-    const dateButtons = await dateButtonProof(screen, r.violations);
+    const dateButtons = await proofFailed(
+      "date picker",
+      () => dateButtonProof(screen, r.violations),
+      false
+    );
     const withoutDatePickerButtons = (v) =>
       v.id === "target-size" && dateButtons
         ? {
@@ -947,7 +977,11 @@ async function axe(screen) {
             nodes: v.nodes.filter((n) => !isSalesforceDateButton(n))
           }
         : v;
-    const pictureCards = await rootsPictureProof(screen, r.violations);
+    const pictureCards = await proofFailed(
+      "Roots picture",
+      () => rootsPictureProof(screen, r.violations),
+      []
+    );
     const withoutPictureWords = (v) =>
       v.id === "label-content-name-mismatch"
         ? { ...v, nodes: v.nodes.filter((n) => !pictureCards.includes(n)) }
@@ -8011,6 +8045,23 @@ async function main() {
     }
     const version = browser.version();
     await browser.close();
+    // What this run's steps left in the camp goes now, after a failure too, not only at the start
+    // of the next run (a person's own records stay: clearLeftovers matches names letter for letter).
+    try {
+      const left = clearLeftovers();
+      if (left) say(`Deleted ${left} record(s) this run left behind.`);
+    } catch (e) {
+      say(`The run's leftovers could not be deleted: ${e.message}`);
+    }
+    // axe must have reported on every screen this mode visits: a missing one is a failure, not
+    // a screen that quietly went unchecked.
+    for (const screen of missingAxeScreens(results, only)) {
+      results.fail(
+        screen,
+        "axe",
+        "axe did not report on this screen (the step before it stopped, or axe itself failed)."
+      );
+    }
     mkdirSync(dirname(reportPath), { recursive: true });
     writeFileSync(
       reportPath,
@@ -8029,6 +8080,8 @@ async function main() {
   );
   say(`Report: ${reportPath}`);
   if (shotCount) say(`Screenshots of each failure: ${shotsDir}`);
+  // Red when anything failed or was not run: a green exit means every step ran and passed.
+  if (results.count("fail") || results.count("not run")) process.exitCode = 1;
 }
 
 main().catch((e) => {

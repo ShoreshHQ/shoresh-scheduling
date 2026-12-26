@@ -108,6 +108,53 @@ describe("c-publish-menu", () => {
     expect(element.shadowRoot.activeElement).toBe(versions);
   });
 
+  describe("keys with the Versions button beside the rows", () => {
+    async function opened() {
+      const element = await render();
+      await click(word(element));
+      return element;
+    }
+    const active = (element) => element.shadowRoot.activeElement;
+    const versionsButton = (element) => row(element, "versions-row");
+
+    it("Down from Excel reaches Versions; Down from Versions wraps to Publish", async () => {
+      const element = await opened();
+      await key(row(element, "export"), "ArrowDown");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+      await key(versionsButton(element), "ArrowDown");
+      expect(active(element)).toBe(q(element, '[data-id="publish"]'));
+    });
+
+    it("Up from Versions goes back to Excel; Up from Publish wraps to Versions", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "ArrowUp");
+      expect(active(element)).toBe(q(element, '[data-id="export"]'));
+      await key(q(element, '[data-id="publish"]'), "ArrowUp");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+    });
+
+    it("Home goes to Publish and End to Versions", async () => {
+      const element = await opened();
+      await key(row(element, "print"), "End");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+      await key(versionsButton(element), "Home");
+      expect(active(element)).toBe(q(element, '[data-id="publish"]'));
+    });
+
+    it("Escape on Versions shuts the menu and the word has focus", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "Escape");
+      expect(isOpen(word(element))).toBe(false);
+      expect(active(element)).toBe(q(element, '[data-id="menu"]'));
+    });
+
+    it("Tab on Versions shuts the menu, as it does on every other row", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "Tab");
+      expect(isOpen(word(element))).toBe(false);
+    });
+  });
+
   it("Publish closes the menu even though its own click holds the row (the screen holds Publish while the server is asked)", async () => {
     const element = await render();
     // The screen holds Publish as soon as the click is heard, and Lightning draws that before

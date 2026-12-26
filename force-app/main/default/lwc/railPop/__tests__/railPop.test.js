@@ -153,6 +153,8 @@ describe("c-rail-pop", () => {
     // is never a child of the menu.
     const rows = pop(element).querySelector('[data-id="rows"]');
     expect(rows.getAttribute("role")).toBe("menu");
+    // A real box, not display: contents, which not every browser keeps the role on.
+    expect(rows.getAttribute("style")).toBeNull();
     expect(pop(element).getAttribute("role")).toBeNull();
     expect(focused(element).dataset.id).toBe("one");
     await expect(element).toBeAccessible();

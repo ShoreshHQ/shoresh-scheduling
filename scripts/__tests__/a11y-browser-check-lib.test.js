@@ -10,13 +10,16 @@ const {
   isSalesforceDateButton,
   describeDateButtons,
   isSalesforcePickerFact,
+  matchDateButtons,
   describeRootsCards,
   nameHoldsLabel,
   isRootsPictureMismatch,
   AFTER_LINE_UNDO,
   scrub,
   Results,
-  renderReport
+  renderReport,
+  AXE_SCREENS,
+  missingAxeScreens
 } = require("../a11y-browser-check-lib.js");
 const { ownTags } = require("../org-namespace.js");
 
@@ -496,11 +499,79 @@ describe("describeDateButtons and isSalesforcePickerFact: only Salesforce's own 
     ).toBe(false);
   });
 
+  it("does not accept it when the only text box is disabled or read-only", () => {
+    dateField({ withText: false, extra: '<input type="text" disabled>' });
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, SIZES)[0])
+    ).toBe(false);
+    document.body.innerHTML = "";
+    dateField({ withText: false, extra: '<input type="text" readonly>' });
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, SIZES)[0])
+    ).toBe(false);
+  });
+
   it("leaves out a button that is not on screen", () => {
     dateField();
     expect(
       describeDateButtons(document, () => ({ width: 0, height: 0 }))
     ).toEqual([]);
+  });
+});
+
+describe("matchDateButtons: each button axe listed has its own proof", () => {
+  const node = (title) => ({
+    html: `<button class="slds-button slds-button_icon" title="${title}" type="button" part="button button-icon">`
+  });
+  it("proves each listed button by its title, and says which", () => {
+    dateField();
+    const facts = describeDateButtons(document, SIZES);
+    expect(
+      matchDateButtons([node("Select a date for First day")], facts)
+    ).toEqual(["Select a date for First day"]);
+  });
+
+  it("refuses all of them when one button with that title is a lookalike, even outside what axe listed", () => {
+    dateField();
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<button title="Select a date for First day"></button>'
+    );
+    const facts = describeDateButtons(document, SIZES);
+    expect(facts).toHaveLength(2);
+    expect(
+      matchDateButtons([node("Select a date for First day")], facts)
+    ).toBeNull();
+  });
+
+  it("refuses a node with no proof of its own, though other buttons have one (not a count)", () => {
+    dateField();
+    const facts = describeDateButtons(document, SIZES);
+    expect(
+      matchDateButtons(
+        [
+          node("Select a date for First day"),
+          node("Select a date for Last day")
+        ],
+        facts
+      )
+    ).toBeNull();
+    expect(
+      matchDateButtons(
+        [
+          node("Select a date for First day"),
+          node("Select a date for First day")
+        ],
+        facts
+      )
+    ).toBeNull();
+  });
+
+  it("refuses a node with no title, and no nodes at all", () => {
+    dateField();
+    const facts = describeDateButtons(document, SIZES);
+    expect(matchDateButtons([{ html: "<button>" }], facts)).toBeNull();
+    expect(matchDateButtons([], facts)).toBeNull();
   });
 });
 
@@ -591,6 +662,47 @@ describe("isRootsPictureMismatch: only the words drawn in a card's hidden pictur
     expect(isRootsPictureMismatch(failing("divisions"), [])).toBe(false);
   });
 
+  it("holds a card with a stray visible text in the picture's host (a word neither the label nor the hidden picture's)", () => {
+    const button = rootsCard();
+    button
+      .querySelector(".glimpse")
+      .insertAdjacentText("afterbegin", "Hidden fee");
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].stray).toEqual(["Hidden fee"]);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("holds a card with a visible sibling of the hidden svg (text beside it in the picture's own shadow)", () => {
+    const button = rootsCard();
+    const glimpse = button.querySelector("c-roots-glimpse");
+    glimpse.shadowRoot.innerHTML += "<p>Sold out</p>";
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].stray).toEqual(["Sold out"]);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("holds a card whose picture holds a second svg that is not hidden", () => {
+    const button = rootsCard();
+    const glimpse = button.querySelector("c-roots-glimpse");
+    glimpse.shadowRoot.innerHTML += "<svg><text>x</text></svg>";
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].pictureHidden).toBe(false);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("sorts every text once: the label outside the picture's host, the drawn words inside the hidden svg", () => {
+    rootsCard({
+      key: "weeks",
+      name: "Weeks",
+      small: "2027",
+      aria: "Weeks, 2027"
+    });
+    const [fact] = describeRootsCards(document, SIZES);
+    expect(fact.label).toBe("Weeks 2027");
+    expect(fact.picture).toEqual(["Juniors", "Seniors"]);
+    expect(fact.stray).toEqual([]);
+  });
+
   it("holds a card with no label of its own to compare, or no name", () => {
     rootsCard({ name: "", aria: "Divisions" });
     expect(
@@ -599,5 +711,42 @@ describe("isRootsPictureMismatch: only the words drawn in a card's hidden pictur
         describeRootsCards(document, SIZES)
       )
     ).toBe(false);
+  });
+});
+
+describe("missingAxeScreens: a screen axe never reported on is a failure", () => {
+  const withRows = (rows) => {
+    const r = new Results();
+    rows.forEach(([screen, step, outcome]) => r.add(screen, step, outcome));
+    return r;
+  };
+  it("names the screens of the mode with no axe row", () => {
+    const r = withRows([["Roots", "axe", "pass"]]);
+    expect(missingAxeScreens(r, "roots")).toEqual([
+      "Season details, blank name"
+    ]);
+  });
+  it("counts a failed rule as reported, an axe that was not run as not", () => {
+    const r = withRows([
+      ["Roots", "axe: label-content-name-mismatch", "fail"],
+      ["Season details, blank name", "axe", "not run"]
+    ]);
+    expect(missingAxeScreens(r, "roots")).toEqual([
+      "Season details, blank name"
+    ]);
+  });
+  it("a row of another step is not an axe row", () => {
+    const r = withRows([
+      ["Roots", "Open from the menu: focus on the heading", "pass"],
+      ["Season details, blank name", "axe", "pass"]
+    ]);
+    expect(missingAxeScreens(r, "roots")).toEqual(["Roots"]);
+  });
+  it("the whole run lists every screen, and knows every --only mode", () => {
+    expect(missingAxeScreens(withRows([]), null)).toEqual(AXE_SCREENS.all);
+    expect(AXE_SCREENS.all.length).toBeGreaterThan(60);
+    expect(Object.keys(AXE_SCREENS).sort()).toEqual(
+      ["all", "electives", "lists", "publish", "roots", "settings"].sort()
+    );
   });
 });
