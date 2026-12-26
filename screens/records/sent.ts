@@ -39,8 +39,9 @@ import {
 const FORMAT = 2;
 
 /**
- * The most letters the days may come to once each says its own activities, as they are stored: ten times
- * what 100 days of 60 activities take. Pointing is short, so without it a small save could ask for any size.
+ * The most letters the days may come to once each says its own activities, as sent: ten times what 100
+ * days of 60 activities take. Pointing is short, so without it a small save could ask for any size. What is
+ * kept has setup's names, and is held to a size of its own (cloudflare/src/camp-week.ts).
  */
 const MOST_SAID = 6_000_000;
 

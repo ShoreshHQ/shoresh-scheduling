@@ -7,6 +7,7 @@ import { it } from "node:test";
 import { savedByHand, setupNameIn } from "../../screens/records/edited.ts";
 import type {
   HandEdit,
+  Item,
   LockChange,
   OpenedWeek
 } from "../../screens/records/records.ts";
@@ -17,6 +18,9 @@ import {
   filled,
   undone
 } from "../local/long-week.ts";
+
+/** For each thing, however many there are. */
+const MOST_LOOKS = 10;
 
 /** A week of this many groups with every cell filled, as it is kept once built. */
 function builtWeek(groups: number): OpenedWeek {
@@ -88,6 +92,64 @@ it("a change of every cell reads each group's day a few times, however many grou
     const back = rowsReadFor(after, undone(edit));
     assert.ok(back.read <= 6 * rows, `Undo: ${String(back.read)}`);
     assert.deepEqual(cellsOf(back.after), cellsOf(opened));
+  }
+});
+
+it("a change that names many different things looks at each a few times, made or refused", () => {
+  const opened = builtWeek(60);
+  let looks = 0;
+  const looked = (one: Item): Item => ({
+    ...one,
+    get kind() {
+      looks += 1;
+      return one.kind;
+    }
+  });
+  const edit = everyCellChanged(opened);
+  let n = 0;
+  const runs = edit.runs.map((run) => ({
+    ...run,
+    leaves: run.locked,
+    after: run.after.map(() => `T=Thing ${String((n += 1))}`)
+  }));
+  const things = (called: string): Item[] =>
+    Array.from({ length: n }, (_, i) =>
+      looked({ kind: "T", id: null, name: `${called} ${String(i + 1)}` })
+    );
+  const days = opened.schedule.days.map((day) => ({
+    ...day,
+    items: day.items.map(looked)
+  }));
+  const kept = {
+    ...opened.schedule,
+    days,
+    setup: "1",
+    revision: "1",
+    setupName: setupNameIn(opened)
+  };
+  const all = n + days.reduce((sum, { items }) => sum + items.length, 0);
+  assert.ok(all > 1800);
+  // Listed by the change, or none of them; and in time blocks that aren't there.
+  for (const [what, change] of Object.entries({
+    made: { ...edit, runs, items: things("Thing") },
+    "made of names it doesn't list": { ...edit, runs, items: things("Other") },
+    refused: {
+      ...edit,
+      runs: runs.map((run) => ({
+        ...run,
+        timeBlocks: run.timeBlocks.map((id) => `not ${id}`)
+      })),
+      items: things("Other")
+    }
+  })) {
+    looks = 0;
+    const reply = savedByHand(kept, change);
+    assert.equal("days" in reply, what !== "refused", what);
+    assert.ok(looks >= n, "the looks are counted");
+    assert.ok(
+      looks <= MOST_LOOKS * all,
+      `${what}: ${String(looks)} of ${String(all)}`
+    );
   }
 });
 

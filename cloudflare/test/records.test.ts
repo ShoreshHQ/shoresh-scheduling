@@ -13,7 +13,7 @@ import {
   saveOf,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
-import type { Failure } from "../../screens/records/failure.ts";
+import { refused, type Failure } from "../../screens/records/failure.ts";
 import type {
   CampWeek,
   Change,
@@ -999,6 +999,63 @@ describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 
       ),
       "what a person placed is locked"
     );
+  });
+
+  it("is refused, and nothing of it kept, when what it holds comes to over 6 MB as it is kept, however little was sent", async () => {
+    const camp = benchCamp("small");
+    const [first] = camp.activities;
+    assert.ok(first);
+    // Setup's name for it is what is kept: three bytes a letter, and none of them sent.
+    const activities = camp.activities.map((one) =>
+      one === first ? { ...one, name: "\u20ac".repeat(80) } : one
+    );
+    const { local, opened: week } = await put({ ...camp, activities });
+    const listed = (times: number): Change => {
+      const change = generated(week, 1);
+      const [monday, ...others] = change.days;
+      assert.ok(monday);
+      const again = Array.from({ length: times }, () => ({
+        kind: "A" as const,
+        id: first.id,
+        name: "a"
+      }));
+      const items = [...monday.items, ...again];
+      return { ...change, days: [{ ...monday, items }, ...others] };
+    };
+    const over = listed(25_000);
+    assert.ok(JSON.stringify(asSent(over)).length < 100_000);
+    assert.deepEqual(
+      await local.records.save(over),
+      refused("requestTooBig", { field: "days[0].items" })
+    );
+    assert.equal((await opened(local, camp)).seen, week.seen);
+    assert.ok("answer" in (await local.records.save(listed(15_000))));
+  });
+
+  it("is refused a change by hand that comes to over 6 MB as it is kept", async () => {
+    const camp = campOfSize({ groups: 60, timeBlocks: 10, days: 14 });
+    const { local, opened: first } = await put(camp);
+    assert.ok("answer" in (await local.records.save(filled(first, 1))));
+    const built = await opened(local, camp);
+    const edit = everyCellChanged(built);
+    // As an Undo of a file's own names: another in every cell of a day, the same ones each day.
+    const seen = new Map<string, number>();
+    const runs = edit.runs.map((run) => ({
+      ...run,
+      leaves: run.locked,
+      after: run.after.map(() => {
+        const n = seen.get(run.date) ?? 0;
+        seen.set(run.date, n + 1);
+        return `T=${String(n).padEnd(255, "\u20ac")}`;
+      })
+    }));
+    const change = { ...edit, runs, items: [] };
+    assert.ok(JSON.stringify(asSent(change)).length < 400_000);
+    assert.deepEqual(
+      await local.records.save(change),
+      refused("requestTooBig", { field: "runs" })
+    );
+    assert.equal((await opened(local, camp)).seen, built.seen);
   });
 
   it("sends an activity once however many days have it, so a longer week is hardly bigger", () => {

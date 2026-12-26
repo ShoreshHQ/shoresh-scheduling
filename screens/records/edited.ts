@@ -113,24 +113,60 @@ function rowAfter({ slots, locks }: Row, first: number, run: Run): Row {
   return { slots: now, locks: locksAfter(now, locks, first, run) };
 }
 
+type BySlot = ReadonlyMap<string, Item>;
+/** The first item said as each slot: read once, as a change may name many thousands. */
+function bySlot(items: readonly Item[]): BySlot {
+  const first = new Map<string, Item>();
+  for (const one of items) {
+    const slot = slotOf(one);
+    if (!first.has(slot)) {
+      first.set(slot, one);
+    }
+  }
+  return first;
+}
+
 /**
- * A day being changed. Its rows are read once and written once, however many groups change: a day
- * written again for each would cost the square of its groups.
+ * A day being changed. Its rows and items are read once and written once, however many runs change it,
+ * and a run looks only at what its own row holds: a day gone through again for each would cost the square.
  */
 class OpenDay {
   readonly #day: Day;
   readonly #rows: Row[];
   /** How many cells each item is in, by the slot it is said as. */
   readonly #uses = new Map<string, number>();
-  #items: Item[];
+  /** The day's items by the order they came in, and where each slot's are: a day may say one twice. */
+  readonly #items = new Map<number, Item>();
+  readonly #placesOf = new Map<string, number[]>();
+  #next = 0;
   #isChanged = false;
 
   constructor(day: Day) {
     this.#day = day;
     this.#rows = day.groups.map((_, g) => rowIn(day, g));
-    this.#items = [...day.items];
+    for (const one of day.items) {
+      this.#add(slotOf(one), one);
+    }
     for (const { slots } of this.#rows) {
       this.#count(slots, 1);
+    }
+  }
+
+  #add(slot: string, item: Item): void {
+    this.#items.set(this.#next, item);
+    const places = this.#placesOf.get(slot) ?? [];
+    places.push(this.#next);
+    this.#placesOf.set(slot, places);
+    this.#next += 1;
+  }
+
+  /** Those of these slots that no cell holds any more leave the day's items. */
+  #dropUnused(slots: Iterable<string>): void {
+    for (const slot of slots) {
+      if ((this.#uses.get(slot) ?? 0) === 0) {
+        this.#placesOf.get(slot)?.forEach((n) => this.#items.delete(n));
+        this.#placesOf.delete(slot);
+      }
     }
   }
 
@@ -150,23 +186,21 @@ class OpenDay {
   }
 
   /** One group's row as given. The day keeps the items some cell uses; `items` names new ones. */
-  put(g: number, row: Row, items: readonly Item[]): void {
-    this.#count(this.row(g).slots, -1);
+  put(g: number, row: Row, items: BySlot): void {
+    const was = this.row(g).slots;
+    this.#count(was, -1);
     this.#count(row.slots, 1);
     this.#rows[g] = row;
-    this.#isChanged = true;
-    const known = new Set(this.#items.map(slotOf));
     for (const slot of row.slots) {
-      if (slot !== OPEN && !known.has(ownerOf(slot))) {
-        known.add(ownerOf(slot));
-        this.#items.push(
-          items.find((one) => slotOf(one) === slot) ?? itemIn(slot)
-        );
+      if (slot !== OPEN && !this.#placesOf.has(ownerOf(slot))) {
+        this.#add(ownerOf(slot), items.get(slot) ?? itemIn(slot));
       }
     }
-    this.#items = this.#items.filter(
-      (one) => (this.#uses.get(slotOf(one)) ?? 0) > 0
+    // The first time, also what no cell held to begin with.
+    this.#dropUnused(
+      this.#isChanged ? was.map(ownerOf) : [...this.#placesOf.keys()]
     );
+    this.#isChanged = true;
   }
 
   /** The day as it is now: the very one it was when nothing was put in it. */
@@ -174,15 +208,16 @@ class OpenDay {
     if (!this.#isChanged) {
       return this.#day;
     }
+    const items = [...this.#items.values()];
     const numbers = new Map(
-      this.#items.map((one, i) => [slotOf(one), i + 1] as const).toReversed()
+      items.map((one, i) => [slotOf(one), i + 1] as const).toReversed()
     );
     const locks = this.#rows.map((row) =>
       row.locks.map((locked) => (locked ? "1" : "")).join(",")
     );
     return {
       ...this.#day,
-      items: this.#items,
+      items,
       rows: this.#rows.map(({ slots }) =>
         slots
           .map((slot) =>
@@ -204,12 +239,13 @@ export function withRuns(
   items: readonly Item[]
 ): readonly Day[] {
   const byDate = Map.groupBy(runs, ({ date }) => date);
+  const placed = bySlot(items);
   return days.map((day) => {
     const open = new OpenDay(day);
     for (const run of byDate.get(day.date) ?? []) {
       const at = placeOf(day, run);
       if (at !== null) {
-        open.put(at.g, rowAfter(open.row(at.g), at.first, run), items);
+        open.put(at.g, rowAfter(open.row(at.g), at.first, run), placed);
       }
     }
     return open.written();
@@ -363,22 +399,22 @@ function itemsFor(
   days: readonly Day[],
   { runs, items }: HandEdit,
   setupName: SetupName
-): Item[] | { readonly is: "notSetUp"; readonly item: Item } {
+): BySlot | { readonly is: "notSetUp"; readonly item: Item } {
   const found = new Map<string, Item>();
+  const placed = bySlot(items);
+  const onDay = new Map(days.map((day) => [day.date, bySlot(day.items)]));
+  const anywhere = bySlot(days.flatMap((day) => day.items));
   for (const { date, after, leaves } of runs) {
     for (const slot of new Set(after.map(ownerOf))) {
       if (slot === OPEN || found.has(slot)) {
         continue;
       }
-      const isIt = (one: Item): boolean => slotOf(one) === slot;
-      const item = items.find(isIt) ?? itemIn(slot);
+      const item = placed.get(slot) ?? itemIn(slot);
       const name = item.id === null ? undefined : setupName(item.kind, item.id);
-      const here = days.find((day) => day.date === date)?.items.find(isIt);
-      const elsewhere = days.flatMap((day) => day.items).find(isIt);
       const known =
-        here ??
+        onDay.get(date)?.get(slot) ??
         (name === undefined ? undefined : { ...item, name }) ??
-        (isSetTime(slot) ? elsewhere : undefined) ??
+        (isSetTime(slot) ? anywhere.get(slot) : undefined) ??
         // Undo puts back what only a file or another screen had named: nothing here knows it. Only a
         // thing named, never one with a record that is gone (Apex: "That special event was not found").
         (leaves !== null && item.id === null ? item : undefined);
@@ -388,7 +424,7 @@ function itemsFor(
       found.set(slot, known);
     }
   }
-  return [...found.values()];
+  return found;
 }
 
 /** A hand edit made on the week as it is now, or why it can't be. */
@@ -422,7 +458,7 @@ function handEdited(
     its.now.put(
       at.g,
       rowAfter(its.now.row(at.g), at.first, run),
-      "is" in items ? [] : items
+      "is" in items ? bySlot([]) : items
     );
   }
   if ("is" in items) {
@@ -498,7 +534,7 @@ export function withLockChange(
         }
       });
       if (next.some((locked, b) => locked !== locks[b])) {
-        open.put(g, { slots, locks: next }, []);
+        open.put(g, { slots, locks: next }, bySlot([]));
       }
     });
     return open.written();
