@@ -43,7 +43,17 @@ export interface AppModules {
     input: object
   ) => {
     readonly cells: { readonly filled: number; readonly total: number };
-    readonly days: readonly object[];
+    readonly days: readonly {
+      readonly dateValue: string;
+      readonly items: readonly {
+        readonly kind: string;
+        readonly id: string | null;
+        readonly name: string;
+      }[];
+      readonly rows: readonly string[];
+    }[];
+    /** Each activity a bunk is short of its times for, a line each; none when none is short. */
+    readonly stillNeeded?: readonly string[];
     /** What the week's checks list to look at, a line each; some are left out when they have none. */
     readonly overlapping?: readonly object[];
     readonly leading?: readonly object[];
