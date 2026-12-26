@@ -11,6 +11,8 @@
  * - raw-spacing: a length in margin, padding or gap (and in a custom property, where it would
  *   be passed along);
  * - raw-corner: a length in a border radius;
+ * - focus-outline-none: a :focus rule that takes the outline away and gives none back (the ring is
+ *   drawn elsewhere, and in high contrast nothing shows where focus is);
  * - focus-shadow-only: a :focus rule that draws its ring with a box-shadow alone, which high
  *   contrast paints away (give it `outline: 2px solid transparent`);
  * - raw-offset: a length in top, right, bottom, left, inset or outline-offset;
@@ -24,11 +26,15 @@
  * setProperty, cssText, style="..."). Found anywhere in a value, so inside calc(), min(), max()
  * and a var() fallback too. Not found (the blind spots): a transform's nudge (translateY(-2px):
  * every one is a hover or entrance movement, mostly false alarms), a style built from pieces in
- * a script (a template string with a dollar-brace part), a size set through an element's
- * attribute, a style a person's data brings. Not found either:
+ * a script (a template string with a dollar-brace part), a style set with
+ * Object.assign(el.style, {...}), a size set through an element's attribute, a style a person's
+ * data brings. Not found either:
  * 0, per cent, plain numbers, words (auto, inherit, transparent, currentColor, system colours),
- * widths and heights, border widths, line heights, comments, strings, url() and selectors and
- * media queries. Things nobody can restyle go in scripts/style-drift-lists.json:
+ * widths and heights (also min and max), border widths, line heights, a transform's nudge,
+ * comments, strings, url() and selectors and media queries. Not read at all, whole folders: the
+ * connector's week view (connect/view), the older page (cloudflare/page), the trial
+ * (cloudflare/trial), and the app's stand-ins for Salesforce's own components
+ * (cloudflare/app/lwc, cloudflare/app/test). Things nobody can restyle go in scripts/style-drift-lists.json:
  *
  * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
  *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.
@@ -339,7 +345,27 @@ function focusShadowOnly(root, file, lineOffset) {
     const shadow = decls(rule, /^box-shadow$/i).find(
       (d) => !/^(none|inherit|initial|unset|revert)$/i.test(d.value.trim())
     );
-    if (!shadow) return;
+    if (!shadow) {
+      // The ring is drawn elsewhere (a class a script sets, a shadow on the box): this rule only
+      // takes the outline away, and in high contrast nothing is left to show where focus is.
+      const taking = decls(rule, /^outline$/i).find((d) =>
+        NO_OUTLINE.test(d.value.trim())
+      );
+      if (!taking || outlined(rule)) return;
+      for (const sel of rule.selectors.map((x) => x.trim())) {
+        if (!/:focus(-visible|-within)?\b/.test(sel) || forced.has(sel))
+          continue;
+        out.push({
+          file,
+          line: taking.source.start.line + lineOffset,
+          kind: "focus-outline-none",
+          property: "outline",
+          value: sel,
+          text: `${sel} { outline: none }`
+        });
+      }
+      return;
+    }
     for (const sel of rule.selectors.map((x) => x.trim())) {
       // A ring of a shadow only: the same selector's outline is taken away, and none comes back.
       if (!/:focus(-visible|-within)?\b/.test(sel)) continue;

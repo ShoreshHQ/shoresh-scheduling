@@ -21,7 +21,7 @@
   justify-content: space-between;
   gap: var(--scheduler-s2);
   /* Clear of the needs-a-look corner: the week's label sat 6 px from it, reading as one. */
-  padding-right: var(--scheduler-s4);
+  padding-right: max(var(--scheduler-s4), var(--scheduler-fit-16));
   font-weight: 500;
   letter-spacing: var(--scheduler-tracking-tighter);
   white-space: nowrap;

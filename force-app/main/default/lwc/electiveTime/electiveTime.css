@@ -28,7 +28,7 @@
 }
 
 .heading:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .search {
@@ -52,7 +52,7 @@
 
 /* The name's ring goes round its whole row (::after). */
 .name:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .search:focus-visible,

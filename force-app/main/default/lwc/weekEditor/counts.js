@@ -1,8 +1,8 @@
 /**
  * The drawer's tiles (wiki decisions 38 and 41, ADR 0008 part 8): one per activity, its name
  * only. The numbers come from the week's measure (c/engine measureWeek), the same one
- * the rail's counter shows, so the drawer and the counter can never disagree: Filter's "Short of
- * Goal" counts the activities the counter lists as short, an activity over its weekly limit carries
+ * the rail's counter shows. The Filter's numbers count the activities it will show; the counter
+ * counts missing sessions. An activity over its weekly limit carries
  * the needs-a-look corner, and on hover or hold a tile shows "placed of goal" in the counter's
  * dropdown's words. Activities still under their goal come first, then the rest, each by name
  * (as the desktop's ActivityPalette lists still needed first).

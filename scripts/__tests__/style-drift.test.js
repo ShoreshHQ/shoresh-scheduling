@@ -140,6 +140,32 @@ describe("style-drift: what is refused", () => {
     ).toEqual([]);
   });
 
+  it("a focus rule that takes its outline away and gives none back", () => {
+    const gone = (rules) =>
+      findDrift(rules, "x.css").filter((f) => f.kind === "focus-outline-none");
+    // The ring is a shadow set elsewhere (by a class a script sets): in high contrast it is nothing.
+    expect(
+      gone(".a:focus-visible { outline: none; }").map((f) => f.value)
+    ).toEqual([".a:focus-visible"]);
+    expect(gone(".a:focus { outline: 0; }")).toHaveLength(1);
+    // A transparent outline, or one given in forced colours for the same selector, is the cure.
+    expect(
+      gone(".a:focus-visible { outline: 2px solid transparent; }")
+    ).toEqual([]);
+    expect(
+      gone(
+        ".a:focus-visible { outline: none; } @media (forced-colors: active) { .a:focus-visible { outline: 2px solid Highlight; } }"
+      )
+    ).toEqual([]);
+    // Not a focus rule: left alone. A shadow ring is the other kind's.
+    expect(gone(".a { outline: none; }")).toEqual([]);
+    expect(
+      gone(
+        ".a:focus-visible { outline: none; box-shadow: var(--scheduler-focus-ring); }"
+      )
+    ).toEqual([]);
+  });
+
   it("an SVG's own raw colours in a template", () => {
     const html =
       '<svg>\n<path fill="#123456" stroke="red" />\n<path fill="none" stroke="currentColor" /></svg>';

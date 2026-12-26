@@ -183,7 +183,7 @@
 }
 
 .filter:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .tiles {

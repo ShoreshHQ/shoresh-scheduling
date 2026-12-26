@@ -415,7 +415,7 @@ fieldset .slds-radio {
 
 .slds-dropdown__item:hover,
 .slds-dropdown__item:focus {
-  outline: none;
+  outline: 2px solid transparent;
   background: var(--scheduler-surface-grid);
 }
 
