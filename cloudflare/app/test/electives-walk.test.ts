@@ -420,9 +420,9 @@ describe("electives, walked", () => {
         ...rows,
         guessed
       ]);
+      // A reload stays on its screen: the Electives list, as it was left.
       await page.goto(here);
-      await page.locator('c-roots [data-card="weeks"]').waitFor();
-      await go(page, "electives");
+      await list.waitFor();
       await open();
       const mark = details.locator('[data-id="periods-guess"]');
       await mark.waitFor();

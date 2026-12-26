@@ -182,7 +182,7 @@ describe("a week changed by hand, walked", () => {
           .locator('[data-id="clear-ask"] [data-id="yes"]')
           .click();
         await week.shows(blank, {});
-        await week.within.locator('[data-id="versions-button"]').click();
+        await week.out.versions();
         await week.within
           .locator('[data-id="versions-panel"] .version-name')
           .filter({ hasText: /^Before Clear/ })

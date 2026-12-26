@@ -13,6 +13,7 @@ import {
   type Chrome,
   type Size
 } from "./chrome.ts";
+import { BUILT } from "../build.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const PHONE: Size = { width: 390, height: 844, touch: true };
@@ -62,7 +63,7 @@ const back = async (page: Page): Promise<void> => {
 describe("the first page", () => {
   let chrome: Chrome;
   before(async () => {
-    chrome = await startChrome();
+    chrome = await startChrome(BUILT);
   });
   after(() => chrome.stop());
 
@@ -191,8 +192,9 @@ describe("the first page", () => {
           await picture(page, `41-first-page-keyboard-${key}`);
           await page.keyboard.press("Enter");
           await arrivedAt(page, key);
-          // The way back is the first thing reached on a camp's page.
-          await page.keyboard.press("Tab");
+          // The way back is the first thing on a camp's page: reached by Tab from nowhere (a blank camp), or
+          // by Shift and Tab from Roots' heading, where the keyboard is put once the camp has opened.
+          await page.keyboard.press(key === "blank" ? "Tab" : "Shift+Tab");
           assert.match(await focused(page), /All Camps/);
           await page.keyboard.press("Enter");
           await page.getByRole("heading", { name: "Choose a Camp" }).waitFor();
