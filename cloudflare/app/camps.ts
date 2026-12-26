@@ -28,7 +28,7 @@ import { trialCamps } from "../build/trial-camps.ts";
 import { campFrom } from "./camps/made-up.ts";
 import { mediumCamp } from "./camps/medium.ts";
 import { smallCamp } from "./camps/small.ts";
-import { TEEN_ROWS, withRows } from "./camps/two-programs.ts";
+import { TEENS_BESIDE_SMALL, withRows } from "./camps/two-programs.ts";
 
 type CampFile = Of<typeof campFile>;
 
@@ -334,30 +334,13 @@ export const appCamps = (): AppCamp[] => [
   blank
 ];
 
-/** The medium test camp with a second program, and a second week to repeat one on. */
+/** The Small Camp, day and all, with a second program. */
 function twoPrograms(): AppCamp {
-  const camp = campWithTimes("medium");
-  const file = asFile(camp);
+  const file = campFrom(smallCamp);
   return {
     key: "two-programs",
     name: "Two Programs",
-    file: {
-      ...file,
-      camp: withRows(file.camp, [
-        ...TEEN_ROWS,
-        {
-          kind: "weeks",
-          row: {
-            ...camp.week,
-            id: "w3",
-            name: "Week 2",
-            startDate: "2026-07-13",
-            endDate: "2026-07-17",
-            sortOrder: null
-          }
-        }
-      ])
-    }
+    file: { ...file, camp: withRows(file.camp, TEENS_BESIDE_SMALL) }
   };
 }
 

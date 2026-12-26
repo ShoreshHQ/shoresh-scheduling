@@ -1,7 +1,7 @@
 /**
  * A season with two programs in a real Chrome, at a desk and on a phone: each program's week built,
  * changed by hand, repeated and published, with only its own bunks and time blocks on every screen, and
- * kept out of the dock the Teens fill on Mondays (camps/two-programs.ts).
+ * kept out of the pool the Teens fill on Mondays (camps/two-programs.ts).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -13,11 +13,12 @@ const SIZES: readonly (readonly [string, Size])[] = [
   ["1440", { width: 1440, height: 900 }],
   ["390", { width: 390, height: 844, touch: true }]
 ];
-/** What is at the Lake Dock. */
-const AT_THE_DOCK = /^(Swim|Canoeing)\*?$/;
-/** Acorns' swim in Period 2 on Monday comes locked with the camp, so it stays (LOCK-4.3). */
-const ACORNS = "0-1";
-const BADGERS = "1-1";
+/** What is at the Pool. */
+const SWIM = "Swim Lessons";
+/** Arrival is before Period 1, so the Teens' swim is over the second and third of the nine. */
+const DURING_IT = /-[12]$/;
+/** The second bunk, in Period 2 on Monday. */
+const DUCKLINGS = "1-2";
 
 type Cells = Readonly<Record<string, string>>;
 const inPlace = (cells: Cells, at: 0 | 1): number =>
@@ -115,28 +116,25 @@ describe("a season with two programs, walked", () => {
       `Generated Schedule at ${name}: built around the Teens, changed by hand, repeated, published`,
       walked(async (page) => {
         const { week, cells } = await generated(page, "Day Camp");
-        assert.equal(inPlace(cells, 1), 6);
-        assert.match(cells[ACORNS] ?? "", AT_THE_DOCK);
-        const beside = Object.entries(cells).filter(
-          ([key, cell]) =>
-            key !== ACORNS && /-[01]$/.test(key) && AT_THE_DOCK.test(cell)
+        assert.equal(inPlace(cells, 1), 9);
+        const swims = Object.keys(cells).filter((key) => cells[key] === SWIM);
+        assert.ok(swims.length > 0);
+        assert.deepEqual(
+          swims.filter((key) => DURING_IT.test(key)),
+          []
         );
-        assert.deepEqual(beside, []);
-        // What a person chose is shown to them, and why.
         const before = await besideTeens(page, week);
-        assert.ok(
-          before.some((line) => line.includes("Acorns")),
-          String(before)
-        );
+        assert.deepEqual(before, []);
         await picture(page, `two-1-built-${name}`);
-        await week.type(BADGERS, "Swim");
-        await week.shows(cells, { [BADGERS]: "Swim*" });
+        // What a person chose is kept, shown to them, and why it stands out.
+        await week.type(DUCKLINGS, SWIM);
+        await week.shows(cells, { [DUCKLINGS]: `${SWIM}*` });
         const now = await besideTeens(page, week, `two-2-said-${name}`);
         assert.ok(
-          now.some((line) => line.includes("Badgers")),
+          now.some((line) => line.includes("Ducklings")),
           String(now)
         );
-        assert.equal(now.length, before.length + 1);
+        assert.equal(now.length, 1);
         await picture(page, `two-2-by-hand-${name}`);
 
         const main = await week.all();
@@ -164,14 +162,14 @@ describe("a season with two programs, walked", () => {
         await week.within.locator('[data-id="week"] [data-id="next"]').click();
         await page.waitForTimeout(1500);
         const next = await week.all();
-        assert.equal(next[BADGERS], "Swim*");
-        assert.equal(inPlace(next, 1), 6);
+        assert.equal(next[DUCKLINGS], `${SWIM}*`);
+        assert.equal(inPlace(next, 1), 9);
         await picture(page, `two-4-next-week-${name}`);
 
         await go(page, "schedules");
         const schedules = await showing(page, "schedules", "Teens");
         await schedules.within.getByText("Teen 1").first().waitFor();
-        assert.equal(await schedules.within.getByText("Acorns").count(), 0);
+        assert.equal(await schedules.within.getByText("Ducklings").count(), 0);
         await picture(page, `two-5-schedules-${name}`);
       })
     );
@@ -181,7 +179,7 @@ describe("a season with two programs, walked", () => {
       walked(async (page) => {
         for (const [program, blocks] of [
           ["Teens", 2],
-          ["Day Camp", 6]
+          ["Day Camp", 9]
         ] as const) {
           await go(page, "manualBuild");
           const week = await showing(page, "manual-build", program);
@@ -189,11 +187,11 @@ describe("a season with two programs, walked", () => {
           const cells = await settled(page, week);
           assert.equal(inPlace(cells, 1), blocks);
           if (program === "Day Camp") {
-            await week.type(BADGERS, "Swim");
-            await week.shows(cells, { [BADGERS]: "Swim" });
+            await week.type(DUCKLINGS, SWIM);
+            await week.shows(cells, { [DUCKLINGS]: SWIM });
             const lines = await besideTeens(page, week);
             assert.ok(
-              lines.some((line) => line.includes("Badgers")),
+              lines.some((line) => line.includes("Ducklings")),
               String(lines)
             );
           }

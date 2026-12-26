@@ -1,7 +1,7 @@
 /**
  * A second program for a made-up camp, for the tests and walks of a season with two: the Teens have a day
- * of their own, and on Mondays all three of their groups swim from 8:30 to 9:15, over the end of the camp's
- * Period 1 and the start of its Period 2, which fills the Lake Dock.
+ * of their own, and on Mondays all three of their groups swim in its first time block, over the end of the
+ * camp's Period 1 and the start of its Period 2, which fills the place they swim at.
  */
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import type { ListKind } from "../../../screens/records/setup.ts";
@@ -19,7 +19,13 @@ const add = (kind: ListKind, row: Added["row"]): Added => ({
   row
 });
 
-export const TEEN_ROWS: readonly Added[] = [
+/** Where the Teens swim, and their two time blocks, each its start and end. */
+interface TeenDay {
+  readonly at: string;
+  readonly morning: readonly [string, string];
+  readonly afternoon: readonly [string, string];
+}
+const teens = ({ at, morning, afternoon }: TeenDay): readonly Added[] => [
   add("programs", {
     id: TEENS,
     name: "Teens",
@@ -46,17 +52,17 @@ export const TEEN_ROWS: readonly Added[] = [
     id: "teen-b0",
     program: TEENS,
     name: "Teen morning",
-    startTime: "08:30",
-    endTime: "09:15",
+    startTime: morning[0],
+    endTime: morning[1],
     partOfDay: "Morning",
     sortOrder: 1
   }),
   add("timeBlocks", {
     id: "teen-b1",
     program: TEENS,
-    name: "Teen noon",
-    startTime: "12:15",
-    endTime: "13:15",
+    name: "Teen afternoon",
+    startTime: afternoon[0],
+    endTime: afternoon[1],
     partOfDay: "Afternoon",
     sortOrder: 2
   }),
@@ -64,7 +70,7 @@ export const TEEN_ROWS: readonly Added[] = [
     id: "teen-swim",
     program: TEENS,
     name: "Teen Swim",
-    location: "loc3",
+    location: at,
     timeBlock: "teen-b0",
     lastTimeBlock: "teen-b0",
     length: 1,
@@ -72,6 +78,19 @@ export const TEEN_ROWS: readonly Added[] = [
     sortOrder: 1
   })
 ];
+
+/** Beside the medium test camp: at its Lake Dock. */
+export const TEEN_ROWS = teens({
+  at: "loc3",
+  morning: ["08:30", "09:15"],
+  afternoon: ["12:15", "13:15"]
+});
+/** Beside the Small Camp, at its Pool; their day ends when every made-up camp's does. */
+export const TEENS_BESIDE_SMALL = teens({
+  at: "location-pool",
+  morning: ["09:30", "10:30"],
+  afternoon: ["15:00", "16:00"]
+});
 
 /** The camp with these rows more in its one season's setup. */
 export function withRows(
