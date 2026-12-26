@@ -298,6 +298,20 @@ describe("the imported week a build is held to (GEN-8.19)", () => {
       [["2026-07-06", ["1,1", ","]]]
     );
     assert.equal(await heldTo("w3"), null);
+    // Another program's, brought in later, is not this one's. Only its week is kept here: a season
+    // with two programs in setup doesn't open its weeks in this copy yet.
+    const imported = schedules().find(({ name }) => name === "Second");
+    assert.ok(imported);
+    const teens = {
+      ...imported,
+      id: "teens-week",
+      program: "teens",
+      name: "Theirs"
+    };
+    camp.keep([{ kind: "schedules", id: teens.id, row: teens }]);
+    assert.equal(schedules().at(-1)?.id, teens.id);
+    assert.equal((await heldTo())?.name, "Second");
+    camp.keep([{ kind: "schedules", id: teens.id, row: null }]);
     await undo(importId);
     assert.equal((await heldTo())?.name, "First");
   });
