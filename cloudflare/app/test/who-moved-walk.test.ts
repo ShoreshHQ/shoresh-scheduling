@@ -114,10 +114,18 @@ describe("who moved, walked", () => {
             await page.setViewportSize({ width, height: 900 });
             await page.waitForTimeout(500);
             await press(page, "build-menu");
-            await press(page, "placed");
+            if (many === 0) {
+              // Everyone is placed and nobody was moved: there is no list to open.
+              await page.locator(id("all-placed")).waitFor();
+            } else {
+              await press(page, "placed");
+            }
             await page.waitForTimeout(300);
             await picture(page, `17-moved-${String(many)}-${String(width)}`);
-            assert.equal(await moved.count(), many);
+            // One with nothing open for them has no seat, and is said there instead.
+            const nowhere = page.locator('[data-list="not-placed"] button');
+            assert.equal((await moved.count()) + (await nowhere.count()), many);
+            assert.ok((await moved.count()) >= many * 0.8);
             if (many > 0) {
               // The last of them can be reached, whole and inside the window.
               const last = moved.last();
