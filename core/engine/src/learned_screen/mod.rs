@@ -31,9 +31,7 @@ mod text;
 mod values;
 
 #[cfg(test)]
-mod differential;
-#[cfg(test)]
-mod reference;
+mod requests;
 
 use serde_json::Value;
 

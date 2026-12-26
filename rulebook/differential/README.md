@@ -4,16 +4,17 @@ The proof harness for the Rust conversion (Greg's convention of 2026-12-21, poin
 before the Rust engine is moved onto proper types, every change to it must give the same answers
 as today's JavaScript engine, and must not get slower.
 
-| File                                    | What it does                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `seeds.js`, `__tests__/seeds-*.test.js` | Both engines on seeded random synthetic camps, in two files Jest runs side by side: zero differences, byte for byte |
-| `__tests__/recorded.test.js`            | Both engines on every recorded week case                                                                            |
-| `__tests__/bench.test.js`               | The benchmark and its guard                                                                                         |
-| `__tests__/cloudflareCamps.test.js`     | Holds the camps `cloudflare/` measures (`cloudflare/bench/camps/`) to the benchmark's own                           |
-| `camps.js`                              | The seeded camps: the engine tests' own generators, plus camps of a set size                                        |
-| `compare.js`                            | One camp through both engines, written the same way                                                                 |
-| `wasmEngine.js`                         | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                         |
-| `bench.js`, `baseline.json`             | The measures, the yardstick and the limits                                                                          |
+| File                                                     | What it does                                                                                                                              |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `seeds.js`, `__tests__/seeds-*.test.js`                  | Both engines on seeded random synthetic camps, in two files Jest runs side by side: zero differences, byte for byte                       |
+| `__tests__/recorded.test.js`                             | Both engines on every recorded week case                                                                                                  |
+| `__tests__/learned-screen.test.js`, `learnedRequests.js` | "What Shoresh has learned": today's `c/learned` and the Rust core on every recorded case and 5,000 seeds of random requests of every call |
+| `__tests__/bench.test.js`                                | The benchmark and its guard                                                                                                               |
+| `__tests__/cloudflareCamps.test.js`                      | Holds the camps `cloudflare/` measures (`cloudflare/bench/camps/`) to the benchmark's own                                                 |
+| `camps.js`                                               | The seeded camps: the engine tests' own generators, plus camps of a set size                                                              |
+| `compare.js`                                             | One camp through both engines, written the same way                                                                                       |
+| `wasmEngine.js`                                          | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                                               |
+| `bench.js`, `baseline.json`                              | The measures, the yardstick and the limits                                                                                                |
 
 ## What is compared
 
@@ -47,6 +48,20 @@ no group placed where it isn't at camp), locked, fixed and not-at-camp cells com
 went in, no cell left blank without a reason (a cell left Open because the work ran out, `budget`,
 says so rather than claiming nothing fits, so the checker's "listed as impossible" doesn't apply to it); and the same request gives the same bytes when
 asked again (every third seed, on the same instance and on a fresh one in turn).
+
+## The learned screen
+
+`__tests__/learned-screen.test.js` asks today's `c/learned` (through the rulebook's
+`js/learnedScreenCalls.js`) and the Rust core's WebAssembly the same requests and compares the
+answers byte for byte: every recorded `learnedScreen` case, then `DIFF_LEARNED_SEEDS` seeds (default
+5,000; `DIFF_LEARNED_FROM` moves the first) of `learnedRequests.js`, one request of each of the seven
+calls per seed. It fails unless the requests reach every question family, every kind of history line
+and every pattern band. The generator leaves out what the core answers differently on purpose
+(register 130): names every JavaScript object holds, dates the JavaScript date parser reads in its own
+way, a stored question that is not text. A request on which JavaScript stops with an error (a
+"change|runsIn" key with no item, a "program" key with no list of programs) is counted and not compared,
+and there may be few of them (one in fifty at most). The core's own random requests and invariants
+(`core/engine/src/learned_screen/requests.rs`) hold what these leave out.
 
 ## Running it
 

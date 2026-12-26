@@ -54,7 +54,7 @@ memoised batch entry point only if measured to help.
 thousands of seeded random inputs plus recorded real-shaped cases, with zero differences on every
 PR; worked case files that every implementation plays; invariant tests that do not depend on the
 old code; one shared case table for every back end plus a byte-for-byte twin run. During each typed
-migration step, keep the old function under `#[cfg(test)]` and assert `old == new`.
+migration step, keep the old function under `#[cfg(test)]` and assert `old == new`; once the typed code has stood on its own, hold today's JavaScript to it on the same kind of random requests through the WebAssembly (`rulebook/differential/`) and delete the old copy.
 
 ## 6. Foundations
 
