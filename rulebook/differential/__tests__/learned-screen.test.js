@@ -59,6 +59,9 @@ function both(request) {
 
 const few = (list) => list.slice(0, 5);
 
+/** A key whose reading stops JavaScript: a program key, or a change|runsIn one. */
+const STOPPING_KEY = /"(a:)?(program|change\|runsIn)[|"]/;
+
 it("answers every recorded learned screen case the same", () => {
   const differ = [];
   for (const c of cases) {
@@ -82,9 +85,10 @@ it(`answers seeded random requests the same, and reaches every rule (${SEEDS} se
   const pools = poolsOf(cases);
   const differ = [];
   const got = new Set();
-  // Where today's JavaScript stops with an error on a key it can't read ("change|runsIn" with no
-  // item or weeks, "program" with no list of programs: register 130), the core names it by its parts
-  // or as none. Nothing to compare there, so the core's own tests hold those (requests.rs).
+  // Where today's JavaScript stops with an error on a "program" key with no list of programs or a
+  // "change|runsIn" key with no item or weeks (register 130), the core names it by its parts or as
+  // none. Nothing to compare there: the core's own exact-answer tests hold those (requests.rs). Any
+  // other error in JavaScript, and any trap in the WebAssembly, is a failure.
   let stopped = 0;
   let asked = 0;
   for (let seed = FROM; seed < FROM + SEEDS; seed++) {
@@ -92,9 +96,9 @@ it(`answers seeded random requests the same, and reaches every rule (${SEEDS} se
       const { js, rust } = both(request);
       asked++;
       if (
-        /^threw: Cannot read properties of undefined \(reading '(split|map|includes)'\)$/.test(
-          js
-        )
+        js.startsWith("threw: ") &&
+        !rust.startsWith("trapped: ") &&
+        STOPPING_KEY.test(JSON.stringify(request))
       ) {
         stopped++;
         continue;
@@ -112,9 +116,10 @@ it(`answers seeded random requests the same, and reaches every rule (${SEEDS} se
     `learned screen differential: ${SEEDS} seeds, ${got.size} things reached, ${differ.length} differ, ${stopped} of ${asked} requests stopped JavaScript`
   );
   expect(few(differ)).toEqual([]);
-  expect(stopped).toBeLessThan(asked / 50);
   // A smaller run can't be asked to reach everything.
   if (SEEDS >= 1000) {
+    // About 0.2% in practice: a rise is a generator or a core that has changed.
+    expect(stopped).toBeLessThan(asked * 0.003);
     expect(MUST_REACH.filter((m) => !got.has(m))).toEqual([]);
   }
 });

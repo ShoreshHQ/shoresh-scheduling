@@ -912,3 +912,89 @@ fn a_pattern_of_similar_names_answered_same_says_so() {
         "{answer}"
     );
 }
+
+/// What the core answers where JavaScript stops with an error or reads a name off its own
+/// objects, pinned by exact answers (register 130): `rulebook/differential` leaves these requests
+/// out, so nothing else holds them once the JavaScript goes.
+#[test]
+fn answers_where_javascript_stops_or_reads_its_own_objects() {
+    let describe = |question: &str, answer: &str| {
+        ask_of(&json!({
+            "call": "learnedDescribe", "question": question, "answer": answer,
+            "terms": [], "setup": null,
+        }))
+    };
+    // A "program" key with no list of programs is named by its parts.
+    let a = describe("program", "new");
+    assert_eq!(
+        (a["name"].as_str(), a["answer"].as_str()),
+        (Some("program"), Some("A new program")),
+        "{a}"
+    );
+    // A "change|runsIn" key missing its item, or its weeks.
+    let a = describe("change|runsIn", "keep");
+    assert_eq!(a["name"].as_str(), Some("An item, weeks it runs in"), "{a}");
+    let a = describe("change|runsIn|a:b", "keep");
+    assert_eq!(a["name"].as_str(), Some("b, weeks it runs in"), "{a}");
+    // A name every JavaScript object holds is read as any other name.
+    let a = describe("constructor|x", "a");
+    assert_eq!(
+        (a["group"].as_str(), a["name"].as_str()),
+        (Some("other"), Some("x")),
+        "{a}"
+    );
+    let a = describe("kind|x", "constructor");
+    assert_eq!(a["answer"].as_str(), Some("constructor"), "{a}");
+}
+
+/// Names that make a pattern of lists, of similar names kept apart and of groups: the same
+/// requests as the last five of `PINNED` in `rulebook/differential/learnedRequests.js`, which
+/// today's JavaScript answers the same way.
+#[test]
+fn patterns_of_lists_similar_names_and_groups_say_what_they_are() {
+    let titles = |list: &[(&str, &str)]| {
+        let rows: Vec<Value> = list
+            .iter()
+            .enumerate()
+            .map(|(i, (q, a))| {
+                json!({
+                    "question": q, "answer": a, "savedAt": "2026-07-01T12:00:00Z",
+                    "byYou": true, "id": format!("r{i}"),
+                })
+            })
+            .collect();
+        let answer = ask_of(&json!({ "call": "learnedPatternRows", "terms": [], "rows": rows }));
+        answer
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["title"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        titles(&[
+            ("similar|activity|x|y|Swim|swim", "different"),
+            ("similar|activity|x|y|Golf|golf", "different"),
+        ]),
+        ["Different names: “Golf” / “golf” and “Swim” / “swim”"]
+    );
+    assert_eq!(
+        titles(&[("list|Swim, Golf", "one"), ("list|Arts, Crafts", "one")]),
+        ["Kept as one activity: Arts, Crafts and Swim, Golf"]
+    );
+    assert_eq!(
+        titles(&[
+            ("list|Swim, Golf", "several"),
+            ("list|Arts, Crafts", "several")
+        ]),
+        ["Split into choices: Arts, Crafts and Swim, Golf"]
+    );
+    assert_eq!(
+        titles(&[("split|Bunk 1", "split"), ("split|Bunk 2", "split")]),
+        ["Split into its groups: Bunk 1 and Bunk 2"]
+    );
+    assert_eq!(
+        titles(&[("split|Bunk 1", "keep"), ("split|Bunk 2", "keep")]),
+        ["Kept as one group: Bunk 1 and Bunk 2"]
+    );
+}
