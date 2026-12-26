@@ -261,6 +261,11 @@ abbr[title] {
   cursor: pointer;
 }
 
+/* Salesforce lays the chevron over the field: here too, where a name needs the room. */
+.herecomesthe-row_name .slds-input_faux .slds-input__icon {
+  margin-left: -18px;
+}
+
 .slds-textarea {
   display: block;
   width: 100%;

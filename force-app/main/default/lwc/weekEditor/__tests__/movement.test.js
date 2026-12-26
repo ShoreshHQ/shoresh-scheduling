@@ -46,7 +46,9 @@ it("CORE-6.21: Build lists each group and its number, apart from what needs a lo
   await flush();
   expect(row().getAttribute("aria-expanded")).toBe("true");
   expect(days()).toEqual([["Mon", "2"]]);
-  expect(bar.querySelector('[data-id="announce"]').textContent).toBe("Mon: 2");
+  expect(movement.querySelector(".moves-day").getAttribute("aria-label")).toBe(
+    "Mon: 2 changes of area"
+  );
   row().click();
   await flush();
   expect(row().getAttribute("aria-expanded")).toBe("false");
@@ -61,7 +63,7 @@ it("CORE-6.21: one group's days open at a time", async () => {
   monday.rows = ["1,2,1", "1,2,1"];
   week.away = [];
   const bar = await opened(nsRecord(week));
-  const rows = () => [...bar.querySelectorAll('[data-id="movement"] button')];
+  const rows = () => [...bar.querySelectorAll('[data-id="movement"] .moves')];
   expect(rows()).toHaveLength(2);
   const open = () =>
     rows().map((row) => row.getAttribute("aria-expanded") === "true");
@@ -72,6 +74,28 @@ it("CORE-6.21: one group's days open at a time", async () => {
   await flush();
   expect(open()).toEqual([false, true]);
   expect(bar.querySelectorAll(".moves-day")).toHaveLength(1);
+});
+
+it("CORE-6.21: one of a group's days goes to that group's schedule, on that day", async () => {
+  const week = walkingDraft(["Lakefront", "Fields"]);
+  const [monday, tuesday] = week.schedule.days;
+  week.schedule.days = [
+    { ...monday, rows: [",,", ",,"] },
+    { ...tuesday, items: monday.items, rows: ["1,2,1", ",,"] }
+  ];
+  const bar = await opened(nsRecord(week));
+  bar.querySelector('[data-id="movement"] button').click();
+  await flush();
+  bar.querySelector(".moves-day").click();
+  await flush();
+  await flush();
+  const grid = bar.querySelector('[data-id="edit-grid"]');
+  const cell = grid.shadowRoot.activeElement;
+  // Tuesday's column, Period 1.
+  expect(cell.dataset.cell).toBe("1-0");
+  expect(
+    bar.querySelector('[data-view="group"]').getAttribute("aria-pressed")
+  ).toBe("true");
 });
 
 it("CORE-6.21: a camp with no areas has no such row", async () => {

@@ -434,6 +434,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
    */
   get movement() {
     const rows = (this.showChecks && this.measure?.movement) || [];
+    const of = `changes of ${areaWord(this.terms)}`;
     const short = new Map(
       this.dayPills.map(({ index, short: name }) => [
         this.schedule.days[index].dateValue,
@@ -449,12 +450,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
             value,
             name: row.name,
             total: row.total,
-            said: `${row.name}: ${row.total} changes of ${areaWord(this.terms)}`,
+            said: `${row.name}: ${row.total} ${of}`,
             expanded: String(open),
             shown: open
               ? row.days.map(({ dateValue, changes }) => ({
-                  key: `${value}|${dateValue}`,
+                  value: `movement|${row.groupId}|${dateValue}`,
                   name: short.get(dateValue),
+                  said: `${short.get(dateValue)}: ${changes} ${of}`,
                   changes
                 }))
               : []
@@ -462,19 +464,19 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         })
       : null;
   }
-  /** A group's days open under it, or close again; opened, they are read out. */
-  handleMovementRow(event) {
-    this.handleGroupRow(event);
-    const { shown = [] } =
-      this.movement.find((row) => row.value === this.openGroup) || {};
-    if (shown.length) {
-      this.announce(
-        shown.map(({ name, changes }) => `${name}: ${changes}`).join(", ")
-      );
+  /** One of a group's days there: its schedule, on that day's first cell. */
+  showMovementDay(value) {
+    const [, groupId, dateValue] = value.split("|");
+    const day = this.schedule.days.find((one) => one.dateValue === dateValue);
+    if (day) {
+      this.showLine({ groupId, dateValue, blockId: day.blocks[0].id });
     }
   }
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
+  }
+  get messagesClass() {
+    return this.showChoice ? "bar-messages" : "bar-messages bar-messages_wide";
   }
   /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
   get showChoice() {
@@ -2337,6 +2339,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   handleMenuSelect(event) {
     this.openGroup = null;
     const value = String(event.detail.value);
+    if (value.startsWith("movement|")) {
+      this.showMovementDay(value);
+      return;
+    }
     if (value.startsWith("rainy:")) {
       runRainyDay(this, value.slice("rainy:".length));
       return;

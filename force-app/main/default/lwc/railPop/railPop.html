@@ -10,6 +10,8 @@
     disabled={disabled}
     onclick={handleToggle}
     onkeydown={handleButtonKey}
+    onfocus={seeWhole}
+    onmouseenter={seeWhole}
     data-id="button"
   >
     <template lwc:if={mark}>
@@ -23,6 +25,9 @@
       </svg>
     </template>
   </button>
+  <template lwc:if={whole}>
+    <span class="whole" aria-hidden="true" data-id="whole">{whole}</span>
+  </template>
   <div
     class={popClass}
     id="pop"

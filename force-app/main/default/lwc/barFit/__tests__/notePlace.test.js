@@ -50,6 +50,29 @@ describe("the bar's place for messages", () => {
     expect(shown()).toEqual(["Couldn't save"]);
   });
 
+  it("one that has focus keeps the place, a problem or not, until focus leaves it", () => {
+    const { note, shown } = place();
+    const undo = note("Cleared Monday");
+    undo.held = true;
+    note("Copied");
+    expect(shown()).toEqual(["Cleared Monday"]);
+    note("Nothing was restored", true, true);
+    expect(shown()).toEqual(["Cleared Monday"]);
+    undo.held = false;
+    undo.freed();
+    expect(shown()).toEqual(["Nothing was restored"]);
+  });
+
+  it("one that goes while it has focus gives its place to the newest", () => {
+    const { note, shown } = place();
+    const undo = note("Cleared Monday");
+    undo.held = true;
+    note("Copied");
+    undo.show(false);
+    undo.left();
+    expect(shown()).toEqual(["Copied"]);
+  });
+
   it("a problem that holds the only way on keeps the place from a newer problem", () => {
     const { note, shown } = place();
     note("Nothing was restored", true, true);
