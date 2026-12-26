@@ -245,7 +245,15 @@ case "$1" in
           said=0
         elif [ $((awake - held_at)) -ge "$STALE" ]; then
           span=$(((awake - held_at) / 60))
-          case $(holder_state) in
+          state=$(holder_state)
+          # Look again before saying anything: the holder may have let go in the middle of the
+          # look (release takes the name away, then the record, then the folder), which reads as
+          # "no record" or "gone". Only a lock still held by the same holder is reported.
+          if [ "$state" != alive ] && { [ ! -d "$LOCK.lock" ] || [ "$(holder)" != "$cur" ]; }; then
+            nap
+            continue
+          fi
+          case $state in
             alive)
               if [ $((awake - held_at)) -ge "$LIMIT" ]; then
                 give_up "Still held by $cur, $span minutes now: its job looks alive, but that is past the limit."

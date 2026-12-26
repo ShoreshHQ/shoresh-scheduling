@@ -501,6 +501,17 @@ jobs:
           # "Re-run failed jobs" runs a part again in the same run: its new files replace the old.
           overwrite: true
 
+      - uses: actions/upload-artifact@v7
+        # The crates the core was built with: the page's licences (cloudflare/app/licences.ts) are read
+        # from them, so the test parts below, which build no core, need the same ones.
+        with:
+          name: cloudflare-crates
+          path: ~/.cargo/registry/src
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
   cloudflare-checks:
     # Types, lint and what a week costs: run once, whatever the number of test parts.
     name: Cloudflare, types, lint and what a week costs
@@ -566,6 +577,13 @@ jobs:
         with:
           name: cloudflare-wasm
           path: ${{ github.workspace }}/core/target
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-crates
+          path: ~/.cargo/registry/src
+      - name: The Rust pinned in core/rust-toolchain.toml, whose library's licences the page gives
+        working-directory: core
+        run: rustup toolchain install
       - run: npm ci
       - name: The repo's own packages, whose types the real screens' build is checked against
         working-directory: .

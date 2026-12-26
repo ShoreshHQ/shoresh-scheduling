@@ -23,7 +23,9 @@ What Salesforce would supply, and who does here:
   `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
   camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
   times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
-  addresses with the tests' camps, which every walk opens unless it asks for `BUILT`. A week no one has built is laid down from setup each
+  addresses with the tests' camps (one of them has two programs, and is never offered or put online), which every
+  walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
+  (`trial/built-app`); every build's files are in the folder `v/<build>/`, named for what they are. A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
   below.
@@ -238,3 +240,23 @@ week opens: Generate keeps out of it, and a change by hand or Apply to other wee
   Salesforce's engine and `page/menu-row.ts` write HTML from fixed text, which would need a policy of its own.
 - **A website of its own:** every page on one address can read what the others keep in the browser. This
   one keeps a made-up camp in the tab, so it may share an address now; one with a real camp may not.
+
+## The preview's limit
+
+A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
+
+## Buttons that still lead nowhere
+
+`npm run app:open-calls` lists every call a real screen makes that the door doesn't answer; those
+refuse "That isn't here yet." Run it for the list now (a count written here goes stale). Other sentences
+that end a button: "Set it up" on a Generated Schedule cell ("This copy can't set that up in Generated
+Schedule yet", `door/special-placing.ts`; Restore can bring such cells in), and fields the store has no place
+for ("can't keep all of that yet", `door/errors.ts`). A season with more than one program does open a Week (above;
+walked in `app/test/two-programs-walk.test.ts`), but only the tests have such a camp: none is offered to a visitor.
+
+## The engine's download and a save's minute
+
+The engine's file and its worker's script start coming as the page opens (`core.warm()` in `app/page/start.ts`),
+so the first build or save usually finds them on the way. A question still waits for whatever is left of
+the download, inside its own time (a save's one minute): a very slow line can still run it out. Then the
+question fails as it does today, and the file is fetched again at the next one.

@@ -7,6 +7,7 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const { createSeal } = require("./data/sealed-run");
 
 // Each test starts a Node process; give it room when the machine is busy.
 jest.setTimeout(30000);
@@ -19,6 +20,7 @@ let port;
 let work;
 let calls;
 let behave;
+let seal;
 
 const reply = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json" });
@@ -139,10 +141,10 @@ beforeEach(() => {
   );
   // The fake CLI: `org display` hides the token as the real one does; `show-access-token` gives
   // it (the first time a stale one when STALE_FIRST is set, to test a re-login).
-  const bin = path.join(work, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(
-    path.join(bin, "sf"),
+  // Only sf and gh are expected; any other program the script starts fails the test.
+  seal = createSeal();
+  seal.expect(
+    "sf",
     `#!/bin/sh
 case "$*" in
   *"org display"*) echo '{"result":{"accessToken":"[REDACTED]","instanceUrl":"http://127.0.0.1:'"$PORT"'"}}' ;;
@@ -150,17 +152,17 @@ case "$*" in
     if [ -n "$STALE_FIRST" ] && [ ! -f "$STALE_FIRST" ]; then
       touch "$STALE_FIRST"; echo '{"result":{"accessToken":"stale-token"}}'
     else echo '{"result":{"accessToken":"good-token"}}'; fi ;;
-  *) echo '{"message":"unexpected"}'; exit 1 ;;
+  *) echo '{"message":"unexpected"}'; exit 99 ;;
 esac
-`,
-    { mode: 0o755 }
+`
   );
-  // The fake gh: no CI run by default; GH_MODE=busy has CI's org job running, GH_MODE=fail can't
+  // The fake gh: no CI run by default; STANDIN_GH_MODE=busy has CI's org job running, STANDIN_GH_MODE=fail can't
   // reach GitHub.
-  fs.writeFileSync(
-    path.join(bin, "gh"),
+  seal.expect(
+    "gh",
     `#!/bin/sh
-case "$GH_MODE" in
+case "$*" in *"run list"* | *"run view"*) ;; *) echo "unexpected gh $*" >&2; exit 99 ;; esac
+case "$STANDIN_GH_MODE" in
   fail) echo "could not connect" >&2; exit 1 ;;
   fresh)
     case "$*" in
@@ -187,12 +189,17 @@ case "$GH_MODE" in
       *"run view"*) echo '{"jobs":[{"name":"LWC Jest","status":"in_progress"}]}' ;;
     esac ;;
 esac
-`,
-    { mode: 0o755 }
+`
   );
 });
 
-afterEach(() => fs.rmSync(work, { recursive: true, force: true }));
+afterEach(() => {
+  try {
+    fs.rmSync(work, { recursive: true, force: true });
+  } finally {
+    seal.finish();
+  }
+});
 
 function writeFloors(floors) {
   fs.writeFileSync(
@@ -206,14 +213,12 @@ const run = (extraEnv = {}, args = []) =>
   new Promise((resolve) => {
     const child = spawn("node", [SCRIPT, ...args], {
       cwd: work,
-      env: {
-        ...process.env,
-        PATH: `${path.join(work, "bin")}:${process.env.PATH}`,
+      env: seal.env({
         PORT: String(port),
         // Run as by hand, so the CI check runs, here and on CI alike.
         GITHUB_ACTIONS: "",
         ...extraEnv
-      }
+      })
     });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
@@ -287,11 +292,14 @@ describe("run-apex-tests.mjs", () => {
       ]
     ]) {
       calls = [];
-      const { code, out } = await run({ GH_MODE: mode });
+      const { code, out } = await run({ STANDIN_GH_MODE: mode });
       expect(code).toBe(1);
       expect(out).toContain(said);
       expect(calls).toEqual([]);
-      const one = await run({ GH_MODE: mode }, ["--class-names", "BetaTest"]);
+      const one = await run({ STANDIN_GH_MODE: mode }, [
+        "--class-names",
+        "BetaTest"
+      ]);
       expect(one.code).toBe(1);
       expect(calls).toEqual([]);
     }
@@ -299,11 +307,11 @@ describe("run-apex-tests.mjs", () => {
 
   it("stops for a run just queued whose jobs aren't made yet, and names a long-dead run it ignores", async () => {
     calls = [];
-    const fresh = await run({ GH_MODE: "fresh" });
+    const fresh = await run({ STANDIN_GH_MODE: "fresh" });
     expect(fresh.code).toBe(1);
     expect(fresh.out).toContain("is using the test org, so nothing was run");
     expect(calls).toEqual([]);
-    const ghost = await run({ GH_MODE: "ghost" });
+    const ghost = await run({ STANDIN_GH_MODE: "ghost" });
     expect(ghost.out).toContain(
       "ignored: run 47899624194 queued with no jobs since 2020-01-01T00:00:00Z"
     );
@@ -313,7 +321,7 @@ describe("run-apex-tests.mjs", () => {
   it("runs when CI's runs in progress aren't using the org, and inside CI doesn't ask", async () => {
     expect((await run()).code).toBe(0);
     calls = [];
-    const inCi = await run({ GH_MODE: "fail", GITHUB_ACTIONS: "true" });
+    const inCi = await run({ STANDIN_GH_MODE: "fail", GITHUB_ACTIONS: "true" });
     expect(inCi.code).toBe(0);
     expect(runCalls().length).toBe(2);
   });
@@ -717,10 +725,9 @@ describe("run-apex-tests.mjs", () => {
   });
 
   it("stops with a clear message when there is no login", async () => {
-    fs.writeFileSync(
-      path.join(work, "bin", "sf"),
-      '#!/bin/sh\necho \'{"message":"No authorization found"}\'; exit 1\n',
-      { mode: 0o755 }
+    seal.expect(
+      "sf",
+      '#!/bin/sh\necho \'{"message":"No authorization found"}\'; exit 1\n'
     );
     const { code, out } = await run();
     expect(code).toBe(1);

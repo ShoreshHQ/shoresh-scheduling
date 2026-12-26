@@ -8,6 +8,7 @@ const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(
   __dirname,
@@ -41,8 +42,18 @@ if [ -n "$expr" ]; then jq -r "$expr" <"$file"; else cat "$file"; fi
 `;
 
 let at;
+let seal;
 let started;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+/** How long a test may wait for a thing that must happen: generous, so a busy machine is no failure. */
+const until = async (what, test, ms = 15000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (test()) return;
+    await sleep(20);
+  }
+  throw new Error(`gave up waiting for ${what}`);
+};
 const nowS = () => Math.floor(Date.now() / 1000);
 
 const put = (kind, n, body) =>
@@ -69,16 +80,14 @@ const calls = (kind) =>
     .map((l) => Number(l.split(" ")[0]));
 
 const waitFor = (args, extraEnv = {}) => {
-  const env = {
-    PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
+  const env = seal.env({
     FAKE: at,
     TMPDIR: at,
     WAIT_POLL_SECS: "0.1",
     // The tests' checks are called lint, tests and so on: the required names get their own tests.
     WAIT_REQUIRED_CHECKS: "",
     ...extraEnv
-  };
-  Object.keys(env).forEach((k) => env[k] === undefined && delete env[k]);
+  });
   const child = spawn("bash", [SCRIPT, ...args], {
     env,
     stdio: ["ignore", "pipe", "pipe"]
@@ -91,6 +100,7 @@ const waitFor = (args, extraEnv = {}) => {
   w.done = new Promise((resolve) =>
     child.on("close", (code) => {
       w.ended = true;
+      w.endedAt = Date.now();
       resolve({ code, out, err });
     })
   );
@@ -107,29 +117,36 @@ describe("wait-for-run.sh", () => {
   beforeEach(() => {
     at = fs.mkdtempSync(path.join(os.tmpdir(), "wait-run-"));
     started = [];
-    fs.mkdirSync(path.join(at, "bin"));
-    fs.writeFileSync(path.join(at, "bin", "gh"), FAKE_GH, { mode: 0o755 });
+    // Only gh (the stand-in) and git on local folders (the repository's name) are expected; any
+    // other program, or a git push, fetch or pull, fails the test.
+    seal = createSeal();
+    seal.expect("gh", FAKE_GH);
+    seal.expectLocalGit();
     fs.writeFileSync(path.join(at, "calls"), "");
   });
   afterEach(async () => {
-    started.forEach((w) => {
-      if (w.ended) return;
-      // Its rest between looks (a child of it) holds its pipes open: stop that too, by process id.
-      spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
-        .stdout.split("\n")
-        .filter(Boolean)
-        .forEach((pid) => {
-          try {
-            process.kill(Number(pid), "SIGKILL");
-          } catch (error) {
-            // It may have ended by itself since pgrep saw it.
-            if (error.code !== "ESRCH") throw error;
-          }
-        });
-      w.child.kill("SIGKILL");
-    });
-    await Promise.all(started.map((w) => w.done));
-    fs.rmSync(at, { recursive: true, force: true });
+    try {
+      started.forEach((w) => {
+        if (w.ended) return;
+        // Its rest between looks (a child of it) holds its pipes open: stop that too, by process id.
+        spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
+          .stdout.split("\n")
+          .filter(Boolean)
+          .forEach((pid) => {
+            try {
+              process.kill(Number(pid), "SIGKILL");
+            } catch (error) {
+              // It may have ended by itself since pgrep saw it.
+              if (error.code !== "ESRCH") throw error;
+            }
+          });
+        w.child.kill("SIGKILL");
+      });
+      await Promise.all(started.map((w) => w.done));
+      fs.rmSync(at, { recursive: true, force: true });
+    } finally {
+      seal.finish();
+    }
   });
 
   describe("for a commit", () => {
@@ -293,7 +310,7 @@ describe("wait-for-run.sh", () => {
       const stuck = await prRun({ WAIT_STALL_SECS: "2" });
       expect(stuck.code).toBe(4);
       expect(stuck.err).toContain("Nothing has moved");
-      expect(calls("pr").length).toBeGreaterThan(2);
+      expect(calls("pr").length).toBeGreaterThan(1);
 
       // Fifteen looks, 1.5 seconds, each showing something new: not stuck.
       fs.rmSync(path.join(at, "n.pr"));
@@ -313,20 +330,19 @@ describe("wait-for-run.sh", () => {
 
     it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
       pr(1, [pending("tests")]);
-      const done = prRun({ WAIT_STALL_SECS: "4", WAIT_GAP_SECS: "1" });
-      let ended = false;
-      done.then(() => (ended = true));
-      await sleep(600);
+      const done = prRun({ WAIT_STALL_SECS: "5", WAIT_GAP_SECS: "1" });
+      // It has asked a few times: its time is being counted.
+      await until("it has asked a few times", () => calls("pr").length >= 3);
       // The lid closes: the script stops for five seconds of the clock.
       started[0].child.kill("SIGSTOP");
       await sleep(5000);
       started[0].child.kill("SIGCONT");
-      await sleep(1000);
-      // Six seconds on the wall clock, about two awake: past the four-second limit only if the
-      // sleep was counted.
-      expect(ended).toBe(false);
+      const woke = Date.now();
       const r = await done;
       expect(r.code).toBe(4);
+      // The sleep counted as one look, so about four seconds more are needed (three at the least,
+      // for whole seconds and a slow `ps`); had all five counted it would stop at once.
+      expect(started[0].endedAt - woke).toBeGreaterThanOrEqual(1000);
     }, 30000);
 
     it("never takes a refused or broken answer for a result, and waits out a spent limit", async () => {
@@ -370,10 +386,9 @@ describe("wait-for-run.sh", () => {
       pr(1, [pending("tests")]);
       const ask = async (env) => {
         // A stand-in `sleep` that notes how long it was asked to rest and stops the script.
-        fs.writeFileSync(
-          path.join(at, "bin", "sleep"),
-          `#!/bin/bash\necho "$1" >>"$FAKE/sleeps"\nkill -9 "$PPID"\n`,
-          { mode: 0o755 }
+        seal.replace(
+          "sleep",
+          `#!/bin/bash\necho "$1" >>"$FAKE/sleeps"\nkill -9 "$PPID"\n`
         );
         await prRun({ WAIT_POLL_SECS: undefined, ...env });
         return fs

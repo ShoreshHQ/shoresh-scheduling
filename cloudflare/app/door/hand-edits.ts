@@ -34,8 +34,8 @@ const LOCKS = new Map<unknown, boolean>([
 ]);
 
 /** "Locked: Bunk 1 (Juniors) · Monday · Period 2" (LockedCellWords) */
-async function lockedWords(
-  { setup }: Here,
+export async function lockedWords(
+  { setup }: Pick<Here, "setup">,
   week: Week,
   at: Readonly<Record<string, string | undefined>>
 ): Promise<string> {

@@ -5,7 +5,8 @@
  *
  * The app's build puts this where today's `readImportFile` reads a workbook (build.ts).
  */
-import { refusal, takesTooMuch } from "./file-bytes.ts";
+import { ASSETS } from "./assets.ts";
+import { didntCome, refusal, takesTooMuch } from "./file-bytes.ts";
 import type { FileRead, FromFileWorker } from "./file-messages.ts";
 
 /** Measured (README.md, "Files"): the largest honest file takes a quarter of it on a slow computer. */
@@ -14,13 +15,13 @@ const LONGEST_MS = 30_000;
 const LONGEST_TO_COME_MS = 60_000;
 
 function readAlone(file: File): Promise<FileRead> {
-  const worker = new Worker("../file-worker.js");
+  const worker = new Worker(`${ASSETS}file-worker.js`);
   return new Promise<FileRead>((resolve, reject) => {
     const giveUp = (why: Error, ms: number): ReturnType<typeof setTimeout> =>
       setTimeout(() => {
         reject(why);
       }, ms);
-    let why = new Error("The reader of files didn't come.");
+    let why = didntCome();
     let timer = giveUp(why, LONGEST_TO_COME_MS);
     worker.addEventListener(
       "message",

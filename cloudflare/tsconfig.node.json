@@ -15,6 +15,7 @@
     "app/camps",
     "app/camps.ts",
     "app/licences.ts",
+    "app/measure.ts",
     "app/serve.ts",
     "app/test",
     "app/types.d.ts",

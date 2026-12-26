@@ -105,10 +105,12 @@ export async function isFirst(page: Page, isDay = false): Promise<void> {
     ),
     []
   );
-  await page.locator("#day-over").waitFor({
-    state: isDay ? "visible" : "detached"
+  await page.locator("body[data-day-over]").waitFor({
+    state: isDay ? "attached" : "detached"
   });
-  assert.equal((await said(page)).includes(SENTENCE), isDay);
+  // Said to everyone, once: a visitor whose day is up lands on the same page and isn't told twice.
+  const words = await said(page);
+  assert.equal(words.split(SENTENCE).length - 1, 1);
 }
 /** The ids of the camps this tab keeps. */
 export const kept = (page: Page): Promise<string[]> =>
