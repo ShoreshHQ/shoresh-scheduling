@@ -12,18 +12,35 @@ const LETTERS = "core/engine/src/letters.rs";
 const GENERATED = ["rulebook/cases", LETTERS];
 const dirs = [];
 
+const git = (root, ...a) =>
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], {
+    cwd: root
+  });
+const commit = (root) => {
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "c");
+};
+const keptFile = (root, f) =>
+  path.join(root, ".git", "rulebook-regenerate", "files", f);
+const leftovers = (root) =>
+  execFileSync("find", [
+    root,
+    "-name",
+    "*.regenerating",
+    "-not",
+    "-path",
+    "*/.git/*"
+  ])
+    .toString()
+    .trim();
+
 /** A committed repository holding these files. */
 function repo(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "regenerate-test-"));
   dirs.push(root);
-  const git = (...a) =>
-    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], {
-      cwd: root
-    });
-  git("init", "-q");
+  git(root, "init", "-q");
   put(root, files);
-  git("add", "-A");
-  git("commit", "-qm", "start");
+  commit(root);
   return root;
 }
 
@@ -140,5 +157,84 @@ describe("rulebook:regenerate", () => {
     ).toThrow(/log\.txt/);
     const log = path.join(root, ".git", "rulebook-regenerate", "log.txt");
     expect(fs.readFileSync(log, "utf8")).toContain("because");
+  });
+
+  const A = "rulebook/cases/a.json";
+  const B = "rulebook/cases/b.json";
+  const two = () => [rewrite(A, "new a\n"), rewrite(B, "new b\n")];
+
+  it("removes its temporary files when a write fails in the copy phase", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    fs.rmSync(keptFile(root, B));
+    expect(() => write(root)).toThrow();
+    expect(leftovers(root)).toBe("");
+    expect(at(root, A)).toContain("one");
+  });
+
+  it("finishes a write that was cut off between the renames", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    // The first rename happened; the second file is still its temporary copy.
+    fs.copyFileSync(keptFile(root, A), path.join(root, A));
+    fs.copyFileSync(keptFile(root, B), path.join(root, `${B}.regenerating`));
+    expect(write(root).wrote).toEqual([A, B]);
+    expect([at(root, A), at(root, B), leftovers(root)]).toEqual([
+      "new a\n",
+      "new b\n",
+      ""
+    ]);
+  });
+
+  it("accepts a cut-off write's files at the next look, and clears its temporary copy", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    fs.copyFileSync(keptFile(root, A), path.join(root, A));
+    fs.copyFileSync(keptFile(root, B), path.join(root, `${B}.regenerating`));
+    const seen = look(root, { steps: two(), generated: GENERATED });
+    expect(seen.changed).toEqual([B]);
+    expect(leftovers(root)).toBe("");
+  });
+
+  it("writes the deletion of a generated file, and stops at a hand deletion", () => {
+    const root = repo(START);
+    const gone = step(
+      "deletes",
+      `require("fs").unlinkSync(${JSON.stringify(A)})`
+    );
+    expect(look(root, { steps: [gone], generated: GENERATED }).changed).toEqual(
+      [A]
+    );
+    expect(write(root).removed).toEqual([A]);
+    expect(fs.existsSync(path.join(root, A))).toBe(false);
+    expect(look(root, { steps: [], generated: GENERATED }).stopped).not.toBe(
+      "edits"
+    );
+    put(root, { [A]: "back\n" });
+    commit(root);
+    look(root, { steps: [], generated: GENERATED });
+    fs.rmSync(path.join(root, A));
+    expect(look(root, { steps: [], generated: GENERATED }).stopped).toBe(
+      "edits"
+    );
+    expect(console.log.mock.calls.flat().join("\n")).toContain("git checkout");
+  });
+
+  it("says to look again when a commit was made between the look and the write", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    put(root, { "other.txt": "committed\n" });
+    commit(root);
+    expect(write(root).stopped).toBe("look again");
+    expect(at(root, A)).toContain("one");
+  });
+
+  it("keeps nothing when the tree changes while the look runs", () => {
+    const root = repo(START);
+    const meddling = rewrite(path.join(root, "other.txt"), "changed during\n");
+    expect(
+      look(root, { steps: [meddling, ...two()], generated: GENERATED }).stopped
+    ).toBe("changed");
+    expect(write(root).stopped).toBe("look again");
   });
 });

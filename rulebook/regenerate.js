@@ -91,13 +91,27 @@ function treeFiles(root) {
     .sort();
 }
 
-/** HEAD and every working file: the tree a look saw. */
-function fingerprint(root) {
+/** The hash of every working file, by path. */
+function treeHashes(root) {
+  return new Map(
+    treeFiles(root).map((f) => [f, sha(fs.readFileSync(path.join(root, f)))])
+  );
+}
+
+/** HEAD and every working file's hash: the tree a look saw. */
+function fingerprint(root, hashes) {
   const h = crypto.createHash("sha256").update(git(root, "rev-parse", "HEAD"));
-  for (const f of treeFiles(root)) {
-    h.update(`\0${f}\0${sha(fs.readFileSync(path.join(root, f)))}`);
+  for (const [f, s] of [...hashes].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    h.update(`\0${f}\0${s}`);
   }
   return h.digest("hex");
+}
+
+/** A write cut off leaves `<file>.regenerating`; they are ours and only ever copies. */
+function clearTemps(root, plan) {
+  for (const f of Object.keys(plan?.files || {})) {
+    fs.rmSync(`${path.join(root, f)}.regenerating`, { force: true });
+  }
 }
 
 function filesIn(dir, base = "") {
@@ -119,8 +133,12 @@ const readJson = (file) =>
   fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
 
 /** Edits in the generated paths that the last write did not leave there: someone's own. */
-function handEdits(root, generated, keep) {
+function handEdits(root, generated, keep, plan) {
+  // What a write left, or a write cut off was about to leave, is not an edit.
   const written = readJson(path.join(keep, "written.json")) || {};
+  for (const [f, { after }] of Object.entries(plan?.files || {})) {
+    written[f] = after;
+  }
   const status = git(
     root,
     "status",
@@ -129,14 +147,20 @@ function handEdits(root, generated, keep) {
     "--",
     ...generated
   );
-  return status
+  const dirty = status
     .split("\n")
     .filter(Boolean)
-    .map((l) => l.slice(3))
-    .filter((f) => {
-      const now = read(path.join(root, f));
-      return (now && sha(now)) !== written[f];
-    });
+    .map((l) => l.slice(3));
+  // Only files still differing from the commit can be a write's: forget the rest.
+  const kept = Object.fromEntries(
+    dirty.filter((f) => f in written).map((f) => [f, written[f]])
+  );
+  fs.mkdirSync(keep, { recursive: true });
+  fs.writeFileSync(path.join(keep, "written.json"), JSON.stringify(kept));
+  return dirty.filter((f) => {
+    const now = read(path.join(root, f));
+    return (now ? sha(now) : null) !== written[f];
+  });
 }
 
 /* ---------- making the files in the copy ---------- */
@@ -245,10 +269,13 @@ function look(
   { steps = STEPS, generated = generatedPaths() } = {}
 ) {
   const keep = keepDir(root);
-  const edits = handEdits(root, generated, keep);
+  const old = readJson(path.join(keep, "plan.json"));
+  clearTemps(root, old);
+  const edits = handEdits(root, generated, keep, old);
   if (edits.length) {
     console.log(
-      `Stopped: these generated files hold edits that are not a write's: ${edits.join(", ")}.`
+      `Stopped: these generated files hold edits that are not a write's: ${edits.join(", ")}.\n` +
+        "Put them back with git (git checkout -- <file>; delete a file that is new) and look again: this tool never keeps a hand edit."
     );
     return { stopped: "edits" };
   }
@@ -259,19 +286,10 @@ function look(
   fs.writeFileSync(log, "");
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "rulebook-regenerate-"));
   const gone = () => fs.rmSync(work, { recursive: true, force: true });
-  for (const [signal, code] of [
-    ["SIGINT", 130],
-    ["SIGTERM", 143]
-  ]) {
-    process.on(signal, () => {
-      gone();
-      process.exit(code);
-    });
-  }
   const started = Date.now();
   try {
     const copy = path.join(work, "tree");
-    const stamp = fingerprint(root);
+    const stamp = fingerprint(root, treeHashes(root));
     for (const f of treeFiles(root)) {
       fs.mkdirSync(path.dirname(path.join(copy, f)), { recursive: true });
       fs.copyFileSync(path.join(root, f), path.join(copy, f));
@@ -284,6 +302,12 @@ function look(
     }
     console.log(`Making every derived file again in ${work}:`);
     runSteps(work, copy, log, steps);
+    if (fingerprint(root, treeHashes(root)) !== stamp) {
+      console.log(
+        "Stopped, nothing kept: the tree changed while the look ran. Look again."
+      );
+      return { stopped: "changed" };
+    }
 
     const names = [...new Set([...treeFiles(root), ...filesIn(copy)])].sort();
     const changed = names
@@ -308,13 +332,16 @@ function look(
       });
       fs.writeFileSync(path.join(keep, "files", c.file), c.after);
     }
+    const files = {};
+    for (const c of toWrite) {
+      files[c.file] = {
+        before: c.before && sha(c.before),
+        after: c.after && sha(c.after)
+      };
+    }
     fs.writeFileSync(
       path.join(keep, "plan.json"),
-      JSON.stringify({
-        fingerprint: stamp,
-        write: toWrite.filter((c) => c.after).map((c) => c.file),
-        remove: toWrite.filter((c) => !c.after).map((c) => c.file)
-      })
+      JSON.stringify({ fingerprint: stamp, files })
     );
     for (const c of changed) {
       console.log(
@@ -348,33 +375,56 @@ function look(
   }
 }
 
-/** Writes what the last look kept, if the tree is still the one it looked at. */
+/**
+ * Writes what the last look kept, if the tree is still the one it looked at, or that one with
+ * part of this same plan already written (a write cut off): the plan is then finished.
+ */
 function write(root = ROOT) {
   const keep = keepDir(root);
   const plan = readJson(path.join(keep, "plan.json"));
-  if (!plan || plan.fingerprint !== fingerprint(root)) {
+  clearTemps(root, plan);
+  const again = () => {
     console.log(
       "Nothing written: there is no look of this tree (it changed since, or none was made). Run npm run rulebook:regenerate again."
     );
     return { stopped: "look again" };
+  };
+  if (!plan) return again();
+  // The tree as the look saw it: each planned file as it was before, whether or not written yet.
+  const hashes = treeHashes(root);
+  for (const [f, { before, after }] of Object.entries(plan.files)) {
+    const now = hashes.get(f) ?? null;
+    if (now === after) {
+      if (before === null) hashes.delete(f);
+      else hashes.set(f, before);
+    } else if (now !== before) {
+      return again();
+    }
   }
+  if (fingerprint(root, hashes) !== plan.fingerprint) return again();
+
+  const put = Object.entries(plan.files).filter(([, v]) => v.after !== null);
+  const remove = Object.entries(plan.files).filter(([, v]) => v.after === null);
   const temp = (f) => `${path.join(root, f)}.regenerating`;
-  for (const f of plan.write) {
-    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
-    fs.copyFileSync(path.join(keep, "files", f), temp(f));
+  try {
+    for (const [f] of put) {
+      fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      fs.copyFileSync(path.join(keep, "files", f), temp(f));
+    }
+  } catch (e) {
+    clearTemps(root, plan);
+    throw e;
   }
-  for (const f of plan.write) fs.renameSync(temp(f), path.join(root, f));
-  for (const f of plan.remove) fs.rmSync(path.join(root, f), { force: true });
+  for (const [f] of put) fs.renameSync(temp(f), path.join(root, f));
+  for (const [f] of remove) fs.rmSync(path.join(root, f), { force: true });
   const written = readJson(path.join(keep, "written.json")) || {};
-  for (const f of plan.write)
-    written[f] = sha(fs.readFileSync(path.join(root, f)));
-  for (const f of plan.remove) written[f] = null;
+  for (const [f, { after }] of Object.entries(plan.files)) written[f] = after;
   fs.writeFileSync(path.join(keep, "written.json"), JSON.stringify(written));
   fs.rmSync(path.join(keep, "plan.json"));
   console.log(
-    `Wrote ${plan.write.length} files and removed ${plan.remove.length}. Read the diff before you commit.`
+    `Wrote ${put.length} files and removed ${remove.length}. Read the diff before you commit.`
   );
-  return { wrote: plan.write, removed: plan.remove };
+  return { wrote: put.map(([f]) => f), removed: remove.map(([f]) => f) };
 }
 
 if (require.main === module) {

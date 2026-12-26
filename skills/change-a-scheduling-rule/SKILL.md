@@ -36,9 +36,10 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    then `ls -l target/wasm32-unknown-unknown/release/engine.wasm`. Never raise the limit to fit a rule.
 6. **Look.** Commit nothing yet, but have no hand edits in `rulebook/cases/`. Run
    `npm run rulebook:regenerate`. It copies the repository to a temporary folder, makes every derived
-   file again in the right order (about 10 minutes on the Mac), keeps the result inside the git folder
+   file again in the right order (about 7 minutes on the Mac), keeps the result inside the git folder
    and prints, for each file, the lines out and in, the case ids and one before-and-after. It writes
-   nothing in the repository. It ends with "Areas changed": compare them with what the rule should
+   nothing in the repository. Ctrl-C stops a look at once; its temporary folder (named on the first
+   line) stays in the system's temp folder, where it is only a copy and can be deleted. It ends with "Areas changed": compare them with what the rule should
    reach (a tie-break reaches weeks; a seat rule reaches seats; a word reaches wherever it is
    written). An area that should not have changed is a mistake in your change: find which line
    reached it, fix it, look again. Never weaken the rule or the test to change the list. No change
@@ -48,7 +49,10 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    and nothing else. It stops, writing nothing, in these cases:
    - "there is no look of this tree": a file changed (or HEAD moved) since the look. Look again.
    - the look says "Stopped: these generated files hold edits": someone edited `rulebook/cases/`
-     by hand. Put those files back with git and look again.
+     by hand. Put those files back with git, as the message says, and look again.
+   - the look says "the tree changed while the look ran": something edited files during it. Look again.
+   - a write was cut off (power, Ctrl-C): run `--write` again and it finishes the same plan; a look
+     also accepts what the cut-off write left.
    - the look says "Stopped, nothing kept: the steps changed files that are not generated": a step
      wrote outside its own files. Tell the coordinator; do not write them by hand.
    - a step "FAILED": read the log file it names (kept in the git folder).
