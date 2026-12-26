@@ -40,11 +40,6 @@ export default class PublishMenu extends LightningElement {
   focus() {
     this.pop.focus();
   }
-  /** Whether the menu is open (its rows on screen). */
-  @api
-  get opened() {
-    return this.pop.opened;
-  }
   /** Closes the menu, with focus back on the green button when asked. */
   @api
   close(refocus = false) {

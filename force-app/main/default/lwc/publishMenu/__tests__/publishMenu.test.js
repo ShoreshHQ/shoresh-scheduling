@@ -108,13 +108,18 @@ describe("c-publish-menu", () => {
     expect(element.shadowRoot.activeElement).toBe(versions);
   });
 
-  it("says whether it is open, for the screen to leave focus in its rows", async () => {
+  it("Publish closes the menu even though its own click holds the row (the screen holds Publish while the server is asked)", async () => {
     const element = await render();
-    expect(element.opened).toBe(false);
+    // The screen holds Publish as soon as the click is heard, and Lightning draws that before
+    // the menu's own listener hears the same click (real browser, 2026-12-26: the menu stayed
+    // open under the question, and the next Enter closed it instead of opening the question).
+    element.addEventListener("publish", () => {
+      q(element, '[data-id="publish"]').disabled = true;
+    });
     await click(word(element));
-    expect(element.opened).toBe(true);
-    await key(row(element, "print"), "Escape");
-    expect(element.opened).toBe(false);
+    expect(isOpen(word(element))).toBe(true);
+    await click(q(element, '[data-id="publish"]'));
+    expect(isOpen(word(element))).toBe(false);
   });
 
   it("a week that can't be published yet still prints and lists its versions", async () => {

@@ -650,15 +650,14 @@ export const BuildScreen = (Base) =>
       return this.template.querySelector('[data-id="publish-menu"]');
     }
     /**
-     * Focus fell to the page (or stayed on the green button while Publish or Unpublish were held),
-     * rather than being on something the director chose since: in the menu's rows, opened again
-     * while the week was still being read, is a choice, and focus is not pulled out of it.
+     * Focus fell to the page (or stayed on Publish or Unpublish while they were held), rather than
+     * being on something the director chose since.
      */
     focusIsLost() {
       const inside = this.template.activeElement;
       if (inside) {
         const id = inside.dataset ? inside.dataset.id : null;
-        return id === "publish-menu" && !inside.opened;
+        return id === "publish-menu";
       }
       const page = document.activeElement;
       return !page || page === document.body;

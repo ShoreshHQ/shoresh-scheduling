@@ -248,8 +248,14 @@ export default class RailPop extends LightningElement {
    */
   handleRowClick(event) {
     const row = rowOf(this.template.host, event.target);
-    // A component of rows says for itself when one of its own is chosen.
-    if (!row || row.disabled || row.hasAttribute("data-pop-rows")) {
+    // A component of rows says for itself when one of its own is chosen. A held row takes no
+    // click, so one clicked and found held now was held by its own click (Publish, while the
+    // server is asked what would change): the choice was made, and the menu closes all the same.
+    if (
+      !row ||
+      row.getAttribute("aria-disabled") === "true" ||
+      row.hasAttribute("data-pop-rows")
+    ) {
       return;
     }
     if (row.hasAttribute("aria-expanded")) {

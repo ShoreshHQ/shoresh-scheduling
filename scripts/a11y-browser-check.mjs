@@ -1197,8 +1197,21 @@ async function openRailMenu(re, { max = 60 } = {}) {
     (await tabTo(isWord, { back: true, max })) ||
     (await tabTo(isWord, { max: max * 3 }));
   if (!word) return null;
+  // A menu the screen left open (its own step says so) is shut first, so Enter opens it.
+  if ((await focusedExpanded()) === "true") await press("Escape", 300);
   await press("Enter", 500);
   return word;
+}
+
+/** aria-expanded of the element holding keyboard focus, through shadow roots (null: none). */
+async function focusedExpanded() {
+  return page.evaluate(() => {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    return el ? el.getAttribute("aria-expanded") : null;
+  });
 }
 
 /** Inside an open rail menu: Down until the row whose words match `re` has focus. */
@@ -5879,7 +5892,44 @@ async function publish(S, openScreen) {
     if (!(await toPublish())) throw new Error("Publish not reached.");
     // The question comes after the server's preview: waited for, not a fixed pause (a slow
     // round trip once left it opening after the check had moved on).
+    // Choosing Publish shuts the menu there and then, before the server's answer: the screen holds
+    // Publish at once, and a menu that looked at the held row first stayed open under the question
+    // (2026-12-26), so the next Enter shut it instead of opening the question. Read in the page,
+    // as soon as the click's own task is over, before the question can open.
+    await page.evaluate(() => {
+      window.__menuAfterPublishClick = null;
+      document.addEventListener(
+        "click",
+        (e) => {
+          const host = e
+            .composedPath()
+            .find((n) => n.tagName && /rail-pop$/i.test(n.tagName));
+          setTimeout(() => {
+            window.__menuAfterPublishClick = host
+              ? host.shadowRoot
+                  .querySelector('[data-id="button"]')
+                  .getAttribute("aria-expanded")
+              : "no menu";
+          }, 0);
+        },
+        { capture: true, once: true }
+      );
+    });
     await press("Enter", 300);
+    const menuAfterClick = await page.evaluate(
+      () => window.__menuAfterPublishClick
+    );
+    if (menuAfterClick === "false") {
+      results.pass(S, "Publish: the menu shuts as it is chosen", "Shut.");
+    } else {
+      results.fail(
+        S,
+        "Publish: the menu shuts as it is chosen",
+        menuAfterClick === "true"
+          ? "The Publish menu was still open when the click was over (before the question), and stayed open under it."
+          : `The menu was not found when Publish was chosen (${menuAfterClick}).`
+      );
+    }
     let f = await waitFocus({ inDialog: true }, 8000);
     if (f && f.inDialog) {
       results.pass(
