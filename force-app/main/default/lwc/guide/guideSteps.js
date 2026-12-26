@@ -15,7 +15,7 @@ export function guideSteps(t) {
   return [
     {
       key: "people",
-      title: "Give people Shoresh",
+      title: "Give People Shoresh",
       who: "Salesforce admin",
       paths: [
         [
@@ -28,7 +28,7 @@ export function guideSteps(t) {
         ["Shoresh Scheduler", "Add", "Save"]
       ]
     },
-    { key: "sample", title: "Sample camp", sample: true, paths: [] },
+    { key: "sample", title: "Sample Camp", sample: true, paths: [] },
     {
       key: "season",
       title: capital(article(t.sIn("Season"))),
@@ -41,14 +41,14 @@ export function guideSteps(t) {
     {
       key: "week",
       title: `Build ${article(t.sIn("Week"))}`,
-      paths: [[screens.generatedSchedule, "Generate a schedule"]]
+      paths: [[screens.generatedSchedule, "Generate a Schedule"]]
     },
     {
       key: "electives",
       title: screens.electives,
       paths: [
         // The sample's elective set comes in empty: its list first, then the campers' choices.
-        [screens.electives, "Import a list", SAMPLE_ELECTIVES_FILE],
+        [screens.electives, "Import a List", SAMPLE_ELECTIVES_FILE],
         [
           screens.electiveSeats,
           "Build",

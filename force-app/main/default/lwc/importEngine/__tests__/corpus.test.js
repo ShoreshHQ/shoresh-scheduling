@@ -1,4 +1,4 @@
-// "Import last year" against made-up level-1 camps (docs/import/corpus.md). Today's numbers are a
+// "Import Last Year" against made-up level-1 camps (docs/import/corpus.md). Today's numbers are a
 // ceiling: a change may ask fewer questions or read fewer things wrong, never more. When a change
 // improves them, lower the numbers here (npm run score:import prints the full corpus).
 import { readFileSync } from "fs";

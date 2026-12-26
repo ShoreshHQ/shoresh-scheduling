@@ -474,13 +474,13 @@ describe("a workbook from another season", () => {
       weeks.lists.map((l) => [l.heading, l.lines.map((x) => x.pairing)])
     ).toEqual([
       [
-        "Matched by order",
+        "Matched by Order",
         [
           "Week 1 (Jun 28 2027) → Week 1 (Jun 26 2028)",
           "Week 2 (Jul 5 2027) → Week 2 (Jul 3 2028)"
         ]
       ],
-      ["Not in the worksheet", ["Week 3 (Jul 10 2028)"]]
+      ["Not in the Worksheet", ["Week 3 (Jul 10 2028)"]]
     ]);
     expect(weeks.rows.map((r) => r.status)).toEqual(["unchanged", "unchanged"]);
     const plan = workbookPlan(p, answers);

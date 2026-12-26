@@ -132,9 +132,9 @@ describe("c-special-details: take off a day", () => {
     );
     expect(placed.mock.calls[0][0].detail).toEqual({ itemId: "sd1" });
     const back = q(element, "put-back");
-    expect(back.textContent.trim()).toBe("Put back");
+    expect(back.textContent.trim()).toBe("Put Back");
     expect(back.getAttribute("aria-label")).toBe(
-      "Put back Visiting Day on Tuesday"
+      "Put Back Visiting Day on Tuesday"
     );
     expect(element.shadowRoot.activeElement).toBe(back);
   });

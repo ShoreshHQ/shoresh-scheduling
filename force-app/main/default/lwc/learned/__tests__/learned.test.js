@@ -139,7 +139,7 @@ describe("c-learned: one row per answer", () => {
     expect($(element, '[data-id="search"]')).toBeNull();
     expect($(element, "[data-heading]").textContent.trim()).toBe("Settings");
     expect(text(element.shadowRoot, "list-title")).toBe(
-      "What Shoresh has learned"
+      "What Shoresh Has Learned"
     );
   });
 

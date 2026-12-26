@@ -165,16 +165,16 @@ describe("c-import-screen", () => {
       "Back to Roots"
     );
     expect($(element, "[data-heading]").textContent.trim()).toBe(
-      "Import last year"
+      "Import Last Year"
     );
     expect(add(element)).toBeNull();
-    // The hidden file input is hidden from screen readers too, so "Choose files" is said once
+    // The hidden file input is hidden from screen readers too, so "Choose Files" is said once
     // (word walk 2026-11-12), and Choose files is its only tab stop.
     const input = $(element, 'input[data-id="files"]');
     expect(input.getAttribute("aria-hidden")).toBe("true");
     expect(input.getAttribute("tabindex")).toBe("-1");
     expect($(element, 'button[data-id="choose"]').textContent.trim()).toBe(
-      "Choose files"
+      "Choose Files"
     );
   });
 
@@ -425,7 +425,7 @@ describe("c-import-screen", () => {
     // Needs a look: every question on the one page, the file's names first, each marked
     // until it is answered (word walk W3: one phrase).
     const questions = $(element, '[data-id="questions"]');
-    expect(questions.querySelector("h3").textContent).toContain("Needs a look");
+    expect(questions.querySelector("h3").textContent).toContain("Needs a Look");
     const rows = $$(element, '[data-id="questions"] [data-card]');
     // Library time (all of Juniors on Wednesday) is recurring (rule 7, Greg 2026-10-27), not asked.
     expect(rows.map((r) => r.dataset.card)).toEqual([similarId(element)]);
@@ -1075,7 +1075,7 @@ describe("c-import-screen", () => {
     await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
     const section = $(element, '[data-id="read-as"]');
     expect(section.querySelector("h3").textContent).toContain(
-      "Shoresh read these as"
+      "Shoresh Read These As"
     );
     const tiles = $$(element, "button[data-read-as]");
     expect(tiles.map((t) => t.dataset.readAs)).toEqual(
@@ -2120,7 +2120,7 @@ describe("c-import-screen", () => {
       expect($(element, '[data-place="place|Pool"]')).toBeNull();
       const deleted = $(element, '[data-id="not-set-up"]');
       expect(deleted.querySelector("h3").textContent).toContain(
-        "Not set up yet"
+        "Not Set Up Yet"
       );
       const row = deleted.querySelector(
         '[data-deleted="deleted|Location||Pool"]'
@@ -2129,7 +2129,7 @@ describe("c-import-screen", () => {
       expect(row.textContent).toContain("location");
       const button = row.querySelector("button");
       expect(button.getAttribute("aria-label")).toBe(
-        "Bring back Pool, location"
+        "Bring Back Pool, location"
       );
       button.click();
       await flush();
@@ -2274,7 +2274,7 @@ describe("c-import-screen", () => {
       expect(version.textContent).toContain("Week 1 (Main)");
       // INGEST-5.15: a link that opens Saved versions.
       const toVersions = $(element, 'button[data-id="to-versions"]');
-      expect(toVersions.textContent).toContain("Saved versions");
+      expect(toVersions.textContent).toContain("Saved Versions");
       // Last year's schedule drawn small beside its words, hidden from screen readers.
       const mini = version.querySelector(".mini");
       expect(mini.getAttribute("aria-hidden")).toBe("true");
@@ -2286,7 +2286,7 @@ describe("c-import-screen", () => {
       expect(asked.heading).toBe(
         "Undo import of maple-grove-2026-all-camp.xlsx?"
       );
-      expect(asked.confirmLabel).toBe("Undo import");
+      expect(asked.confirmLabel).toBe("Undo Import");
       await flush();
       expect(undoImport).toHaveBeenCalledWith({ importId: "im1" });
       expect($(element, '[data-id="undone"]').textContent).toBe(

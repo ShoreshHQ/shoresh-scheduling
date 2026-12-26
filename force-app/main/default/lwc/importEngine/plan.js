@@ -567,7 +567,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "noted",
-      title: "Not set up yet",
+      title: "Not Set Up Yet",
       items: proposal.noted.map((n) => ({
         key: n.name,
         name: n.name,
@@ -920,7 +920,7 @@ export function undoImportQuestion(files, lines) {
     lines: lines || [
       "What it added is removed, and what it changed goes back. What you edited since stays."
     ],
-    confirmLabel: "Undo import"
+    confirmLabel: "Undo Import"
   };
 }
 

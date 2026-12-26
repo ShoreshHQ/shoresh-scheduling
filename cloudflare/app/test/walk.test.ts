@@ -202,7 +202,7 @@ describe("the app, walked", () => {
       }
       await page.keyboard.press("Enter");
       await page.locator(GENERATE).waitFor();
-      await tabTo(page, /^BUTTON .*Generate a schedule/);
+      await tabTo(page, /^BUTTON .*Generate a Schedule/);
       await page.keyboard.press("Enter");
       const cells = await built(page);
       assert.notEqual(await focused(page), "", "the cursor was lost");
@@ -1398,12 +1398,12 @@ describe("the app, walked", () => {
             "New season",
             "Create season",
             "Roots",
-            "Import last year",
+            "Import Last Year",
             "Sample camp (made up).xlsx",
             "Generated Schedule",
-            "Generate a schedule",
+            "Generate a Schedule",
             "Electives",
-            "Import a list",
+            "Import a List",
             "Sample electives (made up).csv",
             "Elective seats",
             "Build",

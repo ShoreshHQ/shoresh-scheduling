@@ -1,4 +1,4 @@
-// INGEST-1.8: "Download this list" writes every field its screen shows, in the screen's words,
+// INGEST-1.8: "Download This List" writes every field its screen shows, in the screen's words,
 // and reads back through the screen's own Import a list with nothing to change; a week taken off
 // or put back, and a fixed activity's early start changed, are exactly what it shows. Made-up
 // camp only (data/camp.js).

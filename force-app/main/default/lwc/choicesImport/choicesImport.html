@@ -4,11 +4,11 @@
          way out and the one main action. design-research/electives-r1/import.html -->
     <div class="rail" data-id="rail">
       <h2 class="slds-assistive-text" tabindex="-1" data-heading>
-        Import choices
+        Import Choices
       </h2>
       <div class="side side_left">
         <span class="scheduler-item scheduler-item_value" aria-hidden="true"
-          >Import choices</span
+          >Import Choices</span
         >
         <template lwc:if={isCards}>
           <span class="scheduler-item file-name" data-id="file-name"
@@ -51,7 +51,7 @@
           <button
             type="button"
             class="scheduler-item scheduler-item_icon"
-            aria-label="Back a card"
+            aria-label="Back a Card"
             disabled={noBack}
             onclick={handleBack}
             data-id="back"
@@ -68,7 +68,7 @@
           <button
             type="button"
             class="scheduler-item scheduler-item_icon"
-            aria-label="Next card"
+            aria-label="Next Card"
             disabled={noForward}
             onclick={handleForward}
             data-id="forward"
@@ -109,7 +109,7 @@
             onclick={handleAnother}
             data-id="another"
           >
-            Choose another file
+            Choose Another File
           </button>
           <button
             type="button"
@@ -178,7 +178,7 @@
                 onclick={handleChoose}
                 data-id="choose"
               >
-                Choose a file
+                Choose a File
               </button>
               <!-- Opened by "Choose a file": out of the tab order, and hidden from screen readers,
                    which would read "Choose a file" twice (word walk 2026-11-12). -->
@@ -200,7 +200,7 @@
       <!-- 1 of 3: how the sheet was read -->
       <template lwc:if={isStep1}>
         <h3 class="slds-assistive-text" tabindex="-1" data-card="1">
-          How the sheet was read
+          How the Sheet Was Read
         </h3>
         <div class="shape" data-id="shape">
           <span class="shape-label">Choices are</span>
@@ -284,7 +284,7 @@
       <!-- 2 of 3: only what needs a person -->
       <template lwc:if={isStep2}>
         <h3 class="slds-assistive-text" tabindex="-1" data-card="2">
-          What needs a look
+          What Needs a Look
         </h3>
         <template lwc:if={nothingOnCard2}>
           <p class="quiet" data-id="nothing">Nothing needs a look.</p>
@@ -292,7 +292,7 @@
         <template lwc:if={hasSettle}>
           <section class="section" data-section="settle">
             <h4 class="section-head">
-              Needs a look
+              Needs a Look
               <span class="scheduler-num" data-id="settle-count"
                 >{settleCount}</span
               >
@@ -337,7 +337,7 @@
                     data-answer="add"
                     onclick={handleAdd}
                   >
-                    Add as an activity
+                    Add As an Activity
                   </button>
                   <button
                     type="button"
@@ -348,7 +348,7 @@
                     data-answer="leave"
                     onclick={handleLeave}
                   >
-                    Leave out
+                    Leave Out
                   </button>
                   <template lwc:if={row.remembered}>
                     <span class="tag" data-id="remembered"
@@ -368,7 +368,7 @@
         <template lwc:if={hasApart}>
           <section class="section" data-section="apart">
             <h4 class="section-head">
-              Can't tell apart
+              Can't Tell Apart
               <span class="scheduler-num">{apartCount}</span>
             </h4>
             <template for:each={apartRows} for:item="row">
@@ -405,7 +405,7 @@
         </template>
         <template lwc:if={hasCheck}>
           <section class="section" data-section="check">
-            <h4 class="section-head">How it was read</h4>
+            <h4 class="section-head">How It Was Read</h4>
             <template for:each={checkList} for:item="row">
               <div
                 key={row.key}
@@ -422,7 +422,7 @@
         <template lwc:if={hasNotRead}>
           <section class="section" data-section="not-read">
             <h4 class="section-head">
-              Not read <span class="scheduler-num">{notReadCount}</span>
+              Not Read <span class="scheduler-num">{notReadCount}</span>
             </h4>
             <template for:each={notReadList} for:item="row">
               <div
@@ -440,7 +440,7 @@
         <template lwc:if={hasKept}>
           <section class="section" data-section="kept">
             <h4 class="section-head">
-              Kept with the camper
+              Kept With the Camper
               <span class="scheduler-num">{keptCount}</span>
             </h4>
             <template for:each={keptList} for:item="row">
@@ -461,7 +461,7 @@
       <!-- 3 of 3: the count, and Import -->
       <template lwc:if={isStep3}>
         <h3 class="slds-assistive-text" tabindex="-1" data-card="3">
-          What comes in
+          What Comes In
         </h3>
         <template lwc:if={refused}>
           <div class="refusal" data-id="refusal">

@@ -71,7 +71,7 @@ describe("INGEST-3.18: a trip or event is an overlay of the time it covers", () 
     // The trip starts in the second block and carries on over the Lunch block ("^").
     expect(at(row.split(",")[1])).toEqual(["T", "", "Field Trip"]);
     expect(row.split(",").slice(2, 4)).toEqual(["^", "^"]);
-    // Still noted, to be set up later ("Set it up"), never set up silently.
+    // Still noted, to be set up later ("Set It Up"), never set up silently.
     expect(p.noted).toEqual([
       expect.objectContaining({ name: "Field Trip", kind: "T" })
     ]);

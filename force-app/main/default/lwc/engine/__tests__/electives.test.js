@@ -618,7 +618,7 @@ describe("c-engine: an elective is one group at its place for each division taki
     };
     const slings = expect.objectContaining({ id: "slings" });
     expect(kept(true)).toEqual([slings, null]);
-    // "Fill the open cells" keeps it unlocked too.
+    // "Fill the Open Cells" keeps it unlocked too.
     expect(kept(false, "fillOpen")).toEqual([slings, null]);
     // A full build clears it, and the Range is free again.
     expect(kept(false)).toContainEqual(

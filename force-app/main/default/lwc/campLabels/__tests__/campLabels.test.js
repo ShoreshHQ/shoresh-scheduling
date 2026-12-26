@@ -172,7 +172,7 @@ describe("c-camp-labels", () => {
     ).toBe("2 changed");
     expect(
       element.shadowRoot.querySelector("[data-heading]").textContent.trim()
-    ).toBe("Camp words");
+    ).toBe("Camp Words");
   });
 
   // CORE-1.35

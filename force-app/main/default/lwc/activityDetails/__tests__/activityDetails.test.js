@@ -115,7 +115,7 @@ describe("c-activity-details", () => {
     await flush();
     expect(q(element, '[data-id="details"]')).not.toBeNull();
     expect(q(element, '[data-id="activity-picker"]')).toBeNull();
-    expect(q(element, "h2").textContent.trim()).toBe("Swim test details");
+    expect(q(element, "h2").textContent.trim()).toBe("Swim test Details");
     expect(element.openActivityId).toBe("a2");
     // The cursor lands on the heading.
     expect(element.shadowRoot.activeElement).toBe(q(element, "[data-heading]"));
@@ -646,7 +646,7 @@ describe("c-activity-details", () => {
         q(element, '[data-field="rainPlan"]').options.map((o) => o.label)
       ).toEqual(["None", "Arts", "Drama"]);
       // The name heads the panel; its full name is read out.
-      expect(q(element, "h2").textContent).toBe("Archery details");
+      expect(q(element, "h2").textContent).toBe("Archery Details");
       await expect(element).toBeAccessible();
     });
 
@@ -779,7 +779,7 @@ describe("c-activity-details", () => {
         await flush();
         expect(dialog(element)).not.toBeNull();
         expect(q(element, ".slds-modal__title").textContent.trim()).toBe(
-          "Changed by someone else"
+          "Changed by Someone Else"
         );
         expect(q(element, ".conflict-where").textContent.trim()).toBe(
           "Archery · Length"

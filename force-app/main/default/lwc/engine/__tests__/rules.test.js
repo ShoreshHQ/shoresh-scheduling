@@ -1725,7 +1725,7 @@ describe("soft goals and what is still to place", () => {
   });
 });
 
-describe("Try another", () => {
+describe("Try Another", () => {
   // GEN-1.11
   it("refuses an option of 0, a fraction or anything that isn't a number", () => {
     const spec = { activities: [activity("swim")] };

@@ -34,11 +34,11 @@ import { generatedWeekAdapter } from "./weekAdapter";
 
 // What each action is called on its button and while it runs.
 const ACTION_LABEL = {
-  [ACTION.GENERATE]: "Generate a schedule",
+  [ACTION.GENERATE]: "Generate a Schedule",
   [ACTION.REBUILD]: "Rebuild",
-  [ACTION.TRY_ANOTHER]: "Try another",
-  [ACTION.FILL_OPEN]: "Fill the open cells",
-  [ACTION.START_OVER]: "Start over"
+  [ACTION.TRY_ANOTHER]: "Try Another",
+  [ACTION.FILL_OPEN]: "Fill the Open Cells",
+  [ACTION.START_OVER]: "Start Over"
 };
 
 /**
@@ -802,16 +802,16 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       disabled
     });
     return [
-      item("Rebuild", "Rebuild"),
-      item("TryAnother", "Try Another"),
-      item("FillOpen", "Fill The Open Cells", this.cannotFill),
+      item("Rebuild", ACTION_LABEL[ACTION.REBUILD]),
+      item("TryAnother", ACTION_LABEL[ACTION.TRY_ANOTHER]),
+      item("FillOpen", ACTION_LABEL[ACTION.FILL_OPEN], this.cannotFill),
       { divider: true },
       ...this.optionChoices.map(({ label, value }) => ({
         ...item(`Option:${value}`, `Option ${label}`),
         checked: value === this.optionValue
       })),
       { divider: true },
-      item("StartOver", "Start Over")
+      item("StartOver", ACTION_LABEL[ACTION.START_OVER])
     ];
   }
   /** One of them chosen. */

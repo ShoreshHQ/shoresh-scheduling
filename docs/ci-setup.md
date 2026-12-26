@@ -362,6 +362,17 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   one that is gone fails until it comes off the list, so a restyled file leaves it;
   `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
   Generated Schedule uses for the same job (`skills/style-drift`).
+- **One wording rule for headings, buttons, tabs and menu items** (`npm run check:wording`, also in
+  `npm run lint`; Greg, 2026-12-26): each word is capitalized but a, an, the, and, or, of, to, for, in,
+  on, by in the middle (the first and last word always are). The rule is written once, in
+  `scripts/wording-rule.js`, which `scripts/wording.js` and the browser walks (`app/test/chrome.ts`)
+  both read; changing a word of the rule is one edit there. The check reads every template's
+  headings, buttons, tabs, menu items and their labels, and the names a script gives them
+  (`label`, `closeLabel`, `heading`, `title`, `ACTION_LABEL`, `screenLabels`), and names each offender
+  with how to write it. Sentences, check lines, messages, hints and a camp's own words are not under it;
+  a true exception is a line of `scripts/wording-exceptions.json` with its reason, and an exception
+  that covers nothing fails. It can't see words built while the app runs (`Assign ${t.p("Seats")}`),
+  option labels beside a value, or a string built from pieces: the browser walks check what is on screen.
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
   sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
   (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built

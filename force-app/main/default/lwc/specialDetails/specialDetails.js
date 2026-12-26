@@ -545,7 +545,7 @@ export default class SpecialDetails extends LightningElement {
 
   get putBackLabel() {
     return this.takenOff
-      ? `Put back ${this.name} on ${spokenWeekday(this.takenOff.day)}`
+      ? `Put Back ${this.name} on ${spokenWeekday(this.takenOff.day)}`
       : "";
   }
 

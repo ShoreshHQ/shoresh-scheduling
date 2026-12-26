@@ -34,7 +34,7 @@
               <path
                 d="M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"
               ></path></svg
-            >Choose a file
+            >Choose a File
           </button>
           <span class="import-quiet">.xlsx · .xls · .csv</span>
           <!-- Cells copied from a spreadsheet (INGEST-1.6); ⌘V or Ctrl+V anywhere here does the same -->
@@ -54,7 +54,7 @@
                 d="M5.5 3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-1.5"
               ></path>
               <path d="M6 2h4v2.5H6z"></path></svg
-            >Paste cells
+            >Paste Cells
           </button>
         </template>
         <template lwc:if={showSheetChoice}>
@@ -87,7 +87,7 @@
               disabled={undoing}
               onclick={handleUndo}
             >
-              Undo this import
+              Undo This Import
             </button>
           </template>
         </template>
@@ -139,7 +139,7 @@
             <span role="alert">{choicesFileText}</span>
             <lightning-button
               data-id="bring-in-choices"
-              label="Import choices"
+              label="Import Choices"
               onclick={handleBringInChoices}
             ></lightning-button>
           </div>
@@ -197,7 +197,7 @@
                           onchange={handleDraft}
                         ></lightning-checkbox-group>
                         <lightning-button
-                          label="Use these days"
+                          label="Use These Days"
                           data-id={card.id}
                           data-kind="days"
                           onclick={handleDraftDone}
@@ -219,7 +219,7 @@
                           onchange={handleDraft}
                         ></lightning-input>
                         <lightning-button
-                          label="Use these times"
+                          label="Use These Times"
                           data-id={card.id}
                           data-kind="times"
                           onclick={handleDraftDone}
@@ -439,7 +439,7 @@
                                           data-id={d.id}
                                           onclick={handleKeep}
                                         >
-                                          Keep ours
+                                          Keep Ours
                                         </button>
                                         <button
                                           type="button"
@@ -449,7 +449,7 @@
                                           data-id={d.id}
                                           onclick={handleChange}
                                         >
-                                          Use the file's
+                                          Use the File's
                                         </button>
                                       </span>
                                     </template>
@@ -462,7 +462,7 @@
                                         data-leave={row.leaveOut.key}
                                         onclick={handleLeaveOut}
                                       >
-                                        Leave out
+                                        Leave Out
                                       </button>
                                     </template>
                                   </div>
@@ -518,7 +518,7 @@
                   role="heading"
                   aria-level={section.level}
                 >
-                  Also adding
+                  Also Adding
                 </div>
                 <div class="import-also" data-id="also-add">
                   <template for:each={section.alsoAdd} for:item="item">
@@ -562,7 +562,7 @@
                           data-key={row.key}
                           onclick={handleBringBack}
                         >
-                          Bring back
+                          Bring Back
                         </button>
                       </li>
                     </template>
@@ -629,7 +629,7 @@
           <path d="M8 2.5V10"></path>
           <path d="M5 7l3 3 3-3"></path>
           <path d="M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"></path></svg
-        >Download this list
+        >Download This List
       </button>
     </span>
   </template>
@@ -646,7 +646,7 @@
       <template lwc:if={showDownload}>
         <lightning-button
           data-id="download"
-          label="Download this list"
+          label="Download This List"
           icon-name="utility:download"
           disabled={downloading}
           onclick={handleDownload}

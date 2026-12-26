@@ -409,7 +409,7 @@ describe("c-camp-setup: Electives", () => {
       o6: [
         {
           key: "confirm",
-          label: "Looks right",
+          label: "Looks Right",
           title: "Woodworking: Guessed. Looks right",
           changes: { Proposed__c: false }
         }

@@ -21,7 +21,7 @@ import { draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
 // "Setup changed since the week started" on Manual Build (ADR 0008 part 6): the dots the server
-// works out (SetupMatch), the line under the toolbar, and "Update to match setup", shown first,
+// works out (SetupMatch), the line under the toolbar, and "Update to Match Setup", shown first,
 // one change at a time or all at once. Synthetic camp: draftFixture.
 
 const apex = () => ({ default: jest.fn() });
@@ -385,7 +385,7 @@ describe("c-manual-build: setup changed since the week started", () => {
       [...element.shadowRoot.querySelectorAll("button, lightning-button")].map(
         (b) => (b.label || b.textContent).trim()
       )
-    ).not.toContain("Update to match setup");
+    ).not.toContain("Update to Match Setup");
     // The cells it is about are still listed.
     expect(whyFor(element, "0-1")).toBe("Deleted from setup");
   });

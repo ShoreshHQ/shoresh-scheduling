@@ -42,7 +42,7 @@ describe("c-guide (CORE-6.17)", () => {
   it("is one closed row until opened, and closes again", async () => {
     const element = mount();
     const toggle = $(element, '[data-id="guide-toggle"]');
-    expect(text(toggle)).toBe("Getting started");
+    expect(text(toggle)).toBe("Getting Started");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect($(element, '[data-id="guide-steps"]')).toBeNull();
 
@@ -68,7 +68,7 @@ describe("c-guide (CORE-6.17)", () => {
       "publish"
     ]);
     expect(text(steps[0].querySelector(".step-title"))).toBe(
-      "Give people Shoresh"
+      "Give People Shoresh"
     );
     expect(text(steps[0].querySelector('[data-id="who"]'))).toBe(
       "Salesforce admin"
@@ -128,13 +128,13 @@ describe("c-guide (CORE-6.17)", () => {
     const element = await opened();
     expect(clicks(element, "season")).toEqual([
       ["▾", "New season", "Create season"],
-      ["Roots", "Import last year", "Sample camp (made up).xlsx"]
+      ["Roots", "Import Last Year", "Sample camp (made up).xlsx"]
     ]);
     expect(clicks(element, "week")).toEqual([
-      ["Generated Schedule", "Generate a schedule"]
+      ["Generated Schedule", "Generate a Schedule"]
     ]);
     expect(clicks(element, "electives")).toEqual([
-      ["Electives", "Import a list", "Sample electives (made up).csv"],
+      ["Electives", "Import a List", "Sample electives (made up).csv"],
       [
         "Elective seats",
         "Build",
@@ -180,9 +180,9 @@ describe("c-guide (CORE-6.17)", () => {
     has("campSetup/campSetup.html", "alternative-text={labels.seasonActions}");
     has(
       "generatedSchedule/generatedSchedule.js",
-      '[ACTION.GENERATE]: "Generate a schedule"'
+      '[ACTION.GENERATE]: "Generate a Schedule"'
     );
-    has("listImport/listImport.js", '"Import a list"');
+    has("listImport/listImport.js", '"Import a List"');
     has("electiveSeats/electiveSeats.html", 'label="Build"');
     expect(read("electiveSeats/electiveSeats.html")).toMatch(
       />\s*Import Choices\s*<\/button>/

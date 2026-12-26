@@ -82,7 +82,7 @@ describe("c-menu", () => {
       "Time blocks",
       "Locations",
       "Staff members",
-      "Camp words",
+      "Camp Words",
       "Periods",
       "Anchors",
       "Recurring activities",
@@ -91,7 +91,7 @@ describe("c-menu", () => {
       "Generated Schedule",
       "Manual Build",
       "Elective seats",
-      "Saved versions",
+      "Saved Versions",
       "Settings"
     ]);
   });
@@ -222,7 +222,7 @@ describe("c-menu", () => {
     expect(foot.querySelector(".scheduler-look-mark")).toBeNull();
     expect(foot.querySelector("[class*=mark]")).toBeNull();
     const go = foot.querySelector('[data-id="menu-update-to-match"]');
-    expect(go.textContent.trim()).toBe("Update to match setup");
+    expect(go.textContent.trim()).toBe("Update to Match Setup");
     expect(go.tagName).toBe("BUTTON");
     expect(go.disabled).toBe(false);
     const handler = jest.fn();
@@ -445,7 +445,7 @@ describe("c-menu", () => {
     // Before a season only camp words opens.
     expect(nextScreen("locations", terms, false)).toEqual({
       key: "campWords",
-      label: "Camp words →"
+      label: "Camp Words →"
     });
     expect(nextScreen("campWords", terms, false)).toBeNull();
   });

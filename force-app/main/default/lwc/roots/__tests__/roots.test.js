@@ -212,7 +212,7 @@ describe("c-roots: the table", () => {
         "Time blocks",
         "Locations",
         "Staff members",
-        "Camp words"
+        "Camp Words"
       ],
       [
         "Activities",
@@ -225,7 +225,7 @@ describe("c-roots: the table", () => {
         "Generated Schedule, week 2",
         "Manual Build, week 2",
         "Chug seats",
-        "Saved versions"
+        "Saved Versions"
       ]
     ]);
   });
@@ -543,7 +543,7 @@ describe("c-roots: the camp's workbook", () => {
   it("a camp with setup: the import recedes to Re-import last year, and still opens", async () => {
     const element = await render();
     const imports = $$(element, 'lightning-button[data-id="import"]');
-    expect(imports.map((b) => b.label)).toEqual(["Re-import last year"]);
+    expect(imports.map((b) => b.label)).toEqual(["Re-import Last Year"]);
     const handler = jest.fn();
     element.addEventListener("navigate", handler);
     imports[0].click();
@@ -557,7 +557,7 @@ describe("c-roots: the camp's workbook", () => {
     });
     const imports = $$(element, 'lightning-button[data-id="import"]');
     expect(imports.map((b) => [b.label, b.variant])).toEqual([
-      ["Import last year", "brand"]
+      ["Import Last Year", "brand"]
     ]);
   });
 
@@ -717,8 +717,8 @@ describe("c-roots: the camp's workbook", () => {
       season: { Id: "s1", Name: "Summer 2027" }
     });
     const button = $(element, 'lightning-button[data-id="download-workbook"]');
-    // The desktop's word (RootsHomeScreen.jsx, ImportScreen.jsx: "Download worksheet").
-    expect(button.label).toBe("Download worksheet");
+    // The desktop's word (RootsHomeScreen.jsx, ImportScreen.jsx: "Download Worksheet").
+    expect(button.label).toBe("Download Worksheet");
     button.click();
     await flush();
     expect(saved).toHaveLength(1);

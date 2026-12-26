@@ -342,7 +342,7 @@ describe("c-camp-setup", () => {
       new CustomEvent("change", { detail: { value: "Camp Willow" } })
     );
     validAll(element);
-    button(element, "Create camp").click();
+    button(element, "Create Camp").click();
     await flush();
     await flush();
     expect(sentTo(saveRecords)).toContainEqual({
@@ -1138,11 +1138,11 @@ describe("c-camp-setup", () => {
         const [high, low] = sections(element);
         expect(sections(element).length).toBe(2);
         expect([high.heading, high.showColumns]).toEqual([
-          "High priority",
+          "High Priority",
           true
         ]);
-        expect([low.heading, low.showColumns]).toEqual(["Low priority", false]);
-        expect(high.title).toBe("Activity catalogue: High priority");
+        expect([low.heading, low.showColumns]).toEqual(["Low Priority", false]);
+        expect(high.title).toBe("Activity catalogue: High Priority");
         // Every activity is handed to both, so same-name dots compare across sections.
         expect(high.rows.length).toBe(2);
         expect(low.rows.length).toBe(2);
@@ -1171,7 +1171,7 @@ describe("c-camp-setup", () => {
         const only = sections(element);
         expect(only.map((t) => t.dataset.priority)).toEqual(["Low"]);
         expect([only[0].heading, only[0].showColumns]).toEqual([
-          "Low priority",
+          "Low Priority",
           true
         ]);
         expect([only[0].showsRow("a1"), only[0].showsRow("a2")]).toEqual([
@@ -3867,7 +3867,7 @@ describe("c-camp-setup", () => {
         "Placed in 4 cells in Week 1.",
         "They stay until you change them."
       ]);
-      expect(ask.confirmLabel).toBe("Turn off anyway");
+      expect(ask.confirmLabel).toBe("Turn Off Anyway");
       ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
       await flush();
       expect(q(element, "c-ask")).toBeNull();
@@ -4073,10 +4073,10 @@ describe("c-camp-setup", () => {
     );
     q(element, 'lightning-button[data-id="undo-outside"]').click();
     await flush();
-    // Word walk W4: the button names the action ("Undo import"), never "OK".
+    // Word walk W4: the button names the action ("Undo Import"), never "OK".
     const asked = await answerAsk(element, true);
     expect(asked.heading).toBe("Undo import of Campers from CampMinder?");
-    expect(asked.confirmLabel).toBe("Undo import");
+    expect(asked.confirmLabel).toBe("Undo Import");
     await flush();
     expect(undoImport).toHaveBeenCalledWith({ importId: "i2" });
   });
@@ -4957,7 +4957,7 @@ describe("c-camp-setup", () => {
         ["groups", "Time blocks →"],
         ["timeBlocks", "Locations →"],
         ["locations", "Staff members →"],
-        ["staff", "Camp words →"],
+        ["staff", "Camp Words →"],
         ["campWords", "Activities →"],
         ["activities", "Fixed activities →"],
         ["fixedActivities", "Recurring activities →"],
@@ -5059,7 +5059,7 @@ describe("c-camp-setup", () => {
       expect(items).toContainEqual(["Fixed activities", false]);
       expect(items).toContainEqual(["Recurring activities", false]);
       expect(items).toContainEqual(["Special events", false]);
-      expect(items).toContainEqual(["Saved versions", false]);
+      expect(items).toContainEqual(["Saved Versions", false]);
     });
 
     it("opens the screen a Roots card or attention item points to", async () => {
@@ -6451,8 +6451,8 @@ describe("an archived season", () => {
     ];
     expect(screens.length).toBeGreaterThan(5);
     screens.forEach((screen) => expect(screen.readOnly).toBe(true));
-    // Read-only takes away edits, not downloads: every setup list keeps "Download this list" and
-    // Roots its "Download worksheet"; no list offers "Import a list".
+    // Read-only takes away edits, not downloads: every setup list keeps "Download This List" and
+    // Roots its "Download Worksheet"; no list offers "Import a List".
     const lists = [...element.shadowRoot.querySelectorAll("c-list-import")];
     expect(lists.map((list) => list.dataset.id).sort()).toEqual(
       [

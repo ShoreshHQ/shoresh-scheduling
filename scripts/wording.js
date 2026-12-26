@@ -9,7 +9,8 @@
  * Read in the templates (the same files scripts/style-drift.js reads):
  * - the text of a heading (h1 to h6, role="heading"), a button, a tab, a menu item
  *   (role="tab", role="menuitem") and a summary;
- * - the label of a lightning-button, lightning-button-menu, lightning-menu-item and lightning-tab,
+ * - the label of a lightning-button, lightning-button-menu, lightning-menu-item, lightning-tab and
+ *   our own menu buttons (c-rail-pop, c-rail-sub, c-rail-picker, c-print-menu, c-publish-menu),
  *   the alternative-text of a lightning-button-icon, and the aria-label of a button, tab, menu item or
  *   heading: what a person who can't see it hears says what the button says.
  * Read in the scripts: a string written as a property whose name a template shows as a button, tab,
@@ -50,13 +51,23 @@ const LABEL_TAGS = new Set([
   "lightning-button",
   "lightning-button-menu",
   "lightning-menu-item",
-  "lightning-tab"
+  "lightning-tab",
+  // Our own menu, submenu and picker buttons: the label is the word on the button.
+  "c-rail-pop",
+  "c-rail-sub",
+  "c-rail-picker",
+  "c-print-menu",
+  "c-publish-menu"
 ]);
 const ROLES = new Set(["tab", "menuitem", "heading", "button"]);
 // A property or variable that holds a name for a person to read: label, closeLabel, heading, title.
 const NAMING_KEY = /^(label|heading|title)$|[a-z](Label|Heading|Title)$/;
 // A table that holds names for a person to read, written in capitals: ACTION_LABEL, TAB_LABELS.
 const LABEL_TABLE = /^[A-Z][A-Z_]*LABELS?$/;
+// Functions that answer a table of names for a person to read: every string in it is a name.
+const NAME_FUNCTIONS = new Set(["screenLabels"]);
+// Calls whose argument (counting from 0) is the name of a menu row: item(action, label).
+const NAME_CALLS = { item: 1 };
 const SPLITTING = /<\/?(?:template|lwc:[\w-]+)\b[^>]*>/g;
 
 /**
@@ -126,7 +137,10 @@ function namesInTemplate(html, bound = new Set()) {
     const { name, attrs } = tag;
     const role = attrs["role"];
     const named =
-      TEXT_TAGS.has(name) || (role !== undefined && ROLES.has(role));
+      TEXT_TAGS.has(name) ||
+      (role !== undefined && ROLES.has(role)) ||
+      // The rail's title word, drawn beside the heading that screen readers read instead.
+      (attrs["class"] ?? "").split(/\s+/).includes("scheduler-item_value");
     if (named && !tag.selfClosing) {
       let depth = 1;
       let end = clean.length;
@@ -211,10 +225,40 @@ function namesInScript(source, keys) {
       out.push({ line: node.loc.start.line, kind: key, text: clean });
     }
   };
+  let inTable = false;
   const visit = (node) => {
     if (node === null || typeof node !== "object") return;
     if (Array.isArray(node)) return node.forEach(visit);
     if (typeof node.type !== "string") return;
+    if (
+      node.type === "FunctionDeclaration" &&
+      NAME_FUNCTIONS.has(node.id?.name) &&
+      !inTable
+    ) {
+      // A function that answers a table of names: every string in it is a name.
+      inTable = true;
+      for (const statement of node.body.body) {
+        if (
+          statement.type === "ReturnStatement" &&
+          statement.argument?.type === "ObjectExpression"
+        ) {
+          for (const p of statement.argument.properties)
+            take(p, node.id.name, p.value);
+        }
+      }
+      inTable = false;
+    }
+    if (
+      node.type === "CallExpression" &&
+      NAME_CALLS[node.callee?.name] !== undefined
+    ) {
+      // A menu's row made by a helper: item("FillOpen", "Fill The Open Cells").
+      take(
+        node,
+        node.callee.name,
+        node.arguments[NAME_CALLS[node.callee.name]]
+      );
+    }
     if (node.type === "ObjectExpression") {
       const names = node.properties.map((p) => p.key?.name ?? p.key?.value);
       // A combobox option or a table column is a value or a field, not a button.

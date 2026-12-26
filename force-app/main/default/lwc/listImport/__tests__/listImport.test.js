@@ -205,7 +205,7 @@ describe("c-list-import", () => {
       'button[data-key="deleted|Activity||Canoeing"]'
     );
     expect(button.getAttribute("aria-label")).toBe(
-      "Bring back Canoeing, activity"
+      "Bring Back Canoeing, activity"
     );
     button.click();
     await flush();
@@ -344,10 +344,10 @@ describe("c-list-import", () => {
     // Still a question: nothing answered until it is pressed.
     expect(card.querySelector(".card-done")).toBeNull();
     // CORE-6.12: one phrase, its count what is left.
-    expect($(element, ".import-head").textContent).toBe("Needs a look (1)");
+    expect($(element, ".import-head").textContent).toBe("Needs a Look (1)");
     marked[0].click();
     await flush();
-    expect($(element, ".import-head").textContent).toBe("Needs a look");
+    expect($(element, ".import-head").textContent).toBe("Needs a Look");
     saveOf(element).click();
     await flush();
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
@@ -441,8 +441,8 @@ describe("c-list-import", () => {
     expect(archery.dataset.kind).toBe("changed");
     expect(textOf(archery.querySelector(".old"))).toBe("was Bring arm guards");
     expect(archery.textContent).toContain("clears");
-    expect(choice("Use the file's", archery).getAttribute("aria-label")).toBe(
-      "Use the file's, Archery: Notes: Bring arm guards → none"
+    expect(choice("Use the File's", archery).getAttribute("aria-label")).toBe(
+      "Use the File's, Archery: Notes: Bring arm guards → none"
     );
     expect(textOf($(element, 'button[data-id="change-all"]'))).toBe(
       "Use the file's for all: 1 change, 1 of them clears a value"
@@ -491,7 +491,7 @@ describe("c-list-import", () => {
     const element = await openWith(
       ["Activity,Location,Notes", "Archery,Gym,", "Canoeing,Lake,"].join("\n")
     );
-    choice("Keep ours", $(element, '[data-row="Archery"]')).click();
+    choice("Keep Ours", $(element, '[data-row="Archery"]')).click();
     await flush();
     const save = saveOf(element);
     expect(save.disabled).toBe(false);
@@ -517,12 +517,12 @@ describe("c-list-import", () => {
     });
     $(element, 'button[data-id="undo"]').click();
     await flush();
-    // Word walk W4: the question names the action ("Undo import"), never "OK".
+    // Word walk W4: the question names the action ("Undo Import"), never "OK".
     expect(await answerAsk(element, true)).toEqual({
       heading: "Undo import of activities.csv?",
       // What goes, named (break-and-rebuild N7): never a bare count.
       lines: ["Remove 1 activity and 1 location · put back 1 activity"],
-      confirmLabel: "Undo import",
+      confirmLabel: "Undo Import",
       tone: undefined
     });
     await flush();
@@ -750,7 +750,7 @@ describe("c-list-import", () => {
       ["Activity,Location,Notes", "Archery,Field,x"].join("\n")
     );
     const archery = $(element, '[data-row="Archery"]');
-    choice("Keep ours", archery).click();
+    choice("Keep Ours", archery).click();
     await flush();
     const all = $(element, 'button[data-id="change-all"]');
     expect(textOf(all)).toBe("Use the file's for the other 1");
@@ -810,7 +810,7 @@ describe("c-list-import", () => {
     days.dispatchEvent(
       new CustomEvent("change", { detail: { value: ["Monday", "Friday"] } })
     );
-    buttonNamed(element, "Use these days").click();
+    buttonNamed(element, "Use These Days").click();
     await flush();
     const [start, end] = $$(element, "lightning-input").filter(
       (box) => box.type === "time"
@@ -821,7 +821,7 @@ describe("c-list-import", () => {
     end.dispatchEvent(
       new CustomEvent("change", { detail: { value: "10:30:00.000" } })
     );
-    buttonNamed(element, "Use these times").click();
+    buttonNamed(element, "Use These Times").click();
     await flush();
     const labels = $$(element, '[data-id="also-add"] lightning-input').map(
       (box) => box.label
@@ -936,7 +936,7 @@ describe("c-list-import", () => {
       });
       input.dispatchEvent(new CustomEvent("change"));
       await flush();
-      buttonNamed(element, "Use these days").click();
+      buttonNamed(element, "Use These Days").click();
       await flush();
       // On to the next open question: the times card's first box.
       const next = focused.pop();
@@ -950,7 +950,7 @@ describe("c-list-import", () => {
       end.dispatchEvent(
         new CustomEvent("change", { detail: { value: "10:30:00.000" } })
       );
-      buttonNamed(element, "Use these times").click();
+      buttonNamed(element, "Use These Times").click();
       await flush();
       expect(focused.pop().dataset.id).toBe("save");
       saveOf(element).click();
@@ -1058,8 +1058,8 @@ describe("laid into the screen's own table (decision 56)", () => {
       ...$$(element, ".import-head").map((h) => h.textContent),
       ...table(element).map((part) => part.label)
     ];
-    expect(heads.filter((h) => h.startsWith("Needs a look"))).toEqual([
-      "Needs a look (1)"
+    expect(heads.filter((h) => h.startsWith("Needs a Look"))).toEqual([
+      "Needs a Look (1)"
     ]);
     expect($$(element, "[data-card]")).toHaveLength(1);
     expect(rowsOf(element, "asked")).toEqual([]);
@@ -1141,11 +1141,11 @@ describe("laid into the screen's own table (decision 56)", () => {
         screenKey: "groups",
         setup: GROUPS
       });
-      choice("Use the file's", $(element, '[data-row="Aspen"]')).click();
+      choice("Use the File's", $(element, '[data-row="Aspen"]')).click();
       await flush();
       expect(textOf(saveOf(element))).toBe("Add 1 group, change 1 group");
       const leave = () => $(element, '[data-row="Fern"] button[data-leave]');
-      expect(leave().getAttribute("aria-label")).toBe("Leave out Fern");
+      expect(leave().getAttribute("aria-label")).toBe("Leave Out Fern");
       expect(leave().getAttribute("aria-pressed")).toBe("false");
       leave().click();
       await flush();
@@ -1315,10 +1315,10 @@ describe("the Special events list (SPECIAL-2.3)", () => {
     // A difference is Keep or Change; a new row has Leave out.
     const carnival = $(element, '[data-row="Carnival"]');
     expect(textOf(carnival.querySelector(".old"))).toBe("was Pool");
-    choice("Use the file's", carnival).click();
+    choice("Use the File's", carnival).click();
     await flush();
     const leave = [...element.shadowRoot.querySelectorAll("button")].find(
-      (b) => b.getAttribute("aria-label") === "Leave out Maccabiah"
+      (b) => b.getAttribute("aria-label") === "Leave Out Maccabiah"
     );
     leave.click();
     await flush();
@@ -1348,7 +1348,7 @@ describe("the Special events list (SPECIAL-2.3)", () => {
   });
 });
 
-describe("Download this list", () => {
+describe("Download This List", () => {
   function panel(setup) {
     const element = createElement("c-list-import", {
       is: ListImport
@@ -1506,7 +1506,7 @@ describe("Import worksheet (Roots)", () => {
     element.terms = buildTerms(camp().labels);
     document.body.appendChild(element);
     expect($(element, 'lightning-button[data-id="open"]').label).toBe(
-      "Import worksheet"
+      "Import Worksheet"
     );
     expect($(element, 'lightning-button[data-id="download"]')).toBeNull();
   });
@@ -1550,7 +1550,7 @@ describe("Import worksheet (Roots)", () => {
       })
     );
     choice(
-      "Use the file's",
+      "Use the File's",
       $(element, '[data-section="section-weeks"]')
     ).click();
     await flush();
@@ -1592,19 +1592,19 @@ describe("Import worksheet (Roots)", () => {
       $(element, '[data-section="section-groups"] [data-id="unchanged"]')
         .textContent
     ).toMatch(/^\s*\d+ the same as here\s*$/);
-    expect(choice("Use the file's", weeks).getAttribute("aria-pressed")).toBe(
+    expect(choice("Use the File's", weeks).getAttribute("aria-pressed")).toBe(
       "false"
     );
-    expect(choice("Use the file's", weeks).getAttribute("aria-label")).toBe(
-      "Use the file's, Opening week: Name: Week 1 → Opening week"
+    expect(choice("Use the File's", weeks).getAttribute("aria-label")).toBe(
+      "Use the File's, Opening week: Name: Week 1 → Opening week"
     );
     expect(weeks.querySelector("h4").textContent).toBe("Weeks");
-    choice("Use the file's", weeks).click();
+    choice("Use the File's", weeks).click();
     await flush();
-    expect(choice("Use the file's", weeks).getAttribute("aria-pressed")).toBe(
+    expect(choice("Use the File's", weeks).getAttribute("aria-pressed")).toBe(
       "true"
     );
-    expect(choice("Keep ours", weeks).getAttribute("aria-pressed")).toBe(
+    expect(choice("Keep Ours", weeks).getAttribute("aria-pressed")).toBe(
       "false"
     );
     const save = saveOf(element);
@@ -1757,7 +1757,7 @@ describe("Import worksheet (Roots)", () => {
       );
       expect($(element, 'tr[data-kind="new"]')).toBeNull();
       const button = $(element, 'lightning-button[data-id="bring-in-choices"]');
-      expect(button.label).toBe("Import choices");
+      expect(button.label).toBe("Import Choices");
       const heard = jest.fn();
       element.addEventListener("bringinchoices", heard);
       button.click();

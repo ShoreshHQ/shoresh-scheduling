@@ -1016,7 +1016,7 @@ export default class ImportScreen extends LightningElement {
         ...item,
         detail,
         place: item.kind === "Location" ? `place|${item.name}` : "",
-        bringBackLabel: `Bring back ${item.name}, ${detail}`
+        bringBackLabel: `Bring Back ${item.name}, ${detail}`
       };
     });
   }

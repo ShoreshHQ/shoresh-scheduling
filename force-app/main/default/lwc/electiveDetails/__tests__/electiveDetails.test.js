@@ -181,7 +181,7 @@ describe("c-elective-details", () => {
     const focus = jest.spyOn(HTMLElement.prototype, "focus");
     expect(element.open("o1")).toBe(true);
     await flush();
-    expect(q(element, "[data-heading]").textContent).toBe("Pottery details");
+    expect(q(element, "[data-heading]").textContent).toBe("Pottery Details");
     expect(focus.mock.instances).toContain(q(element, "[data-heading]"));
     focus.mockRestore();
     expect(element.openOfferingId).toBe("o1");

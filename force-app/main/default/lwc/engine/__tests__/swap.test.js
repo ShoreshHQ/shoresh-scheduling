@@ -1,4 +1,4 @@
-// Greg's swap test (2026-10-27): after "Import last year", a director removes one activity
+// Greg's swap test (2026-10-27): after "Import Last Year", a director removes one activity
 // (Sports) and adds one (Adventure Baseball) with exactly the same settings and groups. The next
 // Generate should give the same week with Sports' cells now Adventure Baseball and nothing else
 // moved: an activity identical in all but its name is the same input (wiki decision: same inputs,

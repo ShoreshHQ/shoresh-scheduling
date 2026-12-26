@@ -230,6 +230,10 @@ jobs:
         # scripts/terms-gate.js (CORE-6.36): every screen action, web address and Flow action asks
         # TermsGate.require() first, so the terms gate can't be skipped by calling Apex directly.
         run: npm run check:terms-gate
+      - name: Every heading, button, tab and menu item follows the wording rule
+        # scripts/wording.js reads the screens' templates and scripts against scripts/wording-rule.js
+        # (capitalize each word but a, an, the, and, or, of, to, for, in, on, by): Greg, 2026-12-26.
+        run: npm run check:wording
       - name: Install Salesforce CLI and Code Analyzer
         id: install-sf
         run: |

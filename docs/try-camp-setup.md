@@ -20,17 +20,17 @@ A walkthrough of the Shoresh page in the test org (a scratch org). Takes about
 
 The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 
-1. Type a camp name (for example _Camp Willow_) and click **Create camp**.
+1. Type a camp name (for example _Camp Willow_) and click **Create Camp**.
 2. On the left is the Shoresh menu. At its top is the camp row: the camp name, and under it a
    small **▾** (**Season actions**, which holds **New season**). Below it is the menu (Roots; **Camp**: Weeks, Programs, Divisions, Groups, Time blocks, Locations,
    Camp words; **Activities & Events**: Activities, Fixed activities, Recurring activities, and
    Special events marked **Coming**; **Schedules**: **Generated Schedule**, **Manual Build**,
-   **Elective seats** and **Saved versions**). Until there is a season, only
-   **Camp words** can be opened; the rest is greyed out (the **Schedules** title too). The middle shows **Start a new season**.
+   **Elective seats** and **Saved Versions**). Until there is a season, only
+   **Camp Words** can be opened; the rest is greyed out (the **Schedules** title too). The middle shows **Start a new season**.
 
 ## 3. Use your camp's own words
 
-1. In the menu, click **Camp words**. One row per word, in sections (Camp, Activities,
+1. In the menu, click **Camp Words**. One row per word, in sections (Camp, Activities,
    Electives, Schedules): the standard word, then a box with the standard word in grey.
 2. In the **Group** row's box type _Bunk_. _Bunks_ appears beside it: Shoresh guessed the
    plural. In the **Division** row type _Unit_ (it guesses _Units_). In the **Elective** row (the
@@ -60,8 +60,8 @@ The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
    - **The hand** along the bottom: a card for each thing that needs a look. Here: **Weeks**,
      _none yet_; **Programs**, _none yet_; **Activities**, _none yet_. A calm camp has an empty
      hand;
-   - **Import last year** at the bottom, the blue button (section 14). Once the season has
-     units, bunks or time blocks it becomes a quiet **Re-import last year** link instead.
+   - **Import Last Year** at the bottom, the blue button (section 14). Once the season has
+     units, bunks or time blocks it becomes a quiet **Re-import Last Year** link instead.
    - In the menu, a small **!** beside Weeks, Programs, Units, Bunks, Time blocks, and
      Activities: each is still empty, and building a schedule needs it. As each gets its
      first rows it turns to a green **✓** (Locations, Fixed and Recurring activities get the
@@ -107,9 +107,9 @@ it or press **Escape**.
    is saved as you leave the row.
 5. **Two people at once.** Open the Shoresh Scheduling tab in a second browser window. In the first,
    rename Week 1 to _First week_ and press **Enter**. In the second (not reloaded), rename
-   Week 1 to _Week one_ and press **Enter**. A box **Changed by someone else** shows
-   _Week one · Name_ with **Theirs** _First week_ and **Yours** _Week one_. **Keep theirs**
-   keeps _First week_; **Use yours** saves _Week one_. Nothing is overwritten without you
+   Week 1 to _Week one_ and press **Enter**. A box **Changed by Someone Else** shows
+   _Week one · Name_ with **Theirs** _First week_ and **Yours** _Week one_. **Keep Theirs**
+   keeps _First week_; **Use Yours** saves _Week one_. Nothing is overwritten without you
    seeing it. Changing a different column of the same week in each window just saves both.
 
 ## 6. A program, its time blocks, units, and bunks
@@ -168,7 +168,7 @@ it or press **Escape**.
 3. Point at Soccer's row: a trash can and a **›** appear at its end. Click the **›** (_Soccer
    details_). Soccer's details open in a panel on the right of the table, with Soccer's row
    marked and the cursor on the panel's heading, _Soccer_. Tick **Outdoors**: it is saved at
-   once (**✓ Saved** beside the heading). A **Needs a look** row at the top of the
+   once (**✓ Saved** beside the heading). A **Needs a Look** row at the top of the
    screen, with a small bronze dot, says _Soccer: Outdoors and has no rain plan._ (Roots lists it too.) In the panel,
    set **Rain plan** to _Gym games_; it goes away. (Soccer's own name is not offered as its
    rain plan.) The **Rain plan** list offers only indoor activities: Soccer, being outdoors,
@@ -193,9 +193,9 @@ it or press **Escape**.
 7. **Two people at once, in the details.** Open the Shoresh Scheduling tab in a second browser window,
    on **Activities**, with Swim's details open in both. In the first, set **Length** to 2 and
    press **Enter**. In the second (not reloaded), set **Length** to 3 and press **Enter**. A
-   box **Changed by someone else** shows _Swim · Length_ with **Theirs** _2_ and **Yours**
-   _3_, as the tables do (section 5). **Keep theirs** (or Escape) shows 2 and saves nothing;
-   **Use yours** saves 3. Nothing is overwritten without you seeing it. Put Length back to 1.
+   box **Changed by Someone Else** shows _Swim · Length_ with **Theirs** _2_ and **Yours**
+   _3_, as the tables do (section 5). **Keep Theirs** (or Escape) shows 2 and saves nothing;
+   **Use Yours** saves 3. Nothing is overwritten without you seeing it. Put Length back to 1.
 8. Try deleting the **Pool** (trash can in the Locations table). Shoresh refuses: Swim happens
    there; choose another location for Swim first. Try deleting **Gym games**: refused,
    because it is Soccer's rain plan.
@@ -205,7 +205,7 @@ it or press **Escape**.
    lists _Pool · Bunks that fit: 1 · 1 activity here_ and _pool · Bunks that fit: 2 · 1
    activity here_, with **Bunks that fit** at 2. (If you renamed Location on Camp words, the
    button and question use your word.) Choose _Pool_ and click **Merge**. One Pool is left,
-   fitting 2, and on **Activities** Gym games is now at the Pool. (**Keep separate** or
+   fitting 2, and on **Activities** Gym games is now at the Pool. (**Keep Separate** or
    Escape leaves both as they are.) Put Gym games back in the Gym, and the Pool back to 1.
 
 ## 9. Weeks something doesn't run
@@ -232,7 +232,7 @@ activities and from each other. Clashes are refused, never just shown.
    Period 1, and press **Enter**. It runs every week. Its length (1) and location (none) are
    in its details: the **›** at the end of the row opens them under it, saved with the row.
    Add a second one, _Lunch break_ in Lunch.
-2. A **Needs a look** column appears while a row needs it: on Lunch break it says _Bunk 2 is morning only and is left out._
+2. A **Needs a Look** column appears while a row needs it: on Lunch break it says _Bunk 2 is morning only and is left out._
    Bunk 2 is not at camp in the afternoon, so Lunch break leaves it out rather than refusing.
 3. On **Roots**, the wide **Fixed activities** card now counts 2 and names them. Click it to
    come back.
@@ -347,7 +347,7 @@ save one), so first add a made-up one.
    Week 1 back if it was deleted).
 
 2. Reload the Shoresh Scheduling tab. A **Camp** picker appears at the top: choose _Sample Camp (made
-   up)_. Click **Saved versions** in the menu.
+   up)_. Click **Saved Versions** in the menu.
 3. The newest version opens by itself. The toolbar shows **Week** (_Week 1_), the **Daily View
    / Group View / Activity View** toggle (as on the desktop), and, on the right after a
    divider, **Versions**. A blue strip says _Imported from sample-week.xlsx (made up) · Imported ·
@@ -400,28 +400,28 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 1. Choose **New season** from **Season actions** (the **▾** in the menu's camp row), name it
    _Import test_ (any dates), and click
    **Create season**. You land on Roots.
-2. Click **Import last year** at the bottom of Roots. The import screen is one large shaded
+2. Click **Import Last Year** at the bottom of Roots. The import screen is one large shaded
    well: an upload arrow, _Drop last year's files_, _.xlsx · .xls · .csv_, and a **Choose
    files** button. Along the top: **‹ Roots** (the way back) and _Import last year_.
-3. Click **Choose files**, go to the project folder, then `docs`, `samples`, `import`, and
+3. Click **Choose Files**, go to the project folder, then `docs`, `samples`, `import`, and
    pick `maple-grove-2026-all-camp.xlsx`. (Or drag the file onto the well. You can pick
    several files at once.)
 4. One page now shows what Shoresh found. Nothing is added yet. The file's name is at the top,
-   and on the right **Start again** and a green button, _1 question left_, greyed out.
+   and on the right **Start Again** and a green button, _1 question left_, greyed out.
    - **Needs a look 1**: one row per question, each with a small bronze dot at its top
      right until it is answered; the count drops as you answer. _Are “Music” and “Musik” the same activity?_ (Musik is a
      planted typo.) Click **Same: call it “Music”**: it stays, raised, and the dot goes.
      Clicking another answer in the row changes it. Point at an answer to see what it means.
      Library time is not asked: all of Juniors have it at Period 4 on Wednesday, so it comes
      in as a recurring activity (docs/import/classification.md, rule 2).
-   - **Comes in**: a tile per kind with how many will be added: 6 bunks, 2 units, 7 time
+   - **Comes In**: a tile per kind with how many will be added: 6 bunks, 2 units, 7 time
      blocks, 7 activities, 1 fixed activity, 2 recurring activities, 1 elective set, 1 program.
      Click a tile to see its names under the tiles (click it again to close them).
    - **Programs for these bunks**: _A new program_ (this season has none yet). **Unit for
      each new bunk**: each bunk with its unit from the file (_Juniors_ or _Seniors_). Shoresh
      chose these itself, so they are not questions, but any can be changed here. (When a file
      does not say a bunk's unit and the program already has units, nothing is chosen: the
-     bunk's dropdown is then a question in **Needs a look**.)
+     bunk's dropdown is then a question in **Needs a Look**.)
    - **Elective sets** (or your camp's word for them): _Chugim_, _Read as electives: Tuesday,
      Period 6, every bunk. No choices in the file: add them later._ **Electives** is pressed;
      **Not electives** beside it would set Chugim up as what its cells show instead. Shoresh
@@ -438,20 +438,20 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 5. With both questions answered, the green button says exactly what will happen: **Add 27**.
    (While a question is unanswered it says how many are left, and cannot be clicked.)
 6. Click **Add 27**.
-7. The same page now shows what was **Added 27** as tiles, **Not set up yet**, and **Good to
-   know**. Along the top: **Undo this import** and **Done**. Click **Done** to go back to Roots.
+7. The same page now shows what was **Added 27** as tiles, **Not Set Up Yet**, and **Good to
+   know**. Along the top: **Undo This Import** and **Done**. Click **Done** to go back to Roots.
 8. Roots now shows the cards filled in. Open **Fixed activities** (Lunch, at Lunch) and
    **Recurring activities** (Morning meeting on Mondays for everyone; Library time on
    Wednesdays for Juniors), and **Activities** (Boating two blocks long, for Seniors only).
 
 **Adding to a season that already has setup**
 
-9. Back on Roots, click **Re-import last year** (the season has setup now, so it is a quiet
+9. Back on Roots, click **Re-import Last Year** (the season has setup now, so it is a quiet
    link at the bottom). This time pick **all eight files** at
    once (the workbook, the six bunk CSVs, and the by-activity CSV).
 10. The top says _maple-grove-2026-all-camp.xlsx + 7_. **Files** shows each file's layout:
     _All camp_, _By group_ (each bunk's file, named after the file: _Bunk 1_ …), and _By
-    activity_. **Comes in** has nothing to count: Shoresh matched everything by name and time
+    activity_. **Comes In** has nothing to count: Shoresh matched everything by name and time
     and adds nothing twice. The similar-name question now reads _Are “Musik” and “Music” the
     same activity?_ with **Same: use “Music”** (Music is already set up). Click it.
 11. One more question: _The files disagree about Bunk 3, Tuesday, Period 2. Which is right?_
@@ -469,18 +469,18 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
     would (two weeks), and asks only which one last year's schedule is: _Which week is last
     year's schedule?_ with _Week 1 (starts Jun 28)_ and _Week 2 (starts Jul 5)_. Pick
     _Week 1_. **Good to know** says the season's 2 weeks are added from its dates, and
-    **Comes in** has a _2 Weeks_ tile. (Undo in step 15 removes them too.) **Last year's
+    **Comes In** has a _2 Weeks_ tile. (Undo in step 15 removes them too.) **Last year's
     schedule** shows a small picture of the week beside _Week 1 (Main)_ and _Kept as a version,
     Imported from maple-grove-2026-all-camp.xlsx_.
-14. After the green button, **Last year's schedule** shows _Imported from
+14. After the green button, **Last Year's Schedule** shows _Imported from
     maple-grove-2026-all-camp.xlsx_, _Week 1 (Main)_ and _Open it on Saved versions_. (**Undo this
     import** at the top would take the whole import back now; step 15 does it from Roots
-    instead.) Click **Done**, then **Saved versions**: the version
+    instead.) Click **Done**, then **Saved Versions**: the version
     opens, with Lunch and Morning meeting as fixed and recurring activities, Chugim as the
     elective set (one wide cell across the bunks), and the Zoo trip and Field day marked _not
     set up yet_.
-15. Back on Roots, under **Import last year**: _Last import: maple-grove-2026-all-camp.xlsx,
-    <date and time>_ and **Undo last import**. Change something the import added first (for
+15. Back on Roots, under **Import Last Year**: _Last import: maple-grove-2026-all-camp.xlsx,
+    <date and time>_ and **Undo Last Import**. Change something the import added first (for
     example, on **Activities**, make _Swim_ two blocks long and save). Then click **Undo last
     import** and confirm. The message says what was removed, and that _Swim_ was kept because
     it was changed since. Everything else the import added, the version included, is gone.
@@ -498,23 +498,23 @@ section 14 are in `docs/samples/lists` (do section 14 first, in the _Import test
 
 **Locations**
 
-1. Open **Locations**. Under the heading, click **Import a list**. A box opens: _Import
-   Locations_, a **Choose a file** button, and _.xlsx · .xls · .csv_.
+1. Open **Locations**. Under the heading, click **Import a List**. A box opens: _Import
+   Locations_, a **Choose a File** button, and _.xlsx · .xls · .csv_.
 2. Choose `docs/samples/lists/maple-grove-locations.csv`.
 3. The box shows the file's name, then:
    - **Columns**: each heading in the file with the column it fills (_Location_, _Location
      type_, _Groups that fit_, _Notes_). A heading Shoresh doesn't know is tagged **Not used**;
      its dropdown can point it at a column, and the choice is tagged **Remembered** next time.
-   - **Also adding**: _Indoors · location type_, _Outdoors · location type_, _Waterfront ·
+   - **Also Adding**: _Indoors · location type_, _Outdoors · location type_, _Waterfront ·
      location type_, ticked and greyed out.
    - **New (4)**: Pool, Lake, Art room, Field.
    - **Can't read**: _Row 6 · Gym · Groups that fit: "two" is not a whole number_.
 4. The button at the bottom says **Add 4**. Click it. The box says _Saved_, with what was added
-   (3 location types, 4 locations), and **Undo this import**. Click **Close**.
+   (3 location types, 4 locations), and **Undo This Import**. Click **Close**.
 
 **Activities**
 
-5. Open **Activities**, click **Import a list**, and choose
+5. Open **Activities**, click **Import a List**, and choose
    `docs/samples/lists/maple-grove-activities.csv`.
 6. **Columns**: _Colour_ is tagged **Not used**. Leave it.
 7. **Questions** (Save waits for them):
@@ -522,7 +522,7 @@ section 14 are in `docs/samples/lists` (do section 14 first, in the _Import test
      _✓ Same: “Music”_; **Change** reopens it.
    - _“Middlers” is new. What is it?_ Click **Division in Main** (your camp's word for division,
      such as Unit).
-8. **Also adding** lists what saving would add: _Gaga pit · location_ and _Middlers · unit_ for
+8. **Also Adding** lists what saving would add: _Gaga pit · location_ and _Middlers · unit_ for
    the new Gaga row. A rain plan that isn't set up (_Movies_, Boating's) joins it once you choose
    **Change** for Boating's rain plan. It is added as an activity added by hand would be, and
    its tick can be taken off: the row is then saved without that rain plan, and the summary
@@ -536,14 +536,14 @@ section 14 are in `docs/samples/lists` (do section 14 first, in the _Import test
 11. When nothing is waiting, the button at the bottom says what it will do (for example
     **Add 1, change 4**). Click it. Click the **›** at the end of Archery's row: in its details
     beside the table, _Who can do it_ now shows what the file said.
-12. Click **Undo this import** and confirm. What the list added is removed, and the activities
+12. Click **Undo This Import** and confirm. What the list added is removed, and the activities
     it changed go back to how they were, including who can do them. Anything you edited in the
     meantime stays, and the message names it.
 
 ## 16. Import a list on a program's screens
 
 Program days, Units, Bunks, Time blocks, Fixed activities, and Recurring activities each have
-**Import a list** too. Each row says its program in a **Program** column; a camp with one
+**Import a List** too. Each row says its program in a **Program** column; a camp with one
 program can leave the column out. Made-up lists are in `docs/samples/lists` (after section 14,
 in the _Import test_ season, in this order).
 
@@ -552,7 +552,7 @@ in the _Import test_ season, in this order).
    weekends included). Click **Add 2**.
 2. **Units** (`maple-grove-units.csv`): _Middlers_ is new. _“Explorers” is a new program.
    Which days?_ Monday to Friday start ticked; untick Tuesday and Thursday and click **Use
-   these days**; _Explorers_ then shows under **Also adding**,
+   these days**; _Explorers_ then shows under **Also Adding**,
    with its days. Click **Add 3**.
 3. **Bunks** (`maple-grove-bunks.csv`): _Bunk 3 · Unit: Juniors → Seniors_ (Keep or Change;
    Change moves it, within its program). _Bunk 7_ is new. _Bunk 8_ is under **Not imported**
@@ -561,25 +561,25 @@ in the _Import test_ season, in this order).
    _“Late pickup” at 6:00–6:30: morning or evening?_ (answer **Evening**). _Swim time_ is
    under **Not imported** (_End is before Start_).
 5. **Fixed activities** (`maple-grove-fixed.csv`): _Lunch_ gets a location, _Dining hall_,
-   under **Also adding**. _“Snack break” is a new time block in Main. When is it?_ Fill in
-   Start and End and click **Use these times**.
+   under **Also Adding**. _“Snack break” is a new time block in Main. When is it?_ Fill in
+   Start and End and click **Use These Times**.
 6. **Recurring activities** (`maple-grove-recurring.csv`): _Morning meeting · Runs on:
    Monday → Monday, Wednesday_. _Rest hour_ is for Juniors and Middlers. A day a program
    doesn't run is asked, not refused: _Main doesn't run on Saturday: Campfire_ with **Add
    Saturday to Main**, **Without Saturday**, or **Leave it out for now**.
-7. Each screen's import is undone on its own by **Undo this import**, or Roots' **Undo last
+7. Each screen's import is undone on its own by **Undo This Import**, or Roots' **Undo last
    import**, including a bunk moved and who a recurring activity covers.
 
 ## 17. Download a list, or the whole camp
 
-1. Open **Activities**. Next to **Import a list** is **Download this list**. Click it: an Excel
+1. Open **Activities**. Next to **Import a List** is **Download This List**. Click it: an Excel
    file _Activities - Import test.xlsx_ is saved. It has the screen's columns, one row per
-   activity, in the same layout **Import a list** reads.
+   activity, in the same layout **Import a List** reads.
 2. Open it, change one activity's _Times a week: at least_, save it, and import it with
-   **Import a list**. The box shows that one difference and nothing else.
-3. On a screen with nothing set up yet, **Download this list** gives the headings only: a
+   **Import a List**. The box shows that one difference and nothing else.
+3. On a screen with nothing set up yet, **Download This List** gives the headings only: a
    template to fill in.
-4. On **Roots**, click **Download worksheet**. The file _Import test -
+4. On **Roots**, click **Download Worksheet**. The file _Import test -
    worksheet.xlsx_ has a sheet per setup screen (Programs, Units, Bunks, Time blocks,
    Locations, Activities, Fixed activities, Recurring activities, in your camp's words), then
    _Location types_, _Camp words_, _Weeks_, and _Runs in_ (a Yes or No under each week, as the
@@ -589,7 +589,7 @@ in the _Import test_ season, in this order).
 
 ## 18. Import the whole camp worksheet on Roots
 
-1. On **Roots**, click **Download worksheet** (section 17), then **Import worksheet**
+1. On **Roots**, click **Download Worksheet** (section 17), then **Import Worksheet**
    and choose that file. One box shows every sheet as its own section, and _Nothing to change_.
 2. Open the worksheet in Excel and make four changes:
    - _Weeks_: rename _Week 1_ to _Opening week_, and on _Runs in_ rename that column too.
@@ -602,7 +602,7 @@ in the _Import test_ season, in this order).
    from this file**). The save button says what it will do, for example _Add 1, change 3_.
 4. Save. The week is renamed, the activity is off that week, Kayak is added, and the menu
    says Cabins.
-5. Click **Undo this import** (or Roots' **Undo last import**). All four changes are put back
+5. Click **Undo This Import** (or Roots' **Undo Last Import**). All four changes are put back
    together, including the camp words.
 6. Rename a sheet (for example _Weeks_ to _Dates_) and import again: it is still read, by
    what it holds. A sheet of your own that Shoresh can't read shows under _Sheets not read_.
@@ -657,10 +657,10 @@ This uses the made-up camp from section 13. If you haven't run that script yet, 
 12. **Two people at once.** Open the Shoresh Scheduling tab in a second browser window (or have someone
     else open it), both on Manual Build, Week 1. In window A, place Soccer in Bunk 4's Period 5.
     In window B, which still shows that cell as Open, place Art in the same cell. Window B asks
-    **Changed by someone else** and shows _Bunk 4 · Monday · Period 5_, _Theirs: Soccer_,
+    **Changed by Someone Else** and shows _Bunk 4 · Monday · Period 5_, _Theirs: Soccer_,
     _Yours: Art_.
-    - **Keep theirs** leaves Soccer.
-    - **Use yours** puts Art there.
+    - **Keep Theirs** leaves Soccer.
+    - **Use Yours** puts Art there.
 
     Nothing is overwritten without asking. Two people working on different bunks of the same
     day never see this. The other window shows your changes when it saves its next edit, or
@@ -673,7 +673,7 @@ This uses the made-up camp from section 13. If you haven't run that script yet, 
     **Week 1** under **Weeks** on Bunk 1 (point at the row to see a tick per week). Because Bunk 1 already has things placed in
     Week 1, Shoresh asks before saving: _Turn off "Bunk 1" for Week 1?_,
     _Placed in N cells in Week 1._ and _They stay until you change them._, with **Cancel**
-    (where the keyboard starts) and **Turn off anyway**. Cancel saves nothing and puts the
+    (where the keyboard starts) and **Turn Off Anyway**. Cancel saves nothing and puts the
     tick back, with the keyboard back on it. The same question comes for an
     activity or a location placed that week. A bunk, activity, or location with nothing placed
     that week switches off without asking.
@@ -729,11 +729,11 @@ Same made-up camp, Manual Build, Week 1.
      twice in A: the second asks before clearing B's _Soccer_). Redo does the same;
    - a swap or move in window A, after B changed both cells, asks once, listing each cell that
      differs (_Theirs_ and _Yours_ for each);
-   - if B's activity is longer than the cell you changed, the part of it **Use yours** would clear
+   - if B's activity is longer than the cell you changed, the part of it **Use Yours** would clear
      is listed too (_Bunk 1 · Monday · Lunch · Theirs: Boating · Yours: Open_). Every cell B
      changed is shown before anything of B's is replaced;
-   - **Keep theirs** leaves all of B's changes, and that step drops out of Undo;
-   - **Use yours** makes your change; every cell of B's it replaces is listed. Undo then brings
+   - **Keep Theirs** leaves all of B's changes, and that step drops out of Undo;
+   - **Use Yours** makes your change; every cell of B's it replaces is listed. Undo then brings
      B's back.
 10. **Deleting a week with a Manual Build.** On the **Weeks** screen, click delete on Week 1.
     The confirmation now says _That includes its Manual Build and 1 saved version._ (or
@@ -824,12 +824,12 @@ separate schedule for the same week: nothing here changes Manual Build, and Manu
 doesn't change this one.
 
 1. **The menu and Roots.** Reload the Shoresh Scheduling tab. The menu's last section, **Schedules**, reads
-   **Generated Schedule**, **Manual Build**, **Elective seats**, **Saved versions**, with no _Coming_ (the two schedules are listed by
+   **Generated Schedule**, **Manual Build**, **Elective seats**, **Saved Versions**, with no _Coming_ (the two schedules are listed by
    name, as on the desktop: the order means nothing). On Roots, **Build or generate the
    schedule** now holds two buttons side by side, **Generated Schedule →** and **Manual
    Build →**. Click **Generated Schedule →**.
 2. **A week not generated yet.** The **Week** picker shows _Week 1_. In the middle of the page:
-   _Let the app propose one_ and one button, **Generate a schedule**. Nothing else yet. (In a
+   _Let the app propose one_ and one button, **Generate a Schedule**. Nothing else yet. (In a
    camp still missing its basics, such as activities or bunks, the page says instead what is
    still needed, as Manual Build does, with links and a **Set up …** button.)
 3. **Generate.** Click it. A thin bar under the toolbar shows a short stripe moving along it,
@@ -840,8 +840,8 @@ doesn't change this one.
    every cell where a bunk is at camp holds an activity. Lunch, Morning meeting and Library time
    are where setup puts them, and cells where a bunk isn't at camp are hatched, as in Manual Build.
 4. **The toolbar** is now one row, as on the desktop: the **Week** picker, the three views,
-   **Undo** and **Redo**, then **Rebuild**, **Fill the open cells**, **Try another**, an
-   **Option** picker showing 1, **Lock**, and on the right **Start over**. The activity list is on
+   **Undo** and **Redo**, then **Rebuild**, **Fill the Open Cells**, **Try Another**, an
+   **Option** picker showing 1, **Lock**, and on the right **Start Over**. The activity list is on
    the left of the grid, as in Manual Build.
 5. **What needs a look.** A cell that had to bend a rule (Shoresh never leaves a cell empty when something
    can go there) is listed in **Build**, which rule, for example _Over its weekly limit_
@@ -855,7 +855,7 @@ doesn't change this one.
    the tile again to turn that off. **Review all** shows every line. Click a line: the grid
    shows that bunk's week (Group View) and the outlines go.
 7. **Try another.** Click it: a new week is built and saved straight away, with no question,
-   and **Option** shows 2. Click **Try another** again: option 3. Now open **Option** and pick
+   and **Option** shows 2. Click **Try Another** again: option 3. Now open **Option** and pick
    1: the very first week comes back, exactly as it was (the same week, option and setup always
    give the same schedule).
 8. **Rebuild.** Click it. Nothing is asked: the week as it was is saved to **Versions** first,
@@ -875,7 +875,7 @@ doesn't change this one.
     Schedule, Week 1, and put the two windows side by side.
     1. In the **first** window, click **Rebuild** (on a big week, so it is still showing
        _Generating…_ for a few seconds).
-    2. While it builds, click **Try another** in the **second** window. It saves.
+    2. While it builds, click **Try Another** in the **second** window. It saves.
     3. When the first window's build ends, a bronze-bordered box says _Someone else changed
        this schedule since you opened it._ with a **Reload** button, and nothing of yours was
        saved. (Coming back to a window reads the week first when nothing is under way, so the
@@ -886,11 +886,11 @@ doesn't change this one.
     the arrow keys to reach Bunk 1's Period 2. Open the **Lock** menu (lock icon) in the toolbar:
     it offers _Lock Bunk 1 · Monday · Period 2_, _Lock Monday_ and _Lock Bunk 1 · Monday_. Choose
     the first: a small lock appears in that cell's top left corner, and nothing else changes.
-    Click **Try another**: every other cell may change, the locked one stays. Open the menu
+    Click **Try Another**: every other cell may change, the locked one stays. Open the menu
     again: it now offers _Unlock Bunk 1 · Monday · Period 2_.
 14. **Lock a day or a bunk.** Choose _Lock Monday_: every Monday cell holding an activity gets the
     lock (Open cells and Lunch don't). In Group View the menu offers the bunk shown (_Lock Bunk
-    2_). **Rebuild** keeps locked cells as they are; **Start over** says _Clears the N
+    2_). **Rebuild** keeps locked cells as they are; **Start Over** says _Clears the N
     activity cells and every lock in Week 1._ The legend under the grid shows the lock.
 15. **Keep a cell empty.** Reach an Open cell (after Start over, any) and choose _Lock …_ on it:
     it no longer says _Open_ (it shows only its lock: kept empty on purpose), it stays empty
@@ -1013,7 +1013,7 @@ This uses the made-up camp's Week 1 from sections 19 to 25.
 This uses the made-up camp's Week 1 on **Generated Schedule** (section 23).
 
 1. Open **Generated Schedule**, Week 1 (generate it first if it isn't). Last on the toolbar, after
-   **Start over**, is a blue **Publish** button. If Week 1 was published from Manual Build in
+   **Start Over**, is a blue **Publish** button. If Week 1 was published from Manual Build in
    section 26, it already says _Published from Manual Build Oct 18, … by_ your name _· changed since_, with
    **Unpublish** beside it: a week has one published schedule, whichever screen published it.
 2. Click **Publish**. If cells are still Open or an activity needs a look, a box asks first, as on
@@ -1042,14 +1042,14 @@ This uses the made-up camp's Week 1 on **Generated Schedule** (section 23).
 
 This uses the made-up camp's Week 1 on **Generated Schedule** (sections 23 and 27).
 
-1. Open **Generated Schedule**, Week 1. After **Start over**, set off by a thin line, is
+1. Open **Generated Schedule**, Week 1. After **Start Over**, set off by a thin line, is
    **Versions** (then **Publish**). Click it: the week's versions, newest first, from both
    screens: _Before Rebuild_ (_Generated Schedule · Auto-saved_), anything saved on Manual Build
    (_Manual Build_), and the copies no longer published, named _Published Oct 18, …_ (the name
    says it: they have no **delete**).
 2. Type _Before the trip_ in _Name current version…_ and click **Save version**. It says _Saved
    Before the trip._ and the list shows it at the top.
-3. Lock a cell (the **Lock** menu), then **Try another**. Open **Versions** and click **Restore**
+3. Lock a cell (the **Lock** menu), then **Try Another**. Open **Versions** and click **Restore**
    beside _Before the trip_. The week goes back to how it was when you saved it, with the option it
    was built with and its locks as they were then: the lock you just made is gone, and locks made
    before you saved it (sections 23 and 27) are back.
@@ -1083,8 +1083,8 @@ say).
    published too.
 2. Add a fixed activity _Assembly_ in Period 6 for everyone (on **Fixed activities**; Period 6
    is free every day on the sample camp). Come back: **Build** lists every Open Period 6 cell, _Assembly is set up here now_, and
-   the menu's foot says _Changed since: setup_ with **Update to match setup** (no dot).
-3. Click **Update to match setup**. A box lists each change before anything happens, one row
+   the menu's foot says _Changed since: setup_ with **Update to Match Setup** (no dot).
+3. Click **Update to Match Setup**. A box lists each change before anything happens, one row
    per cell: _Bunk 1 · Monday · Period 6_ · _Open → Assembly_ · _Assembly is set up here now_,
    each with its own **Update**. **Cancel** is highlighted and changes nothing. While the box is
    open, the week and program pickers, **Versions** and **Publish** are greyed out.
@@ -1100,13 +1100,13 @@ say).
    match setup_ (the week as it was before the first Juggling row, both Jugglings included), not
    one per row.
 6. Add _Period 7_ at 4:10 PM on **Time blocks** (after Period 6, which ends at 4:00). Come back:
-   one row per day, _Monday: Period 7 added_. **Update all**: each day gets the new Period, and
+   one row per day, _Monday: Period 7 added_. **Update All**: each day gets the new Period, and
    your activities stay where they were.
 7. Add a fixed activity _Flag lowering_ in Period 7 for everyone. Come back: the box is there
-   again. Click **Update to match setup** and leave the box open. In another tab open the same
+   again. Click **Update to Match Setup** and leave the box open. In another tab open the same
    week's Manual Build and put any activity in an Open cell before Period 7. Back in the first tab
    (the box is still open: coming back doesn't reread the week while it is), click
-   **Update all**: it says _Someone else changed this week since, so nothing was updated._ and
+   **Update All**: it says _Someone else changed this week since, so nothing was updated._ and
    shows the week as it is now, with the activity you just placed.
 
 ## 29. Special events: special days and events
@@ -1139,27 +1139,27 @@ say).
    Click **Time blocks** to see them listed, each with **Change**, up, down and **Remove**.
 8. Click **Download**: an Excel file named _Field Day.xlsx_ saves, time blocks down and bunks
    across. Click **Import**: it says _Field Day already has entries. Clear it first…_ (an import
-   only fills an empty schedule). **Edit** › **Clear schedule** asks first, then empties every
+   only fills an empty schedule). **Edit** › **Clear Schedule** asks first, then empties every
    cell; now **Import** that file and the cells come back, with a line saying how many (Lunch
    comes back as an activity of that name, without its padlock).
 9. Click **‹ Special events**: the list is back as it was, the details still open, the cursor on
    **Open schedule**.
 10. For _Carnival_ (an event), **Open schedule** says to add a time block and a station. Click
     **+ Station** and name it _Blue_, then **+ Time block**: the grid appears with Blue across.
-11. On the rail, next to the counts, are **Import a list** and **Download this list**, as on
-    every setup screen. Click **Download this list**: an Excel file named for the screen and
+11. On the rail, next to the counts, are **Import a List** and **Download This List**, as on
+    every setup screen. Click **Download This List**: an Excel file named for the screen and
     season (_Special events - …xlsx_) saves with **Name**, **Type**, **Where** and **Notes**: one row per special day
     (_Special day_, Where blank) and per event (_Event_, its place).
 12. In that file give _Carnival_ new notes and add a row _Talent Show_, _Event_, at one of your
-    places. Click **Import a list** and choose the file: the lists make way for it, laid into the
+    places. Click **Import a List** and choose the file: the lists make way for it, laid into the
     same two sections. _Field Day_ is there as it is, _Carnival_ shows its old notes crossed out
     beside the new with **Keep** and **Change**, and _Talent Show_ is a dashed new row with
-    **Leave out**. A row whose Type is neither (say _Trip_) is marked and says why. Click
+    **Leave Out**. A row whose Type is neither (say _Trip_) is marked and says why. Click
     **Change**, then the button that says what saving does (**Add 1, change 1**): both are saved,
-    and **Undo this import** takes them back. Click **Cancel** instead to save nothing.
+    and **Undo This Import** takes them back. Click **Cancel** instead to save nothing.
 13. A special day added this way starts from your regular day, as one added in its blank row
     does. Delete one, then import a list that names it again: it is listed as deleted before,
-    with **Bring back**.
+    with **Bring Back**.
 14. Delete _Field Day_ with its row's trash can: it asks first, then it is gone.
 
 ## 30. Both schedules: a rainy day
@@ -1209,14 +1209,14 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
 5. **Bring in the campers' choices.** Open **Elective seats**, pick the same week and _Chugim_
    (if the week has more than one schedule with Chugim on it, **Schedule** asks which).
    Open the **Build** menu on the bar and click **Import Choices** (it opens on that week
-   and set), then **Choose a file** and pick
+   and set), then **Choose a File** and pick
    `docs/samples/electives/chugim-choices.csv`. Three cards follow, _1 of 3_ to _3 of 3_:
-   - **How the sheet was read**: which column is the name, the number, the bunk and the
+   - **How the Sheet Was Read**: which column is the name, the number, the bunk and the
      choices, and one camper read back (_Maya Fernwood: 1 Archery, 2 Drama, 3 Pottery_). Click
      **That's right**.
-   - **What needs a look**: anything Shoresh couldn't place (nothing here), and Eli's
+   - **What Needs a Look**: anything Shoresh couldn't place (nothing here), and Eli's
      parent comment. Click **Next**.
-   - **What comes in**: _6 campers: 6 new, 0 already here_. Click **Bring in**: _Brought
+   - **What Comes In**: _6 campers: 6 new, 0 already here_. Click **Bring in**: _Brought
      in 6 campers to "Chugim · Week 1"_. Nothing was saved before this click; **Cancel** at any
      card brings in nothing.
 6. **Seats.** Back on **Elective seats** (the menu), the green button at the bar's end reads
@@ -1467,7 +1467,7 @@ administrator gets "We can't authorize you because of an OAuth error"
 (`OAUTH_APPROVAL_ERROR_GENERIC`, "app must be installed into org") in the browser, and Shoresh
 tells them to ask you for these clicks.
 
-**Settings**, **Connect your AI**, shows these clicks under **AI sign-in**. The command line is
+**Settings**, **Connect Your AI**, shows these clicks under **AI Sign-in**. The command line is
 listed only after someone has signed in with it, so first connect your own AI (you're an
 administrator, so Salesforce lets you), then:
 
@@ -1531,7 +1531,7 @@ Each of these gives someone more than Shoresh means them to have.
 - **Whoever can edit Flows decides where camp data goes.** A Flow's **Send …** action posts to
   whichever saved destination (Named Credential) the Flow names (section 33). Give the
   **Manage Flow** permission only to people you'd trust to choose that.
-- **Download the AI connector only from Settings in your own Salesforce** (**Connect your AI**).
+- **Download the AI connector only from Settings in your own Salesforce** (**Connect Your AI**).
   That copy is the one that matches your Shoresh; never use one from an email, a website or
   another camp.
 - **Connect AI through Shoresh's connector, not a Salesforce-hosted MCP server.** Salesforce lets
@@ -1540,7 +1540,7 @@ Each of these gives someone more than Shoresh means them to have.
   Don't do that with Shoresh's: that route skips the Yes the person clicks before a delete, a
   clear or a replacement, and Shoresh's rules for its AI, so the AI could approve its own deletes.
   It still acts only as the person, with their access, and Salesforce says customers may be billed
-  for using those servers. At the time of writing, the connector from **Connect your AI** is the
+  for using those servers. At the time of writing, the connector from **Connect Your AI** is the
   supported way.
 
 ### Look up a support code
@@ -1573,20 +1573,20 @@ AppExchange, the names have its prefix: `HereComesThe__ErrorLog__c`, `HereComesT
 ## 35. Getting started (Settings)
 
 1. Open **Settings** (the foot of the menu). Under **Help**, before **About**, is one closed row,
-   **Getting started**, with a small arrow.
+   **Getting Started**, with a small arrow.
 2. Click it. Six numbered steps open, each a short name and the buttons to click in order, drawn
-   as buttons with **›** between them: **Give people Shoresh** (marked _Salesforce admin_:
+   as buttons with **›** between them: **Give People Shoresh** (marked _Salesforce admin_:
    **Setup › Users › The person's name › Permission Set Assignments › Edit Assignments**, then
-   **Shoresh Scheduler › Add › Save**, as in section 34), **Sample camp**, **A season**,
+   **Shoresh Scheduler › Add › Save**, as in section 34), **Sample Camp**, **A season**,
    **Build a week**, **Electives** (your camp's word) and **Publish**. No sentences.
-3. Under **Sample camp**, click **Sample camp (made up).xlsx**: the browser saves the made-up
+3. Under **Sample Camp**, click **Sample camp (made up).xlsx**: the browser saves the made-up
    Maple Grove week (the same file as `docs/samples/import/maple-grove-2026-all-camp.xlsx`).
    **Sample electives (made up).csv** saves the Chugim list (Archery 3 seats, Drama 3, Pottery No
    limit; `docs/samples/electives/chugim-electives.csv`): the sample's Chugim comes in empty, so
-   the **Electives** step imports it with **Import a list** before the choices.
+   the **Electives** step imports it with **Import a List** before the choices.
    **Sample choices (made up).csv** saves six made-up campers' elective choices
    (`docs/samples/electives/chugim-choices.csv`).
-4. Click **Getting started** again: the steps close.
+4. Click **Getting Started** again: the steps close.
 
 ## What is not here yet
 

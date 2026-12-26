@@ -1813,14 +1813,14 @@ export default class CampSetup extends LightningElement {
       sections.push({
         key: "priority-high",
         value: "High",
-        heading: "High priority",
+        heading: "High Priority",
         rowFilter: isHighPriority
       });
     }
     sections.push({
       key: "priority-low",
       value: "Low",
-      heading: activities.length ? "Low priority" : undefined,
+      heading: activities.length ? "Low Priority" : undefined,
       rowFilter: isLowPriority
     });
     return sections.map((section, index) => ({
@@ -2085,7 +2085,7 @@ export default class CampSetup extends LightningElement {
         result[o.Id] = [
           {
             key: "confirm",
-            label: "Looks right",
+            label: "Looks Right",
             title: `${name ? `${name}: ` : ""}Guessed. Looks right`,
             changes: { [OFFER.Proposed]: false }
           }

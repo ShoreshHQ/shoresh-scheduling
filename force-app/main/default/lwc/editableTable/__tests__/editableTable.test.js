@@ -1282,7 +1282,7 @@ describe("c-editable-table", () => {
 
     it("asks, naming the row and the field, theirs and yours", async () => {
       const { element, sent } = await clash();
-      expect(dialog(element).textContent).toContain("Changed by someone else");
+      expect(dialog(element).textContent).toContain("Changed by Someone Else");
       expect(dialog(element).querySelector(".conflict-where").textContent).toBe(
         "Period One · Name"
       );
@@ -1532,7 +1532,7 @@ describe("c-editable-table", () => {
       expect(question.getAttribute("aria-modal")).toBe("true");
       expect(question.getAttribute("aria-labelledby")).toBeTruthy();
       expect(question.querySelector("h2").textContent.trim()).toBe(
-        "Changed by someone else"
+        "Changed by Someone Else"
       );
     });
   });

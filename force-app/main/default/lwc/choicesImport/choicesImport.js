@@ -486,13 +486,13 @@ export default class ChoicesImport extends LightningElement {
             ? "scheduler-item choice scheduler-raised"
             : "scheduler-item choice",
         // The words on the button first, as they stand there: said aloud, they press it (WCAG 2.5.3).
-        addLabel: `Add as an activity: ${item.name}`,
+        addLabel: `Add As an Activity: ${item.name}`,
         leavePressed: pressed("leave"),
         leaveClass:
           pressed("leave") === "true"
             ? "scheduler-item choice scheduler-raised"
             : "scheduler-item choice",
-        leaveLabel: `Leave out ${item.name}`
+        leaveLabel: `Leave Out ${item.name}`
       };
     });
   }

@@ -262,7 +262,7 @@ describe("a list imported in Chrome", () => {
       await answer(page, "Rows for “Fencing” differ", "Row 4: 2");
       await answer(page, "“Bears” is new. What is it?", "Bunk in Lower Camp");
       await panel(page)
-        .getByRole("button", { name: /^Use the file's/ })
+        .getByRole("button", { name: /^Use the File's/ })
         .first()
         .click();
       await picture(page, "questions-2-answered");

@@ -283,7 +283,7 @@ export default class ListImport extends LightningElement {
     return screenLabels(this.terms)[this.screenKey];
   }
   get title() {
-    return this.workbook ? "Import worksheet" : `Import ${this.screenName}`;
+    return this.workbook ? "Import Worksheet" : `Import ${this.screenName}`;
   }
   /** Roots has its own "Download worksheet". */
   get showDownload() {
@@ -293,7 +293,7 @@ export default class ListImport extends LightningElement {
     return !this.readOnly;
   }
   get openLabel() {
-    return this.workbook ? "Import worksheet" : "Import a list";
+    return this.workbook ? "Import Worksheet" : "Import a List";
   }
 
   get isRail() {
@@ -983,7 +983,7 @@ export default class ListImport extends LightningElement {
         key: item.key,
         name: item.name,
         detail,
-        bringBackLabel: `Bring back ${item.name}, ${detail}`
+        bringBackLabel: `Bring Back ${item.name}, ${detail}`
       };
     });
   }
@@ -1144,7 +1144,7 @@ export default class ListImport extends LightningElement {
 
   get questionsHeading() {
     // One phrase for what needs a look, its count what is left (CORE-6.12).
-    return this.openCount ? `Needs a look (${this.openCount})` : "Needs a look";
+    return this.openCount ? `Needs a Look (${this.openCount})` : "Needs a Look";
   }
 
   /** Cancel while choosing or reviewing (nothing is saved); Close once saved. */

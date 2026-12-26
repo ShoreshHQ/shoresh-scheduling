@@ -516,7 +516,7 @@ describe("c-week-editor: special days and events", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const offer = q(element, '[data-id="set-up-offer"]');
     expect(offer.textContent.replace(/\s+/g, " ").trim()).toMatch(
-      /^Color War isn't set up yet ·\s?Set it up$/
+      /^Color War isn't set up yet ·\s?Set It Up$/
     );
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
