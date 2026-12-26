@@ -51,8 +51,9 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    - the look says "Stopped: these generated files hold edits": someone edited `rulebook/cases/`
      by hand. Put those files back with git, as the message says, and look again.
    - the look says "the tree changed while the look ran": something edited files during it. Look again.
-   - a write was cut off (power, Ctrl-C): run `--write` again and it finishes the same plan; a look
-     also accepts what the cut-off write left.
+   - a write was cut off (power, Ctrl-C): `--write` again finishes the same plan. A look stops
+     ("a write was cut off") and keeps the plan, so the files already written are never lost
+     from view. To start over instead, `git checkout` the files it names and look again.
    - the look says "Stopped, nothing kept: the steps changed files that are not generated": a step
      wrote outside its own files. Tell the coordinator; do not write them by hand.
    - a step "FAILED": read the log file it names (kept in the git folder).

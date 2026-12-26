@@ -131,14 +131,16 @@ const keepDir = (root) =>
   );
 const readJson = (file) =>
   fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+/** Written to a temporary name and renamed, so a file cut off is never half a file. */
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(value));
+  fs.renameSync(`${file}.tmp`, file);
+}
 
 /** Edits in the generated paths that the last write did not leave there: someone's own. */
-function handEdits(root, generated, keep, plan) {
-  // What a write left, or a write cut off was about to leave, is not an edit.
+function handEdits(root, generated, keep) {
   const written = readJson(path.join(keep, "written.json")) || {};
-  for (const [f, { after }] of Object.entries(plan?.files || {})) {
-    written[f] = after;
-  }
   const status = git(
     root,
     "status",
@@ -155,8 +157,7 @@ function handEdits(root, generated, keep, plan) {
   const kept = Object.fromEntries(
     dirty.filter((f) => f in written).map((f) => [f, written[f]])
   );
-  fs.mkdirSync(keep, { recursive: true });
-  fs.writeFileSync(path.join(keep, "written.json"), JSON.stringify(kept));
+  writeJson(path.join(keep, "written.json"), kept);
   return dirty.filter((f) => {
     const now = read(path.join(root, f));
     return (now ? sha(now) : null) !== written[f];
@@ -271,7 +272,20 @@ function look(
   const keep = keepDir(root);
   const old = readJson(path.join(keep, "plan.json"));
   clearTemps(root, old);
-  const edits = handEdits(root, generated, keep, old);
+  const half = Object.entries(old?.files || {}).filter(
+    ([f, { before, after }]) =>
+      before !== after &&
+      (read(path.join(root, f)) ? sha(read(path.join(root, f))) : null) ===
+        after
+  );
+  if (half.length) {
+    console.log(
+      `Stopped: a write was cut off (already written: ${half.map(([f]) => f).join(", ")}). ` +
+        "Run npm run rulebook:regenerate -- --write to finish it, or git checkout those files to start over."
+    );
+    return { stopped: "cut off" };
+  }
+  const edits = handEdits(root, generated, keep);
   if (edits.length) {
     console.log(
       `Stopped: these generated files hold edits that are not a write's: ${edits.join(", ")}.\n` +
@@ -339,10 +353,7 @@ function look(
         after: c.after && sha(c.after)
       };
     }
-    fs.writeFileSync(
-      path.join(keep, "plan.json"),
-      JSON.stringify({ fingerprint: stamp, files })
-    );
+    writeJson(path.join(keep, "plan.json"), { fingerprint: stamp, files });
     for (const c of changed) {
       console.log(
         `\n${describe(c.file, c.before && path.join(root, c.file), c.after && path.join(copy, c.file))}`
@@ -419,7 +430,7 @@ function write(root = ROOT) {
   for (const [f] of remove) fs.rmSync(path.join(root, f), { force: true });
   const written = readJson(path.join(keep, "written.json")) || {};
   for (const [f, { after }] of Object.entries(plan.files)) written[f] = after;
-  fs.writeFileSync(path.join(keep, "written.json"), JSON.stringify(written));
+  writeJson(path.join(keep, "written.json"), written);
   fs.rmSync(path.join(keep, "plan.json"));
   console.log(
     `Wrote ${put.length} files and removed ${remove.length}. Read the diff before you commit.`

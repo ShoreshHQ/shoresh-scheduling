@@ -186,14 +186,31 @@ describe("rulebook:regenerate", () => {
     ]);
   });
 
-  it("accepts a cut-off write's files at the next look, and clears its temporary copy", () => {
+  it("stops a look after a cut-off write, keeping the plan, until the files are put back", () => {
     const root = repo(START);
     look(root, { steps: two(), generated: GENERATED });
     fs.copyFileSync(keptFile(root, A), path.join(root, A));
     fs.copyFileSync(keptFile(root, B), path.join(root, `${B}.regenerating`));
-    const seen = look(root, { steps: two(), generated: GENERATED });
-    expect(seen.changed).toEqual([B]);
+    expect(look(root, { steps: two(), generated: GENERATED }).stopped).toBe(
+      "cut off"
+    );
+    expect(console.log.mock.calls.flat().join("\n")).toContain(
+      "a write was cut off"
+    );
     expect(leftovers(root)).toBe("");
+    // The plan is kept: the write still finishes it.
+    expect(write(root).wrote).toEqual([A, B]);
+  });
+
+  it("looks again after the files a cut-off write left are put back with git", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    fs.copyFileSync(keptFile(root, A), path.join(root, A));
+    git(root, "checkout", "--", A);
+    expect(look(root, { steps: two(), generated: GENERATED }).changed).toEqual([
+      A,
+      B
+    ]);
   });
 
   it("writes the deletion of a generated file, and stops at a hand deletion", () => {
@@ -236,5 +253,16 @@ describe("rulebook:regenerate", () => {
       look(root, { steps: [meddling, ...two()], generated: GENERATED }).stopped
     ).toBe("changed");
     expect(write(root).stopped).toBe("look again");
+  });
+
+  it("is not stopped by a plan file that was itself cut off while being written", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    const keep = path.join(root, ".git", "rulebook-regenerate");
+    fs.writeFileSync(path.join(keep, "plan.json.tmp"), '{"fingerprint":"ab');
+    expect(look(root, { steps: two(), generated: GENERATED }).changed).toEqual([
+      A,
+      B
+    ]);
   });
 });
