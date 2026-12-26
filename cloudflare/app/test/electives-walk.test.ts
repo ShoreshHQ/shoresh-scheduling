@@ -422,7 +422,9 @@ describe("electives, walked", () => {
       ]);
       // A reload stays on its screen: the Electives list, as it was left.
       await page.goto(here);
-      await list.waitFor();
+      await list
+        .locator('[data-row-key="row-of1"][data-id="details"]')
+        .waitFor();
       await open();
       const mark = details.locator('[data-id="periods-guess"]');
       await mark.waitFor();

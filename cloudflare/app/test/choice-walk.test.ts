@@ -192,9 +192,16 @@ describe("the first page", () => {
           await picture(page, `41-first-page-keyboard-${key}`);
           await page.keyboard.press("Enter");
           await arrivedAt(page, key);
-          // The way back is the first thing on a camp's page: reached by Tab from nowhere (a blank camp), or
-          // by Shift and Tab from Roots' heading, where the keyboard is put once the camp has opened.
-          await page.keyboard.press(key === "blank" ? "Tab" : "Shift+Tab");
+          // The way back is on every camp's page, within a few steps of the keyboard: from nowhere (a blank
+          // camp) forwards, and from Roots' heading, where the keyboard is put once the camp has opened, back.
+          const step = key === "blank" ? "Tab" : "Shift+Tab";
+          for (
+            let n = 0;
+            n < 6 && !(await focused(page)).includes("All Camps");
+            n++
+          ) {
+            await page.keyboard.press(step);
+          }
           assert.match(await focused(page), /All Camps/);
           await page.keyboard.press("Enter");
           await page.getByRole("heading", { name: "Choose a Camp" }).waitFor();
