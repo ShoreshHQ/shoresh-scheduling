@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { BUILT, versionIn } from "../build.ts";
+import { BUILT_FOR_WALKS, versionIn } from "../build.ts";
 import { notYet } from "../../test/app-doors.ts";
 import {
   focused,
@@ -521,7 +521,7 @@ describe("the app, walked", () => {
         const before = Object.values(await week.all()).filter(
           (text) => text !== "" && text !== "Open"
         );
-        await week.choose("build-menu", '[data-action="StartOver"]');
+        await week.choose("build-menu", '[data-id="build-StartOver"]');
         await page.waitForTimeout(1500);
         assert.equal(
           await page.locator(".scheduler-refusal:visible").count(),
@@ -1160,8 +1160,8 @@ describe("the app, walked", () => {
   it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
     const file = (name: string): string => readFileSync(name, "utf8");
     const [whole, html] = [
-      file(path.join(versionIn(), "app.js")),
-      file(path.join(BUILT, "try/medium/index.html"))
+      file(path.join(versionIn(BUILT_FOR_WALKS), "app.js")),
+      file(path.join(BUILT_FOR_WALKS, "try/medium/index.html"))
     ];
     const BLANKS = [
       "[WEBSITE]",
