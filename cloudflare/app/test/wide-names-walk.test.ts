@@ -1,0 +1,409 @@
+/**
+ * A cell joined across the bunks keeps its name in view, centred in the part in view, in the Medium Camp
+ * a visitor opens: on Tuesday at Period 5 every bunk has the elective set at once, one cell across all 22, and its name must be on
+ * the screen however far the week is scrolled sideways, from a large window to the smallest.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Locator, Page } from "playwright-core";
+import { BUILT } from "../build.ts";
+import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { go, weekOn } from "./week-screens.ts";
+
+/** Wide to narrow: the screen sizes a camp person uses. */
+const WIDTHS = [1440, 1024, 390, 320];
+/** The times stick 15 px nearer the edge once the week is scrolled than at rest, so the visible part's edge differs by that much between the two: a name is centred within 12 px (a row of over a thousand), at every scroll. */
+const TOLERANCE = 12;
+const AT = ["left", "middle", "right"] as const;
+
+interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly height: number;
+}
+
+/** A name of 81 characters: at the smallest window it needs many lines, and none may run out of view. */
+const LONG =
+  "Electives for every bunk at once, fourteen offered, each bunk picks its own today";
+
+/** Where the week scrolls, and what of its width is in view and not under the times. */
+async function inView(
+  cell: Locator,
+  at: (typeof AT)[number],
+  words: string | null
+): Promise<{
+  readonly name: Box;
+  readonly view: Box;
+  readonly moved: number;
+  readonly partial: boolean;
+}> {
+  return cell.evaluate(
+    (each, { where, words }) => {
+      const box = (element: Element): Box => {
+        const { left, right, height } = element.getBoundingClientRect();
+        return { left, right, height };
+      };
+      const grid = each.closest("[data-id=schedule-grid]");
+      // Up through the components' own shadows to what scrolls.
+      const up = (element: Element): Element | null => {
+        const root = element.getRootNode();
+        return (
+          element.parentElement ??
+          (root instanceof ShadowRoot ? root.host : null)
+        );
+      };
+      let scroller: Element | null = up(each);
+      while (
+        scroller !== null &&
+        (scroller.scrollWidth <= scroller.clientWidth ||
+          !/auto|scroll/.test(getComputedStyle(scroller).overflowX))
+      ) {
+        scroller = up(scroller);
+      }
+      // Nothing scrolls: the whole window is the view.
+      const holder = scroller ?? document.documentElement;
+      const room = holder.scrollWidth - holder.clientWidth;
+      holder.scrollLeft =
+        where === "left" ? 0 : where === "right" ? room : room / 2;
+      const times = grid?.querySelector(".row-head");
+      const frame = box(
+        holder === document.documentElement ? document.body : holder
+      );
+      // The part of the cell in view: not under the times, not past the window or the grid's end,
+      // and not outside the cell itself (a cell over a few bunks is centred in its own width).
+      const cell = box(each);
+      const whole = {
+        left: Math.max(
+          frame.left,
+          times === null || times === undefined ? 0 : box(times).right
+        ),
+        right: Math.min(
+          frame.right,
+          window.innerWidth,
+          grid === null ? Infinity : box(grid).right
+        )
+      };
+      // A cell over a few bunks, partly scrolled out: narrower than the view and cut by its edge.
+      const partial =
+        cell.right <= whole.left ||
+        cell.left >= whole.right ||
+        ((cell.left < whole.left - 1 || cell.right > whole.right + 1) &&
+          cell.right - cell.left < whole.right - whole.left);
+      const left = Math.max(
+        frame.left,
+        cell.left,
+        times === null || times === undefined ? 0 : box(times).right
+      );
+      const right = Math.min(
+        frame.right,
+        cell.right,
+        window.innerWidth,
+        grid === null ? Infinity : box(grid).right
+      );
+      const name = each.querySelector(".cell-name:not(.slds-assistive-text)");
+      if (words !== null && name !== null && name.textContent !== words) {
+        name.textContent = words;
+      }
+      // The mark before the name goes with it: the pair is what is centred.
+      // A slim or plan row is a line of several things (padlock, name, place): what is centred is
+      // what they take together.
+      const said = each.querySelector(".cell-said");
+      const line = /cell_(slim|plan|set-time)/.test(each.className);
+      const parts = line
+        ? [...(said?.children ?? [])].filter(
+            (one) => !one.classList.contains("slds-assistive-text")
+          )
+        : [];
+      const union = (): Box => {
+        const all = parts.map(box);
+        return {
+          left: Math.min(...all.map((one) => one.left)),
+          right: Math.max(...all.map((one) => one.right)),
+          height: Math.max(...all.map((one) => one.height))
+        };
+      };
+      const shown = name?.closest(".event-name") ?? name;
+      return {
+        name: parts.length > 0 ? union() : box(shown ?? each),
+        view: { left: left, right: right, height: 0 },
+        moved: holder.scrollLeft,
+        partial
+      };
+    },
+    { where: at, words }
+  );
+}
+
+/** Every all-camp row of the screen shown, at each width and scroll: its words inside the view, centred. */
+async function slimWalk(
+  page: Page,
+  within: Locator,
+  label: string,
+  least: number,
+  which = ".cell_slim, .cell_across"
+): Promise<void> {
+  const slim = within.locator(
+    which
+      .split(",")
+      .map((one) => `c-schedule-grid ${one.trim()}`)
+      .join(", ")
+  );
+  const count = await slim.count();
+  assert.ok(count >= least, `${label}: ${String(count)} all-camp rows`);
+  const kinds = await slim.evaluateAll((every) =>
+    every.map((cell) => cell.className)
+  );
+  console.log(`${label} slim rows: ${kinds.join(" | ")}`);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(400);
+    for (let one = 0; one < count; one += 1) {
+      for (const at of AT) {
+        const here = `${label} slim ${String(one)} ${String(width)} ${at}`;
+        const after = await inView(slim.nth(one), at, null);
+        await page.waitForTimeout(80);
+        if (one === 0) {
+          await picture(page, `slim-name-${label}-${String(width)}-${at}`);
+        }
+        // A cell over a few bunks, partly scrolled out of view, keeps its name where it is in
+        // the cell (a cell is as wide as it is: the name cannot leave it), so there is nothing to
+        // centre in what is in view.
+        if (after.partial) {
+          continue;
+        }
+        assert.ok(
+          after.name.left >= after.view.left - 1 &&
+            after.name.right <= after.view.right + 1,
+          `${here}: name ${String(after.name.left)}-${String(after.name.right)} outside ${String(after.view.left)}-${String(after.view.right)}`
+        );
+        const gap = Math.abs(
+          (after.name.left + after.name.right) / 2 -
+            (after.view.left + after.view.right) / 2
+        );
+        assert.ok(
+          gap <= TOLERANCE,
+          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
+        );
+      }
+    }
+  }
+}
+
+describe("a cell across the bunks, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome(BUILT);
+  });
+  after(() => chrome.stop());
+
+  it("shows its name in the part in view at every size, scrolled to either end and the middle", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await page.getByRole("link", { name: "Medium Camp" }).click();
+        await page.waitForURL("**/try/medium/");
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await week.within
+          .locator('[data-id="day-pills"] button')
+          .nth(1)
+          .click();
+        await page.waitForTimeout(600);
+        const set = week.within
+          .locator("c-schedule-grid [data-cell][aria-colspan]")
+          .filter({ hasText: "Electives" })
+          .first();
+        await set.waitFor();
+        assert.equal(await set.getAttribute("aria-colspan"), "22");
+        const key = (await set.getAttribute("data-cell")) ?? "";
+        const wide = week.at(key);
+        const original =
+          (await wide
+            .locator(".cell-name:not(.slds-assistive-text)")
+            .first()
+            .textContent()) ?? "";
+        const walkIt = async (
+          label: string,
+          words: string,
+          widths: readonly number[]
+        ): Promise<void> => {
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(400);
+            for (const at of AT) {
+              await inView(wide, at, words);
+              await page.waitForTimeout(250);
+              await picture(page, `wide-name-${label}-${String(width)}-${at}`);
+              // The name moves with the scroll: read it again once it has settled.
+              const after = await inView(wide, at, words);
+              const here = `${label} ${String(width)} ${at}`;
+              assert.ok(after.name.right > after.name.left, `${here}: a box`);
+              assert.ok(
+                after.name.left >= after.view.left - 1 &&
+                  after.name.right <= after.view.right + 1,
+                `${here}: name ${String(after.name.left)}-${String(after.name.right)} outside ${String(after.view.left)}-${String(after.view.right)}`
+              );
+              // Centred in what is in view, at every scroll, not against its right edge.
+              const gap = Math.abs(
+                (after.name.left + after.name.right) / 2 -
+                  (after.view.left + after.view.right) / 2
+              );
+              assert.ok(
+                gap <= TOLERANCE,
+                `${here}: the name's middle is ${String(gap)} px from the middle of what is in view (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
+              );
+              // On a phone the long name takes several lines inside the view, none run out of it.
+              if (words === LONG && width <= 390) {
+                assert.ok(
+                  after.name.height > 36,
+                  `${here}: wraps (${String(after.name.height)} px tall)`
+                );
+              }
+              // Twenty-two bunks never fit: the week does scroll, or the test proves nothing.
+              assert.equal(
+                after.moved > 0,
+                at !== "left",
+                `${here}: scrolled ${String(after.moved)}`
+              );
+            }
+          }
+        };
+        await walkIt("short", original, WIDTHS);
+        // A long name wraps inside what is in view, as any cell's name wraps in its cell.
+        await walkIt("long", LONG, [1440, 320]);
+        // A locked cell keeps it too: its padlock and padding change nothing of where the name sits.
+        await week.choose(
+          "edit-menu",
+          '[data-value^="lock:"]:has-text("Tuesday")'
+        );
+        await page.waitForTimeout(600);
+        assert.equal(
+          await week.at(key).getAttribute("aria-colspan"),
+          "22",
+          "locked, it is still one cell across the bunks"
+        );
+        assert.ok(
+          await week.at(key).locator(".cell-lock").count(),
+          "the wide cell is locked"
+        );
+        await walkIt("locked", original, [1440, 320]);
+        await walkIt("locked-long", LONG, [1440, 320]);
+      },
+      { at: "try/" }
+    ));
+
+  // Drawn as one slim line only where nothing can be edited: the Saved versions screen, a week once published.
+  it("an all-camp row (Lunch, Morning Circle, Pack Up), locked or not, keeps its name in the middle of the part in view", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await week.out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(week.out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await week.out.published.waitFor();
+        await go(page, "schedules");
+        const saved = page.locator("c-schedules");
+        await saved.locator("c-schedule-grid").first().waitFor();
+        await page.waitForTimeout(600);
+        await slimWalk(page, saved, "saved", 3, ".cell_slim");
+      },
+      { at: "try/medium/" }
+    ));
+
+  // The one dot that stays: Publish's, once the published week is changed.
+  it("Publish carries the one dot on a schedule screen once the published week is changed", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await week.out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(week.out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await week.out.published.waitFor();
+        await picture(page, "publish-dot-published");
+        const dots = week.within.locator(
+          '[data-id="publish-menu"] .scheduler-look-mark'
+        );
+        assert.equal(await dots.count(), 0, "no dot while it matches");
+        const was = await week.all();
+        const cell = Object.keys(was).find(
+          (one) => !(was[one] ?? "").endsWith("*")
+        );
+        assert.ok(cell);
+        await week.type(cell, "Swim");
+        await page.waitForTimeout(900);
+        await dots.first().waitFor();
+        await picture(page, "publish-dot-changed");
+      },
+      { at: "try/medium/" }
+    ));
+
+  // Color War as the week shows it (feat/camp-events data): whole-camp rows (Morning Circle, Lunch)
+  // and wide rows ("Color War Opening", "Final Ceremony"), on Generated Schedule and, once the week is
+  // published, on Saved versions, where the whole-camp rows are one slim line.
+  for (const [key, camp, weekAt, dayAt, day] of [
+    ["medium", "Medium Camp", 7, 4, "Week 8 Friday"],
+    ["small", "Small Camp", 6, 2, "Week 7 Wednesday"]
+  ] as const) {
+    it(`Color War (${camp}, ${day}) keeps every whole-camp and wide row's name in the middle of the part in view`, () =>
+      chrome.walked(
+        { width: 1440, height: 900 },
+        async (page: Page) => {
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          const pick = async (): Promise<void> => {
+            const week = page.locator('[data-id="week"]:visible');
+            await week.locator('[data-id="button"]').click();
+            await week.locator('[role="menuitemradio"]').nth(weekAt).click();
+            await page.waitForTimeout(400);
+          };
+          await go(page, "generatedSchedule");
+          await pick();
+          await page.locator('[data-id="generate"]').click();
+          const week = weekOn(page, "generated-schedule");
+          await week.cells.first().waitFor();
+          await week.within
+            .locator('[data-id="day-pills"] button')
+            .nth(dayAt)
+            .click();
+          await page.waitForTimeout(800);
+          await slimWalk(page, week.within, `colorwar-${key}-generated`, 3);
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await week.out.publish();
+          const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+          await yes.or(week.out.published).first().waitFor();
+          if (await yes.isVisible()) {
+            await yes.click();
+          }
+          await week.out.published.waitFor();
+          await go(page, "schedules");
+          const saved = page.locator("c-schedules");
+          await pick();
+          await saved.locator("c-schedule-grid").first().waitFor();
+          await saved
+            .locator('[data-id="day-pills"] button')
+            .nth(dayAt)
+            .click();
+          await page.waitForTimeout(800);
+          await slimWalk(page, saved, `colorwar-${key}-saved`, 1, ".cell_slim");
+        },
+        { at: `try/${key}/` }
+      ));
+  }
+});

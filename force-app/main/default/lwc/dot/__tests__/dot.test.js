@@ -52,14 +52,6 @@ describe("c-dot", () => {
     expect(tip(element)).toBeNull();
   });
 
-  it("inside a focusable row it isn't a tab stop; the row's focus shows the words", async () => {
-    const element = render();
-    expect(q(element, '[data-id="dot"]').getAttribute("tabindex")).toBeNull();
-    element.open = true;
-    await flush();
-    expect(tip(element).textContent).toBe("Not set up for Bunk 2");
-  });
-
   it("a tap shows the words and isn't taken as a click on the row", async () => {
     const element = render();
     const rowClick = jest.fn();
@@ -73,64 +65,24 @@ describe("c-dot", () => {
     expect(tip(element)).toBeNull();
   });
 
-  it("Escape closes the words; they come back when the row is next focused", async () => {
+  it("Escape closes the words, and stops there: it mustn't also close a typing box; they come back when the pointer next arrives", async () => {
     const element = render();
-    element.open = true;
+    const dot = q(element, '[data-id="dot"]');
+    dot.dispatchEvent(new CustomEvent("mouseenter"));
     await flush();
     expect(tip(element)).not.toBeNull();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await flush();
-    expect(tip(element)).toBeNull();
-    element.open = false;
-    await flush();
-    element.open = true;
-    await flush();
-    expect(tip(element)).not.toBeNull();
-  });
-
-  it("in a cell, Escape reaches the cell only while the cell's keyboard focus shows the words", async () => {
-    const element = render();
-    element.inCell = true;
-    // Shown by hovering: Escape stops at the words (it mustn't also close a typing box).
-    q(element, '[data-id="dot"]').dispatchEvent(new CustomEvent("mouseenter"));
-    await flush();
-    const held = new KeyboardEvent("keydown", {
+    const escape = new KeyboardEvent("keydown", {
       key: "Escape",
       cancelable: true
     });
-    window.dispatchEvent(held);
-    expect(held.defaultPrevented).toBe(true);
-    q(element, '[data-id="dot"]').dispatchEvent(new CustomEvent("mouseleave"));
-    // Shown because the cell has keyboard focus: one press hides them and reaches the cell.
-    element.open = true;
+    window.dispatchEvent(escape);
     await flush();
-    const through = new KeyboardEvent("keydown", {
-      key: "Escape",
-      cancelable: true
-    });
-    window.dispatchEvent(through);
-    await flush();
-    expect(through.defaultPrevented).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
     expect(tip(element)).toBeNull();
-  });
-
-  it("in a cell, a tap is the cell's: the dot doesn't take it", async () => {
-    const element = render();
-    element.inCell = true;
+    dot.dispatchEvent(new CustomEvent("mouseleave"));
+    dot.dispatchEvent(new CustomEvent("mouseenter"));
     await flush();
-    const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
-    q(element, '[data-id="dot"]').dispatchEvent(tap);
-    await flush();
-    expect(tap.defaultPrevented).toBe(false);
-    expect(tip(element)).toBeNull();
-  });
-
-  it("in a cell, the words open toward the cell and wrap", async () => {
-    const element = render();
-    element.inCell = true;
-    element.open = true;
-    await flush();
-    expect(q(element, ".tip-area").className).toContain("tip-area_cell");
+    expect(tip(element)).not.toBeNull();
   });
 
   it("on touch, where a tap also counts as hovering, a second tap hides the words", async () => {

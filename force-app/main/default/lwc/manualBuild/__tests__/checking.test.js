@@ -134,8 +134,12 @@ const dotIn = (element, key) => cell(element, key).querySelector("c-dot");
 const said = (el) => el.textContent.replace(/\s+/g, " ").trim();
 /** Build's Why row, which opens the list (c-week-checks) beside it. */
 const counterWord = whyButton;
-/** Build carries the corner, so a problem is never only inside the menu. */
-const marked = (element) => q(element, '[data-id="build-menu"]').mark;
+/** Build says it in its spoken name, so a problem is never only inside the menu (no dot on the
+ *  button: Greg, 2026-12-26). */
+const marked = (element) =>
+  /^Build, needs a look/.test(
+    q(element, '[data-id="build-menu"]').alternativeText || ""
+  );
 async function openCounter(element) {
   if (counterWord(element).getAttribute("aria-expanded") !== "true") {
     q(element, '[data-id="build-menu"]')

@@ -80,14 +80,13 @@ describe("c-build-palette (the drawer)", () => {
     ).toBe("Filter activities");
   });
 
-  it("an over-scheduled tile carries the needs-a-look corner, and only it", () => {
+  it("an over-scheduled tile says so in its spoken name, and no tile draws a dot (Greg, 2026-12-26)", () => {
     const element = render();
-    expect(
-      q(element, 'button[data-id="a1"]').querySelector(".scheduler-look-mark")
-    ).not.toBeNull();
-    expect(
-      q(element, 'button[data-id="a3"]').querySelector(".scheduler-look-mark")
-    ).toBeNull();
+    expect(element.shadowRoot.querySelector(".scheduler-look-mark")).toBeNull();
+    expect(q(element, 'button[data-id="a1"]').className).toContain("tile_over");
+    expect(q(element, 'button[data-id="a3"]').className).not.toContain(
+      "tile_over"
+    );
   });
 
   it("on hover or focus a tile shows placed of goal, and says which activity to outline", async () => {

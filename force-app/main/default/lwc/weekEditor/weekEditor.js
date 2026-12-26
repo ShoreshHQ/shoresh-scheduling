@@ -171,6 +171,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api checksResetKey;
   /** Built by hand: Open and short cells are counted, not marked, until something is wrong. */
   @api byHand = false;
+  /** Setup changed since the week was built: the Build list says so (a row that opens Update to match setup). */
+  @api setupChanged = false;
   // The host's check of the week: (days, locks) => checkWeek's answer, plus openCells and notes. Left out,
   // the editor checks the week itself (Manual Build).
   @api checkWith;
@@ -385,6 +387,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return this.lookWords ? "" : null;
   }
   /** The last line was accepted, so Why is gone: focus goes to what is first now. */
+  /** The Build list's "Changed since: setup" row: the screen opens Update to match setup. */
+  handleMatchSetup() {
+    this.dispatchEvent(new CustomEvent("matchsetup"));
+  }
+
   handleLooked() {
     const build = this.menu("build");
     if (this.nothingToBuild) {

@@ -1295,7 +1295,7 @@ menu's foot). What is Generated's own:
       Edit (to the grid when nothing is left to offer, as before).
     - **Build** is what Shoresh builds: **Rebuild** (its question unchanged), **Try another**,
       **Fill the open cells**, a line, every option tried this visit (_Option 1_, _Option 2_,
-      the one shown checked with the highlight dot; choosing one brings it back exactly, as the
+      the one shown checked with the left menu's check mark (a dot until 2026-12-26); choosing one brings it back exactly, as the
       Option picker did), a line, then **Start over** (at once, with its Undo line). Build waits
       while the week is busy. After any of them, and after Rebuild's question closes, focus goes
       back to Build; after Start over, to its line's Undo, and from that Undo back to Build.

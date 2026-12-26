@@ -1252,7 +1252,7 @@ const CAPABILITIES = [
     family: "checks",
     does: "counter",
     description:
-      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
+      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. While setup has changed since the week was built and it can be updated to match, things to look at begins with \"Changed since: setup\" (nothing to accept: read_setup_changes lists the changes), as the screen's list does and counts it. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
     about:
       "The counter for this week on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now. These are all of Shoresh's checks of the week: anything not listed, Shoresh didn't find.",
     inputSchema: {
@@ -2084,7 +2084,7 @@ const CAPABILITIES = [
     description:
       'Read what changed in setup since a week started. As Generated Schedule or Manual Build shows it: each change "Update to match setup" can make, by its key, each cell before and after and why, and seen. Read it right before update_to_match_setup.',
     about:
-      "The changes setup makes to the week now, as the screen lists them. They are not the week's checks (read those with read_week_checks).",
+      'The changes setup makes to the week now, as the screen lists them. Their checks are not in this answer (read those with read_week_checks, whose things to look at begins with "Changed since: setup" while there are changes to make).',
     inputSchema: {
       type: "object",
       properties: EITHER_WEEK,

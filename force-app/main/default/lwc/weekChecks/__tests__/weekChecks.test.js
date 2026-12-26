@@ -189,11 +189,11 @@ describe("c-week-checks: the counter", () => {
     expect(under[0].getAttribute("aria-label")).toBe(
       "Swim: 3 short · 2 groups"
     );
-    // Soccer: one a week at most, Bunk 1 has two: 2 of 1, 1 over, with the corner.
+    // Soccer: one a week at most, Bunk 1 has two: 2 of 1, 1 over, said in words, no dot.
     expect(text(q(element, '[data-id="over"]'))).toBe("1over");
     const over = q(element, 'button[data-activity="a2"]');
     expect(text(over)).toBe("Soccer1 over · 1 group");
-    expect(over.querySelector(".scheduler-look-mark")).not.toBeNull();
+    expect(over.querySelector(".scheduler-look-mark")).toBeNull();
     expect(over.getAttribute("aria-label")).toBe("Soccer: 1 over · 1 group");
     expect(text(q(element, '[data-id="look"]'))).toBe("1to look at");
     expect(qa(element, ".look-row").map(text)).toEqual([
@@ -265,6 +265,35 @@ describe("c-week-checks: the counter", () => {
         blockId: "t2"
       })
     ]);
+  });
+
+  it("a changed setup is the list's first line to look at, in the foot's words, and opens Update to match setup (Greg, 2026-12-26)", async () => {
+    const element = render({ setupChanged: true });
+    const matched = [];
+    const located = [];
+    element.addEventListener("matchsetup", () => matched.push(true));
+    element.addEventListener("locate", (e) => located.push(e.detail));
+    await flush();
+    const rows = qa(element, ".look-row");
+    expect(rows.map(text)).toEqual([
+      "Changed since: setup",
+      expect.stringContaining("")
+    ]);
+    expect(text(q(element, '[data-id="look"]'))).toBe("2to look at");
+    // A line of words: no dot, no mark of its own, nothing to Accept.
+    expect(rows[0].querySelector(".scheduler-look-mark, c-dot")).toBeNull();
+    expect(rows[0].parentElement.querySelector(".accept")).toBeNull();
+    rows[0].click();
+    expect(matched).toHaveLength(1);
+    expect(located).toEqual([]);
+  });
+
+  it("with the setup unchanged the list has no such line", async () => {
+    const element = render();
+    await flush();
+    expect(qa(element, ".look-row").map(text)).not.toContain(
+      "Changed since: setup"
+    );
   });
 
   it("before a week is measured there is nothing to look at", async () => {

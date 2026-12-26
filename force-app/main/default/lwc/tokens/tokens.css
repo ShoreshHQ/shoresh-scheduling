@@ -70,6 +70,9 @@
   --scheduler-fit-8: 8px;
   --scheduler-fit-12: 12px;
   --scheduler-fit-16: 16px;
+  /* The check mark the left menu draws for a finished screen (menu.html), as a shape to paint
+     through: the chosen row of a menu is marked with it. */
+  --scheduler-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5'/%3E%3C/svg%3E");
   --scheduler-fit-18: 18px;
   --scheduler-fit-24: 24px;
   /* the room a message at a phone's foot takes below a cell that scrolls into view */
@@ -249,7 +252,7 @@
 }
 
 /* The needs-a-look mark (design guide §3, word walk W3): the bronze dot, 6 px, the same on a
-   cell's corner, beside a count and on a menu entry. It carries no words; its words are on hover
+   beside a count, on a menu entry and on Publish. It carries no words; its words are on hover
    or focus and in assistive text. One mark, one meaning: Guessed has its own mark below. */
 .scheduler-look-mark {
   display: inline-block;
@@ -258,19 +261,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--scheduler-caution-mark);
-}
-
-/* Changed since (something changed after it was finished): a hollow ring in the mark bronze, the
-   dot's size, so it never reads as needs a look, with or without colour (CORE-6.14). */
-.scheduler-changed-mark {
-  display: inline-block;
-  flex: none;
-  box-sizing: border-box;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid var(--scheduler-caution-mark);
-  background: transparent;
 }
 
 /* Guessed (from an imported file, until Looks right): a small solid corner in the text colour,
@@ -289,14 +279,10 @@
    blank: there they are drawn in the system's text colour. */
 @media (forced-colors: active) {
   .scheduler-look-mark,
-  .scheduler-guess-mark {
+  .scheduler-guess-mark,
+  .scheduler-pop-row[aria-checked="true"]::after {
     forced-color-adjust: none;
     background: CanvasText;
-  }
-
-  .scheduler-changed-mark {
-    forced-color-adjust: none;
-    border-color: CanvasText;
   }
 
   /* A button has no border and its edge is a shadow, and high contrast paints shadows away: its
@@ -588,8 +574,8 @@ button.scheduler-pop-row:disabled {
   opacity: 0.6;
 }
 
-/* The chosen one of a set in a menu (Option 2): the value style, and the highlight dot the left
-   menu gives the screen shown. */
+/* The chosen one of a set in a menu (Option 2): the value style, and the check the left menu gives
+   a finished screen (no dot: Greg, 2026-12-26). */
 .scheduler-pop-row[aria-checked="true"] {
   font-weight: 500;
 }
@@ -597,11 +583,13 @@ button.scheduler-pop-row:disabled {
 .scheduler-pop-row[aria-checked="true"]::after {
   content: "";
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: var(--scheduler-fit-12);
+  height: var(--scheduler-fit-12);
   margin-left: auto;
-  border-radius: 50%;
   background: var(--scheduler-color-highlight);
+  /* The left menu's check (menu.html "Done"): the same path, stroke 2 in a 16 box, at 12 px. */
+  -webkit-mask: var(--scheduler-check) center / contain no-repeat;
+  mask: var(--scheduler-check) center / contain no-repeat;
 }
 
 /* A row's heading words (a section's count) and a row's right-hand part. */

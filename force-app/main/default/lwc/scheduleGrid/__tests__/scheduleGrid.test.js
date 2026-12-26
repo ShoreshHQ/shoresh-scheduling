@@ -224,8 +224,10 @@ describe("c-schedule-grid", () => {
       // Nothing from the checks beside it (engine care plan Q18).
       expect(swim.querySelector("c-dot")).toBeNull();
       // Said as before: "Locked", then the name.
-      const inner = swim.querySelector(".cell-said");
+      // The padlock is outside the name's box, which slides inside a wide cell.
+      const inner = swim.querySelector(".cell-inner");
       expect(inner.firstElementChild.className).toBe("cell-lock");
+      expect(swim.querySelector(".cell-said .cell-lock")).toBeNull();
       expect(inner.textContent.trim()).toMatch(/^Locked\s*Swim/);
       // Locked empty: only the padlock shows; its words are for screen readers.
       const kept = cell("1-1");

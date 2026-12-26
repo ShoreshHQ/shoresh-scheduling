@@ -689,6 +689,9 @@ describe("c-generated-schedule", () => {
       look: words('[data-id="look"] + ul .look-row'),
       notes: words('[data-id="notes"] + ul .note')
     };
+    expect(words('[data-id="look"] + ul .look-row').at(0)).toBe(
+      "Changed since: setup"
+    );
     expect(screen.look.join()).toContain("Setup changed: its place");
     expect(screen.under).not.toContain(
       `${swim.name}: ${swim.placed} of ${swim.goal}`

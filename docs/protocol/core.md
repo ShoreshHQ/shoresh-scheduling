@@ -201,11 +201,17 @@ These never bend for Shoresh.
 - **CORE-6.13** A zero that asks for attention MUST NOT be shown ("0 under", "0 changed", "0
   seats free", "Chugim (0)", a report row of 0): the line or number is left out. A zero a person
   typed (a minimum of 0) is a value and stays (design guide §2; word walk W3).
-- **CORE-6.14** One mark, one meaning: the bronze dot means needs a look, everywhere (a menu
-  entry, a row, a cell); Guessed has its own mark, the corner; Changed since has its own mark, a
-  hollow bronze ring. A mark carries no words beside it; its words are on hover or focus and in
-  assistive text (design guide §3; word walk W3). Marks are drawn in the mark bronze, which reads
-  at 3:1 or better on every surface (WCAG 1.4.11).
+- **CORE-6.14** One mark, one meaning: the bronze dot means needs a look (a menu entry or a row on
+  the setup and import screens); Guessed has its own mark, the corner. A mark carries no words
+  beside it; its words are on hover or focus and in assistive text (design guide §3; word walk W3).
+  Marks are drawn in the mark bronze, which reads at 3:1 or better on every surface (WCAG 1.4.11).
+  **The schedule screens (Generated Schedule, Manual Build, a special day's or event's schedule)
+  draw no dot but Publish's "Changed since published"** (Greg, 2026-12-26: "see the dot on music in
+  this picture - it goes. the only dot I want to see is the one on publish"). A problem is still
+  always shown (CORE-6.1): the Build list names each one and takes you to its cell, and where a dot
+  carried words they are in the cell's or tile's spoken name, or plain text beside the list. Setup
+  changed since the week started has no mark: the menu's foot says it in words. Tests: Jest
+  manualBuild and generatedSchedule "CORE-6.14: no dot but Publish's"; menu "CORE-6.14".
 - **CORE-6.15** A problem Shoresh can't explain in its own words (and Salesforce's limit
   stopping a request) MUST end with a support code, "For support: K7Q-4MX.", six characters that
   can't be read or heard as another; the same code MUST find its detail, who and when in an Error

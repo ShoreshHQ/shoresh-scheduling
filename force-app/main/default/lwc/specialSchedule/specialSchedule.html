@@ -130,11 +130,7 @@
     </template>
     <template lwc:if={notPlaced}>
       <div class="not-placed" role="status" data-id="not-placed">
-        <c-dot
-          label="Not placed: the cell was taken"
-          focusable
-          data-id="not-placed-dot"
-        ></c-dot>
+        <p data-id="not-placed-words">Not placed: the cell was taken</p>
         <ul>
           <template for:each={notPlaced} for:item="line">
             <li key={line.key}>{line.text}</li>
@@ -273,15 +269,16 @@
               <li key={block.key} class="frame-row" data-block={block.id}>
                 <span class="frame-when scheduler-num">{block.when}</span>
                 <span class="frame-name"
-                  >{block.name}
+                  ><span class="frame-name-text">{block.name}</span>
                   <template lwc:if={block.overlaps}>
-                    <c-dot
-                      data-id="overlaps"
-                      shape="overlap"
-                      label={block.overlapLabel}
-                      focusable
-                    ></c-dot> </template
-                ></span>
+                    <span class="frame-problem"
+                      ><span aria-hidden="true">· </span
+                      ><span data-id="overlaps"
+                        >{block.overlapLabel}</span
+                      ></span
+                    >
+                  </template></span
+                >
                 <span class="frame-buttons">
                   <button
                     type="button"
@@ -346,14 +343,16 @@
             <template for:each={stations} for:item="station">
               <li key={station.key} class="frame-row" data-station={station.id}>
                 <span class="frame-name"
-                  >{station.name}
+                  ><span class="frame-name-text">{station.name}</span>
                   <template lwc:if={station.sameName}>
-                    <c-dot
-                      data-id="same-name"
-                      label="Same name as another"
-                      focusable
-                    ></c-dot> </template
-                ></span>
+                    <span class="frame-problem"
+                      ><span aria-hidden="true">· </span
+                      ><span data-id="same-name"
+                        >Same name as another</span
+                      ></span
+                    >
+                  </template></span
+                >
                 <span class="frame-buttons">
                   <button
                     type="button"

@@ -774,8 +774,9 @@ describe("c-week-editor: special days and events", () => {
   });
 });
 
-// What needs a look is said by the Why list; the mark and its row are the bar's, and outlive it.
-describe("Build's mark goes with what it is about", () => {
+// What needs a look is said by the Why list and Build's spoken name; neither the Build button nor its
+// row carries a dot (Greg, 2026-12-26).
+describe("Build's spoken name goes with what it is about", () => {
   const fixed = (id, name) => ({ kind: "F", id, name, gone: false });
   const items = [
     fixed("f1", "Flagpole"),
@@ -795,17 +796,20 @@ describe("Build's mark goes with what it is about", () => {
     const build = q(element, '[data-id="build-menu"]');
     const why = q(element, '[data-id="why"]');
     return {
-      mark: build.mark,
+      // Neither the button nor its row has a mark.
+      button: build.mark,
+      mark: !!why && why.mark,
       name: build.alternativeText,
       why: !!why && !why.hidden
     };
   };
   const MARKED = {
-    mark: true,
+    button: undefined,
+    mark: false,
     name: expect.stringMatching(/^Build, needs a look: .*Open/),
     why: true
   };
-  const CLEAR = { mark: false, name: null, why: false };
+  const CLEAR = { button: undefined, mark: false, name: null, why: false };
 
   it("a clean week after one with Open cells has none", async () => {
     const { element } = await render();

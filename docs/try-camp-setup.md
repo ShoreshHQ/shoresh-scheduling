@@ -647,9 +647,8 @@ This uses the made-up camp from section 13. If you haven't run that script yet, 
    capitals) finds the existing Swim instead of adding a second one.
 9. **An activity not set up for a bunk.** On the **Activities** screen, set Swim's _who can
    do it_ to _Juniors_ only. Back in Manual Build, double-click Bunk 5's Open cell (a Senior
-   bunk) and type `sw`. Swim is still offered, at the end of the list, with a bronze dot. Hold
-   the pointer over the dot (or arrow down to Swim) and _Not set up for Bunk 5_ appears. It can
-   still be placed.
+   bunk) and type `sw`. Swim is still offered, at the end of the list, with _Not set up for
+   Bunk 5_ beside its name (no dot). It can still be placed.
 10. **Keyboard only.** Click any cell once, then use the arrow keys to move around the grid. Enter
     (or F2) opens the box, the up and down arrows choose, Return places, and Escape closes it
     without changing anything. Delete clears the cell.
@@ -696,8 +695,8 @@ Same made-up camp, Manual Build, Week 1.
    Drag _Boating_ (two blocks) onto Period 2: it takes Period 2 and Period 3. Drag it onto the
    last block of the day: it takes the one block there is.
 3. **Over the weekly limit is allowed.** Keep placing Swim in one bunk's Group View past its
-   most. Nothing stops you; the count gets a bronze dot. Hold the pointer over the dot, tap it,
-   or Tab to Swim in the list: _Over its weekly limit_ appears. Every bronze dot works this way.
+   most. Nothing stops you. Swim's tile says it is over its limit when you Tab to it (no dot), and
+   **Build** lists it under _over_.
 4. **Move and swap.** Drag a placed Swim onto an Open cell (any bunk, any day): it moves there.
    - Drag it onto a cell with Soccer: the two swap.
    - Drag it onto Boating: _Only activities one time block long swap._ (in your camp's words) appears under the toolbar, and
@@ -743,16 +742,16 @@ Same made-up camp, Manual Build, Week 1.
 Not in these parts yet: Clear day or week, Copy day, Versions on this screen, and Publish. Each
 comes in the next pieces of Manual Build.
 
-## 21. Manual Build: counters and the bronze dots
+## 21. Manual Build: counters and what needs a look
 
 This uses the made-up camp's Week 1 from sections 19 and 20. Every activity runs one to three
 times a week and takes 3 bunks at once; each place fits 3 bunks (the Dining hall and Library 6).
 Juniors are Bunks 1 to 3, Seniors Bunks 4 to 6.
 
 1. **First, put back what sections 19 and 20 changed in setup.** On **Activities**, open Swim and
-   set **Who can do it** back to everyone. On **Bunks**, set Bunk 6 back to all day. Dots left on
-   the grid from section 20 (a Swim over its weekly limit, say) are expected: hold the pointer on
-   one to see why.
+   set **Who can do it** back to everyone. On **Bunks**, set Bunk 6 back to all day. Lines left in
+   **Build** from section 20 (a Swim over its weekly limit, say) are expected: open **Build** to
+   see why.
 2. Open **Manual Build**, Week 1. Under the toolbar is a row of tiles, each a number with its
    words under it. **Filled** shows how many cells hold something, out of the cells to fill
    (Lunch, Morning meeting, Library time, and cells where a bunk isn't at camp aren't counted).
@@ -765,29 +764,28 @@ Juniors are Bunks 1 to 3, Seniors Bunks 4 to 6.
    Nothing on the grid is highlighted. When everything in it has been dealt with, it stays open
    and says how many cells are still open (or _All placed_).
 4. **Overlapping** shows 0, grey, and does nothing when clicked. In Daily View, Thursday, place
-   Soccer in Period 3 for Bunks 1, 2, 3 and 4 (pick Open cells). Each of the four gets a small
-   bronze dot in its top corner, with no words beside it. Hold the pointer on a dot: _Over its
-   limit of 3 bunks at once · More bunks at Field than fit_. **Overlapping** now shows 4, one for
-   each cell. Click it: the list starts with _Bunk 1 · Thursday · Period 3: Over its limit of 3
+   Soccer in Period 3 for Bunks 1, 2, 3 and 4 (pick Open cells). No cell is marked: the grid shows nothing from the checks, and there is no dot anywhere on the
+   schedule but Publish's. **Build** says _needs a look_ in its spoken name, and its list names
+   each cell: _Over its limit of 3 bunks at once · More bunks at Field than fit_. **Overlapping**
+   now shows 4, one for each cell. Click it: the list starts with _Bunk 1 · Thursday · Period 3: Over its limit of 3
    bunks at once · More bunks at Field than fit_, then the same for Bunks 2, 3 and 4.
 5. Click _Bunk 2 · Thursday · Period 3: …_ in the list: the list closes, the grid shows Bunk 2's
-   week (Group View), and Thursday's Period 3 has the focus, with its dot's words showing. Back in
-   Daily View, Thursday, drag Bunk 4's Soccer to Period 5. The dots go at once and
+   week (Group View), and Thursday's Period 3 has the focus. Back in
+   Daily View, Thursday, drag Bunk 4's Soccer to Period 5. The lines go at once and
    **Overlapping** is back to a grey 0.
 6. **Accept.** Open the list again. Each still needed line has an **Accept** button. Click it on
    one line: the line goes and **Still needed** drops by one. Now place or clear one of that
    bunk's sessions of that activity: if the bunk is still short, the line is back with its new
    number. Overlap lines have no Accept: they go
    when the clash is moved. Reloading the page brings every line back.
-7. **Twice in a day.** Place Art in Bunk 1's Thursday Period 5 and Period 6. Both get the dot:
-   _Twice in a day_. Undo one.
+7. **Twice in a day.** Place Art in Bunk 1's Thursday Period 5 and Period 6. Both are listed in
+   **Build**: _Twice in a day_. Undo one.
 8. **Over its weekly limit.** Give Bunk 5 Gym games on Monday, Tuesday, Wednesday and Thursday
-   (its limit is 3). Only Thursday's gets the dot, _Over its weekly limit_: the one past the
-   limit, the latest in the week. Nothing stops you. Clear Monday's: Thursday's dot goes.
-9. **From the keyboard.** Click a cell, then use the arrow keys to reach a cell with a dot: its
-   words show above the dot while the cell has focus. Escape hides them (and, if you picked
-   something up with Space, puts it back where it was). A screen reader reads them as part of
-   the cell, and when you place or move something, says the first dot it brought or took away.
+   (its limit is 3). Only Thursday's is listed, _Over its weekly limit_: the one past the
+   limit, the latest in the week. Nothing stops you. Clear Monday's: Thursday's line goes.
+9. **From the keyboard.** Click a cell, then use the arrow keys around the grid. Escape puts back
+   what you picked up with Space. When you place or move something, a screen reader hears the
+   first line it brought to **Build** or took away.
 10. **Not set up for a bunk.** On **Activities**, open Boating and set **Who can do it** to
     Seniors. Back in Manual Build (reload the page), place Boating for Bunk 1: _Not set up for
     Bunk 1_. Set Boating back to everyone afterwards.
@@ -845,14 +843,13 @@ doesn't change this one.
    **Undo** and **Redo**, then **Rebuild**, **Fill the open cells**, **Try another**, an
    **Option** picker showing 1, **Lock**, and on the right **Start over**. The activity list is on
    the left of the grid, as in Manual Build.
-5. **The dots.** A cell that had to bend a rule (Shoresh never leaves a cell empty when something
-   can go there) has the small bronze dot. Hold the pointer on it, or tap it, to see which rule,
-   for example _Over its weekly limit_ or _Twice in a day_. If no cell has a dot, every rule was
-   met.
+5. **What needs a look.** A cell that had to bend a rule (Shoresh never leaves a cell empty when something
+   can go there) is listed in **Build**, which rule, for example _Over its weekly limit_
+   or _Twice in a day_. If **Build** has nothing to look at, every rule was met.
 6. **Under the grid** (on this schedule the counts sit below the grid) are the tiles: **Filled**
    (_N of N_ when every cell is filled), **Open**, **Still needed**, and **Spread across the
    week** if an activity has an early-week goal. **Open** counts cells nothing could go in
-   (expected to be 0 here); one that no activity is short enough for has the dot, _No activity
+   (expected to be 0 here); one that no activity is short enough for is listed, _No activity
    fits here_. A tile above 0 has a bronze border: click it to see only its lines
    in **Still to place**, and the cells they are about get a bronze outline on the grid. Click
    the tile again to turn that off. **Review all** shows every line. Click a line: the grid
@@ -933,13 +930,13 @@ the Pool fits 3 bunks.
 2. On **Fixed activities**, for Teens, add _Teen swim_: Swim hour, length 1, location Pool. Both
    Teens bunks are at the Pool from 10:00 to 10:30, every day.
 3. Open **Manual Build**, Main, Week 1, Daily View, **Friday**. Place Swim for Bunk 4 in Period 2.
-   No dot: two Teens bunks and Bunk 4 make 3 at the Pool, which fits 3.
-4. Place Swim for Bunk 5 in Period 2 too. Both Main cells get the dot. Hover one: _More bunks at
+   Nothing in **Build**: two Teens bunks and Bunk 4 make 3 at the Pool, which fits 3.
+4. Place Swim for Bunk 5 in Period 2 too. Both Main cells are listed in **Build**: _More bunks at
    Pool than fit, in use by Teen swim_, naming what Teens is doing there, as the desktop does.
    **Overlapping** goes up by 2. Teens isn't shown on Main's grid, but its bunks count.
-5. Clear Bunk 5's Swim: the dots go.
+5. Clear Bunk 5's Swim: the lines go.
 6. On **Fixed activities**, untick **Week 1** for Teen swim. Back in Manual Build (reload), place
-   Swim for Bunk 5 again: no dot, because Teens doesn't swim that week.
+   Swim for Bunk 5 again: nothing listed, because Teens doesn't swim that week.
 7. Open **Generated Schedule**, Main, Week 1, and click **Rebuild** (with Teen swim ticked
    for Week 1 again): wherever the build puts Swim between 10:00 and 10:30, it puts at most one
    Main bunk at the Pool, and nothing there gets a dot.
@@ -978,7 +975,7 @@ This uses the made-up camp's Week 1 from sections 19 to 25.
 
 1. Open **Manual Build**, Week 1. Last on the toolbar, after **Versions**, is a blue **Publish**
    button.
-2. Click **Publish**. If the week still has Open cells or dots, a box asks first: _Publish Week
+2. Click **Publish**. If the week still has Open cells or things to look at, a box asks first: _Publish Week
    1?_ with what is still to do (_12 of 40 cells still Open._, _2 activities need a look._,
    _Still needed: 3_). **Cancel** publishes nothing; **Publish** goes ahead (nothing is ever
    blocked). A week with nothing left to do publishes at once.
@@ -1019,7 +1016,7 @@ This uses the made-up camp's Week 1 on **Generated Schedule** (section 23).
    **Start over**, is a blue **Publish** button. If Week 1 was published from Manual Build in
    section 26, it already says _Published from Manual Build Oct 18, … by_ your name _· changed since_, with
    **Unpublish** beside it: a week has one published schedule, whichever screen published it.
-2. Click **Publish**. If cells are still Open or an activity has a dot, a box asks first, as on
+2. Click **Publish**. If cells are still Open or an activity needs a look, a box asks first, as on
    Manual Build (_Publish Week 1?_ or, when replacing, _Publish Week 1 again?_ with each cell that
    changes, then what is still to do). **Cancel** publishes nothing; **Publish** goes ahead. A
    finished week published for the first time goes at once.
@@ -1079,15 +1076,14 @@ Use Week 1's Manual Build from section 26, with an activity in Bunk 1's Monday P
 say).
 
 1. In another tab, rename Swim to _Swimming_ on **Activities**. Come back to Manual Build: the
-   cell says _Swimming_, with no dot. A rename is not a problem. Place any activity in another
+   cell says _Swimming_. A rename is not a problem. Place any activity in another
    cell: Swimming still says _Swimming_. If the week was published, **Publish** now lists
    _Swim → Swimming_: the published copy gets the name you see. Rename only a bunk (say Bunk 2
    to _Bunk Bet_) and **Publish** lists _Renamed: Bunk 2 → Bunk Bet_, so the new name is
    published too.
 2. Add a fixed activity _Assembly_ in Period 6 for everyone (on **Fixed activities**; Period 6
-   is free every day on the sample camp). Come back: every Open Period 6 cell has the bronze
-   dot; hover one: _Assembly is set up here now_. Above the grid, a bronze box: the dot, _Week 1
-   doesn't match setup_, and **Update to match setup**.
+   is free every day on the sample camp). Come back: **Build** lists every Open Period 6 cell, _Assembly is set up here now_, and
+   the menu's foot says _Changed since: setup_ with **Update to match setup** (no dot).
 3. Click **Update to match setup**. A box lists each change before anything happens, one row
    per cell: _Bunk 1 · Monday · Period 6_ · _Open → Assembly_ · _Assembly is set up here now_,
    each with its own **Update**. **Cancel** is highlighted and changes nothing. While the box is
@@ -1097,7 +1093,7 @@ say).
 5. Click **Cancel** to close the box (while it is open, the week waits). Add a new activity
    _Juggling_ on **Activities** (any place; the season has no Juggling yet) and put it in
    Bunk 2's and Bunk 3's Tuesday Period 3. Then delete Juggling on **Activities** (it asks
-   first). Come back: both cells have the dot _Deleted from setup_. Open **Update to match
+   first). Come back: **Build** lists both cells, _Deleted from setup_. Open **Update to match
    setup**: one row reads _Bunk 2 · Tuesday · Period 3_ · _Juggling → Open_ · _Deleted from
    setup_. Click its **Update**, then **Update** on Bunk 3's Juggling row. Then click **Update
    all**: everything left is made and the box closes. **Versions** has one _Before Update to

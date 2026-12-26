@@ -124,12 +124,6 @@
               onblur={handleLeave}
             >
               <span class="tile-name">{tile.name}</span>
-              <template lwc:if={tile.over}>
-                <span
-                  class="scheduler-look-mark tile-mark"
-                  aria-hidden="true"
-                ></span>
-              </template>
               <template lwc:if={tile.showWords}>
                 <span class="tile-words" aria-hidden="true" data-id="tile-words"
                   >{tile.words}</span

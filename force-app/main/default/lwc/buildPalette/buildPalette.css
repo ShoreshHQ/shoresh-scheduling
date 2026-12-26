@@ -266,17 +266,11 @@
   font-weight: 500;
 }
 
-/* Over its weekly limit: the needs-a-look corner and the fine edge, as on a cell. */
+/* Over its weekly limit: a fine edge, said in the tile's spoken name (no dot, Greg 2026-12-26). */
 .tile_over {
   box-shadow:
     inset 0 0 0 1px rgba(38, 35, 27, 0.3),
     var(--scheduler-raise);
-}
-
-.tile-mark {
-  position: absolute;
-  top: 6px;
-  right: 6px;
 }
 
 .no-matches {

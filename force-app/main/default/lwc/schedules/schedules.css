@@ -18,6 +18,10 @@
   /* What is left of the window under the bar; never too little to scroll in. */
   max-height: max(20rem, calc(100vh - 12rem));
   --scheduler-grid-scroll: visible;
+  /* The width of what is in view is this zone's: cells across the bunks size their names to it. */
+  container-type: inline-size;
+  --scheduler-grid-container: normal;
+  --scheduler-grid-inset: var(--scheduler-space-pad);
   /* A cell reached by keyboard comes out from under the times, which stay in view (from under the
      names: c/scheduleGrid). */
   scroll-padding-left: calc(

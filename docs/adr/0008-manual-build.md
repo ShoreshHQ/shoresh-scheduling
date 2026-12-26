@@ -1471,7 +1471,9 @@ and 4 to 8 for where things are; what each control does and says is unchanged.
    Day…, the options tried, Start Over), after what there is to know: **Why**, the counter's list,
    and **Movement**, the changes of area, which is never marked. A row that opens a list opens it
    beside the menu (`c-rail-sub`).
-4. **What needs a look is marked on Build**, and its spoken name says what. The mark takes no room. On
+4. **What needs a look is said in Build's spoken name**, with no mark on the button (Greg, 2026-12-26:
+   "take off the dot that shows on the top nav bar on schedules for things needing a look"; it was a
+   mark that took no room). On
    Manual Build only a problem marks it (over, to look at, a note): Open and short are the week not
    done yet, and are counted in the menu.
 5. **Publish holds what takes the week out**: Publish (or when it was published, and Unpublish), then
@@ -1520,3 +1522,14 @@ goals or limits (the desktop's grey 0 is gone). A zero that asks for attention i
 (CORE-6.13), so the counter shows its under line (since W2 worded _N short_) and _N over_ only
 when there is one, on screen and in what the AI connector reads; a camp's typed minimum of 0 is a
 value and still shows.
+
+## Amendment (2026-12-26, one dot on the schedule screens)
+
+Greg, 2026-12-26: "see the dot on music in this picture - it goes. the only dot I want to see is the
+one on publish". Every bronze dot this ADR promises on Manual Build (parts 3, 6, 20 and the typing
+box's _Not set up for <bunk>_ option, the not-placed and left-out lists, the drawer tiles' over
+dot) is no longer drawn; the schedule screens show no dot but Publish's "Changed since published".
+Each one's words are kept without a dot: the Why list names each problem and takes you to its cell;
+the not-placed and left-out lists open with their words; the option says _Not set up for <bunk>_
+beside its name; a tile says it is over its limit in its spoken name. See ADR 0015's amendment of
+the same date and CORE-6.14.
