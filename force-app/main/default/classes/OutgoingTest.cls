@@ -48,91 +48,6 @@ private class OutgoingTest {
     return user;
   }
 
-  /** Week 1's first day, with Group A at Swim (two blocks) and Group B at Flagpole then Chugim. */
-  private static Date firstDay(IncomingTestData camp) {
-    Week__c week = [
-      SELECT StartDate__c
-      FROM Week__c
-      WHERE Id = :camp.ids.get('Week 1')
-      WITH SYSTEM_MODE
-    ];
-    return week.StartDate__c;
-  }
-
-  private static ScheduleGrid grid(IncomingTestData camp) {
-    return TestData.grid(
-      [
-        SELECT Id, Name
-        FROM TimeBlock__c
-        WHERE Program__c = :camp.ids.get('Main')
-        WITH SYSTEM_MODE
-        ORDER BY SortOrder__c
-      ],
-      [
-        SELECT Id, Name
-        FROM Group__c
-        WHERE Division__c = :camp.ids.get('Juniors')
-        WITH SYSTEM_MODE
-        ORDER BY Name
-      ],
-      // Made-up records for the items: what goes out is the names Publish kept.
-      new Map<String, Id>{
-        'Swim' => camp.ids.get('Main'),
-        'Flagpole' => camp.ids.get('Juniors')
-      }
-    );
-  }
-
-  /** A schedule of Week 1 with this one day, Published or a draft, written as Publish would. */
-  private static Schedule__c schedule(
-    IncomingTestData camp,
-    String status,
-    ScheduleGrid day
-  ) {
-    Schedule__c schedule = new Schedule__c(
-      Program__c = camp.ids.get('Main'),
-      Week__c = camp.ids.get('Week 1'),
-      Name = status,
-      Status__c = status,
-      Origin__c = 'Manual'
-    );
-    PublishedGuard.allow();
-    Database.insert(schedule, AccessLevel.SYSTEM_MODE);
-    Database.insert(
-      new ScheduleDay__c(
-        Schedule__c = schedule.Id,
-        Date__c = firstDay(camp),
-        Part__c = 1,
-        Revision__c = 1,
-        GridFormatVersion__c = ScheduleGrid.FORMAT_VERSION,
-        Grid__c = day.toText()
-      ),
-      AccessLevel.SYSTEM_MODE
-    );
-    PublishedGuard.done();
-    return schedule;
-  }
-
-  /** The web address's answer: status, then the body (JSON parsed, CSV as text). */
-  private static Map<String, Object> get(
-    OutgoingDoors.Capability capability,
-    Map<String, String> params
-  ) {
-    RestRequest request = new RestRequest();
-    request.requestURI = '/services/apexrest/v1/' + capability.name();
-    request.httpMethod = 'GET';
-    request.params.putAll(params);
-    RestContext.request = request;
-    RestContext.response = new RestResponse();
-    OutgoingDoors.byWeb(capability);
-    String body = RestContext.response.responseBody.toString();
-    Map<String, Object> answer = body.startsWith('{')
-      ? (Map<String, Object>) JSON.deserializeUntyped(body)
-      : new Map<String, Object>{ 'csv' => body };
-    answer.put('status', RestContext.response.statusCode);
-    return answer;
-  }
-
   private static Map<String, String> week1() {
     return new Map<String, String>{
       'season' => 'Summer 2026',
@@ -172,11 +87,11 @@ private class OutgoingTest {
   @IsTest
   static void aPublishedWeekGoesOutTheSameByEveryDoor() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Destination formstack = new Destination(200, 'OK');
     Test.setMock(HttpCalloutMock.class, formstack);
     OutgoingGroupSchedule capability = new OutgoingGroupSchedule();
-    String day = String.valueOf(firstDay(camp));
+    String day = String.valueOf(OutgoingTestData.firstDay(camp));
     List<String> expected = new List<String>{
       'week=Week 1; date=' +
       day +
@@ -202,8 +117,8 @@ private class OutgoingTest {
     asCsv.put('format', 'csv');
     Map<String, Object> file;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      web = get(capability, week1());
-      file = get(capability, asCsv);
+      web = OutgoingTestData.get(capability, week1());
+      file = OutgoingTestData.get(capability, asCsv);
     }
     Assert.areEqual(200, web.get('status'), String.valueOf(web));
     Assert.areEqual(
@@ -251,17 +166,17 @@ private class OutgoingTest {
   @IsTest
   static void theActivityScheduleListsEachActivityWithItsGroups() {
     IncomingTestData camp = new IncomingTestData();
-    ScheduleGrid day = grid(camp);
+    ScheduleGrid day = OutgoingTestData.grid(camp);
     // Both groups at Flagpole first thing.
     day.rows[0][0] = '2';
     day.rows[0][1] = '';
-    schedule(camp, 'Published', day);
+    OutgoingTestData.schedule(camp, 'Published', day);
     OutgoingActivitySchedule capability = new OutgoingActivitySchedule();
     Map<String, Object> web;
     System.runAs(camp.sender('Read_Activity_Schedules')) {
-      web = get(capability, week1());
+      web = OutgoingTestData.get(capability, week1());
     }
-    String date1 = String.valueOf(firstDay(camp));
+    String date1 = String.valueOf(OutgoingTestData.firstDay(camp));
     Assert.areEqual(
       new List<String>{
         'week=Week 1; date=' +
@@ -281,30 +196,33 @@ private class OutgoingTest {
   @IsTest
   static void aDraftNeverGoesOut() {
     IncomingTestData camp = new IncomingTestData();
-    ScheduleGrid draft = grid(camp);
+    ScheduleGrid draft = OutgoingTestData.grid(camp);
     draft.items[0].name = 'Draft swim';
-    schedule(camp, 'Draft', draft);
+    OutgoingTestData.schedule(camp, 'Draft', draft);
     OutgoingGroupSchedule capability = new OutgoingGroupSchedule();
     Map<String, Object> before;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      before = get(capability, week1());
+      before = OutgoingTestData.get(capability, week1());
     }
     Assert.areEqual(400, before.get('status'));
     Assert.areEqual(
       'Nothing in Week 1 of Summer 2026 is published yet. Schedules go out once a week is published.',
       before.get('message')
     );
-    ScheduleGrid version = grid(camp);
+    ScheduleGrid version = OutgoingTestData.grid(camp);
     version.items[0].name = 'Version swim';
-    schedule(camp, 'Version', version);
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Version', version);
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Map<String, Object> after;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      after = get(capability, week1());
+      after = OutgoingTestData.get(capability, week1());
     }
     Map<String, Object> activities;
     System.runAs(camp.sender('Read_Activity_Schedules')) {
-      activities = get(new OutgoingActivitySchedule(), week1());
+      activities = OutgoingTestData.get(
+        new OutgoingActivitySchedule(),
+        week1()
+      );
     }
     String said = JSON.serialize(after.get('records'));
     Assert.isTrue(said.contains('"Swim"'), said);
@@ -320,10 +238,10 @@ private class OutgoingTest {
   @IsTest
   static void aKeyWithoutTheReadPermissionSetIsRefused() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Activity_Schedules')) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     Assert.areEqual(403, answer.get('status'));
     Assert.areEqual(
@@ -337,10 +255,10 @@ private class OutgoingTest {
   @IsTest
   static void aSchedulerReadsWithoutTheReadPermissionSet() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Map<String, Object> answer;
     System.runAs(camp.sender('Scheduler')) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     Assert.areEqual(200, answer.get('status'), String.valueOf(answer));
   }
@@ -369,7 +287,7 @@ private class OutgoingTest {
           Offering__c = archery,
           Camper__c = camper.Id,
           TimeBlock__c = camp.ids.get('Lunch'),
-          Date__c = firstDay(camp),
+          Date__c = OutgoingTestData.firstDay(camp),
           ActivityName__c = 'Archery',
           LocationName__c = 'Field A',
           Group__c = camp.ids.get('Group A'),
@@ -388,7 +306,7 @@ private class OutgoingTest {
     OutgoingElectiveSeats capability = new OutgoingElectiveSeats();
     Map<String, Object> before;
     System.runAs(camp.sender('Read_Elective_Seats')) {
-      before = get(capability, week1());
+      before = OutgoingTestData.get(capability, week1());
     }
     Assert.areEqual(400, before.get('status'));
     Assert.areEqual(
@@ -401,7 +319,7 @@ private class OutgoingTest {
     );
     Map<String, Object> after;
     System.runAs(camp.sender('Read_Elective_Seats')) {
-      after = get(capability, week1());
+      after = OutgoingTestData.get(capability, week1());
     }
     Assert.areEqual(
       2,
@@ -423,9 +341,9 @@ private class OutgoingTest {
     OutgoingElectiveSeats capability = new OutgoingElectiveSeats();
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Elective_Seats')) {
-      answer = get(capability, week1());
+      answer = OutgoingTestData.get(capability, week1());
     }
-    String date1 = String.valueOf(firstDay(camp));
+    String date1 = String.valueOf(OutgoingTestData.firstDay(camp));
     Assert.areEqual(
       new List<String>{
         'week=Week 1; elective_set=Chugim; date=' +
@@ -461,7 +379,7 @@ private class OutgoingTest {
     OutgoingElectivesOffered capability = new OutgoingElectivesOffered();
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Electives_Offered')) {
-      answer = get(
+      answer = OutgoingTestData.get(
         capability,
         new Map<String, String>{ 'season' => 'Summer 2026' }
       );
@@ -494,7 +412,7 @@ private class OutgoingTest {
     OutgoingElectivesOffered capability = new OutgoingElectivesOffered();
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Electives_Offered')) {
-      answer = get(
+      answer = OutgoingTestData.get(
         capability,
         new Map<String, String>{ 'season' => 'Summer 2026' }
       );
@@ -512,7 +430,7 @@ private class OutgoingTest {
   @IsTest
   static void aFailedSendShowsOnSettingsUntilOneGoesThrough() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Test.setMock(
       HttpCalloutMock.class,
       new Destination(503, 'Service Unavailable')
@@ -545,7 +463,7 @@ private class OutgoingTest {
   @IsTest
   static void aSendThatGoesThroughClearsTheFailure() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Test.setMock(
       HttpCalloutMock.class,
       new Destination(503, 'Service Unavailable')
@@ -567,7 +485,7 @@ private class OutgoingTest {
   @IsTest
   static void aSendWithoutTheReadPermissionSetIsRefused() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     List<OutgoingResult> results;
     System.runAs(camp.sender('Read_Activity_Schedules')) {
       results = OutgoingDoors.bySend(
@@ -585,7 +503,11 @@ private class OutgoingTest {
   @IsTest
   static void anUnreadablePublishedDayIsSaidNotHidden() {
     IncomingTestData camp = new IncomingTestData();
-    Schedule__c published = schedule(camp, 'Published', grid(camp));
+    Schedule__c published = OutgoingTestData.schedule(
+      camp,
+      'Published',
+      OutgoingTestData.grid(camp)
+    );
     PublishedGuard.allow();
     Database.update(
       new ScheduleDay__c(
@@ -603,12 +525,12 @@ private class OutgoingTest {
     PublishedGuard.done();
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     Assert.areEqual(400, answer.get('status'), String.valueOf(answer));
     Assert.areEqual(
       'The published schedule for ' +
-        firstDay(camp).format() +
+        OutgoingTestData.firstDay(camp).format() +
         ' can\'t be read, so this week can\'t go out. Publish the week again.',
       answer.get('message')
     );
@@ -632,7 +554,7 @@ private class OutgoingTest {
       'Couldn\'t send the group schedule for Week 1 to formstack: Nothing in Week 1 of Summer 2026 is published yet. Schedules go out once a week is published.',
       results[0].message
     );
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     System.runAs(director) {
       results = OutgoingDoors.bySend(
         new OutgoingGroupSchedule(),
@@ -657,7 +579,7 @@ private class OutgoingTest {
       new ElectiveRun__c(Id = camp.run.Id, Status__c = 'Final'),
       AccessLevel.SYSTEM_MODE
     );
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Destination formstack = new Destination(200, 'OK');
     Test.setMock(HttpCalloutMock.class, formstack);
     User director = reader(
