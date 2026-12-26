@@ -2462,6 +2462,9 @@ async function dotField() {
 
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
+// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a schedule.
+const WEEKS_CARD =
+  /^Weeks(, \d{4})?(\. \d+ weeks? with a schedule(, \d+ weeks? set up without one)?\.)?$/;
 const isCard = (re) => (f) =>
   f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
@@ -2486,7 +2489,7 @@ const clipOf = (screen) =>
  */
 async function rootsTable() {
   const S = "Roots";
-  const weeksCard = await tabTo(isCard(/^Weeks$/), { max: 20 });
+  const weeksCard = await tabTo(isCard(WEEKS_CARD), { max: 20 });
   if (!weeksCard) throw new Error("The Weeks card was not reached with Tab.");
   await pause(900);
   if (await meldOpen("camp")) {
@@ -2607,7 +2610,7 @@ async function rootsTable() {
   await page.emulateMedia({ reducedMotion: "reduce" });
   try {
     // From the Weeks card itself: Tab goes round the page back to it.
-    if (!(await tabTo(isCard(/^Weeks$/)))) {
+    if (!(await tabTo(isCard(WEEKS_CARD)))) {
       throw new Error("The Weeks card was not reached with Tab.");
     }
     await press("Enter", 60);
@@ -2848,7 +2851,7 @@ async function rootsPolish() {
     );
   }
   // Out and home: the card starts to grow at once, and no frame waits long.
-  if (!(await tabTo(isCard(/^Weeks$/), { max: 280 }))) {
+  if (!(await tabTo(isCard(WEEKS_CARD), { max: 280 }))) {
     throw new Error("The Weeks card was not reached with Tab.");
   }
   await pause(900);
@@ -3207,7 +3210,7 @@ async function handFits() {
 async function rootsHand() {
   const S = "Roots";
   const label = new RegExp(
-    `^${HAND_EVENT.replace(/[()]/g, "\\$&")} has no .+ planned yet\\.$`
+    `^${HAND_EVENT.replace(/[()]/g, "\\$&")}, [^,]+, no activities\\.$`
   );
   // At rest: no card left with the cursor by the steps before (it would hold its meld open).
   await restTable();
@@ -7152,9 +7155,12 @@ async function electivesOnGrid(openManual) {
       }
       // "Check chugim, Elective set, 2 electives": the camp's Elective word, never "offering" on
       // screen (Greg's pick 2026-11-12, commit 9a013035; weekEditor.js electiveTiles).
-      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`), {
-        tag: "button"
-      });
+      const tile = named(
+        new RegExp(`^${CHECK_SET}, .* electives?, Elective set$`),
+        {
+          tag: "button"
+        }
+      );
       if (!(await tabTo(tile, { max: 200 })))
         throw new Error("The set's tile was not reached with Tab.");
       await press("Enter", 800);
@@ -7615,7 +7621,7 @@ const SEATS_SET = "Check seats";
 // commit 6ef16d90; electiveSeats.js stateName).
 const DRAFT_MENU = /(^|: )Draft\b/;
 /** Elective seats' set picker: its button says the set, its group "Elective set" (commit 9f1bc218). */
-const isSetPicker = (f) => f.tag === "button" && f.group === "Elective set";
+const isSetPicker = (f) => f.tag === "button" && f.group === "Elective Set";
 const SEATS_ACTIVITIES = ["Check seats archery", "Check seats drama"];
 
 /** The seats check's set, run, campers and activities gone, and its cells taken off the draft. */

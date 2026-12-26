@@ -765,7 +765,7 @@ describe("c-program", () => {
       ]);
       // One section, the whole camp's (docs/design/setup/fixed.html); length and location
       // are the row's details, not columns.
-      expect(fixed.heading).toBe("Whole camp");
+      expect(fixed.heading).toBe("Whole Camp");
       expect(fixed.showColumns).toBe(true);
       expect(
         fixed.columns.filter((c) => c.more).map((c) => bareName(c.fieldName))

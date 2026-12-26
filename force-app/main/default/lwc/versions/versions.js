@@ -285,7 +285,7 @@ export default class Versions extends LightningElement {
     return this.terms ? this.terms.sIn("Version") : "version";
   }
   get saveLabel() {
-    return `Save ${this.versionWord}`;
+    return `Save ${this.terms ? this.terms.s("Version") : "Version"}`;
   }
   get savePlaceholder() {
     return `Name current ${this.versionWord}…`;

@@ -164,7 +164,7 @@ describe("last year's schedules in Chrome", () => {
       await openLastYear(page);
       await give(page, week(cellAt));
       await picture(page, "last-year-1-review");
-      await save(page, "Add, 1 question for later");
+      await save(page, "Add, 1 Question for Later");
       await picture(page, "last-year-2-saved");
       const first = await setupNow(page);
       assert.ok(!first.groups.includes("Marmots"));
@@ -202,7 +202,7 @@ describe("last year's schedules in Chrome", () => {
         .getByRole("button", { name: "Remove Gaga Ball", exact: true })
         .click();
       await picture(page, "last-year-7-second-review");
-      await save(page, "Use this setup, 1 question for later");
+      await save(page, "Use This Setup, 1 Question for Later");
       await picture(page, "last-year-8-second-saved");
       assert.equal(await part(page, "added").count(), 0);
       const second = await setupNow(page);
@@ -310,7 +310,7 @@ describe("last year's schedules in Chrome", () => {
       twice: "time blocks",
       file: { times: ["8:00-8:20", "8:20-8:45", ...TIMES.slice(1)] },
       same: "Keep Period 1, 8:00–8:45",
-      says: "Add, 1 question for later",
+      says: "Add, 1 Question for Later",
       many: "15",
       each: "3",
       example: "Acorns, Day 1, 8:20-8:45",
@@ -565,7 +565,7 @@ describe("last year's schedules in Chrome", () => {
       await screen(page)
         .getByRole("button", { name: /^Just this once/ })
         .click();
-      await save(page, "Add, 1 question for later");
+      await save(page, "Add, 1 Question for Later");
       assert.deepEqual(
         (await seasonsNow(page)).map(({ name }) => name),
         ["Medium Camp", "Next Summer"]

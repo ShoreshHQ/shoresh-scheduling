@@ -97,6 +97,11 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
           !(inDocument && kind === "heading") &&
           visible(el)
         ) {
+          // A control that says it is read aloud (a hand card: its words shown are hidden from a reader and
+          // said in its label) has a spoken line, not a name.
+          if (el.hasAttribute("data-spoken")) {
+            continue;
+          }
           const label = el.getAttribute("aria-label");
           const seen = piecesOf(el);
           // A label that goes on from the words on the screen ("Swim" shown, "Swim, 3 placed" said) is a
@@ -106,7 +111,7 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
           const goesOn =
             first !== "" &&
             flat.startsWith(first) &&
-            (/^[,:]/.test(flat.slice(first.length)) ||
+            (/^(,|:| ·)/.test(flat.slice(first.length)) ||
               (flat.endsWith(".") && flat.charAt(first.length) === " ")) &&
             flat.length > first.length;
           const named = label !== null && flat !== "" && !goesOn;
@@ -154,11 +159,14 @@ const LET_OFF = new Set<string>(
  */
 export const SPOKEN = JSON.parse(
   readFileSync(path.join(ROOT, "scripts/wording-spoken.json"), "utf8")
-) as { part: string; source: string; why: string }[];
+) as { part: string; source: string; why: string; pattern?: string }[];
 /** A part that is a spoken line, alone or after a name that keeps the rule ("Music" then "has no location"). */
 const spoken = (part: string): boolean =>
   SPOKEN.some((one) => {
     if (part === one.part) {
+      return true;
+    }
+    if (one.pattern !== undefined && new RegExp(one.pattern).test(part)) {
       return true;
     }
     if (!part.endsWith(` ${one.part}`)) {
@@ -296,7 +304,10 @@ const madeBy = (pattern: RegExp, name: string): boolean => {
 };
 
 /** A saved version's own name when the app made it ("Before Try another"): data, in a button's name. */
-const MADE_VERSION = /^(Restore|Rename|Delete|Open) Before [A-Z]/;
+const MADE_VERSION =
+  /^(Restore|Rename|Delete|Open|Undo) (Before|Started) [A-Z]|^Published schedule(, Versions)?$/;
+/** A file the app offers (Sample camp (made up).xlsx): a file's name is data a person can rename. */
+const FILE_NAME = /\.(xlsx|csv|pdf)$/;
 
 /**
  * The parts of a name that are the words of Shoresh: a number, a quoted name and a mark of punctuation
@@ -348,7 +359,12 @@ function keeps(
   campWords: readonly string[]
 ): string | null {
   const bare = name.replace(/…$/, "");
-  if (LET_OFF.has(bare) || LET_OFF.has(name) || MADE_VERSION.test(name)) {
+  if (
+    LET_OFF.has(bare) ||
+    LET_OFF.has(name) ||
+    MADE_VERSION.test(name) ||
+    FILE_NAME.test(name)
+  ) {
     return null;
   }
   // The screens' own name for it, in other capitals.

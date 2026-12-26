@@ -496,7 +496,7 @@ describe("c-list-import", () => {
     const save = saveOf(element);
     expect(save.disabled).toBe(false);
     // Each count names its kind (word walk W1).
-    expect(textOf(save)).toBe("Add 1 activity and 1 location");
+    expect(textOf(save)).toBe("Add 1 Activity and 1 Location");
     save.click();
     await flush();
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
@@ -831,7 +831,7 @@ describe("c-list-import", () => {
       "Break · time block · 10:00 AM–10:30 AM"
     ]);
     expect(textOf(saveOf(element))).toBe(
-      "Add 1 fixed activity, 1 program and 1 time block"
+      "Add 1 Fixed Activity, 1 Program and 1 Time Block"
     );
   });
 
@@ -1143,7 +1143,7 @@ describe("laid into the screen's own table (decision 56)", () => {
       });
       choice("Use the File's", $(element, '[data-row="Aspen"]')).click();
       await flush();
-      expect(textOf(saveOf(element))).toBe("Add 1 group, change 1 group");
+      expect(textOf(saveOf(element))).toBe("Add 1 Group, Change 1 Group");
       const leave = () => $(element, '[data-row="Fern"] button[data-leave]');
       expect(leave().getAttribute("aria-label")).toBe("Leave Out Fern");
       expect(leave().getAttribute("aria-pressed")).toBe("false");
@@ -1153,7 +1153,7 @@ describe("laid into the screen's own table (decision 56)", () => {
       expect(rowsOf(element, "skipped")).toEqual(["Fern"]);
       expect(leave().getAttribute("aria-pressed")).toBe("true");
       expect(focused.pop()).toBe(leave());
-      expect(textOf(saveOf(element))).toBe("Change 1 group");
+      expect(textOf(saveOf(element))).toBe("Change 1 Group");
       leave().click();
       await flush();
       expect(rowsOf(element, "new")).toEqual(["Fern"]);
@@ -1608,7 +1608,7 @@ describe("Import worksheet (Roots)", () => {
       "false"
     );
     const save = saveOf(element);
-    expect(textOf(save)).toBe("Change 1 week");
+    expect(textOf(save)).toBe("Change 1 Week");
     saveWorkbook.mockResolvedValue({
       importId: "i1",
       added: { CampLabel: 1, WeekException: 2 },
@@ -1668,7 +1668,7 @@ describe("Import worksheet (Roots)", () => {
     // Leaving the place out here would not hold: the Activities sheet would add it back.
     expect($$(element, "button[data-leave]")).toEqual([]);
     expect($(element, '[data-id="also-add"]')).toBeNull();
-    expect(textOf(saveOf(element))).toBe("Add 1 location and 1 activity");
+    expect(textOf(saveOf(element))).toBe("Add 1 Location and 1 Activity");
   });
 
   describe("the Electives list (plan §6.2)", () => {

@@ -29,8 +29,8 @@ import { WEEKDAYS } from "c/importEngine";
  *   choice 36, the counter's needs-a-look corner).
  *
  * A card is { key, screen, meld, name, small, off, label, glimpse, nav }: name and off say what is
- * off at a glance in the camp's words (off is a few words, never a sentence); label is the whole
- * sentence for screen readers (the attention list's own words); the glimpse is drawn with the
+ * off at a glance in the camp's words (off is a few words, never a sentence); label is what a screen
+ * reader hears (spokenLabel: the shown words in the order shown, then what more the card says); the glimpse is drawn with the
  * table's own marks; nav says which exact thing a click opens (a week, a special day, a run).
  * Cards lie in the menu's order of the screens that fix them, so each sits below its meld.
  */
@@ -304,7 +304,7 @@ function fromProblems(kind, list, t, labels, days) {
   const card = {
     name: one ? first.name : screenName,
     small: one ? screenName.toUpperCase() : null,
-    label,
+    say: label,
     picture: null,
     off: ""
   };
@@ -436,6 +436,16 @@ const NAME_ROOM = 196 - 26;
 // The small mono tag's width per letter at 11 px.
 const MONO = 6.8;
 
+/**
+ * What a hand card's button says aloud, built once for every card from the words the card shows, in the
+ * order it shows them (its name, its small tag, what is off), then what more it says (WCAG 2.5.3: the
+ * name holds the words shown): "Field day, SPECIAL DAY, not set up yet. Set it up."
+ */
+function spokenLabel(card) {
+  const shown = [card.name, card.small, card.off].filter(Boolean).join(", ");
+  return [`${shown}.`, card.say].filter(Boolean).join(" ");
+}
+
 /** A small tag of at most 14 letters, cut after its last whole word. */
 function tagOf(small) {
   if (small.length <= 14) {
@@ -481,7 +491,6 @@ function weekCards(setup, table) {
         name: week.Name,
         small: shortDate(week[FIELD.Week.StartDate]),
         off: "not built",
-        label: `${week.Name} has no schedule yet.`,
         picture: emptyWeek(campDays(setup)),
         nav: { weekId: id }
       };
@@ -515,7 +524,7 @@ function placeCard(setup, t) {
       name: one ? names[0] : screenLabels(t).activities,
       small: one ? screenLabels(t).activities.toUpperCase() : null,
       off: `no ${place}`,
-      label: `${said} ${one ? "has" : "have"} no ${place}.`,
+      say: one ? "" : `${said} have no ${place}.`,
       picture: toMissing(names)
     }
   ];
@@ -550,7 +559,6 @@ function eventCards(setup, t) {
           .s(days.has(brief.itemId) ? "SpecialDay" : "SpecialEvent")
           .toUpperCase(),
         off: "can't be read",
-        label: `${name}'s schedule can't be read.`,
         picture: emptyEvent(),
         nav: { specialItemId: brief.itemId }
       };
@@ -571,7 +579,6 @@ function eventCards(setup, t) {
         name,
         small: (week.Name || "").toUpperCase(),
         off: `no ${t.pIn("Activity")}`,
-        label: `${name} has no ${t.pIn("Activity")} planned yet.`,
         picture: emptyEvent(),
         nav: { specialItemId: brief.itemId }
       };
@@ -587,14 +594,15 @@ function eventCards(setup, t) {
 function notedCards(table, t) {
   return (table.noted || []).map((noted) => {
     // A trip is set up as a special day (SPECIAL-1.5).
-    const kind = noted.kind === "S" ? t.sFirst("SpecialEvent") : t.sFirst("SpecialDay");
+    const kind =
+      noted.kind === "S" ? t.sFirst("SpecialEvent") : t.sFirst("SpecialDay");
     return {
       id: `noted|${noted.kind}|${noted.name}`,
       screen: "specialEvents",
       name: noted.name,
       small: kind.toUpperCase(),
       off: "not set up yet",
-      label: `${noted.name} isn't set up yet. Set it up.`,
+      say: "Set it up.",
       picture: emptyEvent(),
       nav: { setUpNoted: { kind: noted.kind, name: noted.name } }
     };
@@ -618,7 +626,7 @@ function seatCards(table, t, labels) {
       off: one
         ? counted(missing, `${t.sIn("Seats")} short`, `${t.pIn("Seats")} short`)
         : "under minimum",
-      label: short
+      say: short
         .map(
           (s) =>
             `${s.name} is ${counted(s.minimum - s.fewest, t.sIn("Seats"), t.pIn("Seats"))} short of its minimum.`
@@ -707,7 +715,7 @@ export function looksOf({ problems, setup, table, terms, openable }) {
       meld: SECTION_OF[c.screen] || "camp",
       ...fitted(c.name, c.small),
       off: shorten(c.off, NAME_ROOM, 13),
-      label: c.label,
+      label: spokenLabel(c),
       nav: c.nav || {},
       glimpse: glimpse(c.picture || [])
     }));

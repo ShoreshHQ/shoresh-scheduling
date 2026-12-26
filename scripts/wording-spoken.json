@@ -28,5 +28,61 @@
     "part": "In no Session",
     "source": "`In no ${terms.sIn(\"Week\")}.`",
     "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
+  },
+  {
+    "part": "has no activities planned yet",
+    "source": "planned yet.`",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "has no schedule yet",
+    "source": "has no schedule yet.`",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "No weeks yet",
+    "source": "No ${",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "No activities yet",
+    "source": "No ${",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "still needed by",
+    "source": "still needed by ${spokenWeekday",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^still needed by [A-Z][a-z]+$"
+  },
+  {
+    "part": "short",
+    "source": "short`",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^short$"
+  },
+  {
+    "part": "to look at",
+    "source": "to look at`",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^to look at$"
+  },
+  {
+    "part": "Change it to",
+    "source": "`Change it to ",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^Change it to$"
+  },
+  {
+    "part": "is a",
+    "source": "${line.title}",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "\\b(is|are) an? "
+  },
+  {
+    "part": "guessed from the file name",
+    "source": "guessed from the file name",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "guessed from the file name$"
   }
 ]

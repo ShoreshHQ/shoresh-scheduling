@@ -532,7 +532,7 @@ describe("a list imported in Chrome", () => {
       await openImport(page, "activities");
       await giveFile(page, file);
       await saveButton(page).waitFor();
-      assert.equal(await saveButton(page).innerText(), "Add 1 activity");
+      assert.equal(await saveButton(page).innerText(), "Add 1 Activity");
     }));
 
   it("gives up a file that would take for ever, the page working all along, and reads the next", () =>

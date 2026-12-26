@@ -469,7 +469,7 @@ describe("c-import-screen", () => {
     // INGEST-5.5: Add can keep an open question for later, and says so.
     expect(add(element).disabled).toBe(false);
     expect(add(element).textContent.trim()).toMatch(
-      /^Add, 1 question for later$/
+      /^Add, 1 Question for Later$/
     );
     await answer(element, similarId(element), "a");
     // Answered: the choice is pressed and raised, and the row loses its mark.
@@ -1235,7 +1235,7 @@ describe("c-import-screen", () => {
       const element = await render();
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
       expect($$(element, "[data-tile]").length).toBeGreaterThan(0);
-      expect(add(element).textContent.trim()).toBe("Add, 1 question for later");
+      expect(add(element).textContent.trim()).toBe("Add, 1 Question for Later");
     });
 
     it("INGEST-5.5 and 5.7: after Add, questions that did not fit and updates left as they were are said", async () => {
@@ -1632,7 +1632,7 @@ describe("c-import-screen", () => {
     const row = choice.closest("[data-card]");
     expect(row.querySelector(".corner")).not.toBeNull();
     expect(add(element).disabled).toBe(false);
-    expect(add(element).textContent.trim()).toMatch(/, 1 question for later$/);
+    expect(add(element).textContent.trim()).toMatch(/, 1 Question for Later$/);
     // Bunk 1's unit is open: Bunk 1 does not come in.
     expect($(element, 'button[data-tile="Group"]')).toBeNull();
   });
@@ -1676,7 +1676,7 @@ describe("c-import-screen", () => {
       { division: { Id: "d1", Name: "Juniors" }, groups: [] },
       { division: { Id: "d2", Name: "Seniors" }, groups: [] }
     ]);
-    expect(waiting).toMatch(/1 question for later/);
+    expect(waiting).toMatch(/1 Question for Later/);
     expect(waiting).not.toMatch(/added from its dates/);
     expect(waiting).not.toMatch(/Kept as a version/);
   });
@@ -2320,7 +2320,7 @@ describe("c-import-screen", () => {
   });
 });
 
-// At 768 and 390 the review's file name ran under "Use this setup" and off the screen, and "6 days
+// At 768 and 390 the review's file name ran under "Use This Setup" and off the screen, and "6 days
 // by number" spilled out of its tile (UI pass, 2026-11-10, measured in Chrome: the page scrolled
 // 105 and 318 px). Jest draws no layout: these hold the rules the browser measurement checked.
 describe("c-import-screen: a narrow window", () => {

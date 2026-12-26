@@ -397,11 +397,13 @@ describe("c-roots: the hand, what needs a look (slice R2)", () => {
     expect(group.getAttribute("aria-label")).toBe("Needs a look");
     // Every signal the attention list had, in the menu's order of the screens that fix them.
     expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual([
-      "Summer 2026: No weeks yet.",
-      "Seniors: No Bunks yet.",
-      "Soccer has no location.",
-      "Soccer: Outdoors and has no rain plan.",
-      expect.stringMatching(/^Flagpole: /)
+      "Weeks, none yet. Summer 2026: No weeks yet.",
+      "Bunks, SENIORS, none yet. Seniors: No Bunks yet.",
+      "Soccer, ACTIVITIES, no location.",
+      "Soccer, ACTIVITIES, no rain plan. Soccer: Outdoors and has no rain plan.",
+      expect.stringMatching(
+        /^Flagpole, FIXED ACTIVITIES, its time block changed\. Flagpole: /
+      )
     ]);
     const face = cards[1].querySelector("c-roots-hand-face");
     expect(face.card).toMatchObject({

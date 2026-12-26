@@ -116,7 +116,7 @@ it.each([
     await flush();
     const cards = handEl().querySelectorAll("[data-hand]:not([data-gone])");
     expect([...cards].map((card) => card.getAttribute("aria-label"))).toEqual([
-      "Ropes is one seat short of its minimum."
+      "Ropes, ELECTIVES, one seat short. Ropes is one seat short of its minimum."
     ]);
   }
 );

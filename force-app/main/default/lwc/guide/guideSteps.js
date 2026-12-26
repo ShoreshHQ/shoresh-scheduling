@@ -42,7 +42,7 @@ export function guideSteps(t) {
     { key: "sample", title: "Sample Camp", sample: true, paths: [] },
     {
       key: "season",
-      title: capital(article(t.sIn("Season"))),
+      title: capital(article(t.s("Season"))),
       // Season actions is the bare ▾ beside the season picker.
       paths: [
         ["▾", newSeasonLabel(t), createSeasonLabel(t)],
@@ -51,7 +51,7 @@ export function guideSteps(t) {
     },
     {
       key: "week",
-      title: `Build ${article(t.sIn("Week"))}`,
+      title: `Build ${article(t.s("Week"))}`,
       paths: [[screens.generatedSchedule, GENERATE_LABEL]]
     },
     {
