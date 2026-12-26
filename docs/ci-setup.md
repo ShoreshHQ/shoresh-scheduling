@@ -438,9 +438,12 @@ P2 through "LWC Jest and Code Analyzer", the scripts and this file) is unchanged
   (`scripts/ci-coverage-merge.js`), prints the same table and summary, and applies each limit in
   `jest.config.js` the way Jest does: every file under the folder, together.
 - **How many parts.** The runners are GitHub's, about 20 at once shared by every branch, so the
-  number of parts is the smallest that brings each check to 8 to 10 minutes. LWC Jest takes about 20 to 28
-  minutes of Jest on 4 cores, so 3 parts of 7 to 9 each; a fourth would add a runner for about 2 minutes. The
-  Worker's tests take about 13 minutes and "types, lint and cost" about 6.5, so 2 test parts of about 7 minutes beside that job.
+  number of parts is the smallest that brings each check to 8 to 10 minutes at most. Measured on
+  2026-12-25 and 26: LWC Jest alone took 19.6 to 27.9 minutes, and its tests add up to about 3,000 seconds
+  of worker time, so 3 parts of 5.7 to 6.5 minutes each (2 parts would be about 9 to 10 plus the queue's variation; a fourth would
+  add a runner for about a minute). The Worker took 18.4 to 21.1 minutes: its tests add up to about 12 minutes, so 2 test parts of 6.3 to 7.1
+  minutes, beside "types, lint and what a week costs" (6.3) once the WebAssembly is built (1.0). One run of everything uses 3 + 2 + 1 + 1
+  runners for these two checks, where it used 2.
   To change the number, change the `part` list of the matrix; the count is read from it (`strategy.job-total`).
 
 ## The AI connector on macOS, Windows and Linux ("Connector on ...")
