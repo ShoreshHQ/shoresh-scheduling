@@ -980,6 +980,9 @@ describe("electives, walked", () => {
               if (name === null) {
                 return true;
               }
+              // One long word fills the first line to its edge, the worst case beside the mark.
+              name.textContent =
+                "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww";
               name.classList.add("tile-name_marked");
               tile.append(mark);
               const text = document.createRange();
