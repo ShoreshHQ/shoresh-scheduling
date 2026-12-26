@@ -837,11 +837,19 @@ describe("electives, walked", () => {
       DESK,
       async (page) => {
         await page.locator('c-roots [data-card="weeks"]').waitFor();
-        const seasonMenu = page.locator('[data-id="season-menu"] [data-id="button"]');
+        const seasonMenu = page.locator(
+          '[data-id="season-menu"] [data-id="button"]'
+        );
         const long = LONG_NAME;
         for (const width of [320, 390, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(300);
+          // On a phone the menu is one row until it is opened, and Season actions is in it.
+          const row = page.getByRole("button", { name: /^Menu/ });
+          if (await row.isVisible()) {
+            await row.click();
+            await seasonMenu.first().waitFor();
+          }
           const box = await seasonMenu.first().boundingBox();
           assert.ok(
             (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
