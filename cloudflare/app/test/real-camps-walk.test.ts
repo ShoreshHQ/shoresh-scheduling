@@ -142,10 +142,10 @@ describe("the camps' trips and Color War, met by a visitor", () => {
                 one.replace("*", "")
               );
 
-            await week.within.locator('[data-id="generate"] button').waitFor();
+            await week.within.locator('[data-id="generate"]').waitFor();
             await picture(page, `trips-1-${key}-${String(wide)}-before`);
 
-            await week.within.locator('[data-id="generate"] button').click();
+            await week.within.locator('[data-id="generate"]').click();
             await week.cells.first().waitFor();
             await page.waitForTimeout(1200);
             await picture(page, `trips-2a-${key}-${String(wide)}-built`);
@@ -165,10 +165,8 @@ describe("the camps' trips and Color War, met by a visitor", () => {
 
             for (const war of wars) {
               await week.week(war.week);
-              await week.within
-                .locator('[data-id="generate"] button')
-                .waitFor();
-              await week.within.locator('[data-id="generate"] button').click();
+              await week.within.locator('[data-id="generate"]').waitFor();
+              await week.within.locator('[data-id="generate"]').click();
               await week.cells.first().waitFor();
               await page.waitForTimeout(1200);
               await day(war.day);
