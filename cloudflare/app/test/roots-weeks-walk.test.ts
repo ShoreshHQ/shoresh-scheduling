@@ -259,6 +259,68 @@ describe("Roots shows what is done, walked", () => {
           await barsAre(page, [LIGHT, LIGHT, "fhl", ...many(5, LIGHT)]);
           await pileAtRest(page);
           await picture(page, `roots-${where}-6-this-week`);
+          // The bars' own colours, as this Chrome works them out in each mode: a set-up bar's edge
+          // and fill, and this week's fill, against what the system's words give.
+          const colours = async (): Promise<Record<string, string>> =>
+            page
+              .locator('c-roots [data-card="weeks"] svg')
+              .first()
+              .evaluate((svg) => {
+                const setUp = svg.querySelector("rect.f400.s500");
+                const now = svg.querySelector("rect.fhl");
+                if (setUp === null || now === null) {
+                  throw new Error("the bars are not drawn");
+                }
+                const probe = (
+                  what: "stroke" | "fill",
+                  css: string
+                ): string => {
+                  const one = document.createElementNS(
+                    "http://www.w3.org/2000/svg",
+                    "rect"
+                  );
+                  one.style[what] = css;
+                  svg.append(one);
+                  const seen = getComputedStyle(one)[what];
+                  one.remove();
+                  return seen;
+                };
+                const shown = getComputedStyle(setUp);
+                return {
+                  edge: shown.stroke,
+                  fill: shown.fill,
+                  now: getComputedStyle(now).fill,
+                  canvasText: probe("stroke", "CanvasText"),
+                  canvas: probe("fill", "Canvas"),
+                  highlight: probe("fill", "Highlight"),
+                  shade: probe("stroke", "var(--scheduler-shade)"),
+                  mid: probe("stroke", "var(--scheduler-color-primary-500)")
+                };
+              });
+          await page.emulateMedia({
+            forcedColors: "none",
+            contrast: "no-preference"
+          });
+          const plain = await colours();
+          assert.equal(plain.edge, plain.mid, "ordinarily the mid edge");
+          await page.emulateMedia({ contrast: "more" });
+          const more = await colours();
+          assert.equal(more.edge, more.shade, "more contrast: the dark edge");
+          assert.notEqual(more.edge, plain.edge);
+          // Both on, as a Windows high-contrast theme often has them: the system's colours win.
+          await page.emulateMedia({ forcedColors: "active", contrast: "more" });
+          const both = await colours();
+          assert.equal(
+            both.edge,
+            both.canvasText,
+            "forced colours with contrast"
+          );
+          assert.equal(both.fill, both.canvas, "a set-up bar is an outline");
+          assert.equal(both.now, both.highlight, "this week is the highlight");
+          await page.emulateMedia({ contrast: "no-preference" });
+          const forced = await colours();
+          assert.equal(forced.edge, forced.canvasText);
+          assert.equal(forced.fill, forced.canvas);
         },
         {
           at: "try/small/",

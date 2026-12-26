@@ -33,7 +33,7 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    padlock, the special-event flag, the link mark, the highlight for this week). No sentences, no
    counts the director already knows. As built from the real data model:
    - **Weeks**: one bar per week, every week filled: a week set up (it always has its dates) the
-     lighter fill (`f400`), a week with a schedule (a draft or a published one holding at least one placed cell: a week
+     lighter fill (`f400`), a week with a schedule (a draft or a published one holding at least one placed cell (an activity, special day or event, or trip; the fixed and recurring activities and elective sets a fresh week has from setup are not): a week
      generated and then cleared with Start over is not one, nor, in the visitors' camps, a trip week
      kept started, which both schedule screens show as their start button) the darker (`f500`), this week in the
      highlight; a set-up bar also has a visible edge (`s500`), so in forced colours it is an outline,
@@ -98,7 +98,7 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
 
 3. **One request for the whole table.** Twelve cards are drawn from the season's setup the page
    has already read (`SeasonSetupController`), so they cost nothing. The rest (which weeks have a
-   schedule, one query more for `RootsPlaced`, which reads each day's grid as a stream and parses only a day that names an item of a placed kind (measured on the test org at 15 weeks, 4 programs, 6 days, draft and published: 94 ms of CPU, 849 rows), the two drafts' day, seats, versions) is one call, `RootsController.getTable`
+   schedule, one query more for `RootsPlaced`, which reads each day's grid as a stream and parses only a day that names an item of a placed kind (measured on the test org with 1 program, 6 weeks and 120 schedules, 60 drafts and 60 published, of 6 days each holding only Lunch: 94 ms of CPU, 849 rows), the two drafts' day, seats, versions) is one call, `RootsController.getTable`
    (`RootsTable`, with `RootsGlimpses` and `RootsSeats`; `with sharing`, every query `WITH USER_MODE`): a fixed number of queries whatever the size of
    the camp (R2 adds, from the same queries, the weeks close at hand and the offerings kept below
    their minimum, for the hand; since ELECT-4.11 the seats card reads its run as Elective seats

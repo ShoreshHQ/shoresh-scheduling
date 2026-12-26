@@ -1070,6 +1070,11 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.equal(holdsPlaced(day("A", "1,^")), true);
       assert.equal(holdsPlaced(day("F", "1,^")), false);
       assert.equal(holdsPlaced(day("R", "1")), false);
+      // An elective set is laid down from setup in a fresh week; a trip, special day and event are placed.
+      assert.equal(holdsPlaced(day("E", "1")), false);
+      for (const kind of ["A", "D", "S", "T"]) {
+        assert.equal(holdsPlaced(day(kind, "1")), true, kind);
+      }
       assert.equal(holdsPlaced(day("A", ",,")), false);
       // A cell naming no item holds nothing.
       assert.equal(holdsPlaced(day("A", "2")), false);

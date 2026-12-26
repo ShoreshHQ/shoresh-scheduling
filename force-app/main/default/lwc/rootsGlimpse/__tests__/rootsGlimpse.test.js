@@ -99,6 +99,11 @@ describe("c-roots-glimpse: weeks told apart in every mode", () => {
     );
     expect(forced).toMatch(/\.f500\s*\{[^}]*fill: CanvasText/);
     expect(forced).toMatch(/\.fhl\s*\{[^}]*fill: Highlight/);
+    // As specific as the contrast rule's, and after it, so it wins when both are on.
+    expect(forced).toMatch(/\.f400\.s500\s*\{[^}]*stroke: CanvasText/);
+    expect(css.indexOf("prefers-contrast: more")).toBeLessThan(
+      css.indexOf("forced-colors: active")
+    );
   });
 
   it("asking for more contrast gives a set-up bar the dark edge", () => {

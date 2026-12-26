@@ -634,6 +634,40 @@ private class RootsTableTest {
     Assert.isTrue(RootsPlaced.holds('not a grid'));
   }
 
+  /** A new kind of item is a decision: placed by someone, or laid down from setup. */
+  @IsTest
+  static void everyKindOfItemIsEitherPlacedOrFromSetup() {
+    Set<String> known = new Set<String>();
+    known.addAll(ScheduleGridRules.SET_UP_KINDS);
+    known.addAll(ScheduleGridRules.NOT_SET_UP_KINDS);
+    Set<String> decided = new Set<String>();
+    decided.addAll(RootsPlaced.PLACED);
+    decided.addAll(RootsPlaced.FROM_SETUP);
+    Assert.areEqual(known, decided);
+    for (String kind : RootsPlaced.PLACED) {
+      Assert.isFalse(RootsPlaced.FROM_SETUP.contains(kind));
+    }
+  }
+
+  @IsTest
+  static void aDayHoldsAPlacedCellOnlyForAPlacedKind() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      for (String kind : RootsPlaced.PLACED) {
+        Assert.isTrue(
+          RootsPlaced.holds(camp.gridHolding(kind).toText()),
+          kind + ' is placed'
+        );
+      }
+      for (String kind : RootsPlaced.FROM_SETUP) {
+        Assert.isFalse(
+          RootsPlaced.holds(camp.gridHolding(kind).toText()),
+          kind + ' is laid down from setup'
+        );
+      }
+    }
+  }
+
   @IsTest
   static void aBlankDayHoldsNothing() {
     Assert.isFalse(RootsPlaced.holds(null));
@@ -642,9 +676,10 @@ private class RootsTableTest {
   }
 
   /**
-   * A big camp with nothing placed anywhere (only Lunch, laid down from setup): 120 schedules, a
-   * draft and a published one for each of 15 weeks of 4 programs, six days each, 28 bunks by eight
-   * time blocks. Every day gets read, and none counts. The measure is the whole table's read.
+   * Nothing placed anywhere, at a big camp's number of schedules: one program and its six weeks,
+   * 120 schedules (60 Generated drafts and 60 published), six days each, 720 days of 28 bunks by
+   * eight time blocks holding only Lunch, which setup lays down. Every day gets read, and none
+   * counts. The measure is the whole table's read: 94 ms of CPU and 849 rows on the test org.
    */
   @IsTest
   static void aBigCampWithNothingPlacedIsReadWithinTheLimits() {
@@ -699,10 +734,6 @@ private class RootsTableTest {
       cpu = Limits.getCpuTime() - cpu;
       rows = Limits.getQueryRows() - rows;
       Test.stopTest();
-      System.debug(
-        LoggingLevel.ERROR,
-        'ROOTSPLACED cpu ms ' + cpu + ' rows ' + rows + ' days ' + days.size()
-      );
       Assert.isTrue(table.builtWeekIds.isEmpty());
       Assert.isTrue(cpu < 3000, 'Roots read with ' + cpu + ' ms of CPU');
       Assert.isTrue(rows < 10000, 'Roots read ' + rows + ' rows');

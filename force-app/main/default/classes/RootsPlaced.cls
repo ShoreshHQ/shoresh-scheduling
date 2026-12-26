@@ -2,28 +2,46 @@
  * Which of a season's schedules hold something placed (repo ADR 0020 choice 2): a week is "built"
  * on Roots only when a schedule of it has at least one placed cell, so a week generated and then
  * cleared with Start over (which keeps the draft) is not. A cell is placed when it holds anything
- * a person or the engine put there: an activity, a trip, an elective, a special day or event. The
- * fixed and recurring activities that starting a week lays down from setup do not count. One
+ * a person or the engine put there: an activity, a trip, a special day or event. What starting a
+ * week lays down from setup (fixed and recurring activities, elective sets) does not count. One
  * query for all the schedules, read as a stream (never held whole), each schedule's days skipped
  * once it is known to hold something, so the cost does not grow with the number of weeks. Runs in
  * user mode.
  */
 public with sharing class RootsPlaced {
-  /** Kinds laid down from setup, not placed by anyone (ScheduleGrid: F fixed, R recurring). */
-  private static final Set<String> FROM_SETUP = new Set<String>{ 'F', 'R' };
+  /**
+   * Kinds a fresh week has laid down from setup, not placed by anyone: F fixed and R recurring
+   * activities (BlankDay) and E elective sets (ElectiveSetPlacing places each at its time).
+   */
+  @TestVisible
+  private static final Set<String> FROM_SETUP = new Set<String>{
+    'F',
+    'R',
+    'E'
+  };
+
+  /** Kinds someone puts there: A activity, D special day, S special event, T trip. */
+  @TestVisible
+  private static final Set<String> PLACED = new Set<String>{
+    'A',
+    'D',
+    'S',
+    'T'
+  };
 
   /**
-   * How an item of a kind placed by someone starts in the stored text ([kind, id, name]: the quote
-   * inside a name is escaped, so these cannot come from one). Of ScheduleGridRules' kinds, all but
-   * F and R.
+   * How an item of a placed kind starts in the stored text ([kind, id, name]: a quote inside a name
+   * is escaped, so these cannot come from one), for the quick answer in holds().
    */
-  private static final List<String> PLACED_KINDS = new List<String>{
-    '["A"',
-    '["E"',
-    '["D"',
-    '["S"',
-    '["T"'
-  };
+  private static final List<String> PLACED_MARKS = placedMarks();
+
+  private static List<String> placedMarks() {
+    List<String> marks = new List<String>();
+    for (String kind : PLACED) {
+      marks.add('["' + kind + '"');
+    }
+    return marks;
+  }
 
   /** The schedules, of those given, that hold at least one placed cell. */
   public static Set<Id> among(List<Schedule__c> schedules) {
@@ -62,12 +80,11 @@ public with sharing class RootsPlaced {
     // no item of a placed kind, so there is nothing to parse (a full parse of every day cost over
     // 10 ms each on a camp's size, measured on the test org).
     // Text that is not shaped like a grid is not given the quick answer: it is unreadable below.
-    Boolean mayHold =
-      !(text.startsWith('{') &&
-      text.endsWith('}') &&
-      text.contains('"i":[') &&
-      text.contains('"r":['));
-    for (String mark : PLACED_KINDS) {
+    Boolean mayHold = !(text.startsWith('{') &&
+    text.endsWith('}') &&
+    text.contains('"i":[') &&
+    text.contains('"r":['));
+    for (String mark : PLACED_MARKS) {
       mayHold = mayHold || text.contains(mark);
     }
     if (!mayHold) {
@@ -82,7 +99,7 @@ public with sharing class RootsPlaced {
       Integer at = 0;
       for (Object item : (List<Object>) raw.get('i')) {
         at++;
-        if (!FROM_SETUP.contains(String.valueOf(((List<Object>) item)[0]))) {
+        if (PLACED.contains(String.valueOf(((List<Object>) item)[0]))) {
           placedItems.add(String.valueOf(at));
         }
       }

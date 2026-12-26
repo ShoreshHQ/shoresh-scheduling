@@ -162,7 +162,8 @@
   stroke-width: 2;
 }
 
-/* More contrast asked for: a week set up has the dark edge (s700's), not the mid one. */
+/* More contrast asked for: a week set up has the dark edge (s700's), not the mid one. Forced
+   colours, below and as specific, win when both are on. */
 @media (prefers-contrast: more) {
   .f400.s500 {
     stroke: var(--scheduler-shade);
@@ -189,7 +190,8 @@
   .fhl {
     fill: Highlight;
   }
-  .s500 {
+  .s500,
+  .f400.s500 {
     stroke: CanvasText;
   }
 }
