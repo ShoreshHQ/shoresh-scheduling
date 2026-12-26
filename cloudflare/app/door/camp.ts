@@ -33,7 +33,7 @@ import {
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
-import { campFile, KeptInTab, type KeptRow } from "./kept.ts";
+import { campFile, KeptInTab, type HowLost, type KeptRow } from "./kept.ts";
 import type { Shelf } from "./shelf.ts";
 import { inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
@@ -132,6 +132,8 @@ export interface WeekReplaced {
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
+  /** Why it was lost, for the words that say so: null when it was not. */
+  readonly howLost: HowLost | null;
   /** One question to the core, by its call; what it refuses is thrown. */
   readonly askCore: (
     request: Readonly<Record<string, unknown>>
@@ -755,6 +757,9 @@ export function campInThisTab(
   return {
     get isLost() {
       return kept.isLost;
+    },
+    get howLost() {
+      return kept.howLost;
     },
     askCore: (request) => askedOf(askCore, request),
     askCoreRaw: askCore,

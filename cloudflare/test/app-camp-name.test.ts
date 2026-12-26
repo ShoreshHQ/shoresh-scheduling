@@ -46,6 +46,43 @@ describe("a camp kept in a tab", () => {
   });
 });
 
+describe("why what a tab kept isn't used", () => {
+  const OTHER = fileOf(campWithTimes("small"));
+
+  it("is 'updated' when the camp's own file is another now, and the camp is as its file has it", async () => {
+    const storage = tab();
+    const first = campKeptAs("medium", FILE, storage);
+    await first.seasons();
+    first.keep([keptAnswer(learned)]);
+    await written(first);
+    const later = campKeptAs("medium", OTHER, storage);
+    await later.seasons();
+    assert.equal(later.howLost, "updated");
+    assert.equal(later.isLost, true);
+    assert.equal(later.kept("learned").length, 0);
+  });
+
+  it("is 'unread' when what the tab kept can't be read", async () => {
+    const storage = tab();
+    storage.setItem("app-kept medium", "[{");
+    const camp = campKeptAs("medium", FILE, storage);
+    await camp.seasons();
+    assert.equal(camp.howLost, "unread");
+  });
+
+  it("is nothing when what was kept is used, and when nothing was kept", async () => {
+    const storage = tab();
+    const first = campKeptAs("medium", FILE, storage);
+    await first.seasons();
+    assert.equal(first.howLost, null);
+    first.keep([keptAnswer(learned)]);
+    await written(first);
+    const again = campKeptAs("medium", FILE, storage);
+    await again.seasons();
+    assert.equal(again.howLost, null);
+  });
+});
+
 describe("the page that opens a camp", () => {
   const start = readFileSync(
     path.resolve(import.meta.dirname, "../app/page/start.ts"),
@@ -66,5 +103,12 @@ describe("the page that opens a camp", () => {
     const answers = start.indexOf("answerWith(doorOver(camp))");
     assert.ok(warmed > 0 && warmed < answers, "before any call is answered");
     assert.ok(answers < read, "and so before the camp is read");
+  });
+
+  it("says one sentence for an updated camp and the old one for a camp that can't be read", () => {
+    assert.match(
+      start,
+      /howLost === "updated"\) \{\s*say\("This camp was updated, so it's back to how it started\."\);\s*\} else if \(howLost === "unread"\) \{\s*say\(\s*"Your changes in this tab couldn't be read, so this camp is back to how it started\."/
+    );
   });
 });

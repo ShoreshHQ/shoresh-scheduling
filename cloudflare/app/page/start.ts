@@ -75,19 +75,21 @@ const opening = opened.then(async (kept) => {
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
   tidiesUp();
-  return { isLost: camp.isLost, isForgetful: shelf.isForgetful };
+  return { howLost: camp.howLost, isForgetful: shelf.isForgetful };
 });
 dragByTouch(document);
 showToasts(document);
 
 opening.then(
-  ({ isLost, isForgetful }) => {
+  ({ howLost, isForgetful }) => {
     menuInARow(document);
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
     placeKeyboardOnRoots(document);
-    if (isLost) {
+    if (howLost === "updated") {
+      say("This camp was updated, so it's back to how it started.");
+    } else if (howLost === "unread") {
       say(
         "Your changes in this tab couldn't be read, so this camp is back to how it started."
       );

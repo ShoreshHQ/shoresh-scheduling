@@ -95,6 +95,62 @@ describe("the addresses the page asks for", () => {
     return [...wanted, ...started.map((one) => `\0${one}`)];
   }
 
+  /** What the page's workers fetch with importScripts: beside the worker's own file, in the build's folder. */
+  const importedByWorkers = (): string[] =>
+    sourcesIn(APP).flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(/importScripts\(\s*"([^"]+)"/g)
+      ].map(([, address = ""]) => address)
+    );
+
+  for (const [which, folder] of [
+    ["a visitor's", () => visitors],
+    ["the tests'", () => walks]
+  ] as const) {
+    it(`each file a worker imports is beside the worker, in ${which} build`, () => {
+      const root = folder();
+      const [id = ""] = readdirSync(path.join(root, "try/v"));
+      const imported = importedByWorkers();
+      assert.ok(
+        imported.includes("sheetjs.js"),
+        "the check looks at something"
+      );
+      for (const address of imported) {
+        assert.ok(
+          existsSync(path.join(root, "try/v", id, address)),
+          `a worker imports ${address}, and the build wrote no such file beside it`
+        );
+      }
+    });
+  }
+
+  it("is looked at by the live check too: every file it asks for is in the build, and the workers' files are among them", () => {
+    const script = readFileSync(
+      path.resolve(APP, "../../skills/put-trial-online/check-live.sh"),
+      "utf8"
+    );
+    const [, list = ""] = /for file in ([^;]+); do/.exec(script) ?? [];
+    const files = list.trim().split(/\s+/);
+    for (const needed of [
+      "file-worker.js",
+      "sheetjs.js",
+      ...importedByWorkers()
+    ]) {
+      assert.ok(
+        files.includes(needed),
+        `check-live.sh doesn't ask for ${needed}`
+      );
+    }
+    const root = visitors;
+    const [id = ""] = readdirSync(path.join(root, "try/v"));
+    for (const file of files) {
+      assert.ok(
+        existsSync(path.join(root, "try/v", id, file)),
+        `check-live.sh asks for ${file}, and the build wrote none`
+      );
+    }
+  });
+
   for (const [which, folder, camps] of [
     ["a visitor's", () => visitors, appCamps],
     ["the tests'", () => walks, testCamps]

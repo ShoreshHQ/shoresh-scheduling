@@ -120,6 +120,9 @@ const NOTHING: Held = { camp: null, made: new Map() };
 const byKey = (rows: readonly KeptRow[]): Map<string, KeptRow> =>
   new Map(rows.map((one) => [keyOf(one), one]));
 
+/** Why what a tab kept isn't used: it can't be read, or the camp's own file was updated since. */
+export type HowLost = "unread" | "updated";
+
 export class KeptInTab {
   readonly #shelf: Shelf;
   readonly #follows: (
@@ -140,7 +143,7 @@ export class KeptInTab {
   #failed = 0;
   /** The answers being worked on, each with why it can't stand once a write failed under it. */
   readonly #under = new Set<{ why: FromServer | null }>();
-  #isLost: boolean;
+  #howLost: HowLost | null;
 
   /**
    * `follows`: the rows that change because of what is kept, given all there would then be.
@@ -158,7 +161,7 @@ export class KeptInTab {
     this.#follows = follows;
     this.#undone = undone;
     const read = shelf.had === null ? null : readAs(keptText, shelf.had);
-    this.#isLost = shelf.isLost;
+    this.#howLost = shelf.isLost ? "unread" : null;
     if (read !== null && "answer" in read) {
       const { file, camp, rows } = read.answer;
       this.#now = { camp, made: byKey(rows) };
@@ -166,7 +169,10 @@ export class KeptInTab {
       this.#rows = this.#now.made;
       this.#file = file;
     } else if (read !== null) {
-      this.#lose("What this tab kept can't be read, so it isn't used.");
+      this.#lose(
+        "What this tab kept can't be read, so it isn't used.",
+        "unread"
+      );
     }
   }
 
@@ -176,11 +182,15 @@ export class KeptInTab {
    * this is so only once. Known once the camp's file came.
    */
   get isLost(): boolean {
-    return this.#isLost;
+    return this.#howLost !== null;
   }
-  #lose(why: string): void {
+  /** Why it was: "unread" (damaged, or another shape) or "updated" (the camp's own file is another now). */
+  get howLost(): HowLost | null {
+    return this.#howLost;
+  }
+  #lose(why: string, how: HowLost): void {
     console.error(why);
-    this.#isLost = true;
+    this.#howLost = how;
     this.#now = NOTHING;
     this.#written = NOTHING;
     this.#writing = this.#shelf.clear().catch(() => undefined);
@@ -207,7 +217,8 @@ export class KeptInTab {
   startFrom(rows: readonly KeptRow[], file: string): void {
     if (this.#file !== null && this.#file !== file) {
       this.#lose(
-        "The camp's file is another now, so what this tab kept isn't used."
+        "The camp's file is another now, so what this tab kept isn't used.",
+        "updated"
       );
     }
     this.#file = file;

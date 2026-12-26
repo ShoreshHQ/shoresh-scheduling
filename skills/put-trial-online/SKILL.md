@@ -177,7 +177,7 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    file the tab had not asked for yet, such as the reader of imported files, can then say it didn't come:
    reloading fixes it. After a reload the camp is as it was: a camp is kept in its tab by the camp's own name, not
    by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
-   made-up camp's file, the page says once that the camp is back to how it started. A reload keeps a camp, and
+   made-up camp's file, the page says once "This camp was updated, so it's back to how it started." (a camp whose kept changes really can't be read says "Your changes in this tab couldn't be read, so this camp is back to how it started."). A reload keeps a camp, and
    closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
    first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
    preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on

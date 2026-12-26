@@ -46,7 +46,7 @@ for other in "$p/" "$p/medium/" "$p/blank/"; do
   [ "$now" = "$build" ] && say ok "$other names the same build" || say WRONG "$other names the same build" "$now"
 done
 id="$(printf '%s' "$build" | sed 's#^v/##; s#/$##')"
-for file in app.js opening.js app.css core-worker.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
+for file in app.js opening.js app.css core-worker.js file-worker.js sheetjs.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
   h="$(head_of "$p/v/$id/$file" -H 'accept-encoding: br, gzip')"
   has "$h" '^http/[0-9.]* 200' || { say WRONG "$file answers" "$(printf '%s' "$h" | head -1)"; continue; }
   has "$h" '^cache-control: public, max-age=31536000, immutable' && say ok "$file kept for a year" || say WRONG "$file cache-control" "$(printf '%s' "$h" | grep '^cache-control' | head -1)"
