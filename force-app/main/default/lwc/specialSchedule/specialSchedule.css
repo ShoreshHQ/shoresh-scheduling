@@ -73,7 +73,7 @@
 }
 
 .plan-name:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .plan-name:focus-visible {

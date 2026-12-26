@@ -11,6 +11,8 @@
  * - raw-spacing: a length in margin, padding or gap (and in a custom property, where it would
  *   be passed along);
  * - raw-corner: a length in a border radius;
+ * - focus-outline-none: a :focus rule that takes the outline away and gives none back (the ring is
+ *   drawn elsewhere, and in high contrast nothing shows where focus is);
  * - focus-shadow-only: a :focus rule that draws its ring with a box-shadow alone, which high
  *   contrast paints away (give it `outline: 2px solid transparent`);
  * - raw-offset: a length in top, right, bottom, left, inset or outline-offset;
@@ -339,7 +341,27 @@ function focusShadowOnly(root, file, lineOffset) {
     const shadow = decls(rule, /^box-shadow$/i).find(
       (d) => !/^(none|inherit|initial|unset|revert)$/i.test(d.value.trim())
     );
-    if (!shadow) return;
+    if (!shadow) {
+      // The ring is drawn elsewhere (a class a script sets, a shadow on the box): this rule only
+      // takes the outline away, and in high contrast nothing is left to show where focus is.
+      const taking = decls(rule, /^outline$/i).find((d) =>
+        NO_OUTLINE.test(d.value.trim())
+      );
+      if (!taking || outlined(rule)) return;
+      for (const sel of rule.selectors.map((x) => x.trim())) {
+        if (!/:focus(-visible|-within)?\b/.test(sel) || forced.has(sel))
+          continue;
+        out.push({
+          file,
+          line: taking.source.start.line + lineOffset,
+          kind: "focus-outline-none",
+          property: "outline",
+          value: sel,
+          text: `${sel} { outline: none }`
+        });
+      }
+      return;
+    }
     for (const sel of rule.selectors.map((x) => x.trim())) {
       // A ring of a shadow only: the same selector's outline is taken away, and none comes back.
       if (!/:focus(-visible|-within)?\b/.test(sel)) continue;

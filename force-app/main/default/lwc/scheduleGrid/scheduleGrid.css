@@ -321,7 +321,7 @@
 /* Needs a look: the corner, and a fine edge in the text colour. */
 /* Keyboard focus: the highlight ring outside the cell, as on every item. */
 .cell:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .cell:focus-visible .cell-inner {

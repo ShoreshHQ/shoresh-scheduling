@@ -572,7 +572,7 @@ button.scheduler-pop-row {
 
 button.scheduler-pop-row:hover:not(:disabled),
 button.scheduler-pop-row:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   background: var(--scheduler-surface-grid);
 }
 

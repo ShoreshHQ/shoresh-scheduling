@@ -23,7 +23,7 @@
 }
 
 .panel:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 ul {

@@ -8,5 +8,5 @@
 
 /* It has the cursor only to be read out. */
 h1[tabindex="-1"]:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
