@@ -10,15 +10,14 @@ import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import { MOST_NOTES } from "../../screens/records/setup.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   hereIn,
   tab,
   OPEN_SEASON,
-  withoutSeats
+  withoutSeats,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 
 const OBJECTS = path.resolve(
@@ -60,16 +59,7 @@ const asked = async (recordId: string): Promise<Record<string, unknown>> =>
     string,
     unknown
   >;
-const says = (sentence: string | RegExp) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.ok(body, String(error));
-  if (typeof sentence === "string") {
-    assert.equal(body.message, sentence);
-  } else {
-    assert.match(body.message, sentence);
-  }
-  return true;
-};
+const says = refusedWith;
 const byId = <T extends { readonly id: string }>(
   rows: readonly T[],
   id: string
@@ -81,8 +71,7 @@ const byId = <T extends { readonly id: string }>(
 const RELOAD = "Reload the page.";
 
 beforeEach(() => {
-  camp = campInThisTab(MEDIUM, tab());
-  answerWith(doorOver(camp));
+  camp = openCamp(MEDIUM, tab());
 });
 
 describe("a row of a setup table", () => {
@@ -989,7 +978,11 @@ describe("a delete", () => {
     const before = await camp.setup(OPEN_SEASON);
     for (const [id, sentence] of cases) {
       const { refusal } = await asked(id);
-      says(sentence)({ body: { message: refusal } });
+      if (typeof sentence === "string") {
+        assert.equal(refusal, sentence);
+      } else {
+        assert.match(String(refusal), sentence);
+      }
       await assert.rejects(removed(id), says(String(refusal)));
     }
     assert.deepEqual(await camp.setup(OPEN_SEASON), before);

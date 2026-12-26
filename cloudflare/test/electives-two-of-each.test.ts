@@ -9,15 +9,14 @@ import { asFile, campWithTimes } from "../app/camps.ts";
 import type { CampInTab, KeptRow } from "../app/door/camp.ts";
 import { LIST_KINDS } from "../../screens/records/setup.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   hereIn,
   rootsSeats,
   tab,
   OPEN_SEASON,
-  withElectivesOpen
+  withElectivesOpen,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
@@ -443,8 +442,7 @@ const open = (
   storage: Storage = tab(),
   askCore?: (request: string) => Promise<string>
 ): void => {
-  camp = campInThisTab(ADDRESS, storage, askCore);
-  answerWith(doorOver(camp));
+  camp = openCamp(ADDRESS, storage, askCore);
 };
 beforeEach(() => {
   open();
@@ -464,14 +462,9 @@ const remove = (recordId: string): Promise<unknown> =>
 const why = async (recordId: string): Promise<string | null> => {
   const refusal = (await preview(recordId))["refusal"] as string | null;
   if (refusal !== null) {
-    await assert.rejects(remove(recordId), says(refusal));
+    await assert.rejects(remove(recordId), refusedWith(refusal));
   }
   return refusal;
-};
-const says = (sentence: string) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.equal(body?.message, sentence);
-  return true;
 };
 const linkedNamed = (id: string) => {
   const found = camp.kept("linkedChoices").find((one) => one.id === id);
@@ -632,7 +625,7 @@ describe("with two of everything, the seats screen", () => {
           offeringId: "sp1"
         })
       }),
-      says(
+      refusedWith(
         "A seat is at a time when that camper has no Sports on the schedule. Reload the page."
       )
     );
@@ -757,11 +750,11 @@ describe("with two of everything, a linked choice", () => {
     // Neither ticked nor unticked while it does.
     await assert.rejects(
       save({ id: "bows", divisionsOff: ["div2"] }),
-      says(refusal)
+      refusedWith(refusal)
     );
     await assert.rejects(
       save({ id: "bows", divisionsOn: ["div1"] }),
-      says(refusal)
+      refusedWith(refusal)
     );
     assert.deepEqual(linkedNamed("bows").divisions, ["div2"]);
     await save({
@@ -776,7 +769,9 @@ describe("with two of everything, a linked choice", () => {
   it("isn't for what holds a group in no division, though the set sits there", async () => {
     await assert.rejects(
       save({ id: "bows", divisionsOn: ["holder"] }),
-      says('Chugim has no division "Owls" to choose here. Nothing was changed.')
+      refusedWith(
+        'Chugim has no division "Owls" to choose here. Nothing was changed.'
+      )
     );
     await save({ id: "bows", divisionsOn: ["t-div"] });
     assert.deepEqual(linkedNamed("bows").divisions, ["div2", "t-div"]);
@@ -895,8 +890,7 @@ describe("with two of everything, a delete", () => {
 describe("a delete that waits its turn", () => {
   it("is refused for the week built meanwhile, whose choices it would take", async () => {
     const medium = `data:application/json,${encodeURIComponent(JSON.stringify(MEDIUM))}`;
-    camp = campInThisTab(medium, tab());
-    answerWith(doorOver(camp));
+    camp = openCamp(medium, tab());
     const week = await hereIn(camp).opened("p2", "w2");
     // Nothing is built yet, so nothing is in the way.
     assert.equal(await why("w2"), null);
@@ -908,7 +902,7 @@ describe("a delete that waits its turn", () => {
     assert.ok("answer" in (await built));
     await assert.rejects(
       deleted,
-      says(
+      refusedWith(
         'This can\'t be deleted yet: it has seats in "Chugim · Week 1". First clear them, then delete it.'
       )
     );
@@ -926,7 +920,7 @@ describe("a tab that is full", () => {
     isFull = true;
     await assert.rejects(
       save({ id: "bows", name: "Bows", seenName: "Arrows" }),
-      says(
+      refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       )
     );
@@ -1050,13 +1044,13 @@ describe("with two of everything, Clear", () => {
     finish("run-w2", "run-sports", "run-teens");
     await assert.rejects(
       clear(null),
-      says(
+      refusedWith(
         '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
       )
     );
     await assert.rejects(
       clear("w3"),
-      says(
+      refusedWith(
         '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
       )
     );
@@ -1071,7 +1065,7 @@ describe("with two of everything, Clear", () => {
   it("names every run worked on, in order", async () => {
     await assert.rejects(
       clear("w2"),
-      says(
+      refusedWith(
         '"Chugim · Teens", "Chugim · Week 1", "Sports · Week 1" are still being worked on. Finalize first, then clear.'
       )
     );
@@ -1108,7 +1102,7 @@ describe("with two of everything, who an elective set is for", () => {
     assert.equal((await preview("g07"))["refusal"], null);
     await assert.rejects(
       remove("g07"),
-      says(
+      refusedWith(
         "This can't be deleted while something else still uses it. Change that first."
       )
     );

@@ -18,7 +18,9 @@ import {
   hereIn,
   tab,
   OPEN_SEASON,
-  withoutSeats
+  withoutSeats,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 
 const CAMP = campWithTimes("medium");
@@ -89,8 +91,7 @@ interface View {
 }
 
 const open = (storage: Storage = tab(), camp: Camp = CAMP): CampInTab => {
-  const here = campInThisTab(fileOf(camp), storage);
-  answerWith(doorOver(here));
+  const here = openCamp(fileOf(camp), storage);
   return here;
 };
 const of =
@@ -284,12 +285,6 @@ const rebuiltWithout = async (): Promise<SavedWeek> => {
   });
 };
 
-const refused = (message: string) => (error: unknown) => {
-  const { ok, body } = error as { ok: boolean; body: { message: string } };
-  assert.equal(ok, false);
-  assert.equal(body.message, message);
-  return true;
-};
 const NOT_FOUND =
   "That schedule was not found, or you do not have access to it.";
 const GONE = "That version was not found. It may have been deleted.";
@@ -369,18 +364,21 @@ describe("versions of the generated week", () => {
 
   it("need a name of 1 to 80 letters, asked after the schedule is found", async () => {
     open();
-    await assert.rejects(generated.save(""), refused(NOT_FOUND));
+    await assert.rejects(generated.save(""), refusedWith(NOT_FOUND));
     await build([0]);
     const id = await generated.save("x".repeat(80));
     const rename = (name: unknown, scheduleId = id): Promise<null> =>
       of<null>("SchedulesController.renameSchedule")({ scheduleId, name });
     for (const tried of [generated.save, rename]) {
       for (const blank of ["", "   ", null, undefined]) {
-        await assert.rejects(tried(blank), refused("Give the version a name."));
+        await assert.rejects(
+          tried(blank),
+          refusedWith("Give the version a name.")
+        );
       }
       await assert.rejects(
         tried("x".repeat(81)),
-        refused("Keep the name to 80 characters or fewer.")
+        refusedWith("Keep the name to 80 characters or fewer.")
       );
     }
     // The spaces around it aren't counted.
@@ -390,7 +388,7 @@ describe("versions of the generated week", () => {
       (await versions()).map(({ name }) => name),
       ["<b>Rainy</b> week"]
     );
-    await assert.rejects(rename("", "nowhere"), refused(NOT_FOUND));
+    await assert.rejects(rename("", "nowhere"), refusedWith(NOT_FOUND));
   });
 
   it("are all listed, however many, and keep none of the engine's notes", async () => {
@@ -463,7 +461,7 @@ describe("versions of the generated week", () => {
       CAMP.schedule.days.filter(({ locks }) => locks.join("").includes("1"))
         .length
     );
-    await assert.rejects(view("nowhere"), refused(NOT_FOUND));
+    await assert.rejects(view("nowhere"), refusedWith(NOT_FOUND));
   });
 
   it("come back whole, the week kept first as Before Restore", async () => {
@@ -574,7 +572,7 @@ describe("versions of the generated week", () => {
     await rebuiltWithout();
     await assert.rejects(
       build([0], { action: "Rebuild" }),
-      refused("That activity was not found. It may have been deleted.")
+      refusedWith("That activity was not found. It may have been deleted.")
     );
     const week = await hereIn(camp).opened("p2", "w2");
     const [day] = week.schedule.days;
@@ -621,8 +619,12 @@ describe("versions of the generated week", () => {
       await byHand(camp, { id: "far", status: "Version", program: "p9" })
     );
     for (const id of ["by-hand", "live", "other", "far", DRAFT, "nowhere"]) {
-      await assert.rejects(generated.restore(id, revision), refused(GONE), id);
-      await assert.rejects(generated.remove(id), refused(GONE), id);
+      await assert.rejects(
+        generated.restore(id, revision),
+        refusedWith(GONE),
+        id
+      );
+      await assert.rejects(generated.remove(id), refusedWith(GONE), id);
     }
     const version = await generated.save("First");
     for (const [id, says] of [
@@ -643,7 +645,7 @@ describe("versions of the generated week", () => {
         other.remove(version),
         other.restore(version, revision)
       ]) {
-        await assert.rejects(tried, refused(says), id);
+        await assert.rejects(tried, refusedWith(says), id);
       }
     }
   });
@@ -668,8 +670,8 @@ describe("versions of the generated week", () => {
       (await versions()).map(({ name }) => name),
       ["Second"]
     );
-    await assert.rejects(view(id), refused(NOT_FOUND));
-    await assert.rejects(generated.remove(id), refused(GONE));
+    await assert.rejects(view(id), refusedWith(NOT_FOUND));
+    await assert.rejects(generated.remove(id), refusedWith(GONE));
 
     const { id: live } = await publishNow();
     await generated.unpublish(live);
@@ -679,7 +681,7 @@ describe("versions of the generated week", () => {
     });
     await assert.rejects(
       generated.remove(live),
-      refused(
+      refusedWith(
         '"What we ran" was the published schedule, which is kept as history, so it can\'t be deleted.'
       )
     );
@@ -696,7 +698,7 @@ describe("versions of the generated week", () => {
     answerWith(doorOver(camp));
     await assert.rejects(
       generated.remove("came-in"),
-      refused(
+      refusedWith(
         '"Last summer" is the Session as it was imported, which is kept as it came in, so it can\'t be deleted.'
       )
     );
@@ -709,7 +711,7 @@ describe("versions of the generated week", () => {
         ...WEEK,
         versionId
       });
-    await assert.rejects(start("nowhere"), refused(GONE));
+    await assert.rejects(start("nowhere"), refusedWith(GONE));
     keep(
       camp,
       await byHand(camp, {
@@ -920,7 +922,7 @@ describe("versions of the generated week", () => {
       const id = await generated.save("First");
       const before = await inputs();
       full = true;
-      const hasNoRoom = refused(
+      const hasNoRoom = refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       );
       await assert.rejects(
@@ -954,7 +956,7 @@ describe("a build that replaces the week", () => {
       if (isOver) {
         await assert.rejects(
           build([2], { action, option: 4 }),
-          refused(
+          refusedWith(
             "That change could not be read. Reload the page and try again."
           )
         );
@@ -1024,14 +1026,14 @@ describe("a build that replaces the week", () => {
     assert.equal(name.length, 80);
     assert.ok(name.startsWith("Before Clear Acorns") && name.endsWith("..."));
     // A blank one is refused, and nothing is kept.
-    await assert.rejects(keep("  "), refused("Give the version a name."));
+    await assert.rejects(keep("  "), refusedWith("Give the version a name."));
     assert.equal((await versions()).length, 2);
     await assert.rejects(
       of("RainyDayController.keepGeneratedWeek")({
         scheduleId: id,
         name: "Again"
       }),
-      refused("A saved version can't be changed.")
+      refusedWith("A saved version can't be changed.")
     );
   });
 
@@ -1044,7 +1046,9 @@ describe("a build that replaces the week", () => {
     assert.equal(beaten.conflict, true);
     await assert.rejects(
       build([3], { action: "Shuffle" }),
-      refused("That change could not be read. Reload the page and try again.")
+      refusedWith(
+        "That change could not be read. Reload the page and try again."
+      )
     );
     assert.deepEqual(await versions(), []);
   });
@@ -1079,7 +1083,7 @@ describe("publishing the generated week", () => {
   it("makes the first published schedule, with nothing to compare", async () => {
     const storage = tab();
     open(storage);
-    await assert.rejects(generated.preview(), refused(NOT_FOUND));
+    await assert.rejects(generated.preview(), refusedWith(NOT_FOUND));
     await build([0], { option: 2 });
     const now = await inputs();
     assert.equal(now.published, null);
@@ -1438,7 +1442,7 @@ describe("publishing the generated week", () => {
     await build([0]);
     await assert.rejects(
       generated.save(""),
-      refused("Give the Draft Copy a name.")
+      refusedWith("Give the Draft Copy a name.")
     );
     const { id } = await publishNow();
     assert.equal((await saved())[0]?.name, "Final");
@@ -1450,7 +1454,7 @@ describe("publishing the generated week", () => {
     });
     await assert.rejects(
       generated.remove(id),
-      refused(
+      refusedWith(
         '"Week" was the Final, which is kept as history, so it can\'t be deleted.'
       )
     );
@@ -1466,7 +1470,7 @@ describe("publishing the generated week", () => {
       'it has seats in "Chugim · Week 1". First clear them, then delete it.';
     await assert.rejects(
       remove("w2"),
-      refused(`This can't be deleted yet: ${SEATS}`)
+      refusedWith(`This can't be deleted yet: ${SEATS}`)
     );
     await assert.rejects(remove("p2"), (error) => {
       const { message } = (error as { body: { message: string } }).body;
@@ -1488,7 +1492,7 @@ describe("publishing the generated week", () => {
       ] as const) {
         await assert.rejects(
           remove(recordId),
-          refused(
+          refusedWith(
             `"${name}" has published schedules, which are kept as history, so this ${word} can't be deleted.`
           )
         );
@@ -1885,11 +1889,11 @@ describe("Manual Build's versions and publishing", () => {
     // Only a draft of this screen: a version, or the Generated week's, is not.
     await assert.rejects(
       kept({ scheduleId: id, name: "Again" }),
-      refused("A saved version can't be changed.")
+      refusedWith("A saved version can't be changed.")
     );
     await assert.rejects(
       kept({ scheduleId: DRAFT, name: "Again" }),
-      refused(NOT_FOUND)
+      refusedWith(NOT_FOUND)
     );
   });
 
@@ -1957,7 +1961,7 @@ describe("Manual Build's versions and publishing", () => {
     const { camp, days } = await started();
     keep(camp, await byHand(camp, { days: [] }));
     keep(camp, await byHand(camp, { id: "v1", status: "Version", days }));
-    const says = refused(
+    const says = refusedWith(
       "There is nothing to publish yet, so nothing was published."
     );
     await assert.rejects(manual.preview(), says);
@@ -2010,7 +2014,7 @@ describe("Manual Build's versions and publishing", () => {
         other.remove(version),
         other.restore(version, "1")
       ]) {
-        await assert.rejects(tried, refused(says), id);
+        await assert.rejects(tried, refusedWith(says), id);
       }
     }
   });

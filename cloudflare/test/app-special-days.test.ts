@@ -10,13 +10,12 @@ import type { RowChange } from "../../screens/records/setup.ts";
 import { specialItemInUse } from "../../screens/setup/special-items.ts";
 import { addDays } from "../../screens/setup/weekdays.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 
 const { changedSince, setupNow } = await import("../app/door/since.ts");
@@ -24,8 +23,7 @@ const CAMP = campWithTimes("medium");
 const FILE = fileOf(CAMP);
 let camp: CampInTab;
 beforeEach(() => {
-  camp = campInThisTab(FILE, tab());
-  answerWith(doorOver(camp));
+  camp = openCamp(FILE, tab());
 });
 
 interface Brief {
@@ -77,10 +75,6 @@ const preview = async (
     message: string;
     lines: string[];
   };
-const says = (sentence: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, sentence);
-  return true;
-};
 /** Puts rows in setup, past the door, as putting one on a day will. */
 const setUp = (...rows: RowChange[]): Promise<unknown> =>
   camp.changeSetup(() => ({ rows }), { of: OPEN_SEASON });
@@ -145,11 +139,10 @@ describe("a new special day", () => {
       // Cabin Clean-Up, for three bunks, is at Lunch.
       ...(row.id === "rec1" ? { timeBlock: "b4", lastTimeBlock: "b4" } : {})
     }));
-    camp = campInThisTab(
+    camp = openCamp(
       fileOf({ ...CAMP, recurringTimes, weekExceptions: [] }),
       tab()
     );
-    answerWith(doorOver(camp));
     const { id, seeded } = await added("SpecialDay", { Name: "Zoo" });
     const { broughtIn, slotTaken } = seeded as Record<string, string[]>;
     assert.deepEqual(broughtIn, ["Lunch", "Flag Raising", "Cabin Visit"]);
@@ -199,12 +192,11 @@ describe("a new special day", () => {
   it("isn't made when the core gives no answer, and only an added one starts a schedule", async () => {
     let isOut = true;
     const { replyTo } = await import("./engine.ts");
-    camp = campInThisTab(FILE, tab(), (request) =>
+    camp = openCamp(FILE, tab(), (request) =>
       isOut && request.includes("startSpecialDay")
         ? Promise.reject(new Error("no answer"))
         : Promise.resolve(replyTo(request))
     );
-    answerWith(doorOver(camp));
     await assert.rejects(added("SpecialDay", { Name: "Zoo" }));
     assert.deepEqual((await camp.setup(OPEN_SEASON)).specialDays, []);
     isOut = false;
@@ -318,7 +310,7 @@ describe("special days and events in setup", () => {
     );
     await assert.rejects(
       ask("SeasonSetupController.deleteRecord", { recordId: day }),
-      says(dayUsed)
+      refusedWith(dayUsed)
     );
     assert.match(
       (await preview("w2")).message,
@@ -488,13 +480,11 @@ describe("special days and events in setup", () => {
 
   it("stay as they are across a reload", async () => {
     const storage = tab();
-    camp = campInThisTab(FILE, storage);
-    answerWith(doorOver(camp));
+    camp = openCamp(FILE, storage);
     const { id } = await added("SpecialDay", { Name: "Zoo" });
     await setUp(onDay("d1", "Tuesday", { specialDay: id }));
     const before = await special();
-    const again = campInThisTab(FILE, storage);
-    answerWith(doorOver(again));
+    const again = openCamp(FILE, storage);
     assert.equal(again.isLost, false);
     assert.deepEqual(await special(), before);
   });
