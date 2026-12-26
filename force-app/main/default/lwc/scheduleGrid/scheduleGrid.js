@@ -364,6 +364,30 @@ export default class ScheduleGrid extends LightningElement {
     }
   };
 
+  names = null;
+  namesSize =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => this.measureNames())
+      : null;
+
+  renderedCallback() {
+    const names = this.template.querySelector(".grid_header");
+    if (names !== this.names) {
+      this.names = names;
+      this.namesSize?.disconnect();
+      this.namesSize?.observe(names);
+      this.measureNames();
+    }
+  }
+
+  /** How tall the names over the columns are, for a cell to stop clear of them (its CSS). */
+  measureNames() {
+    const { height } = this.names.getBoundingClientRect();
+    this.template
+      .querySelector(".frame-scroll")
+      .style.setProperty("--names-h", `${height}px`);
+  }
+
   connectedCallback() {
     CUT_AGAIN.forEach((type) =>
       window.addEventListener(type, this.cutAgain, true)
@@ -896,6 +920,8 @@ export default class ScheduleGrid extends LightningElement {
     CUT_AGAIN.forEach((type) =>
       window.removeEventListener(type, this.cutAgain, true)
     );
+    this.namesSize?.disconnect();
+    this.names = null;
     this.listenForEscape(false);
   }
 

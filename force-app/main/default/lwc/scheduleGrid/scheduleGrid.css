@@ -39,6 +39,15 @@
   background: var(--scheduler-surface-shelf);
 }
 
+/* A cell reached by keyboard comes out from under the names, however tall they are: two lines, or
+   larger text (measured by the script). */
+.cell,
+.cell-open {
+  scroll-margin-top: calc(
+    var(--names-h, 0px) + var(--scheduler-space-cell-gap)
+  );
+}
+
 /* Rows keep their cells in the screen reader's tree without a box of their own. */
 .row {
   display: contents;
