@@ -429,6 +429,11 @@ P2 through "LWC Jest and Code Analyzer", the scripts and this file) is unchanged
   asks again which files exist and fails on any that ran in no part, in two parts, or that does not exist, on
   a part that ran a file it was not given or did not run one it was, and on a part with no proof.
   Its log prints each part's files, tests and time.
+  The listing is also checked against a read of the folder that shares no code with the splitter
+  (`ls` for the Worker, `git ls-files` for Jest): a splitter that loses files cannot agree with itself.
+  `npm test` in `cloudflare/package.json` is pinned to what CI runs (a test in `ci-split.test.js`): an extra
+  option or a second command there fails the test instead of being ignored. A part run again with
+  "Re-run failed jobs" replaces its saved files (`overwrite: true`), and the gathering job reads the new ones.
 - **A part that did not pass cannot be passed over.** The gathering job runs whatever happened (`if: always()`;
   a skipped gathering job could read as passed) and its first step fails unless every job it needs ended as
   exactly `success`: failed, cancelled and skipped all fail it. "LWC Jest and Code Analyzer" then reads the
@@ -515,7 +520,8 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs` or
+They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
+`ci-node-test-reporter.mjs`, `ci-test-times.json`, `ci-coverage-merge.js`) or
 these checks' workflows ("Which core checks this change needs"), and always on main, nightly and by hand.
 All but the Mac one, a check of its own (rule CI-11), count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
 that first check said the change doesn't need it.
