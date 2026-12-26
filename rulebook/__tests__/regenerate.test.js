@@ -213,6 +213,16 @@ describe("rulebook:regenerate", () => {
     ]);
   });
 
+  it("is not stopped when a commit brought a file the plan would have written", () => {
+    const root = repo(START);
+    look(root, { steps: two(), generated: GENERATED });
+    fs.copyFileSync(keptFile(root, A), path.join(root, A));
+    commit(root);
+    expect(look(root, { steps: two(), generated: GENERATED }).changed).toEqual([
+      B
+    ]);
+  });
+
   it("writes the deletion of a generated file, and stops at a hand deletion", () => {
     const root = repo(START);
     const gone = step(

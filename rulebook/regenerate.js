@@ -138,21 +138,17 @@ function writeJson(file, value) {
   fs.renameSync(`${file}.tmp`, file);
 }
 
-/** Edits in the generated paths that the last write did not leave there: someone's own. */
-function handEdits(root, generated, keep) {
-  const written = readJson(path.join(keep, "written.json")) || {};
-  const status = git(
-    root,
-    "status",
-    "--porcelain",
-    "-uall",
-    "--",
-    ...generated
-  );
-  const dirty = status
+/** The generated files that differ from the commit. */
+const uncommitted = (root, generated) =>
+  git(root, "status", "--porcelain", "-uall", "--", ...generated)
     .split("\n")
     .filter(Boolean)
     .map((l) => l.slice(3));
+
+/** Edits in the generated paths that the last write did not leave there: someone's own. */
+function handEdits(root, generated, keep) {
+  const written = readJson(path.join(keep, "written.json")) || {};
+  const dirty = uncommitted(root, generated);
   // Only files still differing from the commit can be a write's: forget the rest.
   const kept = Object.fromEntries(
     dirty.filter((f) => f in written).map((f) => [f, written[f]])
@@ -272,16 +268,15 @@ function look(
   const keep = keepDir(root);
   const old = readJson(path.join(keep, "plan.json"));
   clearTemps(root, old);
-  const half = Object.entries(old?.files || {}).filter(
-    ([f, { before, after }]) =>
-      before !== after &&
-      (read(path.join(root, f)) ? sha(read(path.join(root, f))) : null) ===
-        after
-  );
+  // Uncommitted only: a file that reached the plan's text through a commit is nobody's cut-off write.
+  const half = uncommitted(root, generated).filter((f) => {
+    const now = read(path.join(root, f));
+    return old?.files[f] && (now ? sha(now) : null) === old.files[f].after;
+  });
   if (half.length) {
     console.log(
-      `Stopped: a write was cut off (already written: ${half.map(([f]) => f).join(", ")}). ` +
-        "Run npm run rulebook:regenerate -- --write to finish it, or git checkout those files to start over."
+      `Stopped: a write was cut off (already written: ${half.join(", ")}). ` +
+        "Run npm run rulebook:regenerate -- --write to finish it, or git checkout those files (delete one that is new) to start over."
     );
     return { stopped: "cut off" };
   }
