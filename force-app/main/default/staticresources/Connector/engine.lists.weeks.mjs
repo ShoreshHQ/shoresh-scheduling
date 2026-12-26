@@ -17,8 +17,8 @@ function weekWords(t, off) {
     every: `Every ${t.sIn("Week")}`,
     none: `No ${t.pIn("Week")}`,
     off,
-    one: t.s("Week"),
-    many: t.p("Week")
+    one: t.sFirst("Week"),
+    many: t.pFirst("Week")
   };
 }
 
@@ -26,14 +26,14 @@ function weekWords(t, off) {
 export function weeksColumn(t, kind) {
   return {
     key: "weeks",
-    heading: t.p("Week"),
+    heading: t.pFirst("Week"),
     // Only the heading the download writes: a camp's own "Runs in" or "Weeks off" says its
     // weeks another way, and is left for the director to point at a column.
-    words: [t.p("Week")],
+    words: [t.pFirst("Week")],
     type: "weeks",
     kind,
     // Said once in the list's columns when no cell under the heading says weeks ("8").
-    notRead: `${t.p("Week")} column not read: it doesn't say which ${t.pIn("Week")}`,
+    notRead: `${t.pFirst("Week")} column not read: it doesn't say which ${t.pIn("Week")}`,
     // A place is closed, not off (docs/design/setup/locations.html).
     weekWords: weekWords(t, kind === "Location" ? "Closed" : "Off"),
     fromRecord: (r, setup) => offWeeks(setup, r.Id)

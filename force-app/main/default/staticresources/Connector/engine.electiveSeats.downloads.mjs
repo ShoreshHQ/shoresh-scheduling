@@ -196,14 +196,14 @@ function uniqueName(title, used) {
 export function camperScheduleRows(d) {
   const { t, run } = d;
   const header = [
-    t.s("Camper"),
-    t.s("Group"),
+    t.sFirst("Camper"),
+    t.sFirst("Group"),
     "Day",
-    t.s("TimeBlock"),
+    t.sFirst("TimeBlock"),
     "Starts",
-    t.s("Activity"),
-    t.s("ElectiveSet"),
-    t.s("Length")
+    t.sFirst("Activity"),
+    t.sFirst("ElectiveSet"),
+    t.sFirst("Length")
   ];
   const seatAt = new Map();
   (d.view.seats || []).forEach((seat) => {
@@ -296,12 +296,12 @@ function rosterRows(d) {
   const { t } = d;
   const header = [
     "Day",
-    t.s("TimeBlock"),
-    t.s("Activity"),
-    t.s("Camper"),
-    t.s("Group"),
+    t.sFirst("TimeBlock"),
+    t.sFirst("Activity"),
+    t.sFirst("Camper"),
+    t.sFirst("Group"),
     "Count",
-    t.p("Seats")
+    t.pFirst("Seats")
   ];
   const body = [];
   d.board.offeringRows.forEach((row) => {
@@ -343,7 +343,7 @@ function rosterRows(d) {
 function exceptionRows(d) {
   const { t, board, run } = d;
   const p = board.problems;
-  const header = ["Problem", t.s("Camper"), "Time", "Detail"];
+  const header = ["Problem", t.sFirst("Camper"), "Time", "Detail"];
   const body = [];
   p.unplaced.forEach((u) =>
     body.push(["Couldn't be placed", u.camper.name, u.column.words, ""])
@@ -385,7 +385,7 @@ function exceptionRows(d) {
   // asked for where they don't apply.
   p.linked.forEach((l) =>
     body.push([
-      `${t.s("LinkedChoice")} not given in full`,
+      `${t.sFirst("LinkedChoice")} not given in full`,
       "",
       "",
       `${l.name}: ${l.text}`
@@ -402,7 +402,7 @@ function exceptionRows(d) {
   );
   p.uncovered.forEach((u) =>
     body.push([
-      `${t.s("LinkedChoice")} not for their ${t.sIn("Division")}`,
+      `${t.sFirst("LinkedChoice")} not for their ${t.sIn("Division")}`,
       u.camper.name,
       "",
       uncoveredWords(u)
@@ -428,7 +428,7 @@ function exceptionRows(d) {
       body.push([`No ${t.sIn("Group")} on the sheet`, camper.name, "", ""]);
     } else if (!run.timesOf(camper).length) {
       body.push([
-        `${t.s("Group")} has no ${t.sIn("ElectiveSet")} this ${t.sIn("Week")}`,
+        `${t.sFirst("Group")} has no ${t.sIn("ElectiveSet")} this ${t.sIn("Week")}`,
         camper.name,
         "",
         ""
@@ -489,12 +489,12 @@ export function summaryRows(d) {
     .join(" · ");
   // Plain labels (word walk 2026-11-12): what a director calls each line, no field names.
   const rows = [
-    [t.p("Seats"), view.run.name],
+    [t.pFirst("Seats"), view.run.name],
     ["Final", view.scheduleChanged ? "Changed since" : finalWhen],
-    [t.s("ElectiveSet"), d.setName],
-    [t.s("Week"), d.weekName],
+    [t.sFirst("ElectiveSet"), d.setName],
+    [t.sFirst("Week"), d.weekName],
     ...(view.sourceFile ? [["Choices from", view.sourceFile]] : []),
-    [t.p("Camper"), board.counter.total],
+    [t.pFirst("Camper"), board.counter.total],
     ["Placed", `${board.counter.placed} of ${board.counter.total}`]
   ];
   // Rows that only count something to look at are left out at 0 (word walk W3).
@@ -571,13 +571,13 @@ export function campersRows(d, activityNames = new Map()) {
   const header = [
     "Camper number",
     "Camper name",
-    headingFor(t.s("Division"), "division", "Division"),
-    headingFor(t.s("Group"), "bunk", "Bunk"),
+    headingFor(t.sFirst("Division"), "division", "Division"),
+    headingFor(t.sFirst("Group"), "bunk", "Bunk"),
     "Day",
     // The camp's words where Import choices reads them back (headingFor), else the plain ones.
-    headingFor(t.s("TimeBlock"), "periodValue", "Period"),
+    headingFor(t.sFirst("TimeBlock"), "periodValue", "Period"),
     "Rank",
-    headingFor(t.s("Activity"), "choiceValue", "Activity")
+    headingFor(t.sFirst("Activity"), "choiceValue", "Activity")
   ];
   const body = [];
   [...run.campers]
@@ -608,7 +608,7 @@ export function campersRows(d, activityNames = new Map()) {
 export function campersSheets(d, activityNames) {
   return [
     {
-      name: d.t.p("Camper"),
+      name: d.t.pFirst("Camper"),
       rows: guard(campersRows(d, activityNames)),
       widths: [14, 24, 14, 12, 12, 10, 6, 22]
     }

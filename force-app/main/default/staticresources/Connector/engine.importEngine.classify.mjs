@@ -27,7 +27,7 @@ const TRIP = /\b(field\s+)?(trip|trips|outing|outings|excursion|excursions)\b/i;
 const SPECIAL_EVENT = /\bspecial\s+events?\b/i;
 
 function wordsOf(terms, term) {
-  return [terms.s(term), terms.p(term)].map(looseKey);
+  return [terms.sFirst(term), terms.pFirst(term)].map(looseKey);
 }
 
 function containsWord(name, words) {

@@ -39,10 +39,10 @@ export function pickSheet(file, screen, t) {
   }
   const names = new Set(
     [
-      t.p(screen.term),
-      t.s(screen.term),
-      SHOWN_TERMS.p(screen.term),
-      SHOWN_TERMS.s(screen.term)
+      t.pFirst(screen.term),
+      t.sFirst(screen.term),
+      SHOWN_TERMS.pFirst(screen.term),
+      SHOWN_TERMS.sFirst(screen.term)
     ].map(foldName)
   );
   const fit = (s) => {

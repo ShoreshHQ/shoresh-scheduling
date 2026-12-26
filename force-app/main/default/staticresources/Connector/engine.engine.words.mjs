@@ -102,7 +102,7 @@ export function reasonFor(
 export function blankSetupNote(field, name, terms) {
   const t = terms || buildTerms([]);
   // The field's own label, as the setup screen shows it (c/campLabels).
-  const label = t.s(field === "fit" ? "GroupsThatFit" : "GroupsAtOnce");
+  const label = t.sFirst(field === "fit" ? "GroupsThatFit" : "GroupsAtOnce");
   return `${name}: ${label} is blank, so it counts as 1`;
 }
 

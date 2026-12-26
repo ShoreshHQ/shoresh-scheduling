@@ -226,7 +226,7 @@ function deleted(p, t) {
   return {
     group: "deleted",
     name: withProgram(p[3], p[2]),
-    words: { deleted: `${t.s(term)} deleted` },
+    words: { deleted: `${t.sFirst(term)} deleted` },
     choices: [],
     forgotten: COMES_BACK
   };
@@ -269,9 +269,9 @@ function guessedWords(field, answer, t, spell) {
     return `Who: ${whoWords(answer, spell)}`;
   }
   if (field === "fits") {
-    return `${t.s("GroupsThatFit")}: ${answer}`;
+    return `${t.sFirst("GroupsThatFit")}: ${answer}`;
   }
-  return field === "division" ? `${t.s("Division")}: ${answer}` : answer;
+  return field === "division" ? `${t.sFirst("Division")}: ${answer}` : answer;
 }
 
 function guessed(p, answer, t, spell) {

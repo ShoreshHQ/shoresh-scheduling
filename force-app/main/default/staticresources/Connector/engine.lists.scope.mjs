@@ -58,7 +58,7 @@ export function resolvePrograms(read, screen, setup, answers, t, deletions) {
     if (!r.values.program && programs.length === 1) {
       r.values.program = programs[0].Name;
     } else if (!r.values.program) {
-      r.problems.push(`${t.s("Program")} is blank`);
+      r.problems.push(`${t.sFirst("Program")} is blank`);
     }
   });
   const named = rows.filter((r) => r.values.program);
@@ -234,7 +234,7 @@ export function resolveSets(read, screen, setup, answers, t, deletions) {
     if (!r.values.set && sets.length === 1) {
       r.values.set = sets[0].Name;
     } else if (!r.values.set) {
-      r.problems.push(`${t.s("ElectiveSet")} is blank`);
+      r.problems.push(`${t.sFirst("ElectiveSet")} is blank`);
     }
   });
   const named = rows.filter((r) => r.values.set);

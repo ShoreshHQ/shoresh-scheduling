@@ -32,7 +32,7 @@ function tile(term, names, t) {
   return {
     key: term,
     count: n,
-    label: sets || (n === 1 ? t.s(term) : t.p(term)),
+    label: sets || (n === 1 ? t.sFirst(term) : t.pFirst(term)),
     spoken: `${n} ${sets || (n === 1 ? t.sIn(term) : t.pIn(term))}`,
     names
   };
@@ -121,7 +121,7 @@ export function countTiles(counts, t) {
     return {
       key: term,
       count: n,
-      label: n === 1 ? t.s(term) : t.p(term),
+      label: n === 1 ? t.sFirst(term) : t.pFirst(term),
       spoken: `${n} ${n === 1 ? t.sIn(term) : t.pIn(term)}`,
       names: []
     };

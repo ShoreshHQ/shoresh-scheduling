@@ -92,9 +92,9 @@ function tagOf(read, t) {
     case "number":
       return { label: "Camper #", kind: "read" };
     case "division":
-      return { label: t.s("Division"), kind: "read" };
+      return { label: t.sFirst("Division"), kind: "read" };
     case "bunk":
-      return { label: t.s("Group"), kind: "read" };
+      return { label: t.sFirst("Group"), kind: "read" };
     case "comment":
       return { label: "Comment", kind: "comment" };
     case "choices":
@@ -106,7 +106,7 @@ function tagOf(read, t) {
     case "dayValue":
       return { label: "Day", kind: "read" };
     case "periodValue":
-      return { label: t.s("TimeBlock"), kind: "read" };
+      return { label: t.sFirst("TimeBlock"), kind: "read" };
     default: {
       const when = whenOf(read);
       const rank =

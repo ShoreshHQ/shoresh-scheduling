@@ -150,7 +150,7 @@ export function weeksToFill(setup, t, given) {
   return weeksOf(season[SEASON.StartDate], season[SEASON.EndDate], days).map(
     (w, i) => ({
       Id: `Week:${w.start}`,
-      Name: `${t.s("Week")} ${i + 1}`,
+      Name: `${t.sFirst("Week")} ${i + 1}`,
       [WEEK.StartDate]: w.start,
       [WEEK.EndDate]: w.end,
       // In order, as "Fill in weeks" numbers them.

@@ -318,7 +318,7 @@ function programCard(ask, t) {
     stage: "preview",
     select: "program",
     lane: "standard",
-    title: `${t.s("Program")} for ${nameList(ask.groups)}`,
+    title: `${t.sFirst("Program")} for ${nameList(ask.groups)}`,
     subject: nameList(ask.groups),
     preselected: ask.preselected,
     options: [
