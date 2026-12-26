@@ -236,6 +236,30 @@ private class ElectiveSeatsUndoTest {
     }
   }
 
+  // ELECT-5.16, ELECT-4.13: back to an elective closed that week since is refused, and nothing changes.
+  @IsTest
+  static void aSeatIsNotPutBackIntoSomethingClosedThatWeek() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      Assignment__c before = camp.mondaySeat(0);
+      view = camp.move(view.revision, 0, 'Archery');
+      Database.insert(
+        new WeekException__c(
+          Week__c = camp.ids.get('Week 1'),
+          Activity__c = camp.ids.get('Drama')
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+
+      Test.startTest();
+      String refusal = refusalOf(camp, view.revision, before);
+      stopWithRoom();
+      Assert.isNotNull(refusal);
+      assertStillInArchery(camp);
+    }
+  }
+
   private static void assertStillInArchery(ElectiveSeatsCamp camp) {
     Assignment__c seat = camp.mondaySeat(0);
     Assert.areEqual(camp.ids.get('o:Archery'), seat.Offering__c);
