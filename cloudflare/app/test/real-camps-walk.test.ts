@@ -6,6 +6,7 @@ import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844, touch: true };
 
 describe("the camps of a real size, walked", () => {
   let chrome: Chrome;
@@ -72,5 +73,108 @@ describe("the camps of a real size, walked", () => {
         },
         { at: "try/" }
       ));
+  }
+});
+
+/** What each camp holds for a visitor to meet: a trip in Week 1, and Color War on its day in a later week. */
+const MEETS = [
+  {
+    key: "small",
+    name: "Small Camp",
+    // The bunks that go (the Juniors'), the trip's day by its place among the week's days.
+    trip: { name: "Farm Trip", bunks: 4, day: 2 },
+    wars: [{ name: "Color War", week: 6, day: 2 }]
+  },
+  {
+    key: "medium",
+    name: "Medium Camp",
+    trip: { name: "Farm Trip", bunks: 6, day: 2 },
+    wars: [
+      { name: "Color War Break", week: 6, day: 4 },
+      { name: "Color War Finale", week: 7, day: 4 }
+    ]
+  }
+] as const;
+
+describe("the camps' trips and Color War, met by a visitor", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome(BUILT);
+  });
+  after(() => chrome.stop());
+
+  for (const { key, name, trip, wars } of MEETS) {
+    for (const [size, wide] of [
+      [DESK, 1440],
+      [PHONE, 390]
+    ] as const) {
+      it(`the ${name} at ${String(wide)}: Generate on Week 1 keeps its ${trip.name}, and Color War is on its day`, () =>
+        chrome.walked(
+          size,
+          async (page) => {
+            await page.getByRole("link", { name }).click();
+            await page.waitForURL(`**/try/${key}/`);
+            await go(page, "generatedSchedule");
+            const week = weekOn(page, "generated-schedule");
+            const days = week.within.locator('[data-id="day-pills"] button');
+            const day = async (at: number): Promise<void> => {
+              await days.nth(at).click();
+              await page.waitForTimeout(500);
+            };
+            /** What the day shows of it, one entry for a cell. */
+            const names = async (): Promise<string[]> =>
+              Object.values(await week.all()).map((one) =>
+                one.replace("*", "")
+              );
+
+            // The first week is already started with the trip in it, before anyone presses Generate.
+            await week.within.locator('[data-id="generate"] button').waitFor();
+            await day(trip.day);
+            await week.cells.first().waitFor();
+            const before = (await names()).filter((one) => one === trip.name);
+            assert.ok(
+              before.length >= trip.bunks,
+              `${String(before.length)} cells before`
+            );
+            await picture(page, `trips-1-${key}-${String(wide)}-before`);
+
+            await week.within.locator('[data-id="generate"] button').click();
+            await week.cells.first().waitFor();
+            await page.waitForTimeout(1200);
+            await day(trip.day);
+            const kept = (await names()).filter((one) => one === trip.name);
+            assert.deepEqual(kept.length, before.length);
+            // Built round it, Open nowhere on its day.
+            assert.ok(
+              (await names()).filter((one) => one === "Open").length <= 1
+            );
+            await picture(page, `trips-2-${key}-${String(wide)}-generated`);
+            // The other days of the week have no trip.
+            await day(0);
+            assert.ok(!(await names()).includes(trip.name));
+
+            for (const war of wars) {
+              await week.week(war.week);
+              await week.cells.first().waitFor();
+              await page.waitForTimeout(800);
+              await day(war.day);
+              await week.within.getByText(war.name).first().waitFor();
+              await picture(
+                page,
+                `trips-3-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}`
+              );
+              await week.within.locator('[data-id="generate"] button').click();
+              await page.waitForTimeout(1500);
+              await day(war.day);
+              await week.within.getByText(war.name).first().waitFor();
+              await picture(
+                page,
+                `trips-4-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}-generated`
+              );
+            }
+          },
+          { at: "try/" }
+        ));
+    }
   }
 });

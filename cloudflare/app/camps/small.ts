@@ -3,6 +3,18 @@ import type { CampTable } from "./made-up.ts";
 
 const [JUNIORS, MIDDLES, SENIORS] = ["Juniors", "Middles", "Seniors"] as const;
 
+/** Color War's four stations: in each period every division is at another, and in four each has been at all. */
+const STATIONS = [
+  "Color War Relays",
+  "Tug of War",
+  "Obstacle Course",
+  "Song and Cheer"
+] as const;
+const turns = (round: number): string[] =>
+  [JUNIORS, MIDDLES, SENIORS].map(
+    (_, at) => STATIONS[(at + round) % STATIONS.length] ?? ""
+  );
+
 export const smallCamp: CampTable = {
   name: "Small Camp",
   divisions: {
@@ -45,7 +57,7 @@ export const smallCamp: CampTable = {
       at: "Pool",
       week: [3, 5],
       bunks: 3,
-      inRain: "Relay Races",
+      inRain: "Dance Party",
       priority: "High",
       oneDivisionAtOnce: true,
       led: ["Coach Marina"]
@@ -69,7 +81,7 @@ export const smallCamp: CampTable = {
       week: [1, 3],
       bunks: 1,
       for: [MIDDLES, SENIORS],
-      inRain: "Puzzle Club",
+      inRain: "Card Games",
       led: ["Coach Hoops"]
     },
     Gaga: {
@@ -77,7 +89,7 @@ export const smallCamp: CampTable = {
       week: [1, 3],
       bunks: 1,
       for: [MIDDLES, SENIORS],
-      inRain: "Movie Time"
+      inRain: "Karaoke"
     },
     "Playground Time": {
       at: "Playground",
@@ -90,7 +102,7 @@ export const smallCamp: CampTable = {
       at: "Nature Trail",
       week: [1, 3],
       bunks: 2,
-      inRain: "Puzzle Club",
+      inRain: "Scavenger Hunt",
       led: ["Ranger Fern"]
     },
     Archery: {
@@ -98,7 +110,7 @@ export const smallCamp: CampTable = {
       week: [1, 2],
       bunks: 1,
       for: [MIDDLES, SENIORS],
-      inRain: "Camp Bingo",
+      inRain: "Puzzle Club",
       led: ["Coach Quiver"]
     },
     "Gym Games": { at: "Gym", week: [1, 3], bunks: 2 },
@@ -123,11 +135,21 @@ export const smallCamp: CampTable = {
       led: ["Professor Beaker"]
     },
     "Story Time": { at: "Library", week: [1, 3], bunks: 1, for: [JUNIORS] },
+    // Color War's own: it takes the place of a day (specialDays below), so no regular week is built with one.
+    "Color War Opening": { at: "Multipurpose Room", week: [0, 0], bunks: 11 },
+    "Color War Relays": { at: "Sports Field", week: [0, 0], bunks: 3 },
+    "Tug of War": { at: "Blacktop Court", week: [0, 0], bunks: 2 },
+    "Obstacle Course": { at: "Playground", week: [0, 0], bunks: 2 },
+    "Song and Cheer": { at: "Stage", week: [0, 0], bunks: 3 },
+    "Final Ceremony": { at: "Multipurpose Room", week: [0, 0], bunks: 11 },
     // Kept for rain: no week is built with one, so a bunk hasn't had it that day already.
-    "Relay Races": { at: "Gym", week: [0, 0], bunks: 2 },
+    "Dance Party": { at: "Multipurpose Room", week: [0, 0], bunks: 3 },
     "Board Games": { at: "Game Lounge", week: [0, 0], bunks: 2 },
-    "Puzzle Club": { at: "Game Lounge", week: [0, 0], bunks: 2 },
+    "Card Games": { at: "Game Lounge", week: [0, 0], bunks: 1 },
+    "Puzzle Club": { at: "Game Lounge", week: [0, 0], bunks: 1 },
     "Camp Bingo": { at: "Multipurpose Room", week: [0, 0], bunks: 3 },
+    Karaoke: { at: "Multipurpose Room", week: [0, 0], bunks: 1 },
+    "Scavenger Hunt": { at: "Multipurpose Room", week: [0, 0], bunks: 2 },
     "Movie Time": { at: "Multipurpose Room", week: [0, 0], bunks: 4 }
   },
   everyDay: {
@@ -157,6 +179,53 @@ export const smallCamp: CampTable = {
   },
   // The holiday's Friday.
   shortWeeks: { 2: "Thursday" },
+  // A day that is Color War all through, late in the season. Its four stations take turns, one division
+  // to each, and the whole camp is together to open it, at lunch and to end it.
+  specialDays: {
+    "Color War": {
+      notes: "Wear your team's color. Teams are picked at the opening.",
+      on: [[7, "Wednesday"]],
+      plan: {
+        "Period 1": "Color War Opening",
+        "Period 2": turns(0),
+        "Period 3": turns(1),
+        "Period 4": turns(2),
+        "Period 5": turns(3),
+        "Period 6": "Final Ceremony"
+      }
+    }
+  },
+  // Trips, by the divisions that go, taking turns. Mondays and Wednesdays and Fridays are clear of the
+  // electives, and no trip is over lunch or a bunk that is away.
+  specialEvents: {
+    "Farm Trip": {
+      notes:
+        "Buses leave at 9:30 and are back for lunch. Closed shoes and a water bottle.",
+      on: [[1, "Wednesday", "Period 1", "Period 3", [JUNIORS]]]
+    },
+    "Museum Trip": {
+      notes: "Buses leave after lunch and bring everyone back for pick-up.",
+      on: [[2, "Monday", "Period 4", "Period 6", [MIDDLES]]]
+    },
+    "Bowling Trip": {
+      notes: "Back for lunch. Socks are needed for the shoes there.",
+      on: [[3, "Wednesday", "Period 1", "Period 3", [SENIORS]]]
+    },
+    "Zoo Trip": {
+      notes:
+        "Buses leave at 9:30 and are back for lunch. A hat and a water bottle.",
+      on: [[4, "Friday", "Period 1", "Period 3", [JUNIORS]]]
+    },
+    "Mini Golf Trip": {
+      notes: "Buses leave after lunch and bring everyone back for pick-up.",
+      on: [[5, "Monday", "Period 4", "Period 6", [MIDDLES]]]
+    },
+    "Beach Trip": {
+      notes:
+        "The last trip of the summer. Swimsuit, towel and sunscreen; back for lunch.",
+      on: [[8, "Friday", "Period 1", "Period 3", [MIDDLES, SENIORS]]]
+    }
+  },
   off: [
     [3, "Music"],
     [5, "Nature Trail"],

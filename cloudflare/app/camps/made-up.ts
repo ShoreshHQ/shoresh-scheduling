@@ -3,7 +3,12 @@
  * camp director would say of it, row by row. What a table leaves out is worked out here, so a number is
  * changed in one place. Every name is invented.
  */
-import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
+import type { Plan } from "../../../screens/records/plan.ts";
+import type { Day, Item } from "../../../screens/records/records.ts";
+import type {
+  KeptCamp,
+  KeptWeek
+} from "../../../screens/records/setup-in-memory.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CamperChoices, ElectiveRun } from "../door/elective-rows.ts";
 import type { campFile, KeptRow } from "../door/kept.ts";
@@ -28,7 +33,7 @@ const WEEKDAYS = [
   "Thursday",
   "Friday"
 ] as const;
-type Weekday = (typeof WEEKDAYS)[number];
+export type Weekday = (typeof WEEKDAYS)[number];
 
 export interface ActivityTable {
   /** Where; none: anywhere. */
@@ -46,6 +51,31 @@ export interface ActivityTable {
   readonly led?: readonly string[];
   /** When it doesn't run. */
   readonly notOn?: readonly (readonly [Weekday, string])[];
+}
+
+/** A special day: it takes the place of a day, and has a schedule of its own, as a director fills one in. */
+export interface SpecialDayTable {
+  readonly notes?: string;
+  /** The days it takes the place of: the week's number from 1, and the day. */
+  readonly on: readonly (readonly [number, Weekday])[];
+  /**
+   * What each period holds, by its name: one thing for every bunk, or one for each division in the order
+   * the camp lists them. A period left out is the camp's every-day activity there, which every day has.
+   */
+  readonly plan: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** A special event: a trip for some divisions, on part of a day. */
+export interface SpecialEventTable {
+  readonly notes?: string;
+  /** Where it was put: the week's number from 1, the day, its first and last period, and who goes. */
+  readonly on: readonly (readonly [
+    number,
+    Weekday,
+    string,
+    string,
+    readonly string[]
+  ])[];
 }
 
 export interface CampTable {
@@ -85,6 +115,13 @@ export interface CampTable {
   readonly off: readonly (readonly [number, string])[];
   /** Weeks with a day or more fewer, by their number: the last day they have. */
   readonly shortWeeks: Readonly<Record<number, Weekday>>;
+  /** Each takes the place of a day, so the activities in its plan are not in any other day. */
+  readonly specialDays?: Readonly<Record<string, SpecialDayTable>>;
+  /**
+   * Trips. A week holds an event only once someone has put it there, so the file keeps each week it is on
+   * as started, with the event locked in its cells, and a week with none is laid down from setup as ever.
+   */
+  readonly specialEvents?: Readonly<Record<string, SpecialEventTable>>;
 }
 
 const FIRST_NAMES =
@@ -124,7 +161,7 @@ const ordered = (at: number): { readonly sortOrder: number } => ({
   sortOrder: at + 1
 });
 
-function setupOf(table: CampTable): SeasonSetup {
+function baseSetupOf(table: CampTable): SeasonSetup {
   const divisionId = idsIn("division", table.divisions);
   const locationId = idsIn("location", table.locations);
   const activityId = idsIn("activity", table.activities);
@@ -321,6 +358,257 @@ function setupOf(table: CampTable): SeasonSetup {
   };
 }
 
+type Specials = Pick<
+  SeasonSetup,
+  "specialDays" | "specialEvents" | "specialDates"
+>;
+
+/** The camp's days, the weekday's date in a week, or why the week hasn't it. */
+function dateIn(
+  week: SeasonSetup["weeks"][number],
+  day: Weekday,
+  what: string
+): string {
+  const date = plus(week.startDate, WEEKDAYS.indexOf(day));
+  if (date > week.endDate) {
+    throw new Error(`${what}: ${week.name} has no ${day}.`);
+  }
+  return date;
+}
+
+/** The week of that number, or a stop. */
+function weekNumbered(
+  setup: SeasonSetup,
+  number: number,
+  what: string
+): SeasonSetup["weeks"][number] {
+  const week = setup.weeks[number - 1];
+  if (week === undefined) {
+    throw new Error(`${what}: there is no Week ${String(number)}.`);
+  }
+  return week;
+}
+
+/** Each special day, its schedule filled in, and the days it takes the place of. */
+function specialDaysOf(table: CampTable, setup: SeasonSetup): Specials {
+  const bunks = setup.groups;
+  const divisions = Object.keys(table.divisions);
+  const itemOf = (name: string, what: string): Item => {
+    if (name in table.everyDay) {
+      return { kind: "F", id: idFor("fixed", name), name };
+    }
+    if (name in table.activities) {
+      return { kind: "A", id: idFor("activity", name), name };
+    }
+    throw new Error(
+      `${what}: no activity or every-day activity is called ${name}.`
+    );
+  };
+  const specialDays: SeasonSetup["specialDays"] = [];
+  const specialDates: SeasonSetup["specialDates"] = [];
+  Object.entries(table.specialDays ?? {}).forEach(([name, one], at) => {
+    const id = idFor("special-day", name);
+    const items: Item[] = [];
+    const numberOf = (item: Item): string => {
+      const found = items.findIndex(
+        (held) => held.kind === item.kind && held.id === item.id
+      );
+      return String(found === -1 ? items.push(item) : found + 1);
+    };
+    const by = (period: string, division: string): string => {
+      const said = one.plan[period];
+      const ours = divisions.indexOf(division);
+      const thing =
+        typeof said === "string"
+          ? said
+          : said === undefined
+            ? Object.entries(table.everyDay).find(
+                ([, { in: when }]) => when === period
+              )?.[0]
+            : said[ours];
+      if (thing === undefined) {
+        throw new Error(
+          `${name}: nothing is said for ${period} of ${division}.`
+        );
+      }
+      return numberOf(itemOf(thing, name));
+    };
+    for (const period of Object.keys(one.plan)) {
+      if (!table.day.some(([called]) => called === period)) {
+        throw new Error(`${name}: the day has no ${period}.`);
+      }
+    }
+    const rows = bunks.map((bunk) => {
+      const division = setup.divisions.find(
+        ({ id: of }) => of === bunk.division
+      );
+      return table.day
+        .map(([period]) => by(period, division?.name ?? ""))
+        .join(",");
+    });
+    const plan: Plan = {
+      revision: 1,
+      blocks: setup.timeBlocks.map(
+        ({ id: block, name: called, startTime, endTime }) => ({
+          id: block,
+          name: called,
+          startTime,
+          endTime
+        })
+      ),
+      groups: bunks.map(({ id: group, name: called }) => ({
+        id: group,
+        name: called
+      })),
+      items,
+      rows
+    };
+    specialDays.push({
+      id,
+      name,
+      notes: one.notes ?? null,
+      plan,
+      ...ordered(at)
+    });
+    for (const [number, day] of one.on) {
+      const week = weekNumbered(setup, number, name);
+      dateIn(week, day, name);
+      specialDates.push({
+        id: `date-${id}-${week.id}-${day.toLowerCase()}`,
+        week: week.id,
+        day,
+        specialDay: id,
+        specialEvent: null
+      });
+    }
+  });
+  return { specialDays, specialEvents: [], specialDates };
+}
+
+/** The trips as rows to put on a week: the events themselves, and nothing yet says where. */
+function specialEventsOf(table: CampTable): SeasonSetup["specialEvents"] {
+  return Object.entries(table.specialEvents ?? {}).map(([name, one], at) => ({
+    id: idFor("special-event", name),
+    name,
+    notes: one.notes ?? null,
+    plan: null,
+    location: null,
+    ...ordered(at)
+  }));
+}
+
+/**
+ * The weeks that have a trip, as started: each trip locked over the periods it is for, in the bunks of the
+ * divisions that go, as a director who put it there by hand leaves it. A week no one has built or changed
+ * is laid down from setup, and what was locked in the file goes back in its place (door/start-week.ts), so
+ * a visitor sees the trip in a week before Generate, and Generate builds around it (GEN-2.2). Rev 0: the
+ * week is not built, and none is kept as one.
+ */
+function tripWeeksOf(table: CampTable, setup: SeasonSetup): KeptWeek[] {
+  const events = Object.entries(table.specialEvents ?? {});
+  const weeks = new Map<string, Map<string, Day>>();
+  for (const [name, one] of events) {
+    const event: Item = { kind: "S", id: idFor("special-event", name), name };
+    for (const [number, day, from, to, going] of one.on) {
+      const week = weekNumbered(setup, number, name);
+      const date = dateIn(week, day, name);
+      const first = table.day.findIndex(([called]) => called === from);
+      const last = table.day.findIndex(([called]) => called === to);
+      if (first === -1 || last < first) {
+        throw new Error(`${name}: ${from} to ${to} is not part of a day.`);
+      }
+      const days = weeks.get(week.id) ?? new Map<string, Day>();
+      weeks.set(week.id, days);
+      const held = days.get(date) ?? {
+        date,
+        blocks: setup.timeBlocks.map(
+          ({ id, name: called, startTime, endTime }) => ({
+            id,
+            name: called,
+            startTime,
+            endTime
+          })
+        ),
+        groups: setup.groups.map(({ id, name: called }) => ({
+          id,
+          name: called
+        })),
+        items: [],
+        rows: setup.groups.map(() => table.day.map(() => "").join(",")),
+        locks: setup.groups.map(() => table.day.map(() => "").join(","))
+      };
+      const items = [...held.items];
+      const at = String(items.push(event));
+      const goes = going.map((division) => {
+        if (!(division in table.divisions)) {
+          throw new Error(`${name}: no division is called ${division}.`);
+        }
+        return idFor("division", division);
+      });
+      const rows = [...held.rows];
+      const locks = [...held.locks];
+      setup.groups.forEach(({ division }, g) => {
+        if (!goes.includes(division)) {
+          return;
+        }
+        const cells = (rows[g] ?? "").split(",");
+        const locked = (locks[g] ?? "").split(",");
+        for (let b = first; b <= last; b++) {
+          if (cells[b] !== "") {
+            throw new Error(
+              `${name}: ${table.day[b]?.[0] ?? ""} is taken that day.`
+            );
+          }
+          const [period = "", start = "", end = ""] = table.day[b] ?? [];
+          if (
+            Object.values(table.everyDay).some(
+              ({ in: when }) => when === period
+            ) ||
+            Object.values(table.someDays).some(
+              ({ in: when, on }) => when === period && on.includes(day)
+            ) ||
+            (table.electives?.in === period && table.electives.on.includes(day))
+          ) {
+            throw new Error(
+              `${name}: ${period} (${start} to ${end}) is already held that day.`
+            );
+          }
+          cells[b] = b === first ? at : "^";
+          locked[b] = "1";
+        }
+        rows[g] = cells.join(",");
+        locks[g] = locked.join(",");
+      });
+      days.set(date, { ...held, items, rows, locks });
+    }
+  }
+  return setup.weeks.flatMap(({ id }) => {
+    const days = weeks.get(id);
+    return days === undefined
+      ? []
+      : [
+          {
+            season: SEASON,
+            program: PROGRAM,
+            week: id,
+            rev: 0,
+            option: null,
+            notes: null,
+            days: [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
+          }
+        ];
+  });
+}
+
+function setupOf(table: CampTable): SeasonSetup {
+  const base = baseSetupOf(table);
+  return {
+    ...base,
+    ...specialDaysOf(table, base),
+    specialEvents: specialEventsOf(table)
+  };
+}
+
 /** When the choices came: the same in every build. */
 const CHOSEN_AT = "2026-06-22T14:00:00.000Z";
 /** Every camper makes this many choices, from the fewest to the most. */
@@ -482,7 +770,7 @@ export function campFrom(table: CampTable): Of<typeof campFile> {
       { term: "TimeBlock", singular: "Period", plural: "Periods" }
     ],
     seasons: [{ revision: "start", setup }],
-    schedules: [],
+    schedules: tripWeeksOf(table, setup),
     saves: []
   };
   const named: KeptRow = {

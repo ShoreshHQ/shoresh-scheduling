@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { appCamps } from "../app/camps.ts";
 
+const START_OF_DAY = "09:00";
 const END_OF_DAY = "16:00";
 
 describe("the camps on the preview's first page", () => {
@@ -27,6 +28,28 @@ describe("the camps on the preview's first page", () => {
           .at(-1),
         END_OF_DAY
       );
+    });
+
+    it(`${name}: so does every special day's own schedule, 9:00 to 4:00`, () => {
+      const setup = file.camp.seasons[0]?.setup;
+      assert.ok(setup && setup.specialDays.length > 0);
+      for (const { name: day, plan } of setup.specialDays) {
+        const times = plan?.blocks ?? [];
+        assert.ok(times.length > 0, day);
+        assert.equal(
+          times.map(({ startTime }) => startTime).sort()[0],
+          START_OF_DAY,
+          day
+        );
+        assert.equal(
+          times
+            .map(({ endTime }) => endTime)
+            .sort()
+            .at(-1),
+          END_OF_DAY,
+          day
+        );
+      }
     });
   }
 });
