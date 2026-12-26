@@ -685,7 +685,7 @@ private class AgentSetupRestTest {
     }
   }
 
-  // API-1.142: a date that doesn't exist is refused through Change in setup, never moved to one that does.
+  // A date that doesn't exist is refused through Change in setup, never moved to one that does.
   @IsTest
   static void aWeeksDateThatDoesNotExistIsRefused() {
     System.runAs(TestData.scheduler()) {

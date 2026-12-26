@@ -471,4 +471,45 @@ private class WeekExceptionsTest {
       );
     }
   }
+
+  /** The sentence for a target of another season, in this camp's words. */
+  private static String sentenceFor(Id campId, String term) {
+    return 'This ' +
+      CampLabels.forCamp(campId).singularInSentence(term) +
+      ' belongs to a different season than the week.';
+  }
+
+  @IsTest
+  static void aPlaceAndAFixedActivityOfAnotherSeasonAreRefusedForThePlaceFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = GeneratedTestData.camp();
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          FixedActivity__c = theirs.get('Flagpole'),
+          Location__c = theirs.get('Pool')
+        )
+      );
+      Assert.areEqual(sentenceFor(camp.Id, 'Location'), message);
+    }
+  }
+
+  @IsTest
+  static void aFixedAndARecurringActivityOfAnotherSeasonAreRefusedForTheFixedFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = GeneratedTestData.camp();
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          RecurringActivity__c = theirs.get('Rest'),
+          FixedActivity__c = theirs.get('Flagpole')
+        )
+      );
+      Assert.areEqual(sentenceFor(camp.Id, 'FixedActivity'), message);
+    }
+  }
 }

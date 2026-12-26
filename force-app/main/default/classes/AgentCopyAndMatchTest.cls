@@ -460,7 +460,7 @@ private class AgentCopyAndMatchTest {
     }
   }
 
-  // API-1.142: a date that doesn't exist is refused through the tool, never moved to one that does.
+  // A date that doesn't exist is refused through the tool, never moved to one that does.
   @IsTest
   static void copyRefusesADateThatDoesNotExist() {
     System.runAs(TestData.scheduler()) {

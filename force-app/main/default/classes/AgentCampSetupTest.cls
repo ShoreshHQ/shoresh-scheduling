@@ -272,7 +272,7 @@ private class AgentCampSetupTest {
     }
   }
 
-  // API-1.142: a date that doesn't exist is refused through Change season, never moved to one that does.
+  // A date that doesn't exist is refused through Change season, never moved to one that does.
   @IsTest
   static void changeSeasonRefusesADateThatDoesNotExist() {
     System.runAs(TestData.scheduler()) {
