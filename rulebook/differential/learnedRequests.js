@@ -13,7 +13,7 @@
  * Left out, because the core answers them differently on purpose (register 130, 113, 206) or
  * JavaScript stops on them: names every JavaScript object holds ("constructor", "__proto__",
  * "toString" as a name or a family), saved dates the JavaScript date parser reads in its own way, a
- * stored question that is not text, a person's name that is a list or an object, a learnedIsAnswer
+ * stored question or shape that is not text, a person's name that is a list or an object, a learnedIsAnswer
  * with no row, and a null among the remembered answers. core/engine/src/learned_screen/requests.rs
  * still draws all of them.
  */
@@ -397,11 +397,7 @@ class Draw {
           ])
     );
     this.who(o);
-    this.put(
-      o,
-      "shape",
-      this.chance(0.6) ? "s1" : this.pick([null, "", "s2", { a: 1 }])
-    );
+    this.put(o, "shape", this.chance(0.6) ? "s1" : this.pick([null, "", "s2"]));
     this.put(o, "fromSuggestion", this.pick([true, false, null]));
     this.put(
       o,
