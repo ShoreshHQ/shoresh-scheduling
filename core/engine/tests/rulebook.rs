@@ -56,3 +56,40 @@ fn a_wrong_run_case_fails() {
         assert!(errors.contains(&format!("case \"{id}\"")), "{errors}");
     }
 }
+
+/// A rulebook folder with nothing in it, or with its week cases gone, is a failure and says so:
+/// "all pass" in `core/README.md` never means "none ran".
+#[test]
+fn an_emptied_rulebook_fails() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulebook");
+    let run = |name: &str, fill: &dyn Fn(&Path)| {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = fs::remove_dir_all(&folder);
+        let root = folder.join("cases");
+        fs::create_dir_all(&root).unwrap();
+        fs::copy(
+            cases.join("ported-steps.json"),
+            folder.join("ported-steps.json"),
+        )
+        .unwrap();
+        fill(&root);
+        let out = Command::new(env!("CARGO_BIN_EXE_rulebook"))
+            .arg(&root)
+            .output()
+            .expect("run the rulebook");
+        assert!(
+            !out.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let errors = run("emptied-rulebook", &|_| {});
+    assert!(errors.contains("no ported case ran"), "{errors}");
+    // The recorded counts of work are there, and the week cases they belong to are not.
+    let errors = run("no-week-cases", &|root| {
+        fs::create_dir_all(root.join("week")).unwrap();
+        fs::copy(cases.join("cases/work.json"), root.join("work.json")).unwrap();
+    });
+    assert!(errors.contains("has no week case"), "{errors}");
+}

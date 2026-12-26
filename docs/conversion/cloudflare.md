@@ -184,17 +184,21 @@ saves over it.
 ### What Generate reads, and where it is kept
 
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
-into a save (`records.test.ts`, which also holds these counts):
+into a save (`records.test.ts`, which also lists the cases left out):
 
-- **371 of the rulebook's 453 week cases are stored and opened the same.**
-- **367 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
-- **319 of those are built to the rulebook's own week.** The other 48 are compared only with a fresh full
-  build by the same core: 46 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
-  in a way records can't hold (0, and "2" as text).
+- **Every rulebook week case that records can hold is stored and opened the same.** `records.test.ts`
+  tries each one; any it can't hold are listed there by id, with why. A new case that fits needs no
+  edit anywhere. A new one that doesn't fit fails the test until it is listed.
+- **Of those, every one that setup lets be built is built, saved and opened again the same.** The ones
+  setup stops are listed in the test by id.
+- **Most are built to the rulebook's own week.** The others are compared only with a fresh full build by
+  the same core: every "Fill Open cells" case (which isn't kept yet), found from the case itself, and
+  the cases that ask for an option in a way records can't hold (0, and "2" as text), listed by id.
 - Only two cases have an elective set in them, so electives are the least proven part.
 
-The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
-hold setup no camp can have, or a deleted group's row (which `setup-store.test.ts` has a case of).
+The cases records can't hold are listed in the test, with why: what isn't kept yet (other programs'
+places, imported weeks, special days), and setup no camp can have, or a deleted group's row (which
+`setup-store.test.ts` has a case of).
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
 

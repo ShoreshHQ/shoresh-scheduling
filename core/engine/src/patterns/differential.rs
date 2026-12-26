@@ -804,8 +804,30 @@ impl Reached {
     }
 }
 
+/// Counted by a run, and not one every run must reach.
+const NOT_REQUIRED: &[&str] = &[
+    "autoAnswers: error cards",
+    "autoAnswers: error remembered",
+    "autoAnswers: error rows",
+    "autoAnswers: template numbered",
+    "autoAppliedIn: error auto",
+    "autoAppliedIn: error remember",
+    "builtInSuggestion: template knew",
+    "fromAnswers: error supporters",
+    "fromAnswers: worded",
+    "patternSuggestions: template knew",
+    "patterns: alike |ending",
+    "patterns: alike |letter",
+    "patterns: alike |spelling",
+    "staleAuto: error auto",
+    "staleAuto: error cards",
+    "whose: named",
+    "withLearning: error cards",
+    "withLearning: error remember",
+];
+
 /// Everything the random asks must reach.
-const MUST_REACH: [&str; 52] = [
+const MUST_REACH: &[&str] = &[
     "patternTemplates: numbered",
     "patternTemplates: meal",
     "patternTemplates: spelling",
@@ -919,6 +941,14 @@ fn random_asks_answer_as_before_and_reach_every_rule() {
             missed.is_empty(),
             "never reached: {missed:?}\nreached: {:?}",
             reached.0
+        );
+        // A name taken off MUST_REACH is seen here, not quietly unchecked.
+        let unlisted: Vec<&String> = (reached.0.iter())
+            .filter(|n| !MUST_REACH.contains(&n.as_str()) && !NOT_REQUIRED.contains(&n.as_str()))
+            .collect();
+        assert!(
+            unlisted.is_empty(),
+            "counted, but in neither MUST_REACH nor NOT_REQUIRED: {unlisted:?}"
         );
     }
 }
