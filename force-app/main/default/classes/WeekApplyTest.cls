@@ -265,7 +265,7 @@ private class WeekApplyTest {
         'Soccer'
       );
       String refused = GeneratedTestData.refusal(over);
-      Assert.isTrue(refused.endsWith('is locked.'), refused);
+      Assert.isTrue(refused.startsWith('Locked: '), refused);
       // A Rebuild around it.
       GeneratedWeekSave around = rebuildOfWeek2();
       GeneratedTestData.put(

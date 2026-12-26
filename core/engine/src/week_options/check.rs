@@ -97,13 +97,11 @@ fn check(st: &mut WeekState, a: Act, g: Group, p: Period, max: Max) -> Result<bo
 }
 
 /// GEN-3.14: whether `a` can start a placement in this period as far as When it runs goes: it runs
-/// then, and in each block of its length after it. A block the day doesn't have is never left out.
+/// then, and in each block of its length after it.
 pub fn runs_here(st: &WeekState, a: Act, p: Period) -> bool {
     let board = &st.board;
     // Most activities run whenever, and this is asked at every check.
-    board.act(a).off.is_empty()
-        || board.index_of(p).is_none()
-        || !board.covers(a, p).any(|q| board.off_at(a, q))
+    board.act(a).off.is_empty() || !board.covers(a, p).any(|q| board.off_at(a, q))
 }
 
 /// GEN-3.4, 3.5, 3.7: whether `a`'s place takes one more group, of this division, then.
@@ -189,27 +187,6 @@ mod tests {
         assert_eq!(allowed(&mut st, swim, g, b1), Some(true));
         assert_eq!(allowed(&mut st, hike, g, b1), Some(false));
         assert_eq!(st.rule_checks, 9);
-    }
-
-    /// GEN-3.14: When it runs leaves out the boxes of blocks a day has. A camp with a "|" in an id
-    /// can ask about a block the day doesn't have, and then nothing is left out.
-    #[test]
-    fn gen_3_14_a_block_the_day_does_not_have_is_never_left_out() {
-        let mut c = camp(&three(), ",,");
-        let mut tuesday = c["days"][0].clone();
-        tuesday["dateValue"] = json!("2026-07-07");
-        tuesday["blocks"][0]["id"] = json!("b0|x");
-        tuesday["blocks"][2]["id"] = json!("b3");
-        c["days"] = json!([c["days"][0], tuesday]);
-        c["activities"][1]["offTimes"] = json!([
-            { "timeBlock": "b2", "day": "Monday" }, { "timeBlock": "b2", "day": "Tuesday" }
-        ]);
-        let st = built(&c);
-        let swim = st.act_id("swim");
-        assert!(!runs_here(&st, swim, st.period_id(0, "b2")));
-        let missing = st.period_id(1, "b2");
-        assert_eq!(st.board.index_of(missing), None);
-        assert!(runs_here(&st, swim, missing));
     }
 
     /// Where two things keep an activity out, the first in the desktop's order is the one told: a

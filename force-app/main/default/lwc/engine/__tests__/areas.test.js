@@ -2,7 +2,7 @@
  * Areas of camp (ADR 0031 piece C; protocol GEN-4.6, CORE-6.21): a location may have an area. The
  * build prefers fewer back-to-back changes of area for a group as its last tie-break, after
  * every rule and preference it has, so a camp with no areas gets exactly the weeks it got
- * before. The Why list says a day a group changes area often, and never fixes it.
+ * before. Each group's days of many changes are noted apart from the Why list, and never fixed.
  */
 import { generateWeek, measureWeek } from "c/engine";
 import { buildTerms } from "c/terms";
@@ -143,67 +143,127 @@ describe("Areas of camp", () => {
     expect(changed).toEqual([]);
   });
 
-  // CORE-6.21
-  it("the Why list says a day a group changes area twice or more, and passes over a place with none", () => {
-    const result = generateWeek(
+  /** A week whose groups' days are placed as given: days[group][day] = activity per block (or { act, kind }). */
+  function placedWeek(byGroup, places = PLACES, more = {}) {
+    const days = Object.values(byGroup);
+    const blocks = Math.max(...days.flat().map((day) => day.length));
+    return generateWeek(
       camp({
         mode: "fillOpen",
-        groups: [group("g1"), group("g2"), group("g3")],
-        blocks: [block(0), block(1), block(2), block(3)],
-        locations: PLACES,
+        groups: Object.keys(byGroup).map((id) => group(id)),
+        blocks: Array.from({ length: blocks }, (_, b) => block(b)),
+        days: Math.max(...days.map((week) => week.length)),
+        locations: places,
         activities: [
-          activity("Swim", { atOnce: null, location: "lake" }),
-          activity("Canoe", { atOnce: null, location: "dock" }),
-          activity("Soccer", { atOnce: null, location: "field" }),
-          activity("Arts", { atOnce: null, location: "hall" }),
-          activity("Song", { atOnce: null })
+          activity("Swim", { atOnce: null, location: "lake", max: 0 }),
+          activity("Canoe", { atOnce: null, location: "dock", max: 0 }),
+          activity("Soccer", { atOnce: null, location: "field", max: 0 }),
+          activity("Arts", { atOnce: null, location: "hall", max: 0 }),
+          activity("Song", { atOnce: null, max: 0 })
         ],
-        cells: [
-          // Lake, fields, lake, fields: three changes.
-          { day: 0, group: "g1", block: "b0", act: "Swim" },
-          { day: 0, group: "g1", block: "b1", act: "Soccer" },
-          { day: 0, group: "g1", block: "b2", act: "Canoe" },
-          { day: 0, group: "g1", block: "b3", act: "Soccer" },
-          // Lake, no area, lake (another spelling), fields: one change, not said.
-          { day: 0, group: "g2", block: "b0", act: "Swim" },
-          { day: 0, group: "g2", block: "b1", act: "Arts" },
-          { day: 0, group: "g2", block: "b2", act: "Canoe" },
-          { day: 0, group: "g2", block: "b3", act: "Soccer" },
-          // Fields, nothing set, lake, then fields again: two changes.
-          { day: 0, group: "g3", block: "b0", act: "Soccer" },
-          { day: 0, group: "g3", block: "b1", act: "Song" },
-          { day: 0, group: "g3", block: "b2", act: "Swim" },
-          { day: 0, group: "g3", block: "b3", act: "Soccer" }
-        ]
+        cells: Object.entries(byGroup).flatMap(([g, week]) =>
+          week.flatMap((day, d) =>
+            day
+              .map((act, b) => ({
+                day: d,
+                group: g,
+                block: `b${b}`,
+                ...(typeof act === "string" ? { act } : act)
+              }))
+              .filter((cell) => cell.act)
+          )
+        ),
+        ...more
       })
     );
-    expect(result.walks).toEqual([
-      {
-        dateValue: dateAt(0),
-        groupId: "g1",
-        changes: 3,
-        text: "Bunk g1 changes area 3 times on Monday"
-      },
-      {
-        dateValue: dateAt(0),
-        groupId: "g3",
-        changes: 2,
-        text: "Bunk g3 changes area 2 times on Monday"
-      }
+  }
+  const totals = (result) =>
+    (result.walks || []).map(({ groupId, total }) => [groupId, total]);
+
+  it("CORE-6.21: a row per group with a day of two changes or more: the most first, then the groups' order", () => {
+    const back = ["Swim", "Soccer", "Swim"];
+    const result = placedWeek({
+      g1: [back, ["Swim", "Soccer", "Soccer"]],
+      g2: [back, ["Soccer", "Swim", "Soccer"]],
+      g3: [["Swim", "Soccer", "Soccer"], back],
+      g4: [["Swim", "Canoe", "Canoe"], ["Swim"]]
+    });
+    // Monday's one change for g3 isn't noted, nor counted in its total.
+    expect(totals(result)).toEqual([
+      ["g2", 4],
+      ["g1", 2],
+      ["g3", 2]
     ]);
-    const look = measureWeek(result, []).look.filter((l) => l.kind === "walks");
-    expect(look[0]).toMatchObject({
-      key: `walks|${dateAt(0)}|g1|3`,
-      same: `walks|${dateAt(0)}|g1`,
-      size: 3,
-      text: "Bunk g1 changes area 3 times on Monday",
-      groupId: "g1",
-      dateValue: dateAt(0)
+    expect(result.walks[0]).toEqual({
+      groupId: "g2",
+      name: "Bunk g2",
+      total: 4,
+      text: "Bunk g2: 4 changes of area. Monday: 2, Tuesday: 2.",
+      days: [
+        { dateValue: dateAt(0), changes: 2 },
+        { dateValue: dateAt(1), changes: 2 }
+      ]
     });
   });
 
-  // CORE-6.21: a camp whose location types are Areas reads "area of camp", never one word for two.
-  it("a camp that calls its location types Areas (punctuation aside) reads area of camp", () => {
+  // Greg, 2026-12-25.
+  it("CORE-6.21: a place with no area is the rest of camp, once one place has an area", () => {
+    const lakeOnly = PLACES.map((place) => ({
+      ...place,
+      area: place.id === "lake" ? "Lakefront" : ""
+    }));
+    const day = ["Soccer", "Swim", "Arts"];
+    expect(totals(placedWeek({ g1: [day] }, lakeOnly))).toEqual([["g1", 2]]);
+    // Two places with no area are both the rest of camp.
+    expect(
+      placedWeek({ g1: [["Soccer", "Arts", "Soccer"]] }, lakeOnly).walks
+    ).toBeUndefined();
+    expect(placedWeek({ g1: [day] }, NO_AREAS).walks).toBeUndefined();
+  });
+
+  // Lake, fields and lake is two changes; then lake, lake and fields is one.
+  it("CORE-6.21: an activity with no place is no change, and the one after it is counted from before it", () => {
+    expect(
+      totals(placedWeek({ g1: [["Swim", "Song", "Soccer", "Swim"]] }))
+    ).toEqual([["g1", 2]]);
+    expect(
+      placedWeek({ g1: [["Swim", "Song", "Canoe", "Soccer"]] }).walks
+    ).toBeUndefined();
+  });
+
+  // No schedule can save the change to a set time, so the count starts again after it.
+  it.each(["fixed", "recurring"])(
+    "CORE-6.21: a %s activity starts the count again, its own place aside",
+    (kind) => {
+      const lunch = { id: "x1", name: "Lunch", block: "b1", location: "hall" };
+      const result = placedWeek(
+        {
+          g1: [["Swim", null, "Soccer"]],
+          g2: [["Swim", null, "Soccer", "Swim", "Soccer"]]
+        },
+        PLACES,
+        { [kind]: [lunch] }
+      );
+      expect(totals(result)).toEqual([["g2", 2]]);
+    }
+  );
+
+  // Noted, never something to look at: no row among them, and no count moved.
+  it("CORE-6.21: movement is beside what needs a look, never in it", () => {
+    const day = ["Swim", "Soccer", "Swim"];
+    const moved = placedWeek({ g1: [day] });
+    const measured = measureWeek(moved, []);
+    expect(measured.movement).toEqual([
+      { key: "walks|g1", kind: "walks", ...moved.walks[0] }
+    ]);
+    const { movement, ...rest } = measured;
+    expect(movement).toHaveLength(1);
+    expect(rest).toEqual(measureWeek({ ...moved, walks: undefined }, []));
+    expect(measured.look.filter((l) => l.kind === "walks")).toEqual([]);
+  });
+
+  // A camp whose location types are Areas reads "area of camp", never one word for two.
+  it("CORE-6.21: a camp that calls its location types Areas (punctuation aside) reads area of camp", () => {
     const result = generateWeek({
       ...camp({
         mode: "fillOpen",
@@ -230,13 +290,28 @@ describe("Areas of camp", () => {
       ])
     });
     expect(result.walks.map((l) => l.text)).toEqual([
-      "Bunk g1 changes area of camp 2 times on Monday"
+      "Bunk g1: 2 changes of area of camp. Monday: 2."
     ]);
   });
 
-  // CORE-6.21: a camp with no areas reads exactly as before.
-  it("no areas, no walk lines", () => {
+  // A camp with no areas reads exactly as before.
+  it("CORE-6.21: no areas, no movement", () => {
     const result = generateWeek(swimThenOpen(NO_AREAS));
     expect(result.walks).toBeUndefined();
+  });
+
+  // Where these are isn't asked: the count starts again after one, as after a set time.
+  it.each([
+    ["an elective set", "E"],
+    ["a special event", "S"],
+    ["a trip", "T"]
+  ])("CORE-6.21: %s starts the count again", (name, kind) => {
+    // A placed set is told by its record id's shape (checks.js PLACED_ELECTIVE), so it has a real one's.
+    const between = { act: kind === "E" ? "a0E000000000001" : "x1", kind };
+    const result = placedWeek({
+      g1: [["Swim", "Soccer", between, "Swim"]],
+      g2: [["Swim", between, "Soccer", "Swim", "Soccer"]]
+    });
+    expect(totals(result)).toEqual([["g2", 2]]);
   });
 });

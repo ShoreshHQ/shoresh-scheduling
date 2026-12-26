@@ -77,11 +77,6 @@ export const BuildScreen = (Base) =>
     get weekLabel() {
       return this.t.s("Week");
     }
-    // No program or week picker beside ‹ Roots: the editor's own separator before Edit is the
-    // only divider it needs.
-    get backStandsAlone() {
-      return !this.hasSeveralPrograms && !this.canChoose;
-    }
     get hasSeveralPrograms() {
       return this.programOptions.length > 1;
     }
@@ -252,28 +247,20 @@ export const BuildScreen = (Base) =>
         this.weekEditor.say(text);
       }
     }
+    /** What the week editor has to take out as Excel or Print, for the Publish menu's rows. */
+    handleOutChange(event) {
+      this.out = event.detail;
+    }
+    /** Excel or Print chosen in the Publish menu: the week editor makes it. */
+    handleTakeOut(event) {
+      this.weekEditor.takeOut(event.detail);
+    }
+
     /** Read out through the editor's live region. The same words twice are still read out. */
     announce(text) {
       const editor = this.weekEditor;
       if (editor) {
         editor.announce(text);
-      }
-    }
-    /**
-     * A counter line was chosen: that group's week, at that cell when it names one (desktop; the
-     * editor's showLine). A line naming no group goes nowhere.
-     */
-    handleLocate(event) {
-      const line = event.detail;
-      if (!line || !line.groupId || !this.weekEditor) {
-        return;
-      }
-      this.weekEditor.showLine(line);
-    }
-    /** An under or over row: that activity, in Activity View. */
-    handleShowActivity(event) {
-      if (this.weekEditor) {
-        this.weekEditor.showActivity(event.detail.activityId);
       }
     }
     /**
@@ -341,13 +328,7 @@ export const BuildScreen = (Base) =>
         });
         return;
       }
-      // Unpublish sits in Published's dropdown: back to it while that is open, else to Published,
-      // or to Publish once the week has nothing published.
-      const button =
-        (id === "unpublish"
-          ? this.unpublishTarget()
-          : this.template.querySelector(`[data-id="${id}"]`)) ||
-        this.template.querySelector('[data-id="publish"]');
+      const button = this.publishMenu;
       if (button) {
         button.focus();
       } else if (this.weekEditor) {
@@ -542,7 +523,7 @@ export const BuildScreen = (Base) =>
     }
     handleApplyClose(event) {
       this.applying = false;
-      this.template.querySelector('[data-id="versions"]').focusButton();
+      this.publishMenu.focus();
       if (event.detail.sourceChanged) {
         this.load(true);
       }
@@ -583,13 +564,38 @@ export const BuildScreen = (Base) =>
         ? "Published"
         : "Publish";
     }
-    // The menu beside Publish has a name of its own, never the main button's (word walk
-    // 2026-11-12: two buttons both read "Published").
+    /** The green button read out, when the week changed since it was published (its corner). */
     get publishedName() {
       return this.publishState && this.publishState.changedSince
         ? // Greg's pick (2026-11-12): "Changed since" and what changed.
-          "Published: options · Changed since: cells edited"
-        : "Published: options";
+          "Publish · Changed since: cells edited"
+        : null;
+    }
+    /** When the week was published, for the green button's menu (c-publish-menu). */
+    get published() {
+      const state = this.publishState;
+      return state
+        ? {
+            at: state.publishedAt,
+            word: this.publishedWord,
+            by: this.publishedBy,
+            zone: this.campTimeZone,
+            changedSince: state.changedSince
+          }
+        : null;
+    }
+    /** The Versions list in the green button's menu, as c-versions takes it. */
+    get versionsList() {
+      return {
+        versions: this.versions,
+        unread: this.versionsUnread,
+        openId: this.restoredId,
+        terms: this.terms,
+        busy: this.versionsBusy,
+        announceWith: this.announceText,
+        applyLabel: this.applyLabel,
+        copyLabel: this.copyLabel
+      };
     }
     /**
      * Something other screens show was just saved here (WEEK-6.7): a version kept, renamed,
@@ -639,20 +645,9 @@ export const BuildScreen = (Base) =>
         (!programId || programId === this.programId)
       );
     }
-    /** ‹ Roots on this screen's rail: said again to the page, which goes home (repo ADR 0020). */
-    handleBackToRoots(event) {
-      event.stopPropagation();
-      this.dispatchEvent(new CustomEvent("backtoroots", { bubbles: true }));
-    }
-    /** Unpublish, when Published's dropdown is open; else Published; null with neither. */
-    unpublishTarget() {
-      const menu = this.template.querySelector('[data-id="published-menu"]');
-      if (!menu) {
-        return null;
-      }
-      return menu.opened
-        ? this.template.querySelector('[data-id="unpublish"]')
-        : menu;
+    /** The green button and its menu (Publish, Print, Excel, Versions). */
+    get publishMenu() {
+      return this.template.querySelector('[data-id="publish-menu"]');
     }
     /**
      * Focus fell to the page (or stayed on Publish or Unpublish while they were held), rather than
@@ -662,9 +657,7 @@ export const BuildScreen = (Base) =>
       const inside = this.template.activeElement;
       if (inside) {
         const id = inside.dataset ? inside.dataset.id : null;
-        return (
-          id === "publish" || id === "unpublish" || id === "published-menu"
-        );
+        return id === "publish-menu";
       }
       const page = document.activeElement;
       return !page || page === document.body;

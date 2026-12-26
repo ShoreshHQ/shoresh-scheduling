@@ -84,11 +84,10 @@ pub fn locked_placements(model: &Model, st: &WeekState) -> Vec<String> {
     let heads = kept.filter(|(_, kept)| kept.head && activity_id(&kept.item).is_some());
     heads
         .map(|(k, _)| {
-            let cut = board.cut(k);
-            let day = cut.day.and_then(|d| model.days.get(board.day_number(d)));
+            let (group, period) = board.sides(k);
+            let day = model.days.get(board.day_number(board.day_of(period)));
             let date = text(day.map(|day| &day.date));
-            let (group, block) = (board.group_text(cut.group), board.block(cut.period));
-            format!("{date}|{group}|{block}")
+            format!("{date}|{}|{}", board.group_text(group), board.block(period))
         })
         .collect()
 }

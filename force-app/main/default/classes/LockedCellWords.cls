@@ -1,6 +1,6 @@
 /**
- * What LockGate refuses with, the cell named as the screen names it now: "Bunk 1 (Juniors) ·
- * Monday · Period 2 is locked." (ScheduleGridLocks.lockedWords; WEEK-6.21, DIV-1.4). Names are read
+ * What LockGate refuses with, the cell named as the screen names it now: "Locked: Bunk 1
+ * (Juniors) · Monday · Period 2" (ScheduleGridLocks.lockedWords; WEEK-6.21, DIV-1.4). Names are read
  * here, only once something is refused; a cell whose program can't be found keeps its saved names.
  * Runs in user mode.
  */

@@ -121,9 +121,15 @@
   white-space: nowrap;
 }
 
-/* "3 of 4" on hover, focus or hold, at the tile's foot. */
+/* "3 of 4" on hover, focus or hold, at the tile's foot; "14 electives" always. One line, never up
+   over the name: it may use a little of the tile's inset, then ends in "…". */
 .tile-words {
   align-self: flex-end;
+  max-width: calc(100% + var(--scheduler-s1));
+  margin-right: calc(-1 * var(--scheduler-s1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--scheduler-text-2);
   font-variant-numeric: tabular-nums;
 }
@@ -167,7 +173,7 @@
 .tile_event .tile-name {
   display: inline-flex;
   align-items: center;
-  gap: var(--scheduler-s2);
+  gap: var(--scheduler-s1);
 }
 
 /* The name beside the flag ends in "…" as a plain tile's does (a flex row's own text can't). */

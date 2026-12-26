@@ -279,7 +279,7 @@ describe("a hand edit on Generated Schedule", () => {
     assert.deepEqual((await edit([over])).conflicts, [0]);
     await assert.rejects(
       edit([{ ...over, seen: ["1"] }]),
-      refused("Acorns · Day 1 · Period 2 is locked.")
+      refused("Locked: Acorns · Day 1 · Period 2")
     );
     assert.deepEqual(await inputs(), before);
     await lock({
@@ -303,7 +303,7 @@ describe("a hand edit on Generated Schedule", () => {
     });
     await assert.rejects(
       edit([{ first: 1, before: [SWIM], after: [""], seen: ["1"] }]),
-      refused("Acorns (Lower Camp) · Day 1 · Period 2 is locked.")
+      refused("Locked: Acorns (Lower Camp) · Day 1 · Period 2")
     );
   });
 
@@ -320,7 +320,7 @@ describe("a hand edit on Generated Schedule", () => {
     assert.deepEqual((await edit([shorter])).conflicts, [0]);
     await assert.rejects(
       edit([{ ...shorter, seen: ["1", "1"] }]),
-      refused("Acorns · Day 1 · Period 4 is locked.")
+      refused("Locked: Acorns · Day 1 · Period 4")
     );
   });
 

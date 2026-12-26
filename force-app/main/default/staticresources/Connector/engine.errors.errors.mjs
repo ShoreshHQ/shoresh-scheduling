@@ -473,6 +473,15 @@ export function floatRefusal(owner, message, showing) {
 }
 
 /**
+ * Shows that a file or a paste was refused. It may have come with the cursor anywhere (a drop, or
+ * ⌘V on the heading), so Close goes to `closeRefusal`'s fallback, Choose a file, not back there.
+ */
+export function refuseFile(owner, message) {
+  owner.error = message;
+  cameFrom.delete(owner);
+}
+
+/**
  * Close on a floating refusal: it goes, and the cursor goes back to the control that caused it,
  * or, when that is gone or can't take it, to `fallback()` (the screen's heading), never to the
  * top of the page (WCAG 2.4.3).

@@ -40,6 +40,26 @@ it("a visitor and the walks choose from the same addresses", () => {
   );
 });
 
+it("both programs' days end when the Small Camp's does", () => {
+  const ends = (key: string): string[] => {
+    const camp = testCamps().find((one) => one.key === key);
+    const setup = camp?.file.camp.seasons[0]?.setup;
+    assert.ok(setup);
+    return setup.programs.map(
+      ({ id }) =>
+        setup.timeBlocks
+          .filter(({ program }) => program === id)
+          .map(({ endTime }) => endTime)
+          .sort()
+          .at(-1) ?? ""
+    );
+  };
+  const [small] = appCamps();
+  assert.equal(small?.key, "small");
+  const dayEnds = small.file.camp.seasons[0]?.setup.timeBlocks.at(-1)?.endTime;
+  assert.deepEqual(ends("two-programs"), [dayEnds, dayEnds]);
+});
+
 for (const [key, about, bunks, keptForRain] of [
   ["small", 150, 11, 5],
   ["medium", 300, 22, 6]
@@ -124,10 +144,10 @@ for (const [key, about, bunks, keptForRain] of [
           built.cells.filled >= built.cells.total * 0.97,
           `${week.name}: ${String(built.cells.filled)} of ${String(built.cells.total)}`
         );
+        // Changes of area (built.walks) are Build's Movement list, never something to look at.
         const toLookAt = [
           built.overlapping,
           built.leading,
-          built.walks,
           built.spread
         ].flatMap((lines) => lines ?? []);
         assert.ok(

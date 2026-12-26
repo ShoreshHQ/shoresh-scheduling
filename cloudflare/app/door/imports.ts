@@ -8,6 +8,7 @@ import { answersFor } from "./import-answers.ts";
 import { openFiles, openText } from "./import-files.ts";
 import { saveList, stampLastYear, stampNow, weeksIn } from "./import-lists.ts";
 import { importsOf } from "./import-log.ts";
+import { notedIn } from "./import-noted.ts";
 import { saveSetup } from "./import-setup.ts";
 import { standingOf, untouchedIn } from "./import-standing.ts";
 import { plansIn } from "./import-uses.ts";
@@ -84,7 +85,7 @@ export const imports = (
         lastFromOutside: []
       }),
       weekInputs: () => ({ engine: { imported: null } }),
-      roots: () => ({ noted: [] })
+      roots: (setup) => ({ noted: notedIn(camp, setup) })
     }
   };
 };

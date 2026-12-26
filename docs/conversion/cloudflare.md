@@ -186,12 +186,12 @@ saves over it.
 `screens/records/generate.ts` turns an opened week into the core's `generate` request and the answer
 into a save (`records.test.ts`, which also holds these counts):
 
-- **382 of the rulebook's 435 week cases are stored and opened the same.**
-- **378 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
-- **336 of those are built to the rulebook's own week.** The other 42 are compared only with a fresh full
-  build by the same core: 40 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
+- **390 of the rulebook's 443 week cases are stored and opened the same.**
+- **386 of them are built, saved and opened again the same.** Setup stops the other 4 from being built.
+- **336 of those are built to the rulebook's own week.** The other 50 are compared only with a fresh full
+  build by the same core: 48 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
-- Only one case has an elective set in it, so electives are the least proven part.
+- Only two cases have an elective set in them, so electives are the least proven part.
 
 The other 53 are listed in the test, with why: 33 need what isn't kept yet (what another program published 14,
 imported weeks 14, special days 5) and 20
@@ -266,8 +266,11 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 | Medium | 330   | 59              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
 | Large  | 840   | 87              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
 
-- **A second program costs about 1 ms more to open a week.** Its one swim at a shared place: 80, 130 and 186 rows read
-  instead of 32, 59 and 87, and 0.8 to 1.0 ms (on a Mac, 2026-12-25). A season of one program asks nothing more.
+- **A second program adds about 1 ms to opening a week, more on a slow machine.** On GitHub's machine (2026-12-25,
+  CI run 51867264279), with one more program that has one swim at a shared place: 6.0, 5.7 and 7.0 ms (small,
+  medium, large) against 5.0, 5.0 and 5.7 without it, and 70, 120 and 176 rows read instead of 32, 59 and 87. It
+  comes on top of the slower machine's times above, where a large camp is already near 10. More programs, or more
+  shared times, were not measured. A season of one program asks nothing more.
 - **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
   (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
   week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of
@@ -435,6 +438,9 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
+  an old week there can hold one time block or group twice. From then on, and from the first import here,
+  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
 
 ## Planned
 

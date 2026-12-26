@@ -43,7 +43,7 @@ function ofRust(file) {
 
 // Each Rust file's numbers, each with the JavaScript file and name it is the same as.
 const SAME = {
-  "checks/lines.rs": { WALKS_SAID: ["engine/checks.js", "WALKS_SAID"] },
+  "checks/lines.rs": { WALKS_NOTED: ["engine/checks.js", "WALKS_NOTED"] },
   "learned_screen/pattern_row.rs": {
     SUGGEST_AGAIN_ANSWERS: ["learned/view.js", "SUGGEST_AGAIN_ANSWERS"]
   },

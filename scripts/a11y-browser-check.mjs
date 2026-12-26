@@ -894,41 +894,37 @@ async function pickWeek() {
 }
 
 /**
- * The week's arrows at the last week (the check's week is the camp's last): '‹' to the week
- * before, then '›' back, which goes dim under focus, so focus should land on the week itself
- * ("Week 3", in the group named "Week"), never on the page. Ends with the check's week shown
- * again.
+ * The week's drop-down (Greg 2026-12-25): it opens on Enter, the week before is chosen, and focus
+ * is back on the week, now naming it ("Week 2", in the group named "Week"), never on the page. Ends
+ * with the check's week shown again.
  */
-async function weekArrowEnd(screen) {
-  const toPrevious = named(/^Previous: /, { tag: "button" });
-  if (!(await tabTo(toPrevious, { back: true, max: 10 }))) {
-    results.notRun(
-      screen,
-      "Week arrows: the last week",
-      "No '‹' arrow to press (the camp has one week)."
-    );
+async function weekPicker(screen) {
+  const last = named(new RegExp(`^${week}$`), { tag: "button" });
+  const at = await tabTo(last, { back: true, max: 10 });
+  if (!at) throw new Error(`The week ("${week}") was not reached with Tab.`);
+  await press("Enter", 400);
+  await arrowTo(new RegExp(`^${week}$`));
+  await press("ArrowUp", 150);
+  const before = await focus();
+  if (!before || before.name === week) {
+    await press("Escape", 300);
+    results.notRun(screen, "The week's drop-down", "The camp has one week.");
     return;
   }
   await press("Enter", 2500);
-  if (
-    !(await tabTo(named(new RegExp(`^Next: ${week}$`), { tag: "button" }), {
-      max: 10
-    }))
-  ) {
-    throw new Error(`The '›' arrow back to ${week} was not reached with Tab.`);
-  }
+  await expectFocus(screen, "The week before chosen: focus on the week", {
+    tag: "button",
+    name: new RegExp(`^${before.name}$`),
+    group: "Week"
+  });
+  await press("Enter", 400);
+  await arrowTo(new RegExp(`^${week}$`));
   await press("Enter", 2500);
-  // Word walk 2026-11-12 (commit 9f1bc218, railPicker.js buttonName): the picker says its
-  // choice once ("Week 2", not "Week 2, Week"); "Week" is the name of its group.
-  await expectFocus(
-    screen,
-    "Week arrows: at the last week, focus on the week",
-    {
-      tag: "button",
-      name: new RegExp(`^${week}$`),
-      group: "Week"
-    }
-  );
+  await expectFocus(screen, "Back to the last week: focus on the week", {
+    tag: "button",
+    name: new RegExp(`^${week}$`),
+    group: "Week"
+  });
 }
 
 /** Opens a menu button or combobox and chooses the option whose text matches `re`. */
@@ -4423,43 +4419,46 @@ async function recurringRow() {
   }
 }
 
+/** Build when it needs a look says so in its name ("Build, needs a look: 3 Open"). */
+const BUILD = /^Build(, needs a look: .*)?$/;
+
+/** Opens a menu of the bar, and a row's pop-over beside it (c-rail-sub) with Right. */
+async function openBeside(menu, row) {
+  const word = await openRailMenu(menu);
+  if (!word) return null;
+  const beside = await arrowTo(row);
+  if (beside) await press("ArrowRight", 500);
+  return beside && word;
+}
+
 /**
- * The rail's counter ("29 of 35 placed"): Enter opens its dropdown (the bar, still needed,
- * under, over), axe looks at it open, and Escape closes it with focus still on the counter.
+ * What the week needs looked at: a row of Build (Greg 2026-12-25) that opens beside it. Axe looks
+ * at it open; Escape goes back to its row, and a second closes Build with focus on it. With nothing
+ * to look at, the row isn't there.
  */
 async function counterMenu(S) {
-  if (!(await openRailMenu(/^\d+ of \d+ placed\b/)))
-    throw new Error("The counter not reached with Tab.");
-  const opened = await page
-    .locator(APP)
-    .locator(drawn("c-week-checks >> visible=true"))
-    .first()
-    .evaluate((el) => {
-      const pop = el.shadowRoot.querySelector('[data-id="counter"]');
-      const word = pop.shadowRoot.querySelector('[data-id="button"]');
-      return word.getAttribute("aria-expanded");
-    });
-  if (opened === "true") {
-    results.pass(S, "The counter: Enter opens it", "aria-expanded is true.");
-  } else {
-    await shot(S, "The counter opens");
-    results.fail(
-      S,
-      "The counter: Enter opens it",
-      `aria-expanded is ${opened}.`
-    );
+  const word = await openBeside(BUILD, WHY);
+  if (!word) {
+    await press("Escape", 300);
+    results.notRun(S, "What needs a look", "Nothing to look at this week.");
+    return;
   }
-  await axe(`${S}: the counter open`);
+  await axe(`${S}: what needs a look, open`);
   await press("Escape", 400);
-  await expectFocus(S, "The counter: Escape closes it, focus on the counter", {
-    name: /^\d+ of \d+ placed\b/
+  await expectFocus(S, "Escape: focus back on its row in Build", { name: WHY });
+  await press("Escape", 400);
+  await expectFocus(S, "A second Escape: Build closed, focus on it", {
+    name: BUILD
   });
 }
+
+/** Its row, in words: "6 Open · 3 short · 1 over". */
+const WHY = /\d+ (Open|short|over|to look at|notes?)\b/;
 
 async function manualBuild(openManual) {
   const S = "Manual Build";
   await step(S, "Open", openManual);
-  await step(S, "Week arrows: the last week", () => weekArrowEnd(S));
+  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "Start the week (when not started)", async () => {
     if (!(await exists('[data-id="start-week"]'))) {
       results.pass(S, "Start the week (when not started)", "Already started.");
@@ -4579,7 +4578,7 @@ async function manualBuild(openManual) {
     await expectFocus(S, "Edit opens: focus on its first row", {
       role: "menuitem"
     });
-    if (!(await arrowTo(/^Clear day$/))) {
+    if (!(await arrowTo(/^Clear day$/i))) {
       throw new Error("Clear day not reached with the arrows in Edit.");
     }
     // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
@@ -4646,7 +4645,7 @@ async function manualBuild(openManual) {
   await step(S, "Copy day to…, then focus", async () => {
     if (!(await openRailMenu(/^Edit$/)))
       throw new Error("Edit not reached with Tab.");
-    if (!(await arrowTo(/^Copy day to/)))
+    if (!(await arrowTo(/^Copy day to/i)))
       throw new Error("Copy day to… not reached with the arrows in Edit.");
     // Enter opens its days under it; Down goes to the first.
     await press("Enter", 400);
@@ -4658,7 +4657,7 @@ async function manualBuild(openManual) {
     await press("Escape", 400);
     await expectFocus(S, "Escape: focus back on Edit", { name: /^Edit$/ });
     await press("Enter", 500);
-    if (!(await arrowTo(/^Copy day to/)))
+    if (!(await arrowTo(/^Copy day to/i)))
       throw new Error("Copy day to… not reached again.");
     await press("Enter", 400);
     await press("ArrowDown", 200);
@@ -5244,9 +5243,11 @@ async function hoverOutlines(S, { arrange = false } = {}) {
  * said, the dropdown stays open and focus moves on to a line (or the counter).
  */
 async function acceptLine(S) {
-  if (!(await openRailMenu(/^\d+ of \d+ placed\b/)))
-    throw new Error("The counter not reached with Tab.");
-  await press("ArrowDown", 150);
+  if (!(await openBeside(BUILD, WHY))) {
+    await press("Escape", 300);
+    results.notRun(S, "Accept in the counter", "Nothing to look at this week.");
+    return;
+  }
   const accept = await arrowTo(/^Accept: /, { max: 30 });
   if (!accept) {
     await press("Escape", 300);
@@ -5302,7 +5303,7 @@ async function acceptLine(S) {
 async function generated(openGenerated) {
   const S = "Generated Schedule";
   await step(S, "Open", openGenerated);
-  await step(S, "Week arrows: the last week", () => weekArrowEnd(S));
+  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "Generate (when not generated)", async () => {
     if (!(await exists('[data-id="generate"]'))) {
       results.pass(S, "Generate (when not generated)", "Already generated.");
@@ -5339,14 +5340,14 @@ async function generated(openGenerated) {
     S,
     "Rebuild: at once, said when it ends, focus on its Undo",
     async () => {
-      // Rebuild is in the rail's Build menu, first.
-      if (!(await openRailMenu(/^Build$/)))
-        throw new Error("Build not reached.");
-      await expectFocus(S, "Build opens: focus on Rebuild", {
-        role: "menuitem",
-        name: /^Rebuild$/
+      if (!(await openRailMenu(BUILD))) throw new Error("Build not reached.");
+      await expectFocus(S, "Build opens: focus on its first row", {
+        role: "menuitem"
       });
       await axe("Generated Schedule: Build open");
+      if (!(await arrowTo(/^Rebuild$/))) {
+        throw new Error("Rebuild not reached with the arrows in Build.");
+      }
       await expectLive(
         S,
         "Rebuild: it is said when it ends",
@@ -5382,10 +5383,10 @@ async function generated(openGenerated) {
   });
   await step(S, "The lock's look", () => lockLook(S));
   await step(S, "Start over, then its Undo", async () => {
-    if (!(await openRailMenu(/^Build$/))) {
+    if (!(await openRailMenu(BUILD))) {
       throw new Error("Build not reached.");
     }
-    if (!(await arrowTo(/^Start over$/))) {
+    if (!(await arrowTo(/^Start over$/i))) {
       throw new Error("Start over not reached in Build.");
     }
     // No question: Start over keeps its Undo instead (ADR 0010).
@@ -5406,7 +5407,7 @@ async function generated(openGenerated) {
     if (f && f.dataId === "start-over-undo") {
       await press("Enter", 300);
       await expectFocus(S, "Its Undo: focus back on Build", {
-        name: /^Build$/
+        name: BUILD
       });
       await pause(3000);
     }
@@ -5415,7 +5416,7 @@ async function generated(openGenerated) {
 }
 
 /**
- * Rainy day (ADR 0019): Edit > Rainy day… opens the week's days one step in; a day keeps the week
+ * Rainy day (ADR 0019): Build > Rainy Day… opens the week's days one step in; a day keeps the week
  * as "Before rainy <day>" and switches its outdoor activities (the check's camp has Soccer
  * outdoors with Gym games as its rain plan, seedCamp), the receipt is said, focus goes to its
  * Undo, and Undo is said. A day with nothing outdoors switches nothing, so the next day is tried;
@@ -5425,9 +5426,9 @@ async function rainyDay(S) {
   const DAY = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/;
   const tried = [];
   for (let i = 0; i < 7; i++) {
-    if (!(await openRailMenu(/^Edit$/))) throw new Error("Edit not reached.");
-    if (!(await arrowTo(/^Rainy day/))) {
-      throw new Error("Rainy day… not reached with the arrows in Edit.");
+    if (!(await openRailMenu(BUILD))) throw new Error("Build not reached.");
+    if (!(await arrowTo(/^Rainy Day/))) {
+      throw new Error("Rainy Day… not reached with the arrows in Build.");
     }
     await press("Enter", 400);
     await press("ArrowDown", 200);
@@ -5615,13 +5616,19 @@ async function judgeLocks(S, name, found, dots) {
   }
 }
 
+/** The green menu at the bar's end: Publish, or Published once the week is. */
+const PUBLISH = /^Publish(ed)?\b/;
+
 async function versions(S, openScreen) {
   await step(S, "Versions", async () => {
     await openScreen();
-    const b = await tabTo((f) => f.dataId === "versions-button");
-    if (!b) throw new Error("Versions not reached with Tab.");
+    // Versions is a row of Publish, its list beside it (Greg 2026-12-25).
+    if (!(await openRailMenu(PUBLISH)))
+      throw new Error("Publish not reached with Tab.");
+    if (!(await arrowTo(/^Versions$/)))
+      throw new Error("Versions not reached with the arrows in Publish.");
     // Watch aria-expanded, to tell "never opened" from "opened and closed again".
-    const button = shown('[data-id="versions-button"]').first();
+    const button = shown('[data-id="versions-row"] [data-id="button"]').first();
     await button.evaluate((el) => {
       el.__a11yExpanded = [];
       new MutationObserver(() =>
@@ -5651,7 +5658,7 @@ async function versions(S, openScreen) {
     await axe(`${S}: Versions open`);
     await press("Escape", 400);
     await expectFocus(S, "Versions: Escape closes it, focus on Versions", {
-      dataId: "versions-button"
+      name: /^Versions$/
     });
     await press("Enter", 600);
     // Past every version in the list: three stops each, and the week keeps the schedules each
@@ -5699,8 +5706,10 @@ async function versions(S, openScreen) {
 async function publish(S, openScreen) {
   await step(S, "Publish and Unpublish", async () => {
     await openScreen();
-    if (!(await tabTo((f) => f.dataId === "publish")))
-      throw new Error("Publish not reached.");
+    // Publish is the first row of the green menu.
+    const toPublish = async () =>
+      (await openRailMenu(PUBLISH)) && (await arrowTo(/^Publish$/));
+    if (!(await toPublish())) throw new Error("Publish not reached.");
     // The question comes after the server's preview: waited for, not a fixed pause (a slow
     // round trip once left it opening after the check had moved on).
     await press("Enter", 300);
@@ -5713,9 +5722,8 @@ async function publish(S, openScreen) {
       );
       await axe(`${S}: Publish question`);
       await press("Escape", 600);
-      await expectFocus(S, "Escape: focus back on Publish", {
-        dataId: "publish"
-      });
+      await expectFocus(S, "Escape: focus back on Publish", { name: PUBLISH });
+      if (!(await toPublish())) throw new Error("Publish not reached again.");
       await press("Enter", 300);
       await waitFocus({ inDialog: true }, 8000);
       if (!(await tabTo(named(/^Publish$/, { inDialog: true }), { max: 6 }))) {
@@ -5731,25 +5739,20 @@ async function publish(S, openScreen) {
       }
     );
     await expectFocusKept(S, "After Publish: focus not lost");
-    // Unpublish is in Published's dropdown, beside Publish on the rail.
-    // Unpublish is in the menu beside Published, named "Published: options" since 2026-11-12
-    // (commit 9f1bc218; buildScreen.js publishedName), not in Published itself.
-    if (!(await openRailMenu(/^Published: options/)))
-      throw new Error("Published: options not reached.");
-    if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
-      throw new Error("Unpublish not reached.");
+    // Unpublish is in the same menu, now Published.
+    const toUnpublish = async () =>
+      (await openRailMenu(/^Published\b/)) && (await arrowTo(/^Unpublish$/));
+    if (!(await toUnpublish())) throw new Error("Unpublish not reached.");
     await press("Enter", 800);
     await expectFocus(S, "Unpublish asks: focus on Cancel", {
       inDialog: true,
       name: /^Cancel$/
     });
     await press("Escape", 600);
-    await expectFocus(S, "Escape: focus back on Published: options", {
-      name: /^Published: options/
+    await expectFocus(S, "Escape: focus back on Published", {
+      name: /^Published\b/
     });
-    await press("Enter", 500);
-    if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
-      throw new Error("Unpublish not reached again.");
+    if (!(await toUnpublish())) throw new Error("Unpublish not reached again.");
     await press("Enter", 800);
     if (!(await tabTo(named(/^Unpublish$/, { inDialog: true }), { max: 6 }))) {
       throw new Error("The question's Unpublish not reached.");
@@ -7242,7 +7245,7 @@ async function bringInChoices() {
     // Import choices, in the rail's Build menu with Assign again (commit e4861fd5, the rail kept
     // to one row at 1440; electiveSeats.html), named so in Greg's words 2026-11-12 (commit
     // 6ef16d90), once a "Bring in choices" button.
-    if (!(await openRailMenu(/^Build$/, { max: 20 })))
+    if (!(await openRailMenu(BUILD, { max: 20 })))
       throw new Error("Build was not reached with Tab.");
     if (!(await arrowTo(/^Import choices$/)))
       throw new Error("Import choices was not reached in Build.");

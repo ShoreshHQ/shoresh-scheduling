@@ -285,6 +285,12 @@ function dayGrid(t, groups, placements, context, own) {
   return gridOf([{ t, groups, placements }], context, own);
 }
 
+/** When a time block starts and ends, as this import leaves it: ["09:00", "09:45"]. */
+function clocksOf(block) {
+  const { start, end } = block.change || block;
+  return [clock(start), clock(end)];
+}
+
 /**
  * The grid of one day for one program's groups, or (a special day, INGEST-4.11) for several
  * programs' together: the blocks each part's cells use, in time order, and every part's groups.
@@ -301,7 +307,8 @@ function gridOf(parts, context, own) {
         .filter((b) => !b.leftOut && !b.untimed)
         .filter((b) => (own ? used.has(b.index) : !b.ownDay));
     })
-    .sort((a, b) => (parts.length > 1 ? a.start - b.start : 0));
+    // A special day has regular blocks and its own, of every program in it: the clock's order.
+    .sort((a, b) => (own ? a.start - b.start : 0));
   // Two programs' blocks at the same times (a Dinner for everyone) are one column of the day.
   const shared = new Map();
   const kept = [];
@@ -393,8 +400,7 @@ function gridOf(parts, context, own) {
     b: blocks.map((b, i) => [
       own ? `b${i + 1}` : b.id || `B|${b.t.key}|${b.fileKey}`,
       b.name,
-      clock(b.change ? b.change.start : b.start),
-      clock(b.change ? b.change.end : b.end)
+      ...clocksOf(b)
     ]),
     g: groups.map((x) => [x.key, x.name]),
     i: items.list,
@@ -414,13 +420,24 @@ function versionFor(t, week, label, context) {
     const onDay = here.filter((p) => p.day === day);
     const date = dateIn(week, day);
     const own = date && ownDayOf(t, label, day);
-    const taken = own && takenBy(context, week, day);
-    const joins =
-      date &&
-      !own &&
-      !takenBy(context, week, day) &&
-      context.ownerOf(label, day);
-    if (joins) {
+    const there = date && specialDayOn(context, week, day);
+    const taken = own && there && there.name;
+    // INGEST-4.16: the week file's own day stays underneath, hidden by the special day (as the
+    // desktop keeps a special day's regular cells), said in one line.
+    const keepUnder = (under, name) => {
+      if (under.length) {
+        days.push({ date, grid: dayGrid(t, groups, under, context) });
+        context.notes.push({ type: "underneath", name, day });
+      }
+    };
+    const owner = date && !own && context.ownerOf(label, day, week);
+    const joins = !there && owner;
+    if (owner && there && isTheFilesDay(there.brief, label, day, context)) {
+      // INGEST-4.22: the camp's special day is this one, brought in before with these groups in it.
+      onDay.forEach((p) =>
+        context.unmatched.push({ ...p, why: "specialDayTaken" })
+      );
+    } else if (joins) {
       // INGEST-4.11: another program's day of its own replaces the day for the whole camp, so
       // this program's groups are in that special day, on their own blocks, not on a regular day.
       context.joining.push({
@@ -441,9 +458,11 @@ function versionFor(t, week, label, context) {
         day,
         name: taken
       });
-      onDay.forEach((p) =>
+      const { cells, under } = specialDayCells(own, onDay);
+      cells.forEach((p) =>
         context.unmatched.push({ ...p, why: "specialDayTaken" })
       );
+      keepUnder(under, taken);
     } else if (own) {
       const { cells, under } = specialDayCells(own, onDay);
       const special = specialDayFor(t, week, day, label, {
@@ -454,12 +473,7 @@ function versionFor(t, week, label, context) {
         every: !!own.every
       });
       context.specialDays.push(special);
-      if (under.length) {
-        // INGEST-4.16: the week file's own day stays underneath, hidden by the special day (as
-        // the desktop keeps a special day's regular cells), said in one line.
-        days.push({ date, grid: dayGrid(t, groups, under, context) });
-        context.notes.push({ type: "underneath", name: special.name, day });
-      }
+      keepUnder(under, special.name);
     } else if (!date) {
       onDay.forEach((p) =>
         context.unmatched.push({ ...p, why: "dayNotInWeek" })
@@ -483,6 +497,9 @@ function versionFor(t, week, label, context) {
   };
 }
 
+/** The question which of two programs' own days a week's day is. */
+const clashId = (weekName, day) => `specialDayClash|${weekName}|${day}`;
+
 /**
  * INGEST-4.9: two programs' own days on the same week's day: a day holds one special day, so
  * which one is asked; until answered (or left out) neither is made, never two.
@@ -500,7 +517,7 @@ function oneSpecialDayADay(context, answers) {
       continue;
     }
     const { weekName, day } = list[0];
-    const id = `specialDayClash|${weekName}|${day}`;
+    const id = clashId(weekName, day);
     context.asks.push({
       id,
       type: "specialDayClash",
@@ -565,16 +582,16 @@ function everyWeekDays(specialDays, allWeeks, context) {
     for (const w of allWeeks) {
       const id = w.filled ? null : w.Id;
       const key = w.filled ? w.Id : null;
-      const taken = takenBy(context, w, one.day);
+      const there = specialDayOn(context, w, one.day);
       if ((one.weekId || one.weekKey) === w.Id || !dateIn(w, one.day)) {
         continue;
       }
-      if (taken) {
+      if (there) {
         context.notes.push({
           type: "specialDayTaken",
           week: w.Name,
           day: one.day,
-          name: taken
+          name: there.name
         });
       } else {
         one.also.push({
@@ -620,15 +637,58 @@ function cellsOf(d, g) {
     .join(",");
 }
 
-/** The name of the special day the camp already has on a season week's day, or null. */
-function takenBy(context, week, day) {
-  const special = (context.existing && context.existing.special) || {};
-  const brief = (special.briefs || []).find((b) =>
-    (b.days || []).some((d) => d.weekId === week.Id && d.day === day)
+/**
+ * The special day the camp already has on a season week's day, or null: { name, brief }. A special
+ * event on it is no special day: the day is still regular (INGEST-4.6).
+ */
+function specialDayOn(context, week, day) {
+  const { briefs = [], specialDays = [] } =
+    (context.existing && context.existing.special) || {};
+  for (const brief of briefs) {
+    const item = specialDays.find((x) => x.Id === brief.itemId);
+    if (
+      item &&
+      (brief.days || []).some((d) => d.weekId === week.Id && d.day === day)
+    ) {
+      return { name: item.Name, brief };
+    }
+  }
+  return null;
+}
+
+/**
+ * INGEST-4.22: whether a special day the camp has is the one these files make on that day (theirs,
+ * brought in before): it has exactly the times of every program's cells that day, whatever a
+ * person has called it since.
+ */
+function isTheFilesDay(brief, label, day, context) {
+  const there = new Set(
+    (brief.periods || []).map((x) => `${x.startTime}-${x.endTime}`)
   );
-  const item =
-    brief && (special.specialDays || []).find((x) => x.Id === brief.itemId);
-  return item ? item.Name : null;
+  // Two programs with their own day (INGEST-4.9): it is the one the director chose then.
+  return context.ownersOf(label, day).some((owner) => {
+    const times = timesOfDay(owner, label, day, context);
+    return there.size === times.size && [...times].every((x) => there.has(x));
+  });
+}
+
+/** The times of every cell in the special day `owner`'s own day makes. */
+function timesOfDay(owner, label, day, context) {
+  const times = new Set();
+  for (const t of context.timetables) {
+    const own = ownDayOf(t, label, day);
+    if (own && t !== owner) {
+      continue;
+    }
+    const onDay = context.usable.filter(
+      (p) => p.timetable === t.index && p.week === label && p.day === day
+    );
+    const cells = own ? specialDayCells(own, onDay).cells : onDay;
+    for (const b of cells.flatMap(blocksOf).map((i) => t.blocks[i])) {
+      times.add(clocksOf(b).join("-"));
+    }
+  }
+  return times;
 }
 
 /**
@@ -729,13 +789,20 @@ export function versionsFor(proposal, input) {
     itemOf: itemKeyFinder(proposal),
     groups: proposal.groups,
     usable: proposal.usable,
+    timetables: proposal.timetables,
     existing: input.existing,
     unmatched: [],
     specialDays: [],
     joining: [],
-    // INGEST-4.11: the program whose day of its own a week's day is, made as a special day.
-    ownerOf: (label, day) =>
-      proposal.timetables.find(
+    // INGEST-4.11: the programs with that week's day of their own, and the one whose it is, made
+    // as a special day: the one the director chose of two (INGEST-4.9).
+    ownerOf(label, day, week) {
+      const owners = this.ownersOf(label, day);
+      const chosen = answers[clashId(week.Name, day)];
+      return owners.find((x) => x.name === chosen) || owners[0];
+    },
+    ownersOf: (label, day) =>
+      proposal.timetables.filter(
         (x) =>
           !x.leftOut &&
           (x.ownDays || []).some(

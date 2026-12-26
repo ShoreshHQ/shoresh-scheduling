@@ -5,6 +5,7 @@
  */
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import type { ListKind } from "../../../screens/records/setup.ts";
+import { smallCamp } from "./small.ts";
 
 export const TEENS = "teens";
 
@@ -85,11 +86,11 @@ export const TEEN_ROWS = teens({
   morning: ["08:30", "09:15"],
   afternoon: ["12:15", "13:15"]
 });
-/** Beside the Small Camp, at its Pool; their day ends when every made-up camp's does. */
+/** Beside the Small Camp, at its Pool; their day ends when its does. */
 export const TEENS_BESIDE_SMALL = teens({
   at: "location-pool",
   morning: ["09:30", "10:30"],
-  afternoon: ["15:00", "16:00"]
+  afternoon: ["14:30", smallCamp.day.at(-1)?.[2] ?? "16:00"]
 });
 
 /** The camp with these rows more in its one season's setup. */

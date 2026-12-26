@@ -23,11 +23,11 @@ pub fn state(st: &WeekState) -> (Value, Value) {
         .moves
         .iter()
         .map(|m| {
-            let cut = board.cut(m.cell);
+            let (group, period) = board.sides(m.cell);
             let to_fill: Vec<String> = m.to_fill.iter().map(|&k| board.cell_text(k)).collect();
-            json!({ "groupId": board.group_text(cut.group),
-                    "dayIndex": board.day_number(board.day_of(cut.period)),
-                    "blockId": board.block(cut.period), "from": board.text_of(m.from),
+            json!({ "groupId": board.group_text(group),
+                    "dayIndex": board.day_number(board.day_of(period)),
+                    "blockId": board.block(period), "from": board.text_of(m.from),
                     "to": board.text_of(m.to), "why": m.why, "toFill": to_fill })
         })
         .collect();

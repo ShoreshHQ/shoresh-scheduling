@@ -236,7 +236,7 @@ private class AgentChangesTest {
       );
       List<Object> answer = send('schedule_cell', cell('Gym games', 'Soccer'));
       Test.stopTest();
-      // The connector refuses it first in the screen's words ("... is locked."); a run that
+      // The connector refuses it first in the screen's words ("Locked: ..."); a run that
       // didn't see the lock is never made over it.
       Assert.areEqual(409, answer[0]);
       Assert.areEqual(GeneratedTestData.a('Gym games'), periodTwo(draftId));
@@ -372,7 +372,7 @@ private class AgentChangesTest {
       run.put('locksBefore', new List<Object>{ ScheduleGridLocks.LOCKED });
       List<Object> answer = send('schedule_cell', sawIt);
       Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
-      Assert.areEqual(WHERE_A + ' is locked.', answer[1]);
+      Assert.areEqual('Locked: ' + WHERE_A, answer[1]);
       Map<String, Object> asUndo = cell('Gym games', 'Soccer');
       Map<String, Object> undoRun = (Map<String, Object>) ((List<Object>) asUndo.get(
         'runs'

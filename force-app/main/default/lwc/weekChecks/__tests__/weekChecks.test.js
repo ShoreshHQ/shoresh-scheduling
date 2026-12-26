@@ -21,7 +21,7 @@ jest.mock(
   }
 );
 
-// The rail's counter on its own, given a week's measure (c/engine measureWeek of a checked
+// The Why list, the Build menu's first row (c/weekEditor), on its own, given a week's measure (c/engine measureWeek of a checked
 // week made by hand). The screens' own tests cover it with the real engine.
 
 const DAYS = [{ groups: [{ id: "g1" }, { id: "g2" }] }];
@@ -57,7 +57,12 @@ function render(props = {}) {
     is: WeekChecks
   });
   Object.assign(element, { measure: MEASURE, resetKey: 1, ...props });
-  document.body.appendChild(element);
+  // Its rows are a menu's: the Build menu's pop-over (c/railSub) in the app.
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Build");
+  menu.appendChild(element);
+  document.body.appendChild(menu);
   return element;
 }
 
@@ -65,9 +70,9 @@ const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const qa = (element, selector) => [
   ...element.shadowRoot.querySelectorAll(selector)
 ];
-const pop = (element) => q(element, '[data-id="counter"]');
-const word = (element) =>
-  pop(element).shadowRoot.querySelector('[data-id="button"]');
+/** What the menu's row, and Build's mark, say there is to look at; null for nothing. */
+const rowSays = (element) =>
+  q(element, '[data-id="counter-list"]')?.getAttribute("aria-label") ?? null;
 const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
 
 describe("c-week-checks: the counter", () => {
@@ -85,40 +90,96 @@ describe("c-week-checks: the counter", () => {
   });
 
   // CORE-6.5
-  it("is one rail item, '4 of 10 placed', with the corner when anything is off target", async () => {
-    const element = render();
+  it("says how much there is to look at, for its row and Build's mark, each time it changes", async () => {
+    const element = createElement("c-week-checks", { is: WeekChecks });
+    const told = [];
+    element.addEventListener("lookchange", (e) => told.push(e.detail));
+    Object.assign(element, { measure: MEASURE, resetKey: 1 });
+    document.body.appendChild(element);
     await flush();
-    expect(text(word(element))).toBe("4of 10 placed");
-    expect(word(element).querySelector("b").textContent).toBe("4");
-    expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
-    expect(word(element).getAttribute("aria-label")).toBe(
-      "4 of 10 placed, needs a look"
+    expect(text(q(element, '[data-id="placed"]'))).toBe("4of 10 placed");
+    const first = {
+      words: "6 Open · 3 short · 1 over · 1 to look at",
+      marked: true
+    };
+    expect(told).toEqual([first]);
+    element.measure = measureWeek(
+      { cells: { filled: 2, total: 2 }, placements: [] },
+      [],
+      DAYS
     );
-    expect(word(element).querySelector(".scheduler-chevron")).not.toBeNull();
-    // Never raised while closed.
-    expect(word(element).className).not.toContain("raised");
+    await flush();
+    expect(told).toEqual([first, { words: "", marked: false }]);
   });
 
-  it("no corner when everything is on target", async () => {
-    const element = render({
-      measure: measureWeek(
-        { cells: { filled: 2, total: 2 }, placements: [] },
-        [],
-        DAYS
-      )
-    });
+  // Greg 2026-12-25: a problem must never be only somewhere nobody would look. Each kind of line,
+  // alone, brings Build's mark. By hand, Open and short are only the week not done yet: counted in
+  // the menu, not marked.
+  const ALONE = { open: [], under: [], over: [], look: [], notes: [] };
+  const ONE = { key: "k", text: "Bunk 1 · Monday · Period 2: Something" };
+  const COUNT = (count, rows) => ({ ...MEASURE.under, count, rows });
+  it.each([
+    ["Open", { open: [ONE] }, false],
+    ["short", { under: MEASURE.under }, false],
+    ["over", { over: MEASURE.over }, true],
+    ["to look at", { look: [ONE] }, true],
+    ["a note", { notes: [ONE] }, true]
+  ])("%s alone brings the mark", async (_, some, byHandToo) => {
+    const measure = {
+      ...MEASURE,
+      ...ALONE,
+      under: COUNT(0, []),
+      over: COUNT(0, []),
+      ...some
+    };
+    const toldOf = async (byHand) => {
+      const element = createElement("c-week-checks", { is: WeekChecks });
+      const told = [];
+      element.addEventListener("lookchange", (e) => told.push(e.detail));
+      Object.assign(element, { measure, resetKey: 1, byHand });
+      document.body.appendChild(element);
+      await flush();
+      return told;
+    };
+    const words = expect.stringMatching(/./);
+    expect(await toldOf(false)).toEqual([{ words, marked: true }]);
+    expect(await toldOf(true)).toEqual([{ words, marked: byHandToo }]);
+  });
+
+  // A problem must never be only somewhere nobody would look (Greg 2026-12-25).
+  const NOTHING = {
+    ...measureWeek(
+      { cells: { filled: 2, total: 2 }, placements: [] },
+      [],
+      DAYS
+    ),
+    open: [],
+    notes: []
+  };
+  const LINE = { key: "k", text: "Bunk 1 · Monday · Period 2: Why" };
+  it.each([
+    ["an Open cell", { open: [{ ...LINE, kind: "open" }] }, "1 Open"],
+    ["cells not filled yet", { placed: 1, total: 3 }, "2 Open"],
+    ["an activity short", { under: MEASURE.under }, "3 short"],
+    ["an activity over", { over: MEASURE.over }, "1 over"],
+    ["a line to look at", { look: MEASURE.look }, "1 to look at"],
+    ["a note", { notes: [{ ...LINE, kind: "note" }] }, "Notes"]
+  ])("%s alone is said", async (_, some, words) => {
+    const element = render({ measure: { ...NOTHING, ...some } });
     await flush();
-    expect(word(element).querySelector(".scheduler-look-mark")).toBeNull();
-    expect(word(element).getAttribute("aria-label")).toBe("2 of 2 placed");
+    expect(rowSays(element)).toBe(words);
+  });
+
+  it("every cell filled and nothing to look at: no list at all", async () => {
+    const element = render({ measure: NOTHING });
+    await flush();
+    expect(rowSays(element)).toBeNull();
   });
 
   // CORE-6.5
   it("opens: the bar, still needed, under, over, and what else needs a look", async () => {
     const element = render();
     await flush();
-    word(element).click();
-    await flush();
-    expect(word(element).getAttribute("aria-expanded")).toBe("true");
     expect(q(element, ".bar-fill").getAttribute("style")).toBe("width: 40%;");
     expect(text(q(element, '[data-id="still-needed"]'))).toBe("6still needed");
     // Swim: two a week for two bunks; Bunk 1 has one, Bunk 2 none: 1 of 4, 3 under.
@@ -180,26 +241,20 @@ describe("c-week-checks: the counter", () => {
     expect(q(element, '[data-id="over"]')).toBeNull();
   });
 
-  it("an under or over row shows that activity, and the dropdown closes on the counter", async () => {
+  it("an under or over row shows that activity, for the page", async () => {
     const element = render();
     const shown = [];
     element.addEventListener("showactivity", (e) => shown.push(e.detail));
     await flush();
-    word(element).click();
-    await flush();
     q(element, 'button[data-activity="a2"]').click();
     await flush();
     expect(shown).toEqual([{ activityId: "a2" }]);
-    expect(word(element).getAttribute("aria-expanded")).toBe("false");
-    expect(pop(element).shadowRoot.activeElement).toBe(word(element));
   });
 
   it("a line to look at takes the director there", async () => {
     const element = render();
     const located = [];
     element.addEventListener("locate", (e) => located.push(e.detail));
-    await flush();
-    word(element).click();
     await flush();
     q(element, ".look-row").click();
     expect(located).toEqual([
@@ -212,39 +267,10 @@ describe("c-week-checks: the counter", () => {
     ]);
   });
 
-  it("Escape closes it, with focus back on the counter", async () => {
-    const element = render();
-    await flush();
-    word(element).click();
-    await flush();
-    const row = q(element, 'button[data-activity="a1"]');
-    row.focus();
-    row.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        composed: true
-      })
-    );
-    await flush();
-    expect(word(element).getAttribute("aria-expanded")).toBe("false");
-    expect(pop(element).shadowRoot.activeElement).toBe(word(element));
-  });
-
-  it("a week shown fresh closes it", async () => {
-    const element = render();
-    await flush();
-    word(element).click();
-    await flush();
-    element.resetKey = 2;
-    await flush();
-    expect(word(element).getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("before a week is measured: 0 of 0 placed", async () => {
+  it("before a week is measured there is nothing to look at", async () => {
     const element = render({ measure: null });
     await flush();
-    expect(text(word(element))).toBe("0of 0 placed");
+    expect(rowSays(element)).toBeNull();
   });
 
   describe("Accept (decisions 16 and 43)", () => {
@@ -259,8 +285,6 @@ describe("c-week-checks: the counter", () => {
     };
     const open = async (props) => {
       const element = render(props);
-      await flush();
-      word(element).click();
       await flush();
       return element;
     };
@@ -283,7 +307,7 @@ describe("c-week-checks: the counter", () => {
       await expect(element).toBeAccessible();
     });
 
-    it("Accept tucks the line away, says so, keeps the dropdown open, and focus moves to the next line", async () => {
+    it("Accept tucks the line away, says so, and focus moves to the next line", async () => {
       const element = await open();
       const accepted = jest.fn();
       element.addEventListener("accept", accepted);
@@ -298,7 +322,6 @@ describe("c-week-checks: the counter", () => {
       expect(q(element, '[data-id="accept-said"]').textContent).toBe(
         "Accepted: Swim, 3 short · 2 groups."
       );
-      expect(word(element).getAttribute("aria-expanded")).toBe("true");
       expect(element.shadowRoot.activeElement).toBe(
         q(element, 'button[data-activity="a2"]')
       );
@@ -321,23 +344,56 @@ describe("c-week-checks: the counter", () => {
       expect(element.shadowRoot.activeElement).toBe(q(element, ".look-row"));
     });
 
-    it("the corner goes once every line is accepted; with none left, focus goes to the counter", async () => {
-      const measure = measureWeek(
-        { ...CHECKED, overlapping: [] },
+    // CORE-6.21: "Looks right" kept for a day's changes of area, from when they were lines here.
+    it("a line accepted when movement was one of these reads cleanly and hides nothing", async () => {
+      const DAY = "walks|2026-06-29|g1";
+      readAccepted.mockResolvedValue(
+        JSON.stringify([{ k: `${DAY}|3`, s: DAY, n: 3 }])
+      );
+      const moved = measureWeek(
+        {
+          ...CHECKED,
+          walks: [
+            {
+              groupId: "g1",
+              name: "Bunk 1",
+              total: 3,
+              text: "Bunk 1: 3 changes of area. Monday: 3.",
+              days: [{ dateValue: "2026-06-29", changes: 3 }]
+            }
+          ]
+        },
         ACTIVITIES,
         DAYS
       );
-      const element = await open({ measure });
+      const listed = async (measure) => {
+        const element = render({ measure, scheduleId: "s1" });
+        await flush();
+        expect(element.shadowRoot.textContent).not.toContain("Couldn't read");
+        return element.shadowRoot.textContent;
+      };
+      expect(moved.movement).toHaveLength(1);
+      expect(await listed(moved)).toBe(await listed(MEASURE));
+      // An AI reads it apart, and nothing else it reads moves.
+      const { movement, ...read } = counterWords(moved, []);
+      expect(movement).toEqual(["Bunk 1: 3 changes of area. Monday: 3."]);
+      expect(read).toEqual(counterWords(MEASURE, []));
+    });
+
+    it("goes once every line is accepted, and says so, for focus to go to the menu's word", async () => {
+      const element = await open({
+        measure: { ...NOTHING, under: MEASURE.under, over: MEASURE.over }
+      });
+      const looked = jest.fn();
+      element.addEventListener("looked", looked);
       q(element, '.accept[data-key^="under|"]').click();
       await flush();
-      expect(
-        word(element).querySelector(".scheduler-look-mark")
-      ).not.toBeNull();
+      expect(rowSays(element)).toBe("1 over");
+      expect(looked).not.toHaveBeenCalled();
       q(element, '.accept[data-key^="over|"]').click();
       await flush();
-      expect(word(element).querySelector(".scheduler-look-mark")).toBeNull();
-      expect(word(element).getAttribute("aria-label")).toBe("4 of 10 placed");
-      expect(pop(element).shadowRoot.activeElement).toBe(word(element));
+      expect(rowSays(element)).toBeNull();
+      expect(looked).toHaveBeenCalledTimes(1);
     });
 
     // A week whose Swim and Soccer counts are given: Swim needs 2 a bunk (goal 4), Soccer 1 a bunk.
@@ -437,7 +493,7 @@ describe("c-week-checks: the counter", () => {
         scheduleId: "s1",
         line: JSON.stringify({ k: "under|a1|2|4", s: "under|a1", n: 2 })
       });
-      document.body.removeChild(element);
+      element.parentNode.removeChild(element);
       // Someone opens the week later: what was kept is read, and Swim 2 of 4 stays away.
       readAccepted.mockResolvedValue(kept([["under|a1|2|4", "under|a1", 2]]));
       const later = await open({
@@ -454,7 +510,7 @@ describe("c-week-checks: the counter", () => {
         scheduleId: "s1"
       });
       expect(text(swimRow(worse))).toBe("Swim3 short · 2 groups");
-      document.body.removeChild(worse);
+      worse.parentNode.removeChild(worse);
       const better = await open({
         measure: swimSoccer(["g1", "g2", "g2"], []),
         scheduleId: "s1"
@@ -494,8 +550,6 @@ describe("c-week-checks: the counter", () => {
       readAccepted.mockResolvedValue("[]");
       element.resetKey = 2;
       await flush();
-      word(element).click();
-      await flush();
       expect(swimRow(element)).not.toBeNull();
       // Another week, the same Swim numbers, nothing accepted there: this week's accept is not used.
       readAccepted.mockImplementation(({ scheduleId }) =>
@@ -533,8 +587,6 @@ describe("c-week-checks: the counter", () => {
       await flush();
       // The same week shown again before the server answered: it doesn't know the accept yet.
       element.resetKey = 2;
-      await flush();
-      word(element).click();
       await flush();
       expect(swimRow(element)).toBeNull();
       done("[]");
@@ -624,8 +676,6 @@ describe("c-week-checks: the counter", () => {
     const opened = async () => {
       const element = render({ measure: WHY });
       await flush();
-      word(element).click();
-      await flush();
       return element;
     };
 
@@ -685,8 +735,6 @@ describe("c-week-checks: the counter", () => {
       // No clash: the line before the note is Soccer's over row.
       const element = render({ measure: { ...WHY, look: [] } });
       await flush();
-      word(element).click();
-      await flush();
       const key = (k) =>
         element.shadowRoot.activeElement.dispatchEvent(
           new KeyboardEvent("keydown", {
@@ -716,27 +764,6 @@ describe("c-week-checks: the counter", () => {
       key("ArrowDown");
       await flush();
       expect(element.shadowRoot.activeElement).toBe(noteAccept());
-      // Escape closes the dropdown, focus back on the counter.
-      key("Escape");
-      await flush();
-      expect(word(element).getAttribute("aria-expanded")).toBe("false");
-    });
-
-    it("an Open cell alone puts the corner on the counter", async () => {
-      const element = render({
-        measure: {
-          ...measureWeek(
-            { cells: { filled: 1, total: 2 }, placements: [] },
-            [],
-            DAYS
-          ),
-          open: WHY.open
-        }
-      });
-      await flush();
-      expect(
-        word(element).querySelector(".scheduler-look-mark")
-      ).not.toBeNull();
     });
   });
 
@@ -752,8 +779,6 @@ describe("c-week-checks: the counter", () => {
         spread: { days: 18, sessions: 20 }
       }
     });
-    await flush();
-    word(element).click();
     await flush();
     expect(text(q(element, '[data-id="priority-high"]'))).toBe(
       "High priority minimums met9of 10"
@@ -775,8 +800,6 @@ describe("c-week-checks: the counter", () => {
         priorities: [{ priority: "low", met: 39, total: 39 }]
       }
     });
-    await flush();
-    word(element).click();
     await flush();
     expect(text(q(element, '[data-id="priority-low"]'))).toBe(
       "Every activity's minimum met39"

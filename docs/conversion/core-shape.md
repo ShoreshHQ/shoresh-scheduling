@@ -107,6 +107,10 @@ programmer's mistake, never a camp's (`core/engine/src/door.rs`). The codes so f
 | `unknownCall` | Its `call` is none the door answers (field `call`) |
 | `requestMissing` | A field the call needs is missing or of the wrong kind (field: that one) |
 | `idNotText` | An id is not text: a number, true or false, a list (field: the id's; GEN-1.13) |
+| `idTwice` | Two records of a setup list, or two time blocks or groups of a day, have one id (field: the list; GEN-1.14) |
+| `idMissing` | One of those has no id (field: the list; GEN-1.14) |
+| `dateTwice` | Two days of a week have one date (field: `days` or `imported`; GEN-1.14) |
+| `idHoldsBar` | An id has a "\|" in it (field: the id's; GEN-1.14) |
 
 **Support codes (CORE-6.15).** The code's form is core: six characters from
 `ACDEFGHJKMNPQRTUVWXY34679`, as `K7Q-4MX` (`classes/ErrorCodes.cls:12-16`), written once (today
