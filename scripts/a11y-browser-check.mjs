@@ -162,7 +162,7 @@
  * download).
  *
  * Usage: node scripts/a11y-browser-check.mjs [--report <path>] [--headed] [--shots <dir>]
- *   [--only electives|lists|settings|roots]
+ *   [--only electives|lists|settings|roots|publish]
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
@@ -190,6 +190,10 @@ const {
   failingElements,
   AFTER_LINE_UNDO,
   isSalesforceDateButton,
+  describeDateButtons,
+  isSalesforcePickerFact,
+  describeRootsCards,
+  isRootsPictureMismatch,
   scrub,
   Results,
   renderReport
@@ -265,11 +269,16 @@ const headed = args.includes("--headed");
 const handShotsDir = argValue("--hand-shots", null);
 // Some steps on their own (the camp is still seeded first): "electives", "lists" (Import a
 // list on Groups and on Electives, ADR 0007 choice 33), "settings" (Settings with About and
-// Legal), or "roots" (Roots' axe check and the season form with its date pickers).
+// Legal), "roots" (Roots' axe check and the season form with its date pickers), or "publish"
+// (Manual Build opened, its week started, then Publish and Unpublish: for a change to the menu or
+// the question).
 const only = argValue("--only", null);
-if (only && !["electives", "lists", "settings", "roots"].includes(only)) {
+if (
+  only &&
+  !["electives", "lists", "settings", "roots", "publish"].includes(only)
+) {
   console.log(
-    `--only knows "electives", "lists", "settings" and "roots"; not "${only}".`
+    `--only knows "electives", "lists", "settings", "roots" and "publish"; not "${only}".`
   );
   process.exit(1);
 }
@@ -874,40 +883,12 @@ async function dateButtonProof(screen, violations) {
   const size = violations.find((v) => v.id === "target-size");
   const nodes = size ? size.nodes.filter(isSalesforceDateButton) : [];
   if (!nodes.length) return false;
-  const found = await page.evaluate(() => {
-    const out = [];
-    const walk = (root) => {
-      root
-        .querySelectorAll('button[title^="Select a date for "]')
-        .forEach((b) => {
-          const box = b.getBoundingClientRect();
-          // Earlier screens stay in the page, hidden: only what is on screen counts.
-          if (!box.width || !box.height) return;
-          const picker = b.closest("lightning-datepicker");
-          const field = b.closest("lightning-input");
-          const typed =
-            field && field.querySelector('input[type="text"], input');
-          out.push({
-            title: b.getAttribute("title"),
-            width: Math.round(box.width),
-            height: Math.round(box.height),
-            inPicker: !!picker,
-            inField: !!field,
-            exportsParts: !!(field && field.getAttribute("exportparts")),
-            typed: !!typed && typed.getBoundingClientRect().height >= 24
-          });
-        });
-      root.querySelectorAll("*").forEach((el) => {
-        if (el.shadowRoot) walk(el.shadowRoot);
-      });
-    };
-    walk(document);
-    return out;
-  });
+  const found = await page.evaluate(
+    `(${describeDateButtons.toString()})(document)`
+  );
   const small = found.filter((b) => b.width < 24 || b.height < 24);
   const proven =
-    small.length >= nodes.length &&
-    small.every((b) => b.inPicker && b.inField && !b.exportsParts && b.typed);
+    small.length >= nodes.length && small.every(isSalesforcePickerFact);
   if (!proven) {
     say(
       `${screen}: the date picker exception was not applied; seen: ${JSON.stringify(found)}`
@@ -921,6 +902,33 @@ async function dateButtonProof(screen, violations) {
     `${small.length} calendar button(s), ${sizes.join(" and ")}, each drawn by lightning-datepicker inside lightning-input (Salesforce's own: no ::part is passed through, so the app's styles cannot size it); the date is also typed into its own box, 24 px or more tall (WCAG 2.5.8, the equivalent control). Any other small target still fails.`
   );
   return true;
+}
+
+/**
+ * Proof for the other named exception: axe's label-in-name rule (WCAG 2.5.3) reads every visible
+ * word as the label, the words drawn inside a Roots card's picture too ("Juniors", "Swim": the
+ * camp's own data, drawn small in an svg hidden from screen readers). For a card that fails only
+ * so, the card's own label (its name and the small tag beside it) must be in its spoken name, and
+ * its picture must be that hidden svg, drawn by c-roots. Returns the failing nodes it lets go.
+ */
+async function rootsPictureProof(screen, violations) {
+  const mismatch = violations.find(
+    (v) => v.id === "label-content-name-mismatch"
+  );
+  if (!mismatch) return [];
+  const facts = await page.evaluate(
+    `(${describeRootsCards.toString()})(document)`
+  );
+  const letGo = mismatch.nodes.filter((n) => isRootsPictureMismatch(n, facts));
+  if (letGo.length) {
+    const cards = letGo.map((n) => /data-card="([^"]+)"/.exec(n.html)[1]);
+    results.pass(
+      screen,
+      "axe: label-content-name-mismatch, words drawn in a Roots card's picture (named exception)",
+      `${letGo.length} card(s) (${cards.join(", ")}): the card's own label is in its spoken name; the other words axe read are drawn in its picture, an svg hidden from screen readers (examples from the camp's data, not the label). A card whose name lacks a word of its label still fails.`
+    );
+  }
+  return letGo;
 }
 
 async function axe(screen) {
@@ -939,8 +947,14 @@ async function axe(screen) {
             nodes: v.nodes.filter((n) => !isSalesforceDateButton(n))
           }
         : v;
+    const pictureCards = await rootsPictureProof(screen, r.violations);
+    const withoutPictureWords = (v) =>
+      v.id === "label-content-name-mismatch"
+        ? { ...v, nodes: v.nodes.filter((n) => !pictureCards.includes(n)) }
+        : v;
     const violations = r.violations
       .map(withoutDatePickerButtons)
+      .map(withoutPictureWords)
       .filter((v) => v.nodes.length);
     for (const v of violations) {
       results.fail(
@@ -4603,24 +4617,27 @@ async function counterMenu(S) {
 /** Its row, in words: "6 Open · 3 short · 1 over". */
 const WHY = /\d+ (Open|short|over|to look at|notes?)\b/;
 
+/** Manual Build's "Start a blank week", when the week is not started; focus must not be lost. */
+async function startBlankWeek(S) {
+  if (!(await exists('[data-id="start-week"]'))) {
+    results.pass(S, "Start the week (when not started)", "Already started.");
+    return;
+  }
+  if (!(await tabTo(named(/^Start a blank/))))
+    throw new Error("Start not reached with Tab.");
+  await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
+    press("Enter")
+  );
+  await expectFocusKept(
+    S,
+    "Start a blank week: focus not lost when the button goes"
+  );
+}
+
 async function manualBuild(openManual) {
   const S = "Manual Build";
   await step(S, "Open", openManual);
-  await step(S, "Start the week (when not started)", async () => {
-    if (!(await exists('[data-id="start-week"]'))) {
-      results.pass(S, "Start the week (when not started)", "Already started.");
-      return;
-    }
-    if (!(await tabTo(named(/^Start a blank/))))
-      throw new Error("Start not reached with Tab.");
-    await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
-      press("Enter")
-    );
-    await expectFocusKept(
-      S,
-      "Start a blank week: focus not lost when the button goes"
-    );
-  });
+  await step(S, "Start the week (when not started)", () => startBlankWeek(S));
   // The bar (and its week drop-down) is drawn once the week has a schedule: after Start, not before.
   await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "axe", () => axe(S));
@@ -7857,6 +7874,14 @@ async function main() {
         "Season details: a blank name says why, readably",
         seasonError
       );
+    } else if (only === "publish") {
+      // Publish and Unpublish on their own: the week is opened and started first, as the whole
+      // run does, since the question needs a week with a schedule.
+      await step("Manual Build", "Open", openManual);
+      await step("Manual Build", "Start the week (when not started)", () =>
+        startBlankWeek("Manual Build")
+      );
+      await publish("Manual Build", openManual);
     } else if (only === "lists") {
       await step(
         "Camp setup",
@@ -7913,7 +7938,12 @@ async function main() {
       await schedulesRain();
       await scheduleDoor();
     }
-    if (only !== "lists" && only !== "settings" && only !== "roots") {
+    if (
+      only !== "lists" &&
+      only !== "settings" &&
+      only !== "roots" &&
+      only !== "publish"
+    ) {
       await electives();
       await electivesOnGrid(openManual);
     }

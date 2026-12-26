@@ -283,7 +283,7 @@ export default class Roots extends LightningElement {
             return {
               key: item.key,
               label: item.label,
-              spoken: spokenName(item.key, item.label, camp),
+              spoken: spokenName(item.key, item.label, camp, small),
               small,
               glimpse: this.faceOf(item.key, camp, f)
             };

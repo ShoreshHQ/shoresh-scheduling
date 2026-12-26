@@ -331,6 +331,46 @@ describe("coming back to the window", () => {
   });
 });
 
+describe("focus back after Publish: not out of the menu the director opened again", () => {
+  // A read that began when focus was on the green button (focusOn waits) ends after the director
+  // opened the menu again (the check's second Publish, 2026-12-26): focus is in its rows, so it
+  // stays there; with the menu shut it is the button's, and goes back to it.
+  const screenWith = (active) => {
+    const screen = new Screen();
+    const publish = { focus: jest.fn() };
+    screen.template = {
+      activeElement: active,
+      querySelector: (selector) => {
+        if (selector === '[data-id="publish-menu"]') return publish;
+        return null;
+      }
+    };
+    screen.focusOn = "publish";
+    return { screen, publish };
+  };
+
+  it("leaves focus in the open menu", () => {
+    const { screen, publish } = screenWith({
+      dataset: { id: "publish-menu" },
+      opened: true
+    });
+    expect(screen.focusIsLost()).toBe(false);
+    screen.focusBack();
+    expect(publish.focus).not.toHaveBeenCalled();
+    expect(screen.focusOn).toBeNull();
+  });
+
+  it("still brings focus back to the green button when its menu is shut", () => {
+    const { screen, publish } = screenWith({
+      dataset: { id: "publish-menu" },
+      opened: false
+    });
+    expect(screen.focusIsLost()).toBe(true);
+    screen.focusBack();
+    expect(publish.focus).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("focus back after Publish", () => {
   it("goes to the green Publish menu, else to the grid's cell", () => {
     const screen = new Screen();

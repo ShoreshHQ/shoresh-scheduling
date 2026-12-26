@@ -1595,11 +1595,16 @@ export function glimpseOf(key, camp, f = 0) {
   return draw ? draw(camp, f) : glimpse([]);
 }
 
-/** A card's name as a screen reader says it: with what its picture says in words alone. */
-export function spokenName(key, label, camp) {
-  return key === "electiveSeats" && camp.seatsUnread
-    ? `${label}. ${SEATS_UNREAD}.`
-    : label;
+/**
+ * A card's name as a screen reader says it: with what its picture says in words alone, and with
+ * the small tag shown beside its name (the year, the week), so the name holds every word the
+ * card's label shows (WCAG 2.5.3, Label in Name). small: what smallOf gave, or null.
+ */
+export function spokenName(key, label, camp, small = null) {
+  if (key === "electiveSeats" && camp.seatsUnread) {
+    return `${label}. ${SEATS_UNREAD}.`;
+  }
+  return small ? `${label}, ${small.toLowerCase()}` : label;
 }
 
 /** The small mono tag beside a card's name: the season's year, the week a schedule shows. */

@@ -200,6 +200,203 @@ function isSalesforceDateButton(node) {
 }
 
 /**
+ * What proves a small calendar button is Salesforce's own (runs inside the page; Playwright sends
+ * its source, so it uses nothing from outside itself). For each calendar button on screen: its
+ * size; the components it is drawn inside, from the nearest outwards (the shadow roots it climbs
+ * through, not a lookalike's markup); whether lightning-input passes ::part through to the app
+ * (exportparts), which would let the app's own styles reach and size it; and the tallest text
+ * box in the same field, where the date can be typed instead.
+ * @param {Document} doc
+ * @param {(el: Element) => {width: number, height: number}} measure the size of an element
+ */
+function describeDateButtons(
+  doc,
+  measure = (el) => el.getBoundingClientRect()
+) {
+  const out = [];
+  const walk = (root) => {
+    root
+      .querySelectorAll('button[title^="Select a date for "]')
+      .forEach((b) => {
+        const box = measure(b);
+        // Earlier screens stay in the page, hidden: only what is on screen counts.
+        if (!box.width || !box.height) return;
+        const hosts = [];
+        let typedHeight = 0;
+        let exportsParts = false;
+        let at = b.getRootNode();
+        while (at && at.host) {
+          const host = at.host;
+          hosts.push(host.tagName.toLowerCase());
+          at.querySelectorAll("input").forEach((i) => {
+            if (i.type === "text") {
+              typedHeight = Math.max(
+                typedHeight,
+                Math.round(measure(i).height)
+              );
+            }
+          });
+          if (host.tagName.toLowerCase() === "lightning-input") {
+            exportsParts = !!host.getAttribute("exportparts");
+            break;
+          }
+          at = host.getRootNode();
+        }
+        out.push({
+          title: b.getAttribute("title"),
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+          hosts,
+          exportsParts,
+          typedHeight
+        });
+      });
+    root.querySelectorAll("*").forEach((el) => {
+      if (el.shadowRoot) walk(el.shadowRoot);
+    });
+  };
+  walk(doc);
+  return out;
+}
+
+/**
+ * Whether one calendar button (describeDateButtons) is the one Salesforce draws and nobody else
+ * can size: 16 by 16 px, inside lightning-datepicker inside lightning-input, with no ::part passed
+ * through, and the date typeable in a text box 24 px or more tall beside it.
+ */
+function isSalesforcePickerFact(fact) {
+  const picker = fact.hosts.indexOf("lightning-datepicker");
+  const field = fact.hosts.indexOf("lightning-input");
+  return (
+    fact.width === 16 &&
+    fact.height === 16 &&
+    picker >= 0 &&
+    field > picker &&
+    !fact.exportsParts &&
+    fact.typedHeight >= 24
+  );
+}
+
+/**
+ * The words of a Roots card's label and of the picture on its face (runs inside the page). A card
+ * is a button.card[data-card] drawn by c-roots; its label is what is outside the picture (the
+ * name, the small tag beside it); its face also draws a small picture of the camp's own data
+ * (c-roots-glimpse, an svg hidden from screen readers) whose drawn words ("Juniors", "Swim") are
+ * examples, not part of the label. axe's rule reads every visible word, pictures included, as the
+ * label. Returns one fact per card on screen.
+ * @param {Document} doc
+ * @param {(el: Element) => {width: number, height: number}} measure
+ */
+function describeRootsCards(doc, measure = (el) => el.getBoundingClientRect()) {
+  const out = [];
+  const words = (s) => (s || "").replace(/\s+/g, " ").trim();
+  const walk = (root, hosts) => {
+    root.querySelectorAll("button.card[data-card]").forEach((b) => {
+      const box = measure(b);
+      if (!box.width || !box.height) return;
+      const glimpseHost = b.querySelector(".glimpse");
+      let label = "";
+      const collect = (node) => {
+        if (node === glimpseHost) return;
+        if (node.nodeType === 3) {
+          label += node.textContent;
+        } else if (node.nodeType === 1) {
+          if (node.shadowRoot) return;
+          node.childNodes.forEach(collect);
+        }
+      };
+      b.childNodes.forEach(collect);
+      const picture = [];
+      let pictureHidden = true;
+      let pictureInShadow = false;
+      if (glimpseHost) {
+        glimpseHost.querySelectorAll("*").forEach((el) => {
+          if (el.shadowRoot) {
+            pictureInShadow = true;
+            el.shadowRoot.querySelectorAll("svg").forEach((svg) => {
+              if (svg.getAttribute("aria-hidden") !== "true")
+                pictureHidden = false;
+              svg.querySelectorAll("text").forEach((t) => {
+                if (words(t.textContent)) picture.push(words(t.textContent));
+              });
+            });
+          }
+        });
+        glimpseHost.querySelectorAll("svg").forEach((svg) => {
+          if (svg.getAttribute("aria-hidden") !== "true") pictureHidden = false;
+          svg.querySelectorAll("text").forEach((t) => {
+            if (words(t.textContent)) picture.push(words(t.textContent));
+          });
+        });
+      }
+      out.push({
+        card: b.getAttribute("data-card"),
+        name: words(b.getAttribute("aria-label")),
+        label: words(label),
+        picture,
+        pictureHidden,
+        pictureInShadow,
+        hasPicture: !!glimpseHost,
+        inRoots: hosts.some((h) => /(^|-)roots$/.test(h))
+      });
+    });
+    root.querySelectorAll("*").forEach((el) => {
+      if (el.shadowRoot)
+        walk(el.shadowRoot, hosts.concat(el.tagName.toLowerCase()));
+    });
+  };
+  walk(doc, []);
+  return out;
+}
+
+/** The words of a text as axe's label-in-name compares them: lower case, no punctuation. */
+function labelWords(text) {
+  return String(text)
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter(Boolean);
+}
+
+/** Whether the label's words appear in the name in a row, in order (axe's own test). */
+function nameHoldsLabel(name, label) {
+  const want = labelWords(label);
+  const have = labelWords(name);
+  if (!want.length) return true;
+  for (let i = 0; i + want.length <= have.length; i++) {
+    if (want.every((w, j) => have[i + j] === w)) return true;
+  }
+  return false;
+}
+
+/**
+ * The one named exception to axe's label-in-name rule (WCAG 2.5.3): the words drawn inside a
+ * Roots card's picture. axe reads them as part of the label, but they are examples drawn from the
+ * camp's data, in an svg hidden from screen readers, not the label a person says to press the
+ * card. The exception holds only for a card whose own label (name and small tag, outside the
+ * picture) is in its spoken name, whose picture is that hidden svg, and which c-roots drew. A
+ * card whose name lacks a word of its label still fails. node: one of axe's failing nodes; facts:
+ * describeRootsCards.
+ */
+function isRootsPictureMismatch(node, facts) {
+  const html = String((node && node.html) || "");
+  const key = /^<button\b[^>]*\bdata-card="([^"]+)"/.exec(html);
+  const fact = key && (facts || []).find((f) => f.card === key[1]);
+  return (
+    !!fact &&
+    /\bclass="card"/.test(html) &&
+    fact.inRoots &&
+    fact.hasPicture &&
+    fact.pictureHidden &&
+    fact.picture.length > 0 &&
+    !!fact.label &&
+    !!fact.name &&
+    nameHoldsLabel(fact.name, fact.label)
+  );
+}
+
+/**
  * Where focus goes after a line's own Undo (Start over's, Rebuild's, Clear day's): the Edit menu,
  * where Undo is, once the line is gone (ADR 0008 part 7; Jest: c/generatedSchedule versions test).
  * Not Build, not the page: a pattern that fails when focus is anywhere else.
@@ -304,6 +501,11 @@ module.exports = {
   failingElements,
   AFTER_LINE_UNDO,
   isSalesforceDateButton,
+  describeDateButtons,
+  isSalesforcePickerFact,
+  describeRootsCards,
+  nameHoldsLabel,
+  isRootsPictureMismatch,
   scrub,
   Results,
   renderReport

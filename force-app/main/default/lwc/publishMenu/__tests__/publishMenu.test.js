@@ -85,6 +85,38 @@ describe("c-publish-menu", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("the open Versions box is not a child of the menu: a menu holds only rows (axe aria-required-children)", async () => {
+    const element = await render();
+    await click(word(element));
+    await click(row(element, "versions-row"));
+    expect(q(element, "c-versions")).not.toBeNull();
+    await expect(element).toBeAccessible();
+  });
+
+  it("Versions is a button beside the menu's rows, not a row inside it; the arrow keys still reach it", async () => {
+    const element = await render();
+    await click(word(element));
+    const menu = q(element, '[data-id="menu"]');
+    const rows = menu.shadowRoot.querySelector('[role="menu"]');
+    const versions = q(element, '[data-id="versions-row"]');
+    // The rows' own slot holds Publish, Print and Excel; Versions is in the box's other slot.
+    expect(versions.getAttribute("slot")).toBe("panel");
+    expect(row(element, "versions-row").getAttribute("role")).toBeNull();
+    expect(rows.querySelector("slot:not([name])")).not.toBeNull();
+    expect(rows.querySelector('slot[name="panel"]')).toBeNull();
+    await key(row(element, "export"), "ArrowDown");
+    expect(element.shadowRoot.activeElement).toBe(versions);
+  });
+
+  it("says whether it is open, for the screen to leave focus in its rows", async () => {
+    const element = await render();
+    expect(element.opened).toBe(false);
+    await click(word(element));
+    expect(element.opened).toBe(true);
+    await key(row(element, "print"), "Escape");
+    expect(element.opened).toBe(false);
+  });
+
   it("a week that can't be published yet still prints and lists its versions", async () => {
     const element = await render({ held: true });
     expect(q(element, '[data-id="publish"]').disabled).toBe(true);

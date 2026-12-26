@@ -8,6 +8,11 @@ const {
   focusMatches,
   failingElements,
   isSalesforceDateButton,
+  describeDateButtons,
+  isSalesforcePickerFact,
+  describeRootsCards,
+  nameHoldsLabel,
+  isRootsPictureMismatch,
   AFTER_LINE_UNDO,
   scrub,
   Results,
@@ -376,5 +381,213 @@ describe("AFTER_LINE_UNDO: focus after a line's own Undo", () => {
     expect(focusMatches(on("Edit menu"), AFTER_LINE_UNDO)).toBe(false);
     expect(focusMatches(on("Publish"), AFTER_LINE_UNDO)).toBe(false);
     expect(focusMatches(null, AFTER_LINE_UNDO)).toBe(false);
+  });
+});
+
+/** jsdom draws nothing: the sizes a page would give, by what an element is. */
+const SIZES = (el) => {
+  if (el.tagName === "BUTTON" && /^Select a date/.test(el.title || ""))
+    return { width: 16, height: 16 };
+  if (el.tagName === "INPUT") return { width: 180, height: 32 };
+  return { width: 100, height: 100 };
+};
+
+/**
+ * Salesforce's date field as the org draws it: lightning-input's shadow holds lightning-datepicker,
+ * whose shadow holds the text box and a lightning-button-icon, whose shadow holds the button.
+ */
+function dateField({ withText = true, exportparts = null, extra = "" } = {}) {
+  const field = document.createElement("lightning-input");
+  if (exportparts) field.setAttribute("exportparts", exportparts);
+  document.body.appendChild(field);
+  const fieldRoot = field.attachShadow({ mode: "open" });
+  const picker = document.createElement("lightning-datepicker");
+  fieldRoot.appendChild(picker);
+  const pickerRoot = picker.attachShadow({ mode: "open" });
+  pickerRoot.innerHTML = `${withText ? '<input type="text">' : ""}<div><lightning-button-icon></lightning-button-icon></div>${extra}`;
+  const icon = pickerRoot.querySelector("lightning-button-icon");
+  icon.attachShadow({ mode: "open" }).appendChild(
+    Object.assign(document.createElement("button"), {
+      title: "Select a date for First day"
+    })
+  );
+  return field;
+}
+
+describe("describeDateButtons and isSalesforcePickerFact: only Salesforce's own 16 px date button", () => {
+  it("accepts the button drawn by lightning-datepicker inside lightning-input, a text box beside it", () => {
+    dateField();
+    const facts = describeDateButtons(document, SIZES);
+    expect(facts).toEqual([
+      {
+        title: "Select a date for First day",
+        width: 16,
+        height: 16,
+        hosts: [
+          "lightning-button-icon",
+          "lightning-datepicker",
+          "lightning-input"
+        ],
+        exportsParts: false,
+        typedHeight: 32
+      }
+    ]);
+    expect(facts.every(isSalesforcePickerFact)).toBe(true);
+  });
+
+  it("does not accept our own small button, with Salesforce's title, class and part, outside lightning-input", () => {
+    document.body.innerHTML =
+      '<div><button class="slds-button slds-button_icon" part="button button-icon" title="Select a date for First day" type="button"></button></div>';
+    const facts = describeDateButtons(document, SIZES);
+    expect(facts).toHaveLength(1);
+    expect(isSalesforcePickerFact(facts[0])).toBe(false);
+  });
+
+  it("does not accept it inside a component of ours that is not Salesforce's date field", () => {
+    const ours = document.createElement("c-date-box");
+    document.body.appendChild(ours);
+    ours.attachShadow({ mode: "open" }).innerHTML =
+      '<input type="text"><button title="Select a date for First day"></button>';
+    const facts = describeDateButtons(document, SIZES);
+    expect(facts[0].hosts).toEqual(["c-date-box"]);
+    expect(isSalesforcePickerFact(facts[0])).toBe(false);
+  });
+
+  it("does not accept it with no text box to type the date in, or one under 24 px", () => {
+    dateField({ withText: false });
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, SIZES)[0])
+    ).toBe(false);
+    document.body.innerHTML = "";
+    dateField();
+    const short = (el) =>
+      el.tagName === "INPUT" ? { width: 180, height: 20 } : SIZES(el);
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, short)[0])
+    ).toBe(false);
+  });
+
+  it("does not accept it once lightning-input passes ::part through, so the app could size it", () => {
+    dateField({ exportparts: "button:date-button" });
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, SIZES)[0])
+    ).toBe(false);
+  });
+
+  it("does not accept a button of another size, bigger or smaller", () => {
+    dateField();
+    const other = (w, h) => (el) =>
+      el.tagName === "BUTTON" ? { width: w, height: h } : SIZES(el);
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, other(12, 12))[0])
+    ).toBe(false);
+    expect(
+      isSalesforcePickerFact(describeDateButtons(document, other(16, 20))[0])
+    ).toBe(false);
+  });
+
+  it("leaves out a button that is not on screen", () => {
+    dateField();
+    expect(
+      describeDateButtons(document, () => ({ width: 0, height: 0 }))
+    ).toEqual([]);
+  });
+});
+
+/** A Roots card as c-roots draws it, its picture in c-roots-glimpse's shadow. */
+function rootsCard({
+  key = "divisions",
+  name = "Divisions",
+  small = "",
+  aria = name,
+  hiddenPicture = true,
+  host = "c-roots"
+} = {}) {
+  const outer = document.createElement(host);
+  document.body.appendChild(outer);
+  const root = outer.attachShadow({ mode: "open" });
+  root.innerHTML = `<button class="card" type="button" data-card="${key}" aria-label="${aria}"><span class="face"><span class="name"><span class="name-text">${name}</span>${small ? `<small> ${small}</small>` : ""}</span><span class="glimpse"><c-roots-glimpse></c-roots-glimpse></span></span></button>`;
+  const glimpse = root.querySelector("c-roots-glimpse");
+  glimpse.attachShadow({ mode: "open" }).innerHTML =
+    `<svg ${hiddenPicture ? 'aria-hidden="true"' : ""}><text>Juniors</text><text>Seniors</text></svg>`;
+  return root.querySelector("button");
+}
+const failing = (key, extra = "") => ({
+  html: `<button lwc-3ivgsba8a0u="" class="card" type="button" data-card="${key}" aria-label="x"${extra}>`
+});
+
+describe("isRootsPictureMismatch: only the words drawn in a card's hidden picture are let go", () => {
+  it("lets go the picture's drawn words when the card's own label is in its spoken name", () => {
+    rootsCard();
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts).toEqual([
+      expect.objectContaining({
+        card: "divisions",
+        name: "Divisions",
+        label: "Divisions",
+        picture: ["Juniors", "Seniors"],
+        pictureHidden: true,
+        inRoots: true
+      })
+    ]);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(true);
+  });
+
+  it("holds a card whose small tag is seen but not in its name (the year, the week)", () => {
+    rootsCard({ key: "weeks", name: "Weeks", small: "2027", aria: "Weeks" });
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].label).toBe("Weeks 2027");
+    expect(isRootsPictureMismatch(failing("weeks"), facts)).toBe(false);
+  });
+
+  it("lets it go once the name holds the tag, in the order seen", () => {
+    rootsCard({
+      key: "weeks",
+      name: "Weeks",
+      small: "2027",
+      aria: "Weeks, 2027"
+    });
+    const facts = describeRootsCards(document, SIZES);
+    expect(isRootsPictureMismatch(failing("weeks"), facts)).toBe(true);
+    expect(nameHoldsLabel("2027, Weeks", "Weeks 2027")).toBe(false);
+  });
+
+  it("holds a card whose name has another word than its label shows", () => {
+    rootsCard({ aria: "Units" });
+    const facts = describeRootsCards(document, SIZES);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("holds a card whose picture is not hidden from screen readers", () => {
+    rootsCard({ hiddenPicture: false });
+    const facts = describeRootsCards(document, SIZES);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("holds a button that c-roots did not draw, and one axe listed that is not a card", () => {
+    rootsCard({ host: "c-other" });
+    const facts = describeRootsCards(document, SIZES);
+    expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+    document.body.innerHTML = "";
+    rootsCard();
+    const here = describeRootsCards(document, SIZES);
+    expect(
+      isRootsPictureMismatch(
+        { html: '<button class="tile" type="button" aria-label="Art">' },
+        here
+      )
+    ).toBe(false);
+    expect(isRootsPictureMismatch(null, here)).toBe(false);
+    expect(isRootsPictureMismatch(failing("divisions"), [])).toBe(false);
+  });
+
+  it("holds a card with no label of its own to compare, or no name", () => {
+    rootsCard({ name: "", aria: "Divisions" });
+    expect(
+      isRootsPictureMismatch(
+        failing("divisions"),
+        describeRootsCards(document, SIZES)
+      )
+    ).toBe(false);
   });
 });
