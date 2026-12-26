@@ -32,7 +32,7 @@ const go = (page: Page, screen: string): Promise<void> =>
 async function goAnywhere(page: Page, screen: string): Promise<void> {
   await page.locator("c-roots").waitFor({ state: "attached" });
   await page.waitForTimeout(900);
-  const row = page.getByRole("button", { name: /^Menu/ });
+  const row = page.getByRole("button", { name: /^Menu/i });
   if (await row.isVisible()) {
     await row.tap();
   }
@@ -1001,7 +1001,7 @@ describe("electives, walked", () => {
         async (page) => {
           await page.locator('c-roots [data-card="weeks"]').waitFor();
           // On a phone the menu is one row until it is opened, and Season actions is in it.
-          const row = page.getByRole("button", { name: /^Menu/ });
+          const row = page.getByRole("button", { name: /^Menu/i });
           if (await row.isVisible()) {
             await row.tap();
           }

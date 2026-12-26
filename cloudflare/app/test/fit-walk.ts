@@ -238,7 +238,7 @@ export async function shot(
 }
 
 export const menuRow = (page: Page) =>
-  page.getByRole("button", { name: /^Menu/ });
+  page.getByRole("button", { name: /^Menu/i });
 /** To a screen by its menu, opened first where the page is narrow. */
 export async function to(page: Page, screen: string): Promise<void> {
   if (await menuRow(page).isVisible()) {

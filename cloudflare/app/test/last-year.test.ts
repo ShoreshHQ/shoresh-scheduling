@@ -212,7 +212,7 @@ describe("last year's schedules in Chrome", () => {
       await part(page, "undo").click();
       await page
         .locator("c-ask")
-        .getByRole("button", { name: /^Undo/ })
+        .getByRole("button", { name: /^Undo/i })
         .click();
       await screen(page)
         .getByText("Import undone. Removed what it added", { exact: false })
@@ -277,7 +277,7 @@ describe("last year's schedules in Chrome", () => {
         await picture(page, `${shot}-1-review`);
         if (friday !== null) {
           await screen(page)
-            .getByRole("button", { name: /^Just this once/ })
+            .getByRole("button", { name: /^Just this once/i })
             .click();
           await picture(page, `${shot}-2-answered`);
         }
@@ -293,7 +293,7 @@ describe("last year's schedules in Chrome", () => {
         await page.locator('c-roots [data-id="undo-import"]').click();
         await page
           .locator("c-ask")
-          .getByRole("button", { name: /^Undo/ })
+          .getByRole("button", { name: /^Undo/i })
           .click();
         await page
           .getByText("Import undone. Removed what it added", { exact: false })
@@ -536,7 +536,7 @@ describe("last year's schedules in Chrome", () => {
       await roots.getByRole("button", { name: "Undo last import" }).click();
       await page
         .locator("c-ask")
-        .getByRole("button", { name: /^Undo/ })
+        .getByRole("button", { name: /^Undo/i })
         .click();
       await page.getByText("Import undone", { exact: false }).first().waitFor();
       await picture(page, "copy-3-undone");
@@ -563,7 +563,7 @@ describe("last year's schedules in Chrome", () => {
       const friday = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];
       await give(page, week(cellAt, { friday }));
       await screen(page)
-        .getByRole("button", { name: /^Just this once/ })
+        .getByRole("button", { name: /^Just this once/i })
         .click();
       await save(page, "Add, 1 question for later");
       assert.deepEqual(

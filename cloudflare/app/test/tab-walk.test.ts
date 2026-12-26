@@ -38,7 +38,7 @@ describe("how long a preview camp lives", () => {
       assert.equal(await firstBunk(page), "Acorn Owls");
       // By way of the first page, where another camp is opened.
       await page.getByRole("link", { name: "All Camps" }).click();
-      await page.getByRole("link", { name: /Small Camp/ }).click();
+      await page.getByRole("link", { name: /Small Camp/i }).click();
       await up(page);
       await goesBack(page);
       await page.waitForURL(FIRST);
@@ -110,7 +110,7 @@ describe("how long a preview camp lives", () => {
       await page.setViewportSize(was);
       await page.reload();
       await isFirst(page);
-      await page.getByRole("link", { name: /Medium Camp/ }).click();
+      await page.getByRole("link", { name: /Medium Camp/i }).click();
       await up(page);
       assert.notEqual(await firstBunk(page), "Oak Owls");
     }));
@@ -327,7 +327,7 @@ describe("how long a preview camp lives", () => {
       await page.waitForURL(FIRST);
       await page.locator("body[data-day-over]").waitFor({ state: "attached" });
       assert.equal((await kept(page)).length, 1);
-      await page.getByRole("link", { name: /Medium Camp/ }).click();
+      await page.getByRole("link", { name: /Medium Camp/i }).click();
       assert.equal(await firstBunk(page), "Oak Owls");
     }));
 

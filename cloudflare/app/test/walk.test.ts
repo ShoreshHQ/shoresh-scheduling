@@ -37,7 +37,7 @@ async function tabTo(page: Page, what: RegExp, most = 80): Promise<number> {
 }
 
 /** A narrow page's one row over the app. */
-const row = (page: Page) => page.getByRole("button", { name: /^Menu/ });
+const row = (page: Page) => page.getByRole("button", { name: /^Menu/i });
 
 const menu = (page: Page, screen: string) =>
   page.locator(`c-menu [data-screen="${screen}"]`);
@@ -809,7 +809,7 @@ describe("the app, walked", () => {
       await blank.locator("input").first().fill("Story Circle");
       await blank.getByRole("combobox", { name: /Time block/i }).click();
       await page.getByRole("option", { name: "Period 2" }).click();
-      await blank.getByRole("checkbox", { name: /Tue|Day 2/ }).check({
+      await blank.getByRole("checkbox", { name: /Tue|Day 2/i }).check({
         force: true
       });
       await blank.locator("input").first().press("Enter");
@@ -835,7 +835,7 @@ describe("the app, walked", () => {
       await hall.locator("input").first().press("Enter");
       await saved(page).waitFor();
       await page
-        .getByRole("button", { name: /Same location\?/ })
+        .getByRole("button", { name: /Same location\?/i })
         .first()
         .click();
       const question = page.locator('[data-id="same-location"]');
@@ -887,7 +887,7 @@ describe("the app, walked", () => {
         await page.locator('[data-field="name"] input').fill("Summer 2031");
         await pickDay(page, "start", "2031-06-23");
         await pickDay(page, "end", "2031-07-04");
-        await page.getByRole("button", { name: /^Create/ }).click();
+        await page.getByRole("button", { name: /^Create/i }).click();
         await opened(page);
         await picture(page, "25-blank-roots");
         await menu(page, "staff").click();
@@ -1326,7 +1326,7 @@ describe("the app, walked", () => {
           await menu(page, "learned").click();
           await page.locator('c-about [data-id="copyright"]').waitFor();
           const ways = page.getByRole("button", {
-            name: /Terms of Use|AI Use Policy/
+            name: /Terms of Use|AI Use Policy/i
           });
           const about = page.locator("c-about");
           const says = await about.innerText();

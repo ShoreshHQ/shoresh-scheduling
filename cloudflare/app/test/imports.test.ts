@@ -99,7 +99,7 @@ async function save(page: Page): Promise<string> {
 /** Asked first, then undone; answers what the screen says of it. */
 async function undo(page: Page): Promise<string> {
   await panel(page).locator('[data-id="undo"]').click();
-  await page.locator("c-ask").getByRole("button", { name: /^Undo/ }).click();
+  await page.locator("c-ask").getByRole("button", { name: /^Undo/i }).click();
   const said = panel(page).locator('[data-id="undone"]');
   await said.waitFor();
   return said.innerText();
@@ -262,7 +262,7 @@ describe("a list imported in Chrome", () => {
       await answer(page, "Rows for “Fencing” differ", "Row 4: 2");
       await answer(page, "“Bears” is new. What is it?", "Bunk in Lower Camp");
       await panel(page)
-        .getByRole("button", { name: /^Use the File's/ })
+        .getByRole("button", { name: /^Use the File's/i })
         .first()
         .click();
       await picture(page, "questions-2-answered");
@@ -377,7 +377,7 @@ describe("a list imported in Chrome", () => {
       await last.click();
       await page
         .locator("c-ask")
-        .getByRole("button", { name: /^Undo/ })
+        .getByRole("button", { name: /^Undo/i })
         .click();
       await last.waitFor({ state: "detached" });
       await page

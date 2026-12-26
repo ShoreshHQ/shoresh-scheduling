@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
+import { keepsTheWordingRule } from "./wording-check.ts";
 
 const { chromium } = createRequire(
   path.resolve(import.meta.dirname, "../../../package.json")
@@ -35,6 +36,8 @@ export interface Chrome {
       readonly start?: (page: Page, url: string) => Promise<unknown>;
       /** The address opened: the medium camp's, unless said. */
       readonly at?: string;
+      /** Words the camp chose in place of Shoresh's terms: names made of them stay outside the wording rule. */
+      readonly campWords?: readonly string[];
     }
   ) => Promise<void>;
   readonly stop: () => Promise<void>;
@@ -57,7 +60,8 @@ export async function startChrome(folder?: string): Promise<Chrome> {
       {
         allowed = [],
         start,
-        at = folder === undefined ? "try/medium/" : ""
+        at = folder === undefined ? "try/medium/" : "",
+        campWords = []
       } = {}
     ) {
       const context = await browser.newContext({
@@ -86,6 +90,12 @@ export async function startChrome(folder?: string): Promise<Chrome> {
           waitUntil: start === undefined ? "load" : "commit"
         });
         await walk(page);
+        // Every heading, button, tab and menu item shown at the end keeps the one wording rule.
+        assert.deepEqual(
+          await keepsTheWordingRule(page, campWords),
+          [],
+          "a heading, button, tab or menu item breaks the wording rule (scripts/wording-rule.js)"
+        );
         assert.ok(
           complaints.length === allowed.length &&
             allowed.every((words, i) => {

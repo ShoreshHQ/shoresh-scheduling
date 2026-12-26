@@ -373,6 +373,11 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   a true exception is a line of `scripts/wording-exceptions.json` with its reason, and an exception
   that covers nothing fails. It can't see words built while the app runs (`Assign ${t.p("Seats")}`),
   option labels beside a value, or a string built from pieces: the browser walks check what is on screen.
+  After each walk (`app/test/wording-check.ts`, called by `walked()`), every visible heading, button, tab
+  and menu item must keep the rule, and one that is a screen's own name in other capitals fails; a name
+  made of camp words, a sentence, a name with a number or a comma, and the exceptions are outside it.
+  A walk finds buttons by name without caring about capitals (the `i` flag), so the check, not the
+  finding, is what holds the capitals.
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
   sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
   (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
