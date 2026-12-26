@@ -3007,7 +3007,9 @@ describe("c-camp-setup", () => {
       const card = hand.shadowRoot.querySelector(
         '[data-hand="hand:noGroups|groups"]'
       );
-      expect(card.getAttribute("aria-label")).toBe("Juniors: No Bunks yet.");
+      expect(card.getAttribute("aria-label")).toBe(
+        "Bunks, JUNIORS, none yet. Juniors: No Bunks yet."
+      );
       card.click();
       await flush();
       expect(classOf(element, "groups")).toBe("screen_travel");

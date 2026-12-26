@@ -44,12 +44,12 @@ export function leaveable(card) {
  * later ("Add, 3 questions for later"); while one must be answered first, how many are left.
  */
 export function saveLabel(open, mustAnswer, adding) {
-  const questions = `${open} ${open === 1 ? "question" : "questions"}`;
+  const questions = `${open} ${open === 1 ? "Question" : "Questions"}`;
   if (mustAnswer > 0) {
-    return `${questions} left`;
+    return `${questions} Left`;
   }
-  const base = adding > 0 ? "Add" : "Use this setup";
-  return open > 0 ? `${base}, ${questions} for later` : base;
+  const base = adding > 0 ? "Add" : "Use This Setup";
+  return open > 0 ? `${base}, ${questions} for Later` : base;
 }
 
 export function proposalWith(input, answers) {

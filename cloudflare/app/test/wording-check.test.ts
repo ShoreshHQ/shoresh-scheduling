@@ -1,6 +1,6 @@
 /** The walks' wording check, on its own: what it fails, and what it leaves to the camp. */
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
@@ -137,12 +137,9 @@ describe("the wording rule after a walk", () => {
       import.meta.dirname,
       "../../../force-app/main/default/lwc"
     );
-    const text = readdirSync(lwc)
-      .flatMap((folder) =>
-        existsSync(path.join(lwc, folder, `${folder}.js`))
-          ? [readFileSync(path.join(lwc, folder, `${folder}.js`), "utf8")]
-          : []
-      )
+    const text = readdirSync(lwc, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".js") && !file.includes("__tests__"))
+      .map((file) => readFileSync(path.join(lwc, file), "utf8"))
       .join("\n");
     for (const one of SPOKEN) {
       assert.ok(one.why.length > 20, one.part);

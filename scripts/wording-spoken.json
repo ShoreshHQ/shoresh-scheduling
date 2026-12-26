@@ -30,16 +30,6 @@
     "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
   },
   {
-    "part": "has no activities planned yet",
-    "source": "planned yet.`",
-    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
-  },
-  {
-    "part": "has no schedule yet",
-    "source": "has no schedule yet.`",
-    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
-  },
-  {
     "part": "No weeks yet",
     "source": "No ${",
     "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
