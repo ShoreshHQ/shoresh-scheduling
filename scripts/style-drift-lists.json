@@ -423,8 +423,7 @@
       "raw-offset outline-offset: 2px",
       "raw-offset outline-offset: 2px",
       "raw-size letter-spacing: -0.01em",
-      "raw-size letter-spacing: 0.06em",
-      "raw-spacing margin-top: -3px"
+      "raw-size letter-spacing: 0.06em"
     ],
     "force-app/main/default/lwc/rootsHand/rootsHand.css": [
       "raw-offset bottom: 24px"
