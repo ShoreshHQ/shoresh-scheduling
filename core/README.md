@@ -166,15 +166,18 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Seat rules benchmark | `cargo test -j 2 --release -p engine --test seat_rules_bench -- --ignored --nocapture` |
 | Elective seats differential, old against typed | `cargo test -j 2 -p engine --lib seats::` (`DIFF_SEEDS`, 20,000 by default; `DIFF_FROM`) |
 | Elective seats benchmark | `cargo test -j 2 --release -p engine --test seats_bench -- --ignored --nocapture` |
-| Learned screen differential, old against typed | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
+| Learned screen, the core's own random requests and invariants | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
+| Learned screen differential, JavaScript against the WebAssembly | `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 learned-screen` (`DIFF_LEARNED_SEEDS`, 5,000 by default; `DIFF_LEARNED_FROM`; build the WebAssembly first) |
 | Learned screen benchmark | `cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture` |
 | Set times differential, the core against a reading of today's Apex | `cargo test -j 2 -p engine --lib set_times::` (`DIFF_SEEDS`, 4,000 by default; `DIFF_FROM`) |
 | Set times benchmark | `cargo test -j 2 --release -p engine --test set_times_bench -- --ignored --nocapture` |
 | Week builder on random camps, held to the rules | `cargo test -j 2 -p engine --lib week_invariants` (`DIFF_SEEDS`, `DIFF_FROM`; `DIFF_FULL=1` with `--release` adds the largest recorded weeks) |
 | Engine differential and benchmark, JavaScript against Rust | `npm run test:engine:differential` (`rulebook/differential/README.md`) |
 
-**Typed areas so far.** Each typed migration step keeps the old code under `#[cfg(test)]` and
-asserts old == new until the typed code has stood on its own.
+**Typed areas so far.** Each typed migration step kept the old code under `#[cfg(test)]` and asserted
+old == new until the typed code had stood on its own. Where that is done (the learned screen) the old
+copy is gone, today's JavaScript is held to the typed code by `rulebook/differential/`, and the
+typed code's own requests and invariants are in the area's `requests.rs`.
 
 The week checks (protocol step 9, `engine/src/checks/`) were the first. The edge reads once:
 `day.rs` reads a day of the week (times in minutes as `Time`, the weekday, groups, items, each
@@ -263,7 +266,7 @@ Learned screen (typed, PR #795): core/engine/src/learned_screen/ replaces learne
 - The door's seven asks are in mod.rs.
 - Inputs are read only by these readers: Spell::new (setup), Answer::read, StoredAnswer::read and Who::read (answers; `Who` is patterns::Who), Event::read (stored events). A pattern is not read from JSON: Pattern::of takes a group from patterns_of, evaluates it and borrows its answers (PR #802).
 - describe.rs, families.rs, same_names.rs and values.rs hold the question families. answer_row.rs and pattern_row.rs build the rows. history/ holds events, the replay and lines.
-- Parity: the old code is in learned_screen/reference.rs (tests only), and learned_screen/differential.rs runs it against the new code. DIFF_SEEDS sets the seed count (default 2,000) and DIFF_FROM the first seed.
+- Parity: today's JavaScript (`c/learned`, `c/patterns`) answers the same random requests as this code, byte for byte, through the WebAssembly: `rulebook/differential/__tests__/learned-screen.test.js` (`DIFF_LEARNED_SEEDS`, default 5,000; `DIFF_LEARNED_FROM`). `learned_screen/requests.rs` holds this code's own random requests (`DIFF_SEEDS`, default 2,000; `DIFF_FROM`): they must reach every family, every kind of history line and every pattern band, and the invariants (the same answer twice, lines newest first, one line per question or pattern) hold. The requests where JavaScript stops with an error or reads another way on purpose (register 130) are answered by this code alone, and held by the exact-answer test `answers_where_javascript_stops_or_reads_its_own_objects` and those invariants.
 - Benchmark: cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture.
 
 Week builder's shared state (typed, convention points 1, 5, 10; PR #803): `engine/src/week_state/` replaces `week_state.rs`. The text keys (`group|day|block` and the like) are now small ids; the other `week_*` files use them, and every step is now typed and split by job.

@@ -1,12 +1,12 @@
-//! Convention point 5: the typed learned screen against the old one ([`super::reference`]),
-//! answer for answer. Every recorded `learnedScreen` case as it is, then seeded random requests
-//! of every call: questions of every family (recorded ones and new ones built part by part, with
-//! escapes, blanks, unknown families and names every JavaScript object holds), answers of every
-//! shape, setups and camp words from the cases, and histories of events and remembered answers
-//! that tie in time, repeat ids, undo, forget patterns and move patterns between bands. Both
-//! answer each; the answers must be equal, byte for byte. The test fails unless the random
-//! requests reach every family, every kind of history line and every pattern band. Then
-//! invariants that don't lean on the old code.
+//! Seeded random requests to the typed learned screen, and what it must keep on any of them
+//! (convention point 5: they stand on their own, apart from any other copy of the screen). The
+//! requests are of every call: questions of every family (recorded ones and new ones built part by
+//! part, with escapes, blanks, unknown families and names every JavaScript object holds), answers of
+//! every shape, setups and camp words from the recorded cases, and histories of events and
+//! remembered answers that tie in time, repeat ids, undo, forget patterns and move patterns between
+//! bands. The tests: the random requests reach every family, every kind of history line and every
+//! pattern band; and the invariants below. Today's JavaScript is held to the same answers on
+//! requests drawn the same way by `rulebook/differential/learnedRequests.js`.
 //!
 //! `DIFF_SEEDS` sets how many random seeds (2,000 by default), `DIFF_FROM` the first seed. Each
 //! seed makes one request of every call.
@@ -30,31 +30,19 @@ use crate::headings::HEADINGS;
 use crate::patterns::{key_part, key_parts};
 use crate::random::Mulberry32;
 
-use super::reference::screen as old;
-
-/// Every call: (name, old, new).
+/// Every call: (name, ask).
 type Ask = fn(&Value) -> Value;
-const CALLS: [(&str, Ask, Ask); 7] = [
-    ("learnedDescribe", old::ask_describe, super::ask_describe),
-    ("learnedRow", old::ask_row, super::ask_row),
-    (
-        "learnedPatternRows",
-        old::ask_pattern_rows,
-        super::ask_pattern_rows,
-    ),
-    ("learnedBuiltIn", old::ask_built_in, super::ask_built_in),
-    ("learnedMatches", old::ask_matches, super::ask_matches),
-    ("learnedIsAnswer", old::ask_is_answer, super::ask_is_answer),
-    ("learnedHistory", old::ask_history, super::ask_history),
+pub(super) const CALLS: [(&str, Ask); 7] = [
+    ("learnedDescribe", super::ask_describe),
+    ("learnedRow", super::ask_row),
+    ("learnedPatternRows", super::ask_pattern_rows),
+    ("learnedBuiltIn", super::ask_built_in),
+    ("learnedMatches", super::ask_matches),
+    ("learnedIsAnswer", super::ask_is_answer),
+    ("learnedHistory", super::ask_history),
 ];
 
-fn call(request: &Value) -> (String, String) {
-    let name = request["call"].as_str().unwrap();
-    let (_, o, n) = CALLS.iter().find(|c| c.0 == name).unwrap();
-    (canonical(&o(request)), canonical(&n(request)))
-}
-
-fn recorded() -> Vec<(String, Value)> {
+pub(super) fn recorded() -> Vec<(String, Value)> {
     let path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulebook/cases/learnedScreen/cases.json");
     let doc: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
@@ -66,23 +54,8 @@ fn recorded() -> Vec<(String, Value)> {
         .collect()
 }
 
-/// Where two texts first part, for the report.
-fn parting(a: &str, b: &str) -> String {
-    let at = a
-        .char_indices()
-        .zip(b.chars())
-        .find(|((_, x), y)| x != y)
-        .map_or(a.len().min(b.len()), |((i, _), _)| i);
-    let from = at.saturating_sub(200);
-    format!(
-        "old …{}\nnew …{}",
-        a.get(from..(at + 200).min(a.len())).unwrap_or(""),
-        b.get(from..(at + 200).min(b.len())).unwrap_or("")
-    )
-}
-
 /// What the recorded cases hold, to draw from.
-struct Pools {
+pub(super) struct Pools {
     questions: Vec<String>,
     answers: Vec<Value>,
     setups: Vec<Value>,
@@ -104,7 +77,7 @@ fn walk<'v>(v: &'v Value, out: &mut Vec<(&'v str, &'v Value)>) {
     }
 }
 
-fn pools(cases: &[(String, Value)]) -> Pools {
+pub(super) fn pools(cases: &[(String, Value)]) -> Pools {
     let mut p = Pools {
         questions: Vec::new(),
         answers: Vec::new(),
@@ -163,12 +136,12 @@ fn pools(cases: &[(String, Value)]) -> Pools {
 }
 
 /// The seeded draws a random request is made with.
-struct Draw<'p> {
-    r: Mulberry32,
-    p: &'p Pools,
+pub(super) struct Draw<'p> {
+    pub(super) r: Mulberry32,
+    pub(super) p: &'p Pools,
 }
 
-const FAMILIES: [&str; 25] = [
+pub(super) const FAMILIES: [&str; 25] = [
     "kind",
     "similar",
     "spellings",
@@ -556,7 +529,7 @@ impl Draw<'_> {
         })
     }
 
-    fn requests(&mut self) -> Vec<Value> {
+    pub(super) fn requests(&mut self) -> Vec<Value> {
         let q = self.question();
         let a = self.answer_for(&q);
         let q = if self.chance(0.05) {
@@ -636,7 +609,7 @@ impl Draw<'_> {
 }
 
 /// What a new answer reached: families asked, groups, line kinds, words of state, pattern bands.
-fn reached(request: &Value, answer: &Value, out: &mut BTreeSet<String>) {
+pub(super) fn reached(request: &Value, answer: &Value, out: &mut BTreeSet<String>) {
     let call = request["call"].as_str().unwrap();
     let first = |s: &str| s.split([' ', '(', ':']).next().unwrap_or("").to_string();
     match call {
@@ -687,7 +660,7 @@ fn reached(request: &Value, answer: &Value, out: &mut BTreeSet<String>) {
 }
 
 /// What every run must reach.
-fn must_reach() -> Vec<String> {
+pub(super) fn must_reach() -> Vec<String> {
     let mut all: Vec<String> = FAMILIES.iter().map(|f| format!("family:{f}")).collect();
     for g in [
         "classify",
@@ -766,25 +739,10 @@ fn must_reach() -> Vec<String> {
 }
 
 #[test]
-fn recorded_cases_answer_the_same() {
-    for (id, ask) in recorded() {
-        let (o, n) = call(&ask);
-        assert!(o == n, "{id}:\n{}", parting(&o, &n));
-    }
-}
-
-#[test]
-fn random_requests_answer_the_same_and_reach_every_rule() {
+fn random_requests_reach_every_rule() {
     let cases = recorded();
     let p = pools(&cases);
-    let seeds: u32 = std::env::var("DIFF_SEEDS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(2000);
-    let from: u32 = std::env::var("DIFF_FROM")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(1);
+    let (seeds, from) = seeds();
     let mut got = BTreeSet::new();
     for seed in from..from + seeds {
         let mut d = Draw {
@@ -792,14 +750,8 @@ fn random_requests_answer_the_same_and_reach_every_rule() {
             p: &p,
         };
         for request in d.requests() {
-            let (o, n) = call(&request);
-            assert!(
-                o == n,
-                "seed {seed}, {}:\n{}\nrequest {request}",
-                request["call"],
-                parting(&o, &n)
-            );
-            reached(&request, &serde_json::from_str(&n).unwrap(), &mut got);
+            let answer = ask_of(&request);
+            reached(&request, &answer, &mut got);
         }
     }
     let missing: Vec<String> = must_reach()
@@ -809,7 +761,25 @@ fn random_requests_answer_the_same_and_reach_every_rule() {
     assert!(missing.is_empty(), "never reached: {missing:?}");
 }
 
-/// Invariants that don't lean on the old code, on the same random requests.
+/// How many seeds (`DIFF_SEEDS`) from which (`DIFF_FROM`).
+pub(super) fn seeds() -> (u32, u32) {
+    let get = |name: &str, default: u32| {
+        std::env::var(name)
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(default)
+    };
+    (get("DIFF_SEEDS", 2000), get("DIFF_FROM", 1))
+}
+
+/// The typed screen's answer to a request.
+pub(super) fn ask_of(request: &Value) -> Value {
+    let name = request["call"].as_str().unwrap();
+    let (_, ask) = CALLS.iter().find(|c| c.0 == name).unwrap();
+    ask(request)
+}
+
+/// Invariants on the typed screen's own answers, on the same random requests.
 #[test]
 fn invariants() {
     let cases = recorded();
@@ -821,10 +791,13 @@ fn invariants() {
         };
         for request in d.requests() {
             let name = request["call"].as_str().unwrap();
-            let (_, _, ask) = CALLS.iter().find(|c| c.0 == name).unwrap();
-            let answer = ask(&request);
+            let answer = ask_of(&request);
             // Same request, same answer.
-            assert_eq!(canonical(&answer), canonical(&ask(&request)), "seed {seed}");
+            assert_eq!(
+                canonical(&answer),
+                canonical(&ask_of(&request)),
+                "seed {seed}"
+            );
             match name {
                 "learnedDescribe" => {
                     let forgotten = answer["forgotten"].as_str().unwrap();
@@ -896,11 +869,11 @@ fn history_invariants(seed: u32, answer: &Value) {
     }
 }
 
-/// Requests the random ones reach too rarely, found by the mutant check: each answers the same.
+/// A request the random ones reach too rarely (found by a machine-made mistake they missed): a
+/// save that undoes a forgotten pattern's marker while an older answer disagrees. The pattern's
+/// band falls, but no demoted line (MEMO-4.1; the guard in `patterns_after`).
 #[test]
-fn pinned_requests_answer_the_same() {
-    // A save that undoes a forgotten pattern's marker while an older answer disagrees: the
-    // pattern's band falls, but no demoted line (MEMO-4.1; the guard in `patterns_after`).
+fn a_save_that_undoes_a_marker_demotes_nothing() {
     let marker_save = json!({
         "call": "learnedHistory", "terms": null, "setup": null,
         "events": [
@@ -913,7 +886,115 @@ fn pinned_requests_answer_the_same() {
             { "answer": "fixed", "question": "kind|Lunch 3", "savedAt": "2026-07-15T09:30:00.000Z" },
         ],
     });
-    let (o, n) = call(&marker_save);
-    assert!(o == n, "{}", parting(&o, &n));
+    let n = canonical(&ask_of(&marker_save));
     assert!(!n.contains("demoted"), "{n}");
+}
+
+/// Two similar names answered "same" make a pattern that says "The same name" (the same request as
+/// the second of `PINNED` in `rulebook/differential/learnedRequests.js`, which today's JavaScript
+/// answers the same way). Found by a machine-made mistake only the old copy's comparison caught.
+#[test]
+fn a_pattern_of_similar_names_answered_same_says_so() {
+    let rows: Vec<Value> = [1, 2]
+        .iter()
+        .map(|i| {
+            json!({
+                "question": "similar|activity|x|y|Swim|swim", "answer": "a",
+                "savedAt": "2026-07-01T12:00:00Z", "byYou": true, "id": format!("r{i}"),
+            })
+        })
+        .collect();
+    let answer = canonical(&ask_of(
+        &json!({ "call": "learnedPatternRows", "terms": [], "rows": rows }),
+    ));
+    assert!(
+        answer.contains("\"title\":\"The same name: “Swim” / “swim” and “Swim” / “swim”\""),
+        "{answer}"
+    );
+}
+
+/// What the core answers where JavaScript stops with an error or reads a name off its own
+/// objects, pinned by exact answers (register 130): `rulebook/differential` leaves these requests
+/// out, so nothing else holds them once the JavaScript goes.
+#[test]
+fn answers_where_javascript_stops_or_reads_its_own_objects() {
+    let describe = |question: &str, answer: &str| {
+        ask_of(&json!({
+            "call": "learnedDescribe", "question": question, "answer": answer,
+            "terms": [], "setup": null,
+        }))
+    };
+    // A "program" key with no list of programs is named by its parts.
+    let a = describe("program", "new");
+    assert_eq!(
+        (a["name"].as_str(), a["answer"].as_str()),
+        (Some("program"), Some("A new program")),
+        "{a}"
+    );
+    // A "change|runsIn" key missing its item, or its weeks.
+    let a = describe("change|runsIn", "keep");
+    assert_eq!(a["name"].as_str(), Some("An item, weeks it runs in"), "{a}");
+    let a = describe("change|runsIn|a:b", "keep");
+    assert_eq!(a["name"].as_str(), Some("b, weeks it runs in"), "{a}");
+    // A name every JavaScript object holds is read as any other name.
+    let a = describe("constructor|x", "a");
+    assert_eq!(
+        (a["group"].as_str(), a["name"].as_str()),
+        (Some("other"), Some("x")),
+        "{a}"
+    );
+    let a = describe("kind|x", "constructor");
+    assert_eq!(a["answer"].as_str(), Some("constructor"), "{a}");
+}
+
+/// Names that make a pattern of lists, of similar names kept apart and of groups: the same
+/// requests as the last five of `PINNED` in `rulebook/differential/learnedRequests.js`, which
+/// today's JavaScript answers the same way.
+#[test]
+fn patterns_of_lists_similar_names_and_groups_say_what_they_are() {
+    let titles = |list: &[(&str, &str)]| {
+        let rows: Vec<Value> = list
+            .iter()
+            .enumerate()
+            .map(|(i, (q, a))| {
+                json!({
+                    "question": q, "answer": a, "savedAt": "2026-07-01T12:00:00Z",
+                    "byYou": true, "id": format!("r{i}"),
+                })
+            })
+            .collect();
+        let answer = ask_of(&json!({ "call": "learnedPatternRows", "terms": [], "rows": rows }));
+        answer
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["title"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        titles(&[
+            ("similar|activity|x|y|Swim|swim", "different"),
+            ("similar|activity|x|y|Golf|golf", "different"),
+        ]),
+        ["Different names: “Golf” / “golf” and “Swim” / “swim”"]
+    );
+    assert_eq!(
+        titles(&[("list|Swim, Golf", "one"), ("list|Arts, Crafts", "one")]),
+        ["Kept as one activity: Arts, Crafts and Swim, Golf"]
+    );
+    assert_eq!(
+        titles(&[
+            ("list|Swim, Golf", "several"),
+            ("list|Arts, Crafts", "several")
+        ]),
+        ["Split into choices: Arts, Crafts and Swim, Golf"]
+    );
+    assert_eq!(
+        titles(&[("split|Bunk 1", "split"), ("split|Bunk 2", "split")]),
+        ["Split into its groups: Bunk 1 and Bunk 2"]
+    );
+    assert_eq!(
+        titles(&[("split|Bunk 1", "keep"), ("split|Bunk 2", "keep")]),
+        ["Kept as one group: Bunk 1 and Bunk 2"]
+    );
 }
