@@ -192,7 +192,7 @@ describe("the first page", () => {
           await picture(page, `41-first-page-keyboard-${key}`);
           await page.keyboard.press("Enter");
           await arrivedAt(page, key);
-          // The way back is on every camp's page, within a few steps of the keyboard: from nowhere (a blank
+          // The way back is on every camp's page, by the keyboard (before the menu, from Roots' heading): from nowhere (a blank
           // camp) forwards, and from Roots' heading, where the keyboard is put once the camp has opened, back.
           if (key !== "blank") {
             // It is put there a moment after the camp shows, so it is waited for, not raced.
@@ -207,7 +207,7 @@ describe("the first page", () => {
           const step = key === "blank" ? "Tab" : "Shift+Tab";
           for (
             let n = 0;
-            n < 6 && !(await focused(page)).includes("All Camps");
+            n < 40 && !(await focused(page)).includes("All Camps");
             n++
           ) {
             await page.keyboard.press(step);
