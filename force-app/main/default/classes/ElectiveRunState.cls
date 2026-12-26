@@ -101,6 +101,7 @@ public with sharing class ElectiveRunState {
     if (days.shown != days.live) {
       shown = new ElectiveTimes(days.shown, run.ElectiveSet__c, groups);
       shown.offer(offerings, openness);
+      shown.closed = closed;
     }
     readChoices();
     if (withSeats) {
