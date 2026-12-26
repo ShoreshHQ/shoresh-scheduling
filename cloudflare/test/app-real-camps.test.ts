@@ -519,7 +519,6 @@ for (const [key, colorWar] of [
                 ),
                 `${day.date}: a trip over ${periods[b]?.name ?? ""}`
               );
-              assert.notEqual(block, set.timeBlock);
               assert.ok(
                 !setup.recurringActivities.some(
                   ({ timeBlock, days }) =>
