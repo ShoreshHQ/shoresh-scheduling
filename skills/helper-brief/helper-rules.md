@@ -18,11 +18,16 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
   There is no `timeout` command.
 - One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests: `skills/helper-brief/heavy-lock.sh take <your worktree's name> "what for"`. If it fails,
-  someone has it: do other work and try again. Two jobs in one worktree need two names. After:
-  `skills/helper-brief/heavy-lock.sh release <the same name>`. Run nothing heavy until `take` has
-  succeeded, and never remove the lock by hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
-  and two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
+  tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
+  background: it joins the line, first come first served, and its end wakes you with the lock yours.
+  Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
+  nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
+  `skills/helper-brief/heavy-lock.sh release <the same name>`.
+- `wait` ends 0: the lock is yours, and only 0 means go. 3: the holder looks gone, has had it for
+  hours, or the lock has no name: tell the coordinator and don't retry. Anything else: not yours.
+- Run nothing heavy until `wait` or `take` has given it to you, and never remove the lock by hand:
+  `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's, and
+  two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
   after checking that the named helper and its job have ended.
 - Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
   held lock looked abandoned for 16 minutes while three helpers waited).
@@ -72,8 +77,14 @@ These take seconds and have each cost a full round when left to GitHub:
 ## Finishing
 
 - A builder pushes, opens the pull request and reports at once, without waiting for the checks, so
-  the review can start beside them. Then it watches them in the foreground (`gh run watch`) and
-  fixes what fails. A Mac job cancelled with no steps is GitHub's shortage, not your code.
+  the review can start beside them. Then it runs
+  `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the background, is woken when every
+  check on that commit has finished, and fixes what fails. A Mac job cancelled with no steps is
+  GitHub's shortage, not your code.
+- Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
+  GitHub (many helpers wait at once, and one rate limit stops them all).
+- `wait-for-run.sh` ends 0: all passed, and only 0 means go. 1: something failed, read it. 3: a newer
+  commit is up, wait for that one. 4: nothing moved for hours, tell the coordinator.
 - A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
