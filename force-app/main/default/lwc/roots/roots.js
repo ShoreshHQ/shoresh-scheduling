@@ -145,6 +145,8 @@ export default class Roots extends LightningElement {
   /** Each pile's order at rest ({ meldKey: [card keys] }), taken once per showing and season. */
   restSnap = null;
   restSeason = null;
+  restFailed = false;
+  settling = false;
 
   /** True while Roots is the screen shown: it reads its table each time it is shown, and again with the season. */
   @api
@@ -238,7 +240,7 @@ export default class Roots extends LightningElement {
       // outlines, and the director is told why the rest is missing (never silently).
       if (mine === this.reading) {
         this.table = null;
-        this.settlePiles(seasonId);
+        this.settlePiles(seasonId, true);
         this.tableRead = true;
         this.refreshHand();
         this.dispatchEvent(
@@ -254,22 +256,35 @@ export default class Roots extends LightningElement {
 
   /**
    * The order each pile rests in, taken from the table once per showing (and season), never again
-   * while Roots stays shown: a card must not jump under someone's eyes (ADR 0020 choice 2).
+   * while Roots stays shown: a card must not jump under someone's eyes (ADR 0020 choice 2). The
+   * pile is drawn before the table arrives, so the one re-order that follows is made at once, not
+   * as a glide: nothing is seen moving, and no card is left part-way. A read that failed settles
+   * nothing for good: a later good read in the same showing still does.
    */
-  settlePiles(seasonId) {
-    if (this.restSnap) {
+  settlePiles(seasonId, failed = false) {
+    if (this.restSnap && !this.restFailed) {
       return;
     }
     const camp = this.camp;
     this.restSeason = seasonId;
+    this.restFailed = failed;
     this.restSnap = Object.fromEntries(
       Object.keys(MELD_REST).map((key) => [key, restOf(key, camp)])
     );
+    let moved = false;
     this.melded.forEach((meld) => {
-      meld.rest = this.restSnap[meld.key] || meld.rest;
+      const next = this.restSnap[meld.key] || meld.rest;
+      moved = moved || next.join() !== meld.rest.join();
+      meld.rest = next;
     });
-    if (this.melded.length && !this.travelKey) {
-      this.layout();
+    if (moved && !this.travelKey) {
+      // A meld held open is fanned by its cards' places, not the pile's order: it moves as usual.
+      this.settling = !this.melded.some((meld) => meld.open);
+      try {
+        this.layout();
+      } finally {
+        this.settling = false;
+      }
     }
   }
 
@@ -316,7 +331,7 @@ export default class Roots extends LightningElement {
             return {
               key: item.key,
               label: item.label,
-              spoken: spokenName(item.key, item.label, camp),
+              spoken: spokenName(item.key, item.label, camp, terms),
               small,
               glimpse: this.faceOf(item.key, camp, f)
             };
@@ -1108,7 +1123,7 @@ export default class Roots extends LightningElement {
       { x, y, r, s, o },
       {
         delay,
-        snap: this.reduced
+        snap: this.reduced || this.settling
       }
     );
   }

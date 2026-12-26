@@ -23,7 +23,10 @@ public with sharing class RootsTable {
     /** The week the schedule cards show: this week, else the first with a draft, else the first. */
     @AuraEnabled
     public Id shownWeekId;
-    /** Weeks with a draft or a published schedule in any program. */
+    /**
+     * Weeks with a draft or a published schedule in any program that holds at least one placed
+     * cell (RootsPlaced): a week generated and then cleared is not built.
+     */
     @AuraEnabled
     public List<Id> builtWeekIds = new List<Id>();
     /**
@@ -36,6 +39,14 @@ public with sharing class RootsTable {
     public Glimpse generated;
     @AuraEnabled
     public Glimpse manual;
+    /**
+     * Whether the shown week's Generated draft, and its Manual draft, hold a placed cell on any
+     * day (not only the day the glimpse draws): which one leads the Schedules pile.
+     */
+    @AuraEnabled
+    public Boolean generatedPlaced = false;
+    @AuraEnabled
+    public Boolean manualPlaced = false;
     @AuraEnabled
     public List<Seat> seats = new List<Seat>();
     /**
@@ -134,10 +145,13 @@ public with sharing class RootsTable {
       WITH USER_MODE
       ORDER BY Program__r.SortOrder__c, Program__r.Name, CreatedDate, Id
     ];
+    Set<Id> placed = RootsPlaced.among(schedules);
     Set<Id> built = new Set<Id>();
     Set<Id> withDraft = new Set<Id>();
     for (Schedule__c schedule : schedules) {
-      built.add(schedule.Week__c);
+      if (placed.contains(schedule.Id)) {
+        built.add(schedule.Week__c);
+      }
       if (schedule.Status__c == DRAFT) {
         withDraft.add(schedule.Week__c);
       }
@@ -148,7 +162,7 @@ public with sharing class RootsTable {
     result.shownWeekId = result.thisWeekId != null
       ? result.thisWeekId
       : (drafted.isEmpty() ? weeks[0].Id : drafted[0]);
-    RootsGlimpses.read(result, schedules);
+    RootsGlimpses.read(result, schedules, placed);
     readVersions(result, seasonId);
     RootsSeats.read(result, seasonId);
     return result;

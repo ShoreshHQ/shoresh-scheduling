@@ -24,6 +24,7 @@ import {
   written
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
+import { holdsPlaced } from "../app/door/placed.ts";
 import { generated, replyTo } from "./engine.ts";
 
 const LWC = path.resolve(
@@ -995,6 +996,12 @@ describe("today's screens' door, over the camp in this tab", () => {
       open(storage);
       const { builtWeekIds, generated } = await roots();
       assert.deepEqual(builtWeekIds, ["w2"]);
+      const flags = (await ask("RootsController.getTable")) as Record<
+        string,
+        unknown
+      >;
+      assert.equal(flags["generatedPlaced"], true);
+      assert.equal(flags["manualPlaced"], false);
       assert.deepEqual(generated?.groups.slice(0, 2), ["Acorns", "Badgers"]);
       assert.equal(generated.rows[0]?.startTime, "08:00");
       assert.deepEqual(generated.rows[1]?.cells[0], {
@@ -1013,6 +1020,25 @@ describe("today's screens' door, over the camp in this tab", () => {
           Origin__c: "Generated"
         }
       ]);
+    });
+
+    // RootsPlaced: a week is built on Roots only when a schedule of it holds a placed cell.
+    it("counts a cell as placed unless setup laid it down", () => {
+      const day = (kind: string, cell: string) =>
+        [
+          {
+            rows: [cell],
+            items: [{ kind, id: null, name: "x" }]
+          }
+        ] as unknown as Parameters<typeof holdsPlaced>[0];
+      assert.equal(holdsPlaced(day("T", ",1")), true);
+      assert.equal(holdsPlaced(day("A", "1,^")), true);
+      assert.equal(holdsPlaced(day("F", "1,^")), false);
+      assert.equal(holdsPlaced(day("R", "1")), false);
+      assert.equal(holdsPlaced(day("A", ",,")), false);
+      // A cell naming no item holds nothing.
+      assert.equal(holdsPlaced(day("A", "2")), false);
+      assert.equal(holdsPlaced([]), false);
     });
 
     it("is never replaced by a beaten save, whatever the build", async () => {

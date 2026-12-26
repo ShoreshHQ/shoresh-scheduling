@@ -64,25 +64,16 @@ export const MELD_REST = {
 /**
  * A meld's three cards at rest, front first. The Schedules pile's front card is the one that holds a
  * schedule for the shown week: Generated Schedule when only it does; when both or neither do, as
- * MELD_REST has it. Roots takes this once each time it is drawn, so no card moves while looked at.
+ * MELD_REST has it. "Holds" is the table's answer (a placed cell on any day of the draft), not what
+ * the card draws, so a week whose first day is a special day still leads. Roots takes this once each
+ * time it is drawn, so no card moves while looked at.
  */
 export function restOf(meld, camp) {
   const rest = MELD_REST[meld] || [];
-  if (
-    meld === "schedules" &&
-    holdsSchedule(camp.generated) &&
-    !holdsSchedule(camp.manual)
-  ) {
+  if (meld === "schedules" && camp?.generatedPlaced && !camp.manualPlaced) {
     return ["generatedSchedule", "manualBuild", ...rest.slice(2)];
   }
   return rest;
-}
-
-/** A day of a draft with something placed in it (a cell with an activity). */
-function holdsSchedule(grid) {
-  return (grid?.rows || []).some((row) =>
-    (row.cells || []).some((cell) => cell.name)
-  );
 }
 
 // ---------- reading the camp ----------
@@ -258,6 +249,8 @@ export function readCamp(setup, table) {
     sets,
     generated: tb.generated || null,
     manual: tb.manual || null,
+    generatedPlaced: !!tb.generatedPlaced,
+    manualPlaced: !!tb.manualPlaced,
     seats: tb.seats || [],
     seatsUnread: !!tb.seatsUnread,
     versions: {
@@ -562,15 +555,26 @@ export function weekWindow(weeks) {
 const weekFill = (wk) => (wk.now ? "fhl" : wk.built ? "f500" : "f400");
 
 /**
+ * A week's bar: the fill above, and for a week set up an edge too (f400 with s500), so it reads as a
+ * filled bar in every mode: in forced colours it is an outline, a scheduled bar solid and this
+ * week's the system highlight (rootsGlimpse.css).
+ */
+const barFill = (wk) => (wk.now || wk.built ? weekFill(wk) : "f400 s500");
+
+/**
  * The whole season as a line, a slice a week told apart as the bars are (this week the highlight,
  * a built week darker, a set-up week lighter), the weeks drawn above it outlined.
  */
 function seasonLine(c, win, x0, x1, y) {
   const n = c.weeks.length;
   const k = (x1 - x0) / n;
-  const out = c.weeks.map((wk, i) =>
-    rect(x0 + i * k, y, Math.max(1, k - 1), 3, 1.5, weekFill(wk))
-  );
+  // This week's slice stands out as it did: 6 px tall and at least 3 wide.
+  const out = c.weeks.map((wk, i) => {
+    if (wk.now) {
+      return rect(x0 + i * k, y - 1.5, Math.max(3, k - 1), 6, 3, weekFill(wk));
+    }
+    return rect(x0 + i * k, y, Math.max(1, k - 1), 3, 1.5, weekFill(wk));
+  });
   out.push(
     rect(x0 + win.from * k - 0.5, y - 2.5, WEEK_WINDOW * k, 8, 4, "fnone s500")
   );
@@ -590,7 +594,7 @@ function weekBars(c, top, h, numbers, win = weekWindow(c.weeks)) {
   list.forEach((wk, i) => {
     const x = weekX(i, n);
     const bw = weekW(n);
-    out.push(rect(x, top, bw, h, 5, weekFill(wk)));
+    out.push(rect(x, top, bw, h, 5, barFill(wk)));
     const label = numbers(i, wk, n);
     if (label) {
       out.push(label);
@@ -1590,7 +1594,7 @@ export function glimpseOf(key, camp, f = 0) {
 }
 
 /** A card's name as a screen reader says it: with what its picture says in words alone. */
-export function spokenName(key, label, camp) {
+export function spokenName(key, label, camp, t) {
   if (key === "electiveSeats" && camp.seatsUnread) {
     return `${label}. ${SEATS_UNREAD}.`;
   }
@@ -1598,7 +1602,10 @@ export function spokenName(key, label, camp) {
     // What the bars say: a week with a schedule is darker, one only set up lighter.
     const done = camp.weeks.filter((w) => w.built).length;
     const rest = camp.weeks.length - done;
-    return `${label}. ${done} with a schedule${rest ? `, ${rest} set up without one` : ""}.`;
+    // In the camp's word for a week, counted as the bars are: "2 weeks with a schedule".
+    const weeks = (n) =>
+      `${n} ${(n === 1 ? t?.s("Week") : t?.p("Week"))?.toLowerCase() || (n === 1 ? "week" : "weeks")}`;
+    return `${label}. ${weeks(done)} with a schedule${rest ? `, ${weeks(rest)} set up without one` : ""}.`;
   }
   return label;
 }

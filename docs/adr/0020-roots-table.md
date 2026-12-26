@@ -4,7 +4,9 @@ Status: accepted (2026-10-24), slice R1 of the Roots redesign (the table); R1.1 
 (2026-10-24): the journey's first frame, long seasons, long names, sparse and huge camps; slice
 R2 (2026-10-24): the "needs a look" hand (choice 10); R2.1 (2026-10-25): the hand always
 whole, at the mock-up's size; R2.2 (2026-10-25): Roots fits a laptop's window (1280 by 800,
-1024 by 768); R2.3 (2026-12-26, Greg): a set-up week is a filled bar and a generated schedule shows on its card (choice 2: Weeks, Generated Schedule; choice 4: the Schedules pile's front card). Design source: Greg's
+1024 by 768); R2.3 (2026-12-26, Greg): a set-up week is a filled bar and a generated schedule shows
+on its card (choice 2: Weeks, Generated Schedule; choice 4: the Schedules pile's front card). Design
+source: Greg's
 approval, wiki `projects/shoresh-scheduling-sf.md` decisions 60 to 68 (68: "this is it"), and the
 approved working mock-up `~/Dev/Shoresh/design-research/roots-approved/` (`needs-a-look.html`,
 `table.css`, `table.js`), which is the spec for look, layout and motion. Replaces ADR 0003 choice 4
@@ -31,15 +33,17 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    padlock, the special-event flag, the link mark, the highlight for this week). No sentences, no
    counts the director already knows. As built from the real data model:
    - **Weeks**: one bar per week, every week filled: a week set up (it always has its dates) the
-     lighter fill (`f400`), a week with a schedule (a draft or a published one) the darker (`f500`),
-     this week in the highlight; the season's first and last day; the year beside the name. Dashed
+     lighter fill (`f400`), a week with a schedule (a draft or a published one holding at least one placed cell: a week
+     generated and then cleared with Start over is not one) the darker (`f500`), this week in the
+     highlight; a set-up bar also has a visible edge (`s500`), so in forced colours it is an outline,
+     a scheduled bar solid and this week's the system highlight; the season's first and last day; the year beside the name. Dashed
      bars are only for a camp with no weeks at all, so a finished set of weeks never looks empty
      (Greg, 2026-12-26). A season of more than 12 weeks would squeeze them into slivers, so it shows 8 bars,
      numbered, from two weeks before this week (else before the first week not built yet), with
      their first and last day, over a line of the whole season (its first and last week number at
      the ends) whose slice for each week is filled the same way, the 8 weeks drawn above outlined on
      it (never filled over a week's own colour). Shrunk aside, the same 8 over the line. The card
-     says in words what its bars say: how many weeks have a schedule and how many are only set up.
+     says in words what its bars say, in the camp's word for a week: how many have a schedule and how many are only set up.
    - **Programs**: each program across Monday to Friday, its days raised, the others an outline.
      (The mock-up drew the ages each program takes; Shoresh keeps no ages, so the days a program
      runs are its real shape.)
@@ -93,7 +97,7 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
 
 3. **One request for the whole table.** Twelve cards are drawn from the season's setup the page
    has already read (`SeasonSetupController`), so they cost nothing. The rest (which weeks have a
-   schedule, the two drafts' day, seats, versions) is one call, `RootsController.getTable`
+   schedule, one query more for `RootsPlaced`, which reads each day's grid as a stream, the two drafts' day, seats, versions) is one call, `RootsController.getTable`
    (`RootsTable`, with `RootsGlimpses` and `RootsSeats`; `with sharing`, every query `WITH USER_MODE`): a fixed number of queries whatever the size of
    the camp (R2 adds, from the same queries, the weeks close at hand and the offerings kept below
    their minimum, for the hand; since ELECT-4.11 the seats card reads its run as Elective seats
@@ -109,9 +113,11 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    (decisions 65a, 67): at rest each meld shows its front card and the tops of the two behind it
    (Camp: Weeks, Divisions, Time blocks; Activities & Events: Activities, Special events,
    Electives; Schedules: Manual Build, Generated Schedule, Saved versions). The Schedules pile's front card is the one
-   that holds a schedule for the shown week (a placed activity): Generated Schedule when only it does,
-   else Manual Build, as listed. Roots takes that order once each time it is shown (and for each
-   season), when its table has been read, and keeps it while it stays shown, so a card never jumps
+   that holds a schedule for the shown week (a placed cell): Generated Schedule when only it does,
+   else Manual Build, as listed ("holds" is `RootsPlaced`: a placed cell on any day, so a week whose first
+   day is a special day still leads). Roots takes that order once each time it is shown (and for each
+   season), when its table has been read; the pile is drawn before the table arrives, so the one re-order is made at
+   once, never as a glide, and a failed read settles nothing for good. It keeps the order while it stays shown, so a card never jumps
    under someone looking at it; the keyboard and spoken order are the menu's, whatever lies in front. The pointer resting on
    a meld for 170 ms, or the cursor entering it, opens it: all its cards in gently arced rows,
    unfolding card after card, while the other melds shrink aside into a column (stacked when the
@@ -203,7 +209,8 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
       or with seats not filled in.
     - **What the table already draws as missing** (choice 2; decision 29, a dashed outline is
       what is missing): a week close at hand (under way today, or starting in the next seven
-      days) with no schedule (the Weeks card's outline bars); activities with no place, also
+      days) with no schedule (its bar the lighter fill, with an edge, never an outline: dashed is for no
+      weeks at all); activities with no place, also
       in a season with no places at all (the desktop treats places as optional, `readiness.js`
       `OPTIONAL_AREAS`, and this card first did too; changed 2026-11-27 after the import battle
       test: an import that reads no places left every activity with none and Roots said "Nothing

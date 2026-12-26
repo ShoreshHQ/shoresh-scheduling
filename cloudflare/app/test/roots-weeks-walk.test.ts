@@ -70,13 +70,67 @@ const front = (page: Page): Promise<string[]> =>
       all.map((one) => one.getAttribute("data-card") ?? "")
     );
 
+/** The room the cards of the closed Schedules pile take, front card first, each [x, y, width, height]. */
+const pile = (page: Page): Promise<number[][]> =>
+  page
+    .locator('c-roots [data-meld="schedules"] [data-card]:not([data-gone])')
+    .evaluateAll((all) =>
+      all
+        .sort(
+          (a, b) =>
+            Number(b.hasAttribute("data-front")) -
+            Number(a.hasAttribute("data-front"))
+        )
+        .map((one) => {
+          const box = one.getBoundingClientRect();
+          return [box.x, box.y, box.width, box.height].map(Math.round);
+        })
+    );
+
+/**
+ * Waits until the Schedules pile stops moving, then checks the front card lies inside its own
+ * pile: its middle is within half a card's width and height of each card behind it. Fails if it
+ * has not come to rest within the time the glide took before this change (about 2.5 s after
+ * Escape, measured 1.4 s on the base and 1.7 s here).
+ */
+async function pileAtRest(page: Page): Promise<void> {
+  let last = "";
+  let boxes: number[][] = [];
+  const began = Date.now();
+  for (; Date.now() - began < 2500;) {
+    boxes = await pile(page);
+    const now = JSON.stringify(boxes);
+    if (now === last) {
+      break;
+    }
+    last = now;
+    await page.waitForTimeout(150);
+  }
+  assert.equal(JSON.stringify(boxes), last, "the pile is still moving");
+  const [front, ...behind] = boxes;
+  assert.ok(front && behind.length === 2, "three cards in the pile");
+  const middle = ([x = 0, y = 0, w = 0, h = 0]: number[]): number[] => [
+    x + w / 2,
+    y + h / 2
+  ];
+  const [fx = 0, fy = 0] = middle(front);
+  behind.forEach((card) => {
+    const [x = 0, y = 0] = middle(card);
+    assert.ok(
+      Math.abs(x - fx) < (front[2] ?? 0) / 2 &&
+        Math.abs(y - fy) < (front[3] ?? 0) / 2,
+      `the front card lies at ${String(fx)}, ${String(fy)}, outside its pile (${JSON.stringify(boxes)})`
+    );
+  });
+}
+
 async function roots(page: Page): Promise<void> {
   await go(page, "roots");
   await opened(page);
   // Coming back opens the meld of the screen just left; Escape rests it, the pile closed.
   await page.waitForTimeout(1000);
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(1800);
+  await pileAtRest(page);
 }
 
 /** Generates the shown week of Generated Schedule, and waits until it is built. */
@@ -210,9 +264,24 @@ describe("Roots shows what is done, walked", () => {
             await page.waitForTimeout(100);
           }
           assert.equal(seen.length, 8);
+          // Outlines, not fills: every bar dashed, and none of the filled kinds among them.
           seen.forEach((one) => {
             assert.match(one, /dash/);
+            assert.doesNotMatch(one, /\bf(400|500|hl)\b/);
           });
+          assert.equal(
+            await page
+              .locator(
+                'c-roots [data-card="weeks"] svg rect.f400, c-roots [data-card="weeks"] svg rect.f500, c-roots [data-card="weeks"] svg rect.fhl'
+              )
+              .evaluateAll(
+                (all) =>
+                  all.filter((one) => Number(one.getAttribute("height")) > 30)
+                    .length
+              ),
+            0,
+            "no filled bar when the camp has no weeks"
+          );
         },
         { at: "try/" }
       ));

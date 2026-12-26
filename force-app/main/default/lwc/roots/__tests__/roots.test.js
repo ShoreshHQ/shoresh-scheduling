@@ -204,7 +204,7 @@ describe("c-roots: the table", () => {
       )
     ).toEqual([
       [
-        "Weeks. 2 with a schedule.",
+        "Weeks. 2 weeks with a schedule.",
         "Programs",
         "Units",
         "Bunks",
@@ -809,7 +809,12 @@ describe("c-roots: the melds move", () => {
 
   describe("the Schedules pile's front card", () => {
     const GENERATED = { ...TABLE.manual };
-    const only = { ...TABLE, manual: null, generated: GENERATED };
+    const only = {
+      ...TABLE,
+      manual: null,
+      generated: GENERATED,
+      generatedPlaced: true
+    };
     const front = (element) =>
       [...meld(element, "schedules").querySelectorAll("[data-card]")]
         .filter((c) => c.hasAttribute("data-front"))
@@ -834,8 +839,16 @@ describe("c-roots: the melds move", () => {
     });
 
     it.each([
-      ["only Manual Build holds one", TABLE],
-      ["both hold one", { ...TABLE, generated: GENERATED }],
+      ["only Manual Build holds one", { ...TABLE, manualPlaced: true }],
+      [
+        "both hold one",
+        {
+          ...TABLE,
+          generated: GENERATED,
+          generatedPlaced: true,
+          manualPlaced: true
+        }
+      ],
       ["neither holds one", { ...TABLE, manual: null }]
     ])("stays Manual Build when %s", async (_, table) => {
       const element = await render(SETUP, { table });
@@ -853,6 +866,79 @@ describe("c-roots: the melds move", () => {
         "generatedSchedule",
         "manualBuild"
       ]);
+    });
+
+    /** The three cards' stack: where the front card rests, and how far the others are from it. */
+    const xy = (element, key) => {
+      const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(
+        card(element, key).style.transform
+      );
+      return [Number(m[1]), Number(m[2])];
+    };
+    const insideItsPile = (element) => {
+      const at = xy(element, front(element)[0]);
+      return ["manualBuild", "generatedSchedule", "schedules"].every((key) => {
+        const [x, y] = xy(element, key);
+        return Math.abs(x - at[0]) < 100 && Math.abs(y - at[1]) < 100;
+      });
+    };
+
+    it("a table that arrives after the pile is drawn puts it in order at once, with no glide", async () => {
+      let arrive;
+      getTable.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      const element = await render(SETUP);
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+      arrive(only);
+      await flush();
+      const at = () => [
+        card(element, "generatedSchedule").style.transform,
+        card(element, "manualBuild").style.transform,
+        card(element, "schedules").style.transform
+      ];
+      const now = at();
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      expect(insideItsPile(element)).toBe(true);
+      run(2000);
+      expect(at()).toEqual(now);
+    });
+
+    it("a table that arrives after Escape leaves the front card in its pile, as soon as before", async () => {
+      let arrive;
+      getTable.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      const element = await render(SETUP);
+      await sized(element);
+      card(element, "manualBuild").focus();
+      run(1000);
+      expect(meld(element, "schedules").hasAttribute("data-open")).toBe(true);
+      element.shadowRoot.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+      run(300);
+      arrive(only);
+      await flush();
+      run(1500);
+      expect(meld(element, "schedules").hasAttribute("data-open")).toBe(false);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      expect(insideItsPile(element)).toBe(true);
+    });
+
+    it("after a read that failed, a later good read in the same showing puts the pile in order, once", async () => {
+      getTable.mockRejectedValue({ body: { message: "Offline" } });
+      const element = await render(SETUP);
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+      getTable.mockResolvedValue(only);
+      element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
+      await flush();
+      run(2000);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      // Read again, now holding Manual Build's: the card in front does not change under the eye.
+      getTable.mockResolvedValue({ ...TABLE, manualPlaced: true });
+      element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
+      await flush();
+      run(2000);
+      expect(front(element)).toEqual(["generatedSchedule"]);
     });
 
     it("does not move while Roots stays shown, only when it is drawn anew", async () => {
