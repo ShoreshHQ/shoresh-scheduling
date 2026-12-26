@@ -28,6 +28,7 @@ import { trialCamps } from "../build/trial-camps.ts";
 import { campFrom } from "./camps/made-up.ts";
 import { mediumCamp } from "./camps/medium.ts";
 import { smallCamp } from "./camps/small.ts";
+import { TEENS_BESIDE_SMALL, withRows } from "./camps/two-programs.ts";
 
 type CampFile = Of<typeof campFile>;
 
@@ -345,11 +346,22 @@ export const withElectivesOpen = (camp: Camp): Camp => ({
   )
 });
 
-/** The tests' camps at the same addresses, small enough to say every cell of. */
+/** The Small Camp, day and all, with a second program. */
+function twoPrograms(): AppCamp {
+  const file = campFrom(smallCamp);
+  return {
+    key: "two-programs",
+    name: "Two Programs",
+    file: { ...file, camp: withRows(file.camp, TEENS_BESIDE_SMALL) }
+  };
+}
+
+/** The tests' camps at the same addresses, small enough to say every cell of; and one with two programs. */
 export const testCamps = (): AppCamp[] => [
   ...trialCamps().map((one) => ({
     ...one,
     file: asFile(withElectivesOpen(campWithTimes(one.key)))
   })),
-  blank
+  blank,
+  twoPrograms()
 ];

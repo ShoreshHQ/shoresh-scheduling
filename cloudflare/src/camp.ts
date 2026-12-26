@@ -4,7 +4,8 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../screens/records/failure.ts";
-import { change, whatToRead } from "../../screens/records/records.ts";
+import { whatToRead } from "../../screens/records/records.ts";
+import { changeSent } from "../../screens/records/sent.ts";
 import { readAs, type Shape } from "../../screens/records/shape.ts";
 import {
   setupChange,
@@ -13,7 +14,12 @@ import {
   weekToStart
 } from "../../screens/records/setup.ts";
 import { printOf, SetupStore } from "../../screens/records/setup-store.ts";
-import { askIn, CampSetupRows, campWordsNow } from "./camp-setup.ts";
+import {
+  askIn,
+  CampSetupRows,
+  campWordsNow,
+  forOtherPrograms
+} from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
 import { logFailure } from "./log.ts";
@@ -34,7 +40,11 @@ export class Camp extends DurableObject {
     super(state, env);
     this.#storage = state.storage;
     this.#tables = this.#broughtUpToDate();
-    this.#weeks = new CampWeeks(state.storage, core);
+    this.#weeks = new CampWeeks(
+      state.storage,
+      core,
+      forOtherPrograms(state.storage)
+    );
   }
 
   #broughtUpToDate(): "ready" | "newer" | "broken" {
@@ -53,7 +63,7 @@ export class Camp extends DurableObject {
   }
 
   save(request: string, person: Person): string {
-    return this.#reply(request, change, (asked) =>
+    return this.#reply(request, changeSent, (asked) =>
       this.#weeks.save(asked, person)
     );
   }

@@ -17,7 +17,8 @@ import {
   hereIn,
   OPEN_SEASON,
   tab,
-  withElectivesOpen
+  withElectivesOpen,
+  written
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
@@ -704,6 +705,7 @@ describe("the campers a camp's file brings", () => {
     assert.ok(first && second);
     keepRow("campers", { ...first, name: "Renamed" });
     camp.keep([{ kind: "campers", id: second.id, row: null }]);
+    await written(camp);
     open();
     await camp.weeks();
     const now = camp.kept("campers");

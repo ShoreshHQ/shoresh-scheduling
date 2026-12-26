@@ -69,7 +69,14 @@ export function doorOver(
     return parts.reduce(together, {});
   });
   const families = made.map((family) => family(here));
-  return families
-    .map(({ answers }) => answers as Row)
+  const answers = families
+    .map((family) => family.answers as Row)
     .reduce(together, {}) as Door;
+  // No screen is told of anything that isn't written.
+  return Object.fromEntries(
+    Object.entries(answers).map(([name, answer]) => [
+      name,
+      (sent) => camp.whole(() => answer(sent))
+    ])
+  );
 }

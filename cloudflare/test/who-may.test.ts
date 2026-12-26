@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import type { Change } from "../../screens/records/records.ts";
+import { asSent } from "../../screens/records/sent.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
@@ -30,13 +30,13 @@ const list = (email: string, role: string): Statement => ({
 });
 
 /** A camp with an admin and a scheduler on its list, and a week built from it, not saved yet. */
-async function made(): Promise<{ local: LocalCamp; change: Change }> {
+async function made(): Promise<{ local: LocalCamp; change: object }> {
   const local = place.camp();
   await local.put(camp);
   await local.run(list(ADMIN, "admin"), list(SCHEDULER, "scheduler"));
   const read = await local.records.read(week);
   assert.ok("answer" in read);
-  return { local, change: generated(read.answer, 1) };
+  return { local, change: asSent(generated(read.answer, 1)) };
 }
 
 type Headers = Record<string, string>;

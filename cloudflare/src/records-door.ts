@@ -7,8 +7,12 @@ import { logFailure } from "./log.ts";
 import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 
-/** The benchmark's large camp saves 5 KB; the core keeps at most 120 KB of notes with a week. */
-export const MOST_BYTES = 512 * 1024;
+/**
+ * Stops a runaway request while it still arrives. A camp's own never comes near: 100 groups with 16 time
+ * blocks for 100 days, built whole with all the notes the core keeps, are about 590 KB. Cloudflare
+ * itself takes 100 MB a request, and 8 MB a stored row (docs/conversion/cloudflare.md).
+ */
+export const MOST_BYTES = 2 * 1024 * 1024;
 
 /** How a reply opens says what it is: camp.ts writes it, `kind` first. */
 function statusOfText(reply: string): number {

@@ -251,7 +251,9 @@ describe("a blank week", () => {
     full = true;
     await assert.rejects(
       blank(),
-      refused("This browser didn't keep it. A private window may keep nothing.")
+      refused(
+        "This browser didn't keep it. Make some room on this device, then try again."
+      )
     );
     full = false;
     assert.equal((await draftOf(ONE)) as unknown, null);

@@ -318,7 +318,7 @@ for (const screen of ["Generated", "Manual"] as const) {
       await assert.rejects(
         apply(source, seen),
         refused(
-          "This browser didn't keep it. Delete old versions to make room."
+          "This browser didn't keep it. Make some room on this device, then try again."
         )
       );
       assert.deepEqual(await weeks.days(screen, TWO), before);

@@ -26,6 +26,12 @@ import {
   type Saved,
   type WhatToRead
 } from "../../screens/records/records.ts";
+import {
+  otherProgramsIn,
+  otherProgramsRequest,
+  type OtherProgramUse
+} from "../../screens/records/other-programs.ts";
+import { PROGRAMS_OWN } from "../../screens/records/rows-of-program.ts";
 import { list, readAs } from "../../screens/records/shape.ts";
 import {
   builtRows,
@@ -117,6 +123,21 @@ function dayOf({ row, items }: KeptDay): Day {
 
 const itemsKept = list(item, Infinity);
 
+/** The most bytes the items of the days one change writes may take, as they are kept: far over any camp's. */
+export const MOST_KEPT = 6_000_000;
+
+/** The first day at which they pass it, or -1. Added up one by one: written out whole they may not fit in memory. */
+function tooBigFrom(days: readonly Pick<Day, "items">[]): number {
+  const bytes = new TextEncoder();
+  let kept = 0;
+  return days.findIndex(({ items }) =>
+    items.some((one) => {
+      kept += bytes.encode(JSON.stringify(one)).byteLength + 1;
+      return kept > MOST_KEPT;
+    })
+  );
+}
+
 function itemsOf(value: SqlStorageValue | undefined): Item[] {
   const items = readAs(itemsKept, kept(value));
   if ("failure" in items) {
@@ -125,13 +146,27 @@ function itemsOf(value: SqlStorageValue | undefined): Item[] {
   return items.answer;
 }
 
+/** What a season's other programs are asked about with (camp-setup.ts reads it). */
+type SetupOf = (season: string) => Parameters<typeof otherProgramsRequest>[0];
+
+/** The rest of a kind's WHERE: a program's own rows only, where it has its own (rows-of-program.ts). */
+function ofProgram(kind: string): string {
+  if (kind === "groups") {
+    return ` AND "division" IN
+           (SELECT "id" FROM "division" WHERE "season" = "group"."season" AND "program" = ?)`;
+  }
+  return PROGRAMS_OWN.some((own) => own === kind) ? ` AND "program" = ?` : "";
+}
+
 export class CampWeeks {
   readonly #storage: DurableObjectStorage;
   readonly #core: Core;
+  readonly #setupOf: SetupOf;
 
-  constructor(storage: DurableObjectStorage, core: Core) {
+  constructor(storage: DurableObjectStorage, core: Core, setupOf: SetupOf) {
     this.#storage = storage;
     this.#core = core;
+    this.#setupOf = setupOf;
   }
 
   #rows(query: string, ...values: SqlStorageValue[]): Row[] {
@@ -157,10 +192,6 @@ export class CampWeeks {
     if (!seasonRow || !programRow || !weekRow) {
       return refused("noSuchWeek", { program, week });
     }
-    if (programs.length > 1) {
-      // Building without knowing which places they fill would double-book them, unsaid.
-      return refused("otherProgramsNotReadYet", { program });
-    }
     const [schedule] = this.#rows(
       `SELECT "revision", "option", "notes" FROM "schedule"
        WHERE "season" = ? AND "program" = ? AND "week" = ?`,
@@ -180,8 +211,9 @@ export class CampWeeks {
       kind,
       this.#rows(
         `SELECT ${columns(setupKinds[kind as keyof typeof TABLES].fields)}
-         FROM "${table}" WHERE "season" = ? ORDER BY "id"`,
-        season
+         FROM "${table}" WHERE "season" = ?${ofProgram(kind)} ORDER BY "id"`,
+        season,
+        ...(ofProgram(kind) === "" ? [] : [program])
       ).map(withYesOrNo)
     ]);
     return {
@@ -207,6 +239,8 @@ export class CampWeeks {
             week
           ) as unknown as Parameters<typeof replacedIn>[1]
         ).map(({ date }) => date),
+        otherPrograms:
+          programs.length > 1 ? this.#otherPrograms(season, program, week) : [],
         schedule: {
           option: schedule["option"],
           notes: kept(schedule["notes"]),
@@ -221,6 +255,28 @@ export class CampWeeks {
         }
       }
     };
+  }
+
+  /** This camp publishes nothing yet, so another program is where setup puts it (PROG-4.3). */
+  #otherPrograms(
+    season: string,
+    program: string,
+    week: string
+  ): OtherProgramUse[] {
+    const request = otherProgramsRequest(
+      this.#setupOf(season),
+      { program, week },
+      []
+    );
+    return request === null
+      ? []
+      : otherProgramsIn(
+          JSON.parse(
+            new TextDecoder().decode(
+              this.#core.ask(new TextEncoder().encode(request)).json
+            )
+          ) as Answer<unknown>
+        );
   }
 
   /** The week's days in order; null when a newer Shoresh wrote one in a way this can't read. */
@@ -282,6 +338,10 @@ export class CampWeeks {
       ...day,
       items: named(day.items)
     }));
+    const big = tooBigFrom(sent);
+    if (big !== -1) {
+      return refused("requestTooBig", { field: `days[${String(big)}].items` });
+    }
     const written = sent.map(({ items, rows }) => ({
       items: JSON.stringify(items),
       rows: JSON.stringify(rows)
@@ -385,7 +445,7 @@ export class CampWeeks {
       setup: textIn(now["setup"]),
       revision: textIn(now["week"]),
       setupName: (kind: Item["kind"], id: string) =>
-        this.#setupName(season, kind, id)
+        this.#setupName(change, kind, id)
     };
     const made = savedByHand(was, change);
     if ("failure" in made) {
@@ -400,15 +460,17 @@ export class CampWeeks {
     if (made.days === was.days) {
       return { answer: { seen } };
     }
+    const changed = made.days.filter((day, d) => day !== was.days[d]);
+    if (tooBigFrom(changed) !== -1) {
+      return refused("requestTooBig", { field: "runs" });
+    }
     const revision = this.#newRevision(
       change,
       person,
       option,
       made.notes && JSON.stringify(made.notes)
     );
-    for (const { date, items, rows, locks } of made.days.filter(
-      (day, d) => day !== was.days[d]
-    )) {
+    for (const { date, items, rows, locks } of changed) {
       this.#rows(
         `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?, "locks" = ?
          WHERE "season" = ? AND "program" = ? AND "week" = ? AND "date" = ?`,
@@ -427,7 +489,7 @@ export class CampWeeks {
 
   /** What setup calls one of the kinds a person places or moves, or undefined. */
   #setupName(
-    season: string,
+    { season, program }: Change,
     kind: Item["kind"],
     id: string
   ): string | undefined {
@@ -442,9 +504,10 @@ export class CampWeeks {
       table === undefined
         ? []
         : this.#rows(
-            `SELECT "name" FROM "${table}" WHERE "season" = ? AND "id" = ?`,
+            `SELECT "name" FROM "${table}" WHERE "season" = ? AND "id" = ?${"FR".includes(kind) ? ` AND "program" = ?` : ""}`,
             season,
-            id
+            id,
+            ...("FR".includes(kind) ? [program] : [])
           );
     return row && textIn(row["name"]);
   }

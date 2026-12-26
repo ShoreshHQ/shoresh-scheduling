@@ -25,6 +25,8 @@ What Salesforce would supply, and who does here:
   times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
   addresses with the tests' camps, which every walk opens unless it asks for `BUILT`. A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
+- **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
+  below.
 - **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
   (what deleting one takes with it). An archived season takes no
   change, whoever asks: `camp.ts` refuses it.
@@ -42,6 +44,8 @@ What Salesforce would supply, and who does here:
   that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
   either way with `test/gestures.ts`.
+- **The oldest browsers it needs:** Chrome or Edge 117, Firefox 125, or Safari 17.4 (`Map.groupBy` and `popover`, the
+  newest things we found it uses; MDN's tables, read 2026-12-25; not tried in ones that old).
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
@@ -90,6 +94,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **A schedule** is a row of the kind `schedules`, found by `ofSchedule(id)`.
 - **What goes together is kept in one step:** `changeSetup` and `camp.records.save` both take `beside`, your own
   rows, kept with it or not at all. What the tab can't keep is refused whole, in plain words.
+- **An answer waits until it is written.** The door does that for every call (`camp.whole`), so a family keeps with
+  `camp.keep` and returns. When the browser can't write it, that call, and any other that read or kept on top of it,
+  is refused, and the camp is again as it was last written.
 - **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
   schedule's id: all kept under it goes when its season, program or week is deleted.
@@ -182,8 +189,42 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (`learned-core.ts` asks it), and a guess whose field is no longer what was guessed is forgotten the next time
   anything reads guesses (`learned-guesses.ts`), where Salesforce does it in the record's own trigger.
 
-A season with more than one program opens in setup, but not its weeks: the store can't read the places another
-program fills yet, and would double-book them.
+A season with more than one program opens each program's weeks with only its own bunks and time blocks. What the
+others do at the same time and place is the core's answer (`screens/records/other-programs.ts`), asked each time a
+week opens: Generate keeps out of it, and a change by hand or Apply to other weeks is kept and shown, as in Salesforce.
+
+## What the browser keeps
+
+- **What:** the camp once anything in it is changed, and the rows added, changed or deleted here. The rows the camp's
+  file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
+  over the old one isn't used, and the page says so once.
+- **How long: a day from when it was chosen, in every browser** (Greg, 2026-12-25; `door/tab.ts`, walked in
+  `test/tab-walk.test.ts`), whether its tab is open, asleep or closed, and however much it is used. Then it is erased,
+  and the first page says so once. A copied tab has the first one's day. A clock set back counts as no time gone by.
+- **Until then** it goes on through a reload, Back and Forward, sleep, a crash and other sites. Closing the tab doesn't
+  erase it, but only the browser's own "reopen closed tab", or bringing its tabs back, shows it again: a new tab, or the
+  address typed again, starts at the first page with no camp.
+- **How it is kept:** in the browser's IndexedDB, sealed (AES-GCM) with a key the browser makes for each camp in each
+  tab, and holds only in that tab's `sessionStorage`. A new tab or another visitor can't read it.
+- **A copied tab:** one page at a time holds a camp (Web Locks), from before it is read. A tab that finds its camp held
+  by another takes a copy under a key of its own, so two open tabs never write to the same one. If a sleeping tab is
+  copied, it wakes with what the copy changed by then, whether the copy is still open or closed.
+- **As a log:** each save adds one record, all or nothing. Every record is sealed to its place, so one missing,
+  repeated or moved is found as damage, and then none of it is used. A long log is folded into one record after a
+  second with no save.
+- **What repeats inside it isn't packed:** packing takes 16.0 million characters to 3.8, but opens them in 23 ms, not
+  13, and holds the page 115 ms at each fold (2026-12-25, on a Mac). It would save only disk.
+- **What stays on the disk, and how long:** the sealed records, with a random id and when the camp was chosen, up to a
+  day from then. Any open page of the app deletes, each minute, every camp whose day is up. They stay longer, sealed,
+  only if the app isn't opened again in that browser.
+- **The key can outlast the tab:** the browser saves `sessionStorage` on the disk to bring tabs back, and may leave it
+  there for a while. The app won't use it after the day, but someone who takes the whole
+  browser profile could. Deleted records and keys can still be in that profile until the browser clears them from its files, which can be later.
+- **Limits we accept:** a clock that was ahead when the camp was chosen, and is put right later, gives it more than a
+  day. A save under way at the moment the day ends can put the sealed records back until the next minute's look. When
+  the day ends with no connection, the key stays in the tab until a page of ours opens there.
+- **A browser that keeps nothing** (no IndexedDB, or it refuses): the camp works in memory, and the page says once that
+  a reload loses the changes. One that has no more room refuses the save in a sentence.
 
 ## Before this goes online for people to use
 

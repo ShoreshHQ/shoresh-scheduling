@@ -917,7 +917,7 @@ describe("a delete that waits its turn", () => {
 });
 
 describe("a tab that is full", () => {
-  it("still knows after a reload that this camp fills it", async () => {
+  it("refuses a change after a reload too, and keeps what was there", async () => {
     let isFull = false;
     const storage = tab(() => isFull);
     open(storage);
@@ -926,7 +926,9 @@ describe("a tab that is full", () => {
     isFull = true;
     await assert.rejects(
       save({ id: "bows", name: "Bows", seenName: "Arrows" }),
-      says("This browser didn't keep it. Delete old versions to make room.")
+      says(
+        "This browser didn't keep it. Make some room on this device, then try again."
+      )
     );
     assert.equal(linkedNamed("bows").name, "Arrows");
   });

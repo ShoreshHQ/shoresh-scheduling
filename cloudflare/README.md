@@ -83,6 +83,8 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `requests.test.ts`           | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards                                                                                              |
 | `records.test.ts`            | What every place that keeps records must do; every rulebook week they can hold, saved and read back; saves that are wrong, cut off by a crash, or sent twice                                                                           |
 | `setup-store.test.ts`        | What every place that keeps setup must do, in the browser and in the camp's tables; a save cut off at any table or by a crash; who may; the biggest request                                                                            |
+| `other-programs.test.ts`     | Every rulebook case with other programs, through the page's own request; and as a whole camp with a real second program                                                                                                                |
+| `app-two-programs.test.ts`   | The app with two programs that share a dock: opened, built, changed by hand, published, restored, applied                                                                                                                              |
 | `core-refuses.test.ts`       | The core stops or refuses part way through a save: nothing is kept, and the same save works later, in the camp's tables and in the tab                                                                                                 |
 | `by-hand-records.test.ts`    | What every place that keeps records must do with a change by hand, a Lock and an Unlock, in the camp's own store                                                                                                                       |
 | `by-hand-stand-in.test.ts`   | The stand-in the next two use does just the same                                                                                                                                                                                       |
@@ -279,6 +281,11 @@ Cloudflare's published limits, read 2026-12-24
 | Memory                   | 128 MB | 128 MB                                |
 
 Going over 10 ms now and then is let through; "consistently" is not, and the request is stopped.
+
+Saving a week costs the Worker in front about 4 ms, and the camp's own object 1 to 2 ms for 60 groups with 10 time
+blocks for 5 days, 12 ms for 56 days, and 90 ms when all 56 days are changed by hand in one step (a Mac, 2026-12-25).
+Whether a free account's object has 10 ms or 30 seconds is not plain from Cloudflare's pages:
+`docs/conversion/cloudflare.md`, "What it costs".
 
 Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51597749226; every later
 run prints its own). A cell is one group in one time
