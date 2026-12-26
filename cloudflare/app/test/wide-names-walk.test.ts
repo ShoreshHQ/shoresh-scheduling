@@ -155,7 +155,8 @@ async function slimWalk(
   within: Locator,
   label: string,
   least: number,
-  which = ".cell_slim, .cell_across"
+  which = ".cell_slim, .cell_across",
+  leastPartial = 0
 ): Promise<void> {
   const slim = within.locator(
     which
@@ -221,9 +222,126 @@ async function slimWalk(
     }
   }
   assert.deepEqual(problems, [], `${label}: names off`);
+  assert.ok(
+    partials >= leastPartial,
+    `${label}: ${String(partials)} partly scrolled cells checked, wanted ${String(leastPartial)}`
+  );
   console.log(
     `${label}: ${String(partials)} partly scrolled cells held inside their visible part; worst middle gap left ${String(worst.left)} middle ${String(worst.middle)} right ${String(worst.right)}`
   );
+}
+
+/**
+ * Cells both across the bunks and down several periods: scrolled down and sideways, the name is
+ * inside the part of the cell in view, both ways. Returns how many such cells it walked.
+ */
+async function tallWalk(
+  page: Page,
+  within: Locator,
+  label: string
+): Promise<number> {
+  const tall = within.locator("c-schedule-grid .cell_across.cell_down");
+  const count = await tall.count();
+  const problems: string[] = [];
+  for (let one = 0; one < count; one += 1) {
+    for (const at of AT) {
+      for (const down of [0.25, 0.5, 0.75, 1]) {
+        const got = await tall.nth(one).evaluate(
+          (each, { where, fraction }) => {
+            const up = (element: Element): Element | null => {
+              const root = element.getRootNode();
+              return (
+                element.parentElement ??
+                (root instanceof ShadowRoot ? root.host : null)
+              );
+            };
+            let holder: Element | null = up(each);
+            while (
+              holder !== null &&
+              !(
+                holder.scrollHeight > holder.clientHeight &&
+                /auto|scroll/.test(getComputedStyle(holder).overflowY)
+              )
+            ) {
+              holder = up(holder);
+            }
+            const scroller = holder ?? document.documentElement;
+            const room = scroller.scrollWidth - scroller.clientWidth;
+            scroller.scrollLeft =
+              where === "left" ? 0 : where === "right" ? room : room / 2;
+            const area = scroller.getBoundingClientRect();
+            const cell = each.getBoundingClientRect();
+            // Down until the cell's top is `fraction` of the way out of view.
+            const header = each
+              .closest("[data-id=schedule-grid]")
+              ?.querySelector(".grid_header")
+              ?.getBoundingClientRect().bottom;
+            scroller.scrollTop +=
+              cell.top - (header ?? area.top) + fraction * (cell.height - 30);
+            const grid = each.closest("[data-id=schedule-grid]");
+            const times = grid?.querySelector(".row-head");
+            const names = grid?.querySelector(".grid_header");
+            const after = each.getBoundingClientRect();
+            const said = each
+              .querySelector(".cell-said")
+              ?.getBoundingClientRect();
+            if (!said) {
+              return null;
+            }
+            const view = {
+              left: Math.max(
+                area.left + scroller.clientLeft,
+                after.left,
+                times ? times.getBoundingClientRect().right : 0
+              ),
+              right: Math.min(
+                area.left + scroller.clientLeft + scroller.clientWidth,
+                after.right
+              ),
+              top: Math.max(
+                area.top,
+                after.top,
+                names ? names.getBoundingClientRect().bottom : 0
+              ),
+              bottom: Math.min(area.bottom, after.bottom, window.innerHeight)
+            };
+            return {
+              said,
+              view,
+              cellHeight: after.height,
+              extra: `area.top ${String(area.top)} names-h ${getComputedStyle(each.closest(".frame-scroll") ?? each).getPropertyValue("--names-h")} header ${JSON.stringify(names?.getBoundingClientRect())}`
+            };
+          },
+          { where: at, fraction: down }
+        );
+        await page.waitForTimeout(60);
+        if (got === null) {
+          continue;
+        }
+        const { said, view, extra } = got;
+        const fits =
+          // Room for the name and the gap above it and the cell's padding below it.
+          view.bottom - view.top >= said.height + 24 &&
+          view.right - view.left >= said.width;
+        if (
+          fits &&
+          (said.top < view.top - 1 ||
+            said.bottom > view.bottom + 1 ||
+            said.left < view.left - 1 ||
+            said.right > view.right + 1)
+        ) {
+          problems.push(
+            `${label} tall ${String(one)} ${at} ${String(down)}: name ${JSON.stringify({ l: said.left, r: said.right, t: said.top, b: said.bottom })} outside ${JSON.stringify(view)} ${extra}`
+          );
+        }
+      }
+    }
+    await tall.nth(one).scrollIntoViewIfNeeded();
+    await picture(page, `tall-wide-cell-${label}-${String(one)}`);
+  }
+  assert.deepEqual(problems, [], `${label}: tall wide names off`);
+  console.log(`${label}: ${String(count)} cells across and down walked`);
+  return count;
 }
 
 describe("a cell across the bunks, walked", () => {
@@ -332,6 +450,62 @@ describe("a cell across the bunks, walked", () => {
       { at: "try/" }
     ));
 
+  it("a cell across the bunks and down several periods keeps its name in the part in view, scrolled down and sideways, and in print", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await page.getByRole("link", { name: "Medium Camp" }).click();
+        await page.waitForURL("**/try/medium/");
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        // Wednesday has a locked event over six bunks and three periods.
+        await week.within
+          .locator('[data-id="day-pills"] button')
+          .nth(2)
+          .click();
+        await page.waitForTimeout(600);
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 700 });
+          await page.waitForTimeout(400);
+          const walked = await tallWalk(
+            page,
+            week.within,
+            `tall-${String(width)}`
+          );
+          assert.ok(walked >= 1, `${String(width)}: a cell across and down`);
+        }
+        // Print: the name is where it was, inside its cell.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ media: "print" });
+        await page.waitForTimeout(300);
+        const printed = await week.within
+          .locator("c-schedule-grid .cell_across.cell_down")
+          .first()
+          .evaluate((cell) => {
+            const said = cell.querySelector(".cell-said");
+            const inside = cell.getBoundingClientRect();
+            const name = said?.getBoundingClientRect();
+            return {
+              in:
+                !!name &&
+                name.left >= inside.left - 1 &&
+                name.right <= inside.right + 1 &&
+                name.top >= inside.top - 1 &&
+                name.bottom <= inside.bottom + 1,
+              name,
+              inside
+            };
+          });
+        await picture(page, "tall-wide-cell-print");
+        await page.emulateMedia({ media: "screen" });
+        assert.ok(printed.in, `in print the name is inside its cell`);
+      },
+      { at: "try/" }
+    ));
+
   // Drawn as one slim line only where nothing can be edited: the Saved versions screen, a week once published.
   it("an all-camp row (Lunch, Morning Circle, Pack Up), locked or not, keeps its name in the middle of the part in view", () =>
     chrome.walked(
@@ -395,9 +569,11 @@ describe("a cell across the bunks, walked", () => {
   // Color War as the week shows it (feat/camp-events data): whole-camp rows (Morning Circle, Lunch)
   // and wide rows ("Color War Opening", "Final Ceremony"), on Generated Schedule and, once the week is
   // published, on Saved versions, where the whole-camp rows are one slim line.
-  for (const [key, camp, weekAt, dayAt, day] of [
-    ["medium", "Medium Camp", 7, 4, "Week 8 Friday"],
-    ["small", "Small Camp", 6, 2, "Week 7 Wednesday"]
+  // The last number: partly scrolled cells the walk must have checked (the Small Camp's cells all
+  // span the whole camp, so none is ever partly scrolled out).
+  for (const [key, camp, weekAt, dayAt, day, partly] of [
+    ["medium", "Medium Camp", 7, 4, "Week 8 Friday", 1],
+    ["small", "Small Camp", 6, 2, "Week 7 Wednesday", 0]
   ] as const) {
     it(`Color War (${camp}, ${day}) keeps every whole-camp and wide row's name in the middle of the part in view`, () =>
       chrome.walked(
@@ -420,7 +596,14 @@ describe("a cell across the bunks, walked", () => {
             .nth(dayAt)
             .click();
           await page.waitForTimeout(800);
-          await slimWalk(page, week.within, `colorwar-${key}-generated`, 3);
+          await slimWalk(
+            page,
+            week.within,
+            `colorwar-${key}-generated`,
+            3,
+            undefined,
+            partly
+          );
           await page.setViewportSize({ width: 1440, height: 900 });
           await week.out.publish();
           const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
