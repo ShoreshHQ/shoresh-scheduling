@@ -150,7 +150,12 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
           // What an older build left inside the resources folder.
           fs.mkdirSync(path.join(parent, "Connector.old"));
           const stopped = kill(dir, at);
-          expect(stopped.signal).toBe("SIGKILL");
+          // Windows has no signals: a killed program ends with 1 and, unlike a crash, says nothing.
+          if (process.platform === "win32") {
+            expect([stopped.status, String(stopped.stderr)]).toEqual([1, ""]);
+          } else {
+            expect(stopped.signal).toBe("SIGKILL");
+          }
           // Stopped: sf finds the old folder whole, the new one whole, or none (and then stops).
           expect(
             fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null
@@ -349,7 +354,10 @@ writeFolder({ "a.md": "A" }, process.argv[1]);`;
       expect(touched()).toBe(before);
       Object.defineProperty(process, "platform", platform);
       writeFolder({ "connector.js": connector }, dir);
-      expect(fs.statSync(file).mode & 0o111).not.toBe(0);
+      // A real Windows has no execute bit to put right.
+      if (process.platform !== "win32") {
+        expect(fs.statSync(file).mode & 0o111).not.toBe(0);
+      }
     } finally {
       Object.defineProperty(process, "platform", platform);
       fs.rmSync(to, { recursive: true, force: true });
