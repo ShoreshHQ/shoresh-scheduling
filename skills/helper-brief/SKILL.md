@@ -18,8 +18,9 @@ Don't copy those rules into the brief.
    after piece re-read over 100 million tokens each).
 2. **A new or redesigned screen starts with one picture.** Before building it, the helper makes a
    picture from the app's own parts, with real-looking made-up data, in its fullest state, at 1440 and
-   390. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
-   Greg's yes; any later change to the look goes back the same way (2026-12-24 and 12-25: four screens
+   390, made where `helper-rules.md` says pictures are made. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
+   Greg's yes; any later change a person would see in its
+   layout, colors or words goes back the same way (2026-12-24 and 12-25: four screens
    were built whole, then sent back).
 3. **Write the brief**, in this order:
    - First line: "Read `skills/helper-brief/helper-rules.md` in full and follow it", with the path
@@ -32,8 +33,8 @@ Don't copy those rules into the brief.
      long runs.
    - What not to touch, and which other pieces are being built beside it.
    - Where this piece is most likely to go wrong.
-4. **Pick the model: Sonnet, or Haiku for searches and docs.** The top model needs its reason written
-   in the brief's first lines: new scheduling rules, a proof, the design of a new part, or the first
+4. **Pick the model: Sonnet for building and second looks, Haiku for searches and docs.** The top
+   model needs its reason on the brief's second line: any change to how the engine schedules, a proof, the design of a new part, or the first
    review of tricky logic (2026-12-25: 8 of every 10 steps ran on the top model out of habit).
 5. **For a review**, add:
    - A fresh helper that built none of it, told what the change is for. The builder's results are
