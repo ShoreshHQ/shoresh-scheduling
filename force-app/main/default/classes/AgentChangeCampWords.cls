@@ -3,7 +3,7 @@
  * screen saves them, through an agent or the command line (docs/protocol/api.md API-1.56). Web
  * address /v1/change_camp_words, POST {season, words, seen}: words and seen by Shoresh's word
  * ("Group"), each "singular / plural", or (blank) for Shoresh's own word. It is the screen's own
- * save (CampLabels.save, as SeasonSetupController.saveCampLabels), done only while each word changed is still what the
+ * save (CampLabelSaves.save, as SeasonSetupController.saveCampLabels), done only while each word changed is still what the
  * AI read, capitals and all, with the camp's words locked by that save (CORE-6.26); otherwise
  * refused (409), nothing saved.
  */
@@ -76,7 +76,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
    */
   private static void save(Id campId, List<CampLabels.TermLabel> changed) {
     try {
-      CampLabels.save(campId, changed);
+      CampLabelSaves.save(campId, changed);
     } catch (CampLabelSaves.ChangedException e) {
       throw new AgentWeeks.ConflictException(
         'Someone else changed the camp\'s word for "' +

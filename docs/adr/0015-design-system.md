@@ -96,7 +96,8 @@ than cut off, and a solid dot field for Roots' table._
    name (14 px, 600) and the season shown (secondary), then a full-width hairline, Roots with its
    sprout, and the sections with their titles in small mono capitals. Every row is one item tall
    (32); words at rest are secondary, the screen shown is raised and in the value style, and
-   entries under a section title sit in from it with a highlight dot beside the one shown.
+   entries under a section title sit in from it. The one shown has no dot: the raised box says it
+   (Greg, 2026-12-26).
    Entries not built yet or needing a season stay, quieter, with their words for screen readers
    (unchanged). The desktop's marks stay (`!` Needed in the text colour, `✓` Done in the
    highlight): bronze is not one of the three colours. The frame is one piece: the season row on
@@ -498,7 +499,7 @@ mark. These choices above are superseded; the text above is kept as it was decid
   3:1 or better on every surface and on the bronze tint (WCAG 1.4.11; the lighter
   `--shoresh-caution` measured 2.70 to 3.31 and stays for borders only). The corner shape now
   means Guessed only (`.shoresh-guess-mark`, `c-shoresh-guess-mark`).
-- **Choice 8 (the menu):** the desktop's `!` Needed is the bronze dot, with no words beside it
+- **Choice 8 (the menu; withdrawn, see below):** the desktop's `!` Needed is the bronze dot, with no words beside it
   ("Needs a look" on hover and read out); `✓` Done stays in the highlight. Bronze is therefore a
   mark colour beside the three colours: for marks and borders, never words or fills. **Changed
   since: setup** has its own mark, a hollow ring in the mark bronze (`.shoresh-changed-mark`), on
@@ -510,3 +511,38 @@ mark. These choices above are superseded; the text above is kept as it was decid
 Rules: CORE-6.12 (one phrase, its count what is left), CORE-6.13 (no zero that asks for
 attention), CORE-6.14 (one mark, one meaning) in `docs/protocol/core.md`; the marks' contrast is
 tested in `shoreshTokens.test.js`.
+
+## Amendment (2026-12-26, the schedule screens' one dot)
+
+Greg, pointing at the bronze dot on the Music tile in Generated Schedule's drawer, 2026-12-26: "see
+the dot on music in this picture - it goes. the only dot I want to see is the one on publish". And,
+about problems left after a rainy day: "that is what we are supposed to know and to do. we cannot
+solve everything, we can help make the choice knowable". These supersede the text above wherever it
+promises a dot on a schedule screen; the text is kept as it was decided.
+
+- **The schedule screens** (Generated Schedule, Manual Build, a special day's or event's schedule)
+  **draw no dot except Publish's "Changed since published".** Gone: the drawer tiles' dot (an
+  activity over its limit), the Build menu's row, the over rows in its list, the not-placed and
+  left-out lists' dots, the typing box's _Not set up for <bunk>_ dot, the special schedule's overlap
+  and same-name dots, and the schedule menu's _Changed since: setup_ ring on the entry and at the
+  foot (the ring, `.shoresh-changed-mark`, is no longer drawn anywhere). Choice 8's ring is
+  superseded the same way.
+- **The words stay (CORE-6.1).** The Build menu's list still names each problem and takes you to
+  its cell. Where a dot carried words they are plain text: the not-placed and left-out lists open
+  with them, the typing box's option says _Not set up for <bunk>_ beside its name, a period's or
+  station's row says _Overlaps another Period_ or _Same name as another_ beside its name, and a
+  tile says it over its limit in its spoken name. No badge, icon, colour or border takes a dot's
+  place.
+- **Other screens' dots stay** (setup, Elective Seats, imports, versions) until Greg decides, with one
+  exception that is shared. The chosen row of a pop-up menu had a green dot; the same day (Greg: "the
+  only dot I want to see is the one on publish") it became the check mark the left menu draws for
+  Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as
+  checked (`aria-checked`). One rule, `.scheduler-pop-row[aria-checked="true"]`, draws it, so it
+  changed in every menu built from that row: every picker (`c-rail-picker`) on Generated
+  Schedule, Manual Build, Saved versions, Elective Seats and Choices import, Build's options on
+  Generated Schedule, and Elective Seats' Versions rows (the Edit menus have no checked rows).
+  Their dots other than that one are unchanged.
+  "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening
+  Update to match setup; `read_week_checks` lists it first too, on the same condition.
+
+Rule: CORE-6.14 in `docs/protocol/core.md`.

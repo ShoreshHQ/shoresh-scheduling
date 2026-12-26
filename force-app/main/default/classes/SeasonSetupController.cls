@@ -50,7 +50,7 @@ public with sharing class SeasonSetupController {
   @AuraEnabled
   public static String campWordsBlockedReason(Id campId) {
     TermsGate.require();
-    return CampLabels.whyCannotEdit(campId);
+    return CampLabelSaves.whyCannotEdit(campId);
   }
 
   @AuraEnabled
@@ -114,12 +114,12 @@ public with sharing class SeasonSetupController {
     List<CampLabels.TermLabel> labels
   ) {
     TermsGate.require();
-    String blocked = CampLabels.whyCannotEdit(campId);
+    String blocked = CampLabelSaves.whyCannotEdit(campId);
     if (blocked != null) {
       throw ScreenErrors.of(blocked);
     }
     try {
-      return CampLabels.save(campId, labels);
+      return CampLabelSaves.save(campId, labels);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }

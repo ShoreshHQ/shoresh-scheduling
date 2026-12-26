@@ -23,8 +23,8 @@
  * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 10
  * minutes, or (running every class) coverage is below 75% in all or below 90% in any one class
  * (a class pinned lower in scripts/apex-coverage-floors.json: below its floor). Every class's
- * coverage is printed, lowest first. While the shared org is busy (another run or deploy), a
- * class waits and tries again, for up to 3 minutes.
+ * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
+ * Salesforce answers with its maintenance page, a class waits and tries again, for up to 3 minutes.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -184,15 +184,19 @@ async function tooling(path, init = {}, retried = false, api = "tooling") {
 }
 
 const BUSY_RETRIES = 6;
-const BUSY_WAIT_MS = 30 * 1000;
+const BUSY_WAIT_MS = Number(process.env.WAIT_BUSY_MS) || 30 * 1000; // tests shorten it
 
-/** The org is busy with another test run or deploy (shared org): worth waiting for. */
+/**
+ * The org is busy with another test run or deploy (shared org), or Salesforce answered with its
+ * maintenance page instead of a result (one lost class failed an hour's run, 2026-12-26). Neither
+ * says anything about the class: worth waiting for.
+ */
 function orgBusy(out) {
+  const said = `${out.body.name || ""} ${out.body.message || ""}`;
   return (
-    !out.ok &&
-    /ORG_ADMIN_LOCKED|admin operation already in progress/i.test(
-      `${out.body.name || ""} ${out.body.message || ""}`
-    )
+    (!out.ok &&
+      /ORG_ADMIN_LOCKED|admin operation already in progress/i.test(said)) ||
+    /^\s*(HTTP \d+\s+)?<html[\s\S]*down for maintenance/i.test(said)
   );
 }
 
@@ -224,7 +228,9 @@ async function readNamespace() {
 async function runClass(name) {
   let out = await runOnce(name);
   for (let attempt = 1; attempt <= BUSY_RETRIES && orgBusy(out); attempt++) {
-    console.log(`      (test org busy; trying ${name} again in 30 seconds)`);
+    console.log(
+      `      (test org busy or down for maintenance; trying ${name} again in ${BUSY_WAIT_MS / 1000} seconds)`
+    );
     await pause(BUSY_WAIT_MS);
     out = await runOnce(name);
   }

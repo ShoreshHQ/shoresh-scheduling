@@ -33,7 +33,7 @@
 }
 
 .title:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .title:focus-visible {
@@ -82,7 +82,7 @@
 }
 
 .weeks-scroll:focus {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .weeks-scroll:focus-visible {

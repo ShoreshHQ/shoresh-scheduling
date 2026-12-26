@@ -38,32 +38,6 @@ private class AgentImportsTest {
     };
   }
 
-  /** One request to a door; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static String activities(Id seasonId, String name) {
     return JSON.serialize(
       ImportTestPlans.listPlan(
@@ -115,7 +89,7 @@ private class AgentImportsTest {
       Id seasonId = camp();
       String seen = seenNow();
       Test.startTest();
-      List<Object> saved = ask(
+      List<Object> saved = AgentAskFirstTestCalls.ask(
         new AgentImportList(),
         'POST',
         save(seen, activities(seasonId, 'Canoeing'))
@@ -123,7 +97,7 @@ private class AgentImportsTest {
       Integer saving = Limits.getQueries();
       Test.stopTest();
       // The setup changed with that save: the review read before it is refused.
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentImportList(),
         'POST',
         save(seen, activities(seasonId, 'Kayaking'))
@@ -156,17 +130,17 @@ private class AgentImportsTest {
       String seen = seenNow();
       Id other = TestData.camp('Other (made up)').Id;
       Test.startTest();
-      List<Object> wrong = ask(
+      List<Object> wrong = AgentAskFirstTestCalls.ask(
         new AgentImportList(),
         'POST',
         save('0000000000000000', activities(seasonId, 'Canoeing'))
       );
-      List<Object> none = ask(
+      List<Object> none = AgentAskFirstTestCalls.ask(
         new AgentImportList(),
         'POST',
         save('', activities(seasonId, 'Canoeing'))
       );
-      List<Object> elsewhere = ask(
+      List<Object> elsewhere = AgentAskFirstTestCalls.ask(
         new AgentImportList(),
         'POST',
         save(seen, activities(other, 'Canoeing'))
@@ -202,7 +176,7 @@ private class AgentImportsTest {
       List<Object> first = read(true);
       String seen = (String) ((Map<String, Object>) first[1]).get('seen');
       Test.startTest();
-      List<Object> saved = ask(
+      List<Object> saved = AgentAskFirstTestCalls.ask(
         new AgentImportWorksheet(),
         'POST',
         save(seen, plan)
@@ -241,7 +215,7 @@ private class AgentImportsTest {
       List<Object> first = read(true);
       String seen = (String) ((Map<String, Object>) first[1]).get('seen');
       Test.startTest();
-      List<Object> saved = ask(
+      List<Object> saved = AgentAskFirstTestCalls.ask(
         new AgentImportWorksheet(),
         'POST',
         save(seen, plan)
@@ -272,23 +246,31 @@ private class AgentImportsTest {
         .importId;
       Map<String, Object> asked = new Map<String, Object>{ 'season' => SEASON };
       Test.startTest();
-      List<Object> listed = ask(new AgentReadLastImports(), 'GET', asked);
-      List<Object> earlier = ask(
+      List<Object> listed = AgentAskFirstTestCalls.ask(
+        new AgentReadLastImports(),
+        'GET',
+        asked
+      );
+      List<Object> earlier = AgentAskFirstTestCalls.ask(
         new AgentUndoImport(),
         'POST',
         new Map<String, Object>{ 'season' => SEASON, 'seen' => older }
       );
-      List<Object> undone = ask(
+      List<Object> undone = AgentAskFirstTestCalls.ask(
         new AgentUndoImport(),
         'POST',
         new Map<String, Object>{ 'season' => SEASON, 'seen' => last }
       );
-      List<Object> again = ask(
+      List<Object> again = AgentAskFirstTestCalls.ask(
         new AgentUndoImport(),
         'POST',
         new Map<String, Object>{ 'season' => SEASON, 'seen' => last }
       );
-      List<Object> after = ask(new AgentReadLastImports(), 'GET', asked);
+      List<Object> after = AgentAskFirstTestCalls.ask(
+        new AgentReadLastImports(),
+        'GET',
+        asked
+      );
       Test.stopTest();
       Assert.areEqual(200, listed[0], String.valueOf(listed[1]));
       String said = (String) listed[1];
@@ -331,7 +313,7 @@ private class AgentImportsTest {
       // Asked first, not yet undone.
       AgentRequest.answer(new AgentUndoImport());
       String undo = RestContext.response.responseBody.toString();
-      List<Object> listed = ask(
+      List<Object> listed = AgentAskFirstTestCalls.ask(
         new AgentReadLastImports(),
         'GET',
         new Map<String, Object>{ 'season' => SEASON }
@@ -399,7 +381,7 @@ private class AgentImportsTest {
       String other = String.valueOf(last).left(15).swapCase();
       Assert.isFalse(String.valueOf(last).left(15).equals(other));
       Test.startTest();
-      List<Object> answer = ask(
+      List<Object> answer = AgentAskFirstTestCalls.ask(
         new AgentUndoImport(),
         'POST',
         new Map<String, Object>{ 'season' => SEASON, 'seen' => other }

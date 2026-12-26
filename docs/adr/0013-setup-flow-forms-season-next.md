@@ -191,7 +191,7 @@ real-browser behaviour is still to be checked by hand (Known limits).
 22. **Camp words' read-only reason is short and names no Salesforce machinery** (Greg,
     2026-10-20; the desktop's "Only an admin can …", e.g. `TiersScreen.jsx`): "Only an admin can
     change camp words." (no Shoresh Scheduler access) and "You can't edit this camp, so its words
-    are view only." (an admin narrowed access to the camp record). `CampLabels.whyCannotEdit`.
+    are view only." (an admin narrowed access to the camp record). `CampLabelSaves.whyCannotEdit`.
 
 ### From the real-browser check (added 2026-10-20)
 

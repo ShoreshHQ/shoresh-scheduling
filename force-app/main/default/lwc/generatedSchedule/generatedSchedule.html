@@ -25,6 +25,8 @@
       checks-schedule-id={checksScheduleId}
       checks-reset-key={checksResetKey}
       oneditselect={handleEditSelect}
+      setup-changed={setupRowShown}
+      onmatchsetup={handleMatchSetupRow}
       rainy-with={rainyWith}
       add-activity-with={addActivityWith}
       remove-activity-with={removeActivityWith}
@@ -153,11 +155,7 @@
           role="status"
           data-id="not-placed"
         >
-          <c-dot
-            label="Not placed: the cell was taken"
-            focusable
-            data-id="not-placed-dot"
-          ></c-dot>
+          <p data-id="not-placed-words">Not placed: the cell was taken</p>
           <ul>
             <template for:each={notPlaced} for:item="line">
               <li key={line.key}>{line.text}</li>
@@ -225,13 +223,15 @@
       <template lwc:if={showStart}>
         <div class="start" slot="outcome" data-id="start">
           <h3 class="start-title">Let Shoresh propose one</h3>
-          <lightning-button
-            variant="brand"
-            label={generateLabel}
+          <button
+            type="button"
+            class="scheduler-item scheduler-item_primary"
             disabled={actionsDisabled}
             onclick={handleGenerate}
             data-id="generate"
-          ></lightning-button>
+          >
+            {generateLabel}
+          </button>
           <template lwc:if={hasWeekSources}>
             <!-- As Manual Build's Start from another week (WEEK-6.20): the outline chevron every
                  other menu uses; its label is its name. -->

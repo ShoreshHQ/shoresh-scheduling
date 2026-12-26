@@ -159,15 +159,6 @@ public with sharing class AgentSchedules {
     return seen;
   }
 
-  /** Whether a cell (group and block positions) is locked; Manual Build has no locks. */
-  public static Boolean isLocked(
-    AgentWeeks.Week week,
-    ScheduleGrid grid,
-    List<Integer> cell
-  ) {
-    return !week.manual && ScheduleGridLocks.isLocked(grid, cell[0], cell[1]);
-  }
-
   /** The screen's own publish preview: what is published now and the week's revisions. */
   public static SchedulePublish.Preview preview(AgentWeeks.Week week) {
     return week.manual

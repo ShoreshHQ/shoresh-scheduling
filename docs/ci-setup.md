@@ -345,6 +345,38 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   file that grew past it would fail the next deploy or package version with no warning before
   (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
   the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
+- **Every screen uses the tokens** (`npm run lint` runs `scripts/style-drift.js`; Greg, 2026-12-25,
+  "why did it drift?"): outside `lwc/tokens/tokens.css`, no component stylesheet, template
+  `style=""`, static-resource sheet of ours or `cloudflare/app/page/*.css` may hold a raw text size,
+  colour (hex, named, `rgb()`, also an SVG's `fill` and `stroke`), gap, corner or shadow, a place
+  (`top`, `right`, `bottom`, `left`, `inset`, `outline-offset`), letter spacing, a colour from the
+  old palette, a focus ring drawn by `box-shadow` alone (high contrast paints shadows away: give
+  the rule `outline: 2px solid transparent`), a `:focus` rule that sets `outline: none` and gives
+  none back, or Salesforce's
+  own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
+  fallback; a style written as a string in a component's script (`el.style.top = "6px"`,
+  `setProperty`, `cssText`, `style="..."`) is read too. 0, per cent, plain numbers and hairline
+  shadows (a 1 or 2px line in a token colour) pass. `scripts/style-drift-lists.json` holds the two lists: "exceptions" (each pinned to its
+  file, value and number of uses, with its reason; today the print sheets) and "stillToRestyle"
+  (a file and each of its raw values word for word: a new value fails, a swapped one fails, and
+  one that is gone fails until it comes off the list, so a restyled file leaves it;
+  `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
+  Generated Schedule uses for the same job (`skills/style-drift`).
+  **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
+  sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
+  (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
+  from pieces in a script, a style set with `Object.assign(el.style, {...})`, the folders it does
+  not read at all (`connect/view`, `cloudflare/page`, `cloudflare/trial`, the app's stand-ins in
+  `cloudflare/app/lwc`), or how a screen is laid out (overlap, cut words, a sideways page, a
+  message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
+  from pictures at 1440 and 390 wide, beside Generated Schedule.
+  The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
+  cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
+  words in the middle, no button on its own under 32 px (only the bar's items are compact),
+  everything in a bar on one line and a lone arrow level with its box, a refusal or an import's
+  message read whole, and no page wider than its window. It keeps a picture of each state when
+  `PICTURES=<folder>` says where. This is where "everything has to fit" starts: add a state or a
+  rule there when a screen drifts in a way the style check cannot see.
 - **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
   rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
   "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the
@@ -553,7 +585,8 @@ it in the machine's own Chrome by mouse, by keyboard alone and by touch: rename 
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
-pictures it took are the run's `real-screens-pictures`. It runs when the core jobs do and also when
+test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
+`real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
 any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 Its steps are in `.github/workflows/walk-screens.yml`, which anyone can also start alone on a pushed
 branch (`skills/walk-the-screens`).
@@ -575,9 +608,9 @@ walkthrough's seed under another name, so _Sample Camp (made up)_ is left alone)
 adds one week to it; every later run reuses that week, deleting its drafts and saved versions
 first (published schedules are kept history and stay), so the camp gains no more weeks. It also
 deletes and adds again a fixed activity _Assembly_ there so that week stops matching setup, and
-adds a program card and deletes it again. Each run first deletes what an earlier run left in its camp under the check's own names (a run stopped part way, or a save that went through but answered "can't tell"), so one run can't throw the next off. It opens Electives and Elective seats from the menu
+adds a program card and deletes it again. Each run first deletes what an earlier run left in its camp under the check's own names, matched letter for letter so a person's own "check program" stays (a run stopped part way, or a save that went through but answered "can't tell"), and deletes them again at its end, a failed run too (a clean-up that fails is a failure row), so one run can't throw the next off. The check's own camp and those exact names belong to the check: anything made there under them is deleted. The run ends with a failing exit code when any step failed or was not run, and a screen axe never reported on (each run mode has its list, `AXE_SCREENS` in `scripts/a11y-browser-check-lib.js`) counts as a failure. It opens Electives and Elective seats from the menu
 (repo ADR 0018 choice 59) with an elective set of its own, _Check chugim_, made by Apex and
-deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
+deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, `--only lists` just Import a list on Groups, Programs and Electives, `--only roots` just Roots' axe check and the season form with its date pickers, and `--only publish` just Manual Build opened and started, then Publish and Unpublish. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
 ## Running Apex tests: one class at a time

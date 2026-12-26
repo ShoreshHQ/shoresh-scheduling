@@ -6,35 +6,6 @@
  */
 @IsTest
 private class AgentProposedTest {
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    if (door instanceof AgentRequest.Read) {
-      AgentRequest.answer((AgentRequest.Read) door);
-    } else {
-      AgentRequest.answer((AgentRequest.Change) door);
-    }
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   /** Chugim offers Archery (confirmed) and Drama (proposed); Bechira offers Drama (proposed). */
   private static void offeringsCamp() {
     Camp__c camp = TestData.camp('Maple Grove (made up)');
@@ -100,7 +71,7 @@ private class AgentProposedTest {
     System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadProposed(),
         'GET',
         new Map<String, Object>{ 'season' => 'Summer 2027' }
@@ -121,12 +92,12 @@ private class AgentProposedTest {
       Camp__c camp = TestData.camp('Maple Grove (made up)');
       TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
-      List<Object> none = ask(
+      List<Object> none = AgentAskFirstTestCalls.ask(
         new AgentReadProposed(),
         'GET',
         new Map<String, Object>{ 'season' => 'Summer 2027' }
       );
-      List<Object> unknown = ask(
+      List<Object> unknown = AgentAskFirstTestCalls.ask(
         new AgentReadProposed(),
         'GET',
         new Map<String, Object>{ 'season' => 'Summer 2027', 'week' => 'W' }
@@ -148,7 +119,7 @@ private class AgentProposedTest {
       offeringsCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm('chugim', 'guessed')
@@ -168,18 +139,22 @@ private class AgentProposedTest {
     System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Test.startTest();
-      List<Object> unseen = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm('Chugim', null)
       );
-      List<Object> twoSets = ask(
+      List<Object> twoSets = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm(null, 'guessed')
       );
-      ask(new AgentConfirmProposed(), 'POST', confirm('Chugim', 'guessed'));
-      List<Object> again = ask(
+      AgentAskFirstTestCalls.ask(
+        new AgentConfirmProposed(),
+        'POST',
+        confirm('Chugim', 'guessed')
+      );
+      List<Object> again = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm('Chugim', 'guessed')
@@ -233,22 +208,22 @@ private class AgentProposedTest {
         AccessLevel.SYSTEM_MODE
       );
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadProposed(),
         'GET',
         new Map<String, Object>{ 'season' => 'Summer 2027' }
       );
-      List<Object> twoSets = ask(
+      List<Object> twoSets = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm(null, 'guessed')
       );
-      List<Object> noSet = ask(
+      List<Object> noSet = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm('Sports', 'guessed')
       );
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmProposed(),
         'POST',
         confirm('Chugim', 'guessed')

@@ -17,7 +17,7 @@
     "app:online": "node app/build.ts online && sh app/stamp-commit.sh",
     "app:measure": "node app/measure.ts",
     "app:open-calls": "node test/open-calls.ts",
-    "app:test": "node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 \"app/test/*.test.ts\"",
+    "app:test": "node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 ${WALK_PART:+--test-shard=$WALK_PART} \"app/test/*.test.ts\"",
     "types": "tsc -p tsconfig.json && tsc -p tsconfig.page.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.screens.json",
     "lint": "eslint --max-warnings 0 . && cd .. && cloudflare/node_modules/.bin/eslint --max-warnings 0 -c cloudflare/eslint.config.mjs screens",
     "test": "node --test --import ./test/limit.ts --test-concurrency=1 \"test/*.test.ts\"",

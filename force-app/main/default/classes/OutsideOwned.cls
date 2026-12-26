@@ -94,17 +94,23 @@ public with sharing class OutsideOwned {
    * systems' IDs differ only in capitals); null without both.
    */
   public static String outsideKey(Camper__c camper) {
-    if (
-      String.isBlank(camper.OutsideId__c) ||
-      String.isBlank(camper.SourceSystem__c)
-    ) {
+    return keyOf(camper.Season__c, camper.SourceSystem__c, camper.OutsideId__c);
+  }
+
+  /** The key of any outside-owned record (a camper's, a staff member's): season, system, ID. */
+  public static String keyOf(
+    Id seasonId,
+    String sourceSystem,
+    String outsideId
+  ) {
+    if (String.isBlank(outsideId) || String.isBlank(sourceSystem)) {
       return null;
     }
-    return camper.Season__c +
+    return seasonId +
       '|' +
-      camper.SourceSystem__c.normalizeSpace().toLowerCase() +
+      sourceSystem.normalizeSpace().toLowerCase() +
       '|' +
-      camper.OutsideId__c.trim();
+      outsideId.trim();
   }
 
   public static void preferencesSaving(

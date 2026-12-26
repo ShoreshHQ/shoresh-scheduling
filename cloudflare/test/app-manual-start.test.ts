@@ -232,6 +232,22 @@ describe("a blank week", () => {
     assert.equal(row(again, 0, "g00")[0], ARCHERY);
   });
 
+  // Roots leads the Schedules pile with the card holding the schedule: a week built by hand is
+  // Manual Build's, a blank start holds nothing, and Generated Schedule is not led by either.
+  it("is Manual Build's on Roots once something is placed by hand, and nothing before", async () => {
+    const roots = async () =>
+      (await ask("RootsController.getTable")) as Record<string, unknown>;
+    await blank();
+    const before = await roots();
+    assert.deepEqual(before["builtWeekIds"], []);
+    await put("g00", 0, [ARCHERY]);
+    const after = await roots();
+    assert.deepEqual(after["builtWeekIds"], ["w2"]);
+    assert.equal(after["generatedLeads"], false);
+    assert.equal(after["generated"], null);
+    assert.notEqual(after["manual"], null);
+  });
+
   it("is only ever started once, when two ask together", async () => {
     const both = await Promise.all([blank(), blank()]);
     assert.deepEqual(both.map((one) => one.startedBySomeoneElse).sort(), [

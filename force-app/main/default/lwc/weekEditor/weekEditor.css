@@ -29,6 +29,10 @@
   /* What is left of the window under the bar; never too little to scroll in. */
   max-height: max(20rem, calc(100vh - 12rem));
   --scheduler-grid-scroll: visible;
+  /* The width of what is in view is this zone's: cells across the bunks size their names to it. */
+  container-type: inline-size;
+  --scheduler-grid-container: normal;
+  --scheduler-grid-inset: var(--scheduler-space-pad);
   /* A cell reached by keyboard comes out from under the times, which stay in view (from under the
      names: c/scheduleGrid). */
   scroll-padding-left: calc(
@@ -47,6 +51,11 @@
 .drawer-zone {
   box-sizing: border-box;
   padding: var(--scheduler-space-pad);
+}
+
+/* Filter's box opens over this inset: with room for it, nothing there has to scroll. */
+.drawer-zone {
+  padding-bottom: max(var(--scheduler-space-pad), var(--scheduler-fit-12));
 }
 
 /* Activity View's cards: the one raised look, on the grid's surface. */
@@ -163,7 +172,7 @@
 @media (forced-colors: active) {
   .option_on {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
+    outline-offset: calc(-1 * var(--scheduler-fit-2));
   }
 }
 

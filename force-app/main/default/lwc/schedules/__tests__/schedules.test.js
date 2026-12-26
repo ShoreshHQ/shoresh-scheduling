@@ -12,6 +12,7 @@ import {
   opened
 } from "../../scheduleViews/__tests__/data/scheduleFixture";
 import { flush } from "test-support/flush";
+import { drawnDots } from "test-support/week-editor";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(
@@ -154,7 +155,12 @@ describe("c-schedules", () => {
       "Relay · Bunk 3 · Tuesday · Opening",
       "Relay · Bunk 3 · Tuesday · Opening"
     ]);
-    expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
+    expect(q(element, '[data-id="not-placed-words"]').textContent).toBe(
+      "Not placed: the cell was taken"
+    );
+    // The Saved versions screen draws no dot either (Greg, 2026-12-26).
+    expect(element.shadowRoot.querySelector("c-dot")).toBeNull();
+    expect(drawnDots(element)).toEqual({ inPublish: 0, outsidePublish: [] });
   });
 
   // Greg 2026-12-25: Roots is in the side menu.

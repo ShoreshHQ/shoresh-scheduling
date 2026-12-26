@@ -70,8 +70,7 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  * cell across those columns (ADR 0014 slice 4: a special event over several bunks, decision
  * 47.3; a special day's own schedule doing one thing in every bunk). The first one's key stands
  * for them all. A special event's cell (`event`) has its quiet flag before the name and its
- * place (`where`) under it; with the padlock bottom-right and the look mark top-right, all three
- * show at once (decision 51). An elective set's cell (`elective`, ADR 0018 slice E5, decision
+ * place (`where`) under it; with the padlock bottom-right, both show at once (decision 51). An elective set's cell (`elective`, ADR 0018 slice E5, decision
  * 53.2) is one cell across the bunks the same way, its set mark before the name ("Chugim (4)").
  *
  * Same-activity outlines (wiki decision 38): pointing at a cell, or keyboard focus on it, gives
@@ -413,7 +412,7 @@ export default class ScheduleGrid extends LightningElement {
         .map((cell) => {
           const look = {
             ...cell,
-            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
+            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${cell.colSpan > 1 ? " cell_across" : ""}${cell.length > 1 ? " cell_down" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
           };
           return {
             ...look,
@@ -430,6 +429,8 @@ export default class ScheduleGrid extends LightningElement {
             ariaSelected: this.editable && cell.selected ? "true" : null,
             handle: this.editable && cell.movable,
             lockText: cell.lockLabel || "Locked",
+            // The padlock sits outside the name, which slides inside a wide cell.
+            showLock: !!cell.locked && !cell.names,
             // The lock: a director's Lock (with its words), or a fixed or recurring activity's.
             setTimeLock: !!cell.setTime && !cell.locked,
             // Open, not at camp, locked empty: no word on the cell, only for screen readers.

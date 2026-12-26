@@ -452,6 +452,14 @@ export const BuildScreen = (Base) =>
     get showSetupProblem() {
       return this.showsBuiltWeek && !!this.setupProblem;
     }
+    /** The Build list's "Changed since: setup" row: what the menu's foot shows too. */
+    get setupRowShown() {
+      return this.showSetupChanged && this.canUpdateToMatch;
+    }
+    /** That row was chosen: the same place as the menu's Update to match setup. */
+    handleMatchSetupRow() {
+      this.askToMatchSetup();
+    }
     /** The menu's Update to match setup (ADR 0015 §9): the list of what setup changed. */
     askToMatchSetup() {
       if (

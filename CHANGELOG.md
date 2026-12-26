@@ -9,6 +9,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Filter under a week can show only the activities short of their goal, each with how far; the
+  "3 short" beside it is gone (2026-12-25).
 - Your AI can look up a support code and explain it, and problems only the AI met get a code too
   (2026-11-29, #615 in #617).
 - Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,
@@ -28,6 +30,24 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Roots: a week that is set up is a filled bar, darker once it has a schedule, so a finished set of
+  weeks no longer looks empty; a generated schedule shows its activities on its card, and leads the
+  Schedules pile when it is the one with a schedule. A week counts as having a schedule only once
+  something is placed in it, so one generated and then cleared with Start over does not (2026-12-26).
+
+- Schedule screens (Generated Schedule, Manual Build, a special day's or event's schedule) draw no
+  dot except Publish's "changed since published": the Build menu's problem rows, the drawer's tiles, the
+  Match To Setup entry and the not-placed and left-out lists say it in plain words instead
+  (Greg, 2026-12-26).
+
+- The chosen row of a menu on the bar (Week, the views, Build's options) carries the check mark the
+  left menu uses, not a green dot; "Changed since: setup" is also the first line in Build's list of
+  things to look at, and opens Update to match setup; a special day's "Overlaps another Period" and
+  "Same name as another" are never cut off by a long name (2026-12-26).
+
+- Every screen now follows the one look: the same type, colours and spacing, buttons that stand on
+  their own are 32 px tall at every window width, and a focus ring stays visible in Windows high
+  contrast mode (2026-12-26).
 - An elective closed for a week is offered at no time that week. When Assign is pressed again, its
   campers are placed by their own next choices, and nobody else moves; a camper with no choice left
   is Not Placed. Build lists who moved. Finalized seats never change (2026-12-25).
@@ -89,6 +109,18 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- The Build button on the schedule screens no longer carries a bronze dot for what needs a look; its
+  menu still lists each one, and a screen reader still hears it (2026-12-26).
+- The left menu no longer puts a green dot beside the screen you are on: the raised box says it
+  (2026-12-26).
+- The menu now puts a check beside Electives, Special events and Staff once they have something in them,
+  as the desktop does for Electives and Special events (2026-12-26).
+- A cell joined across many bunks (every bunk's elective set, a special event, a fixed or recurring
+  activity) keeps its name in view as you scroll sideways, and a long activity keeps its name in view as
+  you scroll down (2026-12-26).
+- That name now sits in the middle of the part of the cell you can see, wherever the week is scrolled,
+  and a long one wraps inside it instead of running out of view; a locked cell does the same
+  (2026-12-26).
 - Elective Seats: an elective's name shows whole on its tile along the bottom of the full screen, at
   every width, and the bar shows "Week 1" whole on the narrowest phones. The season's menu is easier
   to press, and a screen reader hears each day and elective as it is written (2026-12-26).

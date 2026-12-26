@@ -27,6 +27,8 @@
       checks-reset-key={checksResetKey}
       by-hand
       oneditselect={handleEditSelect}
+      setup-changed={setupRowShown}
+      onmatchsetup={handleMatchSetupRow}
       rainy-with={rainyWith}
     >
       <!-- The rail's left: the program (when there are several) and the week, as on the
@@ -122,7 +124,7 @@
       </template>
       <template lwc:if={leftOut}>
         <div class="not-placed" slot="outcome" role="status" data-id="left-out">
-          <c-dot label={leftOutLabel} focusable></c-dot>
+          <p data-id="left-out-words">{leftOutLabel}</p>
           <ul>
             <template for:each={leftOut} for:item="line">
               <li key={line}>{line}</li>
@@ -137,11 +139,7 @@
           role="status"
           data-id="not-placed"
         >
-          <c-dot
-            label="Not placed: the cell was taken"
-            focusable
-            data-id="not-placed-dot"
-          ></c-dot>
+          <p data-id="not-placed-words">Not placed: the cell was taken</p>
           <ul>
             <template for:each={notPlaced} for:item="line">
               <li key={line.key}>{line.text}</li>

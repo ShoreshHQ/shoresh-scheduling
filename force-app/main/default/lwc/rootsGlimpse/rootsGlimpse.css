@@ -98,15 +98,15 @@
 .g-p,
 .g-p2 {
   font-family: var(--scheduler-font-sans);
-  font-size: 11px;
+  font-size: var(--scheduler-font-size-label);
 }
 .g-m,
 .g-mb,
 .g-pm,
 .g-pmb {
   font-family: var(--scheduler-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  font-size: var(--scheduler-font-size-label);
+  letter-spacing: var(--scheduler-tracking-open);
 }
 .g-t,
 .g-tb,
@@ -160,4 +160,38 @@
 }
 .g-check_big {
   stroke-width: 2;
+}
+
+/* More contrast asked for: a week set up has the dark edge (s700's), not the mid one. Forced
+   colours, below and as specific, win when both are on. */
+@media (prefers-contrast: more) {
+  .f400.s500 {
+    stroke: var(--scheduler-shade);
+    stroke-opacity: 1;
+  }
+}
+
+/* Forced colours: a week set up is an outline, one with a schedule solid, this week the system
+   highlight (the palette's colours are set aside for the system's). Every light strip and slice
+   (a plain f400: the season line's, the special events' weeks) is an outline too. */
+@media (forced-colors: active) {
+  .f400,
+  .f500,
+  .fhl {
+    forced-color-adjust: none;
+  }
+  .f400 {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .f500 {
+    fill: CanvasText;
+  }
+  .fhl {
+    fill: Highlight;
+  }
+  .s500,
+  .f400.s500 {
+    stroke: CanvasText;
+  }
 }

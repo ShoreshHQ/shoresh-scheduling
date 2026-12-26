@@ -8,28 +8,44 @@
 .options {
   position: absolute;
   z-index: 9000;
-  top: calc(100% + 2px);
+  top: calc(100% + var(--scheduler-s1));
   left: 0;
   min-width: 100%;
   max-height: 16rem;
   overflow-y: auto;
   margin: 0;
-  padding: 4px;
+  padding: var(--scheduler-s1);
   list-style: none;
-  background: var(--slds-g-color-neutral-base-100, #fff);
-  border: 1px solid var(--scheduler-edge);
-  border-radius: var(--scheduler-radius);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  /* The dropdown's look (c/tokens .scheduler-pop): the lightest step, one raised shadow. */
+  background: var(--scheduler-color-primary-50);
+  border-radius: var(--scheduler-radius-piece);
+  box-shadow: var(--scheduler-pop-shadow);
 }
 
 .option {
-  padding: 6px 8px;
-  border-radius: 6px;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  border-radius: var(--scheduler-radius);
+  color: var(--scheduler-text-1);
+  font-size: var(--scheduler-font-size);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .option_on {
-  background: var(--slds-g-color-brand-base-95, #eef4ff);
+  background: var(--scheduler-surface-grid);
+  /* The mark a menu row has under the keys (c/tokens .scheduler-pop-row): a line the colour alone
+     can't be missed by. */
+  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
+}
+
+/* High contrast paints a shadow and a background over: the choice is outlined in the system's own
+   colour there. */
+@media (forced-colors: active) {
+  .option_on {
+    outline: 2px solid Highlight;
+  }
 }

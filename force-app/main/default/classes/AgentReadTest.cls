@@ -5,105 +5,20 @@
  */
 @IsTest
 private class AgentReadTest {
-  /** Week 1's first day, with Group A at Swim (two blocks) and Group B at Flagpole then Chugim. */
-  private static Date firstDay(IncomingTestData camp) {
-    Week__c week = [
-      SELECT StartDate__c
-      FROM Week__c
-      WHERE Id = :camp.ids.get('Week 1')
-      WITH SYSTEM_MODE
-    ];
-    return week.StartDate__c;
-  }
-
-  private static ScheduleGrid grid(IncomingTestData camp) {
-    return TestData.grid(
-      [
-        SELECT Id, Name
-        FROM TimeBlock__c
-        WHERE Program__c = :camp.ids.get('Main')
-        WITH SYSTEM_MODE
-        ORDER BY SortOrder__c
-      ],
-      [
-        SELECT Id, Name
-        FROM Group__c
-        WHERE Division__c = :camp.ids.get('Juniors')
-        WITH SYSTEM_MODE
-        ORDER BY Name
-      ],
-      // Made-up records for the items: what goes out is the names Publish kept.
-      new Map<String, Id>{
-        'Swim' => camp.ids.get('Main'),
-        'Flagpole' => camp.ids.get('Juniors')
-      }
-    );
-  }
-
-  /** A schedule of Week 1 with this one day, Published or a draft, written as Publish would. */
-  private static Schedule__c schedule(
-    IncomingTestData camp,
-    String status,
-    ScheduleGrid day
-  ) {
-    Schedule__c schedule = new Schedule__c(
-      Program__c = camp.ids.get('Main'),
-      Week__c = camp.ids.get('Week 1'),
-      Name = status,
-      Status__c = status,
-      Origin__c = 'Manual'
-    );
-    PublishedGuard.allow();
-    Database.insert(schedule, AccessLevel.SYSTEM_MODE);
-    Database.insert(
-      new ScheduleDay__c(
-        Schedule__c = schedule.Id,
-        Date__c = firstDay(camp),
-        Part__c = 1,
-        Revision__c = 1,
-        GridFormatVersion__c = ScheduleGrid.FORMAT_VERSION,
-        Grid__c = day.toText()
-      ),
-      AccessLevel.SYSTEM_MODE
-    );
-    PublishedGuard.done();
-    return schedule;
-  }
-
-  /** The web address's answer: status, then the body (JSON parsed, CSV as text). */
-  private static Map<String, Object> get(
-    OutgoingDoors.Capability capability,
-    Map<String, String> params
-  ) {
-    RestRequest request = new RestRequest();
-    request.requestURI = '/services/apexrest/v1/' + capability.name();
-    request.httpMethod = 'GET';
-    request.params.putAll(params);
-    RestContext.request = request;
-    RestContext.response = new RestResponse();
-    OutgoingDoors.byWeb(capability);
-    String body = RestContext.response.responseBody.toString();
-    Map<String, Object> answer = body.startsWith('{')
-      ? (Map<String, Object>) JSON.deserializeUntyped(body)
-      : new Map<String, Object>{ 'csv' => body };
-    answer.put('status', RestContext.response.statusCode);
-    return answer;
-  }
-
   // API-1.24: with no season named, a read is of the season Shoresh's screens open on (the first
   // camp by name, its season starting latest); when that isn't one season it names the seasons
   // instead of guessing.
   @IsTest
   static void noSeasonNamedReadsTheSeasonTheScreensOpenOn() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     // A scheduler sees every season through the permission set, nothing shared by hand.
     User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
       Season__c older = TestData.season(camp.season.Camp__c, 'Summer 2025');
       older.StartDate__c = Date.newInstance(2025, 6, 30);
       Database.update(older, AccessLevel.SYSTEM_MODE);
-      Map<String, Object> answer = get(
+      Map<String, Object> answer = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'week' => 'Week 1' }
       );
@@ -117,7 +32,7 @@ private class AgentReadTest {
       Assert.areEqual('Aspen 2026', AgentSeasons.answer().get('opens_on'));
       // Two of its seasons starting the same day: not one season, so it asks.
       TestData.season(aspen, 'Aspen day camp 2026');
-      answer = get(
+      answer = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'week' => 'Week 1' }
       );
@@ -136,11 +51,11 @@ private class AgentReadTest {
   @IsTest
   static void twoSeasonsNotEndedYetAreAskedAboutAndTheSeasonUsedIsSaid() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     // A scheduler sees every season through the permission set, nothing shared by hand.
     User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
-      Map<String, Object> named = get(
+      Map<String, Object> named = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'week' => 'Week 1' }
       );
@@ -151,7 +66,7 @@ private class AgentReadTest {
       copy.StartDate__c = Date.today().addDays(365);
       copy.EndDate__c = Date.today().addDays(400);
       Database.update(copy, AccessLevel.SYSTEM_MODE);
-      Map<String, Object> unnamed = get(
+      Map<String, Object> unnamed = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'week' => 'Week 1' }
       );
@@ -232,8 +147,8 @@ private class AgentReadTest {
   @IsTest
   static void anUnknownNameComesBackWithTheNamesThatExist() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
-    Map<String, Object> noWeek = get(
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
+    Map<String, Object> noWeek = OutgoingTestData.get(
       new OutgoingGroupSchedule(),
       new Map<String, String>{ 'season' => 'Summer 2026', 'week' => 'Week 9' }
     );
@@ -248,14 +163,20 @@ private class AgentReadTest {
     };
     Map<String, Object> noSeason;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      noSeason = get(new OutgoingGroupSchedule(), noSuchSeason);
+      noSeason = OutgoingTestData.get(
+        new OutgoingGroupSchedule(),
+        noSuchSeason
+      );
     }
     Assert.areEqual(
       'There is no season called "Summer 2027" that this connection can see. Seasons this connection can see: Summer 2026.',
       noSeason.get('message')
     );
     System.runAs(camp.sender('Scheduler')) {
-      noSeason = get(new OutgoingGroupSchedule(), noSuchSeason);
+      noSeason = OutgoingTestData.get(
+        new OutgoingGroupSchedule(),
+        noSuchSeason
+      );
     }
     Assert.areEqual(
       'There is no season called "Summer 2027" that you can see. Seasons you can see: Summer 2026.',
@@ -264,7 +185,7 @@ private class AgentReadTest {
     // A week not published in the season asked for names the seasons where it is.
     Season__c older = TestData.season(camp.season.Camp__c, 'Summer 2025');
     TestData.weeks(older.Id, 1);
-    Map<String, Object> notThere = get(
+    Map<String, Object> notThere = OutgoingTestData.get(
       new OutgoingGroupSchedule(),
       new Map<String, String>{ 'season' => 'Summer 2025', 'week' => 'Week 1' }
     );
@@ -280,7 +201,7 @@ private class AgentReadTest {
     publishedWeekOne(archived.Id);
     archived.Archived__c = true;
     Database.update(archived, AccessLevel.SYSTEM_MODE);
-    notThere = get(
+    notThere = OutgoingTestData.get(
       new OutgoingGroupSchedule(),
       new Map<String, String>{ 'season' => 'Summer 2025', 'week' => 'Week 1' }
     );
@@ -297,7 +218,7 @@ private class AgentReadTest {
   @IsTest
   static void aSeasonNameTwoCampsShareIsAskedAboutThenFoundWithItsCamp() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     publishedWeekOne(
       TestData.season(TestData.camp('Camp Birch').Id, 'summer 2026').Id
     );
@@ -305,18 +226,18 @@ private class AgentReadTest {
     Map<String, Object> willow;
     Map<String, Object> birch;
     System.runAs(camp.sender('Scheduler')) {
-      both = get(
+      both = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'Summer 2026', 'week' => 'Week 1' }
       );
-      willow = get(
+      willow = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{
           'season' => 'Summer 2026 (Camp Willow)',
           'week' => 'Week 1'
         }
       );
-      birch = get(
+      birch = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{
           'season' => 'summer 2026 (camp birch)',
@@ -342,10 +263,10 @@ private class AgentReadTest {
   @IsTest
   static void aSeasonsNameInOtherCapitalsIsThatSeason() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     Map<String, Object> read;
     System.runAs(camp.sender('Scheduler')) {
-      read = get(
+      read = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'SUMMER 2026', 'week' => 'Week 1' }
       );
@@ -370,7 +291,7 @@ private class AgentReadTest {
     );
     Map<String, Object> asked;
     System.runAs(camp.sender('Scheduler')) {
-      asked = get(
+      asked = OutgoingTestData.get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'SUMMER_2026', 'week' => 'Week 1' }
       );
@@ -460,8 +381,12 @@ private class AgentReadTest {
   @IsTest
   static void theWeekViewIsTheSchedulesScreensOwn() {
     IncomingTestData camp = new IncomingTestData();
-    Schedule__c published = schedule(camp, 'Published', grid(camp));
-    schedule(camp, 'Draft', grid(camp));
+    Schedule__c published = OutgoingTestData.schedule(
+      camp,
+      'Published',
+      OutgoingTestData.grid(camp)
+    );
+    OutgoingTestData.schedule(camp, 'Draft', OutgoingTestData.grid(camp));
     Map<String, Object> answer;
     System.runAs(camp.sender('Scheduler')) {
       answer = AgentWeekView.answer(null, 'week 1');
@@ -497,7 +422,7 @@ private class AgentReadTest {
   @IsTest
   static void theWeekViewSaysItsSeason() {
     IncomingTestData camp = new IncomingTestData();
-    schedule(camp, 'Published', grid(camp));
+    OutgoingTestData.schedule(camp, 'Published', OutgoingTestData.grid(camp));
     System.runAs(camp.sender('Scheduler')) {
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'GET';
@@ -519,8 +444,12 @@ private class AgentReadTest {
   @IsTest
   static void aScheduleReadOpensTheWeekOnTheSchedulesScreen() {
     IncomingTestData camp = new IncomingTestData();
-    Schedule__c published = schedule(camp, 'Published', grid(camp));
-    schedule(camp, 'Draft', grid(camp));
+    Schedule__c published = OutgoingTestData.schedule(
+      camp,
+      'Published',
+      OutgoingTestData.grid(camp)
+    );
+    OutgoingTestData.schedule(camp, 'Draft', OutgoingTestData.grid(camp));
     Map<String, Object> answer;
     System.runAs(camp.sender('Scheduler')) {
       answer = AgentWeekView.answer(null, 'week 1');
@@ -559,7 +488,11 @@ private class AgentReadTest {
   @IsTest
   static void aScheduleLinkCarriesTheNamespaceOnceInstalled() {
     IncomingTestData camp = new IncomingTestData();
-    Schedule__c published = schedule(camp, 'Published', grid(camp));
+    Schedule__c published = OutgoingTestData.schedule(
+      camp,
+      'Published',
+      OutgoingTestData.grid(camp)
+    );
     published = [
       SELECT
         Id,

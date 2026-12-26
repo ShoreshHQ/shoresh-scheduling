@@ -28,7 +28,7 @@
   padding: 0 var(--scheduler-space-control-x);
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 .section-count {
@@ -99,21 +99,20 @@
 
 .row > td {
   height: calc(var(--scheduler-u) * 9);
-  padding: 0 2px;
+  padding: 0;
   vertical-align: middle;
   background: var(--scheduler-color-primary-50);
-  border-top: 1px solid rgba(128, 141, 116, 0.22);
-  border-bottom: 1px solid rgba(128, 141, 116, 0.22);
-  box-shadow: 0 1px 2px -1px rgba(128, 141, 116, 0.35);
+  border-top: 1px solid var(--scheduler-edge);
+  border-bottom: 1px solid var(--scheduler-edge);
 }
 
 .row > td:first-child {
-  border-left: 1px solid rgba(128, 141, 116, 0.22);
+  border-left: 1px solid var(--scheduler-edge);
   border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
 }
 
 .row > td:last-child {
-  border-right: 1px solid rgba(128, 141, 116, 0.22);
+  border-right: 1px solid var(--scheduler-edge);
   border-radius: 0 var(--scheduler-radius) var(--scheduler-radius) 0;
 }
 
@@ -127,7 +126,7 @@
 .row:hover > td,
 .row:focus-within > td {
   background: var(--scheduler-surface-hover);
-  border-color: rgba(128, 141, 116, 0.4);
+  border-color: var(--scheduler-color-primary-500);
 }
 
 /* A row whose details are open beside the table: the 2 px selection line (activities.html). */
@@ -173,7 +172,7 @@
 .add-row:focus-within > td {
   background: transparent;
   box-shadow: none;
-  border-color: rgba(38, 35, 27, 0.28);
+  border-color: var(--scheduler-color-primary-500);
   border-top-style: dashed;
   border-bottom-style: dashed;
 }
@@ -191,7 +190,7 @@
 .row_proposed > td,
 .row_proposed:hover > td,
 .row_proposed:focus-within > td {
-  border-color: rgba(38, 35, 27, 0.4);
+  border-color: var(--scheduler-text-2);
   border-top-style: dashed;
   border-bottom-style: dashed;
 }
@@ -206,7 +205,7 @@
 
 /* A refused change still on the row: a mark at its start until it is saved or put back. */
 .not-saved > td:first-child {
-  box-shadow: inset 3px 0 0 var(--scheduler-color-text);
+  box-shadow: inset var(--scheduler-s1) 0 0 var(--scheduler-color-text);
 }
 
 .cell-line {
@@ -290,7 +289,7 @@
 
 .bars {
   display: flex;
-  gap: 2px;
+  gap: var(--scheduler-space-word);
   padding: 0 var(--scheduler-space-control-x);
 }
 
@@ -300,9 +299,9 @@
   flex: none;
   width: 6px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: var(--scheduler-s1);
   background: var(--scheduler-color-primary-300);
-  box-shadow: inset 0 1px 2px rgba(128, 141, 116, 0.16);
+  box-shadow: var(--scheduler-well-in);
 }
 
 .bar_min {
@@ -311,14 +310,18 @@
 }
 
 .bar_max {
-  background: rgba(31, 102, 81, 0.45);
+  background: color-mix(
+    in srgb,
+    var(--scheduler-color-highlight) 45%,
+    transparent
+  );
   box-shadow: none;
 }
 
 .often-fields {
   display: none;
   align-items: center;
-  gap: 2px;
+  gap: var(--scheduler-space-word);
   min-width: 0;
 }
 
@@ -375,7 +378,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 2px;
+  gap: var(--scheduler-space-word);
   margin: 0;
   color: var(--scheduler-text-2);
   white-space: nowrap;
@@ -384,12 +387,12 @@
 
 /* Room round the small tick so it is a fair target beside the number (WCAG 2.5.8, 24px). */
 .no-limit-box {
-  margin: 0 2px 0 6px;
+  margin: 0 var(--scheduler-s1) 0 var(--scheduler-s2);
   accent-color: var(--scheduler-color-highlight);
 }
 
 .no-limit-box:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -443,8 +446,8 @@
 .strip {
   display: none;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px 0;
+  gap: var(--scheduler-space-word);
+  padding: var(--scheduler-space-word) 0;
 }
 
 /* row_asking: a "Turn off ... ?" question about this row is open (it has focus and covers the row). */
@@ -488,7 +491,7 @@
 
 /* A day's tick holds its short name. */
 .cell_days .strip {
-  padding: 2px var(--scheduler-space-control-x);
+  padding: var(--scheduler-space-word) var(--scheduler-space-control-x);
 }
 
 .chip-face_day {
@@ -522,7 +525,7 @@
   justify-content: center;
   width: var(--scheduler-s5);
   height: calc(var(--scheduler-u) * 5);
-  border-radius: 4px;
+  border-radius: var(--scheduler-s1);
   box-shadow: inset 0 0 0 1px var(--scheduler-edge);
   color: var(--scheduler-text-2);
   font-family: var(--scheduler-font-mono);
@@ -530,7 +533,11 @@
 }
 
 .chip-box:checked + .chip-face {
-  background: rgba(31, 102, 81, 0.14);
+  background: color-mix(
+    in srgb,
+    var(--scheduler-color-highlight) 14%,
+    transparent
+  );
   box-shadow: none;
   color: var(--scheduler-color-highlight-press);
   font-weight: 500;
@@ -609,7 +616,7 @@
   padding: var(--scheduler-s2) var(--scheduler-space-control-x)
     var(--scheduler-s3);
   background: var(--scheduler-color-primary-50);
-  border: 1px solid rgba(128, 141, 116, 0.22);
+  border: 1px solid var(--scheduler-edge);
   border-top: 0;
   border-radius: 0 0 var(--scheduler-radius) var(--scheduler-radius);
 }
@@ -652,18 +659,18 @@
 .conflict-rows {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--scheduler-s3);
 }
 
 .conflict-where {
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: var(--scheduler-s3);
 }
 
 .conflict-choices {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 6px 16px;
+  gap: var(--scheduler-s2) var(--scheduler-s4);
 }
 
 .conflict-choices dt {

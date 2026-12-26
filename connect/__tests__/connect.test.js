@@ -7336,6 +7336,83 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // CORE-6.21, API-1.30: noted beside what needs a look, on either schedule, as on the screen.
+  it('setupChangedIsALine: read_week_checks begins its things to look at with "Changed since: setup" while setup has changes to update to and nothing stops the comparing, on either schedule; an unbuilt week is refused', async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const checks = async () => familyModules("checks");
+    const { draft } = require(
+      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
+    );
+    const week = draft([], [",1,", ",1,"]);
+    const either = {
+      "Manual Build": {
+        draft: { ...week, activityRecords: [], locationRecords: [] }
+      },
+      "Generated Schedule": {
+        inputs: {
+          programId: "p1",
+          weekId: "w1",
+          days: week.schedule.days,
+          groups: ["g1", "g2"].map((Id) => ({ Id, Name: Id })),
+          activities: [],
+          locations: []
+        }
+      }
+    };
+    const said = async (schedule, setupChanges) => {
+      const read = {
+        ...either[schedule],
+        setup: {},
+        labels: [],
+        accepted: "[]",
+        ...(setupChanges === undefined ? {} : { setup_changes: setupChanges })
+      };
+      const got = await call(
+        "read_week_checks",
+        { season: "Summer 2026", week: "Week 1", program: "Main", schedule },
+        {
+          run: async () => `HTTP/1.1 200\n\n${JSON.stringify(read)}`,
+          checks,
+          edits: async () => familyModules("edits")
+        }
+      );
+      return JSON.parse(got.text).to_look_at;
+    };
+    const line = { line: "Changed since: setup", can_accept: false };
+    for (const schedule of Object.keys(either)) {
+      // Changes to update to: the line, first, with nothing to accept.
+      expect((await said(schedule, { changes: [{}], dots: [] }))[0]).toEqual(
+        line
+      );
+      // No changes: no line.
+      expect(await said(schedule, { changes: [], dots: [] })).toBeUndefined();
+      expect(await said(schedule, undefined)).toBeUndefined();
+      // The comparing stopped (a problem): said under the rail, not here.
+      expect(
+        await said(schedule, { changes: [{}], problem: "Can't compare." })
+      ).toBeUndefined();
+    }
+    // A week never built is refused, so there is no checking to put the line in.
+    const refused = await call(
+      "read_week_checks",
+      {
+        season: "Summer 2026",
+        week: "Week 1",
+        program: "Main",
+        schedule: "Generated Schedule"
+      },
+      {
+        run: async () =>
+          `HTTP/1.1 400\n\n${JSON.stringify({ message: "Week 1 hasn't been built for Main yet, so it has no checks." })}`,
+        checks,
+        edits: async () => familyModules("edits")
+      }
+    );
+    expect(refused).toMatchObject({
+      ok: false,
+      text: "Week 1 hasn't been built for Main yet, so it has no checks."
+    });
+  });
+
   it("changesOfAreaAreSaid: read_week_checks says each group's changes of area, and they are nothing to look at", async () => {
     const {
       walkingDraft

@@ -112,7 +112,7 @@ async function visit(
       await page.waitForTimeout(LOOKING_MS);
       const asked = Date.now();
       await page.locator('c-menu [data-screen="generatedSchedule"]').click();
-      await page.locator('[data-id="generate"] button').click();
+      await page.locator('[data-id="generate"]').click();
       await page
         .locator("c-schedule-grid [data-cell]")
         .first()

@@ -152,6 +152,17 @@ describe("c/tokens", () => {
     );
   });
 
+  it("CORE-6.14: the chosen row of a menu is marked with the left menu's check, never a dot (Greg, 2026-12-26)", () => {
+    const [, rule] =
+      /\n\.scheduler-pop-row\[aria-checked="true"\]::after\s*\{([^}]*)\}/.exec(
+        css
+      );
+    expect(rule).toContain("var(--scheduler-check)");
+    expect(rule).not.toContain("border-radius");
+    expect(rule).toContain("var(--scheduler-fit-12)");
+    expect(tokens["--scheduler-check"]).toContain("M3 8.5 6.5 12 13 4.5");
+  });
+
   // Greg 2026-11-12: no pink buttons. The one red is the design guide's --danger, kept rare.
   it("CORE-6.14: the marks (needs-a-look dot, changed-since ring) read at 3:1 on every surface (WCAG 1.4.11)", () => {
     const surfaces = [
@@ -169,17 +180,11 @@ describe("c/tokens", () => {
       expect(contrast(mark, colour(surface))).toBeGreaterThanOrEqual(3)
     );
     expect(contrast(mark, "#ffffff")).toBeGreaterThanOrEqual(3);
-    // Both marks are drawn in it, not in the lighter bronze kept for borders.
+    // The mark is drawn in it, not in the lighter bronze kept for borders.
     const rule = (name) =>
       new RegExp(`\\${name}\\s*\\{([^}]*)\\}`).exec(css)[1];
     expect(rule(".scheduler-look-mark")).toContain(
       "background: var(--scheduler-caution-mark)"
-    );
-    expect(rule(".scheduler-changed-mark")).toContain(
-      "var(--scheduler-caution-mark)"
-    );
-    expect(rule(".scheduler-changed-mark")).toContain(
-      "background: transparent"
     );
   });
 

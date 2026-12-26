@@ -162,7 +162,7 @@
  * download).
  *
  * Usage: node scripts/a11y-browser-check.mjs [--report <path>] [--headed] [--shots <dir>]
- *   [--only electives|lists|settings]
+ *   [--only electives|lists|settings|roots|publish]
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
@@ -187,6 +187,14 @@ const {
   describeFocus,
   formatFocus,
   focusMatches,
+  failingElements,
+  AFTER_LINE_UNDO,
+  isSalesforceDateButton,
+  matchDateButtons,
+  missingAxeScreens,
+  describeDateButtons,
+  describeRootsCards,
+  isRootsPictureMismatch,
   scrub,
   Results,
   renderReport
@@ -261,12 +269,17 @@ const headed = args.includes("--headed");
 // asked for: --hand-shots <folder>.
 const handShotsDir = argValue("--hand-shots", null);
 // Some steps on their own (the camp is still seeded first): "electives", "lists" (Import a
-// list on Groups and on Electives, ADR 0007 choice 33), or "settings" (Settings with About and
-// Legal).
+// list on Groups and on Electives, ADR 0007 choice 33), "settings" (Settings with About and
+// Legal), "roots" (Roots' axe check and the season form with its date pickers), or "publish"
+// (Manual Build opened, its week started, then Publish and Unpublish: for a change to the menu or
+// the question).
 const only = argValue("--only", null);
-if (only && !["electives", "lists", "settings"].includes(only)) {
+if (
+  only &&
+  !["electives", "lists", "settings", "roots", "publish"].includes(only)
+) {
   console.log(
-    `--only knows "electives", "lists" and "settings"; not "${only}".`
+    `--only knows "electives", "lists", "settings", "roots" and "publish"; not "${only}".`
   );
   process.exit(1);
 }
@@ -416,24 +429,37 @@ System.debug('A11Y_WEEK[' + week.Name + ']');
  * What the check's own steps add, left in its camp by a run that stopped part way or by a save
  * that answered "can't tell" but went through (runs of 2026-12-08 and 12-09): each step expects to
  * add these afresh, so a leftover one throws it (and the steps after it) off. Only the check's own
- * names, only in the check's camp; "pool" only as the check types it (the seed has "Pool").
+ * names, matched letter for letter (a person's "check program" stays), only in the check's camp; "pool" only as the check types it (the seed has "Pool").
  * Returns how many were deleted.
  */
 function clearLeftovers() {
+  // SOQL's IN ignores case, so a person's "check program" would match 'Check program': every
+  // name is kept only when it equals the check's own, letter for letter (Set.contains does).
   const logs = apex(`
 Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
 List<SObject> gone = new List<SObject>();
-gone.addAll([SELECT Id FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN ('Check new bunk', 'Check pasted bunk')]);
-gone.addAll([SELECT Id FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN ('Check program', 'Check import program')]);
+Set<String> bunks = new Set<String>{'Check new bunk', 'Check pasted bunk'};
+for (Group__c g : [SELECT Id, Name FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN :bunks]) {
+  if (bunks.contains(g.Name)) gone.add(g);
+}
+Set<String> programs = new Set<String>{'Check program', 'Check import program'};
+for (Program__c p : [SELECT Id, Name FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN :programs]) {
+  if (programs.contains(p.Name)) gone.add(p);
+}
 for (Location__c l : [SELECT Id, Name FROM Location__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'pool']) {
   if (l.Name.equals('pool')) gone.add(l);
 }
 // Deleting the type puts a place in it back to none (its lookup clears), as the step leaves Pool.
-gone.addAll([SELECT Id FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']);
+for (LocationType__c t : [SELECT Id, Name FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']) {
+  if (t.Name.equals('Check type')) gone.add(t);
+}
 // A special day still on a day can't be deleted: a run stopped between Put on and Take off
 // leaves it on one, so its days go first.
-delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__r.Name = 'Check day' AND Season__r.Camp__c = :camp.Id];
-gone.addAll([SELECT Id FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']);
+Set<Id> dayIds = new Set<Id>();
+for (SpecialDay__c d : [SELECT Id, Name FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']) {
+  if (d.Name.equals('Check day')) { dayIds.add(d.Id); gone.add(d); }
+}
+delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__c IN :dayIds];
 Integer deleted = 0;
 List<String> why = new List<String>();
 for (Database.DeleteResult r : Database.delete(gone, false)) {
@@ -800,6 +826,123 @@ async function axeInclude() {
   return path.length ? [path] : APP;
 }
 
+/**
+ * For a label-in-name failure: each failing control's spoken name beside the words axe reads on it
+ * (what is seen, pieces joined as axe joins them), so the difference shows in the report. The
+ * controls are found again by the selectors axe gave for them; axe is not run a second time.
+ */
+async function namesAndSeen(failing) {
+  try {
+    // The nodes axe already gave are looked up by their own selectors (a selector per shadow
+    // root, outermost first): axe is not run again on the whole page to print a few names.
+    const rows = await page.evaluate(
+      async (targets) => {
+        const out = [];
+        window.axe.setup(document);
+        for (const target of targets) {
+          if (out.length >= 8) break;
+          let el = document;
+          for (const sel of [].concat(target).flat(Infinity)) {
+            el = (el.shadowRoot || el).querySelector(sel);
+            if (!el) break;
+          }
+          if (!el || el === document) continue;
+          const vn = window.axe.utils.getNodeFromTree(el);
+          const name = window.axe.commons.text.accessibleTextVirtual(vn);
+          const seen = window.axe.commons.text.subtreeText(vn, {
+            subtreeDescendant: true,
+            ignoreIconLigature: true,
+            pixelThreshold: 0.1,
+            occurrenceThreshold: 3
+          });
+          const parts = [...el.querySelectorAll("*")]
+            .filter(
+              (e) =>
+                e.childNodes.length &&
+                [...e.childNodes].some(
+                  (c) => c.nodeType === 3 && c.textContent.trim()
+                )
+            )
+            .map(
+              (e) =>
+                `${e.tagName.toLowerCase()}${e.closest("[aria-hidden='true']") ? "(hidden)" : ""}:${e.textContent.trim().slice(0, 30)}`
+            );
+          out.push(
+            `name "${name}" / seen "${seen}" / text in: ${parts.join(", ")}`
+          );
+        }
+        window.axe.teardown();
+        return out;
+      },
+      failing.map((n) => n.target)
+    );
+    return ` Name and what is seen: ${rows.length ? rows.join("; ") : "none matched"}.`;
+  } catch (e) {
+    return ` (Name and what is seen not read: ${e.message.split("\n")[0]})`;
+  }
+}
+
+/**
+ * Proof for the one named exception to the 24 px target size: Salesforce's calendar button in its
+ * date field. When axe lists such buttons as too small, this measures them in the page and checks
+ * what makes the exception hold: each is drawn by lightning-datepicker inside lightning-input
+ * (Salesforce's components, not ours: lightning-input passes no ::part through, so the app's own
+ * styles can't reach it), and the date can be typed into the field's own box, the equivalent
+ * control WCAG 2.5.8 allows. Returns true, and records the exception as a pass with the proof,
+ * only when all of that is seen; otherwise false and the buttons stay failures.
+ */
+async function dateButtonProof(screen, violations) {
+  const size = violations.find((v) => v.id === "target-size");
+  const nodes = size ? size.nodes.filter(isSalesforceDateButton) : [];
+  if (!nodes.length) return false;
+  const found = await page.evaluate(
+    `(${describeDateButtons.toString()})(document)`
+  );
+  const small = found.filter((b) => b.width < 24 || b.height < 24);
+  // Each button axe listed is matched, by its own title, to its own proof (not a count).
+  const titles = matchDateButtons(nodes, found);
+  if (!titles) {
+    say(
+      `${screen}: the date picker exception was not applied; seen: ${JSON.stringify(found)}`
+    );
+    return false;
+  }
+  const sizes = [...new Set(small.map((b) => `${b.width} by ${b.height} px`))];
+  results.pass(
+    screen,
+    "axe: target-size, Salesforce's date picker button (named exception)",
+    `${screen}: ${titles.length} calendar button(s) (${titles.join("; ")}), ${sizes.join(" and ")}, each drawn by lightning-datepicker inside lightning-input (Salesforce's own: no ::part is passed through, so the app's styles cannot size it); the date is also typed into its own box, 24 px or more tall and neither disabled nor read-only (WCAG 2.5.8, the equivalent control). Any other small target still fails.`
+  );
+  return true;
+}
+
+/**
+ * Proof for the other named exception: axe's label-in-name rule (WCAG 2.5.3) reads every visible
+ * word as the label, the words drawn inside a Roots card's picture too ("Juniors", "Swim": the
+ * camp's own data, drawn small in an svg hidden from screen readers). For a card that fails only
+ * so, the card's own label (its name and the small tag beside it) must be in its spoken name, and
+ * its picture must be that hidden svg, drawn by c-roots. Returns the failing nodes it lets go.
+ */
+async function rootsPictureProof(screen, violations) {
+  const mismatch = violations.find(
+    (v) => v.id === "label-content-name-mismatch"
+  );
+  if (!mismatch) return [];
+  const facts = await page.evaluate(
+    `(${describeRootsCards.toString()})(document)`
+  );
+  const letGo = mismatch.nodes.filter((n) => isRootsPictureMismatch(n, facts));
+  if (letGo.length) {
+    const cards = letGo.map((n) => /data-card="([^"]+)"/.exec(n.html)[1]);
+    results.pass(
+      screen,
+      "axe: label-content-name-mismatch, words drawn in a Roots card's picture (named exception)",
+      `${letGo.length} card(s) (${cards.join(", ")}): the card's own label is in its spoken name; the other words axe read are drawn in its picture, an svg hidden from screen readers (examples from the camp's data, not the label). A card whose name lacks a word of its label still fails.`
+    );
+  }
+  return letGo;
+}
+
 async function axe(screen) {
   try {
     const r = await new AxeBuilder({ page })
@@ -807,17 +950,61 @@ async function axe(screen) {
       .withTags(AXE_TAGS)
       .analyze();
     results.axeVersion = r.testEngine.version;
-    for (const v of r.violations) {
+    // Each proof is a named exception: an error inside one leaves the violation standing, as a
+    // failure with the error beside it, and never drops the screen from the report.
+    const proofFailed = async (name, proof, none) => {
+      try {
+        return await proof();
+      } catch (e) {
+        results.fail(
+          screen,
+          `axe: ${name} proof stopped`,
+          `The proof for the named exception stopped (${e.message.split("\n")[0]}); the violation stands.`
+        );
+        return none;
+      }
+    };
+    // Salesforce's own date picker button is the one named exception to the 24 px target size.
+    const dateButtons = await proofFailed(
+      "date picker",
+      () => dateButtonProof(screen, r.violations),
+      false
+    );
+    const withoutDatePickerButtons = (v) =>
+      v.id === "target-size" && dateButtons
+        ? {
+            ...v,
+            nodes: v.nodes.filter((n) => !isSalesforceDateButton(n))
+          }
+        : v;
+    const pictureCards = await proofFailed(
+      "Roots picture",
+      () => rootsPictureProof(screen, r.violations),
+      []
+    );
+    const withoutPictureWords = (v) =>
+      v.id === "label-content-name-mismatch"
+        ? { ...v, nodes: v.nodes.filter((n) => !pictureCards.includes(n)) }
+        : v;
+    const violations = r.violations
+      .map(withoutDatePickerButtons)
+      .map(withoutPictureWords)
+      .filter((v) => v.nodes.length);
+    for (const v of violations) {
       results.fail(
         screen,
         `axe: ${v.id}`,
-        `${v.help} (${v.impact}). ${v.nodes.length} element(s), first: ${lastPart(v.nodes[0].target)}.`
+        `${v.help} (${v.impact}). ${v.nodes.length} element(s), first: ${lastPart(v.nodes[0].target)}.` +
+          failingElements(v.nodes) +
+          (v.id === "label-content-name-mismatch"
+            ? await namesAndSeen(v.nodes)
+            : "")
       );
     }
     const unsure = r.incomplete
       .map((v) => `${v.id} (${v.nodes.length})`)
       .join(", ");
-    if (!r.violations.length) {
+    if (!violations.length) {
       results.pass(
         screen,
         "axe",
@@ -842,6 +1029,27 @@ async function shot(screen, step) {
     await page.screenshot({ path: join(shotsDir, name) });
   } catch {
     // A screenshot is a help, never a reason to stop.
+  }
+}
+
+/**
+ * Reads what a page shows until it is what a step expects, up to limit ms (a file read on a page
+ * just opened can take a few seconds; a fixed pause guessed at it). Returns the last thing read,
+ * so a step that never gets there fails with what it saw. A read that throws (the list not drawn
+ * yet) counts as "not yet", and its message is what is returned if that is all there was.
+ */
+async function readUntil(read, ok, limit = 10000, every = 250) {
+  const end = Date.now() + limit;
+  let last = null;
+  for (;;) {
+    try {
+      last = await read();
+      if (ok(last)) return last;
+    } catch (e) {
+      last = { notDrawn: e.message.split("\n")[0] };
+    }
+    if (Date.now() >= end) return last;
+    await pause(every);
   }
 }
 
@@ -901,7 +1109,8 @@ async function pickWeek() {
  */
 async function weekPicker(screen) {
   const last = named(new RegExp(`^${week}$`), { tag: "button" });
-  const at = await tabTo(last, { back: true, max: 10 });
+  // Back from the grid: the bar's other stops (Publish, Edit, Build, the views, the days) come first.
+  const at = await tabTo(last, { back: true, max: 30 });
   if (!at) throw new Error(`The week ("${week}") was not reached with Tab.`);
   await press("Enter", 400);
   await arrowTo(new RegExp(`^${week}$`));
@@ -961,7 +1170,7 @@ async function chooseOption(re, { max = 30 } = {}) {
 /** Every enabled rail control is reached by Tab, in one pass from the first. */
 async function toolbarReach(screen) {
   const controls = page
-    .locator(drawn("c-week-editor .rail"))
+    .locator(drawn('c-week-editor [data-id="rail"]'))
     .locator(
       'button, input, select, a[href], [role="combobox"], [tabindex="0"]'
     );
@@ -1043,8 +1252,21 @@ async function openRailMenu(re, { max = 60 } = {}) {
     (await tabTo(isWord, { back: true, max })) ||
     (await tabTo(isWord, { max: max * 3 }));
   if (!word) return null;
+  // A menu the screen left open (its own step says so) is shut first, so Enter opens it.
+  if ((await focusedExpanded()) === "true") await press("Escape", 300);
   await press("Enter", 500);
   return word;
+}
+
+/** aria-expanded of the element holding keyboard focus, through shadow roots (null: none). */
+async function focusedExpanded() {
+  return page.evaluate(() => {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    return el ? el.getAttribute("aria-expanded") : null;
+  });
 }
 
 /** Inside an open rail menu: Down until the row whose words match `re` has focus. */
@@ -1558,49 +1780,53 @@ async function listIntoTable() {
         "utf8"
       )
     });
-  await pause(1500);
-  const seen = await screenEl().evaluate((rail) => {
-    const el = rail.parentElement;
-    const list = el.querySelector(window.__own("c-list-import"));
-    const root = list && list.shadowRoot;
-    const row = (name) =>
-      root &&
-      [...root.querySelectorAll("tr[data-row]")].find(
-        (tr) => tr.dataset.row === name
-      );
-    const visible = (node) => !!node && node.getClientRects().length > 0;
-    const fresh = row("Check new bunk");
-    const changed = row("Bunk 5");
-    const part = (tr) => tr && tr.closest(".part").dataset.partLabel;
-    return {
-      tableAway: !visible(el.querySelector(".setup-list")),
-      fresh: fresh ? [fresh.dataset.kind, part(fresh)] : null,
-      dashed: fresh
-        ? getComputedStyle(fresh.querySelector("th")).borderTopStyle
-        : null,
-      changed: changed
-        ? [
-            changed.dataset.kind,
-            part(changed),
-            (changed.querySelector(".old") || {}).textContent || ""
-          ]
-        : null,
-      crossed: changed
-        ? getComputedStyle(changed.querySelector(".old")).textDecorationLine
-        : null
-    };
-  });
-  const expected =
-    seen.tableAway &&
-    seen.fresh &&
-    seen.fresh[0] === "new" &&
-    seen.fresh[1] === "Juniors" &&
-    seen.dashed === "dashed" &&
-    seen.changed &&
-    seen.changed[0] === "changed" &&
-    seen.changed[1] === "Seniors" &&
-    /All day/.test(seen.changed[2]) &&
-    /line-through/.test(seen.crossed || "");
+  const readGroups = () =>
+    screenEl().evaluate((rail) => {
+      const el = rail.parentElement;
+      const list = el.querySelector(window.__own("c-list-import"));
+      const root = list && list.shadowRoot;
+      const row = (name) =>
+        root &&
+        [...root.querySelectorAll("tr[data-row]")].find(
+          (tr) => tr.dataset.row === name
+        );
+      const visible = (node) => !!node && node.getClientRects().length > 0;
+      const fresh = row("Check new bunk");
+      const changed = row("Bunk 5");
+      const part = (tr) => tr && tr.closest(".part").dataset.partLabel;
+      return {
+        tableAway: !visible(el.querySelector(".setup-list")),
+        fresh: fresh ? [fresh.dataset.kind, part(fresh)] : null,
+        dashed: fresh
+          ? getComputedStyle(fresh.querySelector("th")).borderTopStyle
+          : null,
+        changed: changed
+          ? [
+              changed.dataset.kind,
+              part(changed),
+              (changed.querySelector(".old") || {}).textContent || ""
+            ]
+          : null,
+        crossed: changed
+          ? getComputedStyle(changed.querySelector(".old")).textDecorationLine
+          : null
+      };
+    });
+  const groupsOk = (seen) =>
+    !!(
+      seen.tableAway &&
+      seen.fresh &&
+      seen.fresh[0] === "new" &&
+      seen.fresh[1] === "Juniors" &&
+      seen.dashed === "dashed" &&
+      seen.changed &&
+      seen.changed[0] === "changed" &&
+      seen.changed[1] === "Seniors" &&
+      /All day/.test(seen.changed[2]) &&
+      /line-through/.test(seen.crossed || "")
+    );
+  const seen = await readUntil(readGroups, groupsOk);
+  const expected = groupsOk(seen);
   if (expected)
     results.pass(
       G,
@@ -2014,19 +2240,24 @@ async function programsListIntoTable() {
         "utf8"
       )
     });
-  await pause(1500);
-  const seen = await screenEl().evaluate((rail, name) => {
-    const el = rail.parentElement;
-    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
-    const tr = [...root.querySelectorAll("tr[data-row]")].find(
-      (row) => row.dataset.row === name
-    );
-    return {
-      review: el.classList.contains("screen_import-review"),
-      tableAway: el.querySelector(".setup-list").getClientRects().length === 0,
-      fresh: tr ? tr.dataset.kind : null
-    };
-  }, NEW);
+  const readPrograms = () =>
+    screenEl().evaluate((rail, name) => {
+      const el = rail.parentElement;
+      const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
+      const tr = [...root.querySelectorAll("tr[data-row]")].find(
+        (row) => row.dataset.row === name
+      );
+      return {
+        review: el.classList.contains("screen_import-review"),
+        tableAway:
+          el.querySelector(".setup-list").getClientRects().length === 0,
+        fresh: tr ? tr.dataset.kind : null
+      };
+    }, NEW);
+  const seen = await readUntil(
+    readPrograms,
+    (r) => r.review && r.tableAway && r.fresh === "new"
+  );
   if (seen.review && seen.tableAway && seen.fresh === "new")
     results.pass(
       P,
@@ -4007,21 +4238,28 @@ async function settingsList() {
 
 /**
  * Settings' About and Legal (after Help, on the Settings screen settingsList leaves open): About's
- * five footnote numbers are links, Enter on Note 1 moves focus to its note at the foot and the
+ * two footnote numbers are links, Enter on Note 1 moves focus to its note at the foot and the
  * note's way back returns it; Legal shows the copyright line, the licence's full text and the
  * code. With --shots it saves both sections for docs/design/screens/.
  */
+const ABOUT_NOTES = 2;
+
 async function aboutLegal() {
   const S = "Settings";
   const about = drawn("c-about");
   const refs = await shown(`${about} a.ref`).count();
   const notes = await shown(`${about} li[data-note]`).count();
-  if (refs === 5 && notes === 5) {
-    results.pass(S, "About: five footnotes, each linked", "5 and 5.");
+  // Greg's About (2026-12-13) has two footnotes: the first for the story, the second for its credit line.
+  if (refs === ABOUT_NOTES && notes === ABOUT_NOTES) {
+    results.pass(
+      S,
+      `About: ${ABOUT_NOTES} footnotes, each linked`,
+      `${ABOUT_NOTES} and ${ABOUT_NOTES}.`
+    );
   } else {
     results.fail(
       S,
-      "About: five footnotes, each linked",
+      `About: ${ABOUT_NOTES} footnotes, each linked`,
       `${refs} links, ${notes} notes.`
     );
   }
@@ -4456,25 +4694,29 @@ async function counterMenu(S) {
 /** Its row, in words: "6 Open · 3 short · 1 over". */
 const WHY = /\d+ (Open|short|over|to look at|notes?)\b/;
 
+/** Manual Build's "Start a blank week", when the week is not started; focus must not be lost. */
+async function startBlankWeek(S) {
+  if (!(await exists('[data-id="start-week"]'))) {
+    results.pass(S, "Start the week (when not started)", "Already started.");
+    return;
+  }
+  if (!(await tabTo(named(/^Start a blank/))))
+    throw new Error("Start not reached with Tab.");
+  await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
+    press("Enter")
+  );
+  await expectFocusKept(
+    S,
+    "Start a blank week: focus not lost when the button goes"
+  );
+}
+
 async function manualBuild(openManual) {
   const S = "Manual Build";
   await step(S, "Open", openManual);
+  await step(S, "Start the week (when not started)", () => startBlankWeek(S));
+  // The bar (and its week drop-down) is drawn once the week has a schedule: after Start, not before.
   await step(S, "The week's drop-down", () => weekPicker(S));
-  await step(S, "Start the week (when not started)", async () => {
-    if (!(await exists('[data-id="start-week"]'))) {
-      results.pass(S, "Start the week (when not started)", "Already started.");
-      return;
-    }
-    if (!(await tabTo(named(/^Start a blank/))))
-      throw new Error("Start not reached with Tab.");
-    await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
-      press("Enter")
-    );
-    await expectFocusKept(
-      S,
-      "Start a blank week: focus not lost when the button goes"
-    );
-  });
   await step(S, "axe", () => axe(S));
   await step(S, "Rail", () => toolbarReach(S));
   await step(S, "The counter: open, Escape", () => counterMenu(S));
@@ -5304,7 +5546,6 @@ async function acceptLine(S) {
 async function generated(openGenerated) {
   const S = "Generated Schedule";
   await step(S, "Open", openGenerated);
-  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "Generate (when not generated)", async () => {
     if (!(await exists('[data-id="generate"]'))) {
       results.pass(S, "Generate (when not generated)", "Already generated.");
@@ -5327,6 +5568,8 @@ async function generated(openGenerated) {
     results.pass(S, "Generate: how long", `${generateSeconds} s.`);
     await expectFocusKept(S, "Generate: focus not lost when the button goes");
   });
+  // The bar (and its week drop-down) is drawn once the week has a schedule: after Generate, not before.
+  await step(S, "The week's drop-down", () => weekPicker(S));
   await step(S, "axe", () => axe(S));
   await step(S, "Rail", () => toolbarReach(S));
   await step(S, "The counter: open, Escape", () => counterMenu(S));
@@ -5407,9 +5650,9 @@ async function generated(openGenerated) {
     );
     if (f && f.dataId === "start-over-undo") {
       await press("Enter", 300);
-      await expectFocus(S, "Its Undo: focus back on Build", {
-        name: BUILD
-      });
+      // The line's Undo is a row of Edit now (ADR 0008 part 7; c/generatedSchedule's test): focus
+      // goes to Edit, never to Build and never to the page.
+      await expectFocus(S, "Its Undo: focus back on Edit", AFTER_LINE_UNDO);
       await pause(3000);
     }
   });
@@ -5530,12 +5773,6 @@ async function measureLocks() {
         const lock = c.querySelector(window.__own(".cell-lock c-lock"));
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(window.__own(".cell-dot c-dot"));
-        const mark =
-          corner &&
-          (corner.shadowRoot || corner).querySelector(
-            '[data-id="corner-mark"]'
-          );
         return {
           key: c.dataset.cell,
           cell: box(inner),
@@ -5547,8 +5784,7 @@ async function measureLocks() {
             st.outlineStyle !== "none" &&
             parseFloat(st.outlineWidth) > 0,
           lock: svg && seen(svg) ? box(svg) : null,
-          name: nameEl && nameEl.textContent.trim() ? box(nameEl) : null,
-          mark: mark ? (seen(mark) ? box(mark) : "hidden") : null
+          name: nameEl && nameEl.textContent.trim() ? box(nameEl) : null
         };
       });
       return { cells, dots };
@@ -5562,7 +5798,6 @@ async function judgeLocks(S, name, found, dots) {
   }
   const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
   const wrong = [];
-  let withMark = 0;
   found.forEach((c) => {
     if (!c.lock) {
       wrong.push(`${c.key}: no padlock`);
@@ -5579,12 +5814,6 @@ async function judgeLocks(S, name, found, dots) {
       wrong.push(`${c.key}: the padlock is not in the bottom-right corner`);
     if (c.name && overlap(c.lock, c.name))
       wrong.push(`${c.key}: the padlock covers the name`);
-    if (c.mark === "hidden") wrong.push(`${c.key}: the corner mark is hidden`);
-    else if (c.mark) {
-      withMark += 1;
-      if (overlap(c.lock, c.mark))
-        wrong.push(`${c.key}: the padlock covers the corner mark`);
-    }
   });
   if (args.includes("--shots")) {
     await page.screenshot({ path: join(shotsDir, "locked-cell.png") });
@@ -5593,21 +5822,11 @@ async function judgeLocks(S, name, found, dots) {
     await shot(S, "Lock look");
     results.fail(S, name, wrong.join("; ") + ".");
   } else {
-    results.pass(
-      S,
-      name,
-      `${found.length} locked cell(s), ${withMark} with the corner mark as well.`
-    );
+    results.pass(S, name, `${found.length} locked cell(s).`);
   }
-  const clean =
-    "A locked cell shows its padlock and no mark; the grid has no needs-a-look dot";
-  const marked = found.filter((c) => c.mark);
-  if (marked.length || dots) {
-    results.fail(
-      S,
-      clean,
-      `${dots} dot(s) on the grid; marked: ${marked.map((c) => c.key).join(", ") || "none"}.`
-    );
+  const clean = "A locked cell shows its padlock; the grid has no dot";
+  if (dots) {
+    results.fail(S, clean, `${dots} dot(s) on the grid.`);
   } else {
     results.pass(
       S,
@@ -5713,7 +5932,44 @@ async function publish(S, openScreen) {
     if (!(await toPublish())) throw new Error("Publish not reached.");
     // The question comes after the server's preview: waited for, not a fixed pause (a slow
     // round trip once left it opening after the check had moved on).
+    // Choosing Publish shuts the menu there and then, before the server's answer: the screen holds
+    // Publish at once, and a menu that looked at the held row first stayed open under the question
+    // (2026-12-26), so the next Enter shut it instead of opening the question. Read in the page,
+    // as soon as the click's own task is over, before the question can open.
+    await page.evaluate(() => {
+      window.__menuAfterPublishClick = null;
+      document.addEventListener(
+        "click",
+        (e) => {
+          const host = e
+            .composedPath()
+            .find((n) => n.tagName && /rail-pop$/i.test(n.tagName));
+          setTimeout(() => {
+            window.__menuAfterPublishClick = host
+              ? host.shadowRoot
+                  .querySelector('[data-id="button"]')
+                  .getAttribute("aria-expanded")
+              : "no menu";
+          }, 0);
+        },
+        { capture: true, once: true }
+      );
+    });
     await press("Enter", 300);
+    const menuAfterClick = await page.evaluate(
+      () => window.__menuAfterPublishClick
+    );
+    if (menuAfterClick === "false") {
+      results.pass(S, "Publish: the menu shuts as it is chosen", "Shut.");
+    } else {
+      results.fail(
+        S,
+        "Publish: the menu shuts as it is chosen",
+        menuAfterClick === "true"
+          ? "The Publish menu was still open when the click was over (before the question), and stayed open under it."
+          : `The menu was not found when Publish was chosen (${menuAfterClick}).`
+      );
+    }
     let f = await waitFocus({ inDialog: true }, 8000);
     if (f && f.inDialog) {
       results.pass(
@@ -5726,9 +5982,11 @@ async function publish(S, openScreen) {
       await expectFocus(S, "Escape: focus back on Publish", { name: PUBLISH });
       if (!(await toPublish())) throw new Error("Publish not reached again.");
       await press("Enter", 300);
-      await waitFocus({ inDialog: true }, 8000);
+      const again = await waitFocus({ inDialog: true }, 8000);
       if (!(await tabTo(named(/^Publish$/, { inDialog: true }), { max: 6 }))) {
-        throw new Error("The question's Publish not reached.");
+        throw new Error(
+          `The question's Publish not reached (the question opened again: ${again && again.inDialog ? "yes" : "no"}; focus on ${formatFocus(await focus())}).`
+        );
       }
     }
     await expectLive(
@@ -7688,6 +7946,32 @@ async function main() {
         settingsList
       );
       await step("Settings", "About and Legal", aboutLegal);
+    } else if (only === "roots") {
+      // Roots' axe check and the season form (its date pickers), for a change to either.
+      await step("Camp setup", "Roots", async () => {
+        if (!(await tabTo(isMenuLink(/^Roots/)))) {
+          throw new Error("The menu was not reached with Tab.");
+        }
+        await press("Enter", 1500);
+        await expectFocus("Roots", "Open from the menu: focus on the heading", {
+          tag: /^h[1-3]$/,
+          name: /^Roots$/
+        });
+        await axe("Roots");
+      });
+      await step(
+        "Camp setup",
+        "Season details: a blank name says why, readably",
+        seasonError
+      );
+    } else if (only === "publish") {
+      // Publish and Unpublish on their own: the week is opened and started first, as the whole
+      // run does, since the question needs a week with a schedule.
+      await step("Manual Build", "Open", openManual);
+      await step("Manual Build", "Start the week (when not started)", () =>
+        startBlankWeek("Manual Build")
+      );
+      await publish("Manual Build", openManual);
     } else if (only === "lists") {
       await step(
         "Camp setup",
@@ -7744,7 +8028,12 @@ async function main() {
       await schedulesRain();
       await scheduleDoor();
     }
-    if (only !== "lists" && only !== "settings") {
+    if (
+      only !== "lists" &&
+      only !== "settings" &&
+      only !== "roots" &&
+      only !== "publish"
+    ) {
       await electives();
       await electivesOnGrid(openManual);
     }
@@ -7762,6 +8051,28 @@ async function main() {
     }
     const version = browser.version();
     await browser.close();
+    // What this run's steps left in the camp goes now, after a failure too, not only at the start
+    // of the next run (a person's own records stay: clearLeftovers matches names letter for letter).
+    try {
+      const left = clearLeftovers();
+      if (left) say(`Deleted ${left} record(s) this run left behind.`);
+    } catch (e) {
+      say(`The run's leftovers could not be deleted: ${e.message}`);
+      results.fail(
+        "Clean-up",
+        "What this run left in the check's camp is deleted",
+        e.message.split("\n")[0]
+      );
+    }
+    // axe must have reported on every screen this mode visits: a missing one is a failure, not
+    // a screen that quietly went unchecked.
+    for (const screen of missingAxeScreens(results, only)) {
+      results.fail(
+        screen,
+        "axe",
+        "axe did not report on this screen (the step before it stopped, or axe itself failed)."
+      );
+    }
     mkdirSync(dirname(reportPath), { recursive: true });
     writeFileSync(
       reportPath,
@@ -7780,6 +8091,8 @@ async function main() {
   );
   say(`Report: ${reportPath}`);
   if (shotCount) say(`Screenshots of each failure: ${shotsDir}`);
+  // Red when anything failed or was not run: a green exit means every step ran and passed.
+  if (results.count("fail") || results.count("not run")) process.exitCode = 1;
 }
 
 main().catch((e) => {

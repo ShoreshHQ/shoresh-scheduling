@@ -188,7 +188,7 @@ describe("c-generated-schedule", () => {
     expect(q(element, '[data-id="start"]').textContent).toContain(
       "Let Shoresh propose one"
     );
-    expect(q(element, '[data-id="generate"]').label).toBe(
+    expect(q(element, '[data-id="generate"]').textContent.trim()).toBe(
       "Generate a schedule"
     );
     expect(action(element, "Rebuild")).toBeNull();
@@ -689,6 +689,9 @@ describe("c-generated-schedule", () => {
       look: words('[data-id="look"] + ul .look-row'),
       notes: words('[data-id="notes"] + ul .note')
     };
+    expect(words('[data-id="look"] + ul .look-row').at(0)).toBe(
+      "Changed since: setup"
+    );
     expect(screen.look.join()).toContain("Setup changed: its place");
     expect(screen.under).not.toContain(
       `${swim.name}: ${swim.placed} of ${swim.goal}`
@@ -777,9 +780,9 @@ describe("c-generated-schedule", () => {
     next.click();
     await flush();
     expect(answer.ok).toBe(true);
+    // The connector says what the screen says, through the editor's one live region.
     expect(answer.text).toBe(
-      checks(element).shadowRoot.querySelector('[data-id="accept-said"]')
-        .textContent
+      q(element, '[data-id="announce"]').textContent.trim()
     );
     const posted = JSON.parse(seen[seen.length - 1].stdin);
     expect(seen[seen.length - 1].args[3]).toBe(
@@ -1556,7 +1559,7 @@ describe("c-generated-schedule", () => {
       "button[data-activity]"
     );
     expect(swim.textContent.replace(/\s+/g, " ").trim()).toMatch(
-      /^Swim\d+ short · \d+ Bunks?$/
+      /^Swim \d+ short · \d+ Bunks?$/
     );
     swim.click();
     await flush();

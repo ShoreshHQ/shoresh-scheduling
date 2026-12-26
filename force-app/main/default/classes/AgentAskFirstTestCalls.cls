@@ -51,6 +51,32 @@ public class AgentAskFirstTestCalls {
     );
   }
 
+  /** One request to a door, answered as a person who says yes; [status, sentence]. */
+  public static List<Object> ask(
+    Object door,
+    String method,
+    Map<String, Object> body
+  ) {
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = method;
+    if (method == 'GET') {
+      for (String key : body.keySet()) {
+        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
+      }
+    } else {
+      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    }
+    RestContext.response = new RestResponse();
+    answer(door);
+    Map<String, Object> said = (Map<String, Object>) JSON.deserializeUntyped(
+      RestContext.response.responseBody.toString()
+    );
+    return new List<Object>{
+      RestContext.response.statusCode,
+      said.get('message')
+    };
+  }
+
   /** A change that asks first, sent as a POST without a confirm: it must ask, not answer done. */
   private static Boolean mustAsk(AgentRequest.Change action, Blob sent) {
     return action instanceof AgentAskFirst.Preview &&

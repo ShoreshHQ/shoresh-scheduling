@@ -715,6 +715,48 @@ describe("c-manual-build: Publish", () => {
     expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
+  /** The green word itself (the button in the menu's own shadow), and whether its menu is shut. */
+  const theWord = (element) =>
+    publishMenu(element)
+      .shadowRoot.querySelector('[data-id="menu"]')
+      .shadowRoot.querySelector('[data-id="button"]');
+  const wordHasFocus = (element) => {
+    const menu =
+      publishMenu(element).shadowRoot.querySelector('[data-id="menu"]');
+    return (
+      element.shadowRoot.activeElement === publishMenu(element) &&
+      publishMenu(element).shadowRoot.activeElement === menu &&
+      menu.shadowRoot.activeElement === theWord(element)
+    );
+  };
+
+  it("the menu opened by hand and Publish chosen: Cancel puts focus on the Publish word, the menu shut", async () => {
+    const element = await render(read(draft(WITH_SWIM, ["1,2,", "1,,"])));
+    previewPublish.mockResolvedValue(FIRST_PREVIEW);
+    theWord(element).click();
+    await flush();
+    expect(theWord(element).getAttribute("aria-expanded")).toBe("true");
+    await clickPublish(element);
+    expect(ask(element)).not.toBeNull();
+    await answer(element, false);
+    expect(wordHasFocus(element)).toBe(true);
+    expect(theWord(element).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("the menu opened by hand and Publish refused (someone else saved): focus lands on the Publish word, the menu shut", async () => {
+    const element = await render(finished());
+    previewPublish.mockResolvedValue({
+      ...FIRST_PREVIEW,
+      revisions: "2026-06-29:2,2026-06-30:1"
+    });
+    theWord(element).click();
+    await flush();
+    await clickPublish(element);
+    expect(ask(element)).toBeNull();
+    expect(wordHasFocus(element)).toBe(true);
+    expect(theWord(element).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("a week someone else saved since the screen read it is shown first, not published", async () => {
     const element = await render(finished());
     // The server's week is newer than the one on screen.

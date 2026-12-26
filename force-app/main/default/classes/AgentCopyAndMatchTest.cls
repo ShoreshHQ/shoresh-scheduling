@@ -5,32 +5,6 @@
  */
 @IsTest
 private class AgentCopyAndMatchTest {
-  /** One request to a door; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static Season__c season() {
     return [
       SELECT Id, Name, Camp__c, StartDate__c, EndDate__c
@@ -68,7 +42,7 @@ private class AgentCopyAndMatchTest {
       Season__c season = season();
       Date start = season.StartDate__c.addDays(364);
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSeasonCopy(),
         'GET',
         new Map<String, Object>{
@@ -76,7 +50,7 @@ private class AgentCopyAndMatchTest {
           'start_date' => String.valueOf(start)
         }
       );
-      List<Object> noDate = ask(
+      List<Object> noDate = AgentAskFirstTestCalls.ask(
         new AgentReadSeasonCopy(),
         'GET',
         new Map<String, Object>{ 'season' => season.Name }
@@ -121,7 +95,11 @@ private class AgentCopyAndMatchTest {
         AgentAskFirstTestCalls.confirmUntried(new AgentUndoImport(), undo)
       );
       Test.startTest();
-      List<Object> undone = ask(new AgentUndoImport(), 'POST', undo);
+      List<Object> undone = AgentAskFirstTestCalls.ask(
+        new AgentUndoImport(),
+        'POST',
+        undo
+      );
       Test.stopTest();
       Assert.areEqual(200, undone[0], String.valueOf(undone[1]));
       Map<String, Object> result = (Map<String, Object>) JSON.deserializeUntyped(
@@ -164,18 +142,18 @@ private class AgentCopyAndMatchTest {
         .get('message');
       Integer before = seasons();
       Test.startTest();
-      List<Object> noSeen = ask(
+      List<Object> noSeen = AgentAskFirstTestCalls.ask(
         new AgentCopySeason(),
         'POST',
         copyAsk(season, 'Next summer', null)
       );
-      List<Object> refused = ask(
+      List<Object> refused = AgentAskFirstTestCalls.ask(
         new AgentCopySeason(),
         'POST',
         copyAsk(season, 'Next summer', stale)
       );
       Integer afterRefused = seasons();
-      List<Object> taken = ask(
+      List<Object> taken = AgentAskFirstTestCalls.ask(
         new AgentCopySeason(),
         'POST',
         copyAsk(season, season.Name, seen)
@@ -187,7 +165,11 @@ private class AgentCopyAndMatchTest {
         AgentAskFirst.FIELD,
         AgentAskFirstTestCalls.confirmUntried(new AgentCopySeason(), yes)
       );
-      List<Object> copied = ask(new AgentCopySeason(), 'POST', yes);
+      List<Object> copied = AgentAskFirstTestCalls.ask(
+        new AgentCopySeason(),
+        'POST',
+        yes
+      );
       Test.stopTest();
       Assert.isTrue(
         question.contains(
@@ -259,7 +241,11 @@ private class AgentCopyAndMatchTest {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       Test.startTest();
-      List<Object> read = ask(new AgentReadSetupChanges(), 'GET', weekAsked);
+      List<Object> read = AgentAskFirstTestCalls.ask(
+        new AgentReadSetupChanges(),
+        'GET',
+        weekAsked
+      );
       Test.stopTest();
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
@@ -307,12 +293,12 @@ private class AgentCopyAndMatchTest {
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
       Test.startTest();
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentUpdateToMatch(),
         'POST',
         updateAsk(weekAsked, new List<String>{ read[0], 'not the week' })
       );
-      List<Object> unknown = ask(
+      List<Object> unknown = AgentAskFirstTestCalls.ask(
         new AgentUpdateToMatch(),
         'POST',
         updateAsk(weekAsked, new List<String>{ 'no such change', read[1] })
@@ -353,7 +339,11 @@ private class AgentCopyAndMatchTest {
         yes.put(AgentAskFirst.FIELD, confirm);
       }
       Integer before = Limits.getQueries();
-      List<Object> done = ask(new AgentUpdateToMatch(), 'POST', yes);
+      List<Object> done = AgentAskFirstTestCalls.ask(
+        new AgentUpdateToMatch(),
+        'POST',
+        yes
+      );
       Integer queries = Limits.getQueries() - before;
       Boolean matched = SetupMatchController.getSetupChanges(draftId)
         .changes.isEmpty();
@@ -401,7 +391,11 @@ private class AgentCopyAndMatchTest {
       String asIs = WeekTickets.stamp(ScheduleDays.read(draftId));
       Map<String, Object> yes = asked.clone();
       yes.put(AgentAskFirst.FIELD, confirm);
-      List<Object> done = ask(new AgentUpdateToMatch(), 'POST', yes);
+      List<Object> done = AgentAskFirstTestCalls.ask(
+        new AgentUpdateToMatch(),
+        'POST',
+        yes
+      );
       Boolean matched = SetupMatchController.getSetupChanges(draftId)
         .changes.isEmpty();
       Test.stopTest();
@@ -432,7 +426,7 @@ private class AgentCopyAndMatchTest {
       List<String> read = shown(draftId);
       read.remove(2);
       Test.startTest();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentUpdateToMatch(),
         'POST',
         updateAsk(weekAsked, read)
@@ -444,7 +438,11 @@ private class AgentCopyAndMatchTest {
         AgentUndoTestCalls.held(AgentUndoTestCalls.undoIn(RestContext.response))
       );
       Integer before = Limits.getQueries();
-      List<Object> undone = ask(new AgentUndo(), 'POST', undoAsked);
+      List<Object> undone = AgentAskFirstTestCalls.ask(
+        new AgentUndo(),
+        'POST',
+        undoAsked
+      );
       Integer queries = Limits.getQueries() - before;
       String after = WeekTickets.stamp(ScheduleDays.read(draftId));
       Test.stopTest();
@@ -462,7 +460,7 @@ private class AgentCopyAndMatchTest {
     }
   }
 
-  // API-1.142: a date that doesn't exist is refused through the tool, never moved to one that does.
+  // A date that doesn't exist is refused through the tool, never moved to one that does.
   @IsTest
   static void copyRefusesADateThatDoesNotExist() {
     System.runAs(TestData.scheduler()) {

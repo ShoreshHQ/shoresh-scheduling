@@ -1403,8 +1403,8 @@ describe("c-camp-setup", () => {
     });
 
     // The foot sat below the fold at 1440x900 (UI pass, 2026-11-10): the schedule's own entry
-    // carries the setup-changed dot too, whichever screen is shown (coordinator's call).
-    it("a schedule whose week can be updated to match setup carries the dot on its menu entry", async () => {
+    // carries the setup-changed words too (no dot, Greg 2026-12-26), whichever screen is shown (coordinator's call).
+    it("a schedule whose week can be updated to match setup carries the words on its menu entry, no dot", async () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([SEASON]));
       getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
@@ -1428,7 +1428,11 @@ describe("c-camp-setup", () => {
       const dot = menu.shadowRoot.querySelector(
         'a[data-screen="manualBuild"] [data-mark="changed"]'
       );
-      expect(dot.className).toBe("menu-mark menu-mark_changed");
+      expect(dot).toBeNull();
+      expect(
+        menu.shadowRoot.querySelector('a[data-screen="manualBuild"]')
+          .textContent
+      ).toContain("Changed since: setup");
       q(element, '[data-setup-state="manualBuild"]').dispatchEvent(
         new CustomEvent("setupstate", {
           detail: { changed: false, busy: false }

@@ -410,4 +410,106 @@ private class WeekExceptionsTest {
       Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
     }
   }
+
+  /**
+   * The sentence a row naming other-season targets is refused with: the first target in the order
+   * group, activity, location, fixed, recurring (register 154), never a Map's order.
+   */
+  private static String refusalFor(Season__c season, WeekException__c row) {
+    row.Week__c = weekId(season.Id, 1);
+    Database.SaveResult result = Database.insert(
+      row,
+      false,
+      AccessLevel.SYSTEM_MODE
+    );
+    Assert.isFalse(result.isSuccess());
+    return result.getErrors()[0].getMessage();
+  }
+
+  @IsTest
+  static void twoTargetsOfAnotherSeasonAreRefusedForTheGroupFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Season__c other = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = TestData.placesAndActivities(other.Id);
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          Group__c = groupIds(other.Id).get('Group A'),
+          Activity__c = theirs.get('Swim')
+        )
+      );
+      Assert.areEqual(
+        'This ' +
+          CampLabels.forCamp(camp.Id).singularInSentence('Group') +
+          ' belongs to a different season than the week.',
+        message
+      );
+    }
+  }
+
+  @IsTest
+  static void anActivityAndAPlaceOfAnotherSeasonAreRefusedForTheActivityFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Season__c other = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = TestData.placesAndActivities(other.Id);
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          Location__c = theirs.get('Gym'),
+          Activity__c = theirs.get('Swim')
+        )
+      );
+      Assert.areEqual(
+        'This ' +
+          CampLabels.forCamp(camp.Id).singularInSentence('Activity') +
+          ' belongs to a different season than the week.',
+        message
+      );
+    }
+  }
+
+  /** The sentence for a target of another season, in this camp's words. */
+  private static String sentenceFor(Id campId, String term) {
+    return 'This ' +
+      CampLabels.forCamp(campId).singularInSentence(term) +
+      ' belongs to a different season than the week.';
+  }
+
+  @IsTest
+  static void aPlaceAndAFixedActivityOfAnotherSeasonAreRefusedForThePlaceFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = GeneratedTestData.camp();
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          FixedActivity__c = theirs.get('Flagpole'),
+          Location__c = theirs.get('Pool')
+        )
+      );
+      Assert.areEqual(sentenceFor(camp.Id, 'Location'), message);
+    }
+  }
+
+  @IsTest
+  static void aFixedAndARecurringActivityOfAnotherSeasonAreRefusedForTheFixedFirst() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> theirs = GeneratedTestData.camp();
+      String message = refusalFor(
+        season,
+        new WeekException__c(
+          RecurringActivity__c = theirs.get('Rest'),
+          FixedActivity__c = theirs.get('Flagpole')
+        )
+      );
+      Assert.areEqual(sentenceFor(camp.Id, 'FixedActivity'), message);
+    }
+  }
 }

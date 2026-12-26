@@ -47,13 +47,15 @@
                     onkeydown={handleRenameKey}
                     data-id="rename-input"
                   />
-                  <lightning-button
-                    variant="brand"
-                    label="Save"
+                  <button
+                    type="button"
+                    class="scheduler-item scheduler-item_primary"
                     disabled={renameDisabled}
                     onclick={handleSaveRename}
                     data-id="rename-save"
-                  ></lightning-button>
+                  >
+                    Save
+                  </button>
                 </div>
               </template>
               <template lwc:else>
@@ -170,13 +172,15 @@
               onkeydown={handleSaveKey}
               data-id="save-name"
             />
-            <lightning-button
-              variant="brand"
-              label={saveLabel}
+            <button
+              type="button"
+              class="scheduler-item scheduler-item_primary"
               disabled={saveDisabled}
               onclick={handleSave}
               data-id="save-button"
-            ></lightning-button>
+            >
+              {saveLabel}
+            </button>
           </div>
         </template>
       </div>

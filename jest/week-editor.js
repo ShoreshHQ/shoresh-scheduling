@@ -178,3 +178,37 @@ export function expectCleanGrid(element) {
   const grid = root && root.querySelector('[data-id="edit-grid"]');
   expect(grid.shadowRoot.querySelectorAll("c-dot")).toHaveLength(0);
 }
+
+/**
+ * Every dot a screen draws, through all the shadows under it: the bronze dot, c-dot, the changed
+ * ring and the guessed corner. { here: how many, outsidePublish: where each one that isn't
+ * Publish's is }. The schedule screens draw none but Publish's "changed since published" (Greg,
+ * 2026-12-26).
+ */
+export function drawnDots(element) {
+  const MARKS =
+    "c-dot, .scheduler-look-mark, .scheduler-changed-mark, .scheduler-guess-mark";
+  const outsidePublish = [];
+  let inPublish = 0;
+  const look = (root, publish, path) => {
+    root.querySelectorAll(MARKS).forEach((mark) => {
+      if (publish) {
+        inPublish += 1;
+      } else {
+        outsidePublish.push(`${path} > ${mark.tagName.toLowerCase()}`);
+      }
+    });
+    root.querySelectorAll("*").forEach((child) => {
+      if (child.shadowRoot) {
+        const tag = child.tagName.toLowerCase();
+        look(
+          child.shadowRoot,
+          publish || tag === "c-publish-menu",
+          `${path} > ${tag}`
+        );
+      }
+    });
+  };
+  look(element.shadowRoot, false, element.tagName.toLowerCase());
+  return { inPublish, outsidePublish };
+}
