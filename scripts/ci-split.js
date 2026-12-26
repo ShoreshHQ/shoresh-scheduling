@@ -266,7 +266,7 @@ function main(argv, out = console) {
       assigned,
       JSON.parse(fs.readFileSync(results, "utf8"))
     );
-    fs.writeFileSync(file, JSON.stringify(proof, null, 1));
+    fs.writeFileSync(file, JSON.stringify(proof));
     out.log(
       `Part ${index} of ${count}: ${Object.keys(proof.files).length} of ${assigned.length} files ran.`
     );
@@ -303,7 +303,7 @@ function main(argv, out = console) {
         .filter(([f]) => exist.has(f))
         .sort(([a], [b]) => (a < b ? -1 : 1))
     );
-    fs.writeFileSync(TIMES_FILE, `${JSON.stringify(times, null, 1)}\n`);
+    fs.writeFileSync(TIMES_FILE, `${JSON.stringify(times, null, 2)}\n`);
     out.log(`Wrote ${Object.keys(times[suite]).length} times for ${suite}.`);
   } else {
     out.log(
