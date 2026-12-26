@@ -267,9 +267,11 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 
 | Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
 | ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
-| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.2      | 5.3                   |
-| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
-| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
+| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 0.7           | 4.2      | 5.3                   |
+| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 1.7           | 5.0      | 6.7                   |
+| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 3.0           | 5.3      | 9.2                   |
+
+What is sent is as measured on 2026-12-25, since a save says each activity once (GitHub's run 51871852442); the rest is the older run's.
 
 - **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
   (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
