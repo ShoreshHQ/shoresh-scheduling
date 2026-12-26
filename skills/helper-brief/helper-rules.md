@@ -77,6 +77,15 @@ These take seconds and have each cost a full round when left to GitHub:
 - A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
+- Report twice at most: when the pull request is up for review, and when it's done. In between, write
+  only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
+  Greg has to see first is a report of its own. Waiting is not news: start the wait in the
+  background and end your turn with one line saying what will wake you
+  (2026-12-25: 148 of 348 notices to the coordinator said only "still waiting").
+- Rebuild the connector (`node scripts/build-connect.js`) only when a connector test says it no
+  longer matches, in one last commit of its own. Run `connect/__tests__` whenever you touch
+  `connect/`, a screen module the connector loads, or the `lwc` library. Leave the number the script gives it: the
+  batch rebuilds once and settles it (2026-12-25: it clashed at every join).
 
 Report, most important first: the pull request and commit (copied from git's output); what a camp
 person can now do; what was planted and what caught it; choices someone should know about; what was

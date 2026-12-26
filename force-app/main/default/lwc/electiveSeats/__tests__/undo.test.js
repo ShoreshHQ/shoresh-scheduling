@@ -271,6 +271,144 @@ it("someone else's change since: refused in words, nothing changed, and it stays
   expect(changeSeat).toHaveBeenCalledTimes(3);
 });
 
+/** Archery is taken off Monday in setup, with nobody's seat changed: a seat there is refused. */
+function archeryIsGoneOnMonday() {
+  const { times } = view();
+  times.find(({ day }) => day === MONDAY).offeringIds = ["o2", "o3"];
+  openRun.mockImplementation(() => Promise.resolve({ ...view(), times }));
+  changeSeat.mockImplementation((sent) => {
+    const { day, putBack } = JSON.parse(sent.request);
+    return day === MONDAY && putBack.offeringId === "o1"
+      ? Promise.reject({
+          body: { message: "A seat is in something not offered then." }
+        })
+      : serve(sent);
+  });
+}
+const GONE = "That seat wasn't changed. Archery isn't offered then any more.";
+const said = (element) => text($(element, '[data-id="error"]'));
+
+it("back to an elective not offered then any more: said, and the next press reaches the one before", async () => {
+  const element = await render();
+  await open(element);
+  const other = kept.seats.find(
+    (s) => s.day === MONDAY && s.offeringId !== "o1"
+  ).camperId;
+  await close(element);
+  $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]').click();
+  await flush();
+  const first = at(other).locked;
+  await lock(element, other);
+  await close(element);
+  await open(element);
+  await move(element, "c1", "o3");
+  await close(element);
+  archeryIsGoneOnMonday();
+  await press(element, "undo");
+  expect(said(element)).toBe(GONE);
+  expect(at("c1").offeringId).toBe("o3");
+  await press(element, "undo");
+  expect(said(element)).toBeNull();
+  expect(at(other).locked).toBe(first);
+  expect(offers(element)[0]).toBeNull();
+});
+
+it("an earlier change to the same seat is refused, and says why, every time", async () => {
+  const element = await render();
+  await open(element);
+  await lock(element, "c1");
+  await lock(element, "c1");
+  await move(element, "c1", "o3");
+  await close(element);
+  archeryIsGoneOnMonday();
+  await press(element, "undo");
+  expect(said(element)).toBe(GONE);
+  const sent = changeSeat.mock.calls.length;
+  const refusedAgain = async () => {
+    await press(element, "undo");
+    expect(said(element)).toBe(
+      "That seat wasn't changed. It was changed again later, and that change can't be undone."
+    );
+    expect(offers(element)[0]).toBe("Undo: Unlocked Maya Fernwood · Mon 12:30");
+  };
+  await refusedAgain();
+  await refusedAgain();
+  expect(changeSeat).toHaveBeenCalledTimes(sent);
+  expect(at("c1").offeringId).toBe("o3");
+});
+
+it("no answer, with the elective still offered: the change stays to be tried", async () => {
+  const element = await render();
+  await open(element);
+  await move(element, "c3", "o3");
+  await close(element);
+  changeSeat.mockImplementationOnce(() =>
+    Promise.reject({ body: { message: "No answer." } })
+  );
+  await press(element, "undo");
+  expect(offers(element)[0]).toMatch(/^Undo: Moved Eli Marblecrest/);
+  await press(element, "undo");
+  expect(offers(element)[0]).toBeNull();
+});
+
+it("a lock taken back where its elective isn't offered then: no answer is not a reason to pass it over", async () => {
+  kept.seats = [
+    ...kept.seats.filter((s) => s.day === MONDAY),
+    seat("x9", "c3", TUESDAY, "o4", { locked: true })
+  ];
+  const element = await render();
+  $(element, '[data-id="stray"] button').click();
+  await flush();
+  changeSeat.mockRejectedValueOnce({ body: { message: "No answer." } });
+  await press(element, "undo");
+  expect(offers(element)[0]).toBe("Undo: Unlocked Eli Marblecrest");
+});
+
+it("back to a linked choice changed since in setup: said, and passed over", async () => {
+  kept.seats[0].linkedChoiceId = "l1";
+  const element = await render();
+  await open(element);
+  await move(element, "c1", "o2");
+  await close(element);
+  changeSeat.mockRejectedValue({ body: { message: "It doesn't match." } });
+  const linked = (weekday) =>
+    openRun.mockResolvedValue({
+      ...view(),
+      linkedChoices: [
+        {
+          id: "l1",
+          name: "Archery Twice",
+          offeringId: "o1",
+          appliesTo: "All",
+          divisionIds: [],
+          periods: [{ weekday, blockId: "b1" }]
+        }
+      ]
+    });
+  linked("Monday");
+  await press(element, "undo");
+  expect(offers(element)[0]).toMatch(/^Undo: Moved Maya/);
+  linked("Tuesday");
+  await press(element, "undo");
+  expect(said(element)).toBe(
+    "That seat wasn't changed. Archery isn't linked the same way any more."
+  );
+  expect(offers(element)[0]).toBeNull();
+});
+
+it("someone else's change since comes first, whatever setup says now", async () => {
+  const element = await render();
+  await open(element);
+  await move(element, "c1", "o3");
+  await close(element);
+  archeryIsGoneOnMonday();
+  kept.revision++;
+  changeSeat.mockImplementation(serve);
+  await press(element, "undo");
+  expect(said(element)).toBe(`That seat wasn't changed. ${CHANGED}`);
+  expect(offers(element)[0]).toMatch(/^Undo: Moved Maya/);
+});
+
 it("a Redo refused stays to be tried too", async () => {
   const element = await render();
   await open(element);

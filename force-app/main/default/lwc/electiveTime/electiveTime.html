@@ -77,7 +77,7 @@
                   ondragstart={handleDragStart}
                   ondragend={handleDragEnd}
                 >
-                  <template lwc:if={one.isPlaced}>
+                  <template lwc:if={one.hasLock}>
                     <span class="lock-place">
                       <template lwc:if={one.canLock}>
                         <button

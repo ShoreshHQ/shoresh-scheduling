@@ -662,11 +662,12 @@ describe("electives, walked", () => {
             cell: ".clear-cell_going",
             name: ".clear-cell_going .clear-count"
           });
-          const { "labels' width": labelled, ...drawnAs } = {
+          const drawn: Record<string, string | undefined> = {
             ...going,
             cell: now["cell"],
             "cell's words": now["cell's words"]
           };
+          const { "labels' width": labelled, ...drawnAs } = drawn;
           const { "labels' width": least, ...asThere } = wanted;
           if (width === PHONE.width) {
             // The line under the bar comes first, the schedule's cells go on past the edge, and

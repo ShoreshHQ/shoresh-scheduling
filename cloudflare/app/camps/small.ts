@@ -12,14 +12,14 @@ export const smallCamp: CampTable = {
   },
   day: [
     ["Arrival", "09:00", "09:15"],
-    ["Period 1", "09:20", "10:05"],
-    ["Period 2", "10:10", "10:55"],
-    ["Period 3", "11:00", "11:45"],
-    ["Lunch", "11:50", "12:30"],
-    ["Period 4", "12:35", "13:20"],
-    ["Period 5", "13:25", "14:10"],
-    ["Period 6", "14:15", "15:00"],
-    ["Dismissal", "15:05", "15:30"]
+    ["Period 1", "09:20", "10:10"],
+    ["Period 2", "10:15", "11:05"],
+    ["Period 3", "11:10", "12:00"],
+    ["Lunch", "12:05", "12:45"],
+    ["Period 4", "12:50", "13:40"],
+    ["Period 5", "13:45", "14:35"],
+    ["Period 6", "14:40", "15:30"],
+    ["Dismissal", "15:35", "16:00"]
   ],
   // At an elective's time a place holds a group of each division it is offered to (ELECT-5.15), so each
   // fits as many as may choose what is there.
