@@ -114,6 +114,7 @@ export class BarFit {
     typeof ResizeObserver === "function"
       ? new ResizeObserver(() => this.fit())
       : null;
+  refit = () => this.fit();
 
   /** On each redraw: the bar, and words for what is on it (they change when it must be measured). */
   watch(bar, shows) {
@@ -125,8 +126,8 @@ export class BarFit {
       this.bar = bar;
       this.observer?.observe(bar);
       bar.addEventListener("barnote", this.messages.come);
-      // The words are wider or narrower once their font has come.
-      document.fonts?.ready.then(() => this.fit());
+      // The words are wider or narrower once a font has come, however late.
+      document.fonts?.addEventListener("loadingdone", this.refit);
     }
     this.shows = shows;
     this.fit();
@@ -171,6 +172,7 @@ export class BarFit {
 
   stop() {
     this.observer?.disconnect();
+    document.fonts?.removeEventListener("loadingdone", this.refit);
     this.bar?.removeEventListener("barnote", this.messages.come);
     this.bar = null;
   }

@@ -126,7 +126,7 @@
 }
 
 /* The season's name has the room; its two tools sit close at the end. */
-.camp-line:has(.season-menu) {
+.camp-line_season {
   gap: 0;
 }
 

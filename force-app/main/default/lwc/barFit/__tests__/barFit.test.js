@@ -52,6 +52,21 @@ describe("c/barFit", () => {
     expect(bar.dataset.fold).toBe("3");
   });
 
+  it("measures again as a font comes late, until it is stopped", () => {
+    document.fonts = new EventTarget();
+    const bar = barOf(900, NEEDS);
+    const fit = new BarFit();
+    fit.watch(bar, "five days");
+    bar.wide = 390;
+    document.fonts.dispatchEvent(new CustomEvent("loadingdone"));
+    expect(bar.dataset.fold).toBe("3");
+    fit.stop();
+    bar.dataset.fold = "0";
+    document.fonts.dispatchEvent(new CustomEvent("loadingdone"));
+    expect(bar.dataset.fold).toBe("0");
+    delete document.fonts;
+  });
+
   it("does nothing once stopped", () => {
     const bar = barOf(900, NEEDS);
     const fit = new BarFit();

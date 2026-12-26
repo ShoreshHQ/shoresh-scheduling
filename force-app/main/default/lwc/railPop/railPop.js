@@ -44,7 +44,8 @@ export default class RailPop extends LightningElement {
   @api primary = false;
 
   isOpen = false;
-  // The word in full, where the bar cuts it: seen under it with the keys or the pointer on it.
+  // The word in full, where the bar cuts it: seen under it with the keys or the pointer on it,
+  // until Escape, wherever focus is.
   whole = null;
   // How far the dropdown is moved to stay on the page (style), once it is drawn open.
   moved = null;
@@ -78,6 +79,12 @@ export default class RailPop extends LightningElement {
       }
     };
     document.addEventListener("click", this.onPageClick);
+    this.onEscape = (event) => {
+      if (event.key === "Escape") {
+        this.whole = null;
+      }
+    };
+    window.addEventListener("keydown", this.onEscape, true);
   }
 
   disconnectedCallback() {
@@ -87,6 +94,7 @@ export default class RailPop extends LightningElement {
     this.template.host.removeEventListener("subopen", this.onSubOpen);
     this.template.host.removeEventListener("click", this.onInsideClick);
     document.removeEventListener("click", this.onPageClick);
+    window.removeEventListener("keydown", this.onEscape, true);
   }
 
   get hasCount() {
@@ -197,8 +205,6 @@ export default class RailPop extends LightningElement {
       event.preventDefault();
       event.stopPropagation();
       this.close(true);
-    } else if (event.key === "Escape") {
-      this.whole = null;
     }
   }
 

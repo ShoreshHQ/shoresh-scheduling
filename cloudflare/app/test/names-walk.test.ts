@@ -238,22 +238,50 @@ describe("names, walked", () => {
         await page.waitForTimeout(400);
         await inView(within, "generated-390");
         await page.setViewportSize({ width: 1100, height: 560 });
-        // The keys bring a cell out from under the names.
-        const cell = within.locator("c-schedule-grid [data-cell]").nth(25);
-        await within.locator(".below").evaluate((zone) => {
-          zone.scrollTop = 9999;
+        // The keys bring a cell out from under the names, however tall those are.
+        const zone = within.locator(".below");
+        const clearOfNames = async (at: string): Promise<number> => {
+          await zone.evaluate((each) => {
+            (document.activeElement as HTMLElement | null)?.blur();
+            each.scrollTop = 9999;
+          });
+          await page.waitForTimeout(200);
+          const cell = within.locator("c-schedule-grid [data-cell]").nth(25);
+          await cell.focus();
+          const { clear, tall } = await cell.evaluate((each) => {
+            const head = (each.getRootNode() as ShadowRoot)
+              .querySelector(".grid_header")
+              ?.getBoundingClientRect();
+            return {
+              clear: each.getBoundingClientRect().top - (head?.bottom ?? 0),
+              tall: head?.height ?? 0
+            };
+          });
+          await picture(page, `names-over-focus-${at}`);
+          assert.ok(clear >= 0, `${at}: ${String(clear)} under the names`);
+          return tall;
+        };
+        const oneLine = await clearOfNames("one-line");
+        // Two bunks of one name are two lines each, the division under the name (DIV-1.4).
+        await within.locator(".grid_header .head-name").evaluateAll((names) => {
+          for (const name of names) {
+            const line = name.cloneNode(false) as Element;
+            line.className = "head-line";
+            line.textContent = name.textContent;
+            name.classList.add("head-name_two");
+            name.replaceChildren(line, line.cloneNode(true));
+          }
         });
-        await cell.focus();
-        const clear = await cell.evaluate((each) => {
-          const head = (each.getRootNode() as ShadowRoot).querySelector(
-            ".grid_header"
-          );
-          return (
-            each.getBoundingClientRect().top -
-            (head?.getBoundingClientRect().bottom ?? 0)
-          );
+        const frame = within.locator("c-schedule-grid .frame-scroll");
+        await clearOfNames("two-lines");
+        await frame.evaluate((each) => {
+          each.style.fontSize = "26px";
         });
-        assert.ok(clear >= -1, `${String(clear)} under the names`);
+        const largest = await clearOfNames("two-lines-200");
+        assert.ok(largest > oneLine + 20, "the names are taller");
+        await page.reload();
+        await within.locator("c-schedule-grid [data-cell]").first().waitFor();
+        await page.waitForTimeout(1200);
         await out.publish();
         const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
         await yes.or(out.published).first().waitFor();
