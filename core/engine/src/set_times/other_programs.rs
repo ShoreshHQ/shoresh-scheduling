@@ -53,7 +53,6 @@ pub fn other_programs_use(request: &Value) -> Result<Value, Failure> {
 }
 
 /// One time block of one day, at a place, doing an activity.
-#[derive(PartialEq, Eq, Hash)]
 struct Slot {
     date: String,
     start: String,
@@ -63,27 +62,41 @@ struct Slot {
 }
 
 impl Slot {
-    fn parts(&self) -> [&str; 5] {
+    /// Its parts as one text, in the order they are compared: NUL comes before all else a part holds.
+    fn key(&self) -> String {
         [
-            &self.date,
+            self.date.as_str(),
             &self.start,
             &self.end,
             self.location.as_deref().unwrap_or(""),
             self.activity.as_deref().unwrap_or(""),
         ]
+        .join("\0")
     }
 }
 
-/// Each slot's groups, and what they do there, each name once.
+/// Each slot's groups, and what they do there, each name once. The maps and the one sort are kinds
+/// the engine already has or shares, so the WebAssembly holds no copy of its own for each.
 #[derive(Default)]
-struct Tally(HashMap<Slot, (usize, Vec<String>)>);
+struct Tally {
+    /// Where a slot is in `there`, by its key.
+    at: HashMap<String, usize>,
+    there: Vec<(Slot, usize, Vec<String>)>,
+}
 
 impl Tally {
     fn add(&mut self, slot: Slot, groups: usize, name: &str) {
         if groups == 0 || (slot.location.is_none() && slot.activity.is_none()) {
             return;
         }
-        let (there, names) = self.0.entry(slot).or_default();
+        let next = self.there.len();
+        let at = *self.at.entry(slot.key()).or_insert(next);
+        if at == next {
+            self.there.push((slot, 0, Vec::new()));
+        }
+        let Some((_, there, names)) = self.there.get_mut(at) else {
+            return;
+        };
         *there += groups;
         if !names.iter().any(|known| known == name) {
             names.push(name.to_owned());
@@ -92,17 +105,13 @@ impl Tally {
 
     /// In one order whatever the request's: the same week always gives the same list.
     fn answer(self) -> Value {
-        let mut slots: Vec<_> = self.0.into_iter().collect();
-        slots.sort_by(|(a, _), (b, _)| {
-            let pairs = a.parts().into_iter().zip(b.parts());
-            pairs.fold(std::cmp::Ordering::Equal, |so, (a, b)| {
-                so.then_with(|| compare_text(a, b))
-            })
-        });
-        slots
-            .into_iter()
-            .map(|(slot, (groups, mut names))| {
-                names.sort_by(|a, b| compare_text(a, b));
+        let mut keys: Vec<String> = self.at.keys().cloned().collect();
+        sort_texts(&mut keys);
+        keys.iter()
+            .filter_map(|key| self.there.get(*self.at.get(key)?))
+            .map(|(slot, groups, names)| {
+                let mut names = names.clone();
+                sort_texts(&mut names);
                 json!({
                     "date": slot.date,
                     "startTime": slot.start,
@@ -117,12 +126,17 @@ impl Tally {
     }
 }
 
+fn sort_texts(texts: &mut [String]) {
+    texts.sort_by(|a, b| compare_text(a, b));
+}
+
 /// What a published cell may hold that counts: an activity, a fixed or a recurring one, by its kind's
 /// letter and id, with its name and the place it is at as setup has it now, none while closed.
 struct Items<'a> {
     off: &'a Off,
-    /// By the kind's letter, then by id.
-    held: HashMap<&'static str, HashMap<String, Held>>,
+    /// Where each is in `held`, by its kind's letter and its id.
+    at: HashMap<String, usize>,
+    held: Vec<Held>,
 }
 
 struct Held {
@@ -132,13 +146,12 @@ struct Held {
 
 impl<'a> Items<'a> {
     fn read(setup: &Value, off: &'a Off) -> Result<Self, Failure> {
-        let mut held = HashMap::new();
+        let (mut at, mut held) = (HashMap::new(), Vec::new());
         for (kind, records, off_now) in [
             ("A", "activities", None),
             ("F", "fixedActivities", Some(&off.fixed)),
             ("R", "recurringActivities", Some(&off.recurring)),
         ] {
-            let its: &mut HashMap<_, _> = held.entry(kind).or_default();
             for record in list(setup, records)? {
                 let id = id(record, "id")?;
                 if off_now.is_some_and(|off| off.contains(&id)) {
@@ -150,26 +163,29 @@ impl<'a> Items<'a> {
                     .filter(|place| !off.locations.contains(*place));
                 let name = text(record.get("name"), "name")?;
                 let location = location.map(str::to_owned);
-                its.insert(id, Held { name, location });
+                at.insert(kind.to_owned() + &id, held.len());
+                held.push(Held { name, location });
             }
         }
-        Ok(Self { off, held })
+        Ok(Self { off, at, held })
     }
 
     /// What this item of a day is, if it counts: never an elective set, a trip or one gone from setup.
     fn of(&self, item: &Value) -> Option<&Held> {
         let field = |name| item.get(name).and_then(Value::as_str);
-        self.held.get(field("kind")?)?.get(field("id")?)
+        let kind = field("kind").filter(|kind| kind.len() == 1)?;
+        self.held
+            .get(*self.at.get(&(kind.to_owned() + field("id")?))?)
     }
 }
 
-/// Counts the published weeks. Answers which program's which dates they hold.
+/// Counts the published weeks. Answers which program's which dates they hold (`program_day`).
 fn add_published(
     tally: &mut Tally,
     published: &[Value],
     own: &str,
     items: &Items,
-) -> Result<HashSet<(String, String)>, Failure> {
+) -> Result<HashSet<String>, Failure> {
     let mut counted = HashSet::new();
     for schedule in published {
         let program = id(schedule, "program")?;
@@ -210,10 +226,15 @@ fn add_published(
                     tally.add(slot, 1, &held.name);
                 }
             }
-            counted.insert((program.clone(), date));
+            counted.insert(program_day(&program, &date));
         }
     }
     Ok(counted)
+}
+
+/// One program's one date as one text: a date is always as long, so no two are the same.
+fn program_day(program: &str, date: &str) -> String {
+    [date, program].join(" ")
 }
 
 /// Counts the other programs' fixed and recurring activities with a place, on each day of the week
@@ -223,7 +244,7 @@ fn add_set_times(
     season: &Season,
     week: &Week,
     own: &str,
-    published: &HashSet<(String, String)>,
+    published: &HashSet<String>,
 ) {
     for item in season.set_times.iter().filter(|item| week.runs(item)) {
         let (Some(program), Some(location)) =
@@ -235,8 +256,10 @@ fn add_set_times(
             continue;
         }
         for date in week.start.to(week.end) {
-            let key = (program.id.clone(), date.text());
-            if !item.runs_on(program, date.weekday()) || published.contains(&key) {
+            let text = date.text();
+            if !item.runs_on(program, date.weekday())
+                || published.contains(&program_day(&program.id, &text))
+            {
                 continue;
             }
             let span = item.span_on(program, date.weekday());
@@ -245,7 +268,7 @@ fn add_set_times(
                     item.who.covers(group) && group.at_camp_in(block) && week.has_group(&group.id)
                 });
                 let slot = Slot {
-                    date: key.1.clone(),
+                    date: text.clone(),
                     start: block.start.text(),
                     end: block.end.text(),
                     location: Some(location.clone()),
