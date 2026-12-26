@@ -163,6 +163,55 @@ describe("menuMarks", () => {
     expect(menuMarks(noDays).programs).toBe("needed");
   });
 
+  it("Electives, Special events and Staff are done when they have rows, never needed", () => {
+    const bare = menuMarks(ready);
+    expect(bare.electives).toBeUndefined();
+    expect(bare.specialEvents).toBeUndefined();
+    expect(bare.staff).toBeUndefined();
+    expect(
+      menuMarks({ ...ready, electives: { sets: [{ Id: "e1" }] } }).electives
+    ).toBe("done");
+    expect(
+      menuMarks({ ...ready, special: { specialDays: [{ Id: "d1" }] } })
+        .specialEvents
+    ).toBe("done");
+    expect(
+      menuMarks({ ...ready, special: { specialEvents: [{ Id: "v1" }] } })
+        .specialEvents
+    ).toBe("done");
+    expect(menuMarks({ ...ready, staff: [{ Id: "m1" }] }).staff).toBe("done");
+    // Sets with no offerings still count as rows; empty lists and a season with nothing: no mark.
+    expect(
+      menuMarks({ ...ready, electives: { sets: [] }, special: {}, staff: [] })
+        .electives
+    ).toBeUndefined();
+    const nothing = menuMarks({
+      season: { Id: "s1" },
+      weeks: [],
+      programs: [],
+      activities: []
+    });
+    expect(nothing.electives).toBeUndefined();
+    expect(nothing.staff).toBeUndefined();
+  });
+
+  it("with more than one program the camp-wide areas are marked the same", () => {
+    const teens = {
+      ...main,
+      program: { Id: "p2", Name: "Teens", Monday__c: true }
+    };
+    const marks = menuMarks({
+      ...ready,
+      programs: [main, teens],
+      electives: { sets: [{ Id: "e1" }] },
+      special: { specialDays: [{ Id: "d1" }] },
+      staff: [{ Id: "m1" }]
+    });
+    expect(marks.electives).toBe("done");
+    expect(marks.specialEvents).toBe("done");
+    expect(marks.staff).toBe("done");
+  });
+
   it("before a season, nothing is marked", () => {
     expect(rules.menuMarks(null)).toEqual({});
   });

@@ -3,7 +3,7 @@
 /*
  * The menu as the round 13 mock-up draws it (docs/design/manual-build.html, nav): one piece on
  * the shelf surface, every row one item tall (32), 8 in from the piece's 12 inset, the section
- * titles in the one mono, the screen shown raised with a highlight dot. ADR 0015.
+ * titles in the one mono, the screen shown raised (no dot: the box says it). ADR 0015.
  */
 :host {
   display: block;
@@ -193,21 +193,21 @@ ul {
   outline-offset: 2px;
 }
 
-/* Entries under a section title sit in from it, with the dot of the shown one in that space. */
+/* Entries under a section title sit in from it. The screen shown is the raised box alone, with no
+   dot (Greg, 2026-12-26): the box says it, and aria-current says it to a screen reader. */
 .section_titled .menu-action {
   padding-left: calc(var(--scheduler-u) * 8.5);
 }
 
-.section_titled .menu-action.scheduler-raised::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--scheduler-u) * 3.75);
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--scheduler-color-highlight);
+/* High contrast (forced colours) paints every background over, which would leave the shown screen
+   no box: there it gets an edge in the system's text colour (an outline, so no word moves). The
+   keyboard ring is left as it is. */
+@media (forced-colors: active) {
+  .menu-action.scheduler-raised:not(:focus-visible),
+  .door.scheduler-raised:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 
 .menu-icon {

@@ -60,6 +60,17 @@ describe("c-schedule-grid: merged cells", () => {
     );
   });
 
+  it("marks a cell joined across bunks, or down periods, so its name can stay in view", async () => {
+    const element = await render([cell(0), cell(1), cell(2)]);
+    const wide = element.shadowRoot.querySelector("[data-cell]");
+    expect(wide.className).toContain("cell_across");
+    expect(wide.className).not.toContain("cell_down");
+    const one = await render([cell(0, { length: 2 })]);
+    const tall = one.shadowRoot.querySelector("[data-cell]");
+    expect(tall.className).toContain("cell_down");
+    expect(tall.className).not.toContain("cell_across");
+  });
+
   it("keeps apart cells that don't sit side by side or don't look the same", async () => {
     const element = await render([cell(0), cell(1, { locked: true }), cell(2)]);
     expect(element.shadowRoot.querySelectorAll("[data-cell]")).toHaveLength(3);

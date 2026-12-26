@@ -413,7 +413,7 @@ export default class ScheduleGrid extends LightningElement {
         .map((cell) => {
           const look = {
             ...cell,
-            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
+            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${cell.colSpan > 1 ? " cell_across" : ""}${cell.length > 1 ? " cell_down" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
           };
           return {
             ...look,
@@ -430,6 +430,8 @@ export default class ScheduleGrid extends LightningElement {
             ariaSelected: this.editable && cell.selected ? "true" : null,
             handle: this.editable && cell.movable,
             lockText: cell.lockLabel || "Locked",
+            // The padlock sits outside the name, which slides inside a wide cell.
+            showLock: !!cell.locked && !cell.names,
             // The lock: a director's Lock (with its words), or a fixed or recurring activity's.
             setTimeLock: !!cell.setTime && !cell.locked,
             // Open, not at camp, locked empty: no word on the cell, only for screen readers.

@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import path from "path";
 import { createElement } from "lwc";
 import Menu from "c/menu";
 import { menuSections, canOpen, nextScreen, previewScreen } from "c/screens";
@@ -142,6 +144,32 @@ describe("c-menu", () => {
       3
     );
     await expect(element).toBeAccessible();
+  });
+
+  it("no entry draws a dot to say it is the screen shown: the raised box and aria-current say it (Greg, 2026-12-26)", async () => {
+    // Stylesheets are not drawn here, so the sheet itself is read: no dot (a pseudo-element, or
+    // a round box) on an entry, raised or not.
+    const css = readFileSync(path.join(__dirname, "..", "menu.css"), "utf8");
+    expect(css).not.toMatch(/\.(menu-action|door)[^{]*::(before|after)/);
+    expect(css).not.toMatch(/border-radius:\s*50%/);
+    const elements = await Promise.all(
+      ["groups", "manualBuild", "learned", "roots"].map((current) =>
+        render(true, current)
+      )
+    );
+    elements.forEach((element, i) => {
+      const current = ["groups", "manualBuild", "learned", "roots"][i];
+      const shown = element.shadowRoot.querySelector('[aria-current="page"]');
+      expect(shown.dataset.screen).toBe(current);
+      // Only its name (and sprout, and a mark if it has one): nothing else drawn in it.
+      const parts = [...shown.children].map((part) =>
+        part.matches(
+          "svg.menu-icon, .menu-label, [data-mark], .slds-assistive-text"
+        )
+      );
+      expect(parts.every(Boolean)).toBe(true);
+      expect(shown.className).toContain("scheduler-raised");
+    });
   });
 
   it("shows the camp's name and season at the top", async () => {
