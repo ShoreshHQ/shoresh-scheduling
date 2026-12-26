@@ -63,6 +63,9 @@ const ROLES = new Set(["tab", "menuitem", "heading", "button"]);
 // A property or variable that holds a name for a person to read: label, closeLabel, heading, title.
 const NAMING_KEY = /^(label|heading|title)$|[a-z](Label|Heading|Title)$/;
 // A table that holds names for a person to read, written in capitals: ACTION_LABEL, TAB_LABELS.
+// A property bound to an attribute is read too, unless its name is too plain to say it holds a button's
+// word (a camp's name, a sentence): `name`, `text`, `said`, `words`.
+const TOO_PLAIN = /^(name|text|said|words?|value|description|note)$/;
 // A constant for one such name: GENERATE_LABEL, FINALIZE_LABEL.
 const LABEL_CONSTANT = /^[A-Z][A-Z_]*_LABEL$/;
 const LABEL_TABLE = /^[A-Z][A-Z_]*LABELS?$/;
@@ -111,7 +114,7 @@ const lineAt = (text, index) => text.slice(0, index).split("\n").length;
  * says how it is written ("text", "label", "aria-label", "alternative-text") and text is what is
  * static of it. `bound` collects the property names a template fills a name from.
  */
-function namesInTemplate(html, bound = new Set()) {
+function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
   const out = [];
   const clean = html.replace(/<!--[\s\S]*?-->/g, (c) =>
     c.replace(/[^\n]/g, " ")
@@ -127,7 +130,11 @@ function namesInTemplate(html, bound = new Set()) {
   const add = (index, kind, raw) => {
     for (const m of raw.matchAll(/\{([^}]*)\}/g)) {
       const last = /([A-Za-z_$][\w$]*)\s*$/.exec(m[1]);
-      if (last !== null) bound.add(last[1]);
+      if (last !== null) {
+        bound.add(last[1]);
+        // A label, alternative-text or aria-label attribute fills its name from this property.
+        if (kind !== "text") attributeBound.add(last[1]);
+      }
     }
     const text = decode(raw).replace(/\s+/g, " ").trim();
     if (text !== "" && !isSentence(text)) {
@@ -325,13 +332,20 @@ function scanAll(root = ROOT) {
   const { templates, scripts } = filesInScope(root);
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const bound = new Set();
+  const attributeBound = new Set();
   const found = [];
   for (const file of templates) {
-    for (const name of namesInTemplate(read(file), bound))
+    for (const name of namesInTemplate(read(file), bound, attributeBound))
       found.push({ file, ...name });
   }
   // Only a name that says what it is for: a bare `name` or `text` is far too often a camp's word.
-  const keys = new Set([...bound].filter((key) => NAMING_KEY.test(key)));
+  const keys = new Set(
+    [...bound].filter(
+      (key) =>
+        NAMING_KEY.test(key) ||
+        (attributeBound.has(key) && !TOO_PLAIN.test(key))
+    )
+  );
   for (const file of scripts) {
     for (const name of namesInScript(read(file), keys))
       found.push({ file, ...name });

@@ -132,6 +132,17 @@ describe("reading a script", () => {
     ).toEqual(["Saved versions"]);
   });
 
+  it("reads a property a label attribute is bound to, whatever it is called", () => {
+    const bound = new Set();
+    const attributeBound = new Set();
+    namesInTemplate(
+      "<c-rail-pop label={menuWord}></c-rail-pop><button aria-label={name}></button>",
+      bound,
+      attributeBound
+    );
+    expect([...attributeBound].sort()).toEqual(["menuWord", "name"]);
+  });
+
   it("leaves a combobox option and a column alone, and what is built from pieces", () => {
     expect(
       read(`const o = { value: "x", label: "Leave it out" }; const c = { fieldName: "A", label: "start date" };
