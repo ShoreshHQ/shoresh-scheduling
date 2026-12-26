@@ -34,6 +34,8 @@ mod values;
 mod differential;
 #[cfg(test)]
 mod reference;
+#[cfg(test)]
+mod requests;
 
 use serde_json::Value;
 
