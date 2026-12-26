@@ -127,12 +127,11 @@
   border-radius: var(--scheduler-radius);
 }
 
-/* A phone, or a window at 400%: a cell the keys reach stops clear of a message at the window's
-   foot (c/scheduleBar; WCAG 2.4.11). */
-@media (max-width: 40em) {
-  .cell {
-    scroll-margin-bottom: 5rem;
-  }
+/* A cell the keys reach stops clear of a message at the window's foot: any message on a phone or at
+   400% (c/scheduleBar), a long refusal at every width (c/barNote; WCAG 2.4.11). */
+.cell,
+.cell-open {
+  scroll-margin-bottom: 5rem;
 }
 
 .cell-inner {

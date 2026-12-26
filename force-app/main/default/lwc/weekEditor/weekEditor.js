@@ -476,10 +476,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
   }
-  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
   get messagesClass() {
     return this.showChoice ? "bar-messages" : "bar-messages bar-messages_wide";
   }
+  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
   get showChoice() {
     return !!this.draft && !this.hasNoDays && !this.planName;
   }
