@@ -90,11 +90,14 @@ async function inView(
 async function slimWalk(
   page: Page,
   within: Locator,
-  label: string
+  label: string,
+  least: number
 ): Promise<void> {
-  const slim = within.locator("c-schedule-grid .cell_slim");
+  const slim = within.locator(
+    "c-schedule-grid .cell_slim, c-schedule-grid .cell_across"
+  );
   const count = await slim.count();
-  assert.ok(count >= 3, `${label}: ${String(count)} all-camp rows`);
+  assert.ok(count >= least, `${label}: ${String(count)} all-camp rows`);
   const kinds = await slim.evaluateAll((every) =>
     every.map((cell) => cell.className)
   );
@@ -233,6 +236,8 @@ describe("a cell across the bunks, walked", () => {
       },
       { at: "try/" }
     ));
+
+  // Drawn as one slim line only where nothing can be edited: the Saved versions screen, a week once published.
   it("an all-camp row (Lunch, Morning Circle, Pack Up), locked or not, keeps its name in the middle of the part in view", () =>
     chrome.walked(
       { width: 1440, height: 900 },
@@ -244,13 +249,54 @@ describe("a cell across the bunks, walked", () => {
         await page.locator('[data-id="generate"]').click();
         const week = weekOn(page, "generated-schedule");
         await week.cells.first().waitFor();
-        await week.within
-          .locator('[data-id="day-pills"] button')
-          .nth(1)
-          .click();
+        await week.out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(week.out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await week.out.published.waitFor();
+        await go(page, "schedules");
+        const saved = page.locator("c-schedules");
+        await saved.locator("c-schedule-grid").first().waitFor();
         await page.waitForTimeout(600);
-        await slimWalk(page, week.within, "generated");
+        await slimWalk(page, saved, "saved", 3);
       },
-      { at: "try/" }
+      { at: "try/medium/" }
+    ));
+
+  // A special day's own schedule: whole-camp rows, as far as it has them.
+  it("a special day's schedule keeps any whole-camp row's name in the middle of the part in view", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await go(page, "specialEvents");
+        const input = page
+          .locator('[data-id="special-days"] tr[data-row]')
+          .last()
+          .locator("input")
+          .first();
+        await input.fill("Color War");
+        await input.press("Enter");
+        await page
+          .getByRole("button", { name: "Delete Color War" })
+          .waitFor({ state: "attached" });
+        await page
+          .getByRole("button", {
+            name: /Color War.*details|Details.*Color War/i
+          })
+          .first()
+          .click();
+        await page.locator('[data-id="open-schedule"]').click();
+        await page
+          .locator('[data-id="plan-name"]')
+          .getByText("Color War")
+          .waitFor();
+        const plan = weekOn(page, "special-schedule");
+        await plan.cells.first().waitFor();
+        await page.waitForTimeout(600);
+        await slimWalk(page, plan.within, "special", 0);
+      },
+      { at: "try/medium/" }
     ));
 });
