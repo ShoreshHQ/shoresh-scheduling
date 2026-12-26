@@ -635,6 +635,81 @@ private class RootsTableTest {
   }
 
   @IsTest
+  static void aBlankDayHoldsNothing() {
+    Assert.isFalse(RootsPlaced.holds(null));
+    Assert.isFalse(RootsPlaced.holds(''));
+    Assert.isFalse(RootsPlaced.holds('   '));
+  }
+
+  /**
+   * A big camp with nothing placed anywhere (only Lunch, laid down from setup): 120 schedules, a
+   * draft and a published one for each of 15 weeks of 4 programs, six days each, 28 bunks by eight
+   * time blocks. Every day gets read, and none counts. The measure is the whole table's read.
+   */
+  @IsTest
+  static void aBigCampWithNothingPlacedIsReadWithinTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      String text = camp.gridHolding(null).toText();
+      List<Schedule__c> schedules = new List<Schedule__c>();
+      for (Integer n = 0; n < 120; n++) {
+        schedules.add(
+          new Schedule__c(
+            Program__c = camp.ids.get('Main'),
+            Week__c = camp.ids.get(
+              'Week ' + String.valueOf(Math.mod(n, 6) + 1)
+            ),
+            Name = 'Big ' + n,
+            Status__c = n < 60 ? 'Draft' : 'Published',
+            Origin__c = n < 60 ? 'Generated' : 'Manual'
+          )
+        );
+      }
+      PublishedGuard.allow();
+      try {
+        Database.insert(schedules, AccessLevel.SYSTEM_MODE);
+      } finally {
+        PublishedGuard.done();
+      }
+      List<ScheduleDay__c> days = new List<ScheduleDay__c>();
+      for (Schedule__c schedule : schedules) {
+        for (Integer d = 0; d < 6; d++) {
+          days.add(
+            new ScheduleDay__c(
+              Schedule__c = schedule.Id,
+              Date__c = WEEK_2_MONDAY.addDays(d),
+              Part__c = 1,
+              Grid__c = text,
+              GridFormatVersion__c = 1,
+              Revision__c = 1
+            )
+          );
+        }
+      }
+      PublishedGuard.allow();
+      try {
+        Database.insert(days, AccessLevel.SYSTEM_MODE);
+      } finally {
+        PublishedGuard.done();
+      }
+      Test.startTest();
+      Integer cpu = Limits.getCpuTime();
+      Integer rows = Limits.getQueryRows();
+      RootsTable.Table table = RootsController.getTable(camp.ids.get('Season'));
+      cpu = Limits.getCpuTime() - cpu;
+      rows = Limits.getQueryRows() - rows;
+      Test.stopTest();
+      System.debug(
+        LoggingLevel.ERROR,
+        'ROOTSPLACED cpu ms ' + cpu + ' rows ' + rows + ' days ' + days.size()
+      );
+      Assert.isTrue(table.builtWeekIds.isEmpty());
+      Assert.isTrue(cpu < 3000, 'Roots read with ' + cpu + ' ms of CPU');
+      Assert.isTrue(rows < 10000, 'Roots read ' + rows + ' rows');
+    }
+  }
+
+  @IsTest
   static void aCampWithOnlySetupHasNoScheduleGlimpses() {
     System.runAs(TestData.scheduler()) {
       Camp__c camp = TestData.camp('Camp Synthetic Brook');

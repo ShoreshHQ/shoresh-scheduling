@@ -24,7 +24,7 @@ import {
   written
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
-import { holdsPlaced } from "../app/door/placed.ts";
+import { builtWeeksOf, holdsPlaced } from "../app/door/placed.ts";
 import { generated, replyTo } from "./engine.ts";
 
 const LWC = path.resolve(
@@ -1023,6 +1023,41 @@ describe("today's screens' door, over the camp in this tab", () => {
     });
 
     // RootsPlaced: a week is built on Roots only when a schedule of it holds a placed cell.
+    // The wiring of RootsPlaced in the door (weeks.ts builds the Weeks card's dark bars from it).
+    it("gives no built week for a draft holding only a fixed item, one for a draft with a trip", () => {
+      const weeks = [{ id: "w1" }, { id: "w2" }];
+      const draft = (week: string, kind: string) => ({
+        week,
+        days: [
+          {
+            rows: ["1,^,"],
+            items: [{ kind, id: "x", name: "x" }]
+          }
+        ] as unknown as Parameters<typeof holdsPlaced>[0]
+      });
+      assert.deepEqual(builtWeeksOf(weeks, [draft("w1", "F")]), []);
+      assert.deepEqual(
+        builtWeeksOf(weeks, [draft("w1", "F"), draft("w2", "T")]),
+        ["w2"]
+      );
+    });
+
+    // The visitors' camps keep trip weeks as started (rev 0): the schedule screens show their start
+    // button, so Roots shows no week built and leads with neither draft on first opening.
+    for (const size of ["small", "medium"] as const) {
+      it(`shows nothing built on Roots when ${size} first opens, trip weeks and all`, async () => {
+        open(tab(), fileOf(campWithTimes(size)));
+        const table = (await ask("RootsController.getTable")) as Record<
+          string,
+          unknown
+        >;
+        assert.deepEqual(table["builtWeekIds"], []);
+        assert.equal(table["generatedPlaced"], false);
+        assert.equal(table["manualPlaced"], false);
+        assert.equal(table["generated"], null);
+      });
+    }
+
     it("counts a cell as placed unless setup laid it down", () => {
       const day = (kind: string, cell: string) =>
         [
