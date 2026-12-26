@@ -23,6 +23,23 @@ describe("CI-8: the org job", () => {
     expect(users).toEqual(["ci-org.yml scratch-org"]);
   });
 
+  it("the test org's sign-in is on the two steps that use it, and on no other step or the job", () => {
+    expect(JOB.env.SFDX_AUTH_URL_CI).toBeUndefined();
+    const named = JOB.steps
+      .filter((s) => s.env && "SFDX_AUTH_URL_CI" in s.env)
+      .map((s) => s.name);
+    expect(named).toEqual([
+      "Check the shared test org secret is set",
+      "Log in to the shared test org"
+    ]);
+    // The build and the packages' install come before the login.
+    const at = (re) => JOB.steps.findIndex((s) => re.test(s.run || ""));
+    expect(at(/build-connect/)).toBeLessThan(at(/org login sfdx-url/));
+    // Nothing after the login reads the variable: it works from sf's saved login.
+    const later = JOB.steps.slice(at(/org login sfdx-url/) + 1);
+    expect(JSON.stringify(later)).not.toMatch(/SFDX_AUTH_URL_CI/);
+  });
+
   it("queues behind others in one shared group and never cancels one", () => {
     expect(JOB.concurrency["cancel-in-progress"]).toBe(false);
     // Without queue: max GitHub keeps one waiting run and cancels the older ones.

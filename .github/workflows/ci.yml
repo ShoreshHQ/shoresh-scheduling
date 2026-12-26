@@ -200,6 +200,30 @@ jobs:
             guard=scripts/old-name-allowlist-guard.js
           fi
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
+      - name: The connector's version only goes up with what it ships
+        # API-1.156 (scripts/connector-version-guard.js): new contents under an unchanged version,
+        # a hash edited by hand, fail. Compared with the merge's own first parent (the base branch
+        # as it was when this checkout was made), not main as it is now: a main that has moved on
+        # would otherwise be read as a change made here. The base branch's copy of the guard.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          if git rev-parse -q --verify "$GITHUB_SHA^2" > /dev/null; then
+            base="$GITHUB_SHA^1"
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            base=FETCH_HEAD
+          fi
+          rm -f "$RUNNER_TEMP/base-version.json"
+          git show "$base:connect/extension/version.json" > "$RUNNER_TEMP/base-version.json" || rm -f "$RUNNER_TEMP/base-version.json"
+          if git show "$base:scripts/connector-version-guard.js" > "$RUNNER_TEMP/version-guard.js"; then
+            guard="$RUNNER_TEMP/version-guard.js"
+          else
+            guard=scripts/connector-version-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-version.json" connect/extension/version.json
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta
@@ -245,8 +269,8 @@ jobs:
           --severity-threshold 3 --output-file code-analyzer.html
       - name: Code Analyzer on the connector's source
         # The connector ships as the Connector static resource, which the scan above skips with
-        # the other static resources; this scans its source (connect/), which the built copy must
-        # match (connect.test.js, shipsInsideThePackage). The AppExchange security-review rules
+        # the other static resources; this scans its source (connect/), which the copy is built from
+        # (scripts/build-connect.js). The AppExchange security-review rules
         # only: ESLint above holds it to Node's rules (docs/ci-setup.md).
         if: ${{ !cancelled() && steps.install-sf.outcome == 'success' }}
         run: npm run scan:connect -- --output-file connector-security-review.html

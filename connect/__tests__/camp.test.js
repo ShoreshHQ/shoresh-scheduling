@@ -386,6 +386,7 @@ describe("The camp's Salesforce address", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(resource, "Connector/manifest.json"), "utf8")
     );
+    expect(manifest.version).toBe(require("../extension/version.json").version);
     expect(
       fs.readFileSync(
         path.join(resource, "Connector.resource-meta.xml"),
