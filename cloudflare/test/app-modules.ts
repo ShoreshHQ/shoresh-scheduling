@@ -36,44 +36,6 @@ export interface AppModules {
     askCore: (request: string) => Promise<string>,
     option: number
   ) => Promise<Readonly<Record<string, unknown>>>;
-  /** A built week rained on, as the screen does it, and its checks. */
-  readonly rainOver: (
-    camp: Pick<Camp, "season" | "week"> & {
-      readonly program: { readonly id: string };
-    },
-    file: object,
-    askCore: (request: string) => Promise<string>,
-    built: (input: object) => Promise<{ readonly days: readonly object[] }>,
-    rainOn: readonly string[]
-  ) => Promise<{
-    readonly said: readonly {
-      readonly date: string;
-      readonly switched: number;
-      readonly full: number;
-      readonly noPlan: number;
-      readonly switches: readonly {
-        readonly group: string;
-        readonly from: string;
-        readonly to: string;
-        readonly block: number;
-        readonly day: string;
-      }[];
-    }[];
-    readonly days: readonly {
-      readonly dateValue: string;
-      readonly groups: readonly {
-        readonly id: string;
-        readonly name: string;
-      }[];
-      readonly items: readonly {
-        readonly kind: string;
-        readonly id: string | null;
-        readonly name: string;
-      }[];
-      readonly rows: readonly string[];
-    }[];
-    readonly checked: Readonly<Record<string, unknown>>;
-  }>;
   /** What the Rust core is asked for that input, over the camp inputOf was last given. */
   readonly requestFor: (input: object) => Promise<string>;
   readonly weekIn: (
@@ -110,10 +72,6 @@ import { forgetful } from "${APP}/door/shelf.ts";
 import { buildsFrom } from "${APP}/core/request.ts";
 export { requestFor, weekIn } from "${APP}/core/request.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
-import { counterWeek } from "${LWC}/generatedSchedule/counter.js";
-import { rainModel } from "${LWC}/weekEditor/rain.js";
-import { toolRuns } from "${LWC}/weekEditor/tools.js";
-import { applyRun } from "${LWC}/weekEditor/slotEdits.js";
 import { buildTerms } from "c/terms";
 import { generateWeekSteps } from "c/engine";
 export function stepsOf(input) {
@@ -127,46 +85,6 @@ export function stepsOf(input) {
 export function stepsShown(answered) {
   answerWith(Object.fromEntries(answered.map((call) => [call, () => Promise.resolve(null)])));
   return guideSteps(buildTerms([])).map((step) => step.key);
-}
-/**
- * One week of a camp's file as the Generated Schedule screen holds it once built, then rained on the
- * dates given, one after another as a person does it (the editor's own rainy day: weekEditor/rain.js),
- * and checked as the screen checks it. Says what each rainy day did and what the checks then list.
- */
-export async function rainOver(camp, file, askCore, built, rainOn) {
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), forgetful(false), askCore);
-  answerWith(doorOver(held));
-  buildsFrom(hereIn(held).opened);
-  const loaded = loadedOf(await apexCall("GeneratedScheduleController.getInputs")({ programId: camp.program.id, weekId: camp.week.id }));
-  const setup = await apexCall("SeasonSetupController.getSeasonSetupInCamp")();
-  const terms = buildTerms(await apexCall("SeasonSetupController.getLabels")());
-  const input = buildInputOf(loaded, { action: "Generate", option: 1, terms, setup: setup });
-  const week = await built(input);
-  loaded.input = { ...loaded.input, days: week.days, locks: [] };
-  const counted = counterWeek(loaded, { terms, setup });
-  const draft = counted.draft;
-  let days = counted.week.days;
-  const isAway = (_w, d, g, b) => counted.week.isAway(days[d].groups[g].id, days[d].blocks[b].id);
-  const said = [];
-  for (const date of rainOn) {
-    const model = rainModel(draft, days, new Map());
-    const result = toolRuns({ kind: "rain", dates: [date], model, locks: new Set() }, days, { isAway });
-    const next = days.map((day) => ({ ...day, rows: [...day.rows] }));
-    for (const run of result.runs) {
-      next[run.day] = applyRun(next[run.day], run.group, run, (slot) => {
-        const id = slot.slice(2);
-        const one = loaded.input.activities.find((a) => a.Id === id);
-        return { kind: "A", id, name: one ? one.Name : id };
-      });
-    }
-    days = next;
-    said.push({ date, switched: result.rain.switches.length, full: result.rain.full.length, noPlan: result.rain.noPlan.length, switches: result.rain.switches.map((s) => ({ day: date, group: days[0].groups[s.g].id, block: s.b, from: s.from, to: s.to })) });
-  }
-  const after = (await import_checks(loaded, { terms, setup }, days));
-  return { said, days, checked: after };
-}
-function import_checks(loaded, how, days) {
-  return counterWeek({ ...loaded, input: { ...loaded.input, days, locks: [] } }, how).checked;
 }
 export async function inputOver(camp, file, askCore, option) {
   const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), forgetful(false), askCore);

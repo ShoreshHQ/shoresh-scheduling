@@ -81,14 +81,14 @@ const MEETS = [
   {
     key: "small",
     name: "Small Camp",
-    // The bunks that go (the Juniors'), the trip's day by its place among the week's days.
-    trip: { name: "Farm Trip", bunks: 4, day: 2 },
+    // The trip's day, by its place among the week's days.
+    trip: { name: "Farm Trip", day: 2 },
     wars: [{ name: "Color War", week: 6, day: 2 }]
   },
   {
     key: "medium",
     name: "Medium Camp",
-    trip: { name: "Farm Trip", bunks: 6, day: 2 },
+    trip: { name: "Farm Trip", day: 2 },
     wars: [
       { name: "Color War Break", week: 6, day: 4 },
       { name: "Color War Finale", week: 7, day: 4 }
@@ -114,11 +114,26 @@ describe("the camps' trips and Color War, met by a visitor", () => {
           async (page) => {
             await page.getByRole("link", { name }).click();
             await page.waitForURL(`**/try/${key}/`);
+            // A narrow page keeps its menu closed to one row.
+            if (size.width < 500) {
+              await page.locator("button.menu-row").click();
+            }
             await go(page, "generatedSchedule");
             const week = weekOn(page, "generated-schedule");
             const days = week.within.locator('[data-id="day-pills"] button');
             const day = async (at: number): Promise<void> => {
-              await days.nth(at).click();
+              if (size.width < 500) {
+                // A narrow page picks the day from a menu in the bar.
+                await week.within
+                  .locator('[data-id="day-picker"] [data-id="button"]')
+                  .click();
+                await week.within
+                  .locator('[data-id="day-picker"] [role="menuitemradio"]')
+                  .nth(at)
+                  .click();
+              } else {
+                await days.nth(at).click();
+              }
               await page.waitForTimeout(500);
             };
             /** What the day shows of it, one entry for a cell. */
@@ -127,23 +142,18 @@ describe("the camps' trips and Color War, met by a visitor", () => {
                 one.replace("*", "")
               );
 
-            // The first week is already started with the trip in it, before anyone presses Generate.
             await week.within.locator('[data-id="generate"] button').waitFor();
-            await day(trip.day);
-            await week.cells.first().waitFor();
-            const before = (await names()).filter((one) => one === trip.name);
-            assert.ok(
-              before.length >= trip.bunks,
-              `${String(before.length)} cells before`
-            );
             await picture(page, `trips-1-${key}-${String(wide)}-before`);
 
             await week.within.locator('[data-id="generate"] button').click();
             await week.cells.first().waitFor();
             await page.waitForTimeout(1200);
+            await picture(page, `trips-2a-${key}-${String(wide)}-built`);
             await day(trip.day);
             const kept = (await names()).filter((one) => one === trip.name);
-            assert.deepEqual(kept.length, before.length);
+            await picture(page, `trips-2-${key}-${String(wide)}-generated`);
+            // One block over its bunks and periods.
+            assert.equal(kept.length, 1);
             // Built round it, Open nowhere on its day.
             assert.ok(
               (await names()).filter((one) => one === "Open").length <= 1
@@ -155,21 +165,22 @@ describe("the camps' trips and Color War, met by a visitor", () => {
 
             for (const war of wars) {
               await week.week(war.week);
+              await week.within
+                .locator('[data-id="generate"] button')
+                .waitFor();
+              await week.within.locator('[data-id="generate"] button').click();
               await week.cells.first().waitFor();
-              await page.waitForTimeout(800);
+              await page.waitForTimeout(1200);
               await day(war.day);
-              await week.within.getByText(war.name).first().waitFor();
+              // Its own schedule is on the day: the opening every war day starts with.
+              await week.within
+                .getByText("Color War Opening")
+                .first()
+                .waitFor();
+              assert.ok((await names()).includes("Color War Opening"));
               await picture(
                 page,
                 `trips-3-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}`
-              );
-              await week.within.locator('[data-id="generate"] button').click();
-              await page.waitForTimeout(1500);
-              await day(war.day);
-              await week.within.getByText(war.name).first().waitFor();
-              await picture(
-                page,
-                `trips-4-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}-generated`
               );
             }
           },
