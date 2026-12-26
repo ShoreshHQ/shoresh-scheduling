@@ -977,6 +977,10 @@ describe("electives, walked", () => {
               const name = tile.querySelector(".tile-name");
               const mark = document.createElement("span");
               mark.className = "scheduler-look-mark tile-mark";
+              // Scoped as the screen's own, so its styles reach it.
+              for (const key of name?.getAttributeNames() ?? []) {
+                if (key.startsWith("lwc-")) mark.setAttribute(key, "");
+              }
               if (name === null) {
                 return true;
               }
@@ -987,6 +991,9 @@ describe("electives, walked", () => {
               tile.append(mark);
               const text = document.createRange();
               text.selectNodeContents(name);
+              if (getComputedStyle(mark).position !== "absolute") {
+                return true;
+              }
               const m = mark.getBoundingClientRect();
               return [...text.getClientRects()].some(
                 (r) =>
