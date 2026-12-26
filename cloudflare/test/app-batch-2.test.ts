@@ -315,6 +315,44 @@ describe("a week with a special day", () => {
   });
 });
 
+describe("a week applied to one that has a special day on the same weekday", () => {
+  it("says the target's special day stays, never the source's", async () => {
+    await weeks.off(TWO, { fixedActivity: "fix2" });
+    await weeks.setup({
+      do: "delete",
+      kind: "electiveSets",
+      id: CHUGIM.slice(2)
+    });
+    await weeks.start("Generated", ONE);
+    await weeks.put("Generated", ONE, [0, "g00", 0], [ARCHERY]);
+    await place(
+      "putOnDay",
+      await added("SpecialDay", { Name: "Farm" }),
+      "Tuesday",
+      ONE
+    );
+    await place(
+      "putOnDay",
+      await added("SpecialDay", { Name: "Zoo" }),
+      "Tuesday",
+      TWO
+    );
+    const { leftOut } = (await ask("WeekApplyController.previewApply", {
+      scheduleId: weeks.draft("Generated", ONE),
+      weekId: TWO,
+      seenRevisions: null
+    })) as { leftOut: string[] };
+    assert.ok(
+      leftOut.some((line) => line.includes("Zoo stays")),
+      leftOut.join(" | ")
+    );
+    assert.ok(
+      !leftOut.some((line) => line.includes("Farm")),
+      leftOut.join(" | ")
+    );
+  });
+});
+
 describe("a week applied from one with a special day", () => {
   it("copies nothing into the target's day that the source's special day replaces", async () => {
     await weeks.off(TWO, { fixedActivity: "fix2" });
@@ -412,10 +450,35 @@ describe("a special event put in a cell by hand", () => {
       await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
       const before = await weeks.row(screen, ONE, 0, "g00");
       await assert.rejects(
-        weeks.put(screen, ONE, [0, "g00", 3], [`S:${fair}`]), // what Redo saves
+        weeks.put(
+          screen,
+          ONE,
+          [0, "g00", 3],
+          [`S:${fair}`],
+          // A real Redo names the locks it leaves (Generated Schedule keeps them).
+          screen === "Generated" ? ["1"] : undefined
+        ), // what Redo saves
         says("That special event was not found. It may have been deleted.")
       );
       assert.deepEqual(await weeks.row(screen, ONE, 0, "g00"), before);
+    });
+  }
+});
+
+describe("a lost elective set put back by hand", () => {
+  for (const screen of ["Generated", "Manual"] as const) {
+    it(`is called an elective set, not an activity, on ${screen}`, async () => {
+      await weeks.start(screen, ONE);
+      await assert.rejects(
+        weeks.put(
+          screen,
+          ONE,
+          [0, "g00", 3],
+          ["E:gone"],
+          screen === "Generated" ? ["1"] : undefined
+        ),
+        says("That elective set was not found. It may have been deleted.")
+      );
     });
   }
 });
@@ -442,6 +505,28 @@ describe("match setup with a special event in a cell", () => {
     assert.deepEqual(await lines(), []);
     await weeks.setup({ do: "delete", kind: "specialEvents", id: fair });
     assert.deepEqual(await lines(), ["Deleted from setup"]);
+  });
+});
+
+describe("a season read with a blank season", () => {
+  it("is the season the screens open on, for Roots and for setup", async () => {
+    const roots = await ask("RootsController.getTable", { seasonId: SEASON });
+    const setup = await ask("SeasonSetupController.getSeasonSetupInCamp", {
+      campId: "camp"
+    });
+    for (const blank of ["", null]) {
+      assert.deepEqual(
+        await ask("RootsController.getTable", { seasonId: blank }),
+        roots
+      );
+      assert.deepEqual(
+        await ask("SeasonSetupController.getSeasonSetupInCamp", {
+          campId: "camp",
+          seasonId: blank
+        }),
+        setup
+      );
+    }
   });
 });
 
@@ -548,6 +633,14 @@ describe("a guess about a linked choice", () => {
       field: "periods"
     });
     assert.equal(weeks.camp.kept("learned")[0]?.inBin, true);
+  });
+
+  it("is among what deleting its season takes", async () => {
+    await linkedChoice();
+    const asked = await ask("SeasonSetupController.deletePreview", {
+      recordId: SEASON
+    });
+    assert.match(JSON.stringify(asked), /1 linked choice/i);
   });
 
   it("is no longer listed once its linked choice is deleted", async () => {

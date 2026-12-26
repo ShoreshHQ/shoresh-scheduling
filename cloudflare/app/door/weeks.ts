@@ -14,6 +14,7 @@ import {
   weekInputs
 } from "./translate.ts";
 import { refuseBySetup } from "./built-by-setup.ts";
+import { lockedWords } from "./hand-edits.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
@@ -231,6 +232,19 @@ export function weeks(here: Here): Family {
                   : CHANGED_SINCE,
               locks: []
             };
+          }
+          if (
+            answer.failure.kind === "refused" &&
+            answer.failure.problem.says === "cellLocked"
+          ) {
+            // A build that would move a locked cell says so as a change by hand does.
+            throw refusalFromServer(
+              await lockedWords(
+                { setup },
+                await opened(program, weekId),
+                answer.failure.problem
+              )
+            );
           }
           throw thrown(answer.failure);
         }

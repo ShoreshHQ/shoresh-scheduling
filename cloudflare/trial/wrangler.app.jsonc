@@ -1,0 +1,18 @@
+// The full app, as static files only, on an address of its own (the subdomain Greg named, set when
+// it goes online: skills/put-trial-online, part F). It is a Worker of its own, so the present trial's
+// (wrangler.jsonc) is never touched. No code of ours, no bindings, no routes written here.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "open-preview",
+  "compatibility_date": "2026-12-17",
+  // The files `npm run app:online` makes. /small and /small/ are the same address, with the slash
+  // added, which the page's own links need.
+  "assets": {
+    "directory": "./built-app",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}

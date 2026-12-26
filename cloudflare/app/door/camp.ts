@@ -43,6 +43,10 @@ import { eventDates } from "./week-specials.ts";
 
 export type { KeptRow };
 
+/** The most weeks a season holds in the preview. This copy's own setting: the camp's records have none. */
+export const PREVIEW_WEEKS = 10;
+export const PREVIEW_WEEKS_REFUSAL = `The preview holds up to ${String(PREVIEW_WEEKS)} weeks.`;
+
 /** A row of setup that isn't as the camp's file has it. */
 export interface ChangedRow {
   /** Which list of the season's it is in ("groups"). */
@@ -691,6 +695,27 @@ export function campInThisTab(
     { rows, beside: ownRows = [], picked = [] }: SetupEdit
   ): Promise<SetupSaved["weeksFollowed"]> => {
     const more = [...ownRows, ...withTheirSchedules(await campNow(), rows)];
+    // Before anything is kept, so no season ever has an eleventh week, and nothing is half made.
+    const had = new Set(
+      (await campNow()).seasons
+        .find(({ setup }) => setup.season.id === season)
+        ?.setup.weeks.map(({ id }) => id)
+    );
+    const weeksNow = new Set(had);
+    for (const one of rows) {
+      if (one.kind !== "weeks") {
+        continue;
+      }
+      if (one.do === "delete") {
+        weeksNow.delete(one.id);
+      } else {
+        weeksNow.add((one.row as { id: string }).id);
+      }
+    }
+    const added = [...weeksNow].some((id) => !had.has(id));
+    if (added && weeksNow.size > PREVIEW_WEEKS) {
+      throw refusalFromServer(PREVIEW_WEEKS_REFUSAL);
+    }
     if (rows.length === 0) {
       if (more.length > 0) {
         kept.keep(kept.camp, more);

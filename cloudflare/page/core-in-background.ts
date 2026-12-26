@@ -84,6 +84,13 @@ export interface CoreInBackground {
    * core stopped, so that the next question gets a fresh one.
    */
   readonly forSaves: (request: string) => Promise<string>;
+  /**
+   * Begins fetching the core's file (and its worker's script) now, asking nothing, so that a person's
+   * first build or save finds them on the way. A question waits for whatever is left of the download,
+   * inside its own time. Where it doesn't come, nothing is said and it is fetched again at the first
+   * question.
+   */
+  readonly warm: () => void;
 }
 
 /** `wasm` and `script` are addresses. Neither is fetched before the first question. */
@@ -92,6 +99,7 @@ export function coreInBackground(
   script: string
 ): CoreInBackground {
   let compiled: Promise<WebAssembly.Module> | undefined;
+  let warmedScript: Promise<undefined> | undefined;
   let current: Started | undefined;
   let count = 0;
   let stops = 0;
@@ -196,6 +204,20 @@ export function coreInBackground(
   };
 
   return {
+    warm: () => {
+      // Its worker's script too: a tab left open across a deploy may find the old folder gone.
+      warmedScript ??= file(script).then(
+        () => undefined,
+        () => undefined
+      );
+      compiled ??= compile(wasm);
+      const warming = compiled;
+      warming.catch(() => {
+        if (compiled === warming) {
+          compiled = undefined;
+        }
+      });
+    },
     forBuilds: { ask, stop },
     forSaves: (request) => {
       let isLate = false;
