@@ -116,7 +116,7 @@ export function choicePage(
       marker === undefined
         ? ""
         : `
-    <meta name="shoresh-preview" content="${escaped(marker)}" />`
+    <meta name="preview-of" content="${escaped(marker)}" />`
     }
     <script src="${assets}choice.js" defer></script>
   </head>

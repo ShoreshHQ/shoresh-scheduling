@@ -141,7 +141,7 @@ else
       if (h > 0) out = substr(out, 1, h)
       printf "%s", out
     }')"
-  printf '%s\n' "$head" | grep -q '<meta name="shoresh-preview" content="open-preview"' || refuse "'$host' already has a DNS record and does not serve this preview: it is somebody's"
+  printf '%s\n' "$head" | grep -q '<meta name="preview-of" content="open-preview"' || refuse "'$host' already has a DNS record and does not serve this preview: it is somebody's"
   [ "$update" -eq 1 ] || refuse "'$host' already serves this preview: to put a new version there, say 'update'"
 fi
 

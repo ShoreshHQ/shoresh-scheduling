@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 const REPO = path.resolve(import.meta.dirname, "../..");
 const SCRIPT = path.join(REPO, "skills/put-trial-online/deploy-preview.sh");
 const OURS =
-  '<html><head><meta name="shoresh-preview" content="open-preview" /></head><body></body></html>';
+  '<html><head><meta name="preview-of" content="open-preview" /></head><body></body></html>';
 const HOST = "try.example.org";
 const MAIN = "example.org";
 const WORDS = "Example Camp";
@@ -289,7 +289,7 @@ describe("the preview's deploy, what DNS and the host say", () => {
 
   it("reads the real tag: one in a comment, or below the head, is not it", () => {
     dns(HAS_A, "A");
-    const tag = '<meta name="shoresh-preview" content="open-preview" />';
+    const tag = '<meta name="preview-of" content="open-preview" />';
     for (const page of [
       `<html><head><!-- ${tag} --></head></html>`,
       `<html><head><!--\n${tag}\n--></head></html>`,
