@@ -4,7 +4,10 @@
 #   wait-for-run.sh PR_NUMBER FULL_SHA   until every check on that exact commit has finished
 # Prints only what failed, else one line. Exit 0: all passed; 1: something failed or was cancelled
 # (a skipped check is fine only when the others passed and at least one did);
-# 2: wrong arguments; 3: the commit is no longer the PR's newest; 4: nothing moved for 3 hours.
+# 2: wrong arguments; 3: the commit is no longer the PR's newest; 4: nothing moved for 3 hours
+# (time awake: a Mac asleep between two looks adds one look). For a commit, "all passed" also needs
+# the checks named in WAIT_REQUIRED_CHECKS (names joined by |; default the CI summary and the org
+# check) to be there and finished: one finished check with the rest not created yet keeps waiting.
 # One question to GitHub per look, a look every 60 seconds at most: 60 questions an hour.
 # A refused or broken answer (rate limit 403, 5xx, no network) is never a result: it waits for the
 # limit to reset (`gh api rate_limit` costs nothing) or a minute, and asks again.
@@ -14,6 +17,8 @@ REPO="${WAIT_REPO:-$(git -C "$(dirname "$0")" remote get-url origin 2>/dev/null 
 [ -n "$REPO" ] || { echo "No repository found from the git remote: set WAIT_REPO=owner/name" >&2; exit 2; }
 POLL="${WAIT_POLL_SECS:-60}"      # tests shorten these two
 STALL="${WAIT_STALL_SECS:-10800}"
+GAP="${WAIT_GAP_SECS:-125}"       # no look counts for more than this: the Mac may have slept
+REQUIRED="${WAIT_REQUIRED_CHECKS-LWC Jest and Code Analyzer|Scratch org deploy and Apex tests}"
 SEP=$'\037'
 
 usage() { sed -n '3,4s/^# *//p' "$0" >&2; exit 2; }
@@ -68,7 +73,8 @@ pause_after_failure() {
 
 # Decides from DATA once everything has finished (and exits), else returns.
 judge() {
-  local kind a b c d e f total=0 pending=0 ok=0 skipped=0 bad=0 report="" extra="" short
+  local kind a b c d e f total=0 pending=0 ok=0 skipped=0 bad=0 report="" extra="" short seen=$'\n'
+  local req missing=""
   short=${SHA:-$RUN}
   short=${short:0:9}
   if [ "$MODE" = run ]; then
@@ -102,6 +108,7 @@ judge() {
   while IFS=$SEP read -r a b c d; do
     [ -n "$a" ] && [ "$a" != head ] || continue
     total=$((total + 1))
+    seen="$seen$a"$'\n'
     if [ "$b" != completed ]; then pending=$((pending + 1)); continue; fi
     case $c in
       success | neutral) ok=$((ok + 1)) ;;
@@ -109,7 +116,25 @@ judge() {
       *) bad=$((bad + 1)); report="$report$a: $c $d"$'\n' ;;
     esac
   done <<<"$DATA"
+  # The checks that must exist before "all passed" means anything: a commit's summary may not be
+  # created yet when its first check has finished.
+  if [ -n "$REQUIRED" ]; then
+    while IFS= read -r req; do
+      [ -n "$req" ] || continue
+      case "$seen" in *$'\n'"$req"$'\n'*) ;; *) missing="$missing${missing:+, }$req" ;; esac
+    done <<<"${REQUIRED//|/$'\n'}"
+  fi
+  MISSING=$missing
+  if [ "$total" -eq 0 ] && [ -z "$said" ]; then
+    echo "No checks on $short yet: waiting for them." >&2
+    said=1
+  elif [ -n "$missing" ] && [ "$total" -gt 0 ] && [ -z "$said" ]; then
+    echo "Checks not there yet on $short: $missing. Waiting for them." >&2
+    said=1
+  fi
   [ "$total" -gt 0 ] && [ "$pending" -eq 0 ] || return 0
+  # A failure stands whatever else is yet to come; "passed" waits for everything required.
+  if [ "$bad" -eq 0 ] && [ -n "$missing" ]; then return 0; fi
   if [ "$bad" -gt 0 ]; then
     echo "$bad of $total checks on $short did not pass:" >&2
     printf '%s' "$report" >&2
@@ -124,8 +149,17 @@ judge() {
   exit 0
 }
 
-last_sig="" last_move=$SECONDS PAUSE=$POLL
+# Time awake: each look adds the time since the last, but never more than GAP.
+awake=0 prev=$SECONDS
+tick() {
+  local gap=$((SECONDS - prev))
+  prev=$SECONDS
+  [ "$gap" -le "$GAP" ] || gap=$GAP
+  awake=$((awake + gap))
+}
+last_sig="" last_move=0 PAUSE=$POLL said="" MISSING=""
 while :; do
+  tick
   if fetch; then
     PAUSE=$POLL
     if [ "$MODE" = commit ]; then
@@ -137,13 +171,13 @@ while :; do
       fi
     fi
     sig=$(printf '%s' "$DATA" | cksum)
-    if [ "$sig" != "$last_sig" ]; then last_sig=$sig; last_move=$SECONDS; fi
+    if [ "$sig" != "$last_sig" ]; then last_sig=$sig; last_move=$awake; fi
     judge
   else
     pause_after_failure
   fi
-  if [ $((SECONDS - last_move)) -ge "$STALL" ]; then
-    echo "Nothing has moved for $(((SECONDS - last_move) / 60)) minutes: giving up waiting. Look at the run by hand." >&2
+  if [ $((awake - last_move)) -ge "$STALL" ]; then
+    echo "Nothing has moved for $(((awake - last_move) / 60)) minutes${MISSING:+ (still not there: $MISSING)}: giving up waiting. Look at the run by hand." >&2
     exit 4
   fi
   sleep "$PAUSE"

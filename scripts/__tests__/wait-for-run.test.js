@@ -42,6 +42,7 @@ if [ -n "$expr" ]; then jq -r "$expr" <"$file"; else cat "$file"; fi
 
 let at;
 let started;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const nowS = () => Math.floor(Date.now() / 1000);
 
 const put = (kind, n, body) =>
@@ -73,6 +74,8 @@ const waitFor = (args, extraEnv = {}) => {
     FAKE: at,
     TMPDIR: at,
     WAIT_POLL_SECS: "0.1",
+    // The tests' checks are called lint, tests and so on: the required names get their own tests.
+    WAIT_REQUIRED_CHECKS: "",
     ...extraEnv
   };
   Object.keys(env).forEach((k) => env[k] === undefined && delete env[k]);
@@ -111,7 +114,11 @@ describe("wait-for-run.sh", () => {
   afterEach(async () => {
     started.forEach((w) => {
       if (w.ended) return;
-      spawnSync("pkill", ["-P", String(w.child.pid)]);
+      // Its rest between looks (a child of it) holds its pipes open: stop that too, by process id.
+      spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
+        .stdout.split("\n")
+        .filter(Boolean)
+        .forEach((pid) => process.kill(Number(pid), "SIGKILL"));
       w.child.kill("SIGKILL");
     });
     await Promise.all(started.map((w) => w.done));
@@ -205,13 +212,65 @@ describe("wait-for-run.sh", () => {
       expect(r.err).toContain("ci/old: failure https://x/ci/old");
     }, 20000);
 
-    it("keeps waiting while no check exists yet", async () => {
+    const ORG = "Scratch org deploy and Apex tests";
+    const SUMMARY = "LWC Jest and Code Analyzer";
+    const count = (text, what) => text.split(what).length - 1;
+
+    it("keeps waiting while no check exists yet, and says so once", async () => {
       pr(1, []);
       pr(2, []);
       pr(3, [ok("lint")]);
       const r = await prRun();
       expect(r.code).toBe(0);
       expect(calls("pr")).toHaveLength(3);
+      expect(count(r.err, "No checks on 8c05244b5 yet")).toBe(1);
+    }, 20000);
+
+    it("doesn't call it passed while the CI summary or the org check isn't there yet", async () => {
+      // One finished check, the summary not created yet: the case that said "All 1 checks passed".
+      pr(1, [ok(ORG)]);
+      pr(2, [ok(ORG)]);
+      pr(3, [ok(ORG), pending(SUMMARY)]);
+      pr(4, [ok(ORG), ok(SUMMARY)]);
+      const r = await prRun({ WAIT_REQUIRED_CHECKS: undefined });
+      expect(r.code).toBe(0);
+      expect(calls("pr")).toHaveLength(4);
+      expect(r.out).toBe("All 2 checks passed on 8c05244b5.\n");
+      expect(count(r.err, "Checks not there yet")).toBe(1);
+      expect(r.err).toContain(SUMMARY);
+      expect(r.err).not.toContain(ORG);
+    }, 20000);
+
+    it("gives up, with its own code and the names, when a required check never appears", async () => {
+      pr(1, [ok(SUMMARY)]);
+      const r = await prRun({
+        WAIT_REQUIRED_CHECKS: undefined,
+        WAIT_STALL_SECS: "2"
+      });
+      expect(r.code).toBe(4);
+      expect(r.err).toContain(`still not there: ${ORG}`);
+    }, 20000);
+
+    it("takes a skipped org check as finished, and the names can be changed", async () => {
+      pr(1, [ok(SUMMARY), run(ORG, "COMPLETED", "SKIPPED")]);
+      let r = await prRun({ WAIT_REQUIRED_CHECKS: undefined });
+      expect(r.code).toBe(0);
+      expect(r.out).toBe("All 1 checks passed on 8c05244b5 (1 skipped).\n");
+
+      fs.rmSync(path.join(at, "n.pr"));
+      pr(1, [ok(SUMMARY)]);
+      pr(2, [ok(SUMMARY), ok("my check")]);
+      r = await prRun({ WAIT_REQUIRED_CHECKS: `${SUMMARY}|my check` });
+      expect(r.code).toBe(0);
+      expect(calls("pr")).toHaveLength(3);
+    }, 30000);
+
+    it("reports a failure without waiting for a check that is not there", async () => {
+      pr(1, [run("unit", "COMPLETED", "FAILURE")]);
+      const r = await prRun({ WAIT_REQUIRED_CHECKS: undefined });
+      expect(r.code).toBe(1);
+      expect(calls("pr")).toHaveLength(1);
+      expect(r.err).toContain("unit: failure");
     }, 20000);
 
     it("says so, with its own code, when the commit is no longer the newest", async () => {
@@ -243,6 +302,24 @@ describe("wait-for-run.sh", () => {
       );
       const moving = await prRun({ WAIT_STALL_SECS: "1" });
       expect(moving.code).toBe(0);
+    }, 30000);
+
+    it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
+      pr(1, [pending("tests")]);
+      const done = prRun({ WAIT_STALL_SECS: "4", WAIT_GAP_SECS: "1" });
+      let ended = false;
+      done.then(() => (ended = true));
+      await sleep(600);
+      // The lid closes: the script stops for five seconds of the clock.
+      started[0].child.kill("SIGSTOP");
+      await sleep(5000);
+      started[0].child.kill("SIGCONT");
+      await sleep(1000);
+      // Six seconds on the wall clock, about two awake: past the four-second limit only if the
+      // sleep was counted.
+      expect(ended).toBe(false);
+      const r = await done;
+      expect(r.code).toBe(4);
     }, 30000);
 
     it("never takes a refused or broken answer for a result, and waits out a spent limit", async () => {

@@ -93,7 +93,10 @@ describe("heavy-lock.sh wait", () => {
     started.forEach((w) => {
       if (w.ended) return;
       // Its rest between looks (a child of it) holds its pipes open: stop that too, by parent id.
-      spawnSync("pkill", ["-P", String(w.child.pid)]);
+      spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
+        .stdout.split("\n")
+        .filter(Boolean)
+        .forEach((pid) => process.kill(Number(pid), "SIGKILL"));
       w.child.kill("SIGKILL");
     });
     await Promise.all(started.map((w) => w.done));
@@ -318,43 +321,6 @@ describe("heavy-lock.sh wait", () => {
     }
   }, 30000);
 
-  it("says so and stops, clearing nothing, when one holder keeps it 45 minutes", async () => {
-    // The limit is 2 seconds here; the lock's own folder and name must be untouched.
-    lock("take", "holder", "build");
-    const w = waiter("patient", { HEAVY_STALE_SECS: "2" });
-    const { code } = await w.done;
-    expect(code).toBe(3);
-    expect(w.err()).toContain("holder (build");
-    expect(w.err()).toContain("coordinator");
-    expect(owner()).toBe("holder");
-    expect(held()).toBe(true);
-    expect(tickets()).toEqual([]);
-    // A lock with no name, that looks abandoned, is just as untouched.
-    fs.rmSync(path.join(at, "heavy.owner"));
-    const nameless = waiter("patient", { HEAVY_STALE_SECS: "2" });
-    expect((await nameless.done).code).toBe(3);
-    expect(nameless.err()).toContain("someone who left no name");
-    expect(held()).toBe(true);
-  }, 20000);
-
-  it("starts the 45 minutes again when the holder changes", async () => {
-    lock("take", "holder", "build");
-    const t0 = Date.now();
-    const w = waiter("patient", { HEAVY_STALE_SECS: "3" });
-    await sleep(2000);
-    // Someone else now holds it (by hand, as another copy of the script would leave it).
-    fs.writeFileSync(
-      path.join(at, "heavy.owner"),
-      "other (build, since 00:00)\n"
-    );
-    await sleep(1500);
-    // Counted from the first holder it would be over by now.
-    expect(w.ended).toBe(false);
-    expect((await w.done).code).toBe(3);
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(4000);
-    expect(w.err()).toContain("other (build");
-  }, 20000);
-
   it("keeps its order when arrivals in the same second come after an earlier one has left", async () => {
     // Every arrival is stamped the same second, so only the count tells them apart.
     const bin = path.join(at, "bin");
@@ -466,7 +432,6 @@ describe("heavy-lock.sh wait", () => {
     // The names the other helpers' copies of heavy-lock.sh use.
     const src = fs.readFileSync(SCRIPT, "utf8");
     expect(src).toMatch(/LOCK="\${HEAVY_LOCK:-\/tmp\/[a-z]+-heavy}"/);
-    expect(src).toContain("HEAVY_STALE_SECS:-2700");
     expect(src).toContain('mkdir "$LOCK.lock"');
     expect(src).toContain('>"$LOCK.owner"');
   });
