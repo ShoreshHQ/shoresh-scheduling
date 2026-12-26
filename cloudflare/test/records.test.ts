@@ -13,13 +13,30 @@ import {
   saveOf,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
+import { refused, type Failure } from "../../screens/records/failure.ts";
 import type {
   CampWeek,
+  Change,
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
+import { asSent, changeSent } from "../../screens/records/sent.ts";
+import { readAs } from "../../screens/records/shape.ts";
+import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { cases, open } from "../../screens/records/test/cases.ts";
+import {
+  campWordsIn,
+  campWordsRequest,
+  type CampWordsAnswer
+} from "../../screens/week/camp-words.ts";
+import { needsFreshPage, notSaved } from "../../screens/week/failures.ts";
 import type { LocalCamp } from "../local/camp.ts";
+import {
+  campOfSize,
+  everyCellChanged,
+  filled,
+  LONGEST
+} from "../local/long-week.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER } from "../local/server.ts";
@@ -34,7 +51,7 @@ import {
 import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
 /** The most a request may hold (src/records-door.ts). */
-const MOST_BYTES = 512 * 1024;
+const MOST_BYTES = 2 * 1024 * 1024;
 
 let place: Place;
 before(async () => {
@@ -425,7 +442,10 @@ describe("a save cut off", () => {
     assert.deepEqual(await local.records.save(change), {
       failure: { kind: "unexplained" }
     });
-    assert.equal((await sent(local, JSON.stringify(change))).status, 500);
+    assert.equal(
+      (await sent(local, JSON.stringify(asSent(change)))).status,
+      500
+    );
     assert.deepEqual(await opened(local, camp), first);
     // The log comes a moment after the reply. It says what kind of failure, never its text.
     const failed = /A camp records request failed \(\w*Error\)/;
@@ -737,15 +757,45 @@ describe("a request that can't be read", () => {
       "an item of a kind Shoresh doesn't know",
       (change) => ({
         ...change,
+        items: [{ kind: "Z", id: "a", name: "A" }]
+      }),
+      { field: "days[0].items[0].kind", says: "requestMissing" }
+    ],
+    [
+      "the same in no day",
+      (change) => ({
+        ...change,
+        items: [{ kind: "Z", id: "a", name: "A" }],
+        days: []
+      }),
+      { field: "items[0].kind", says: "requestMissing" }
+    ],
+    ...[0, 3, 1.5].map((number): (typeof badly)[number] => [
+      `an activity pointed to that isn't in the list: ${String(number)}`,
+      (change) => ({
+        ...change,
+        items: [
+          { kind: "A", id: "a0", name: "a0" },
+          { kind: "A", id: "a1", name: "a1" }
+        ],
+        days: [{ date: "2026-07-06", items: [2, number], rows: [] }]
+      }),
+      { field: "days[0].items[1]", says: "requestMissing" }
+    ]),
+    [
+      "days that come to far more than was sent",
+      (change) => ({
+        ...change,
+        items: [{ kind: "T", id: null, name: "n".repeat(250) }],
         days: [
           {
             date: "2026-07-06",
-            items: [{ kind: "Z", id: "a", name: "A" }],
+            items: Array.from({ length: 40_000 }, () => 1),
             rows: []
           }
         ]
       }),
-      { field: "days[0].items[0].kind", says: "requestMissing" }
+      { field: "days[0].items[21276]", says: "requestTooBig" }
     ],
     [
       "notes in another version's shape",
@@ -760,7 +810,7 @@ describe("a request that can't be read", () => {
     it(`${name}: refused, and nothing is saved`, async () => {
       const camp = benchCamp("small");
       const { local, opened: first } = await put(camp);
-      const change = { ...generated(first, 1) };
+      const change = { ...asSent(generated(first, 1)) };
       const got = await sent(local, JSON.stringify(spoil(change)));
       assert.equal(got.text, refusedWith(problem));
       assert.equal(got.status, 400);
@@ -779,10 +829,64 @@ describe("a request that can't be read", () => {
     }
   });
 
+  it("a change by hand that points to a cell's activity or time block that isn't there: refused", async () => {
+    const { local, opened: first } = await put(benchCamp("small"));
+    const good = asSent({
+      ...everyCellChanged(first),
+      seen: first.seen
+    }) as { runs: Record<string, number[]>[]; slots: string[] };
+    for (const [field, number] of [
+      ["timeBlocks", 6],
+      ["before", good.slots.length + 1],
+      ["after", -good.slots.length - 1]
+    ] as const) {
+      const [run, ...rest] = good.runs;
+      const got = await sent(
+        local,
+        JSON.stringify({
+          ...good,
+          runs: [{ ...run, [field]: [number] }, ...rest]
+        })
+      );
+      assert.equal(
+        got.text,
+        refusedWith({ field: `runs[0].${field}[0]`, says: "requestMissing" })
+      );
+    }
+  });
+
+  it("a save from a page opened before saves were written this way: told to reload, nothing saved", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const words = campWordsIn(
+      answerTo(campWordsRequest(first)) as CampWordsAnswer
+    );
+    const built = generated(first, 1);
+    for (const old of [
+      built,
+      { ...built, what: "restoredWeek" },
+      everyCellChanged(first),
+      { ...asSent(built), format: 3 }
+    ]) {
+      const got = await sent(local, JSON.stringify(old));
+      assert.equal(
+        got.text,
+        refusedWith({ field: "format", says: "savedByNewerVersion" })
+      );
+      const { failure } = JSON.parse(got.text) as { failure: Failure };
+      assert.equal(needsFreshPage(failure), true);
+      assert.match(
+        notSaved(failure, first, words, () => ({ long: "" })),
+        /Reload the page/
+      );
+    }
+    assert.deepEqual(await opened(local, camp), first);
+  });
+
   it("one byte over the limit: refused; at the limit, read", async () => {
     const camp = benchCamp("small");
     const { local, opened: first } = await put(camp);
-    const change = JSON.stringify(generated(first, 1));
+    const change = JSON.stringify(asSent(generated(first, 1)));
     const over = await sent(local, change.padEnd(MOST_BYTES + 1, " "));
     assert.equal(over.text, refusedWith({ says: "requestTooBig" }));
     assert.equal(over.status, 413);
@@ -816,11 +920,11 @@ describe("a request that can't be read", () => {
       });
       assert.equal(got.status, 405);
     }
-    const good = await sent(local, JSON.stringify(generated(first, 1)));
+    const good = await sent(local, JSON.stringify(asSent(generated(first, 1))));
     assert.equal(good.status, 200);
     assert.equal(good.headers.get("content-type"), "application/json");
     assert.equal(good.headers.get("cache-control"), "no-store");
-    const late = await sent(local, JSON.stringify(generated(first, 2)));
+    const late = await sent(local, JSON.stringify(asSent(generated(first, 2))));
     assert.equal(late.status, 409);
   });
 });
@@ -1049,5 +1153,131 @@ describe("the tables' own rules", () => {
         );
       }
     });
+  });
+});
+
+describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 days", () => {
+  it("is built, put back whole and changed in every cell, each read back the same, with room to spare", async () => {
+    const camp = campOfSize(LONGEST);
+    const { local, opened: first } = await put(camp);
+    const save = async (
+      change: Change,
+      most: number
+    ): Promise<OpenedWeek["schedule"]["days"]> => {
+      const size = JSON.stringify(asSent(change)).length;
+      assert.ok(size < most, `${change.what}: ${String(size)} letters`);
+      const reply = await local.records.save(change);
+      assert.ok("answer" in reply, JSON.stringify(reply));
+      return (await opened(local, camp)).schedule.days;
+    };
+    const cellsOf = (
+      days: readonly { items: readonly object[]; rows: readonly string[] }[]
+    ): object[] => days.map(({ items, rows }) => ({ items, rows }));
+    for (const [option, what] of [
+      [1, "builtWeek"],
+      [2, "restoredWeek"]
+    ] as const) {
+      const change = filled(first, option, what);
+      const { seen } = await opened(local, camp);
+      const days = await save({ ...change, seen }, MOST_BYTES / 10);
+      assert.deepEqual(cellsOf(days), cellsOf(change.days));
+    }
+    const edit = everyCellChanged(await opened(local, camp));
+    const days = await save(edit, MOST_BYTES / 2);
+    assert.deepEqual(
+      days.flatMap((day) => day.groups.map((_, g) => slotsIn(day, g))),
+      edit.runs.map(({ after: now }) => now)
+    );
+    assert.ok(
+      days.every((day) =>
+        day.groups.every((_, g) => locksIn(day, g).every(Boolean))
+      ),
+      "what a person placed is locked"
+    );
+  });
+
+  it("is refused, and nothing of it kept, when what it holds comes to over 6 MB as it is kept, however little was sent", async () => {
+    const camp = benchCamp("small");
+    const [first] = camp.activities;
+    assert.ok(first);
+    // Setup's name for it is what is kept: three bytes a letter, and none of them sent.
+    const activities = camp.activities.map((one) =>
+      one === first ? { ...one, name: "\u20ac".repeat(80) } : one
+    );
+    const { local, opened: week } = await put({ ...camp, activities });
+    const listed = (times: number): Change => {
+      const change = generated(week, 1);
+      const [monday, ...others] = change.days;
+      assert.ok(monday);
+      const again = Array.from({ length: times }, () => ({
+        kind: "A" as const,
+        id: first.id,
+        name: "a"
+      }));
+      const items = [...monday.items, ...again];
+      return { ...change, days: [{ ...monday, items }, ...others] };
+    };
+    const over = listed(25_000);
+    assert.ok(JSON.stringify(asSent(over)).length < 100_000);
+    assert.deepEqual(
+      await local.records.save(over),
+      refused("requestTooBig", { field: "days[0].items" })
+    );
+    assert.equal((await opened(local, camp)).seen, week.seen);
+    assert.ok("answer" in (await local.records.save(listed(15_000))));
+  });
+
+  it("is refused a change by hand that comes to over 6 MB as it is kept", async () => {
+    const camp = campOfSize({ groups: 60, timeBlocks: 10, days: 14 });
+    const { local, opened: first } = await put(camp);
+    assert.ok("answer" in (await local.records.save(filled(first, 1))));
+    const built = await opened(local, camp);
+    const edit = everyCellChanged(built);
+    // As an Undo of a file's own names: another in every cell of a day, the same ones each day.
+    const seen = new Map<string, number>();
+    const runs = edit.runs.map((run) => ({
+      ...run,
+      leaves: run.locked,
+      after: run.after.map(() => {
+        const n = seen.get(run.date) ?? 0;
+        seen.set(run.date, n + 1);
+        return `T=${String(n).padEnd(255, "\u20ac")}`;
+      })
+    }));
+    const change = { ...edit, runs, items: [] };
+    assert.ok(JSON.stringify(asSent(change)).length < 400_000);
+    assert.deepEqual(
+      await local.records.save(change),
+      refused("requestTooBig", { field: "runs" })
+    );
+    assert.equal((await opened(local, camp)).seen, built.seen);
+  });
+
+  it("keeps two things of one id and two names apart as it is sent", () => {
+    const first = { ...campOfSize(LONGEST), seen: "1.1" };
+    const change = filled(first, 1);
+    const [monday, ...others] = change.days;
+    const [one] = monday?.items ?? [];
+    assert.ok(monday && one);
+    const items = [...monday.items, { ...one, name: "Its Old Name" }];
+    const both = { ...change, days: [{ ...monday, items }, ...others] };
+    assert.deepEqual(
+      readAs(changeSent, JSON.parse(JSON.stringify(asSent(both)))),
+      { answer: both }
+    );
+  });
+
+  it("sends an activity once however many days have it, so a longer week is hardly bigger", () => {
+    const sizes = [5, 6].map(
+      (days) =>
+        JSON.stringify(
+          asSent(
+            filled({ ...campOfSize({ ...LONGEST, days }), seen: "1.1" }, 1)
+          )
+        ).length
+    );
+    const [five = 0, six = 0] = sizes;
+    // One more day's cells and its pointers: far less than its 60 activities said again.
+    assert.ok(six - five < 2200, String(six - five));
   });
 });

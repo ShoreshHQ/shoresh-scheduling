@@ -117,6 +117,21 @@ function dayOf({ row, items }: KeptDay): Day {
 
 const itemsKept = list(item, Infinity);
 
+/** The most bytes the items of the days one change writes may take, as they are kept: far over any camp's. */
+export const MOST_KEPT = 6_000_000;
+
+/** The first day at which they pass it, or -1. Added up one by one: written out whole they may not fit in memory. */
+function tooBigFrom(days: readonly Pick<Day, "items">[]): number {
+  const bytes = new TextEncoder();
+  let kept = 0;
+  return days.findIndex(({ items }) =>
+    items.some((one) => {
+      kept += bytes.encode(JSON.stringify(one)).byteLength + 1;
+      return kept > MOST_KEPT;
+    })
+  );
+}
+
 function itemsOf(value: SqlStorageValue | undefined): Item[] {
   const items = readAs(itemsKept, kept(value));
   if ("failure" in items) {
@@ -282,6 +297,10 @@ export class CampWeeks {
       ...day,
       items: named(day.items)
     }));
+    const big = tooBigFrom(sent);
+    if (big !== -1) {
+      return refused("requestTooBig", { field: `days[${String(big)}].items` });
+    }
     const written = sent.map(({ items, rows }) => ({
       items: JSON.stringify(items),
       rows: JSON.stringify(rows)
@@ -400,15 +419,17 @@ export class CampWeeks {
     if (made.days === was.days) {
       return { answer: { seen } };
     }
+    const changed = made.days.filter((day, d) => day !== was.days[d]);
+    if (tooBigFrom(changed) !== -1) {
+      return refused("requestTooBig", { field: "runs" });
+    }
     const revision = this.#newRevision(
       change,
       person,
       option,
       made.notes && JSON.stringify(made.notes)
     );
-    for (const { date, items, rows, locks } of made.days.filter(
-      (day, d) => day !== was.days[d]
-    )) {
+    for (const { date, items, rows, locks } of changed) {
       this.#rows(
         `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?, "locks" = ?
          WHERE "season" = ? AND "program" = ? AND "week" = ? AND "date" = ?`,

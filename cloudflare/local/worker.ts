@@ -6,7 +6,8 @@
  *
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
-import type { Change, WhatToRead } from "../../screens/records/records.ts";
+import { whatToRead } from "../../screens/records/records.ts";
+import { changeSent } from "../../screens/records/sent.ts";
 import { CampWeeks } from "../src/camp-week.ts";
 import { Camp, type SetupAction } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
@@ -54,8 +55,8 @@ class LocalCamp extends Camp {
     const asked: unknown = JSON.parse(request);
     const reply =
       action === "read"
-        ? weeks.read(asked as WhatToRead)
-        : weeks.save(asked as Change, {
+        ? weeks.read(whatToRead(asked, ""))
+        : weeks.save(changeSent(asked, ""), {
             email: "scheduler@camp.example",
             role: "scheduler"
           });

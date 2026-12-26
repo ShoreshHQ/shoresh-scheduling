@@ -194,6 +194,8 @@ export type Item = Of<typeof item>;
 
 /** What one cell holds, by itself (slots.ts): nothing, `A:swim`, or `^A:swim` carrying on. */
 const slot = matching(/^(?:\^?[AFREDST][:=][^]{1,255})?$/);
+/** The same for one that holds something, and doesn't carry on. */
+export const startingSlot = matching(/^[AFREDST][:=][^]{1,255}$/);
 
 /**
  * One group's cells in a day, by comma, one per time block: nothing is Open, `3` is the day's third

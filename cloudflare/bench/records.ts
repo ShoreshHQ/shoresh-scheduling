@@ -14,6 +14,7 @@ import type {
   OpenedWeek,
   Run
 } from "../../screens/records/records.ts";
+import { asSent } from "../../screens/records/sent.ts";
 import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { localCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
@@ -236,7 +237,7 @@ for (const size of ["small", "medium", "large"] as const) {
         most = Math.max(most, cost.rowsWritten);
         const name = `${what}${locked ? ", half locked" : ""}`;
         console.log(
-          `| ${size} | ${String(cells)} | ${name} | ${String(cost.rowsRead)} | ${String(cost.rowsWritten)} | ${kb(body)} | ${kb(cost.reply)} | ${each.toFixed(1)} | ${starting.toFixed(1)} |`
+          `| ${size} | ${String(cells)} | ${name} | ${String(cost.rowsRead)} | ${String(cost.rowsWritten)} | ${kb(body.what === "week" ? body : asSent(body))} | ${kb(cost.reply)} | ${each.toFixed(1)} | ${starting.toFixed(1)} |`
         );
         if (what === "Save" && !locked) {
           const now = await read();
