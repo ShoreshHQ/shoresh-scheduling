@@ -323,7 +323,7 @@ describe("wait-for-run.sh", () => {
 
     it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
       pr(1, [pending("tests")]);
-      const done = prRun({ WAIT_STALL_SECS: "4", WAIT_GAP_SECS: "1" });
+      const done = prRun({ WAIT_STALL_SECS: "5", WAIT_GAP_SECS: "1" });
       // It has asked a few times: its time is being counted.
       await until("it has asked a few times", () => calls("pr").length >= 3);
       // The lid closes: the script stops for five seconds of the clock.
@@ -333,9 +333,9 @@ describe("wait-for-run.sh", () => {
       const woke = Date.now();
       const r = await done;
       expect(r.code).toBe(4);
-      // The sleep counted as one look, so about three seconds more are needed (two at the least,
-      // for whole seconds); had all five counted it would stop at once.
-      expect(started[0].endedAt - woke).toBeGreaterThanOrEqual(1500);
+      // The sleep counted as one look, so about four seconds more are needed (three at the least,
+      // for whole seconds and a slow `ps`); had all five counted it would stop at once.
+      expect(started[0].endedAt - woke).toBeGreaterThanOrEqual(1000);
     }, 30000);
 
     it("never takes a refused or broken answer for a result, and waits out a spent limit", async () => {

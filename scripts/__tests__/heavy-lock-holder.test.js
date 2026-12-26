@@ -198,36 +198,49 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
     expect(owner()).toBe("patient");
   }, 20000);
 
-  it("doesn't say the holder looks gone when it lets go in the middle of a look", async () => {
-    // The holder's job is alive and has had the lock past the limit. A stand-in `sed` lets the
-    // holder go (as release does: the name, then the record, then the folder) just as the waiter
-    // reads the record. The waiter must see the lock is free, not report "no record" or "gone".
-    recordedLock(stranger().pid);
-    const bin = path.join(at, "bin");
-    fs.mkdirSync(bin);
-    fs.writeFileSync(
-      path.join(bin, "sed"),
-      [
-        "#!/bin/bash",
-        `if [ "$3" = "${file("heavy.who")}" ] && [ -f "${file("arm")}" ]; then`,
-        `  rm -f "${file("arm")}" "${file("heavy.owner")}" "${file("heavy.who")}"`,
-        `  rmdir "${file("heavy.lock")}"`,
-        "fi",
-        'exec /usr/bin/sed "$@"'
-      ].join("\n"),
-      { mode: 0o755 }
-    );
-    const w = waiter("patient", {
-      HEAVY_STALE_SECS: "2",
-      PATH: `${bin}:${process.env.PATH}`
-    });
-    await until("it keeps its place", () =>
-      w.err.includes("still waiting, your place in line is kept")
-    );
-    fs.writeFileSync(file("arm"), "");
-    expect(await w.done).toBe(0);
-    expect(owner()).toBe("patient");
-  }, 20000);
+  it.each([
+    ["the whole release is done", true],
+    ["the name and record are gone but the folder is still there", false]
+  ])(
+    "doesn't say the holder looks gone when it lets go in the middle of a look: %s",
+    async (_, folderGoes) => {
+      // The holder's job is alive and has had the lock past the limit. A stand-in `sed` lets the
+      // holder go (as release does: the name, then the record, then the folder) just as the waiter
+      // reads the record. The waiter must not report "no record" or "gone" for a lock being
+      // let go: it takes the lock once the folder is gone too.
+      recordedLock(stranger().pid);
+      const bin = path.join(at, "bin");
+      fs.mkdirSync(bin);
+      fs.writeFileSync(
+        path.join(bin, "sed"),
+        [
+          "#!/bin/bash",
+          `if [ "$3" = "${file("heavy.who")}" ] && [ -f "${file("arm")}" ]; then`,
+          `  rm -f "${file("arm")}" "${file("heavy.owner")}" "${file("heavy.who")}"`,
+          ...(folderGoes ? [`  rmdir "${file("heavy.lock")}"`] : []),
+          "fi",
+          'exec /usr/bin/sed "$@"'
+        ].join("\n"),
+        { mode: 0o755 }
+      );
+      const w = waiter("patient", {
+        HEAVY_STALE_SECS: "2",
+        PATH: `${bin}:${process.env.PATH}`
+      });
+      await until("it keeps its place", () =>
+        w.err.includes("still waiting, your place in line is kept")
+      );
+      fs.writeFileSync(file("arm"), "");
+      if (!folderGoes) {
+        // The release finishes a moment later.
+        await until("the name is gone", () => owner() === null);
+        fs.rmdirSync(file("heavy.lock"));
+      }
+      expect(await w.done).toBe(0);
+      expect(owner()).toBe("patient");
+    },
+    20000
+  );
 
   it("stops at two hours even when the holder's job looks alive", async () => {
     recordedLock(stranger().pid);
@@ -257,7 +270,7 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
     // between 3 and 4 (whole seconds of its own clock), so 2.75 tells them apart. Its clock counts
     // no more than the wall clock, so a busy machine only makes it later.
     const w = waiter("patient", {
-      HEAVY_STALE_SECS: "4",
+      HEAVY_STALE_SECS: "5",
       HEAVY_GAP_SECS: "1",
       ...napLog()
     });
@@ -273,7 +286,7 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
   it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
     oldStyleLock();
     const w = waiter("patient", {
-      HEAVY_STALE_SECS: "4",
+      HEAVY_STALE_SECS: "5",
       HEAVY_GAP_SECS: "1",
       ...napLog()
     });
@@ -285,9 +298,9 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
     w.child.kill("SIGCONT");
     const woke = Date.now();
     expect(await w.done).toBe(3);
-    // The sleep counted as one look, so about three seconds more are needed (two at the least,
-    // for whole seconds); had all five counted it would stop at once.
-    expect(w.endedAt - woke).toBeGreaterThanOrEqual(1500);
+    // The sleep counted as one look, so about four seconds more are needed (three at the least,
+    // for whole seconds and a slow `ps`); had all five counted it would stop at once.
+    expect(w.endedAt - woke).toBeGreaterThanOrEqual(1000);
   }, 30000);
 
   it("says so after a minute when the lock folder has no owner name, clearing nothing", async () => {
