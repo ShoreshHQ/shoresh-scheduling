@@ -355,6 +355,113 @@ describe("heavy-lock.sh wait", () => {
     expect(w.err()).toContain("other (build");
   }, 20000);
 
+  it("keeps its order when arrivals in the same second come after an earlier one has left", async () => {
+    // Every arrival is stamped the same second, so only the count tells them apart.
+    const bin = path.join(at, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, "date"),
+      '#!/bin/bash\nif [ "$1" = "+%s" ]; then echo 1000; else exec /bin/date "$@"; fi\n',
+      { mode: 0o755 }
+    );
+    const shim = { PATH: `${bin}:${process.env.PATH}` };
+    lock("take", "holder", "build");
+    const first = waiter("first", shim);
+    await inLine(1);
+    const second = waiter("second", shim);
+    await inLine(2);
+    lock("release", "holder");
+    await until("first holds it", () => owner() === "first");
+    // First has left the line; a newcomer in the same second is still behind second.
+    const third = waiter("third", shim);
+    await until("third in line", () => ticketNames().includes("third"));
+    expect(ticketNames()).toEqual(["second", "third"]);
+    lock("release", "first");
+    await until("second holds it", () => owner() === "second");
+    expect(third.ended).toBe(false);
+    lock("release", "second");
+    expect(await third.done).toEqual({ code: 0, signal: null });
+    expect(await first.done).toEqual({ code: 0, signal: null });
+    expect(await second.done).toEqual({ code: 0, signal: null });
+  }, 20000);
+
+  it("never shares the lock with a copy of the script that doesn't know the line", async () => {
+    // Another helper's older copy of heavy-lock.sh only makes the lock folder: that make is what
+    // keeps the two apart.
+    const old = path.join(at, "old.sh");
+    fs.writeFileSync(
+      old,
+      [
+        "#!/usr/bin/env bash",
+        'until mkdir "$HEAVY_LOCK.lock" 2>/dev/null; do sleep 0.002; done',
+        'echo "$1 (older copy)" >"$HEAVY_LOCK.owner"',
+        'if ! mkdir "$INSIDE"; then echo "OVERLAP $1" >>"$LOG"; fi',
+        'echo "in $1" >>"$LOG"',
+        "sleep 0.02",
+        'echo "out $1" >>"$LOG"',
+        'rmdir "$INSIDE" 2>/dev/null',
+        'rm -f "$HEAVY_LOCK.owner"',
+        'rmdir "$HEAVY_LOCK.lock"'
+      ].join("\n")
+    );
+    const job = path.join(at, "job.sh");
+    fs.writeFileSync(
+      job,
+      [
+        "#!/usr/bin/env bash",
+        `bash "${SCRIPT}" wait "$1" job >/dev/null || exit 1`,
+        'if ! mkdir "$INSIDE"; then echo "OVERLAP $1" >>"$LOG"; fi',
+        'echo "in $1" >>"$LOG"',
+        "sleep 0.02",
+        'echo "out $1" >>"$LOG"',
+        'rmdir "$INSIDE" 2>/dev/null',
+        `bash "${SCRIPT}" release "$1"`
+      ].join("\n")
+    );
+    const log = path.join(at, "log");
+    const run = (file, name) => {
+      const child = spawn("bash", [file, name], {
+        env: env({
+          LOG: log,
+          INSIDE: path.join(at, "inside"),
+          HEAVY_POLL: "0.01"
+        }),
+        stdio: "ignore"
+      });
+      const w = { child, ended: false };
+      w.done = new Promise((r) =>
+        child.on("close", (code) => {
+          w.ended = true;
+          r(code);
+        })
+      );
+      started.push(w);
+      return w.done;
+    };
+    for (let round = 0; round < 30; round += 1) {
+      fs.writeFileSync(log, "");
+      lock("take", "holder", "build");
+      const all = [
+        run(job, `w${round}`),
+        run(old, `o${round}a`),
+        run(old, `o${round}b`)
+      ];
+      await inLine(1);
+      lock("release", "holder");
+      expect(await Promise.all(all)).toEqual([0, 0, 0]);
+      const lines = fs.readFileSync(log, "utf8").trim().split("\n");
+      expect(lines.filter((l) => l.startsWith("OVERLAP"))).toEqual([]);
+      expect(lines.map((l) => l.split(" ")[0])).toEqual([
+        "in",
+        "out",
+        "in",
+        "out",
+        "in",
+        "out"
+      ]);
+    }
+  }, 50000);
+
   it("uses the lock folder, name and limit the other helpers' copies use", () => {
     // The names the other helpers' copies of heavy-lock.sh use.
     const src = fs.readFileSync(SCRIPT, "utf8");
