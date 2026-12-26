@@ -362,9 +362,7 @@ export default class Versions extends LightningElement {
   /** What can take focus in the list, in order. */
   controls() {
     return [
-      ...this.template.querySelectorAll(
-        "button:not([disabled]), input, lightning-button"
-      )
+      ...this.template.querySelectorAll("button:not([disabled]), input")
     ].filter((one) => !one.disabled);
   }
   /** The menu's keys reached the list: its first control, or from below its last. */

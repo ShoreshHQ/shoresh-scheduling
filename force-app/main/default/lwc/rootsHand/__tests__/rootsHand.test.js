@@ -421,7 +421,7 @@ describe("c-roots-hand-face: the corner's room", () => {
       "utf8"
     );
     expect(css.match(/\.name\s*{[^}]*}/)[0]).toMatch(
-      /padding-right: var\(--scheduler-s4\);/
+      /padding-right: max\(var\(--scheduler-s4\), var\(--scheduler-fit-16\)\);/
     );
   });
 });
