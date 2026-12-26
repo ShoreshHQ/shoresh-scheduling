@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { BUILT } from "../build.ts";
+import { weekOn } from "./week-screens.ts";
 import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
@@ -57,8 +58,9 @@ async function barsAre(page: Page, wanted: readonly string[]): Promise<void> {
 const wordsOf = (page: Page, card: string): Promise<string[]> =>
   page
     .locator(`c-roots [data-card="${card}"] svg text`)
-    .allInnerTexts()
-    .then((all) => all.map((one) => one.trim()).filter(Boolean));
+    .evaluateAll((all) =>
+      all.map((one) => one.textContent.trim()).filter(Boolean)
+    );
 
 /** The card in front of the closed Schedules pile. */
 const front = (page: Page): Promise<string[]> =>
@@ -71,17 +73,16 @@ const front = (page: Page): Promise<string[]> =>
 async function roots(page: Page): Promise<void> {
   await go(page, "roots");
   await opened(page);
-  // The cards come up and settle.
+  // Coming back opens the meld of the screen just left; Escape rests it, the pile closed.
+  await page.waitForTimeout(1000);
+  await page.keyboard.press("Escape");
   await page.waitForTimeout(1800);
 }
 
 /** Generates the shown week of Generated Schedule, and waits until it is built. */
 async function generate(page: Page): Promise<void> {
-  await page.locator('[data-id="generate"] button').click();
-  await page
-    .locator('[data-id="publish-menu"]:visible, [data-id="build-menu"]:visible')
-    .first()
-    .waitFor();
+  await page.locator('[data-id="generate"]').click();
+  await weekOn(page, "generated-schedule").cells.first().waitFor();
   await page.waitForTimeout(1200);
 }
 
@@ -114,10 +115,13 @@ describe("Roots shows what is done, walked", () => {
           await roots(page);
           await barsAre(page, [DARK, ...many(7, LIGHT)]);
           assert.deepEqual(await front(page), ["generatedSchedule"]);
-          assert.ok(
-            (await wordsOf(page, "generatedSchedule")).length > 3,
-            "the generated schedule's card shows names"
-          );
+          if (where === "desk") {
+            // Shrunk aside, a card is a picture without names, as before.
+            assert.ok(
+              (await wordsOf(page, "generatedSchedule")).length > 3,
+              "the generated schedule's card shows names"
+            );
+          }
           await picture(page, `roots-${where}-2-one-week-built`);
 
           // Every week built.
@@ -138,31 +142,32 @@ describe("Roots shows what is done, walked", () => {
           await barsAre(page, many(8, DARK));
           await picture(page, `roots-${where}-3-all-weeks-built`);
 
-          // A longer season: seven more weeks, set up and not built.
-          await go(page, "weeks");
-          const weeks = page.locator('[data-screen="weeks"]');
-          const field = (name: string) =>
-            weeks.locator(`[data-field^="${name}"] input`);
-          await field("Name").first().waitFor();
-          const first = new Date(await field("StartDate").first().inputValue());
-          for (let week = 8; week < 15; week++) {
-            const start = new Date(first);
-            start.setUTCDate(start.getUTCDate() + 7 * week);
-            const end = new Date(start);
-            end.setUTCDate(end.getUTCDate() + 4);
-            await field("StartDate")
-              .last()
-              .fill(start.toISOString().slice(0, 10));
-            await field("EndDate").last().fill(end.toISOString().slice(0, 10));
-            await field("Name")
-              .last()
-              .fill(`Week ${String(week + 1)}`);
-            await field("Name").last().press("Enter");
-            await page
-              .getByRole("button", { name: `Delete Week ${String(week + 1)}` })
-              .waitFor({ state: "attached" });
-          }
-          await roots(page);
+          // A season of fifteen weeks: the preview keeps up to ten, so seven more weeks, set up
+          // and not built, are given to Roots' own camp as it reads it (the real card draws them).
+          await page.locator("c-roots").evaluate((root) => {
+            type Week = Record<string, string>;
+            const element = root as unknown as {
+              setup: { weeks: Week[] };
+            };
+            const setup = element.setup;
+            const last = setup.weeks.at(-1) ?? {};
+            const key = (end: string): string =>
+              Object.keys(last).find((one) => one.endsWith(end)) ?? end;
+            const [start, finish] = [key("StartDate__c"), key("EndDate__c")];
+            const shift = (day: string | undefined, days: number): string =>
+              new Date(Date.parse(day ?? "") + days * 86400000)
+                .toISOString()
+                .slice(0, 10);
+            const more = Array.from({ length: 7 }, (_, i) => ({
+              ...last,
+              Id: `made-up-week-${String(i)}`,
+              Name: `Week ${String(setup.weeks.length + i + 1)}`,
+              [start]: shift(last[start], 7 * (i + 1)),
+              [finish]: shift(last[finish], 7 * (i + 1))
+            }));
+            element.setup = { ...setup, weeks: [...setup.weeks, ...more] };
+          });
+          await page.waitForTimeout(2500);
           // The window: weeks 7 to 14, the built ones darker.
           await barsAre(page, [DARK, DARK, ...many(6, LIGHT)]);
           await picture(page, `roots-${where}-4-fifteen-weeks`);
@@ -198,6 +203,7 @@ describe("Roots shows what is done, walked", () => {
             await page.waitForTimeout(400);
           }
           await roots(page);
+          await picture(page, `roots-${where}-5-no-weeks`);
           let seen: string[] = [];
           for (let n = 0; n < 60 && seen.length !== 8; n++) {
             seen = await bars(page);
@@ -207,7 +213,6 @@ describe("Roots shows what is done, walked", () => {
           seen.forEach((one) => {
             assert.match(one, /dash/);
           });
-          await picture(page, `roots-${where}-5-no-weeks`);
         },
         { at: "try/" }
       ));
