@@ -921,7 +921,7 @@ describe("versions of the generated week", () => {
       const before = await inputs();
       full = true;
       const hasNoRoom = refused(
-        "This browser didn't keep it. Delete old versions to make room."
+        "This browser didn't keep it. Make some room on this device, then try again."
       );
       await assert.rejects(
         build([2], { action: "TryAnother", option: 2 }),

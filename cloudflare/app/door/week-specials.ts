@@ -58,14 +58,14 @@ export function onlyGroups(
     : of;
 }
 
-/** By setup's names now, as the week beside it (SPECIAL-1.8). Its time blocks and stations are its own. */
-export function planNamedNow(of: Plan, week: NamesOf): Plan {
+/** By the season's names now, any program's (SPECIAL-1.8). Its time blocks and stations are its own. */
+export function planNamedNow(of: Plan, setup: NamesOf): Plan {
   const names = new Map(
     [
-      ...week.groups,
-      ...week.activities,
-      ...week.fixedActivities,
-      ...week.recurringActivities
+      ...setup.groups,
+      ...setup.activities,
+      ...setup.fixedActivities,
+      ...setup.recurringActivities
     ].map(({ id, name }) => [id, name])
   );
   const named = <
@@ -85,10 +85,11 @@ export interface NamesOf {
 
 /** The week's special days, each on the date it replaces, with its schedule whole. */
 export const replacing = (
-  week: Pick<Week, "week" | "specialDates" | "specialDays"> & NamesOf
+  week: Week["week"],
+  setup: Pick<SeasonSetup, "specialDates" | "specialDays"> & NamesOf
 ): Special[] =>
-  replacedIn(week.week, week.specialDates).flatMap(({ date, specialDay }) => {
-    const its = week.specialDays.find((one) => one.id === specialDay);
+  replacedIn(week, setup.specialDates).flatMap(({ date, specialDay }) => {
+    const its = setup.specialDays.find((one) => one.id === specialDay);
     return its === undefined
       ? []
       : [
@@ -98,7 +99,7 @@ export const replacing = (
             name: its.name,
             notes: its.notes,
             date,
-            plan: its.plan && planNamedNow(its.plan, week)
+            plan: its.plan && planNamedNow(its.plan, setup)
           }
         ];
   });
@@ -127,7 +128,7 @@ export const notReplaced = (
 /** What this schedule of the week shows now: its days in date order, then its events by name. */
 export function specialsNow(week: Week): Special[] {
   const { days } = week.schedule;
-  const replaced = replacing(week).flatMap((one) => {
+  const replaced = replacing(week.week, week.seasonSetup).flatMap((one) => {
     const day = days.find(({ date }) => date === one.date);
     return day === undefined
       ? []
@@ -145,7 +146,7 @@ export function specialsNow(week: Week): Special[] {
               name,
               notes: null,
               date: null,
-              plan: planNamedNow(its.plan, week)
+              plan: planNamedNow(its.plan, week.seasonSetup)
             }
           ];
     }

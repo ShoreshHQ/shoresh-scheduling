@@ -1305,11 +1305,14 @@ describe("a week no one has built", () => {
     await assert.rejects(hereIn(camp).opened(), says(/^Add \S+ first\.$/));
   });
 
-  it("is refused in words when the season has a second program", async () => {
+  it("still opens once the season has a second program, which says what it needs first", async () => {
     const { schedule } = await hereIn(camp).opened();
     await built();
     const { seen } = await hereIn(camp).opened();
-    await added("Program", { Season__c: "season", Name: "Teens" });
+    const teens = await added("Program", {
+      Season__c: "season",
+      Name: "Teens"
+    });
     // What a person does by hand to a week they have open is still kept.
     const [monday] = schedule.days;
     assert.ok(monday);
@@ -1326,9 +1329,14 @@ describe("a week no one has built", () => {
     });
     assert.ok("answer" in lock, JSON.stringify(lock));
     assert.equal((await camp.weeks()).length, 1);
+    const { days } = (await hereIn(camp).opened("p2", "w2")).schedule;
+    assert.deepEqual(
+      days.map(({ groups }) => groups),
+      schedule.days.map(({ groups }) => groups)
+    );
     await assert.rejects(
-      hereIn(camp).opened(),
-      says(/^This copy can't open a \S+ yet when the \S+ has more than one/)
+      hereIn(camp).opened(teens, "w2"),
+      says(/^Add \S.* first\.$/)
     );
     // Every setup screen still opens.
     await ask("SeasonSetupController.getSeasonSetupInCamp");

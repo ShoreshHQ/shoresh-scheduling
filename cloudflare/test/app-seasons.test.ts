@@ -882,7 +882,9 @@ describe("a season copied", () => {
     open(MEDIUM);
     await assert.rejects(
       copy(SEASON.id, SEASON.startDate, "Again"),
-      says("This browser didn't keep it. A private window may keep nothing.")
+      says(
+        "This browser didn't keep it. Make some room on this device, then try again."
+      )
     );
     assert.equal((await seasons()).length, 1);
   });

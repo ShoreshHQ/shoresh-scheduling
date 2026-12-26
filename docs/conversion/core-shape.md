@@ -151,7 +151,7 @@ the plan's "Decided at the stopping point").
 
 ## 4. What setup holds for set times
 
-What `startWeek`, `startSpecialDay` and `setTimeClash` read (`core/engine/src/set_times/`), so also
+What `startWeek`, `startSpecialDay`, `setTimeClash` and `otherProgramsUse` read (`core/engine/src/set_times/`), so also
 what a camp's records have to hold: when a fixed or recurring activity and an elective set meet, who
 they are for, and what a special day replaces. One `setup` holds one season. Every list is there,
 even when empty, in any order: the core puts it in setup's order. `?` marks a field that may be
@@ -165,7 +165,7 @@ null or left out, with what that means. What a list holds beyond these fields is
 | `groups` | `id`, `name`, `division`, `availability?` (`AllDay` when blank, `MorningOnly`, `AfternoonOnly`), `sortOrder?` |
 | `timeBlocks` | `id`, `name`, `program`, `startTime`, `endTime`, `partOfDay` (`Morning`, `Afternoon`), `sortOrder?` |
 | `locations` | `id`, `groupsThatFit?` (blank is 1, CORE-3.6) |
-| `activities` | `id`: whether there is one is read, and which a closure names |
+| `activities` | `id`: whether there is one is read, and which a closure names. `otherProgramsUse` also reads `name` and `location?` |
 | `fixedActivities` | `id`, `name`, `program`, `timeBlock?`, `length?` (time blocks, blank is 1), `location?`, `sortOrder?`, and its early day (CORE-3.7): `earlyDay?` and `earlyBlocks?`, how many blocks earlier. It meets every day its program runs, for every group |
 | `recurringActivities` | `id`, `name`, `program`, `timeBlock?`, `length?`, `days`, `location?`, `sortOrder?` |
 | `electiveSets` | `id`, `name`, `timeBlock?` (blank: it has no time, and is placed by hand), `lastTimeBlock?` (ELECT-7.5), `days` |
@@ -188,6 +188,12 @@ null or left out, with what that means. What a list holds beyond these fields is
 - Placement is worked out from these each time and never kept with them. What a week keeps is the
   week itself, as `startWeek` answers it: the day a special day replaces is laid down under it, so
   it is there when the special day is taken off (GEN-2.8).
+
+`otherProgramsUse` answers what the season's other programs do in one week, as a camp's `otherPrograms`
+holds it (PROG-4.1 to 4.3; Apex `OtherProgramUse`). Beside `setup`, `program` and `week` it takes
+`published`: `[{ program, days }]`, each other program's published week, a day as a record keeps it. The
+caller leaves drafts and versions out; a day with none published counts the fixed and recurring
+activities setup puts there.
 
 ## What a helper checks against this page
 

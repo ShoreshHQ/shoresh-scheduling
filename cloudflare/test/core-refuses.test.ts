@@ -36,7 +36,12 @@ import {
   put
 } from "../../screens/records/test/setup-cases.ts";
 import { statementsFor } from "../local/tables.ts";
-import { askIn, CampSetupRows, campWordsNow } from "../src/camp-setup.ts";
+import {
+  askIn,
+  CampSetupRows,
+  campWordsNow,
+  forOtherPrograms
+} from "../src/camp-setup.ts";
 import { CampWeeks } from "../src/camp-week.ts";
 import { Core, startEngine } from "../src/core.ts";
 import { migrate } from "../src/migrations.ts";
@@ -173,7 +178,11 @@ const weekPlaces: Record<string, (breaks: Breaks) => WeekPlace> = {
     for (const { query, values } of statementsFor(camp)) {
       kept.sql.exec(query, ...values);
     }
-    const weeks = new CampWeeks(kept, new BreakableCore(breaks));
+    const weeks = new CampWeeks(
+      kept,
+      new BreakableCore(breaks),
+      forOtherPrograms(kept)
+    );
     return {
       read: () =>
         Promise.resolve(answered(weeks.read(weekOf(camp))) as OpenedWeek),
@@ -269,6 +278,84 @@ describe("the core fails the lock question: nothing is saved, and the same save 
         });
       }
     }
+  }
+});
+
+describe("the core fails the question about the other programs: the week isn't opened as if they had nothing", () => {
+  const TWO_PROGRAMS: CampWeek = {
+    ...handCamp(),
+    otherPrograms: [
+      {
+        date: handCamp().schedule.days[0]?.date ?? "",
+        startTime: "08:30",
+        endTime: "09:15",
+        locationId: handCamp().locations[0]?.id ?? "",
+        activityId: null,
+        groups: 3,
+        names: ["Teen Swim"]
+      }
+    ]
+  };
+  for (const how of ["stops", "refuses"] as const) {
+    it(`the camp's own tables: the core ${how}`, () => {
+      const breaks: Breaks = { call: "otherProgramsUse", how };
+      const kept = storage();
+      assert.ok(migrate(kept));
+      for (const { query, values } of statementsFor(TWO_PROGRAMS)) {
+        kept.sql.exec(query, ...values);
+      }
+      const weeks = new CampWeeks(
+        kept,
+        new BreakableCore(breaks),
+        forOtherPrograms(kept)
+      );
+      const read = () => weeks.read(weekOf(TWO_PROGRAMS));
+      assert.throws(read, /the core/);
+      breaks.how = "works";
+      assert.deepEqual(
+        (answered(read()) as OpenedWeek).otherPrograms,
+        TWO_PROGRAMS.otherPrograms
+      );
+    });
+
+    it(`a whole camp in the tab: the core ${how}`, async () => {
+      const breaks: Breaks = { call: "otherProgramsUse", how: "works" };
+      const { setup, records } = campInThisBrowser(
+        { read: () => null, write: () => undefined },
+        inTab(breaks)
+      );
+      answered(await setup.save(aSeason(words)));
+      const [program] = (await open(setup)).programs;
+      assert.ok(program);
+      answered(
+        await setup.save(
+          changeOf(
+            await open(setup),
+            add("programs", { ...program, id: "teens", name: "Teens" }),
+            ...EVERY_KIND.filter(({ kind }) =>
+              /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(
+                kind
+              )
+            )
+          )
+        )
+      );
+      const now = await open(setup);
+      const week = {
+        what: "week",
+        season: now.season.id,
+        program: program.id,
+        week: now.weeks[0]?.id ?? ""
+      } as const;
+      answered(await setup.startWeek({ ...week, what: "startWeek" }));
+      answered(await records.read(week));
+      breaks.how = how;
+      await (how === "stops"
+        ? records.read(week).then((reply) => {
+            assert.deepEqual(reply, { failure: { kind: "noAnswer" } });
+          })
+        : assert.rejects(records.read(week), /the core/));
+    });
   }
 });
 

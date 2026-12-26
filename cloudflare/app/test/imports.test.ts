@@ -9,6 +9,7 @@ import type { Page } from "playwright-core";
 import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { keptIn } from "./kept-in-tab.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
 const MB = 1024 * 1024;
@@ -104,10 +105,13 @@ async function undo(page: Page): Promise<string> {
   return said.innerText();
 }
 
-const keptText = (page: Page): Promise<string> =>
-  page.evaluate(
-    () => sessionStorage.getItem("app-kept ../camps/medium.json") ?? ""
-  );
+/** All this tab keeps of the camp, as text; none before anything is changed. */
+async function keptText(page: Page): Promise<string> {
+  const kept = await keptIn(page);
+  return kept.camp === null && kept.rows.length === 0
+    ? ""
+    : JSON.stringify(kept);
+}
 
 describe("a list imported in Chrome", () => {
   let chrome: Chrome;

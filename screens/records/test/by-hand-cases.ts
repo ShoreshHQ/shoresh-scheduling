@@ -438,6 +438,32 @@ export const byHandCases: Readonly<
       assert.equal(rowOf(after, 1).slots[0], one);
     },
 
+  "by hand: a second part of one change goes on from what the first left":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      const first = runOf(opened, [other]);
+      const { after } = first;
+      const second = {
+        ...runOf(opened, ["", one]),
+        before: after,
+        locked: after.map((slot) => slot !== "")
+      };
+      const late = await camp.records.save(
+        editOf(opened, first, { ...second, before: first.before })
+      );
+      assert.ok("failure" in late && late.failure.kind === "changedSince");
+      await saved(camp, editOf(opened, first, second));
+      const { slots, locks } = rowOf(await open(camp));
+      assert.deepEqual(
+        slots,
+        after.map((_, b) => (b === 1 ? one : ""))
+      );
+      assert.deepEqual(
+        locks,
+        after.map((_, b) => b === 1)
+      );
+    },
+
   "by hand: setup changed since doesn't stop it, and isn't passed off as seen (GEN-9.9)":
     async (camp) => {
       const { opened: full, other } = await begun(camp, (a) => [a]);

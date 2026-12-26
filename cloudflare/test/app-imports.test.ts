@@ -812,7 +812,7 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     isFull = true;
     await refused(
       sendPlan({ seen, records: [good], ...answers }),
-      "This browser didn't keep it. A private window may keep nothing."
+      "This browser didn't keep it. Make some room on this device, then try again."
     );
     isFull = false;
     const { importId } = await save([good]);
@@ -820,7 +820,7 @@ describe("a list is refused whole, and nothing of it is kept", () => {
     await assert.rejects(
       undo(importId),
       says(
-        "Nothing was undone. This browser didn't keep it. Delete old versions to make room."
+        "Nothing was undone. This browser didn't keep it. Make some room on this device, then try again."
       )
     );
     assert.equal((await review()).lastImport?.["Id"], importId);

@@ -8,6 +8,9 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { asFile, type Camp } from "../app/camps.ts";
+import type { CampInTab } from "../app/door/camp.ts";
+import type { KeptRow } from "../app/door/kept.ts";
+import type { Shelf } from "../app/door/shelf.ts";
 import { replyTo } from "./engine.ts";
 
 /** The app's own modules the door reads, by the name a screen gives them. */
@@ -59,14 +62,98 @@ const { hereIn } = await import("../app/door/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");
 const { learned } = await import("../app/door/learned.ts");
 const { FILES } = await import("../app/door/table.ts");
+/**
+ * The shelf (door/shelf.ts) as a test's tab has it: one text. It holds each save to its word, that what
+ * it gives makes all there is; the browser's own is walked in app/test/shelf-walk.test.ts.
+ */
+function shelfIn(storage: Storage, where: string): Shelf {
+  const text = storage.getItem(where);
+  let had: Shelf["had"] = null;
+  let isLost = false;
+  try {
+    const said = text === null ? null : (JSON.parse(text) as Shelf["had"]);
+    had =
+      said === null
+        ? null
+        : { ...said, file: "file" in said ? said.file : null };
+    isLost = text !== null && had === null;
+  } catch {
+    isLost = true;
+  }
+  if (isLost) {
+    console.error("What this tab kept can't be read, so it isn't used.");
+    storage.removeItem(where);
+  }
+  const keyOf = ({ kind, id }: KeptRow): string => `${kind} ${id}`;
+  let rows = new Map<string, KeptRow>();
+  let camp: unknown = null;
+  let isSure = true;
+  if (Array.isArray(had?.rows)) {
+    rows = new Map((had.rows as KeptRow[]).map((one) => [keyOf(one), one]));
+    camp = had.camp;
+  }
+  return {
+    had,
+    isLost,
+    isForgetful: false,
+    started: 0,
+    keep: async (save) => {
+      // A disk takes a moment.
+      await Promise.resolve();
+      const all = new Map(save.all().map((one) => [keyOf(one), one]));
+      const next = new Map([
+        ...rows,
+        ...save.rows.map((one) => [keyOf(one), one] as const)
+      ]);
+      if (isSure) {
+        assert.deepEqual(next, all, "a save gives every row it changes");
+        if (!save.isCampNew) {
+          assert.deepEqual(
+            save.camp,
+            camp,
+            "a save says when it changes the camp"
+          );
+        }
+      }
+      isSure = false;
+      storage.setItem(
+        where,
+        JSON.stringify({
+          file: save.file,
+          camp: save.camp,
+          rows: [...all.values()]
+        })
+      );
+      isSure = true;
+      rows = all;
+      camp = save.camp;
+    },
+    clear: () => {
+      storage.removeItem(where);
+      return Promise.resolve();
+    }
+  };
+}
+
+/** The camp over a shelf of the test's own. */
+export const campOver = (file: string, shelf: Shelf): CampInTab =>
+  door.campInThisTab(file, shelf, (request) =>
+    Promise.resolve(replyTo(request))
+  );
+
 /** The camp in a tab, over the core itself unless the test gives another. */
 export const campInThisTab = (
   file: string,
   storage: Storage,
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, storage, askCore);
+  door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
 export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
+
+/** Once all kept so far is written; else it refuses, as the door does. */
+export const written = (
+  camp: ReturnType<typeof campInThisTab>
+): Promise<void> => camp.whole(() => Promise.resolve());
 
 type Call = (sent?: object) => Promise<unknown>;
 

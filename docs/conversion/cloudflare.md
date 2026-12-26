@@ -70,8 +70,8 @@ threats. What is only true there:
 ## Built: the camp's records
 
 A screen reads and saves through one doorway, `CampRecords` (`screens/records/records.ts`, with its
-own `screens/README.md`): `read` opens one program's week with all of its season's setup, in one
-request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
+own `screens/README.md`): `read` opens one program's week with that program's setup and what the
+season's other programs do in it, in one request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
 outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
 the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
 (`src/camp.ts`, `src/camp-week.ts`) answers.
@@ -196,8 +196,8 @@ into a save (`records.test.ts`, which also lists the cases left out):
   the cases that ask for an option in a way records can't hold (0, and "2" as text), listed by id.
 - Only two cases have an elective set in them, so electives are the least proven part.
 
-The cases records can't hold are listed in the test, with why: what isn't kept yet (other programs'
-places, imported weeks, special days), and setup no camp can have, or a deleted group's row (which
+The cases records can't hold are listed in the test, with why: what isn't kept yet (what another
+program published, imported weeks, special days), and setup no camp can have, or a deleted group's row (which
 `setup-store.test.ts` has a case of).
 
 What the core's doorway doesn't offer, found on the way (nothing in `core/` was changed):
@@ -212,10 +212,15 @@ What the core's doorway doesn't offer, found on the way (nothing in `core/` was 
 - **The camp's first day and how many days it runs** (WEEK-1.2). This rule is not in the Rust core,
   which is told the answer: the screens have it in `c/importEngine` (`text.js`) and Apex has its own.
   `campDays` is a third copy, checked by its own cases.
-- **Other programs' places** in the same week. A season with a second program is refused
-  (`otherProgramsNotReadYet`): built without them, two groups could be sent to one place unsaid.
 - **The notes kept with a week** (why a cell is Open) come from a second call, `writeWhy`, so the
   browser makes two.
+
+**A season's other programs** (PROG-4.3): what they do in the week is one question to the core
+(`otherProgramsUse`, asked by `screens/records/other-programs.ts`), and every place that opens a week
+asks it: from another program's published week, or, until there is one, from setup's own times. A season of one
+program never asks. This Worker keeps nothing published yet, so here the others always count by setup's times; the
+browser's tab has both. All 43 rulebook cases with other programs give the rulebook's week
+(`cloudflare/test/other-programs.test.ts`).
 
 **Before a camp uses it:** building a week again replaces the one that was there. Salesforce keeps
 "Before Rebuild" first; versions are a later piece and must come before this is used for real.
@@ -239,6 +244,17 @@ of: the Worker must check that season itself before anyone else can call it.
 It doesn't check the scheduling rules again (times per week, places full, at camp, closures): the core
 built it from that same setup. The core can (`writeWhy`), and "What it costs" says what that takes.
 
+### How a change is sent
+
+`screens/records/sent.ts` writes a change and reads it back, and nothing else knows the form. A built or
+restored week says each activity once, however many days have it; a change by hand says each cell's
+activity and each time block once. So 60 groups with 10 time blocks for 56 days, 60 activities, are
+117 KB built (374 KB before) and 756 KB when every cell is changed by hand in one step (about 4.6 MB
+before). An ordinary change is a few hundred bytes. What is kept and what a read answers are as before.
+
+The most a request may be is 2 MB, counted as it arrives (`MOST_BYTES`, `cloudflare/src/records-door.ts`).
+Cloudflare allows 100 MB on its free plan, 8 MB for a stored row and 128 MB of memory (read 2026-12-25).
+
 ### What it costs
 
 Free limits, read 2026-12-24
@@ -260,10 +276,17 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 
 | Camp   | Cells | Open: rows read | Open: KB back | Open: ms | Save: rows read / written | Save: KB sent | Save: ms | Save, half locked: ms |
 | ------ | ----- | --------------- | ------------- | -------- | ------------------------- | ------------- | -------- | --------------------- |
-| Small  | 60    | 28              | 5             | 4.7      | 15 / 4                    | 1.1           | 4.2      | 5.3                   |
-| Medium | 330   | 48              | 11            | 5.3      | 24 / 6                    | 3.2           | 5.0      | 6.7                   |
-| Large  | 840   | 66              | 16            | 6.0      | 31 / 6                    | 4.7           | 5.3      | 9.2                   |
+| Small  | 60    | 32              | 5             | 4.7      | 15 / 4                    | 0.7           | 4.2      | 5.3                   |
+| Medium | 330   | 59              | 11            | 5.3      | 24 / 6                    | 1.7           | 5.0      | 6.7                   |
+| Large  | 840   | 87              | 16            | 6.0      | 31 / 6                    | 3.0           | 5.3      | 9.2                   |
 
+What is sent is as measured on 2026-12-25, since a save says each activity once (GitHub's run 51871852442); the rest is the older run's.
+
+- **A second program adds about 1 ms to opening a week, more on a slow machine.** On GitHub's machine (2026-12-25,
+  CI run 51867264279), with one more program that has one swim at a shared place: 6.0, 5.7 and 7.0 ms (small,
+  medium, large) against 5.0, 5.0 and 5.7 without it, and 70, 120 and 176 rows read instead of 32, 59 and 87. It
+  comes on top of the slower machine's times above, where a large camp is already near 10. More programs, or more
+  shared times, were not measured. A season of one program asks nothing more.
 - **A change by hand or a lock costs no more than saving a built week.** Measured on a Mac only so far
   (2026-12-25; `npm run measure` prints GitHub's figures on every run). Large camp, half locked in brackets: a built
   week 3.1 ms (4.2), one cell changed in every group of a day, or its Undo, 3.6 (4.0), a Lock or Unlock of
@@ -282,22 +305,52 @@ large camp's half locked save took 3.6 and 3.8 ms before, 4.0 and 4.0 after (on 
 - **Checking every rule again on the Worker doesn't fit:** the core's `writeWhy` alone takes 1.3, 4.6
   and 9.7 ms (small, medium, large; in Node on the same machine), on top of the save.
 
+**A bigger week costs more time, nearly all of it in the camp's own object** (`bench/long-week.ts`, on a Mac,
+2026-12-25; GitHub's figures come with every run). "In front" is the Worker: sign-in, taking the request in and
+handing it over. The rest is the camp's Durable Object:
+
+| Groups | Time blocks | Days | Built: KB sent | Built: ms, all / in front | Every cell by hand: KB sent | Every cell by hand: ms, all / in front |
+| ------ | ----------- | ---- | -------------- | ------------------------- | --------------------------- | -------------------------------------- |
+| 22     | 8           | 5    | 9              | 3.3 / 3.6                 | 30                          | 6.6 / 3.5                              |
+| 60     | 10          | 5    | 15             | 5.3 / 3.8                 | 75                          | 12 / 3.8                               |
+| 60     | 10          | 14   | 33             | 6.0 / 3.8                 | 195                         | 29 / 4.4                               |
+| 22     | 8           | 56   | 47             | 9.2 / 3.8                 | 258                         | 48 / 4.7                               |
+| 60     | 10          | 56   | 117            | 15.3 / 3.8                | 756                         | 96 / 6.3                               |
+
+"All" and "in front" are from two runs, so the smallest can cross. A change by hand reads and writes each
+day once (`hand-edit-work.test.ts` counts it); before that the last line took 1,376 ms.
+
+**Which limit holds each part** (read 2026-12-25):
+
+- **The Worker in front: 10 ms** on the free plan
+  ([Workers limits, CPU time](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)). All of the above fit.
+  Passed now and then it is let through ("some built-in flexibility"); passed "consistently", the request is
+  stopped with error 1102.
+- **The camp's object: 30 seconds**, by the table for objects like ours, which names no other figure for the free plan
+  ([Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/)); the Workers page also
+  says to move heavy work to an object. Passed, there is "a heightened chance" that the object is stopped and started
+  again. The same page's questions say objects have "the same" limits as any Worker, so it isn't plain that a free
+  account gets the 30 seconds. **A trial on a free account settles it; until then, count on 10 ms.**
+
+The public preview keeps its camp in the browser and asks no Worker for any of this, so no limit here touches it.
+
 ### Its refusals
 
 In the core's shape, as above. Read and save, 400 unless it says otherwise:
 
-| `says`                                             | When                                                                                                        |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                        |
-| `requestTooBig` (413)                              | Over 512 KB, about 100 times the large camp's save                                                          |
-| `noSuchWeek`                                       | The season, program or week isn't there                                                                     |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                            |
-| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                          |
-| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away |
-| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                      |
-| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                   |
-| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                    |
-| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                     |
+| `says`                                             | When                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                                                           |
+| `requestTooBig` (413)                              | Over 2 MB, more than twice the biggest change we could make up; 400 when its days, or what they would keep, come to over 6 MB once written out |
+| `savedByNewerVersion`, field `format`              | A built or restored week or a change by hand written another way: the page is older or newer, and says to reload                               |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                                                                        |
+| `weekNotStarted`                                   | Above; read only                                                                                                                               |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                                                             |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away                                    |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                                                         |
+| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                                                      |
+| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                                                       |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                                                        |
 
 And of a season's setup, with the row's `kind` and `id`:
 
@@ -400,8 +453,8 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   the limit of Nature Center, which another exception closes anyway; and "Lunch is no longer set up
   here", which the real screens show after setup changes, and this page never shows, since its setup
   never changes. Another test holds that no cell is left open.
-- **Not in the made-up camps, because records can't hold it yet:** special days, other programs, and
-  imported weeks. They are left out, not faked; they come when the records hold them.
+- **Not in the made-up camps, because records can't hold it yet:** special days and
+  imported weeks. They are left out, not faked; they come when the records hold them. Each has one program.
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
   no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
@@ -434,6 +487,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
 - **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
   an old week there can hold one time block or group twice. From then on, and from the first import here,
   a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
+- **Which limit a free account's object has is measured** ("What it costs"): 10 ms of processor time a request, or
+  30 seconds. Cloudflare's pages say both. At 10 ms the largest weeks, and one hand edit of every cell, don't fit.
 
 ## Planned
 
@@ -447,8 +502,8 @@ Gates, not advice: until each is true, no real camp's data goes in.
   (above).
 - **The open preview's screens** say so when the tab couldn't keep a save: `setup-in-memory.ts` still
   answers saved, and the camp then lasts only until the page is reloaded.
-- **The rest of the records:** setup's screens, versions, publishing, imports, other
-  programs and special days, through the same doorway.
+- **The rest of the records:** setup's screens, versions, publishing, imports
+  and special days, through the same doorway.
 - **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).

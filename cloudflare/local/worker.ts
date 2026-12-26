@@ -6,7 +6,9 @@
  *
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
-import type { Change, WhatToRead } from "../../screens/records/records.ts";
+import { whatToRead } from "../../screens/records/records.ts";
+import { changeSent } from "../../screens/records/sent.ts";
+import { forOtherPrograms } from "../src/camp-setup.ts";
 import { CampWeeks } from "../src/camp-week.ts";
 import { Camp, type SetupAction } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
@@ -50,12 +52,12 @@ class LocalCamp extends Camp {
       },
       transactionSync: <T>(work: () => T) => storage.transactionSync(work)
     } as unknown as DurableObjectStorage;
-    const weeks = new CampWeeks(counted, core);
+    const weeks = new CampWeeks(counted, core, forOtherPrograms(counted));
     const asked: unknown = JSON.parse(request);
     const reply =
       action === "read"
-        ? weeks.read(asked as WhatToRead)
-        : weeks.save(asked as Change, {
+        ? weeks.read(whatToRead(asked, ""))
+        : weeks.save(changeSent(asked, ""), {
             email: "scheduler@camp.example",
             role: "scheduler"
           });

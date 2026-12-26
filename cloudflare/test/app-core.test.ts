@@ -6,10 +6,12 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import { campWithTimes, type Camp } from "../app/camps.ts";
+import { asFile, campWithTimes, type Camp } from "../app/camps.ts";
+import { TEEN_ROWS, withRows } from "../app/camps/two-programs.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { replyTo } from "./engine.ts";
 import { withSalesforceIds } from "./sf-ids.ts";
+import type { DayView } from "./app-weeks.ts";
 import { appModules, type AppModules } from "./app-modules.ts";
 import { todays, type Todays } from "./todays.ts";
 
@@ -115,17 +117,59 @@ describe("the app's weeks, built by the Rust core", () => {
     assert.notEqual(on(ours.days, "2026-07-08"), on(days, "2026-07-08"));
   });
 
+  it("keep out of a place another program fills, as today's do", async () => {
+    const camp = numbered(campWithTimes("medium"), false);
+    const file = asFile(camp);
+    const input = await app.inputOver(
+      camp,
+      { ...file, camp: withRows(file.camp, TEEN_ROWS) },
+      (request) => Promise.resolve(replyTo(request)),
+      1
+    );
+    assert.deepEqual(input["otherPrograms"], [
+      {
+        date: "2026-07-06",
+        startTime: "08:30",
+        endTime: "09:15",
+        locationId: "loc3",
+        activityId: null,
+        groups: 3,
+        names: ["Teen Swim"]
+      }
+    ]);
+    const ours = (await asked(input)) as { days: DayView[] };
+    assert.equal(
+      js.canonical(ours),
+      js.canonical(
+        js.inSeason({ dayNaming: null }, () => js.generateWeek(input))
+      )
+    );
+    /** How many bunks are at the Lake Dock on Monday in Periods 1 and 2, which the Teens' time cuts across. */
+    const atTheDock = ({ days }: { days: DayView[] }): number => {
+      const [monday] = days;
+      assert.ok(monday);
+      return monday.rows
+        .flatMap((row, g) =>
+          // The camp comes with a person's own lock there, which stays (LOCK-4.3).
+          monday.groups[g]?.id === "g00" ? [] : row.split(",").slice(0, 2)
+        )
+        .filter((cell) =>
+          ["a0", "a4"].includes(monday.items[Number(cell) - 1]?.id ?? "")
+        ).length;
+    };
+    assert.equal(atTheDock(ours), 0);
+    const alone = (await asked(await app.inputOf(camp, 1))) as {
+      days: DayView[];
+    };
+    assert.notEqual(atTheDock(alone), 0);
+  });
+
   it("stops at what changes a week and isn't sent to the core yet", async () => {
     const input = await app.inputOf(campWithTimes("medium"), 1);
-    for (const more of [
-      { imported: [{ dateValue: "2026-07-06" }] },
-      { otherPrograms: [{ dateValue: "2026-07-06" }] }
-    ]) {
-      await assert.rejects(
-        app.requestFor({ ...input, ...more }),
-        /isn't sent this yet/
-      );
-    }
+    await assert.rejects(
+      app.requestFor({ ...input, imported: [{ dateValue: "2026-07-06" }] }),
+      /isn't sent this yet/
+    );
   });
 
   it("are none when the core refuses", () => {

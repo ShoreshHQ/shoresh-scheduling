@@ -57,11 +57,11 @@ export function orBlank<T>(shape: Shape<T>): Shape<T | ""> {
 }
 
 /**
- * An id: opaque, compared exactly, never read for meaning. None has a "|" in it: the core joins ids
- * with one, so two cells could be taken for each other.
+ * An id: opaque, compared exactly, never read for meaning. None has a "|" or a NUL in it: the core joins
+ * ids with one or the other, so two cells or places could be taken for each other.
  */
 export const id: Shape<string> = (value, at) =>
-  text(100)(value, at).includes("|") ? wrong(at) : (value as string);
+  /[|\0]/.test(text(100)(value, at)) ? wrong(at) : (value as string);
 
 export function matching(pattern: RegExp): Shape<string> {
   return (value, at) =>
@@ -173,6 +173,29 @@ export function kindsOf<S extends Record<string, Shape<unknown>>>(
       ? wrong(isFields(value) ? (at === "" ? by : `${at}.${by}`) : at)
       : (shape(value, at) as Of<S[keyof S]>);
   };
+}
+
+/** Taken as it is, for whoever reads it next. */
+export const anything: Shape<unknown> = (value) => value;
+
+/** The shape of the rest of a value written in this `format`; any other says `says`, and isn't read. */
+export function ofFormat<T>(
+  format: number,
+  says: string,
+  shape: Shape<T>
+): Shape<T> {
+  return (value, at) => {
+    const { format: written, ...rest } = isFields(value) ? value : {};
+    if (written !== format) {
+      throw new Unreadable(says, "format");
+    }
+    return shape(rest, at);
+  };
+}
+
+/** For a value that comes to more than is ever kept. */
+export function tooBig(at: string): never {
+  throw new Unreadable("requestTooBig", at);
 }
 
 export function readAs<T>(

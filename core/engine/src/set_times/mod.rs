@@ -14,6 +14,7 @@
 //! | `week.rs` | The door's `startWeek` |
 //! | `special_day.rs` | The door's `startSpecialDay` |
 //! | `clashes.rs` | The door's `setTimeClash` |
+//! | `other_programs.rs` | The door's `otherProgramsUse`: a published week's cells too |
 //!
 //! Tests only: `tests.rs`, from the protocol's own words; `reference.rs`, today's Apex line for
 //! line, and `differential.rs`, both on random seasons.
@@ -26,6 +27,7 @@ mod clashes;
 #[cfg(test)]
 mod differential;
 mod grid;
+mod other_programs;
 mod read;
 #[cfg(test)]
 mod reference;
@@ -36,5 +38,6 @@ mod tests;
 mod week;
 
 pub use clashes::set_time_clash;
+pub use other_programs::other_programs_use;
 pub use special_day::start_special_day;
 pub use week::start_week;

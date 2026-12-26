@@ -30,8 +30,12 @@ export function planView(
   return { ...view, dateValue: about.date };
 }
 
-const dayRow = (one: Special, whole: Plan | null, week: Week): Row => {
-  const isGone = goneFrom(week);
+const dayRow = (
+  one: Special,
+  whole: Plan | null,
+  { seasonSetup }: Week
+): Row => {
+  const isGone = goneFrom(seasonSetup);
   const about = { date: one.date, isEvent: false };
   return {
     dateValue: one.date,
@@ -46,7 +50,7 @@ const dayRow = (one: Special, whole: Plan | null, week: Week): Row => {
 
 /** The week's days a special day replaces, as Manual Build and Generated Schedule show them. */
 export const replacedDays = (week: Week): Row[] =>
-  replacing(week).map((one) => {
+  replacing(week.week, week.seasonSetup).map((one) => {
     const plan = one.plan && onlyGroups(one.plan, week.groups);
     // The whole camp's too, when other groups are on it: what the week's checks count (GEN-9.12).
     const isPart = (plan?.groups.length ?? 0) < (one.plan?.groups.length ?? 0);
@@ -66,6 +70,10 @@ export const shownSpecials = (
     .map(({ id, name, plan }) => ({
       eventId: id,
       name,
-      plan: planView(plan, { date: null, isEvent: true }, goneFrom(week))
+      plan: planView(
+        plan,
+        { date: null, isEvent: true },
+        goneFrom(week.seasonSetup)
+      )
     }))
 });

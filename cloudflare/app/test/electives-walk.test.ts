@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { keptIn } from "./kept-in-tab.ts";
 import { downloaded } from "./workbook.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -23,18 +24,10 @@ async function buildTheWeek(page: Page): Promise<void> {
 }
 
 /** How many linked choices the tab keeps. */
-const kept = (page: Page): Promise<object[]> =>
-  page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((one) =>
-      one.startsWith("app-kept")
-    );
-    const { rows } = JSON.parse(
-      (key === undefined ? null : sessionStorage.getItem(key)) ?? '{"rows":[]}'
-    ) as { rows: { kind: string; row: object | null }[] };
-    return rows.flatMap(({ kind, row }) =>
-      kind === "linkedChoices" && row !== null ? [row] : []
-    );
-  });
+const kept = async (page: Page): Promise<object[]> =>
+  (await keptIn(page)).rows.flatMap(({ kind, row }) =>
+    kind === "linkedChoices" && row !== null ? [row] : []
+  );
 async function keeps(page: Page, wanted: object[]): Promise<void> {
   const now = async (): Promise<object[]> =>
     (await kept(page)).map((row) => {
