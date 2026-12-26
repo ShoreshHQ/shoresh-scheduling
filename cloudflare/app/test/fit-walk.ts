@@ -70,10 +70,9 @@ export const FITS = `(() => {
   const named = (el) =>
     el.getAttribute("data-id") || String(el.className).split(" ")[0] || el.tagName.toLowerCase();
   const problems = [];
-  const saw = { items: 0, bar: 0, message: 0, foot: 0, page: 0, choice: 0 };
+  const saw = { items: 0, bar: 0, message: 0, foot: 0, choice: 0 };
   const items = all(".scheduler-item").filter(shown);
   saw.items = items.length;
-  saw.page = (document.body.innerText || "").trim().length > 50 ? 1 : 0;
   const inBar = (el) => !!el.closest(".bar");
   const inPanel = (el) => !!el.closest(".panel-foot, .rename");
   const alone = (el) => (!inBar(el) || inPanel(el)) && !el.closest("td, th");
@@ -132,7 +131,16 @@ export const FITS = `(() => {
   for (const el of all('[data-id="name-options"] .option_on').filter(shown)) {
     saw.choice += 1;
     const style = getComputedStyle(el);
-    if (style.boxShadow === "none" && style.outlineStyle === "none") problems.push("the choice under the arrow keys has no mark but its fill");
+    // The line itself: an inset ring of 2 px or more, in the highlight colour, not the fill's.
+    const probe = document.createElement("i");
+    probe.style.color = "var(--scheduler-color-highlight)";
+    el.appendChild(probe);
+    const ink = getComputedStyle(probe).color;
+    probe.remove();
+    const lengths = (style.boxShadow.match(/-?[0-9.]+px/g) || []).map(parseFloat);
+    const ring = style.boxShadow.includes(ink) && style.boxShadow.includes("inset") && lengths.length >= 4 && lengths[3] >= 2;
+    const outlined = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2 && style.outlineColor === ink;
+    if (!ring && !outlined) problems.push("the choice under the arrow keys has no 2 px line in the highlight colour: " + style.boxShadow);
   }
   const doc = document.documentElement;
   if (doc.scrollWidth > doc.clientWidth + 1) problems.push("the page is " + (doc.scrollWidth - doc.clientWidth) + " px wider than its window");
@@ -140,7 +148,8 @@ export const FITS = `(() => {
 })()`;
 
 /** What a state must hold for its check to have looked at something (see FITS). */
-export type Hold = "items" | "bar" | "message" | "foot" | "page" | "choice";
+export type Hold =
+  "items" | "bar" | "message" | "foot" | "choice" | { readonly has: string };
 
 /** What the walk found that does not fit, kept to be said at its end. */
 export const found: string[] = [];
@@ -194,18 +203,26 @@ export async function shot(
   of?: Locator
 ): Promise<void> {
   assert.ok(holds.length > 0, `${name}: say what this state must hold`);
+  assert.ok(
+    holds.some((hold) => typeof hold !== "string" || hold === "choice"),
+    `${name}: name something only this screen has ({ has: selector })`
+  );
   checked.count += 1;
   await page.waitForTimeout(500);
   const { problems, saw } = await page.evaluate<{
     problems: string[];
-    saw: Record<Hold, number>;
+    saw: Record<string, number>;
   }>(FITS);
   for (const problem of problems) {
     found.push(`${name}: ${problem}`);
   }
   for (const hold of holds) {
-    if (saw[hold] === 0) {
-      found.push(`${name}: nothing to check, it holds no ${hold}`);
+    if (typeof hold === "string") {
+      if (saw[hold] === 0) {
+        found.push(`${name}: nothing to check, it holds no ${hold}`);
+      }
+    } else if (!(await page.locator(hold.has).first().isVisible())) {
+      found.push(`${name}: nothing to check, ${hold.has} is not on the page`);
     }
   }
   if (PICTURES === "") {

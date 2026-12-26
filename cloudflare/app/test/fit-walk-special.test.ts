@@ -6,10 +6,16 @@ fitWalk("special", ({ w, at, walk }) => {
   it(`special schedule: form, import, refused file, ${w}`, () =>
     walk(async (page) => {
       await openNew(page, "special-events", "Sports Day");
-      await shot(page, at("special-start"), ["items"]);
+      await shot(page, at("special-start"), [
+        "items",
+        { has: '[data-id="plan-name"]:visible' }
+      ]);
       await page.locator('[data-id="add-block"]').click();
       await page.locator('[data-id="frame-form"]').waitFor();
-      await shot(page, at("special-form"), ["items"]);
+      await shot(page, at("special-form"), [
+        "items",
+        { has: '[data-id="frame-form"]:visible' }
+      ]);
       await page.locator('[data-id="form-cancel"]').click();
       await page.locator('[data-id="import-file"]').setInputFiles({
         name: "sports-day.csv",
@@ -26,7 +32,11 @@ fitWalk("special", ({ w, at, walk }) => {
         '[data-id="import-note"]',
         /^Imported: 4 cells placed$/
       );
-      await shot(page, at("special-imported"), ["bar", "message"]);
+      await shot(page, at("special-imported"), [
+        "bar",
+        "message",
+        { has: '[data-id="plan-name"]:visible' }
+      ]);
       await page.locator('[data-id="import-file"]').setInputFiles({
         name: "picture.png",
         mimeType: "image/png",
@@ -39,6 +49,10 @@ fitWalk("special", ({ w, at, walk }) => {
         '[data-id="error"]',
         /wasn't imported/
       );
-      await shot(page, at("special-refused"), ["bar", "message"]);
+      await shot(page, at("special-refused"), [
+        "bar",
+        "message",
+        { has: '[data-id="plan-name"]:visible' }
+      ]);
     }));
 });

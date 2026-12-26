@@ -11,26 +11,36 @@ fitWalk("setup", ({ w, at, walk }) => {
         .first();
       await chips.waitFor();
       await page.waitForTimeout(600);
-      await shot(page, at("setup-programs"), ["page"]);
+      await shot(page, at("setup-programs"), [{ has: ".chip-face:visible" }]);
       await to(page, "activities");
       await page
         .locator('[data-screen="activities"] lightning-input input')
         .first()
         .waitFor();
       await page.waitForTimeout(600);
-      await shot(page, at("setup-activities"), ["page"]);
+      await shot(page, at("setup-activities"), [
+        { has: '[data-screen="activities"]:visible lightning-input input' }
+      ]);
       await page
         .locator('[data-screen="activities"]:visible [data-id="details"]')
         .first()
         .click();
       await page.waitForTimeout(700);
-      await shot(page, at("setup-activity-details"), ["items"]);
+      await shot(page, at("setup-activity-details"), [
+        "items",
+        { has: 'c-activity-details [data-id="close"]:visible' }
+      ]);
       await toNamed(page, "Electives");
       await page.waitForTimeout(700);
-      await shot(page, at("setup-electives"), ["page"]);
+      await shot(page, at("setup-electives"), [
+        { has: '[data-id="details"]:visible' }
+      ]);
       await page.locator('[data-id="details"]:visible').first().click();
       await page.waitForTimeout(700);
-      await shot(page, at("setup-elective-details"), ["items"]);
+      await shot(page, at("setup-elective-details"), [
+        "items",
+        { has: 'c-elective-details [data-id="close"]:visible' }
+      ]);
       const pick = page.locator('[data-id="name-input"]:visible').first();
       await pick.click();
       await pick.press("ArrowDown");
@@ -66,6 +76,8 @@ fitWalk("setup", ({ w, at, walk }) => {
       await dot.waitFor();
       await (w === "390" ? dot.click() : dot.hover());
       await page.waitForTimeout(500);
-      await shot(page, at("dot-words"), ["page"]);
+      await shot(page, at("dot-words"), [
+        { has: '[data-id="same-name"] [data-id="dot"]:visible' }
+      ]);
     }));
 });

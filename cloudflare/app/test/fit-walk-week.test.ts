@@ -15,7 +15,9 @@ fitWalk("week", ({ w, at, walk }) => {
   it(`roots, ${w}`, () =>
     walk(async (page) => {
       await page.waitForTimeout(2500);
-      await shot(page, at("roots"), ["page"]);
+      await shot(page, at("roots"), [
+        { has: 'c-roots [data-card="weeks"]:visible' }
+      ]);
     }));
 
   it(`settings, ${w}`, () =>
@@ -24,7 +26,12 @@ fitWalk("week", ({ w, at, walk }) => {
         await to(page, "learned");
         const all = page.locator('[data-screen="learned"]:visible').last();
         await page.getByRole("button", { name: "Getting started" }).click();
-        await shot(page, at("settings-getting-started"), ["items"], all);
+        await shot(
+          page,
+          at("settings-getting-started"),
+          ["items", { has: '[data-screen="learned"]:visible c-learned' }],
+          all
+        );
       },
       { allowed: LEARNED }
     ));
@@ -42,7 +49,12 @@ fitWalk("week", ({ w, at, walk }) => {
         await shot(
           page,
           at("settings-learned"),
-          ["items"],
+          [
+            "items",
+            {
+              has: '[data-screen="learned"]:visible c-learned [data-id="lines"] > li'
+            }
+          ],
           page.locator('[data-screen="learned"]:visible').last()
         );
       },
@@ -64,24 +76,41 @@ fitWalk("week", ({ w, at, walk }) => {
   it(`generated schedule: start, built, Build, Versions, typing, ${w}`, () =>
     walk(async (page) => {
       await generated(page);
-      await shot(page, at("gs-start"), ["items"]);
+      await shot(page, at("gs-start"), [
+        "items",
+        { has: '[data-id="generate"]:visible' }
+      ]);
       const week = await generate(page);
-      await shot(page, at("gs-built"), ["bar", "items"]);
+      await shot(page, at("gs-built"), [
+        "bar",
+        "items",
+        { has: 'c-generated-schedule [data-id="rail"]:visible' }
+      ]);
       await week.within
         .locator('[data-id="build-menu"] [data-id="button"]')
         .first()
         .click();
-      await shot(page, at("gs-build-menu"), ["bar"]);
+      await shot(page, at("gs-build-menu"), [
+        "bar",
+        { has: 'c-generated-schedule [data-id="rail"]:visible' }
+      ]);
       await page.keyboard.press("Escape");
       await week.out.versions();
-      await shot(page, at("gs-versions"), ["foot", "items"]);
+      await shot(page, at("gs-versions"), [
+        "foot",
+        "items",
+        { has: 'c-generated-schedule [data-id="rail"]:visible' }
+      ]);
       await page.keyboard.press("Escape");
       const { one } = twoOf(await week.all());
       await week.at(one).focus();
       await page.keyboard.press("Enter");
       await week.within.locator('[data-id="slot-input"]').fill("S");
       await page.waitForTimeout(400);
-      await shot(page, at("gs-name-suggestions"), ["bar"]);
+      await shot(page, at("gs-name-suggestions"), [
+        "bar",
+        { has: 'c-generated-schedule [data-id="rail"]:visible' }
+      ]);
       await page.keyboard.press("Escape");
     }));
 
@@ -91,7 +120,9 @@ fitWalk("week", ({ w, at, walk }) => {
       await weekOn(page, "manual-build")
         .within.locator('[data-id="start-week"]')
         .waitFor();
-      await shot(page, at("manual-start"), ["page"]);
+      await shot(page, at("manual-start"), [
+        { has: '[data-id="start-week"]:visible' }
+      ]);
     }));
 
   it(`deleted from setup: Update to match setup, ${w}`, () =>
@@ -125,7 +156,10 @@ fitWalk("week", ({ w, at, walk }) => {
         .locator('[data-id="setup-match"] [data-id="change"]')
         .first()
         .waitFor();
-      await shot(page, at("update-to-match"), ["items"]);
+      await shot(page, at("update-to-match"), [
+        "items",
+        { has: '[data-id="setup-match"] [data-id="change"]:visible' }
+      ]);
     }));
 
   it(`apply to other weeks, ${w}`, () =>
@@ -151,6 +185,8 @@ fitWalk("week", ({ w, at, walk }) => {
       await week.within.locator('[data-id="apply-weeks"]').click();
       await page.locator('[data-id="apply"]:visible').waitFor();
       await page.waitForTimeout(1200);
-      await shot(page, at("apply-weeks"), ["page"]);
+      await shot(page, at("apply-weeks"), [
+        { has: '[data-id="apply"]:visible' }
+      ]);
     }));
 });
