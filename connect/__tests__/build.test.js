@@ -88,11 +88,12 @@ describe("the connector's version (API-1.156)", () => {
     const before = times();
     expect(build()).toMatch(/^Built \d+ files into /);
     expect(times()).toEqual(before);
-    expect(
-      Object.fromEntries(
-        fs.readdirSync(TO).map((f) => [f, fs.readFileSync(path.join(TO, f))])
-      )
-    ).toEqual(files);
+    const after = Object.fromEntries(
+      fs.readdirSync(TO).map((f) => [f, fs.readFileSync(path.join(TO, f))])
+    );
+    // Compared by hash: Jest's own comparison walks every byte of 80,000 lines.
+    expect(Object.keys(after)).toEqual(Object.keys(files));
+    expect(contentsHash(after)).toBe(contentsHash(files));
   }, 60000);
 
   it("aStoppedBuildLeavesTheOldFolder: leftovers of a build that died are cleared, a lock that is gone counts as free, and the swap leaves no sibling behind", () => {
