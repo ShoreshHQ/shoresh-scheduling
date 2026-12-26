@@ -167,7 +167,10 @@ export default class ElectiveTime extends LightningElement {
       const takes = this.takes(tile.id);
       return {
         ...tile,
-        said: `${person ? `Move ${person.name} to ` : ""}${tile.name}, ${tile.words}`,
+        // What is seen first, in its order, then what pressing it does (WCAG 2.5.3).
+        said: `${tile.name} ${tile.words}${person ? `, move ${person.name} to it` : ""}`,
+        // A name leaves room for the mark that sits in the tile's corner.
+        nameClass: tile.over ? "tile-name tile-name_marked" : "tile-name",
         disabled: String(!!person && !takes),
         className: [
           "tile",
