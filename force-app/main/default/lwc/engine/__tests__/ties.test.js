@@ -276,4 +276,43 @@ describe("The last tie-breaks", () => {
     expect(new Set(swimDays([trip]))).toEqual(new Set(["g1 0 1", "g2 0 1"]));
     expect(swimDays([])).not.toContain("g1 0 1");
   });
+
+  // GEN-8.34: the two days count together, also when one of them has no change of area before or after.
+  // Monday's other two activities have no place. Thursday starts and ends at the lake, by hand. High priority goes in
+  // first, so Swim, by the lake too, takes Monday, and Soccer, in the fields, is left Thursday's middle.
+  it("a day with no change of area can still trade with one that has some", () => {
+    const once = (id, over) =>
+      activity(id, { ...any, min: 1, max: 1, location: "lake", ...over });
+    const weeks = CAMPS.map((programId) => {
+      const result = generateWeek(
+        camp({
+          programId,
+          mode: "fillOpen",
+          groups: [group("g1")],
+          blocks: [block(0), block(1), block(2)],
+          days: [0, 3].map(dateAt),
+          locations: [
+            { id: "lake", fit: 10, area: "Lakefront" },
+            { id: "field", fit: 10, area: "Fields" }
+          ],
+          activities: [
+            once("Swim"),
+            once("Soccer", { location: "field", priority: "Low" }),
+            ...["Canoe", "Kayak"].map((id) => once(id)),
+            ...["Arts", "Drama"].map((id) => once(id, { location: null }))
+          ],
+          cells: [
+            ["Arts", null, "Drama"],
+            ["Canoe", null, "Kayak"]
+          ].flatMap((acts, day) =>
+            acts
+              .map((act, b) => ({ day, group: "g1", block: `b${b}`, act }))
+              .filter(({ act }) => act)
+          )
+        })
+      );
+      return [0, 1].map((d) => at(result, d, "g1", 1)).join(" ");
+    });
+    expect(weeks).toEqual(CAMPS.map(() => "Soccer Swim"));
+  });
 });
