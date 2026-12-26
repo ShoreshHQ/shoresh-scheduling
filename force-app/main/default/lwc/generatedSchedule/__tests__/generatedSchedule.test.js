@@ -686,11 +686,7 @@ describe("c-generated-schedule", () => {
       open: words('[data-id="open"] + ul .look-row'),
       under: words('[data-id="under"] + ul button[data-activity]'),
       over: words('[data-id="over"] + ul button[data-activity]'),
-      // The list's first line, "Changed since: setup", is the screen's own (it opens Update to
-      // match setup); the agent has that as read_setup_changes, not among the checks.
-      look: words('[data-id="look"] + ul .look-row').filter(
-        (line) => line !== "Changed since: setup"
-      ),
+      look: words('[data-id="look"] + ul .look-row'),
       notes: words('[data-id="notes"] + ul .note')
     };
     expect(words('[data-id="look"] + ul .look-row').at(0)).toBe(

@@ -533,7 +533,16 @@ promises a dot on a schedule screen; the text is kept as it was decided.
   station's row says _Overlaps another Period_ or _Same name as another_ beside its name, and a
   tile says it over its limit in its spoken name. No badge, icon, colour or border takes a dot's
   place.
-- **Other screens are unchanged** (setup, Elective Seats, imports, versions): their dots stay until
-  Greg decides. The chosen row of a pop-up menu had a green dot; the same day (Greg: "the only dot I want to see is the one on publish") it became the check mark the left menu draws for Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as checked (`aria-checked`). The shared `.scheduler-pop-row` rule changes it everywhere it is used: the bar's menus (Week, Daily/Bunk/Activity, Build options, Edit) and the picker and Elective Seats menus. "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening Update to match setup.
+- **Other screens' dots stay** (setup, Elective Seats, imports, versions) until Greg decides, with one
+  exception that is shared. The chosen row of a pop-up menu had a green dot; the same day (Greg: "the
+  only dot I want to see is the one on publish") it became the check mark the left menu draws for
+  Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as
+  checked (`aria-checked`). One rule, `.scheduler-pop-row[aria-checked="true"]`, draws it, so it
+  changed in every menu built from that row: the week pickers (`c-rail-picker`) of Generated
+  Schedule, Manual Build, Saved versions, Elective Seats (Week and Set) and Choices import (Set,
+  Week, Schedule); the Build menu's options and the Edit menu's checked rows on the two build
+  screens; and Elective Seats' Versions rows. Their dots other than that one are unchanged.
+  "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening
+  Update to match setup; `read_week_checks` lists it first too, on the same condition.
 
 Rule: CORE-6.14 in `docs/protocol/core.md`.

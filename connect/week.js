@@ -109,11 +109,17 @@ async function counterAfter(fields, at, checks) {
     const got = await at.read("week_checks", query);
     if (!got || got.status !== 200) return "";
     const m = await checks();
-    const { measure, accepted, groupWords, activity } = counterOf(
+    const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
       m,
       JSON.parse(got.body)
     );
-    const words = m.counterWords(measure, accepted, groupWords, activity);
+    const words = m.counterWords(
+      measure,
+      accepted,
+      groupWords,
+      activity,
+      setupChanged
+    );
     // A line's own full stop goes, so the list ends with one ("…kept as it was..").
     const said = (rows) => rows.map((l) => l.line.replace(/\.$/, ""));
     const look = said([
@@ -152,9 +158,18 @@ async function weekChecks(capability, input, at, checks, edits) {
   if (got.status !== 200) return at.answer(got);
   const body = JSON.parse(got.body);
   const m = await checks();
-  const { measure, accepted, groupWords, activity } = counterOf(m, body);
+  const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
+    m,
+    body
+  );
   if (capability.name === "read_week_checks") {
-    const words = m.counterWords(measure, accepted, groupWords, activity);
+    const words = m.counterWords(
+      measure,
+      accepted,
+      groupWords,
+      activity,
+      setupChanged
+    );
     // A Generated Schedule week as read (its revision): its edits, locks and unlocks hand it
     // back. Its locked cells, as the screen shows each with its lock.
     const seen = body.inputs && body.inputs.revision;
@@ -216,7 +231,10 @@ async function readDraft(capability, input, at, checks, edits) {
   if (got.status !== 200) return at.answer(got);
   const body = JSON.parse(got.body);
   const m = { ...(await checks()), ...(await edits()) };
-  const { measure, accepted, groupWords, activity } = counterOf(m, body);
+  const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
+    m,
+    body
+  );
   const seen = body.inputs && body.inputs.revision;
   let draft;
   try {
@@ -233,7 +251,13 @@ async function readDraft(capability, input, at, checks, edits) {
     ...(body.season ? { season: body.season } : {}),
     week: input.week,
     schedule: body.draft ? "Manual Build" : "Generated Schedule",
-    checks: m.counterWords(measure, accepted, groupWords, activity),
+    checks: m.counterWords(
+      measure,
+      accepted,
+      groupWords,
+      activity,
+      setupChanged
+    ),
     ...(seen ? { seen } : {}),
     ...draft
   };
@@ -262,6 +286,13 @@ function counterOf(m, body) {
   const activity = named ? terms.sIn("Activity") : undefined;
   const dots = (body.setup_changes && body.setup_changes.dots) || [];
   const setupDots = new Map(dots.map((dot) => [dot.key, dot.words]));
+  // The Build list's first line, on the screen's own condition (buildScreen.js setupRowShown): a
+  // change to make and nothing that stops the comparing.
+  const preview = body.setup_changes || {};
+  const setupChanged =
+    Array.isArray(preview.changes) &&
+    preview.changes.length > 0 &&
+    !preview.problem;
   if (body.draft) {
     // Manual Build (API-1.44): its draft checked as its week editor checks it (manualChecks.js).
     return {
@@ -272,7 +303,8 @@ function counterOf(m, body) {
       }),
       accepted: m.readKept(body.accepted),
       groupWords,
-      activity
+      activity,
+      setupChanged
     };
   }
   const loaded = m.loadedOf(body.inputs || {});
@@ -291,7 +323,8 @@ function counterOf(m, body) {
     measure,
     accepted: m.readKept(body.accepted),
     groupWords,
-    activity
+    activity,
+    setupChanged
   };
 }
 

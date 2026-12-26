@@ -7,6 +7,7 @@ import {
   priorityRowsOf,
   readKept,
   saidOf,
+  SETUP_CHANGED_WORDS,
   spreadOf
 } from "./lines";
 import { reasonOf, saveFailed } from "c/errors";
@@ -15,7 +16,7 @@ import { moveWithin } from "c/railPop";
 /** The Build list's line for a changed setup: not a line of the week's checks. */
 const SETUP_ROW = {
   key: "setup-changed",
-  text: "Changed since: setup",
+  text: SETUP_CHANGED_WORDS,
   acceptable: false
 };
 
