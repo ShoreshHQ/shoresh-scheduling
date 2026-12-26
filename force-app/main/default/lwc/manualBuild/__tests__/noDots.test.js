@@ -6,7 +6,7 @@ import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChang
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
-import { drawnDots, find, whyLines } from "test-support/week-editor";
+import { drawnDots, find, findAll, whyLines } from "test-support/week-editor";
 import { day, draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
@@ -190,6 +190,14 @@ describe("CORE-6.14: c-manual-build: no dot but Publish's", () => {
       "Not placed: the cell was taken"
     );
     expect(drawnDots(element)).toEqual({ inPublish: 0, outsidePublish: [] });
+    // The chosen row of a bar menu is marked with the check the left menu draws (tokens.css, drawn
+    // from the row's checked state, pinned in the tokens test): no dot beside it. Any checked row
+    // that is open here must be one of those rows.
+    const chosen = findAll(element, '[aria-checked="true"]');
+    chosen.forEach((row) => {
+      expect(row.classList.contains("scheduler-pop-row")).toBe(true);
+      expect(row.querySelector("c-dot, .scheduler-look-mark")).toBeNull();
+    });
   });
 
   it("draws Publish's when the week changed since it was published", async () => {
