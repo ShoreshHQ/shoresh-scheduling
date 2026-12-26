@@ -89,9 +89,9 @@
 }
 
 .link {
-  /* One item tall, as every other control (WCAG 2.5.8 asks 24px; it is 32). */
+  /* As tall as a button on its own: 32 at every width. */
   box-sizing: border-box;
-  height: var(--scheduler-control-h);
+  height: var(--scheduler-touch-h);
   padding: 0 var(--scheduler-space-control-x);
   border: none;
   border-radius: var(--scheduler-radius);
@@ -157,7 +157,7 @@
 
 .panel-foot .slds-input,
 .rename .slds-input {
-  height: max(var(--scheduler-control-h), 32px);
+  height: var(--scheduler-touch-h);
 }
 
 .panel-foot .scheduler-item_primary,

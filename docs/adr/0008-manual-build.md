@@ -1459,7 +1459,7 @@ and 4 to 8 for where things are; what each control does and says is unchanged.
 2. **The week is a drop-down**, as every other choice, without the arrows either side. In Bunk View
    and Activity View the bunk or the activity is chosen in the days' place.
 3. **Two menus, by who does the work.** Edit is what the director does by hand (Undo, Redo, Copy,
-   Paste, Lock, Clear). Build is what Shoresh does (Rebuild, Try Another, Fill the Open Cells, Rainy
+   Paste, Lock, Clear). Build is what Shoresh does (Rebuild, Try Another, Fill The Open Cells, Rainy
    Day…, the options tried, Start Over), after what there is to know: **Why**, the counter's list,
    and **Movement**, the changes of area, which is never marked. A row that opens a list opens it
    beside the menu (`c-rail-sub`).

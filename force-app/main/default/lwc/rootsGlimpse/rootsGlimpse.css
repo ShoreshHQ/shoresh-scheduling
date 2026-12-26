@@ -106,7 +106,7 @@
 .g-pmb {
   font-family: var(--scheduler-font-mono);
   font-size: var(--scheduler-font-size-label);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--scheduler-tracking-open);
 }
 .g-t,
 .g-tb,

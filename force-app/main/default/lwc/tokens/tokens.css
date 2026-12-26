@@ -58,6 +58,9 @@
   --scheduler-space-control-x: var(--scheduler-s2);
   /* every item's height: rail items, menu rows, the bunk header row */
   --scheduler-control-h: var(--scheduler-s6);
+  /* a button standing on its own, and a panel's close: 32 at every width, though the spacing unit
+     (and so control-h) shrinks to 24 on a phone */
+  --scheduler-touch-h: max(var(--scheduler-control-h), 32px);
   --scheduler-space-page-margin: var(--scheduler-s3);
   /* menu to frame */
   --scheduler-space-gutter: var(--scheduler-s3);
@@ -112,6 +115,11 @@
   --scheduler-font-mono:
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --scheduler-font-size: 13px;
+  /* the space between letters: a heading a touch tight, a small label a touch open, a caps label wide */
+  --scheduler-tracking-tight: -0.01em;
+  --scheduler-tracking-tighter: -0.005em;
+  --scheduler-tracking-open: 0.02em;
+  --scheduler-tracking-caps: 0.06em;
   --scheduler-font-size-title: 14px;
   --scheduler-font-size-label: 11px;
 
@@ -289,7 +297,7 @@
   align-items: center;
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   position: var(--scheduler-bar-item, static);
-  height: var(--scheduler-bar-item-h, max(var(--scheduler-control-h), 32px));
+  height: var(--scheduler-bar-item-h, var(--scheduler-touch-h));
   margin: 0;
   /* A schedule's bar on a phone sets its items closer, over their arrows (c/scheduleBar). */
   padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x))
@@ -334,7 +342,7 @@
 
 /* An arrow: a square item. */
 .scheduler-item_icon {
-  width: var(--scheduler-bar-item-h, max(var(--scheduler-control-h), 32px));
+  width: var(--scheduler-bar-item-h, var(--scheduler-touch-h));
   padding: 0;
   justify-content: center;
 }

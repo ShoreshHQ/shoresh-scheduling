@@ -15,7 +15,7 @@ fitWalk("week", ({ w, at, walk }) => {
   it(`roots, ${w}`, () =>
     walk(async (page) => {
       await page.waitForTimeout(2500);
-      await shot(page, at("roots"));
+      await shot(page, at("roots"), ["page"]);
     }));
 
   it(`settings, ${w}`, () =>
@@ -24,7 +24,7 @@ fitWalk("week", ({ w, at, walk }) => {
         await to(page, "learned");
         const all = page.locator('[data-screen="learned"]:visible').last();
         await page.getByRole("button", { name: "Getting started" }).click();
-        await shot(page, at("settings-getting-started"), all);
+        await shot(page, at("settings-getting-started"), ["items"], all);
       },
       { allowed: LEARNED }
     ));
@@ -42,6 +42,7 @@ fitWalk("week", ({ w, at, walk }) => {
         await shot(
           page,
           at("settings-learned"),
+          ["items"],
           page.locator('[data-screen="learned"]:visible').last()
         );
       },
@@ -63,24 +64,24 @@ fitWalk("week", ({ w, at, walk }) => {
   it(`generated schedule: start, built, Build, Versions, typing, ${w}`, () =>
     walk(async (page) => {
       await generated(page);
-      await shot(page, at("gs-start"));
+      await shot(page, at("gs-start"), ["items"]);
       const week = await generate(page);
-      await shot(page, at("gs-built"));
+      await shot(page, at("gs-built"), ["bar", "items"]);
       await week.within
         .locator('[data-id="build-menu"] [data-id="button"]')
         .first()
         .click();
-      await shot(page, at("gs-build-menu"));
+      await shot(page, at("gs-build-menu"), ["bar"]);
       await page.keyboard.press("Escape");
       await week.out.versions();
-      await shot(page, at("gs-versions"));
+      await shot(page, at("gs-versions"), ["foot", "items"]);
       await page.keyboard.press("Escape");
       const { one } = twoOf(await week.all());
       await week.at(one).focus();
       await page.keyboard.press("Enter");
       await week.within.locator('[data-id="slot-input"]').fill("S");
       await page.waitForTimeout(400);
-      await shot(page, at("gs-name-suggestions"));
+      await shot(page, at("gs-name-suggestions"), ["bar"]);
       await page.keyboard.press("Escape");
     }));
 
@@ -90,7 +91,7 @@ fitWalk("week", ({ w, at, walk }) => {
       await weekOn(page, "manual-build")
         .within.locator('[data-id="start-week"]')
         .waitFor();
-      await shot(page, at("manual-start"));
+      await shot(page, at("manual-start"), ["page"]);
     }));
 
   it(`deleted from setup: Update to match setup, ${w}`, () =>
@@ -124,7 +125,7 @@ fitWalk("week", ({ w, at, walk }) => {
         .locator('[data-id="setup-match"] [data-id="change"]')
         .first()
         .waitFor();
-      await shot(page, at("update-to-match"));
+      await shot(page, at("update-to-match"), ["items"]);
     }));
 
   it(`apply to other weeks, ${w}`, () =>
@@ -150,6 +151,6 @@ fitWalk("week", ({ w, at, walk }) => {
       await week.within.locator('[data-id="apply-weeks"]').click();
       await page.locator('[data-id="apply"]:visible').waitFor();
       await page.waitForTimeout(1200);
-      await shot(page, at("apply-weeks"));
+      await shot(page, at("apply-weeks"), ["page"]);
     }));
 });

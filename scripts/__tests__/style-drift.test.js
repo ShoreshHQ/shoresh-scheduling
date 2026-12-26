@@ -5,6 +5,8 @@ const { execFileSync } = require("node:child_process");
 const {
   findDrift,
   findInTemplate,
+  findSvgColours,
+  findInScript,
   judge,
   scanAll,
   main
@@ -90,6 +92,52 @@ describe("style-drift: what is refused", () => {
     expect(kinds("--panel-ink: #123456;")).toEqual(["raw-colour"]);
     expect(kinds("--slds-c-button-radius-border: 4px;")).toEqual([
       "raw-spacing"
+    ]);
+  });
+
+  it("a custom property's size is a box size only by its whole name", () => {
+    expect(kinds("--min-gap: 9px;")).toEqual(["raw-spacing"]);
+    expect(kinds("--max-gap: 9px;")).toEqual(["raw-spacing"]);
+    expect(kinds("--pop-max: 32em;")).toEqual([]);
+    expect(kinds("--row-h: 32px;")).toEqual([]);
+  });
+
+  it("a raw place, a raw outline offset and a raw letter spacing", () => {
+    expect(kinds("top: 6px;")).toEqual(["raw-offset"]);
+    expect(kinds("inset: 0 4px;")).toEqual(["raw-offset"]);
+    expect(kinds("inset-inline-start: 2px;")).toEqual(["raw-offset"]);
+    expect(kinds("outline-offset: 2px;")).toEqual(["raw-offset"]);
+    expect(kinds("letter-spacing: 0.06em;")).toEqual(["raw-size"]);
+    expect(kinds("top: calc(100% + var(--scheduler-s1));")).toEqual([]);
+    expect(kinds("letter-spacing: var(--scheduler-tracking-caps);")).toEqual(
+      []
+    );
+  });
+
+  it("an SVG's own raw colours in a template", () => {
+    const html =
+      '<svg>\n<path fill="#123456" stroke="red" />\n<path fill="none" stroke="currentColor" /></svg>';
+    const found = findSvgColours(html, "x.html");
+    expect(found.map((f) => f.kind)).toEqual(["raw-colour", "raw-colour"]);
+    expect(found[0].line).toBe(2);
+  });
+
+  it("a style written as a string in a script", () => {
+    const js = [
+      'el.style.top = "6px";',
+      'el.style.backgroundColor = "#abc";',
+      "el.style.setProperty('--x', '12px');",
+      'el.style.cssText = "color: red";',
+      'const html = `<i style="margin: 4px"></i>`;',
+      "el.style.top = `${n}px`;",
+      'el.style.width = "var(--scheduler-w)";'
+    ].join("\n");
+    expect(findInScript(js, "x.js").map((f) => f.text)).toEqual([
+      "top: 6px",
+      "background-color: #abc",
+      "--x: 12px",
+      "color: red",
+      "margin: 4px"
     ]);
   });
 
@@ -238,31 +286,61 @@ describe("style-drift: the two lists", () => {
     expect(problems([finding("a.css")])[0]).toMatch(/a\.css/);
   });
 
-  it("a listed file passes at its exact count", () => {
+  const raw = (file, value) => finding(file, "raw-size", "font-size", value);
+
+  it("a listed file passes when every value is the one on its list", () => {
     expect(
-      problems([finding("a.css"), finding("a.css")], {
-        stillToRestyle: { "a.css": 2 }
+      problems([raw("a.css", "12px"), raw("a.css", "12px")], {
+        stillToRestyle: {
+          "a.css": ["raw-size font-size: 12px", "raw-size font-size: 12px"]
+        }
       })
     ).toEqual([]);
   });
 
-  it("fails when the count rises", () => {
-    const p = problems([finding("a.css"), finding("a.css"), finding("a.css")], {
-      stillToRestyle: { "a.css": 2 }
-    });
+  it("fails when one more value arrives", () => {
+    const p = problems(
+      [raw("a.css", "12px"), raw("a.css", "12px"), raw("a.css", "12px")],
+      {
+        stillToRestyle: {
+          "a.css": ["raw-size font-size: 12px", "raw-size font-size: 12px"]
+        }
+      }
+    );
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatch(/3 .*2/);
+    expect(p[0]).toMatch(/new, or changed/);
   });
 
-  it("fails when the count falls and the list was not lowered", () => {
-    const p = problems([finding("a.css")], { stillToRestyle: { "a.css": 2 } });
+  it("fails when one raw value is swapped for another, the count unchanged", () => {
+    const p = problems([raw("a.css", "14px")], {
+      stillToRestyle: { "a.css": ["raw-size font-size: 12px"] }
+    });
+    expect(p).toHaveLength(2);
+    expect(p.join("\n")).toMatch(/14px/);
+    expect(p.join("\n")).toMatch(/12px/);
+  });
+
+  it("fails when a value is gone and the list was not lowered", () => {
+    const p = problems([raw("a.css", "12px")], {
+      stillToRestyle: {
+        "a.css": ["raw-size font-size: 12px", "raw-size font-size: 13px"]
+      }
+    });
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatch(/lower/i);
+    expect(p[0]).toMatch(/take it off/i);
   });
 
   it("fails for a listed file that is clean now, or gone", () => {
-    expect(problems([], { stillToRestyle: { "a.css": 1 } })).toHaveLength(1);
-    expect(problems([], { stillToRestyle: { "gone.css": 1 } })).toHaveLength(1);
+    expect(
+      problems([], {
+        stillToRestyle: { "a.css": ["raw-size font-size: 12px"] }
+      })
+    ).toHaveLength(1);
+    expect(
+      problems([], {
+        stillToRestyle: { "gone.css": ["raw-size font-size: 12px"] }
+      })
+    ).toHaveLength(1);
   });
 
   it("an exception covers exactly its file, kind, property, value and number of uses", () => {
@@ -319,7 +397,11 @@ describe("style-drift: the two lists", () => {
   it("the file that holds the tokens is never on a list", () => {
     expect(
       problems([], {
-        stillToRestyle: { "force-app/main/default/lwc/tokens/tokens.css": 1 }
+        stillToRestyle: {
+          "force-app/main/default/lwc/tokens/tokens.css": [
+            "raw-size font-size: 12px"
+          ]
+        }
       })
     ).not.toEqual([]);
   });
@@ -365,6 +447,13 @@ describe("style-drift: which files are read", () => {
       "raw-size",
       "raw-spacing"
     ]);
+  });
+
+  it("a component's script is read, a test's is not", () => {
+    write(`${LWC}/zz/zz.js`, 'el.style.top = "6px";\n');
+    write(`${LWC}/zz/__tests__/zz.test.js`, 'el.style.top = "6px";\n');
+    execFileSync("git", ["add", "-A"], { cwd: root });
+    expect(scanAll(root).found.map((f) => f.file)).toEqual([`${LWC}/zz/zz.js`]);
   });
 
   it("not the tokens file, a test's file, a vendor sheet or a file git ignores", () => {

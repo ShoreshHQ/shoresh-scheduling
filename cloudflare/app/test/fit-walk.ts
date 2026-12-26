@@ -26,7 +26,9 @@ export const PICTURES = process.env["PICTURES"] ?? "";
  * button beside its field level with it, its words in the middle; no button standing on its own
  * under 32 px (the bar's items are the compact ones); everything in a bar on one line, a lone
  * arrow level with its box; a message that says what was done or refused read whole, not cut; and
- * no page wider than its window.
+ * no page wider than its window. It also says what it saw to check (saw): a check that found
+ * nothing to look at has checked nothing, so each state says what it must hold (Hold) and a
+ * state missing one fails.
  */
 export const FITS = `(() => {
   const all = (selector, root = document) => [
@@ -68,7 +70,10 @@ export const FITS = `(() => {
   const named = (el) =>
     el.getAttribute("data-id") || String(el.className).split(" ")[0] || el.tagName.toLowerCase();
   const problems = [];
+  const saw = { items: 0, bar: 0, message: 0, foot: 0, page: 0, choice: 0 };
   const items = all(".scheduler-item").filter(shown);
+  saw.items = items.length;
+  saw.page = (document.body.innerText || "").trim().length > 50 ? 1 : 0;
   const inBar = (el) => !!el.closest(".bar");
   const inPanel = (el) => !!el.closest(".panel-foot, .rename");
   const alone = (el) => (!inBar(el) || inPanel(el)) && !el.closest("td, th");
@@ -86,6 +91,7 @@ export const FITS = `(() => {
     const field = foot.querySelector("input");
     const button = foot.querySelector("button");
     if (!field || !button) continue;
+    saw.foot += 1;
     const f = field.getBoundingClientRect();
     const b = button.getBoundingClientRect();
     if (Math.abs(f.top - b.top) > 1 || Math.abs(f.height - b.height) > 1) {
@@ -98,6 +104,7 @@ export const FITS = `(() => {
     );
     const at = (el) => (el.classList.contains("plan-name") ? wordsOf(el) : middle(el));
     const centres = level.map(at).filter((c) => c !== null).sort((x, y) => x - y);
+    if (level.length > 0) saw.bar += 1;
     const row = centres[Math.floor(centres.length / 2)];
     for (const el of level) {
       const c = at(el);
@@ -114,13 +121,26 @@ export const FITS = `(() => {
     }
   }
   for (const note of all('[data-id="error"], [data-id="import-note"]').filter(shown)) {
+    saw.message += 1;
     const words = (note.shadowRoot || note).querySelector(".words");
-    if (window.innerWidth <= 480 && words && words.scrollWidth > words.clientWidth + 1) problems.push("a message is cut: " + named(note));
+    if (!words) {
+      problems.push("a message has no words to read: " + named(note));
+    } else if (window.innerWidth <= 480 && words.scrollWidth > words.clientWidth + 1) {
+      problems.push("a message is cut: " + named(note));
+    }
+  }
+  for (const el of all(".option_on").filter(shown)) {
+    saw.choice += 1;
+    const style = getComputedStyle(el);
+    if (style.boxShadow === "none" && style.outlineStyle === "none") problems.push("the choice under the arrow keys has no mark but its fill");
   }
   const doc = document.documentElement;
   if (doc.scrollWidth > doc.clientWidth + 1) problems.push("the page is " + (doc.scrollWidth - doc.clientWidth) + " px wider than its window");
-  return problems;
+  return { problems, saw };
 })()`;
+
+/** What a state must hold for its check to have looked at something (see FITS). */
+export type Hold = "items" | "bar" | "message" | "foot" | "page" | "choice";
 
 /** What the walk found that does not fit, kept to be said at its end. */
 export const found: string[] = [];
@@ -160,15 +180,33 @@ export async function mustShow(
   }
 }
 
-/** One state: whether it all fits, and its picture when PICTURES says where. */
+/** How many states this walk has checked: a walk that checked none passes nothing. */
+export const checked = { count: 0 };
+
+/**
+ * One state: whether it all fits, that it holds what it must (holds, never empty), and its
+ * picture when PICTURES says where.
+ */
 export async function shot(
   page: Page,
   name: string,
+  holds: readonly Hold[],
   of?: Locator
 ): Promise<void> {
+  assert.ok(holds.length > 0, `${name}: say what this state must hold`);
+  checked.count += 1;
   await page.waitForTimeout(500);
-  for (const problem of await page.evaluate<string[]>(FITS)) {
+  const { problems, saw } = await page.evaluate<{
+    problems: string[];
+    saw: Record<Hold, number>;
+  }>(FITS);
+  for (const problem of problems) {
     found.push(`${name}: ${problem}`);
+  }
+  for (const hold of holds) {
+    if (saw[hold] === 0) {
+      found.push(`${name}: nothing to check, it holds no ${hold}`);
+    }
   }
   if (PICTURES === "") {
     return;
@@ -306,7 +344,9 @@ export function fitWalk(
             async (page) => {
               await opened(page);
               found.length = 0;
+              checked.count = 0;
               await walking(page);
+              assert.ok(checked.count > 0, "the walk checked no state");
               assert.deepEqual(found, []);
             },
             but

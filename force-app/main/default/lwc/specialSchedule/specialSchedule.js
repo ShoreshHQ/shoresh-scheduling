@@ -602,7 +602,8 @@ export default class SpecialSchedule extends LightningElement {
       pending.skipped
     );
     this.importHeadline = `Imported: ${outcome.placed} ${outcome.placed === 1 ? "cell" : "cells"} placed`;
-    this.importLines = said.slice(1);
+    // The bar's note is short; what came from which file, and what it added or left out, is here.
+    this.importLines = [`From ${pending.fileName}.`, ...said.slice(1)];
     this.announce(said.join(" "));
     this.markSaved();
     this.dispatchEvent(new CustomEvent("changed"));

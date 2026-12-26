@@ -22,14 +22,14 @@ are in `scripts/style-drift-lists.json`. The look to match is Generated Schedule
    - shadows: `--scheduler-raise`, `--scheduler-well-in`, `--scheduler-pop-shadow`,
      `--scheduler-focus-ring`;
    - Salesforce's `--slds-*` hooks may be set to our tokens in `tokens.css`; never read their greys.
-3. If no token fits, stop and tell Greg before adding one. Never raise a count or add an exception
+3. If no token fits, stop and tell Greg before adding one. Never add a value to the list or an exception
    to make the check pass.
-4. When a file reaches zero, take it off "stillToRestyle". When a count falls, lower it. A print
+4. When a file reaches zero, take it off "stillToRestyle". When a value is gone, take it off its file's list (`node scripts/style-drift.js --list` shows the list as it stands). A print
    sheet's black and points may be an "exception": one entry per value, with its reason.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2` on the screen's own tests, then look at the screen at
    1440 and 390 wide, beside Generated Schedule.
 
 What the check does not see: widths, heights, minimum and maximum sizes, line heights, border widths,
-`top`/`left` offsets, `z-index`, animation times, and layout (overlap, cut words, a message that
+`z-index`, animation times, a transform's nudge, and layout (overlap, cut words, a message that
 moves the grid, a Salesforce button where we have our own). A green run does not mean the screen
 looks right: step 5 is not optional.

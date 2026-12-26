@@ -23,7 +23,7 @@
   /* Clear of the needs-a-look corner: the week's label sat 6 px from it, reading as one. */
   padding-right: var(--scheduler-s4);
   font-weight: 500;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--scheduler-tracking-tighter);
   white-space: nowrap;
   color: var(--scheduler-text-1);
 }
@@ -32,7 +32,7 @@
   font-family: var(--scheduler-font-mono);
   font-size: var(--scheduler-font-size-label);
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--scheduler-tracking-open);
   color: var(--scheduler-text-2);
 }
 

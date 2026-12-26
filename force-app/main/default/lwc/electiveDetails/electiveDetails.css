@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   gap: var(--scheduler-s2);
-  height: max(var(--scheduler-control-h), 32px);
+  height: var(--scheduler-touch-h);
   padding-left: var(--scheduler-space-control-x);
 }
 
@@ -64,7 +64,7 @@
   white-space: nowrap;
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 .panel-close {
@@ -73,8 +73,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: max(var(--scheduler-control-h), 32px);
-  height: max(var(--scheduler-control-h), 32px);
+  width: var(--scheduler-touch-h);
+  height: var(--scheduler-touch-h);
   margin: 0;
   padding: 0;
   border: 0;

@@ -22,6 +22,14 @@
   min-width: 0;
 }
 
+/* On a phone the bar's items stand close (c/scheduleBar), so Saved and Download take the room the
+   bar's words have between them there: a step more than the desk's gap. */
+@media (max-width: 40em) {
+  .end {
+    gap: var(--scheduler-s3);
+  }
+}
+
 .back {
   gap: var(--scheduler-s1);
   /* Its arrow stands beside nothing: not under a word, as a menu's does on a phone (c/scheduleBar). */

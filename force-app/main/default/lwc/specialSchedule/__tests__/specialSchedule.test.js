@@ -661,6 +661,7 @@ describe("c-special-schedule", () => {
     expect(note).toBe("Imported: 1 cell placed");
     // Every change to the frame is named where what it replaced is.
     expect(lines).toEqual([
+      "From Color War.csv.",
       "Replaced by the file: Lunch.",
       "Periods renamed by the file: Opening to 9:00 AM – 9:45 AM.",
       "Periods removed by the file: Lunch."
@@ -693,6 +694,7 @@ describe("c-special-schedule", () => {
     ).toBeNull();
     // What it added is under the grid, whole, after the editor and not in its slots.
     const added = q(element, '[data-id="import-lines"]');
+    expect(added.textContent).toContain("From Sports Day.csv.");
     expect(added.textContent).toContain("Added to activities: Relays.");
     expect(editor(element).contains(added)).toBe(false);
     expect(
@@ -701,7 +703,7 @@ describe("c-special-schedule", () => {
     ).toBeTruthy();
   });
 
-  it("an import that added nothing has no list under the grid", async () => {
+  it("an import that added nothing still names its file under the grid", async () => {
     const { element } = await render(dayPlan([",", ","]));
     importPlan.mockResolvedValue({
       plan: dayPlan([",", ","]),
@@ -714,7 +716,7 @@ describe("c-special-schedule", () => {
     expect(q(element, '[data-id="import-note"]').textContent.trim()).toBe(
       "Imported: 1 cell placed"
     );
-    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+    expect(importSaid(element).lines).toEqual(["From Sports Day.csv."]);
   });
 
   it("a refused file's message is in the bar's message place too", async () => {
@@ -792,6 +794,7 @@ describe("c-special-schedule", () => {
     const { note, lines } = importSaid(element);
     expect(note).toBe("Imported: 1 cell placed");
     expect(lines).toEqual([
+      "From Sports Day.csv.",
       "Periods renamed by the file: Relays to Stations.",
       "Stations removed by the file: Gold.",
       "Stations added by the file: Green."
@@ -958,6 +961,7 @@ describe("c-special-schedule", () => {
     const { note, lines } = importSaid(element);
     expect(note).toBe("Imported: 3 cells placed");
     expect(lines).toEqual([
+      "From Sports Day.csv.",
       "Added to activities: Opening ceremony.",
       "Left out, no times: Period 2."
     ]);

@@ -5,26 +5,35 @@
  * text size, colour, gap, corner or shadow. Every other style file, and every style="" in a
  * template, says var(--scheduler-...). This reads them and fails on:
  *
- * - raw-size: a font size in px, rem, em or pt, or a size word such as "small";
+ * - raw-size: a font size in px, rem, em or pt, or a size word such as "small", or a raw
+ *   letter-spacing or word-spacing;
  * - raw-colour: a hex colour, a named colour, or rgb(), hsl() and the like;
  * - raw-spacing: a length in margin, padding or gap (and in a custom property, where it would
  *   be passed along);
  * - raw-corner: a length in a border radius;
+ * - raw-offset: a length in top, right, bottom, left, inset or outline-offset;
  * - raw-shadow: a shadow that is not a token and not a hairline (see HAIRLINE);
  * - old-palette: a colour from before the restyle (OLD_PALETTE);
  * - salesforce-read: our style reading Salesforce's own colour (var(--slds-...) or --lwc-...).
  *   Setting a Salesforce styling hook to one of our tokens is the right way and is not read.
  *
- * Found anywhere in a value, so inside calc(), min(), max() and a var() fallback too. Not found:
+ * Read in stylesheets, in a template's style="" and in an SVG's fill, stroke, stop-color and
+ * flood-color, and in styles written as strings in a component's script (el.style.x = "...",
+ * setProperty, cssText, style="..."). Found anywhere in a value, so inside calc(), min(), max()
+ * and a var() fallback too. Not found (the blind spots): a transform's nudge (translateY(-2px):
+ * every one is a hover or entrance movement, mostly false alarms), a style built from pieces in
+ * a script (a template string with a dollar-brace part), a size set through an element's
+ * attribute, a style a person's data brings. Not found either:
  * 0, per cent, plain numbers, words (auto, inherit, transparent, currentColor, system colours),
  * widths and heights, border widths, line heights, comments, strings, url() and selectors and
  * media queries. Things nobody can restyle go in scripts/style-drift-lists.json:
  *
  * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
  *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.
- * - "stillToRestyle": each file that fails today, with its exact count. The check fails if a
- *   count rises, and also if it falls without the list being lowered, so the list only shrinks
- *   and a file that is clean comes off it.
+ * - "stillToRestyle": each file that fails today, with its raw values word for word ("raw-size
+ *   font-size: 12px"). A value that is not on its list fails, so a new one and a swapped one are
+ *   both caught, and a value that is gone fails until it is taken off: the list only shrinks.
+ *   `node scripts/style-drift.js --list` prints it as it stands.
  *
  * Usage: node scripts/style-drift.js
  *        node scripts/style-drift.js --old-palette   (which old colours are still read, where)
@@ -108,7 +117,13 @@ const SPACING_PROPERTY =
   /^(margin|padding|scroll-margin|scroll-padding)(-|$)|^(gap|row-gap|column-gap|grid-gap|grid-row-gap|grid-column-gap)$/;
 const CORNER_PROPERTY = /radius$/;
 // A custom property that holds a size of a box, not a gap: not a spacing to be tokened.
-const BOX_SIZE_NAME = /(^|-)(w|h|width|height|max|min)(-|$)/;
+// Whole names only (the last word): --pop-max is a size, --min-gap is a gap.
+const BOX_SIZE_NAME = /(^|-)(w|h|width|height|max|min)$/;
+// Where a box stands or leans, and the space between letters: a raw length there is as much
+// drift as a raw gap.
+const OFFSET_PROPERTY =
+  /^(top|right|bottom|left|inset(-(block|inline)(-(start|end))?)?|outline-offset)$/;
+const LETTER_PROPERTY = /^(letter-spacing|word-spacing)$/;
 
 // A shadow that is a line, not a shadow: no blur, a spread of at most 2px, offsets of at most
 // 1px, in a token colour. The design's thin 1px borders, drawn inside or outside a piece.
@@ -266,6 +281,10 @@ function kindsOf(prop, value, inTokens) {
     ) {
       found.add("raw-size");
     }
+  } else if (LETTER_PROPERTY.test(prop)) {
+    if (raw) found.add("raw-size");
+  } else if (OFFSET_PROPERTY.test(prop)) {
+    if (raw) found.add("raw-offset");
   } else if (SPACING_PROPERTY.test(prop)) {
     if (raw) found.add("raw-spacing");
   } else if (CORNER_PROPERTY.test(prop)) {
@@ -317,6 +336,65 @@ function findInTemplate(html, file) {
   return out;
 }
 
+/** An SVG's own colour attributes in a template (fill="#fff"): a colour like any other. */
+function findSvgColours(html, file) {
+  const out = [];
+  for (const m of html.matchAll(
+    /\s(fill|stroke|stop-color|flood-color)\s*=\s*(?:"([^"{]*)"|'([^'{]*)')/gi
+  )) {
+    const value = m[2] !== undefined ? m[2] : m[3];
+    const line = html.slice(0, m.index + 1).split("\n").length;
+    try {
+      out.push(
+        ...findDrift(`.x{${m[1].toLowerCase()}:${value}}`, file, line - 1)
+      );
+    } catch {
+      // Not a value: nothing to read.
+    }
+  }
+  return out;
+}
+
+const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/**
+ * A style written in a script's strings: el.style.top = "4px", style.setProperty("--x", "4px"),
+ * style.cssText = "...", or a style="..." inside a template string. A value that is built
+ * (a template with a dollar-brace part) is not text and is skipped.
+ */
+function findInScript(js, file) {
+  const out = [];
+  const lineOf = (i) => js.slice(0, i).split("\n").length;
+  const read = (decls, at) => {
+    try {
+      out.push(...findDrift(`.x{${decls}}`, file, lineOf(at) - 1));
+    } catch {
+      // Not a plain list of declarations.
+    }
+  };
+  const str = "(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`$]*)`)";
+  const pick = (m, from) => m[from] ?? m[from + 1] ?? m[from + 2];
+  for (const m of js.matchAll(
+    new RegExp(`\\.style\\.([a-zA-Z]+)\\s*=\\s*${str}`, "g")
+  )) {
+    read(`${kebab(m[1])}:${pick(m, 2)}`, m.index);
+  }
+  for (const m of js.matchAll(
+    new RegExp(`\\.setProperty\\(\\s*${str}\\s*,\\s*${str}`, "g")
+  )) {
+    read(`${pick(m, 1)}:${pick(m, 4)}`, m.index);
+  }
+  for (const m of js.matchAll(new RegExp(`\\.cssText\\s*=\\s*${str}`, "g"))) {
+    read(pick(m, 1), m.index);
+  }
+  for (const m of js.matchAll(
+    /\sstyle\s*=\s*\\?(?:"([^"\\]*)"|'([^'\\]*)')/g
+  )) {
+    read(m[1] ?? m[2], m.index);
+  }
+  return out;
+}
+
 /** The files in scope: the stylesheets we wrote and the templates, never the tokens' own. */
 function filesInScope(root = ROOT) {
   // Tracked and new (not yet added) files, so a file a person has just made is read before commit.
@@ -344,16 +422,26 @@ function filesInScope(root = ROOT) {
       (/^force-app\/main\/default\/lwc\/[^/]+\/[^/]+\.html$/.test(f) ||
         /^cloudflare\/app\/page\/[^/]+\.html$/.test(f))
   );
-  return { styles, templates };
+  const scripts = tracked.filter(
+    (f) =>
+      !f.includes("/__tests__/") &&
+      /^(force-app\/main\/default\/lwc\/[^/]+\/[^/]+|cloudflare\/app\/page\/[^/]+)\.js$/.test(
+        f
+      )
+  );
+  return { styles, templates, scripts };
 }
 
 function scanAll(root = ROOT) {
-  const { styles, templates } = filesInScope(root);
+  const { styles, templates, scripts } = filesInScope(root);
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const found = [];
   for (const f of styles) found.push(...findDrift(read(f), f));
-  for (const f of templates) found.push(...findInTemplate(read(f), f));
-  return { found, scanned: [...styles, ...templates] };
+  for (const f of templates) {
+    found.push(...findInTemplate(read(f), f), ...findSvgColours(read(f), f));
+  }
+  for (const f of scripts) found.push(...findInScript(read(f), f));
+  return { found, scanned: [...styles, ...templates, ...scripts] };
 }
 
 /**
@@ -404,34 +492,48 @@ function judge(found, lists, scanned) {
     }
   });
 
-  const counts = {};
-  const where = {};
+  // Each file's findings that no exception covers, as pinned lines: "kind property: value".
+  const pinned = (f) => `${f.kind} ${f.text}`;
+  const now = {};
   found.forEach((f, idx) => {
     if (covered.has(idx)) return;
-    counts[f.file] = (counts[f.file] || 0) + 1;
-    (where[f.file] ||= []).push(f);
+    (now[f.file] ||= []).push(f);
   });
+  const counts = Object.fromEntries(
+    Object.entries(now).map(([file, list]) => [file, list.length])
+  );
 
-  for (const file of Object.keys(counts).sort()) {
+  for (const file of Object.keys(now).sort()) {
     const listed = still[file];
-    const n = counts[file];
     if (listed === undefined) {
       problems.push(
-        `${file}: ${n} raw or old style value(s), and the file is not on the still-to-restyle list. Use the tokens:\n` +
-          where[file]
+        `${file}: ${now[file].length} raw or old style value(s), and the file is not on the still-to-restyle list. Use the tokens:\n` +
+          now[file]
             .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
             .join("\n")
       );
-    } else if (n > listed) {
+      continue;
+    }
+    // The values themselves, not how many: swapping one raw value for another is a change too.
+    const left = [...listed];
+    const fresh = [];
+    for (const f of now[file]) {
+      const at = left.indexOf(pinned(f));
+      if (at >= 0) left.splice(at, 1);
+      else fresh.push(f);
+    }
+    if (fresh.length) {
       problems.push(
-        `${file}: ${n} values now, ${listed} on the still-to-restyle list. It got worse:\n` +
-          where[file]
+        `${file}: a value that is not on the still-to-restyle list (new, or changed):\n` +
+          fresh
             .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
             .join("\n")
       );
-    } else if (n < listed) {
+    }
+    if (left.length) {
       problems.push(
-        `${file}: ${n} values now, ${listed} on the list. Lower its count in ${LISTS} to ${n}.`
+        `${file}: on the still-to-restyle list and not there now. Take it off the list in ${LISTS}:\n` +
+          left.map((l) => `    ${l}`).join("\n")
       );
     }
   }
@@ -444,13 +546,23 @@ function judge(found, lists, scanned) {
       problems.push(
         `${file} is on the still-to-restyle list and is not a style file in scope. Take it off.`
       );
-    } else if (!counts[file]) {
+    } else if (!now[file]) {
       problems.push(
         `${file} is clean now. Take it off the still-to-restyle list in ${LISTS}.`
       );
     }
   }
-  return { problems, counts };
+  return { problems, counts, now };
+}
+
+/** The still-to-restyle list as it would be written today: each file's values, sorted. */
+function stillList(found, lists) {
+  const { now } = judge(found, { ...lists, stillToRestyle: {} }, []);
+  return Object.fromEntries(
+    Object.keys(now)
+      .sort()
+      .map((file) => [file, now[file].map((f) => `${f.kind} ${f.text}`).sort()])
+  );
 }
 
 function readLists(root = ROOT) {
@@ -471,6 +583,11 @@ function oldPaletteUse() {
 }
 
 function main(argv = process.argv.slice(2)) {
+  if (argv.includes("--list")) {
+    const { found } = scanAll();
+    console.log(JSON.stringify(stillList(found, readLists()), null, 2));
+    return 0;
+  }
   if (argv.includes("--old-palette")) {
     const use = oldPaletteUse();
     for (const name of OLD_PALETTE) {
@@ -502,7 +619,10 @@ if (require.main === module) process.exitCode = main();
 module.exports = {
   findDrift,
   findInTemplate,
+  findSvgColours,
+  findInScript,
   judge,
+  stillList,
   scanAll,
   readLists,
   oldPaletteUse,

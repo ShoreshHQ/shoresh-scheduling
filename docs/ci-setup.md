@@ -343,18 +343,23 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Every screen uses the tokens** (`npm run lint` runs `scripts/style-drift.js`; Greg, 2026-12-25,
   "why did it drift?"): outside `lwc/tokens/tokens.css`, no component stylesheet, template
   `style=""`, static-resource sheet of ours or `cloudflare/app/page/*.css` may hold a raw text size,
-  colour (hex, named, `rgb()`), gap, corner or shadow, a colour from the old palette, or Salesforce's
+  colour (hex, named, `rgb()`, also an SVG's `fill` and `stroke`), gap, corner or shadow, a place
+  (`top`, `right`, `bottom`, `left`, `inset`, `outline-offset`), letter spacing, a colour from the
+  old palette, or Salesforce's
   own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
-  fallback. 0, per cent, plain numbers and hairline shadows (a 1 or 2px line in a token colour)
-  pass. `scripts/style-drift-lists.json` holds the two lists: "exceptions" (each pinned to its
+  fallback; a style written as a string in a component's script (`el.style.top = "6px"`,
+  `setProperty`, `cssText`, `style="..."`) is read too. 0, per cent, plain numbers and hairline
+  shadows (a 1 or 2px line in a token colour) pass. `scripts/style-drift-lists.json` holds the two lists: "exceptions" (each pinned to its
   file, value and number of uses, with its reason; today the print sheets) and "stillToRestyle"
-  (a file and its exact count: it fails if the count rises, and if it falls with the list not
-  lowered, so a restyled file leaves the list). Restyle a file by mapping each value to the token
+  (a file and each of its raw values word for word: a new value fails, a swapped one fails, and
+  one that is gone fails until it comes off the list, so a restyled file leaves it;
+  `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
   Generated Schedule uses for the same job (`skills/style-drift`).
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
-  sizes, line heights, border widths, `top`/`left` and the like, `z-index`, animation times, or how a
-  screen is laid out (overlap, cut words, a sideways page, a message that moves the grid). Only the
-  five kinds of value above, and the colours, are read. Whether a screen looks right is judged
+  sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
+  (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
+  from pieces in a script, or how a screen is laid out (overlap, cut words, a sideways page, a
+  message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
   from pictures at 1440 and 390 wide, beside Generated Schedule.
   The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
   cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its

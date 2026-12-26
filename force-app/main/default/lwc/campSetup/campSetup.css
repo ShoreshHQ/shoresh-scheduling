@@ -107,7 +107,7 @@
   white-space: nowrap;
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 /* A picker that reads as words at rest (Table reaches its insides: herecomesthe-row/-cell). */

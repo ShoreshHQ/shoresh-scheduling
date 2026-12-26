@@ -28,7 +28,7 @@
   padding: 0 var(--scheduler-space-control-x);
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 .section-count {

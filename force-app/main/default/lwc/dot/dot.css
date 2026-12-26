@@ -16,6 +16,13 @@
   border-radius: 50%;
 }
 
+/* High contrast paints a shadow over, so the ring is the system's own outline there. */
+@media (forced-colors: active) {
+  .wrap:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
 /* Overlap: two linked rings in the same hue, a different shape from the dot. */
 .overlap {
   flex: none;

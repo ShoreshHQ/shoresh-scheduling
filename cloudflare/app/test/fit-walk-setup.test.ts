@@ -11,26 +11,35 @@ fitWalk("setup", ({ w, at, walk }) => {
         .first();
       await chips.waitFor();
       await page.waitForTimeout(600);
-      await shot(page, at("setup-programs"));
+      await shot(page, at("setup-programs"), ["page"]);
       await to(page, "activities");
       await page
         .locator('[data-screen="activities"] lightning-input input')
         .first()
         .waitFor();
       await page.waitForTimeout(600);
-      await shot(page, at("setup-activities"));
+      await shot(page, at("setup-activities"), ["page"]);
       await page
         .locator('[data-screen="activities"]:visible [data-id="details"]')
         .first()
         .click();
       await page.waitForTimeout(700);
-      await shot(page, at("setup-activity-details"));
+      await shot(page, at("setup-activity-details"), ["items"]);
       await toNamed(page, "Electives");
       await page.waitForTimeout(700);
-      await shot(page, at("setup-electives"));
+      await shot(page, at("setup-electives"), ["page"]);
       await page.locator('[data-id="details"]:visible').first().click();
       await page.waitForTimeout(700);
-      await shot(page, at("setup-elective-details"));
+      await shot(page, at("setup-elective-details"), ["items"]);
+      const pick = page.locator('[data-id="name-input"]:visible').first();
+      await pick.click();
+      await pick.press("ArrowDown");
+      await pick.press("ArrowDown");
+      await page
+        .locator('[data-id="name-options"] .option_on')
+        .first()
+        .waitFor();
+      await shot(page, at("setup-name-pick"), ["items", "choice"]);
     }));
 
   it(`a hover word on a dot, ${w}`, () =>
@@ -57,6 +66,6 @@ fitWalk("setup", ({ w, at, walk }) => {
       await dot.waitFor();
       await (w === "390" ? dot.click() : dot.hover());
       await page.waitForTimeout(500);
-      await shot(page, at("dot-words"));
+      await shot(page, at("dot-words"), ["page"]);
     }));
 });
