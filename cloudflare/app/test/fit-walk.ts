@@ -125,6 +125,41 @@ export const FITS = `(() => {
 /** What the walk found that does not fit, kept to be said at its end. */
 export const found: string[] = [];
 
+/**
+ * A message that must be on the page, in the window, saying this, now and still after a few
+ * seconds: a fit check that finds no message has checked nothing. A refusal stays until the next
+ * action, so it is looked for again after the time a person takes to read it.
+ */
+export async function mustShow(
+  page: Page,
+  name: string,
+  selector: string,
+  words: RegExp
+): Promise<void> {
+  for (const [when, wait] of [
+    ["at once", 0],
+    ["after 3 seconds", 3000]
+  ] as const) {
+    await page.waitForTimeout(wait);
+    const note = page.locator(selector).first();
+    const box = (await note.count()) > 0 ? await note.boundingBox() : null;
+    const view = page.viewportSize();
+    const said = box === null ? "" : await note.innerText();
+    if (
+      box === null ||
+      view === null ||
+      box.y < 0 ||
+      box.y + box.height > view.height ||
+      box.x < 0 ||
+      box.x + box.width > view.width
+    ) {
+      found.push(`${name}: the message is not in the window ${when}`);
+    } else if (!words.test(said)) {
+      found.push(`${name}: the message says "${said}" ${when}`);
+    }
+  }
+}
+
 /** One state: whether it all fits, and its picture when PICTURES says where. */
 export async function shot(
   page: Page,
