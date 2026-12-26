@@ -241,12 +241,12 @@ describe("names, walked", () => {
         // The keys bring a cell out from under the names, however tall those are.
         const zone = within.locator(".below");
         const clearOfNames = async (at: string): Promise<number> => {
+          const cell = within.locator("c-schedule-grid [data-cell]").nth(25);
+          await cell.blur();
           await zone.evaluate((each) => {
-            (document.activeElement as HTMLElement | null)?.blur();
             each.scrollTop = 9999;
           });
           await page.waitForTimeout(200);
-          const cell = within.locator("c-schedule-grid [data-cell]").nth(25);
           await cell.focus();
           const { clear, tall } = await cell.evaluate((each) => {
             const head = (each.getRootNode() as ShadowRoot)

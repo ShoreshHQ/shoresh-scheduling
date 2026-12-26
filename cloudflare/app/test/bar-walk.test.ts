@@ -461,8 +461,13 @@ describe("the bar above a schedule, walked", () => {
         await page.locator('[data-id="open-schedule"]').first().click();
         const plan = page.locator("c-special-schedule");
         const file = plan.locator('[data-id="import-file"]');
-        await file.waitFor({ state: "attached" });
-        await page.waitForTimeout(500);
+        await file.setInputFiles({
+          name: "sports-day.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("Time,Red,Gold\n9:00 AM - 9:45 AM,Swim,Relay\n")
+        });
+        await plan.locator("c-schedule-grid [data-cell]").first().waitFor();
+        await page.waitForTimeout(3000);
         for (const width of [1440, 1024, 390, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
