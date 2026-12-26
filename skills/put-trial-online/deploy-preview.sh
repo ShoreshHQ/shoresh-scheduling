@@ -19,12 +19,15 @@
 # answers with anything but NXDOMAIN or an empty NOERROR for A, AAAA and CNAME; the host answers over https;
 # or it has a record or answers and doesn't serve this preview (a tag only its first page has, read outside
 # any comment) with the word `update` given. A lookup or request that fails is "can't tell", which is a
-# refusal, never "free". Wrangler starts with a clean environment: only its sign-in and the path are kept.
+# refusal, never "free". It also refuses: words with an empty or blank line (they match any page); a Worker
+# not named exactly open-preview; a `.env`, `.env.*` or `.dev.vars` file under cloudflare/ (git ignores them,
+# Wrangler reads them); a first deploy when the signed-in account already has the Worker (it is online
+# somewhere), and `update` when it has not. Wrangler starts with a clean environment: only its sign-in and the path are kept.
 #
 # For tests, and nothing else: PREVIEW_DEPLOY_REPO (the repository), PREVIEW_DEPLOY_WRANGLER, PREVIEW_DEPLOY_DIG
 # (the program that asks DNS, called as dig is) and PREVIEW_DEPLOY_FETCH (given an address, prints what the host
-# answers; ends as curl does, 6 or 7 when nothing answers). `go` is refused when the DNS or the request is a
-# stand-in, unless Wrangler is a stand-in too.
+# answers; ends as curl does, 6 or 7 when nothing answers). `go` is refused when the repository, the DNS or the
+# request is a stand-in, unless Wrangler is a stand-in too.
 set -u
 
 refuse() { echo "REFUSED: $*" >&2; exit 1; }
@@ -50,6 +53,10 @@ for word in "$@"; do
   esac
 done
 [ -n "$words" ] || refuse "the words only the main site's page has are empty"
+# A blank line among them would match any page.
+if printf '%s\n' "$words" | grep -Eq '^[[:space:]]*$'; then
+  refuse "the words only the main site's page has hold an empty or blank line, which matches any page"
+fi
 
 # Whole-string checks first: a name with a newline or any other character is refused outright.
 for one in "$host" "$main"; do
@@ -71,8 +78,8 @@ case "$under" in
 esac
 
 # Stand-ins can't deploy for real: a real Wrangler with a pretend DNS would take any name.
-if [ "$go" -eq 1 ] && [ -z "${PREVIEW_DEPLOY_WRANGLER-}" ] && { [ -n "${PREVIEW_DEPLOY_DIG-}" ] || [ -n "${PREVIEW_DEPLOY_FETCH-}" ]; }; then
-  refuse "'go' with a stand-in for the DNS or the request, and a real Wrangler"
+if [ "$go" -eq 1 ] && [ -z "${PREVIEW_DEPLOY_WRANGLER-}" ] && { [ -n "${PREVIEW_DEPLOY_DIG-}" ] || [ -n "${PREVIEW_DEPLOY_FETCH-}" ] || [ -n "${PREVIEW_DEPLOY_REPO-}" ]; }; then
+  refuse "'go' with a stand-in for the repository, the DNS or the request, and a real Wrangler"
 fi
 
 # The tree and the build: what is deployed is what was merged.
@@ -86,7 +93,11 @@ tree="$(sed -n 2p "$stamp" 2>/dev/null)"
 [ "$tree" = clean ] || refuse "the files were built from a working tree that had changes: build again from a clean checkout"
 [ -d "$repo/cloudflare/trial/built-app" ] || refuse "there are no built files"
 worker="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$repo/cloudflare/$config" | head -1)"
-[ -n "$worker" ] || refuse "the Worker's name isn't in $config"
+[ "$worker" = open-preview ] || refuse "the Worker's name in $config is '${worker:-nothing}', not open-preview"
+# Wrangler reads these too, and git ignores them, so a clean tree doesn't show them.
+for one in "$repo"/cloudflare/.env "$repo"/cloudflare/.env.* "$repo"/cloudflare/.dev.vars "$repo"/cloudflare/.dev.vars.* "$repo"/cloudflare/trial/.env "$repo"/cloudflare/trial/.env.* "$repo"/cloudflare/trial/.dev.vars "$repo"/cloudflare/trial/.dev.vars.*; do
+  [ ! -e "$one" ] || refuse "$one is there, and Wrangler would read it: take it away for the deploy"
+done
 
 # What a request ends with: 0 it answered (whatever it said), 6 or 7 nothing is there, any other can't be told.
 fetch() {
@@ -145,15 +156,31 @@ else
   [ "$update" -eq 1 ] || refuse "'$host' already serves this preview: to put a new version there, say 'update'"
 fi
 
-echo "Host:    $host (under $main)"
-echo "Worker:  $worker"
-echo "Commit:  $commit"
-cd "$repo/cloudflare" || exit 1
 # Wrangler reads settings from the environment (CLOUDFLARE_ENV picks another environment of the config, and
 # WRANGLER_* and CF_* others): it gets its sign-in and the path, and nothing else.
+cd "$repo/cloudflare" || exit 1
 set -- env -i "PATH=$PATH" "HOME=${HOME-}"
 [ -z "${CLOUDFLARE_API_TOKEN-}" ] || set -- "$@" "CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN"
 [ -z "${CLOUDFLARE_ACCOUNT_ID-}" ] || set -- "$@" "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"
+
+# The signed-in account: is the preview's Worker already there? That read-only question is Wrangler's
+# own (its list of the Worker's deployments); a Worker that isn't there is answered with Cloudflare's
+# code 10007 "does not exist", anything else (not signed in, no network) is "can't tell", a refusal.
+# A first deploy needs it absent: it is online somewhere already if not, and `update` is the only way to
+# change it. `update` needs it present.
+seen="$("$@" $wrangler deployments list --name "$worker" 2>&1)"
+asked=$?
+if [ "$asked" -eq 0 ]; then
+  [ "$update" -eq 1 ] || refuse "the signed-in account already has a Worker called $worker, online at some address: a first deploy is refused, and 'update' changes it only at the host it is on now"
+elif printf '%s\n' "$seen" | grep -Eq '10007|does not exist|not found'; then
+  [ "$update" -eq 0 ] || refuse "the signed-in account has no Worker called $worker: there is nothing to update (leave 'update' out for a first deploy)"
+else
+  refuse "Wrangler couldn't say whether the signed-in account has a Worker called $worker (signed in? online?), so it can't be told"
+fi
+
+echo "Host:    $host (under $main)"
+echo "Worker:  $worker"
+echo "Commit:  $commit"
 if [ "$go" -eq 1 ]; then
   echo "Deploying."
   "$@" $wrangler deploy --config "$config" --domain "$host"

@@ -102,7 +102,10 @@ Nothing here needs a paid plan or a second domain: a Worker's custom domain and 
 are free. If any screen asks to upgrade or to buy something, stop and tell Greg. No account id, key or
 address of a person goes in a file; Greg signs in to Cloudflare, an agent never does.
 
-1. **Look first, change nothing.** In the Cloudflare dashboard for the domain: no DNS record or Worker
+1. **Look first, change nothing.** First `npx wrangler whoami` (in `cloudflare/`; Greg signs in, an agent never
+   does) and read which account it is signed in to; the account must be the one that owns `$MAIN_HOST`'s
+   domain (the dashboard's Websites list shows it under that account). If not, stop. Then, in the Cloudflare
+   dashboard for the domain, the host free: no DNS record or Worker
    already uses `$PREVIEW_HOST`; no Worker is called `open-preview`; `/try` and `/try/` on `$MAIN_HOST`
    are served by `open-trial` (the present trial) and by nothing else; write down the redirect rules
    that exist. Whole-site settings (Always Use HTTPS, HSTS, Bot Fight Mode, Network Error Logging,
@@ -127,9 +130,16 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    host that has a record or answers, unless it serves this preview (a tag in its first page's head, outside any
    comment) and the word `update` is given. Wrangler's own dry run shows neither the host nor the Worker's name,
    and passes an empty host. Wrangler is started with a clean environment: its sign-in and the path only.
-   If the script refuses, stop and tell Greg; don't work around it.
-5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`; a new version of a
-   preview that is already up: `... "<words>" update go`). Wrangler makes the DNS record for the custom domain.
+   It also refuses words with an empty or blank line, a Worker not named exactly `open-preview`, a `.env`,
+   `.env.*` or `.dev.vars` file under `cloudflare/` (git ignores them; Wrangler reads them), a leftover
+   `PREVIEW_DEPLOY_REPO` with `go`, and, by asking Wrangler read-only for the Worker's deployments
+   (`wrangler deployments list --name open-preview`, which says "does not exist", code 10007, when there is none;
+   that exact wording has not been tried against Cloudflare), a first deploy when the signed-in account already has
+   the Worker (it is online somewhere) and `update` when it has not. If Wrangler can't answer, it refuses. Check
+   the same by eye in the dashboard (step 1: no Worker called `open-preview`). If the script refuses, stop and tell Greg; don't work around it.
+5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`). Only the first
+   deploy is without `update`: always say `update` for a later version (`... "<words>" update go`), and only
+   at the host the preview is on now. Wrangler makes the DNS record for the custom domain.
    Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
    - a Configuration Rule turning Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email
      Obfuscation off;
@@ -139,14 +149,19 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
      nosniff, also on a 404 and on a slash redirect, one build everywhere, `/v/` files kept a year and squeezed,
      404s, redirects, http to https, only our scripts and nothing put in by Cloudflare, no cookie). It answers
      WRONG for http that doesn't go to https and for any script that isn't ours: fix the rule, not the check.
-     Then, in a private window, on a computer and a phone: choose a camp, Generate, reload, go
+     Then, in a private window, on a computer and a phone, and once at 320 wide (a narrow phone; the
+     browser's responsive mode): choose a camp, Generate, reload, go
      Back; the console shows no errors; no request leaves `$PREVIEW_HOST`; no `Cookie` header is sent with a
      request (a cookie of the main site set for all its subdomains would be).
+     After it is live: `$MAIN_HOST` itself is unchanged (its home page and other pages look and answer as
+     before; the redirect of step 6 is not made yet), and `open-preview` holds exactly one domain,
+     `$PREVIEW_HOST` (Workers & Pages, `open-preview`, Settings, Domains & Routes).
 6. **Lead people there.** Dashboard, Rules, Redirect Rules, one rule: when the host is `$MAIN_HOST` and
    the path is exactly `/try` or exactly `/try/`, redirect (static) to `https://$PREVIEW_HOST/`, status
    302 (301 only after Greg has seen it work for a while). Never "starts with /try": it would take
    `/tryouts`. Redirect rules run before Workers, so `open-trial` stops answering those two paths and
    nothing else. Check: `MAIN=$MAIN_HOST sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`.
+   Then try the redirect once, its undo (step 8) and `wrangler rollback` (step 8) before it is relied on.
 7. **Share** `https://$PREVIEW_HOST/`.
 8. **The way back, one step each.**
    - Back to the present trial: disable that one redirect rule. `open-trial` still has its two routes
@@ -164,7 +179,9 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
    made-up camp's file, the page says once that the camp is back to how it started. A reload keeps a camp, and
    closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
-   first page says so once.
+   first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
+   preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
+   the disk, unreadable without its key (which went with the tab), until then.
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
     redirect has been seen working. That is a separate decision.
 

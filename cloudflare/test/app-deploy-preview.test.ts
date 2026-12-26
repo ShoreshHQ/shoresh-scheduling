@@ -93,6 +93,10 @@ const run = (
   });
   return { code: done.status ?? -1, out: done.stdout, err: done.stderr };
 };
+/** The signed-in account has the preview's Worker already. */
+const online = (): void => {
+  says("worker-exists", "");
+};
 const wrangled = (): string | null => {
   const file = path.join(dir, "wrangler.log");
   return existsSync(file) ? readFileSync(file, "utf8").trim() : null;
@@ -115,7 +119,10 @@ beforeEach(() => {
     path.join(repo, "cloudflare/trial/wrangler.app.jsonc")
   );
   writeFileSync(path.join(repo, "cloudflare/trial/built-app/index.html"), "x");
-  writeFileSync(path.join(repo, ".gitignore"), "cloudflare/trial/built-app*\n");
+  writeFileSync(
+    path.join(repo, ".gitignore"),
+    "cloudflare/trial/built-app*\ncloudflare/.env*\ncloudflare/.dev.vars*\ncloudflare/trial/.env*\ncloudflare/trial/.dev.vars*\n"
+  );
   git("init", "-q");
   git("add", "-A");
   git(
@@ -132,9 +139,10 @@ beforeEach(() => {
     path.join(repo, "cloudflare/trial/built-app.commit"),
     `${commit}\nclean\n`
   );
+  // Wrangler: its read of the account's Worker (deployments) is answered from files; the rest is logged.
   standIn(
     "wrangler",
-    `echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
+    `if [ "$1" = deployments ]; then if [ -e "${dir}/wrangler-fails" ]; then echo "Authentication error [code: 10000]"; exit 1; fi; if [ -e "${dir}/worker-exists" ]; then echo deployed; exit 0; fi; echo "This Worker does not exist on your account. [code: 10007]"; exit 1; fi; echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
   );
   // dig, as it is called: its last word is the kind of record asked for.
   standIn(
@@ -300,6 +308,7 @@ describe("the preview's deploy, what DNS and the host say", () => {
       refused(/does not serve this preview/, ...ask("update"));
     }
     serves(HOST, `<html><head><!-- x -->${tag}</head></html>`);
+    online();
     assert.equal(run(ask("update")).code, 0);
   });
 
@@ -314,6 +323,100 @@ describe("the preview's deploy, what DNS and the host say", () => {
     dns(NXDOMAIN);
     rmSync(path.join(dir, `${HOST}.page`));
     refused(/nothing to update/, ...ask("update"));
+  });
+});
+
+describe("the preview's deploy, what the files and the account say", () => {
+  it("refuses words with an empty or blank line, which would match any page", () => {
+    for (const words of [
+      "Example\n\nCamp",
+      "Example\n \nCamp",
+      "  ",
+      "\nExample",
+      "Example\n\t"
+    ]) {
+      refused(/empty or blank line|are empty/, HOST, MAIN, words);
+    }
+  });
+
+  it("refuses a Worker that isn't named exactly open-preview", () => {
+    const config = path.join(repo, "cloudflare/trial/wrangler.app.jsonc");
+    for (const name of ["open-trial", "open-preview-2", "Open-Preview"]) {
+      writeFileSync(
+        config,
+        readFileSync(config, "utf8").replace(
+          /"name": "[^"]*"/,
+          `"name": "${name}"`
+        )
+      );
+      git("add", "-A");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.org",
+        "commit",
+        "-qm",
+        name
+      );
+      writeFileSync(
+        path.join(repo, "cloudflare/trial/built-app.commit"),
+        `${git("rev-parse", "HEAD")}\nclean\n`
+      );
+      refused(/not open-preview/, ...ask());
+    }
+  });
+
+  it("refuses when Wrangler would read a .env or .dev.vars file, which git ignores", () => {
+    for (const file of [
+      "cloudflare/.env",
+      "cloudflare/.env.production",
+      "cloudflare/.dev.vars",
+      "cloudflare/.dev.vars.staging",
+      "cloudflare/trial/.env",
+      "cloudflare/trial/.dev.vars"
+    ]) {
+      writeFileSync(path.join(repo, file), "X=1\n");
+      refused(/Wrangler would read it/, ...ask());
+      rmSync(path.join(repo, file));
+    }
+    assert.equal(run(ask()).code, 0);
+  });
+
+  it("refuses a first deploy when the signed-in account already has the Worker, online somewhere", () => {
+    online();
+    refused(/already has a Worker called open-preview/, ...ask());
+    refused(/already has a Worker called open-preview/, ...ask("go"));
+  });
+
+  it("refuses 'update' when the account has no such Worker", () => {
+    dns(HAS_A, "A");
+    serves(HOST, OURS);
+    refused(
+      /has no Worker called open-preview: there is nothing to update/,
+      ...ask("update")
+    );
+  });
+
+  it("refuses when Wrangler can't say whether the Worker is there (not signed in, offline)", () => {
+    says("wrangler-fails", "");
+    refused(/couldn't say whether/, ...ask());
+    refused(/couldn't say whether/, ...ask("go"));
+  });
+
+  it("refuses 'update' to a host that isn't the one the preview is on now", () => {
+    online();
+    // The preview is on HOST; another name has no record, so there is nothing there to update.
+    refused(/nothing to update/, "other.example.org", MAIN, WORDS, "update");
+    dns(HAS_A, "A");
+    serves("other.example.org", "<html>somebody's</html>");
+    refused(
+      /does not serve this preview/,
+      "other.example.org",
+      MAIN,
+      WORDS,
+      "update"
+    );
   });
 });
 
@@ -341,6 +444,7 @@ describe("the preview's deploy, when nothing is wrong", () => {
   it("puts a new version where this preview already is, when told to update and go", () => {
     dns(HAS_A, "A");
     serves(HOST, OURS);
+    online();
     assert.equal(run(ask("update", "go")).code, 0);
     assert.equal(
       wrangled(),
@@ -368,12 +472,32 @@ describe("the preview's deploy, when nothing is wrong", () => {
     );
   });
 
+  it("refuses to go with a leftover PREVIEW_DEPLOY_REPO and a real Wrangler, 'update go' too", () => {
+    for (const args of [ask("go"), ask("update", "go")]) {
+      const done = spawnSync("sh", [SCRIPT, ...args], {
+        encoding: "utf8",
+        timeout: 30_000,
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          HOME: process.env["HOME"] ?? "",
+          PREVIEW_DEPLOY_REPO: repo
+        }
+      });
+      assert.equal(done.status, 1);
+      assert.match(
+        done.stderr,
+        /stand-in for the repository, the DNS or the request/
+      );
+    }
+    assert.equal(wrangled(), null);
+  });
+
   it("refuses to go with a stand-in for the DNS or the request and a real Wrangler", () => {
     const { code, err } = run(ask("go"), {}, false);
     assert.equal(code, 1);
     assert.match(
       err,
-      /stand-in for the DNS or the request, and a real Wrangler/
+      /stand-in for the repository, the DNS or the request, and a real Wrangler/
     );
     assert.equal(wrangled(), null);
   });
