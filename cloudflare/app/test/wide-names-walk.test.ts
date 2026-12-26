@@ -142,7 +142,7 @@ async function inView(
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
         partial,
-        detail: `holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
+        detail: `cell ${JSON.stringify(box(each))} scroll ${String(holder.scrollLeft)}/${String(room)} up ${[said?.parentElement, said?.parentElement?.parentElement].map((one) => (one ? `${one.className} ${JSON.stringify(box(one))}` : "-")).join(" > ")}; holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
     { where: at, words }
@@ -170,6 +170,12 @@ async function slimWalk(
   );
   console.log(`${label} slim rows: ${kinds.join(" | ")}`);
   let partials = 0;
+  const problems: string[] = [];
+  const check = (ok: boolean, words: string): void => {
+    if (!ok) {
+      problems.push(words);
+    }
+  };
   const worst = { left: 0, middle: 0, right: 0 };
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -188,7 +194,7 @@ async function slimWalk(
           const room = after.view.right - after.view.left;
           const wide = after.name.right - after.name.left;
           if (room >= wide + 16) {
-            assert.ok(
+            check(
               after.name.left >= after.view.left - 1 &&
                 after.name.right <= after.view.right + 1,
               `${here}: partial cell: name ${String(after.name.left)}-${String(after.name.right)} outside the visible ${String(after.view.left)}-${String(after.view.right)}`
@@ -197,7 +203,7 @@ async function slimWalk(
           }
           continue;
         }
-        assert.ok(
+        check(
           after.name.left >= after.view.left - 1 &&
             after.name.right <= after.view.right + 1,
           `${here}: name ${String(after.name.left)}-${String(after.name.right)} outside ${String(after.view.left)}-${String(after.view.right)}`
@@ -207,13 +213,14 @@ async function slimWalk(
             (after.view.left + after.view.right) / 2
         );
         worst[at] = Math.max(worst[at], gap);
-        assert.ok(
+        check(
           gap <= SLIM_TOLERANCE,
           `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)}; ${after.detail})`
         );
       }
     }
   }
+  assert.deepEqual(problems, [], `${label}: names off`);
   console.log(
     `${label}: ${String(partials)} partly scrolled cells held inside their visible part; worst middle gap left ${String(worst.left)} middle ${String(worst.middle)} right ${String(worst.right)}`
   );
