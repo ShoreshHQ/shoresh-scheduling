@@ -178,6 +178,15 @@ jobs:
         if: env.ORG == 'yes'
         with:
           node-version: 22
+          cache: npm
+      - name: Build the AI connector's copy, which the package ships and git doesn't hold
+        # The Connector static resource is made from connect/ and the screens (scripts/build-connect.js).
+        # A deploy without it fails (the resource's meta file has no content); this also fails, naming
+        # the command to run, when connect/extension/version.json is behind what it ships.
+        if: env.ORG == 'yes'
+        run: |
+          npm ci
+          node scripts/build-connect.js
       - name: Install Salesforce CLI
         if: env.ORG == 'yes'
         run: npm install --global @salesforce/cli@2.154.4

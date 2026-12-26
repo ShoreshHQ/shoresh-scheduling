@@ -245,8 +245,8 @@ jobs:
           --severity-threshold 3 --output-file code-analyzer.html
       - name: Code Analyzer on the connector's source
         # The connector ships as the Connector static resource, which the scan above skips with
-        # the other static resources; this scans its source (connect/), which the built copy must
-        # match (connect.test.js, shipsInsideThePackage). The AppExchange security-review rules
+        # the other static resources; this scans its source (connect/), which the copy is built from
+        # (scripts/build-connect.js). The AppExchange security-review rules
         # only: ESLint above holds it to Node's rules (docs/ci-setup.md).
         if: ${{ !cancelled() && steps.install-sf.outcome == 'success' }}
         run: npm run scan:connect -- --output-file connector-security-review.html

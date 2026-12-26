@@ -102,10 +102,12 @@ These take seconds and have each cost a full round when left to GitHub:
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the
   background and end your turn with one line saying what will wake you
   (2026-12-25: 148 of 348 notices to the coordinator said only "still waiting").
-- Rebuild the connector (`node scripts/build-connect.js`) only when a connector test says it no
-  longer matches, in one last commit of its own. Run `connect/__tests__` whenever you touch
-  `connect/`, a screen module the connector loads, or the `lwc` library. Leave the number the script gives it: the
-  batch rebuilds once and settles it (2026-12-25: it clashed at every join).
+- The connector's copy is built, not committed. Run `node scripts/build-connect.js --bump` only when
+  `connect/__tests__/build.test.js` says its version is behind, in one last commit of its own (it
+  changes `connect/extension/version.json` and `Connector.resource-meta.xml`). Run `connect/__tests__`
+  whenever you touch `connect/`, a screen module the connector loads, or the `lwc` library. Leave the
+  number the script gives it: the batch settles it once (2026-12-25: it clashed at every join; on a
+  clash take main's two files and run `--bump` again).
 
 Report, most important first: the pull request and commit (copied from git's output); what a camp
 person can now do; what was planted and what caught it; choices someone should know about; what was

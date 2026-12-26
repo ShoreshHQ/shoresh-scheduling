@@ -37,8 +37,10 @@ const NO_ORG_EFFECT = [
   /^skills\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
-  // The org job (ci-org.yml) installs no npm package and runs only run-apex-tests.mjs, so none of
-  // these reach it. A workflow not named here, ci-org.yml first of all, stays full.
+  // The org job (ci-org.yml) installs the npm packages only to build the connector's copy
+  // (scripts/build-connect.js), so a package change reaches the org only through what that ships,
+  // and a change to that moves connect/extension/version.json (SCREEN_ONLY below). A workflow not
+  // named here, ci-org.yml first of all, stays full.
   /^package(-lock)?\.json$/,
   /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes|walk-screens))\.yml$/,
   /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js|machine-mistakes\.mjs)$/,
@@ -50,7 +52,10 @@ const NO_ORG_EFFECT = [
 // .forceignore keeps out of the deploy) and static resources (but APEX_READ_RESOURCES).
 const SCREEN_ONLY = [
   /^force-app\/main\/default\/lwc\//,
-  /^force-app\/main\/default\/staticresources\//
+  /^force-app\/main\/default\/staticresources\//,
+  // The connector's version, which the Connector static resource carries (connect/extension/
+  // version.json, and the manifest it is built with): the copy itself is built at deploy time.
+  /^connect\/extension\//
 ];
 
 // Screens whose rules the Agent* Apex classes repeat word for word, promising to act as the screen

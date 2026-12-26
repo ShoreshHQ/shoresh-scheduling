@@ -5012,9 +5012,6 @@ describe("Shoresh for AI tools and the command line", () => {
       );
       expect([f, shipped.equals(published)]).toEqual([f, true]);
     }
-    for (const [f, text] of Object.entries(engine)) {
-      expect([f, fs.readFileSync(path.join(TO, f), "utf8")]).toEqual([f, text]);
-    }
     const lwc = path.resolve(__dirname, "../../force-app/main/default/lwc");
     const unpointed = (text) =>
       text
@@ -5332,10 +5329,6 @@ describe("Shoresh for AI tools and the command line", () => {
         .sort()
     ).toEqual(connectorFiles());
     for (const f of connectorFiles()) {
-      expect([f, fs.readFileSync(path.join(TO, f), "utf8")]).toEqual([
-        f,
-        fs.readFileSync(path.join(FROM, f), "utf8")
-      ]);
       const source = fs.readFileSync(path.join(FROM, f), "utf8");
       for (const [, needed] of source.matchAll(/require\("([^"]+)"\)/g)) {
         expect([f, needed]).toEqual([
@@ -5375,12 +5368,6 @@ describe("Shoresh for AI tools and the command line", () => {
         .filter((f) => f.startsWith("skill."))
         .sort()
     ).toEqual(Object.keys(files).sort());
-    for (const [f, from] of Object.entries(files)) {
-      expect([f, fs.readFileSync(path.join(TO, f), "utf8")]).toEqual([
-        f,
-        fs.readFileSync(from, "utf8")
-      ]);
-    }
   });
 
   // API-1.163

@@ -5,7 +5,6 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const { CAPABILITIES, byName } = require("../capabilities");
 const { call: callAs, PERSON_DECIDES } = require("../client");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
@@ -353,19 +352,6 @@ describe("Shoresh in an AI chat", () => {
 
   // API-1.26
   it("theViewIsTheScreensOwnGrid: the shipped page is Generated Schedule's grid and the Schedules view module, compiled unchanged", async () => {
-    const { VIEW_FILE, TO } = require("../../scripts/build-connect");
-    // Built again here, in Node itself (the compiler doesn't run in Jest's page).
-    const built = execFileSync(
-      process.execPath,
-      [
-        "-e",
-        'require("./scripts/build-connect").viewFile().then((t) => process.stdout.write(t))'
-      ],
-      { cwd: path.resolve(__dirname, "../.."), maxBuffer: 64 * 1024 * 1024 }
-    ).toString();
-    expect(fs.readFileSync(path.join(TO, VIEW_FILE), "utf8") === built).toBe(
-      true
-    );
     const wrapper = fs.readFileSync(
       path.join(__dirname, "../view/lwc/weekView/weekView.js"),
       "utf8"
