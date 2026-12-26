@@ -378,7 +378,7 @@ function blockCard(ask, t) {
       },
       ...(ask.noChange
         ? []
-        : [{ value: "change", label: `Change it to ${times(ask.file)}` }]),
+        : [{ value: "change", label: `Change It to ${times(ask.file)}` }]),
       leaveOut(`What the file has in this ${t.sIn("TimeBlock")} is not added.`)
     ]
   };
@@ -584,7 +584,7 @@ function setTimeChangeCard(ask, t) {
     subtitle: `${ask.program}, ${recurring ? t.sIn("RecurringActivity") : t.sIn("FixedActivity")}`,
     options: [
       { value: "keep", label: "Keep it as it is" },
-      { value: "change", label: `Change it to ${file}` },
+      { value: "change", label: `Change It to ${file}` },
       leaveOut("It stays as it is this time.")
     ]
   };
@@ -604,7 +604,7 @@ function activityChangeCard(ask, t) {
         value: "keep",
         label: `Keep ${blocks(ask.record[FIELD.Activity.Length])}`
       },
-      { value: "change", label: `Change it to ${blocks(ask.length)}` },
+      { value: "change", label: `Change It to ${blocks(ask.length)}` },
       leaveOut("It stays as it is this time.")
     ]
   };
