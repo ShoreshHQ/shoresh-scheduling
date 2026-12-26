@@ -506,6 +506,12 @@ for (const [key, colorWar] of [
               `${String(trip.length)} periods`
             );
             const first = trip[0] ?? 0;
+            // The season's last week, built, is the one the walks measure the first activity cell of: a trip
+            // over the first bunk's first period would push that cell off across the page.
+            assert.ok(
+              kept.week !== setup.weeks.at(-1)?.id || g > 0 || first > 1,
+              "the last week's trip does not cover the first bunk's first period"
+            );
             assert.deepEqual(
               trip,
               trip.map((_, i) => first + i),

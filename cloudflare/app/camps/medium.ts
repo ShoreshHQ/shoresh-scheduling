@@ -329,8 +329,8 @@ export const mediumCamp: CampTable = {
     },
     "Beach Trip": {
       notes:
-        "The last trip of the summer. Swimsuit, towel and sunscreen; back for lunch.",
-      on: [[8, "Monday", "Period 1", "Period 3", [JUNIORS, MIDDLES]]]
+        "The last trip of the summer. Swimsuit, towel and sunscreen; back in time for pack up.",
+      on: [[8, "Monday", "Period 4", "Period 6", [JUNIORS, MIDDLES]]]
     }
   },
   off: [
