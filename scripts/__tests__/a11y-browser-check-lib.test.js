@@ -474,6 +474,16 @@ describe("describeDateButtons and isSalesforcePickerFact: only Salesforce's own 
     ).toBe(false);
   });
 
+  it("does not accept a button that lightning-input holds itself, outside lightning-datepicker", () => {
+    const field = document.createElement("lightning-input");
+    document.body.appendChild(field);
+    field.attachShadow({ mode: "open" }).innerHTML =
+      '<input type="text"><button title="Select a date for First day"></button>';
+    const facts = describeDateButtons(document, SIZES);
+    expect(facts[0].hosts).toEqual(["lightning-input"]);
+    expect(isSalesforcePickerFact(facts[0])).toBe(false);
+  });
+
   it("does not accept a button of another size, bigger or smaller", () => {
     dateField();
     const other = (w, h) => (el) =>
