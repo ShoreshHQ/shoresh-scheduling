@@ -151,7 +151,7 @@ describe("c-activity-details", () => {
         b.dataset.id,
         b.getAttribute("aria-label")
       ])
-    ).toEqual([["close", "Close Archery details"]]);
+    ).toEqual([["close", "Close Archery Details"]]);
     // A bare tool of the design system (text colour at rest, the highlight on hover and focus),
     // not Salesforce's blue icon button.
     expect(q(element, '[data-id="close"]').className).toContain(

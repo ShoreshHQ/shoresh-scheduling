@@ -272,7 +272,7 @@ export default class ElectiveDetails extends LightningElement {
   }
 
   get closeLabel() {
-    return `Close ${this.name} details`;
+    return `Close ${this.name} Details`;
   }
 
   get linkedTitle() {
@@ -499,7 +499,7 @@ export default class ElectiveDetails extends LightningElement {
       editable: !this.readOnly,
       deleteText: isDraft ? "Cancel" : "Delete",
       deleteLabel: isDraft
-        ? `Don't add this ${this.term("sIn", "LinkedChoice", "linked choice")}`
+        ? `Don't Add This ${this.term("s", "LinkedChoice", "Linked choice")}`
         : `Delete "${choice.name}"`
     };
   }

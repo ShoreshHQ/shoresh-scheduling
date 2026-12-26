@@ -188,10 +188,10 @@ describe("c-week-editor: special days and events", () => {
     await showTuesday(host.element);
     expect(
       q(host.element, '[data-id="take-off-special"]').textContent.trim()
-    ).toBe("Take off Tuesday");
+    ).toBe("Take Off Tuesday");
   });
 
-  // In a season of numbered days it said "Take off Tuesday" on the pill "Day 2" (UI pass,
+  // In a season of numbered days it said "Take Off Tuesday" on the pill "Day 2" (UI pass,
   // 2026-11-10): it names the day as the pill does.
   it("says Take off Day 2 in a season of numbered days", async () => {
     setDayNaming({ numbered: true, firstDay: 1 });
@@ -202,7 +202,7 @@ describe("c-week-editor: special days and events", () => {
       await showTuesday(host.element);
       expect(
         q(host.element, '[data-id="take-off-special"]').textContent.trim()
-      ).toBe("Take off Day 2");
+      ).toBe("Take Off Day 2");
     } finally {
       setDayNaming(null);
     }
@@ -520,7 +520,7 @@ describe("c-week-editor: special days and events", () => {
     );
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set up Color War as an event"
+      "Set Up Color War As an Event"
     );
     button.click();
     await flush();
@@ -542,7 +542,7 @@ describe("c-week-editor: special days and events", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set up Zoo trip as a special day"
+      "Set Up Zoo trip As a Special day"
     );
     button.click();
     await flush();
@@ -637,7 +637,7 @@ describe("c-week-editor: special days and events", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set up Visiting Day as a special day"
+      "Set Up Visiting Day As a Special day"
     );
     button.click();
     await flush();

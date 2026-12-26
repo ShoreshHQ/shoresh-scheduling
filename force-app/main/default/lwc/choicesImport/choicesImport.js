@@ -469,7 +469,7 @@ export default class ChoicesImport extends LightningElement {
         remembered: !!(answer && answer.remembered),
         rememberedNote: (answer && answer.note) || "Answered as before",
         proposal,
-        proposalLabel: proposal ? `Same as ${proposal.name}` : null,
+        proposalLabel: proposal ? `Same As ${proposal.name}` : null,
         proposalPressed: proposal ? pressed("same", proposal.id) : "false",
         proposalClass:
           proposal && pressed("same", proposal.id) === "true"

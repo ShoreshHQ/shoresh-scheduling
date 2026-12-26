@@ -372,7 +372,7 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="settle-count"]').textContent).toBe("1");
     expect($(element, '[data-id="primary"]').disabled).toBe(false);
     const proposal = row.querySelector('[data-answer="proposal"]');
-    expect(proposal.textContent.trim()).toBe("Same as Pottery");
+    expect(proposal.textContent.trim()).toBe("Same As Pottery");
     expect(proposal.getAttribute("aria-pressed")).toBe("true");
     // Pressed by the director, it is theirs: remembered for the camp (below).
     proposal.click();

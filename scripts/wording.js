@@ -65,7 +65,9 @@ const NAMING_KEY = /^(label|heading|title)$|[a-z](Label|Heading|Title)$/;
 // A table that holds names for a person to read, written in capitals: ACTION_LABEL, TAB_LABELS.
 // A property bound to an attribute is read too, unless its name is too plain to say it holds a button's
 // word (a camp's name, a sentence): `name`, `text`, `said`, `words`.
-const TOO_PLAIN = /^(name|text|said|words?|value|description|note)$/;
+const TOO_PLAIN = /^(name|text|said|words?|weeks|value|description|note)$/;
+// Keys that hold a sentence or a tooltip, not the name of a button or heading, when made at run time.
+const SAID_NOT_NAMED = /title|words|spoken|summary|said/i;
 // A constant for one such name: GENERATE_LABEL, FINALIZE_LABEL.
 const LABEL_CONSTANT = /^[A-Z][A-Z_]*_LABEL$/;
 const LABEL_TABLE = /^[A-Z][A-Z_]*LABELS?$/;
@@ -144,6 +146,13 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
   tags.forEach((tag, at) => {
     if (tag.close) return;
     const { name, attrs } = tag;
+    // Whatever tag it is on, a label, alternative-text or aria-label bound to a property is a name.
+    for (const attribute of ["label", "aria-label", "alternative-text"]) {
+      for (const m of (attrs[attribute] ?? "").matchAll(/\{([^}]*)\}/g)) {
+        const last = /([A-Za-z_$][\w$]*)\s*$/.exec(m[1]);
+        if (last !== null) attributeBound.add(last[1]);
+      }
+    }
     const role = attrs["role"];
     const named =
       TEXT_TAGS.has(name) ||
@@ -190,18 +199,28 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
   return out;
 }
 
-/** A string literal's value, or null when it is not one (a template with parts is not). */
+/** A string literal's value, or null when it is not one (a template's parts stand as {x}). */
 function literal(node) {
   if (node === null || node === undefined) return null;
+  // `Close ${name} details`.trim() and .replace(/\s+/g, " ") only tidy the spaces.
+  if (
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    ["trim", "replace"].includes(node.callee.property?.name)
+  ) {
+    return literal(node.callee.object);
+  }
   if (node.type === "StringLiteral") return node.value;
-  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
-    return node.quasis[0].value.cooked;
+  if (node.type === "TemplateLiteral") {
+    // What is made while the app runs stands as {x}: `Close ${name} details` is "Close {x} details",
+    // and the words around it are judged.
+    return node.quasis.map((part) => part.value.cooked).join("{x}");
   }
   return null;
 }
 
 /** Every string a script writes under a name in `keys`: { line, kind: the name, text }. */
-function namesInScript(source, keys) {
+function namesInScript(source, keys, options = []) {
   const out = [];
   let ast;
   try {
@@ -216,22 +235,25 @@ function namesInScript(source, keys) {
   } catch {
     return out;
   }
-  const take = (node, key, value) => {
+  const take = (node, key, value, into = out) => {
     // A ternary says one of two words: read both.
     if (
       value !== null &&
       value !== undefined &&
       value.type === "ConditionalExpression"
     ) {
-      take(node, key, value.consequent);
-      take(node, key, value.alternate);
+      take(node, key, value.consequent, into);
+      take(node, key, value.alternate, into);
       return;
     }
     const text = literal(value);
     if (text === null) return;
+    // Words made while the app runs are read only where a key says it names a button or a heading: a
+    // title is a tooltip and a *Words, summary or spoken line is a sentence about what is there.
+    if (text.includes("{x}") && SAID_NOT_NAMED.test(key)) return;
     const clean = text.replace(/\s+/g, " ").trim();
     if (clean !== "" && !isSentence(clean)) {
-      out.push({ line: node.loc.start.line, kind: key, text: clean });
+      into.push({ line: node.loc.start.line, kind: key, text: clean });
     }
   };
   let inTable = false;
@@ -277,12 +299,9 @@ function namesInScript(source, keys) {
         names.includes("fieldName");
       node.properties.forEach((p) => {
         const key = p.key?.name ?? p.key?.value;
-        if (
-          p.type === "ObjectProperty" &&
-          keys.has(key) &&
-          !(isOption && key === "label")
-        ) {
-          take(p, key, p.value);
+        if (p.type === "ObjectProperty" && keys.has(key)) {
+          // An answer to a question (a value beside it) is not a screen's button name: kept apart.
+          take(p, key, p.value, isOption && key === "label" ? options : out);
         }
       });
     } else if (node.type === "ClassProperty" && keys.has(node.key?.name)) {
@@ -334,6 +353,7 @@ function scanAll(root = ROOT) {
   const bound = new Set();
   const attributeBound = new Set();
   const found = [];
+  const options = [];
   for (const file of templates) {
     for (const name of namesInTemplate(read(file), bound, attributeBound))
       found.push({ file, ...name });
@@ -347,11 +367,11 @@ function scanAll(root = ROOT) {
     )
   );
   for (const file of scripts) {
-    for (const name of namesInScript(read(file), keys))
+    for (const name of namesInScript(read(file), keys, options))
       found.push({ file, ...name });
   }
   for (const one of found) one.problems = wordingProblems(one.text);
-  return { found, scanned: [...templates, ...scripts] };
+  return { found, options, scanned: [...templates, ...scripts] };
 }
 
 module.exports = {

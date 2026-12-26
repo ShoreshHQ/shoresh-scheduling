@@ -123,5 +123,60 @@
     "file": "force-app/main/default/lwc/specialSchedule/specialSchedule.js",
     "text": "Special events",
     "why": "The camp's word for the screen it goes back to, said as the menu says it (a camp word, not Shoresh's)."
+  },
+  {
+    "file": "force-app/main/default/lwc/generatedSchedule/generatedSchedule.js",
+    "text": "Started {x} over",
+    "why": "A saved version's own name, data the camp reads in Versions (like the names the server makes)."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} auto-applied",
+    "why": "A count said as a sentence beside a card, not a button or heading."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/programScreens.js",
+    "text": "{x} earlier",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "{x}: at least",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "{x}: at most",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "Same {x} only",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/program/fixedOver.js",
+    "text": "{x}, not at {x}",
+    "why": "A choice said in the camp's own names, a sentence about what changes, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/roots/roots.js",
+    "text": "{x} import {x} left",
+    "why": "A count of waiting questions said as a sentence on a chip, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/versions/versions.js",
+    "text": "{x} more auto-saved",
+    "why": "A count said as a sentence on the fold of automatic versions."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekChecks/lines.js",
+    "text": "Every {x}'s minimum met",
+    "why": "The name of a check line, which stays as it is (the design guide: check lines stay)."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekEditor/handEdits.js",
+    "text": "{x} runs {x} {x} · {x}",
+    "why": "A sentence describing a cell for a reader of the screen, not a fixed name."
   }
 ]

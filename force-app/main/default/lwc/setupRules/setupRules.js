@@ -613,7 +613,7 @@ export function spanChange(entry, item, terms, fields) {
 function shorter(covers, start, end, fields) {
   return {
     key: "shorter",
-    label: `Keep the shorter ${covers(end)}`,
+    label: `Keep the Shorter ${covers(end)}`,
     changes: { [fields.Length]: end - start + 1 }
   };
 }

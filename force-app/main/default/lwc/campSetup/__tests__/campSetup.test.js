@@ -1302,7 +1302,7 @@ describe("c-camp-setup", () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');
         expect(menu.menu).toBe(true);
-        expect(menu.alternativeText).toBe("Season actions");
+        expect(menu.alternativeText).toBe("Season Actions");
         const rows = () => [
           ...element.shadowRoot.querySelectorAll(
             '[data-id="season-menu"] [role="menuitem"]'
@@ -4615,7 +4615,7 @@ describe("c-camp-setup", () => {
       const swim = table.shadowRoot.querySelector(
         '[data-id="details"][data-row-key="row-a2"]'
       );
-      expect(swim.getAttribute("aria-label")).toBe("Swim details");
+      expect(swim.getAttribute("aria-label")).toBe("Swim Details");
       swim.click();
       await flush();
       await flush();
@@ -5549,7 +5549,7 @@ describe("c-camp-setup", () => {
       const carnival = events.shadowRoot.querySelector(
         '[data-id="details"][data-row-key="row-se1"]'
       );
-      expect(carnival.getAttribute("aria-label")).toBe("Carnival details");
+      expect(carnival.getAttribute("aria-label")).toBe("Carnival Details");
       carnival.click();
       await flush();
       expect(details.openItemId).toBe("se1");
@@ -6431,7 +6431,7 @@ describe("an archived season", () => {
     expect(q(element, '[data-id="archived-mark"]')).not.toBeNull();
     expect(q(element, '[data-id="edit-season"]')).toBeNull();
     expect(menuRows(element)).toContain("Copy this season");
-    expect(menuRows(element)).toContain("Bring back Summer 2025");
+    expect(menuRows(element)).toContain("Bring Back Summer 2025");
     await expect(element).toBeAccessible();
   }, 60000); // axe over the whole page: 4 s on a quiet Mac, past 20 s on CI
 
@@ -6511,7 +6511,7 @@ describe("an archived season", () => {
     getSeasons.mockResolvedValue(
       nsRecord([{ ...OLD, Archived__c: false }, LIVE])
     );
-    await seasonAction(element, "Bring back Summer 2025");
+    await seasonAction(element, "Bring Back Summer 2025");
     await flush();
     expect(bringBackSeason).toHaveBeenCalledWith({ seasonId: "s0" });
     expect(q(element, '[data-id="season-picker"]').value).toBe("s0");

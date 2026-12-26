@@ -1749,7 +1749,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   get copyLabel() {
     return this.otherWeeks.length
-      ? `Copy from another ${this.t.sIn("Week")}`
+      ? `Copy From Another ${this.t.s("Week")}`
       : null;
   }
   /** The week shown: the one week the copy goes onto. */

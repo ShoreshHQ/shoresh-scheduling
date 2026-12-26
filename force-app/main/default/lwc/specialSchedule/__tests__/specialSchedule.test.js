@@ -1138,7 +1138,7 @@ describe("c-special-schedule", () => {
       element,
       '[data-action="moveStation"][data-target="g1"][data-direction="1"]'
     );
-    expect(right.getAttribute("aria-label")).toBe("Move Cedar right");
+    expect(right.getAttribute("aria-label")).toBe("Move Cedar Right");
     changeFrame.mockResolvedValue(plan);
     right.click();
     await flush();

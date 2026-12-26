@@ -804,7 +804,7 @@ describe("c-program", () => {
       await flush();
       expect(
         table(element).rowActions.f1.map((action) => action.label)
-      ).toEqual(["Keep the shorter Period 1", "Extend to Period 2"]);
+      ).toEqual(["Keep the Shorter Period 1", "Extend to Period 2"]);
       expect(table(element).rowNotes.f1).toContain(
         "changed since it was saved"
       );

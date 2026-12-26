@@ -1347,7 +1347,7 @@ export default class EditableTable extends LightningElement {
           }`
         : "",
       hasDetails: !!this.detailsLabel && !draft.isNew,
-      detailsName: `${name} details`.trim(),
+      detailsName: `${name} Details`.trim(),
       detailsOpen: selected ? "true" : "false",
       detailsGlyphClass: selected
         ? "scheduler-glyph turned"
@@ -1357,7 +1357,7 @@ export default class EditableTable extends LightningElement {
       moreOpen,
       moreOpenText: moreOpen ? "true" : "false",
       moreKey: `${draft.key}-more`,
-      moreName: `${name} details`.trim(),
+      moreName: `${name} Details`.trim(),
       moreGlyphClass: moreOpen ? "scheduler-glyph turned" : "scheduler-glyph",
       moreCells: moreOpen
         ? this.moreColumns.map((col) => this.shownAs(cell(col), col, draft))

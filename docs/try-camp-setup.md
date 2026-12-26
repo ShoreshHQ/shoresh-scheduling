@@ -22,7 +22,7 @@ The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 
 1. Type a camp name (for example _Camp Willow_) and click **Create Camp**.
 2. On the left is the Shoresh menu. At its top is the camp row: the camp name, and under it a
-   small **▾** (**Season actions**, which holds **New season**). Below it is the menu (Roots; **Camp**: Weeks, Programs, Divisions, Groups, Time blocks, Locations,
+   small **▾** (**Season Actions**, which holds **New season**). Below it is the menu (Roots; **Camp**: Weeks, Programs, Divisions, Groups, Time blocks, Locations,
    Camp words; **Activities & Events**: Activities, Fixed activities, Recurring activities, and
    Special events marked **Coming**; **Schedules**: **Generated Schedule**, **Manual Build**,
    **Elective seats** and **Saved Versions**). Until there is a season, only
@@ -47,7 +47,7 @@ The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 
 ## 4. Create a season
 
-1. Click the small **▾** under the camp name in the menu (**Season actions**) and choose
+1. Click the small **▾** under the camp name in the menu (**Season Actions**) and choose
    **New season**. In **Start a new season**, type _Summer 2026_, set
    **First day** to Jun 29, 2026 and **Last day** to Aug 7, 2026 (type the dates or pick them
    from the calendar).
@@ -286,7 +286,7 @@ Does this work the way you think in practice? Note anything that feels awkward.
 
 ## 11. Copy the season to next summer
 
-1. In the menu, click the **▾** beside the season's name (**Season actions**) and choose **Copy
+1. In the menu, click the **▾** beside the season's name (**Season Actions**) and choose **Copy
    this season**. A page opens: Shoresh suggests _Summer 2027_ starting Monday Jun 28, 2027.
    Every week is drawn twice: _Summer 2026_'s in a faint outline, _Summer 2027_'s raised
    under it, so you see each one move. Below, **Comes along** lists what is copied and
@@ -318,7 +318,7 @@ Does this work the way you think in practice? Note anything that feels awkward.
    Period 2 and now covers Period 1 – Snack._ Two fixes are offered: **Keep Period 1 – Snack**
    and **Stretch to Period 1 – Period 2**. Rename Flagpole to _Flag_ and press **Enter**: the note stays.
    Click **Stretch to Period 1 – Period 2**: the length becomes 3 and the note goes. (Deleting
-   a block inside an activity offers **Keep the shorter …** or **Extend to …** instead.)
+   a block inside an activity offers **Keep the Shorter …** or **Extend to …** instead.)
 3. Click the pencil beside the season's name in the menu, then **Delete season**, and
    confirm. It and everything in it are gone;
    _Summer 2026_ is untouched.
@@ -397,7 +397,7 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 
 **Into an empty season**
 
-1. Choose **New season** from **Season actions** (the **▾** in the menu's camp row), name it
+1. Choose **New season** from **Season Actions** (the **▾** in the menu's camp row), name it
    _Import test_ (any dates), and click
    **Create season**. You land on Roots.
 2. Click **Import Last Year** at the bottom of Roots. The import screen is one large shaded
@@ -461,7 +461,7 @@ _Maple Grove_, one week, six bunks): the same week as an all-camp workbook
 
 **Last year's week as a version, and undoing an import**
 
-12. Start a fresh season for this: **Season actions** → **New season**, _Import test 2_, first day Jun 28, 2027,
+12. Start a fresh season for this: **Season Actions** → **New season**, _Import test 2_, first day Jun 28, 2027,
     last day Jul 9, 2027, **Create season**. Don't add weeks: from Roots, import
     `maple-grove-2026-all-camp.xlsx` again. The answers you gave last time are filled in
     already, each row marked _Remembered_; click another answer in a row to change it.
@@ -620,7 +620,7 @@ This uses the made-up camp from section 13. If you haven't run that script yet, 
    versions**. On Roots,
    **Build or generate the schedule** holds two buttons, one for each schedule.
 2. Click **Manual Build →** on Roots (or **Manual Build** in the menu). The **Week** picker
-   shows _Week 1_, and there is one button: **Start a blank week**. Click it.
+   shows _Week 1_, and there is one button: **Start a Blank Week**. Click it.
    (Building waits for the basics, as on the desktop. In a season still missing some, there is
    no Start button; one sentence lists everything missing, each a link to its screen, for
    example _3 things still needed before you can build the schedule: Units, Time blocks and
@@ -831,7 +831,7 @@ doesn't change this one.
 2. **A week not generated yet.** The **Week** picker shows _Week 1_. In the middle of the page:
    _Let the app propose one_ and one button, **Generate a Schedule**. Nothing else yet. (In a
    camp still missing its basics, such as activities or bunks, the page says instead what is
-   still needed, as Manual Build does, with links and a **Set up …** button.)
+   still needed, as Manual Build does, with links and a **Set Up …** button.)
 3. **Generate.** Click it. A thin bar under the toolbar shows a short stripe moving along it,
    with _Generating…_ beside it, and the buttons are greyed out until it is saved. For the
    made-up camp that takes about a second. A camp with 40 bunks can take several seconds: then
@@ -961,7 +961,7 @@ This uses the made-up camp's Week 1 from sections 19 to 22.
 4. Click **delete** on _First try_: it says _Delete?_. Click it again: it goes. Click **delete**
    once and then elsewhere: nothing is deleted.
 5. **Start from another week.** Pick a week that has no Manual Build yet (Week 2, say). Next to
-   **Start a blank week** is **Start from another week**: a menu of the other weeks' Manual
+   **Start a Blank Week** is **Start From Another Week**: a menu of the other weeks' Manual
    Build and the versions (_Week 1 · Manual Build_, _Week 1 · First try (version) · Oct 18,
    10:04 AM_: each version you saved shows when, so two with the same name can be told apart). Pick
    _Week 1 · Manual Build_. Week 2 begins with Week 1's activities, Monday from Monday and so on;
@@ -1202,7 +1202,7 @@ The campers are made up: `docs/samples/electives/chugim-choices.csv` in the proj
    **Drama** with 3, and **Pottery** with **No limit** ticked. The section now reads _Chugim
    3_ and the rail _1 elective set_. Type 0 in an offering's seats and it reads _Closed_, and the
    count drops by one; put it back.
-4. **On the week.** Open **Manual Build** and pick the week (**Start a blank week** if it has
+4. **On the week.** Open **Manual Build** and pick the week (**Start a Blank Week** if it has
    not started). In the drawer, _Chugim_ is the first tile, above the activities. Drag it onto
    Tuesday's Period 2 for Bunk 1, then for Bunk 2: the two cells join into one wide cell,
    _Chugim (3)_, with the set's mark.

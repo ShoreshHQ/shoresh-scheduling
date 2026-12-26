@@ -44,7 +44,11 @@ export interface Chrome {
 }
 
 /** `folder`: something else than the app with the test camps given out, at its own top. */
-export async function startChrome(folder?: string): Promise<Chrome> {
+export async function startChrome(
+  folder?: string,
+  /** Why this page's words are not the app's (a page made to show a stand-in), when they are not. */
+  wordingNotChecked?: string
+): Promise<Chrome> {
   const server = await serveApp(0, folder ?? BUILT_FOR_WALKS);
   let browser: Browser;
   try {
@@ -92,7 +96,9 @@ export async function startChrome(folder?: string): Promise<Chrome> {
         await walk(page);
         // Every heading, button, tab and menu item shown at the end keeps the one wording rule.
         assert.deepEqual(
-          await keepsTheWordingRule(page, campWords),
+          wordingNotChecked === undefined
+            ? await keepsTheWordingRule(page, campWords)
+            : [],
           [],
           "a heading, button, tab or menu item breaks the wording rule (scripts/wording-rule.js)"
         );

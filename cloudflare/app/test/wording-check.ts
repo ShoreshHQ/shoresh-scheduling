@@ -18,12 +18,16 @@ import { TERMS } from "../door/words.ts";
 export interface Named {
   readonly kind: string;
   readonly name: string;
+  /** The separate pieces of text inside it, when it is made of several (a name and a mark beside it). */
+  readonly pieces?: readonly string[];
 }
 
 /** Every visible heading, button, tab and menu item, looking inside components. */
 export const namesOnPage = (page: Page): Promise<Named[]> =>
   page.evaluate(() => {
-    const found: { kind: string; name: string }[] = [];
+    const found: { kind: string; name: string; pieces: string[] }[] = [];
+    // A document the camp reads (the terms, the open-source notices), whose own headings are its text.
+    const DOCUMENTS = new Set(["C-TERMS-TEXT", "C-ABOUT-TEXT"]);
     const ROLES = new Set([
       "button",
       "tab",
@@ -61,30 +65,47 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
         ? "button"
         : null;
     };
-    const walk = (root: ParentNode): void => {
+    const piecesOf = (el: Element): string[] => {
+      const out: string[] = [];
+      const read = (node: Node): void => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (text !== "") {
+            out.push(text);
+          }
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          node.childNodes.forEach(read);
+        }
+      };
+      el.childNodes.forEach(read);
+      return out;
+    };
+    const walk = (root: ParentNode, inDocument: boolean): void => {
       for (const el of root.querySelectorAll("*")) {
         const kind = kindOf(el);
-        if (kind !== null && visible(el)) {
+        if (kind !== null && !inDocument && visible(el)) {
           const label = el.getAttribute("aria-label");
-          const name = (
-            label !== null && label.trim() !== "" ? label : el.textContent
-          )
+          const named = label !== null && label.trim() !== "";
+          const pieces = named ? [] : piecesOf(el);
+          const name = (named ? label : pieces.join(" "))
             .replace(/\s+/g, " ")
             .trim();
           if (name !== "") {
-            found.push({ kind, name });
+            found.push({ kind, name, pieces });
           }
         }
         if (el.shadowRoot !== null) {
-          walk(el.shadowRoot);
+          walk(el.shadowRoot, inDocument || DOCUMENTS.has(el.tagName));
         }
       }
     };
-    walk(document);
+    walk(document, false);
     return found;
   });
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
+const escape = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** What the screens' check lets off, each with its reason (scripts/wording-exceptions.json). */
 const LET_OFF = new Set<string>(
   (
@@ -94,25 +115,49 @@ const LET_OFF = new Set<string>(
   ).map((one) => one.text)
 );
 
-/**
- * Each name the screens' files give a button, tab, heading or menu item and that keeps the rule, by its
- * lowercase: a name shown with other capitals than its screen gives it is a stale or mistyped one.
- */
-let known: ReadonlyMap<string, string> | undefined;
-function screenNames(): ReadonlyMap<string, string> {
+/** What the screens' files say, read once: their names, the patterns of made names, the answers. */
+interface Screens {
+  /** Each name that keeps the rule, by its lowercase, as the screens spell it (without a trailing …). */
+  readonly spelled: ReadonlyMap<string, string>;
+  /** Made names that keep the rule (`Restore {x}`), as patterns: what stands for {x} is not judged. */
+  readonly made: readonly RegExp[];
+  /** The answers to a question (a button each), which the questions' own words keep. */
+  readonly answers: ReadonlySet<string>;
+}
+let known: Screens | undefined;
+function screens(): Screens {
   if (known === undefined) {
     const { scanAll } = createRequire(import.meta.url)(
       path.join(ROOT, "scripts/wording.js")
     ) as {
-      scanAll: () => { found: { text: string; problems: string[] }[] };
+      scanAll: () => {
+        found: { text: string; problems: string[] }[];
+        options: { text: string }[];
+      };
     };
-    known = new Map(
-      scanAll()
-        .found.filter(
-          ({ text, problems }) => problems.length === 0 && !/[{}$]/.test(text)
+    const { found, options } = scanAll();
+    const kept = found
+      .filter(({ problems }) => problems.length === 0)
+      .map(({ text }) => text.replace(/…$/, ""));
+    known = {
+      spelled: new Map(
+        kept
+          .filter((text) => !/[{}$]/.test(text))
+          .map((text) => [text.toLowerCase(), text])
+      ),
+      made: kept
+        // A made name says something of its own (not only {x}{x}), or it would match anything.
+        .filter(
+          (text) =>
+            text.includes("{x}") &&
+            /[A-Za-z]{3,}/.test(text.replace(/\{x\}/g, ""))
         )
-        .map(({ text }) => [text.replace(/…$/, "").toLowerCase(), text])
-    );
+        .map(
+          (text) =>
+            new RegExp(`^${text.split("{x}").map(escape).join("[\\s\\S]+?")}$`)
+        ),
+      answers: new Set(options.map(({ text }) => text.replace(/…$/, "")))
+    };
   }
   return known;
 }
@@ -125,9 +170,6 @@ const pluralsOf = (word: string): string[] => {
     `${lower}es`
   ];
 };
-/** Shoresh's own terms in their standard words, as a pattern: the camp's own words may replace them. */
-const escape = (text: string): string =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * `name` with each camp word (the standard ones, and `campWords` the camp has chosen) turned into a
@@ -161,26 +203,43 @@ const outside = (name: string): boolean =>
   name.split(/\s+/).length > 8 ||
   !/[A-Za-z]/.test(name);
 
+/** Whether one name keeps the rule, or is outside it (a camp's own, a sentence, an answer, a made name). */
+function keeps(name: string, campWords: readonly string[]): string | null {
+  const bare = name.replace(/…$/, "");
+  // The screens' own name for it, in other capitals.
+  const spelled = screens().spelled.get(bare.toLowerCase());
+  if (spelled !== undefined && spelled !== bare) {
+    return `the screens say "${spelled}"`;
+  }
+  if (
+    spelled !== undefined ||
+    outside(name) ||
+    screens().answers.has(bare) ||
+    screens().made.some((pattern) => pattern.test(name))
+  ) {
+    return null;
+  }
+  const problems = wordingProblems(withoutCampWords(name, campWords));
+  return problems.length > 0 ? problems.join(" ") : null;
+}
+
 /** Each name shown that breaks the rule, as `kind "name": the words` (empty when all keep it). */
 export function wordingBreaks(
   names: readonly Named[],
   campWords: readonly string[] = []
 ): string[] {
   const broken = new Set<string>();
-  for (const { kind, name } of names) {
-    // The screens' own name for it, in other capitals.
-    const screens = screenNames().get(name.replace(/…$/, "").toLowerCase());
-    if (screens !== undefined && screens !== name.replace(/…$/, "")) {
-      broken.add(`${kind} "${name}": the screens say "${screens}"`);
+  for (const { kind, name, pieces = [] } of names) {
+    const wrong = keeps(name, campWords);
+    if (wrong === null) {
       continue;
     }
-    if (outside(name)) {
+    // A name made of several pieces of text (a name and a mark beside it): each piece on its own.
+    const each = pieces.map((piece) => keeps(piece, campWords));
+    if (pieces.length > 1 && each.every((one) => one === null)) {
       continue;
     }
-    const problems = wordingProblems(withoutCampWords(name, campWords));
-    if (problems.length > 0) {
-      broken.add(`${kind} "${name}": ${problems.join(" ")}`);
-    }
+    broken.add(`${kind} "${name}": ${wrong}`);
   }
   return [...broken];
 }

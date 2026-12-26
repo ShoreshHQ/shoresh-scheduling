@@ -510,7 +510,7 @@ describe("c-week-editor: elective sets", () => {
     );
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set up Chugim as an elective set"
+      "Set Up Chugim As an Elective set"
     );
     button.click();
     await flush();

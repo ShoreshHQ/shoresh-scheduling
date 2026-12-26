@@ -1204,7 +1204,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       open: `Open ${shown.name}`,
       // The mock-up's "Take off Friday" (placed-day.png), when the host can: the day as its pill
       // calls it, so "Take off Day 4" in a season of numbered days.
-      takeOff: this.takeOffWith ? `Take off ${this.shownDayName}` : null
+      takeOff: this.takeOffWith ? `Take Off ${this.shownDayName}` : null
     };
   }
 
@@ -1563,16 +1563,16 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       kind: item.kind,
       name: item.name,
       text: `${item.name} isn't set up yet`,
-      label: `Set up ${item.name} as ${this.setUpAs(item.kind)}`
+      label: `Set Up ${item.name} As ${this.setUpAs(item.kind)}`
     };
   }
 
-  /** "an event", "a special day", "an elective set": what Set it up makes, in the camp's words. */
+  /** "an Event", "a Special Day", "an Elective Set": what Set it up makes, in the camp's words, as a button's name has them. */
   setUpAs(kind) {
     if (kind === "S") {
-      return "an event";
+      return "an Event";
     }
-    return article(this.t.sIn(kind === "E" ? "ElectiveSet" : "SpecialDay"));
+    return article(this.t.s(kind === "E" ? "ElectiveSet" : "SpecialDay"));
   }
 
   /** A press on "Set it up" keeps focus on the cell, so the offer stays while it works. */

@@ -621,7 +621,7 @@ export default class ListImport extends LightningElement {
           text: why ? `“${name}” · ${why}` : `“${name}”`
         })),
         hasUnused: true,
-        unusedHeading: `Sheets not read (${this.proposal.unused.length})`,
+        unusedHeading: `Sheets Not Read (${this.proposal.unused.length})`,
         hasTable: false
       });
     }

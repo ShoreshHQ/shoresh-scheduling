@@ -2652,7 +2652,7 @@ describe("c-editable-table", () => {
       element.addEventListener("details", handler);
       // Saved rows only: the blank row has nothing to open yet.
       expect(buttons(element).map((b) => b.getAttribute("aria-label"))).toEqual(
-        ["Swim details", "Art details"]
+        ["Swim Details", "Art Details"]
       );
       // The row's chevron (step 3b): no words, named for its row, among the row's end tools.
       expect(buttons(element)[0].textContent.trim()).toBe("");
@@ -2954,10 +2954,10 @@ describe("c-editable-table", () => {
       ];
       // Saved rows only: the blank row has no details yet.
       expect(chevrons().map((b) => b.getAttribute("aria-label"))).toEqual([
-        "Sprouts details",
-        "Cedar details",
-        "Pine details",
-        "Oak details"
+        "Sprouts Details",
+        "Cedar Details",
+        "Pine Details",
+        "Oak Details"
       ]);
       expect(chevrons()[1].getAttribute("aria-expanded")).toBe("false");
       chevrons()[1].click();

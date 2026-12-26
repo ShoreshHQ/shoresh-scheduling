@@ -39,8 +39,8 @@ describe("the wording rule after a walk", () => {
       ]),
       []
     );
-    assert.deepEqual(wordingBreaks([button("Assign Seats and go")]), [
-      'button "Assign Seats and go": go'
+    assert.deepEqual(wordingBreaks([button("Go home and Assign Seats")]), [
+      'button "Go home and Assign Seats": home'
     ]);
     // A word the camp chose is theirs too.
     assert.deepEqual(wordingBreaks([button("Add a Bunk")], ["Bunk"]), []);

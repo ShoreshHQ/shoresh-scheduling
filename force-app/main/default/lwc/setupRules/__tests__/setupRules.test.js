@@ -491,7 +491,7 @@ describe("fixed and recurring activities", () => {
         nsRecord([
           {
             key: "shorter",
-            label: "Keep the shorter Period 1",
+            label: "Keep the Shorter Period 1",
             changes: { Length__c: 1 }
           },
           {
@@ -509,7 +509,7 @@ describe("fixed and recurring activities", () => {
       };
       const shorter = spanChange(withBlocks([P1, P2, P3]), longer, terms);
       expect(shorter.actions.map((a) => a.label)).toEqual([
-        "Keep the shorter Period 1 – Period 2",
+        "Keep the Shorter Period 1 – Period 2",
         "Extend to Period 3"
       ]);
       expect(shorter.actions[0].changes).toEqual(nsRecord({ Length__c: 2 }));

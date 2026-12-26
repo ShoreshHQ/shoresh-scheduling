@@ -207,7 +207,7 @@ export const BuildScreen = (Base) =>
       return this.weekSources.length > 0;
     }
     get startFromLabel() {
-      return `Start from another ${this.t.sIn("Week")}`;
+      return `Start From Another ${this.t.s("Week")}`;
     }
     /**
      * What the week shown can start or copy from (WEEK-6.20); an answer for a week no longer shown
@@ -382,7 +382,7 @@ export const BuildScreen = (Base) =>
     /** The desktop's main action: "Set up <the first thing missing>". */
     get setUpFirstLabel() {
       const [first] = this.stillNeeded;
-      return first ? `Set up ${first.label}` : "";
+      return first ? `Set Up ${first.label}` : "";
     }
     get setUpFirstScreen() {
       const [first] = this.stillNeeded;
@@ -526,7 +526,7 @@ export const BuildScreen = (Base) =>
     }
     get applyLabel() {
       return this.otherWeeks.length
-        ? `Apply to other ${this.t.pIn("Week")}`
+        ? `Apply to Other ${this.t.p("Week")}`
         : null;
     }
     handleApply() {

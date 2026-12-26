@@ -1368,7 +1368,7 @@ export default class CampSetup extends LightningElement {
     return this.archivedSeasons.length > 0;
   }
   get bringBackLabel() {
-    return `Bring back ${this.seasonName}`;
+    return `Bring Back ${this.seasonName}`;
   }
   get campName() {
     const camp = this.camps.find((c) => c.Id === this.campId);
@@ -2231,7 +2231,7 @@ export default class CampSetup extends LightningElement {
       camp: "Camp",
       season: t.s("Season"),
       newSeason: `New ${t.sIn("Season")}`,
-      seasonActions: `${t.s("Season")} actions`,
+      seasonActions: `${t.s("Season")} Actions`,
       copySeason: `Copy this ${t.sIn("Season")}`,
       seasonName: `${t.s("Season")} name`,
       // A field's refusal names the field (word walk W4), never "Complete this field."
@@ -2241,7 +2241,7 @@ export default class CampSetup extends LightningElement {
       firstDayBad: "First day: not a date.",
       lastDayBad: "Last day: not a date.",
       editSeason: `Edit ${(this.setup && this.setup.season.Name) || t.sIn("Season")}`,
-      seasonDetails: `${t.s("Season")} details`,
+      seasonDetails: `${t.s("Season")} Details`,
       deleteSeason: `Delete ${t.sIn("Season")}`,
       createSeason: `Create ${t.sIn("Season")}`,
       newSeasonTitle: `Start a new ${t.sIn("Season")}`,
@@ -2249,7 +2249,7 @@ export default class CampSetup extends LightningElement {
       addWeek: `Add ${t.s("Week")}`,
       noWeeks: `No ${t.pIn("Week")} yet`,
       overlapsWeek: `Overlaps another ${t.sIn("Week")}`,
-      fillWeeks: `Fill in ${t.pIn("Week")} from the ${t.sIn("Season")} dates`,
+      fillWeeks: `Fill in ${t.p("Week")} From the ${t.s("Season")} Dates`,
       addProgram: `Add ${t.s("Program")}`,
       noPrograms: `No ${t.pIn("Program")} yet`,
       copiedFrom: `Copied from "${this.copiedFromName}".`,

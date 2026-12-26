@@ -99,8 +99,8 @@ describe("c-special-details: take off a day", () => {
     expect(
       all(element, "take-off").map((b) => b.getAttribute("aria-label"))
     ).toEqual([
-      "Take Visiting Day off Week 1 · Friday",
-      "Take Visiting Day off Week 2 · Tuesday"
+      "Take Visiting Day Off Week 1 · Friday",
+      "Take Visiting Day Off Week 2 · Tuesday"
     ]);
   });
 
