@@ -231,6 +231,43 @@ describe("Roots shows what is done, walked", () => {
         { at: "try/small/" }
       ));
 
+    it(`shows nothing built when the Medium camp first opens, though its trip weeks are kept started: ${where}`, () =>
+      chrome.walked(
+        size,
+        async (page) => {
+          await opened(page);
+          await page.waitForTimeout(2500);
+          // A trip week is a start button on both schedule screens, so no bar is dark and neither
+          // draft leads the Schedules pile.
+          const seen = await bars(page);
+          assert.ok(seen.length > 0, "the weeks are drawn");
+          assert.deepEqual(
+            seen.filter((one) => one === DARK),
+            [],
+            "no dark bar"
+          );
+          assert.deepEqual(await front(page), ["manualBuild"]);
+        },
+        { at: "try/medium/" }
+      ));
+
+    it(`shows this week in the highlight among the others: ${where}`, () =>
+      chrome.walked(
+        size,
+        async (page) => {
+          await opened(page);
+          await barsAre(page, [LIGHT, LIGHT, "fhl", ...many(5, LIGHT)]);
+          await pileAtRest(page);
+          await picture(page, `roots-${where}-6-this-week`);
+        },
+        {
+          at: "try/small/",
+          // Wednesday of Week 3 of Summer 2026 (Small's weeks start 22 June).
+          start: (page) =>
+            page.clock.setFixedTime(new Date("2026-07-08T10:00:00"))
+        }
+      ));
+
     it(`outlines the weeks only when there are none: ${where}`, () =>
       chrome.walked(
         size,

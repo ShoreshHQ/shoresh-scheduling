@@ -13,7 +13,7 @@ import {
   scheduleRow,
   weekInputs
 } from "./translate.ts";
-import { holdsPlaced } from "./placed.ts";
+import { builtWeeksOf, holdsPlaced } from "./placed.ts";
 import { refuseBySetup } from "./built-by-setup.ts";
 import { lockedWords } from "./hand-edits.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
@@ -102,11 +102,7 @@ async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
     thisWeekId: underWay?.id ?? null,
     shownWeekId: shown?.id ?? null,
     // Built: a schedule of the week holds a placed cell (RootsPlaced).
-    builtWeekIds: weeks
-      .filter(({ id }) =>
-        built.some((one) => one.week === id && holdsPlaced(one.days))
-      )
-      .map(({ id }) => id),
+    builtWeekIds: builtWeeksOf(weeks, built),
     soonWeekIds: weeks
       .filter(
         ({ startDate, endDate }) => startDate <= iso(7) && iso(0) <= endDate

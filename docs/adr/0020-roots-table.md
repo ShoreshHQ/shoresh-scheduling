@@ -34,7 +34,8 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    counts the director already knows. As built from the real data model:
    - **Weeks**: one bar per week, every week filled: a week set up (it always has its dates) the
      lighter fill (`f400`), a week with a schedule (a draft or a published one holding at least one placed cell: a week
-     generated and then cleared with Start over is not one) the darker (`f500`), this week in the
+     generated and then cleared with Start over is not one, nor, in the visitors' camps, a trip week
+     kept started, which both schedule screens show as their start button) the darker (`f500`), this week in the
      highlight; a set-up bar also has a visible edge (`s500`), so in forced colours it is an outline,
      a scheduled bar solid and this week's the system highlight; the season's first and last day; the year beside the name. Dashed
      bars are only for a camp with no weeks at all, so a finished set of weeks never looks empty

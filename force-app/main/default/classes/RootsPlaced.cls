@@ -32,9 +32,13 @@ public with sharing class RootsPlaced {
     return placed;
   }
 
-  /** Whether one saved day (or part of one) has a placed cell. One that can't be read has. */
+  /** Whether one saved day (or part of one, each part a whole grid of its own) has a placed cell. A blank one has none; one that can't be read has. */
   @TestVisible
   private static Boolean holds(String text) {
+    // A day with no grid text holds nothing (a blank is not something saved).
+    if (String.isBlank(text)) {
+      return false;
+    }
     ScheduleGrid grid;
     try {
       grid = ScheduleGrid.fromText(text);

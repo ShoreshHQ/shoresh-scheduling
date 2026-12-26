@@ -162,16 +162,26 @@
   stroke-width: 2;
 }
 
+/* More contrast asked for: a week set up has the dark edge (s700's), not the mid one. */
+@media (prefers-contrast: more) {
+  .f400.s500 {
+    stroke: var(--scheduler-shade);
+    stroke-opacity: 1;
+  }
+}
+
 /* Forced colours: a week set up is an outline, one with a schedule solid, this week the system
-   highlight (the palette's colours are set aside for the system's). */
+   highlight (the palette's colours are set aside for the system's). Every light strip and slice
+   (a plain f400: the season line's, the special events' weeks) is an outline too. */
 @media (forced-colors: active) {
-  .f400.s500,
+  .f400,
   .f500,
   .fhl {
     forced-color-adjust: none;
   }
-  .f400.s500 {
+  .f400 {
     fill: Canvas;
+    stroke: CanvasText;
   }
   .f500 {
     fill: CanvasText;

@@ -18,3 +18,17 @@ export const holdsPlaced = (days: readonly Day[]): boolean =>
       })
     )
   );
+
+/**
+ * The weeks (of those given, in their order) that have a schedule holding a placed cell: the Weeks
+ * card's dark bars (RootsTable.builtWeekIds). A draft holding only what setup lays down is none.
+ */
+export const builtWeeksOf = (
+  weeks: readonly { readonly id: string }[],
+  schedules: readonly { readonly week: string; readonly days: readonly Day[] }[]
+): string[] =>
+  weeks
+    .filter(({ id }) =>
+      schedules.some((one) => one.week === id && holdsPlaced(one.days))
+    )
+    .map(({ id }) => id);
