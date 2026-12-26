@@ -36,6 +36,7 @@ use crate::week_state::{Cell, Day, Group, Ledger, Period, Slot, Table, WeekState
 pub use days::{SearchMove, search_week};
 pub use open::{Cost, OpenCell, explain_open};
 pub use output::state;
+pub use proofs::days_proven_as_they_are;
 
 // GEN-8.17, "Step 8 budget": work counted in search steps (each decides one cell), and the ceiling
 // on cells looked at, both over the whole build.

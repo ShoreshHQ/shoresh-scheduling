@@ -11,6 +11,7 @@ import {
 import { identity } from "./engine.engine.grid.mjs";
 import { OPEN_WHY } from "./engine.engine.notes.mjs";
 import { NOW, nowOf } from "./engine.engine.progress.mjs";
+import { breakLastTies } from "./engine.engine.weekTies.mjs";
 import { fuller, importedFilled, sameFrame, seedFromImport } from "./engine.engine.weekFloor.mjs";
 import {
   minutes,
@@ -330,7 +331,13 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     const built = writeDays(settings, state);
     yield once && !state.leftForNeverBlank ? end : from + share;
     const check = checkModel(input, settings, state);
-    return { state, built, check, checked: checkWeek(built, check, words) };
+    return {
+      settings,
+      state,
+      built,
+      check,
+      checked: checkWeek(built, check, words)
+    };
   }
   // One build, and when the minimum repair left a cell for never-blank, the same again without
   // that leniency: the week kept is the one no worse (it meets more minimums, or as many with no
@@ -447,6 +454,13 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
   if (floorShare) {
     yield 1;
   }
+  // The last tie-breaks, on the week kept: nothing before it is decided by them (GEN-8.33).
+  const checksBefore = chosen.state.ledgers.ruleChecks;
+  if (breakLastTies(chosen.state.ledgers)) {
+    chosen.built = writeDays(chosen.settings, chosen.state);
+    chosen.checked = checkWeek(chosen.built, chosen.check, words);
+  }
+  ruleChecks += chosen.state.ledgers.ruleChecks - checksBefore;
   const { state, built, checked } = chosen;
   const result = {
     floor,

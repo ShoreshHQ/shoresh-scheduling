@@ -1,8 +1,9 @@
 //! What must hold of every week built, checked on camps nobody chose: every recorded week case, the
-//! seeded random camps ([`camps`]), camps whose keys tangle ([`tangled`]) and camps with a week
-//! imported over them ([`floors`]), many with little work to spend. The rules are [`rules`]'s: the
-//! director's cells stay, no limit is broken, every Open cell says why, the ledgers agree with the
-//! cells, the floor and the screen's bar say what is so, and the same camp gives the same week.
+//! seeded random camps ([`camps`]), camps whose keys tangle ([`tangled`]), camps with a week
+//! imported over them ([`floors`]) and camps with room to trade ([`roomy`]), many with little work
+//! to spend. The rules are [`rules`]'s: the director's cells stay, no limit is broken, every Open
+//! cell says why, the ledgers agree with the cells, the floor and the screen's bar say what is so,
+//! and the same camp gives the same week.
 //! These prove rules, not that a week is the one it was: which week a camp gets is held by the
 //! rulebook (`tests/rulebook.rs`), its run cases among it. The tests fail unless the random camps
 //! reach every odd thing they are for.
@@ -33,6 +34,7 @@ use crate::week_state::{Group, Id, WeekState};
 mod apart;
 mod camps;
 pub(crate) mod floors;
+mod roomy;
 mod rules;
 mod tangled;
 
@@ -122,6 +124,9 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
     if camp.get("replacedDates").is_some() {
         note("a special day".into());
     }
+    if rules::trades_last(camp, work) {
+        note("a last tie-break's trade".into());
+    }
     let of = |list: &str| camp[list].as_array().unwrap();
     if (of("groups").len(), of("activities").len()) == (6, 8) {
         note("6 groups, 8 activities".into());
@@ -162,7 +167,7 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
 /// Not "open searched": a day proven full leaves nothing that still fits, so only a camp whose
 /// cells can't be told apart says it (none of 60,000 random camps the door takes did), and the door
 /// refuses those (GEN-1.14).
-const MUST_REACH: [&str; 37] = [
+const MUST_REACH: [&str; 38] = [
     "ids Plain",
     "ids Twice",
     "ids Bars",
@@ -197,6 +202,7 @@ const MUST_REACH: [&str; 37] = [
     "left for never blank",
     "a last resort's trade",
     "a repair's trade",
+    "a last tie-break's trade",
     "open full",
     "6 groups, 8 activities",
     "4 blocks long",

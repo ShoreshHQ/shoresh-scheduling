@@ -33,6 +33,7 @@ import { NOW, nowOf } from "./engine.engine.progress.mjs";
  *   7 never blank ................. weekNeverBlank.js
  *   8 the floor ................... weekFloor.js, from engine.js: never emptier than the
  *                                   imported week (8.19-8.23)
+ *   8 the last tie-breaks ......... weekTies.js, from engine.js, on the week kept (8.33-8.34)
  *   9 write the why ............... checks.js, words.js
  * The ledgers every step shares: weekState.js.
  */
@@ -155,6 +156,8 @@ export function* scheduleWeekSteps(model, notes = {}) {
     cellKey: st.cellKey,
     actById: st.actById,
     openSlotByKey: st.openSlotByKey,
-    searchMoves: st.searchMoves
+    searchMoves: st.searchMoves,
+    // The ledgers whole, for the last tie-breaks (weekTies.js).
+    ledgers: st
   };
 }

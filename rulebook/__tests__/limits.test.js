@@ -117,7 +117,8 @@ const SAME = {
   "week_search/solver.rs": {
     PAUSE_EVERY: ["engine/weekSearch.js", "PAUSE_EVERY"],
     POLISH_WORK: ["engine/weekSearch.js", "POLISH_WORK"]
-  }
+  },
+  "week_ties.rs": { MOST_TIMES: ["engine/weekTies.js", "MOST_TIMES"] }
 };
 
 // Numbers no JavaScript file names.

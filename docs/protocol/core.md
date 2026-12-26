@@ -76,7 +76,7 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
 | CORE-1.32 | Spread across the week | How an activity's placements fall across a week's days for a group. Back-to-back days are fine; spread never costs a minimum or a High priority placement (Greg 2026-10-27).                                    | distribution                   |
 | CORE-1.33 | Measures               | Minimums met, priorities met, spread across the week (Greg 2026-10-27).                                                                                                                                         | the words listed in CORE-6.4   |
 | CORE-1.38 | Staff member           | A person who leads activities, in the Camp Setup list Staff. Named on activities, never scheduled: no shifts, time off or availability (ADR 0031 piece B).                                                      | counselor, instructor          |
-| CORE-1.39 | Who leads it           | The staff members named on an activity: none, one or more. They belong to the activity, not to each cell; the generator never reads them.                                                                       | assigned staff                 |
+| CORE-1.39 | Who leads it           | The staff members named on an activity: none, one or more. They belong to the activity, not to each cell; the generator reads them only so that its last tie-breaks add no line of CORE-6.20 (GEN-8.33).                                                                       | assigned staff                 |
 
 Each definition is the test: a screen, import or build that uses the word for anything else
 breaks the term.

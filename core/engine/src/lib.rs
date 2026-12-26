@@ -75,6 +75,7 @@ pub mod week_rules;
 pub mod week_run;
 pub mod week_search;
 pub mod week_state;
+mod week_ties;
 pub mod week_written;
 pub mod why;
 pub mod words;

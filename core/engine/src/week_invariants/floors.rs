@@ -213,6 +213,9 @@ fn reached(camp: &Value, work: u64, seen: &mut BTreeMap<String, u32>) {
     if work != RUN_WORK {
         note("short work");
     }
+    if rules::trades_last(camp, work) {
+        note("a last tie-break's trade");
+    }
     if used == "seeded" {
         let grid = &steps.iter().find(|s| s["step"] == "2").unwrap()["state"];
         let locked = locked_cells(camp);
@@ -245,7 +248,7 @@ fn locked_cells(camp: &Value) -> Vec<String> {
     .collect()
 }
 
-const MUST_REACH: [&str; 9] = [
+const MUST_REACH: [&str; 10] = [
     "none, null",
     "none, frame",
     "the first build as full",
@@ -253,6 +256,7 @@ const MUST_REACH: [&str; 9] = [
     "seeded, emptier",
     "seeded, null",
     "short work",
+    "a last tie-break's trade",
     "seeded, a held lock",
     "seeded, a locked Open cell",
 ];

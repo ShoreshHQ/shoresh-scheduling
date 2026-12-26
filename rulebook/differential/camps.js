@@ -8,6 +8,7 @@
  *      platform marks them placed, and an imported week to compare with and build from, of each
  *      shape in IMPORTS)
  * About half of them have places in areas of camp (AREAS).
+ * Every other four also have staff leading activities (withStaff).
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
@@ -212,6 +213,21 @@ function withAreas(spec, seed) {
   return { ...spec, locations, lifted };
 }
 
+/** The same camp with staff leading most activities, some leading several (GEN-8.33). */
+function withStaff(spec, seed) {
+  const r = mulberry32(seed * 15485863 + 13);
+  const staff = spec.activities
+    .filter((_, i) => i % 2 === 0)
+    .map((_, i) => ({ id: `staff${i}`, name: `Staff ${i}` }));
+  return {
+    ...spec,
+    activities: spec.activities.map((a) => ({
+      ...a,
+      leaders: r() < 0.8 ? [staff[Math.floor(r() * staff.length)]] : []
+    }))
+  };
+}
+
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
 export function seededCamp(seed) {
   const kind = KINDS[seed % KINDS.length];
@@ -223,7 +239,11 @@ export function seededCamp(seed) {
         : kind === "medium"
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
-  const spec = withAreas(plain, seed);
+  const placed = withAreas(plain, seed);
+  const spec =
+    Math.floor(seed / KINDS.length) % 2 === 1
+      ? withStaff(placed, seed)
+      : placed;
   const input = camp(spec);
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));

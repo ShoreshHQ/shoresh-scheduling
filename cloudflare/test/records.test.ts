@@ -136,7 +136,7 @@ describe("every rulebook week camp records can hold", () => {
 
   it("leaves out only these", () => {
     assert.deepEqual(dontFit, DONT_FIT);
-    assert.equal(fit.length, 361);
+    assert.equal(fit.length, 371);
   });
 
   for (const { id, ask, reply, camp } of fit) {
@@ -211,8 +211,8 @@ describe("every rulebook week camp records can hold", () => {
   }
 
   // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
-  it("setup stops four from being built; the rest are saved, 313 as the rulebook has them", () => {
-    assert.deepEqual({ kept, own }, { kept: 357, own: 313 });
+  it("setup stops four from being built; the rest are saved, 319 as the rulebook has them", () => {
+    assert.deepEqual({ kept, own }, { kept: 367, own: 319 });
   });
 });
 
