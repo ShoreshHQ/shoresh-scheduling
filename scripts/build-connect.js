@@ -169,7 +169,10 @@ function packageDir(name, from) {
   for (let dir = from; ; dir = path.dirname(dir)) {
     const here = path.join(dir, "node_modules", name);
     if (fs.existsSync(path.join(here, "package.json"))) return here;
-    if (path.dirname(dir) === dir) throw new Error(`${name} isn't installed`);
+    if (path.dirname(dir) === dir)
+      throw new Error(
+        `${name} isn't installed: run \`npm ci\` first, the connector's copy is built with the project's packages`
+      );
   }
 }
 // The LWC engine the views are built with: the one the project's `lwc` package names.

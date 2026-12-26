@@ -102,9 +102,12 @@ describe("the connector's version (API-1.156)", () => {
       expect(read("connect/connector.js")).toBe(
         fs.readFileSync(path.join(to, "connector.js"), "utf8")
       );
-      expect(fs.statSync(path.join(to, "connector.js")).mode & 0o111).not.toBe(
-        0
-      );
+      // Windows has no execute bit to keep.
+      if (process.platform !== "win32") {
+        expect(
+          fs.statSync(path.join(to, "connector.js")).mode & 0o111
+        ).not.toBe(0);
+      }
       expect(fs.existsSync(`${to}.building`)).toBe(false);
     } finally {
       fs.rmSync(to, { recursive: true, force: true });
