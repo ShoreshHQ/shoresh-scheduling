@@ -44,6 +44,8 @@ mod wording;
 #[cfg(test)]
 mod differential;
 #[cfg(test)]
+mod random;
+#[cfg(test)]
 pub(crate) mod reference;
 
 pub use answers::{Answer, Who, read_answers, text_or_empty, time};
