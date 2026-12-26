@@ -259,6 +259,9 @@ describe("machine-made mistakes, run on a made-up change", () => {
       "- `scripts/other.ts`: not in the code this tries"
     ]);
     expect(did.stdout).toContain("NO mistake tried in it: 6");
+    // The two left out are in start.ts and other.ts, which no test this runs could catch.
+    expect(did.stdout).toContain("try 2 of the 4 possible mistakes");
+    expect(did.stdout).toMatch(/^::warning title=TypeScript::ONLY PART/m);
   });
 
   it("an empty run says which changed files it says nothing about", () => {
@@ -268,7 +271,8 @@ describe("machine-made mistakes, run on a made-up change", () => {
     expect(did.stdout).toContain(
       "- `cloudflare/app/page/start.ts`: no test this runs loads it"
     );
-    expect(did.stdout).toContain("0 mistakes possible in the whole change");
+    expect(did.stdout).toContain("try 0 of the 1 possible mistakes");
+    expect(did.stdout).not.toContain("try all");
   });
 
   it("never calls a test that didn't finish caught", () => {

@@ -21,6 +21,8 @@ interface At {
 
 interface Drag {
   readonly source: HTMLElement;
+  /** What the finger touched (the source, or something in it): the browser's later events go there. */
+  readonly touched: Element;
   readonly carried: DataTransfer;
   readonly shown: HTMLElement;
   readonly offset: { readonly x: number; readonly y: number };
@@ -179,11 +181,28 @@ export function dragByTouch(document: Document): void {
     if (one.over) {
       send(drop && one.taken ? "drop" : "dragleave", one.over, one);
     }
+    // What listens on the dragged element itself hears it, as with a mouse. A cell drawn away from under
+    // the finger can't pass the end up the page, so what is under the finger now does that.
     send("dragend", one.source, one);
+    if (!one.source.isConnected) {
+      const under = [one.over, innermost(document, one.at)].find(
+        (it) => it?.isConnected
+      );
+      if (under) {
+        send("dragend", under, one);
+      }
+    }
   };
 
   const scroll = (): void => {
     if (!drag) {
+      return;
+    }
+    // The browser sends a finger's later events to the element it began on, and sends none once that
+    // element has left the page (the week drawn again): the drag ends with its cell, or with what
+    // was touched in it, finger still down.
+    if (!drag.source.isConnected || !drag.touched.isConnected) {
+      end(false);
       return;
     }
     if (scrollUnder(drag.over, drag.at)) {
@@ -192,10 +211,11 @@ export function dragByTouch(document: Document): void {
     scrolling = requestAnimationFrame(scroll);
   };
 
-  const pickUp = (source: HTMLElement, at: At): void => {
+  const pickUp = (source: HTMLElement, touched: Element, at: At): void => {
     const box = source.getBoundingClientRect();
     const one: Drag = {
       source,
+      touched,
       carried: new DataTransfer(),
       shown: copyOf(source),
       offset: { x: at.clientX - box.left, y: at.clientY - box.top },
@@ -237,13 +257,15 @@ export function dragByTouch(document: Document): void {
         .slice(0, source ? path.indexOf(source) : 0)
         .some((one) => getComputedStyle(one).touchAction === "none");
       const finger = event.target;
-      if (!source || own || !finger) {
+      // The innermost thing touched, inside any component: where the browser sends the finger's events.
+      const touched = event.composedPath()[0];
+      if (!source || own || !finger || !(touched instanceof Element)) {
         return;
       }
       const first = { clientX: touch.clientX, clientY: touch.clientY };
       const still = new AbortController();
       holding = setTimeout(() => {
-        pickUp(source, first);
+        pickUp(source, touched, first);
       }, HOLD);
       // On what was touched, and only while it is: elsewhere the browser scrolls without asking us.
       const listen = (
