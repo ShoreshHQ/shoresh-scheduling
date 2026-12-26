@@ -942,11 +942,11 @@ describe("the app, walked", () => {
       await page.getByRole("option", { name: "Next Summer" }).click();
       await page.locator('[data-id="edit-season"]').click();
       await page
-        .getByRole("button", { name: "Delete season", exact: true })
+        .getByRole("button", { name: "Delete Season", exact: true })
         .click();
       const sure = page
         .locator("dialog, [role=dialog], [role=alertdialog]")
-        .getByRole("button", { name: "Delete season" });
+        .getByRole("button", { name: "Delete Season" });
       await page
         .getByRole("heading", { name: "Delete Next Summer?" })
         .waitFor();
@@ -1395,8 +1395,8 @@ describe("the app, walked", () => {
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
             "▾",
-            "New season",
-            "Create season",
+            "New Season",
+            "Create Season",
             "Roots",
             "Import Last Year",
             "Sample camp (made up).xlsx",

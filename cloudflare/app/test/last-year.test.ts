@@ -484,7 +484,7 @@ describe("last year's schedules in Chrome", () => {
       await field("start").fill("2031-06-23");
       await field("end").fill("2031-08-15");
       await picture(page, "sample-1-season");
-      await page.getByRole("button", { name: "Create season" }).click();
+      await page.getByRole("button", { name: "Create Season" }).click();
       await page.locator('c-menu [data-screen="roots"]').click();
       await openLastYear(page);
       await give(page, readFileSync(SAMPLE));
