@@ -629,6 +629,33 @@ describe("Generate", () => {
     });
   }
 
+  it("a camp the core refuses: a plain sentence, never its code or the field it named", async () => {
+    const records = small();
+    const week = await opened(records, {
+      ...atOnce,
+      ask: (request) => {
+        const asked = JSON.parse(request) as {
+          call: string;
+          camp?: { groups: object[] };
+        };
+        // Two groups with one id (GEN-1.14).
+        asked.camp?.groups.push({ ...asked.camp.groups[0] });
+        const reply = replyTo(JSON.stringify(asked));
+        if (asked.call === "generate") {
+          assert.match(reply, /"field":"groups","says":"idTwice"/);
+        }
+        return Promise.resolve(reply);
+      }
+    });
+    await week.do("generate");
+    assert.deepEqual(shown(week.state).said, {
+      tone: "problem",
+      words: "Week 1 wasn't generated. Try again.",
+      needsFreshPage: false
+    });
+    assert.equal(records.saves, 0);
+  });
+
   it("Cancel stops the core, changes nothing, and a late answer is dropped", async () => {
     const { core, answer, hear, stops } = heldCore();
     const records = small();

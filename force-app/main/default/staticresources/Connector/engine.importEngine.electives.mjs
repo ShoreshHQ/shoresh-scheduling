@@ -390,7 +390,7 @@ function usableBlock(b) {
   return b && !b.leftOut && !b.untimed;
 }
 
-/** Block i begins when block i - 1 ends, or within passing time of it. */
+/** Block i of the regular day begins when block i - 1 ends, or within passing time of it. */
 function continues(t, i) {
   const before = t.blocks[i - 1];
   const block = t.blocks[i];
@@ -412,7 +412,8 @@ function doublePeriods(set, timetables) {
   for (const p of set.cells) {
     const t = timetables[p.timetable];
     for (const b of blocksOf(p)) {
-      if (!usableBlock(t.blocks[b])) {
+      // A special day's own block is no time block of the program, so nothing can link it.
+      if (!usableBlock(t.blocks[b]) || t.blocks[b].ownDay) {
         continue;
       }
       const key = `${p.timetable}|${p.day}|${p.week}|${p.group}`;
@@ -613,6 +614,10 @@ function setTime(set, ctx) {
   }
   const t = ctx.timetables[timetable];
   const run = [...runs][0].split(",").map(Number);
+  // INGEST-4.21: a special day's own block is no time block of the program.
+  if (run.some((b) => t.blocks[b].ownDay)) {
+    return null;
+  }
   // ELECT-7.5: back to back, as a double period is read (doublePeriods).
   if (run.some((b, i) => i > 0 && (b !== run[i - 1] + 1 || !continues(t, b)))) {
     return null;

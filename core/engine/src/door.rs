@@ -50,7 +50,7 @@ use serde_json::{Map, Value};
 use crate::canonical::canonical;
 use crate::failure::{Failure, Problem};
 use crate::progress::Listener;
-use crate::{at_camp, cell};
+use crate::{at_camp, cell, ids_apart};
 
 /// Answers one request. Never panics: a request it can't read is refused.
 pub fn answer(request: &str) -> String {
@@ -101,12 +101,18 @@ const ID_FIELDS: [&str; 15] = [
 /// link may hold the record itself (`staffMember`, a program's `division`), whose own id is
 /// checked in turn. So the two engines never meet a number id, which JavaScript would tell apart
 /// from the same digits as text (1 and "1") where Rust's week state keeps text.
+///
+/// GEN-1.14: and none holds a "|", which joins ids in the keys an answer is written with
+/// (`group|day|block`): with one inside an id, two cells could read as the same.
 fn ids_as_text(value: &Value) -> Result<(), Failure> {
     match value {
         Value::Array(items) => items.iter().try_for_each(ids_as_text),
         Value::Object(fields) => fields.iter().try_for_each(|(k, v)| {
             let id_field = ID_FIELDS.iter().find(|f| **f == k.as_str());
             match (id_field, v) {
+                (Some(field), Value::String(id)) if id.contains('|') => {
+                    Err(refused("idHoldsBar", Some(field)))
+                }
                 (Some(_), Value::Null | Value::String(_)) => Ok(()),
                 (Some(_), Value::Object(_)) if k != "id" && !k.ends_with("Id") => ids_as_text(v),
                 (Some(field), _) => Err(refused("idNotText", Some(field))),
@@ -125,6 +131,13 @@ fn object_of<'a>(request: &'a Value, name: &'static str) -> Result<&'a Value, Fa
         .ok_or_else(|| refused("requestMissing", Some(name)))?;
     ids_as_text(value)?;
     Ok(value)
+}
+
+/// The request's camp, its ids fit to tell its records and cells apart by (GEN-1.13, 1.14).
+fn camp_of(request: &Value) -> Result<&Value, Failure> {
+    let camp = object_of(request, "camp")?;
+    ids_apart::camp(camp)?;
+    Ok(camp)
 }
 
 fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
@@ -158,22 +171,22 @@ fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
         ))),
         // Protocol step 1: a camp read into what a build works from, as the step cases hold it.
         "readSetup" => {
-            let camp = object_of(&request, "camp")?;
+            let camp = camp_of(&request)?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
         }
         // Every protocol step of a Generate: step 1, each build's steps 2 to 8.10-8.18, the floor.
         "steps" => {
-            let camp = object_of(&request, "camp")?;
+            let camp = camp_of(&request)?;
             Ok(Value::Array(crate::steps::steps_of(camp)))
         }
         // What a Generate tells the screen as it builds, pause by pause (the progress cases).
         "progress" => {
-            let camp = object_of(&request, "camp")?;
+            let camp = camp_of(&request)?;
             Ok(Value::Array(crate::steps::progress_of(camp)))
         }
         // A whole Generate: the week built, as the week cases hold it, with the run's rule checks.
         "generate" => {
-            let camp = object_of(&request, "camp")?;
+            let camp = camp_of(&request)?;
             Ok(match listener {
                 Some(listener) => crate::week::generate_heard(camp, listener),
                 None => crate::week::generate(camp),
@@ -181,8 +194,9 @@ fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
         }
         // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
         "writeWhy" => {
-            let camp = object_of(&request, "camp")?;
+            let camp = camp_of(&request)?;
             let week = object_of(&request, "week")?;
+            ids_apart::week(week)?;
             let given = request.get("given");
             let locked = crate::setup::list(given.and_then(|g| g.get("locked")))
                 .iter()
@@ -354,6 +368,83 @@ mod tests {
                 "{camp}"
             );
         }
+    }
+
+    /// GEN-1.14: a camp whose records or cells can't be told apart is refused, naming the list,
+    /// whichever call takes it.
+    #[test]
+    fn gen_1_14_ids_tell_records_and_cells_apart() {
+        let refused = |says: &str, field: &str| {
+            format!(
+                r#"{{"failure":{{"kind":"refused","problem":{{"field":"{field}","says":"{says}"}}}}}}"#
+            )
+        };
+        let ask = |call: &str, camp: &str| {
+            answer(&format!(r#"{{"call":"{call}","camp":{camp},"week":{{}}}}"#))
+        };
+        let records = [
+            "groups",
+            "timeBlocks",
+            "activities",
+            "locations",
+            "fixedActivities",
+            "recurringActivities",
+        ];
+        for call in ["generate", "steps", "progress", "readSetup", "writeWhy"] {
+            for list in records {
+                let twice = format!(r#"{{"{list}":[{{"id":"a"}},{{"id":"b"}},{{"id":"a"}}]}}"#);
+                assert_eq!(ask(call, &twice), refused("idTwice", list));
+                for none in ["{}", r#"{"id":null}"#, r#"{"id":""}"#] {
+                    let missing = format!(r#"{{"{list}":[{{"id":"a"}},{none}]}}"#);
+                    assert_eq!(ask(call, &missing), refused("idMissing", list));
+                }
+            }
+            for week in ["days", "imported"] {
+                for list in ["blocks", "groups"] {
+                    let day = |ids: &str| {
+                        format!(r#"{{"{week}":[{{"dateValue":"2026-07-06","{list}":{ids}}}]}}"#)
+                    };
+                    assert_eq!(
+                        ask(call, &day(r#"[{"id":"a"},{"id":"a"}]"#)),
+                        refused("idTwice", list)
+                    );
+                    assert_eq!(
+                        ask(call, &day(r#"[{"id":"a"},{"name":"Bunk 1"}]"#)),
+                        refused("idMissing", list)
+                    );
+                }
+                let twice = r#"[{"dateValue":"2026-07-06"},{"dateValue":"2026-07-06"}]"#;
+                assert_eq!(
+                    ask(call, &format!(r#"{{"{week}":{twice}}}"#)),
+                    refused("dateTwice", week)
+                );
+            }
+            // A "|", in a record's own id or in one that names it.
+            assert_eq!(
+                ask(call, r#"{"groups":[{"id":"g|1"}]}"#),
+                refused("idHoldsBar", "id")
+            );
+            assert_eq!(
+                ask(call, r#"{"locks":[{"blockId":"0|b"}]}"#),
+                refused("idHoldsBar", "blockId")
+            );
+        }
+        // The week step 9 is given is held to it too.
+        assert_eq!(
+            answer(
+                r#"{"call":"writeWhy","camp":{},"week":{"days":[{"groups":[{"id":"g"},{"id":"g"}]}]}}"#
+            ),
+            refused("idTwice", "groups")
+        );
+        // What may rightly have no id, or share one: an item noted by name, offerings, programs,
+        // two days with no date, the same group on two days, a link to what setup no longer has.
+        let camp = r#"{"programs":[{"divisions":[]},{}],"electiveOfferings":[{"activity":"a"},{}],
+            "activities":[{"id":"a","location":"gone"}],"groups":[{"id":"a"}],
+            "days":[{"dateValue":"2026-07-06","groups":[{"id":"a"}],"blocks":[{"id":"a"}],
+                     "items":[{"kind":"S","name":"Fair"},{"kind":"S","name":"Fair"}],"rows":[""]},
+                    {"dateValue":"2026-07-07","groups":[{"id":"a"}],"blocks":[],"rows":[""]},
+                    {"dateValue":null},{}]}"#;
+        assert!(ask("readSetup", camp).starts_with(r#"{"answer":"#));
     }
 
     /// The rules areas' calls refuse a request they can't read, naming the field, with the

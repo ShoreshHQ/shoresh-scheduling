@@ -123,10 +123,10 @@ for (const [key, about, bunks, keptForRain] of [
           built.cells.filled >= built.cells.total * 0.97,
           `${week.name}: ${String(built.cells.filled)} of ${String(built.cells.total)}`
         );
+        // Changes of area (built.walks) are Build's Movement list, never something to look at.
         const toLookAt = [
           built.overlapping,
           built.leading,
-          built.walks,
           built.spread
         ].flatMap((lines) => lines ?? []);
         assert.ok(

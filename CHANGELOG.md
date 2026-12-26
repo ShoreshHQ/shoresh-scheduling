@@ -79,6 +79,14 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Last year's schedules, when two programs each have a day with its own times on the same day of a
+  week: a third program's groups are in the special day you choose, whichever it is. They were left
+  out when the second was chosen.
+- Import last year links an elective's double periods also when one day of the week has its own
+  times (a short Friday), and reads how long an activity runs the same way; importing the same
+  files again no longer adds a second copy of a week beside a special day (2026-12-25).
+- Roots shows the season as it is right after you undo or import on it, without leaving and coming
+  back; the keyboard stays where it was (2026-12-25).
 - When two time blocks or bunks in an imported week are kept as one, the week holds that block or
   bunk once, and whatever had no room is listed instead of going missing, also when the week is
   copied, restored or published (2026-12-25, #861).
