@@ -114,6 +114,32 @@ describe("style-drift: what is refused", () => {
     );
   });
 
+  it("a focus ring drawn by a box-shadow alone, which high contrast paints away", () => {
+    const ring = (rules) =>
+      findDrift(rules, "x.css").filter((f) => f.kind === "focus-shadow-only");
+    expect(
+      ring(
+        ".a:focus-visible { outline: none; box-shadow: var(--scheduler-focus-ring); }"
+      ).map((f) => f.value)
+    ).toEqual([".a:focus-visible"]);
+    // A transparent outline stays in high contrast: that is the cure.
+    expect(
+      ring(
+        ".a:focus-visible { outline: 2px solid transparent; box-shadow: var(--scheduler-focus-ring); }"
+      )
+    ).toEqual([]);
+    // Or one given there, for the same selector.
+    expect(
+      ring(
+        ".a:focus-visible { outline: none; box-shadow: var(--scheduler-focus-ring); } @media (forced-colors: active) { .a:focus-visible { outline: 2px solid Highlight; } }"
+      )
+    ).toEqual([]);
+    // Not a focus rule, or no shadow: left alone.
+    expect(
+      ring(".a:hover { outline: none; box-shadow: var(--scheduler-raise); }")
+    ).toEqual([]);
+  });
+
   it("an SVG's own raw colours in a template", () => {
     const html =
       '<svg>\n<path fill="#123456" stroke="red" />\n<path fill="none" stroke="currentColor" /></svg>';

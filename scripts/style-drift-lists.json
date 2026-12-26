@@ -351,6 +351,8 @@
       "raw-offset top: 3px"
     ],
     "force-app/main/default/lwc/buildPalette/buildPalette.css": [
+      "focus-shadow-only .filter:focus-visible { box-shadow }",
+      "focus-shadow-only .tile:focus-visible { box-shadow }",
       "raw-colour box-shadow: inset 0 0 0 1px rgba(38, 35, 27, 0.3), var(--scheduler-raise)",
       "raw-offset outline-offset: 1px",
       "raw-offset right: 6px",
@@ -358,6 +360,8 @@
       "raw-spacing padding: 0 3px"
     ],
     "force-app/main/default/lwc/choicesImport/choicesImport.css": [
+      "focus-shadow-only .done:focus-visible { box-shadow }",
+      "focus-shadow-only [data-card]:focus-visible { box-shadow }",
       "raw-colour box-shadow: inset 0 0 0 1px rgba(38, 35, 27, 0.3), var(--scheduler-raise)",
       "raw-corner border-radius: 6px",
       "raw-offset right: 6px",
@@ -373,6 +377,10 @@
       "raw-offset top: 6px"
     ],
     "force-app/main/default/lwc/electiveSeats/electiveSeats.css": [
+      "focus-shadow-only .clear-title:focus-visible { box-shadow }",
+      "focus-shadow-only .comment-button:focus-visible { box-shadow }",
+      "focus-shadow-only .lock-button:focus-visible { box-shadow }",
+      "focus-shadow-only .seat-cell:focus-visible { box-shadow }",
       "raw-corner border-radius: 1px",
       "raw-corner border-radius: 2px",
       "raw-offset bottom: 2px",
@@ -387,6 +395,9 @@
       "raw-offset bottom: -3px"
     ],
     "force-app/main/default/lwc/importScreen/importScreen.css": [
+      "focus-shadow-only .section-head:focus-visible { box-shadow }",
+      "focus-shadow-only .tile_button:focus-visible { box-shadow }",
+      "focus-shadow-only .title:focus-visible { box-shadow }",
       "old-palette box-shadow: inset 0 0 0 1px var(--scheduler-primary)",
       "raw-colour box-shadow: inset 0 0 0 1px rgba(38, 35, 27, 0.3), var(--scheduler-raise)",
       "raw-colour outline: 1.5px dashed rgba(38, 35, 27, 0.45)",
@@ -402,6 +413,8 @@
       "raw-spacing gap: 2px"
     ],
     "force-app/main/default/lwc/listImport/listImport.css": [
+      "focus-shadow-only .import-saved-head:focus-visible { box-shadow }",
+      "focus-shadow-only .import-title:focus-visible { box-shadow }",
       "raw-colour border-bottom: 1px solid rgba(128, 141, 116, 0.22)",
       "raw-colour border-color: rgba(38, 35, 27, 0.45)",
       "raw-colour border-left: 1px solid rgba(128, 141, 116, 0.22)",
@@ -467,18 +480,24 @@
       "raw-spacing scroll-margin-bottom: 5rem"
     ],
     "force-app/main/default/lwc/schedules/schedules.css": [
+      "focus-shadow-only .card:focus-visible { box-shadow }",
       "raw-corner border-radius: 8px",
       "raw-size font-size: 13px",
       "raw-spacing margin-bottom: 16px",
       "raw-spacing padding: 8px 12px"
     ],
     "force-app/main/default/lwc/specialDetails/specialDetails.css": [
+      "focus-shadow-only .open-schedule:focus-visible { box-shadow }",
+      "focus-shadow-only .panel-close:focus-visible { box-shadow }",
+      "focus-shadow-only .place-select:focus-visible { box-shadow }",
+      "focus-shadow-only .placed-off:focus-visible { box-shadow }",
       "raw-colour color: #fff",
       "raw-size font-size: 15px",
       "raw-size letter-spacing: -0.01em",
       "raw-size letter-spacing: 0.06em"
     ],
     "force-app/main/default/lwc/weekEditor/weekEditor.css": [
+      "focus-shadow-only .card:focus-visible { box-shadow }",
       "old-palette color: var(--scheduler-text-secondary)",
       "old-palette color: var(--scheduler-text-secondary)",
       "raw-colour background: var(--slds-g-color-brand-base-95, #eef4ff)",

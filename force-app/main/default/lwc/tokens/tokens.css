@@ -319,7 +319,7 @@
 }
 
 .scheduler-item:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -518,6 +518,7 @@ button.scheduler-pop-row:focus-visible {
 }
 
 button.scheduler-pop-row:focus-visible {
+  outline: 2px solid transparent;
   box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 

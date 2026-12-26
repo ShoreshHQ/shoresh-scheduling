@@ -90,7 +90,7 @@
 }
 
 .panel-close:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
   color: var(--scheduler-color-highlight);
 }
@@ -177,7 +177,7 @@
 }
 
 .period:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -229,7 +229,7 @@
 }
 
 .choice-delete:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -269,7 +269,7 @@
 }
 
 .add-choice:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 

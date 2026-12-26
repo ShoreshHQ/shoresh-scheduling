@@ -11,6 +11,8 @@
  * - raw-spacing: a length in margin, padding or gap (and in a custom property, where it would
  *   be passed along);
  * - raw-corner: a length in a border radius;
+ * - focus-shadow-only: a :focus rule that draws its ring with a box-shadow alone, which high
+ *   contrast paints away (give it `outline: 2px solid transparent`);
  * - raw-offset: a length in top, right, bottom, left, inset or outline-offset;
  * - raw-shadow: a shadow that is not a token and not a hairline (see HAIRLINE);
  * - old-palette: a colour from before the restyle (OLD_PALETTE);
@@ -299,11 +301,68 @@ function kindsOf(prop, value, inTokens) {
   return [...found];
 }
 
+const NO_OUTLINE = /^(none|0|initial|unset|revert)\b/i;
+
+/**
+ * A focus ring made only of a box-shadow: high contrast (forced colours) paints shadows away, so
+ * the ring vanishes. A rule for :focus, :focus-visible or :focus-within that sets a box-shadow
+ * needs an outline of its own (a transparent one shows in forced colours and nowhere else), here
+ * or in a forced-colors rule of the same file for the same selector.
+ */
+function focusShadowOnly(root, file, lineOffset) {
+  const decls = (rule, re) =>
+    rule.nodes.filter((d) => d.type === "decl" && re.test(d.prop));
+  const OUTLINE = /^outline(-style)?$/i;
+  const outlined = (rule) =>
+    decls(rule, OUTLINE).some((d) => !NO_OUTLINE.test(d.value.trim()));
+  const removed = (rule) =>
+    decls(rule, /^outline$/i).some((d) => NO_OUTLINE.test(d.value.trim()));
+  const forced = new Set();
+  const taken = new Set(); // selectors whose outline a rule takes away
+  const given = new Set(); // selectors that have one
+  root.walkRules((rule) => {
+    if (!rule.nodes) return;
+    const inForced =
+      rule.parent &&
+      rule.parent.type === "atrule" &&
+      /forced-colors/i.test(rule.parent.params);
+    for (const sel of rule.selectors.map((x) => x.trim())) {
+      if (outlined(rule)) {
+        given.add(sel);
+        if (inForced) forced.add(sel);
+      } else if (removed(rule)) taken.add(sel);
+    }
+  });
+  const out = [];
+  root.walkRules((rule) => {
+    if (!rule.nodes) return;
+    const shadow = decls(rule, /^box-shadow$/i).find(
+      (d) => !/^(none|inherit|initial|unset|revert)$/i.test(d.value.trim())
+    );
+    if (!shadow) return;
+    for (const sel of rule.selectors.map((x) => x.trim())) {
+      // A ring of a shadow only: the same selector's outline is taken away, and none comes back.
+      if (!/:focus(-visible|-within)?\b/.test(sel)) continue;
+      if (!taken.has(sel) || given.has(sel) || forced.has(sel)) continue;
+      out.push({
+        file,
+        line: shadow.source.start.line + lineOffset,
+        kind: "focus-shadow-only",
+        property: "box-shadow",
+        value: sel,
+        text: `${sel} { box-shadow }`
+      });
+    }
+  });
+  return out;
+}
+
 /** Findings of one stylesheet: { file, line, kind, property, value, text }. */
 function findDrift(text, file, lineOffset = 0) {
   const inTokens = file === TOKENS;
   const out = [];
   const root = postcss.parse(text, { from: file });
+  out.push(...focusShadowOnly(root, file, lineOffset));
   root.walkDecls((decl) => {
     const value = decl.value.replace(/\s+/g, " ").trim();
     for (const kind of kindsOf(decl.prop.toLowerCase(), value, inTokens)) {
@@ -437,6 +496,16 @@ function scanAll(root = ROOT) {
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const found = [];
   for (const f of styles) found.push(...findDrift(read(f), f));
+  // The tokens file may hold raw values, but its shared buttons' focus rings are read too.
+  if (fs.existsSync(path.join(root, TOKENS))) {
+    found.push(
+      ...focusShadowOnly(
+        postcss.parse(read(TOKENS), { from: TOKENS }),
+        TOKENS,
+        0
+      )
+    );
+  }
   for (const f of templates) {
     found.push(...findInTemplate(read(f), f), ...findSvgColours(read(f), f));
   }
@@ -620,6 +689,7 @@ module.exports = {
   findDrift,
   findInTemplate,
   findSvgColours,
+  focusShadowOnly,
   findInScript,
   judge,
   stillList,

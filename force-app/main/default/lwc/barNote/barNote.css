@@ -41,7 +41,7 @@
 }
 
 .words:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   border-radius: var(--scheduler-radius);
   box-shadow: var(--scheduler-focus-ring);
 }

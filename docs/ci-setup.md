@@ -345,7 +345,8 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `style=""`, static-resource sheet of ours or `cloudflare/app/page/*.css` may hold a raw text size,
   colour (hex, named, `rgb()`, also an SVG's `fill` and `stroke`), gap, corner or shadow, a place
   (`top`, `right`, `bottom`, `left`, `inset`, `outline-offset`), letter spacing, a colour from the
-  old palette, or Salesforce's
+  old palette, a focus ring drawn by `box-shadow` alone (high contrast paints shadows away: give
+  the rule `outline: 2px solid transparent`), or Salesforce's
   own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
   fallback; a style written as a string in a component's script (`el.style.top = "6px"`,
   `setProperty`, `cssText`, `style="..."`) is read too. 0, per cent, plain numbers and hairline
