@@ -272,6 +272,34 @@ private class AgentCampSetupTest {
     }
   }
 
+  // API-1.142: a date that doesn't exist is refused through Change season, never moved to one that does.
+  @IsTest
+  static void changeSeasonRefusesADateThatDoesNotExist() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Season__c season = season();
+      Test.startTest();
+      List<Object> refused = AgentAskFirstTestCalls.ask(
+        new AgentChangeSeason(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season.Name,
+          'fields' => new Map<String, Object>{ 'end_date' => '2026-02-30' },
+          'seen' => new Map<String, Object>{
+            'end_date' => String.valueOf(season.EndDate__c)
+          }
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1]).contains('as a date like'),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(season.EndDate__c, season().EndDate__c);
+    }
+  }
+
   // API-1.58
   @IsTest
   static void mergeIsTheSameLocationQuestionsWithThePlacesSeen() {
