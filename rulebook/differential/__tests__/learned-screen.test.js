@@ -59,8 +59,30 @@ function both(request) {
 
 const few = (list) => list.slice(0, 5);
 
-/** A key whose reading stops JavaScript: a program key, or a change|runsIn one. */
-const STOPPING_KEY = /"(a:)?(program|change\|runsIn)[|"]/;
+/** Every stored question a request holds: the one asked, a row's, and those of its lists. */
+function questionsOf(request) {
+  const out = [request.question, request.row && request.row.question];
+  for (const list of [request.rows, request.events, request.answers]) {
+    for (const item of Array.isArray(list) ? list : []) {
+      out.push(item && item.question);
+    }
+  }
+  return out.filter((q) => typeof q === "string");
+}
+
+/**
+ * Whether JavaScript stopping on this request is expected: one of its questions is a "program" key
+ * (no list of programs) or a "change|runsIn" key (no item or weeks), and the error is JavaScript
+ * reading a missing part (register 130). Nothing else is excused.
+ */
+export function stopsJavaScript(request, js) {
+  return (
+    /^threw: Cannot read properties of undefined \(reading '(split|includes)'\)$/.test(
+      js
+    ) &&
+    questionsOf(request).some((q) => /^(program|change\|runsIn)(\||$)/.test(q))
+  );
+}
 
 it("answers every recorded learned screen case the same", () => {
   const differ = [];
@@ -85,21 +107,17 @@ it(`answers seeded random requests the same, and reaches every rule (${SEEDS} se
   const pools = poolsOf(cases);
   const differ = [];
   const got = new Set();
-  // Where today's JavaScript stops with an error on a "program" key with no list of programs or a
-  // "change|runsIn" key with no item or weeks (register 130), the core names it by its parts or as
-  // none. Nothing to compare there: the core's own exact-answer tests hold those (requests.rs). Any
-  // other error in JavaScript, and any trap in the WebAssembly, is a failure.
+  // Where today's JavaScript stops reading a "program" or "change|runsIn" question (stopsJavaScript,
+  // register 130), the core names it by its parts or as none. Nothing to compare there: the core's
+  // own exact-answer tests hold those (requests.rs). Any other error in JavaScript, and any trap in
+  // the WebAssembly, is a failure (it differs from the core's answer).
   let stopped = 0;
   let asked = 0;
   for (let seed = FROM; seed < FROM + SEEDS; seed++) {
     for (const request of requestsOf(seed, pools)) {
       const { js, rust } = both(request);
       asked++;
-      if (
-        js.startsWith("threw: ") &&
-        !rust.startsWith("trapped: ") &&
-        STOPPING_KEY.test(JSON.stringify(request))
-      ) {
+      if (!rust.startsWith("trapped: ") && stopsJavaScript(request, js)) {
         stopped++;
         continue;
       }
@@ -128,4 +146,32 @@ it("compares answers byte for byte: one changed character is a difference", () =
   const { js, rust } = both(cases[0].ask);
   expect(js).toBe(rust);
   expect(canonical({ answer: JSON.parse(rust).answer, x: 1 })).not.toBe(rust);
+});
+
+it("excuses only a stop on a program or change|runsIn question", () => {
+  const stop = "threw: Cannot read properties of undefined (reading 'split')";
+  const withQuestion = (question) => ({ call: "learnedDescribe", question });
+  expect(stopsJavaScript(withQuestion("program|x"), stop)).toBe(true);
+  expect(stopsJavaScript(withQuestion("change|runsIn|a"), stop)).toBe(true);
+  expect(
+    stopsJavaScript(
+      { call: "learnedHistory", events: [{ question: "program" }] },
+      stop
+    )
+  ).toBe(true);
+  // A "program" field in the setup is no program question.
+  expect(
+    stopsJavaScript(
+      { call: "learnedDescribe", question: "kind|x", setup: { programs: [] } },
+      stop
+    )
+  ).toBe(false);
+  expect(stopsJavaScript(withQuestion("kind|Swim"), stop)).toBe(false);
+  expect(stopsJavaScript(withQuestion("program|x"), "threw: boom")).toBe(false);
+  expect(
+    stopsJavaScript(
+      withQuestion("program|x"),
+      "threw: Cannot read properties of undefined (reading 'map')"
+    )
+  ).toBe(false);
 });

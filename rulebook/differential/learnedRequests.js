@@ -652,11 +652,6 @@ export const MUST_REACH = [
   "choices:3"
 ];
 
-/**
- * Requests the random ones reach too rarely, each found by a machine-made mistake the random ones
- * missed. A save that undoes a forgotten pattern's marker while an older answer disagrees: the
- * pattern's band falls, but no demoted line (MEMO-4.1; the guard in the core's `patterns_after`).
- */
 function patternRows(list) {
   return {
     call: "learnedPatternRows",
@@ -671,6 +666,11 @@ function patternRows(list) {
   };
 }
 
+/**
+ * Requests the random ones reach too rarely, each found by a machine-made mistake the random ones
+ * missed. A save that undoes a forgotten pattern's marker while an older answer disagrees: the
+ * pattern's band falls, but no demoted line (MEMO-4.1; the guard in the core's `patterns_after`).
+ */
 export const PINNED = [
   {
     call: "learnedHistory",
