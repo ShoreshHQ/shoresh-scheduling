@@ -1997,7 +1997,8 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
       ["the file, a list", "file", () => LIST],
       ["the file, one that can't be read", "file", failing],
       ["the season's setup, which can't be read", getSetupToReview, failing],
-      ["what was answered before", getAnswers, () => []]
+      ["what was answered before", getAnswers, () => []],
+      ["what was answered before, which can't be read", getAnswers, failing]
     ])("shows nothing of it: %s", async (_, slow, answer) => {
       const element = await opened();
       await closedMeanwhile(element, slow, { holds: LIST, answer: answer() });
@@ -2019,6 +2020,26 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
         }
       });
       expect(shownOf(element)).toEqual([]);
+      finishNext([]);
+      await flush();
+      expect(rowsOf(element, "new")).toEqual(["Hiking"]);
+    });
+
+    it("never gives the next file's review its older setup", async () => {
+      const element = await opened();
+      let finishNext;
+      await closedMeanwhile(element, getSetupToReview, {
+        holds: LIST,
+        // As it was before: Hiking was still there.
+        answer: nsRecord({
+          ...SETUP,
+          activities: [{ ...SETUP.activities[0], Name: "Hiking" }]
+        }),
+        then: async () => {
+          finishNext = slowly(getAnswers);
+          await paste(element, ["Activity", "Hiking"].join("\n"));
+        }
+      });
       finishNext([]);
       await flush();
       expect(rowsOf(element, "new")).toEqual(["Hiking"]);

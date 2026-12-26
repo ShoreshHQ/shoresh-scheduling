@@ -106,13 +106,20 @@ export default class ListImport extends LightningElement {
   reviewSetup = null;
   reviewSeen = null;
 
-  /** The setup as it is now, with its stamp: read as a review starts, and after a change since. */
+  /**
+   * The setup as it is now, with its stamp: read as a review starts, and after a change since. One
+   * that comes once the list was closed, or another file is being read, isn't that review's: dropped.
+   */
   async readSetupToReview() {
     const season = this.setupNow.season;
-    this.reviewSetup = await getSetupToReview({
+    const ticket = this.readTicket;
+    const setup = await getSetupToReview({
       seasonId: season.Id,
       campId: season[FIELD.Season.Camp]
     });
+    if (ticket === this.readTicket) {
+      this.reviewSetup = setup;
+    }
   }
   @api terms;
   @api workbook = false;
@@ -479,11 +486,16 @@ export default class ListImport extends LightningElement {
         );
         return;
       }
-      const answers = await this.rememberedAnswers();
       if (isOver()) {
         return;
       }
-      this.answers = answers;
+      const remembered = await rememberedFor(this.setup, ({ campId }) =>
+        getAnswers({ campId })
+      );
+      if (isOver()) {
+        return;
+      }
+      this.answers = this.keepRemembered(remembered);
       this.sheet = null;
       this.recompute();
       this.stage = "review";
@@ -498,11 +510,7 @@ export default class ListImport extends LightningElement {
   }
 
   /** Column choices and answers this camp gave before (Greg: remembered per camp and screen). */
-  async rememberedAnswers() {
-    const { answers, notes, rows, unread } = await rememberedFor(
-      this.setup,
-      ({ campId }) => getAnswers({ campId })
-    );
+  keepRemembered({ answers, notes, rows, unread }) {
     if (unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
       this.error = saidWithCode(ANSWERS_UNREAD, unread);
