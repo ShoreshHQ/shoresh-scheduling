@@ -28,6 +28,17 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- An elective closed for a week is offered at no time that week. When Assign is pressed again, its
+  campers are placed by their own next choices, and nobody else moves; a camper with no choice left
+  is Not Placed. Build lists who moved. Finalized seats never change (2026-12-25).
+- Elective Seats and Clear use the schedule's own bar and grid. An elective opens over the whole
+  screen with its campers' names, Not Placed on the left and the other electives along the bottom;
+  a camper's name shows what they asked for and where they are (2026-12-25).
+- Undo and Redo work on Elective Seats, for moves and locks made by hand (2026-12-25).
+- On a schedule, bunk names and times stay in view as a week scrolls, and long names show whole
+  (2026-12-25).
+- When all else is equal, Generate gives a bunk the same activity on back-to-back days less often, then
+  changes its area less often (2026-12-25).
 - The sample camp in Getting started has a day that ends at 4:00 PM, every day of its week (2026-12-25).
 - Every schedule's bar is one line that fits its window: Week, Days, Daily, Bunk and Activity, then
   Build, Edit and Publish as menus. Edit holds undo (a Rebuild's and a Start Over's too), copy,
