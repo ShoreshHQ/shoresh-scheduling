@@ -15,7 +15,11 @@
   version first (CLOSE-4.5, CLOSE-5.2). Each one-block outdoor activity on that day switches
   indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities
   screen's order, that fits (one block long, set up for the group, runs then, not closed this week
-  nor at a location closed this week, has room, and not already the group's that day). One longer
+  nor at a location closed this week, has room, and not already the group's that day) and leaves
+  the group at or under that activity's most times a week, counting its whole week as it stands;
+  only when none does, to the first that fits over it (still shown in the problems list). An
+  activity set to at most 0 times a week is never taken this way: it is for placing by hand or as
+  a chosen rain plan. One longer
   than one time block, a locked cell and a group away from camp stay as they are; one that nothing
   indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full:
   choose another". "Rain plan full" lines are for the person to decide; tell them, don't move things yourself.

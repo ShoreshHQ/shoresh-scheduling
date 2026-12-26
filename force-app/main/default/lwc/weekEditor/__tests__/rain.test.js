@@ -361,6 +361,208 @@ describe("planRain", () => {
     ).toEqual([{ g: 0, b: 1, from: "soccer", to: "gym" }]);
   });
 
+  // CLOSE-4.9: never twice in a day, in the ways a director could meet it (Greg: "Badgers got
+  // board games twice on rainy day"). Soccer and Archery are outdoors with the same rain plan,
+  // Board games, a rain-only activity (at most 0 times a week).
+  describe("never twice in a day", () => {
+    const items = [
+      { kind: "A", id: "soccer", name: "Soccer" },
+      { kind: "A", id: "archery", name: "Archery" },
+      { kind: "A", id: "board", name: "Board games" },
+      { kind: "A", id: "art", name: "Art" },
+      { kind: "F", id: "f9", name: "Board games" },
+      { kind: "S", id: "ev9", name: "Board games" },
+      { kind: "E", id: "a0E000000000002", name: "Chugim" }
+    ];
+    const records = nsRecord({
+      activities: [
+        {
+          Id: "soccer",
+          Name: "Soccer",
+          Outdoor__c: true,
+          RainPlan__c: "board",
+          NoGroupLimit__c: true
+        },
+        {
+          Id: "archery",
+          Name: "Archery",
+          Outdoor__c: true,
+          RainPlan__c: "board",
+          NoGroupLimit__c: true
+        },
+        {
+          Id: "board",
+          Name: "Board games",
+          NoGroupLimit__c: true,
+          TimesPerWeekMax__c: 0
+        },
+        { Id: "art", Name: "Art", NoGroupLimit__c: true }
+      ]
+    }).activities;
+    const dayOf = (rows, date = "2026-06-29") => ({
+      ...day(rows, date),
+      groups: GROUPS.slice(0, 1),
+      items
+    });
+    const model = (d, places) =>
+      rainModel(
+        {
+          activityRecords: records,
+          locationRecords: [],
+          fixedActivityRecords: [],
+          recurringActivityRecords: [],
+          otherPrograms: [],
+          activities: [{ id: "board" }, { id: "art" }]
+        },
+        [d],
+        places
+      );
+    const startsOf = (d, switches) => {
+      const row = slots(d, 0).map((slot) => slot);
+      switches.forEach((sw) => {
+        row[sw.b] = `A:${sw.to}`;
+      });
+      return row.filter((slot) => slot.startsWith("A:"));
+    };
+
+    it("two outdoor activities with one rain plan: the second goes elsewhere", () => {
+      const d = dayOf(["1,2,"]);
+      const { switches } = planRain(d, model(d));
+      expect(switches).toEqual([
+        { g: 0, b: 0, from: "soccer", to: "board" },
+        { g: 0, b: 1, from: "archery", to: "art" }
+      ]);
+    });
+
+    it("pressed twice, the second press changes nothing and repeats nothing", () => {
+      const d = dayOf(["1,2,"]);
+      const first = planRain(d, model(d)).switches;
+      const after = dayOf(["3,4,"]);
+      expect(first.map((x) => x.to)).toEqual(["board", "art"]);
+      expect(planRain(after, model(after)).switches).toEqual([]);
+    });
+
+    it("a hand-placed rain plan the same day is counted, and so is one a lock holds", () => {
+      const d = dayOf(["3,2,"]);
+      expect(planRain(d, model(d)).switches).toEqual([
+        { g: 0, b: 1, from: "archery", to: "art" }
+      ]);
+      const locked = dayOf(["3,2,"]);
+      const result = planRain(locked, model(locked), {
+        isLocked: (g, b) => b === 0
+      });
+      expect(result.switches).toEqual([
+        { g: 0, b: 1, from: "archery", to: "art" }
+      ]);
+    });
+
+    it("an elective set offering the same activity is not counted: no rule covers it", () => {
+      // Bunk 1 has Chugim in Period 2, offering Board games at the Game lounge. Soccer in Period 1
+      // goes to Board games all the same: CLOSE-4.9 counts the activities a bunk is given, not an
+      // elective's offerings (a camper may take it in both).
+      const d = dayOf(["1,7,"]);
+      const places = new Map([
+        [
+          "a0E000000000002",
+          [{ activityId: "board", locationId: null, sessionOf: () => "x" }]
+        ]
+      ]);
+      expect(planRain(d, model(d, places)).switches).toEqual([
+        { g: 0, b: 0, from: "soccer", to: "board" }
+      ]);
+    });
+
+    it("a fixed activity or an event of the same name is another thing", () => {
+      const d = dayOf(["1,5,"]);
+      expect(planRain(d, model(d)).switches).toEqual([
+        { g: 0, b: 0, from: "soccer", to: "board" }
+      ]);
+      const e = dayOf(["1,6,"]);
+      expect(startsOf(e, planRain(e, model(e)).switches)).toEqual(["A:board"]);
+    });
+  });
+
+  // CLOSE-4.9: the fallback keeps each bunk at or under an activity's weekly maximum.
+  describe("the weekly maximum", () => {
+    const limited = (changes) => ({
+      activityRecords: withArt.activityRecords.map((r) => {
+        return changes[r.Id] ? { ...r, ...nsRecord(changes[r.Id]) } : r;
+      }),
+      locationRecords: withArt.locationRecords,
+      // The Activities screen lists Gym games first, then Art.
+      activities: [{ id: "gym" }, { id: "art" }]
+    });
+    // Item 9 here is Art.
+    const withItems = (d) => ({
+      ...d,
+      items: [...ITEMS, { kind: "A", id: "art", name: "Art" }]
+    });
+    const most = (n) => ({ TimesPerWeekMax__c: n });
+    // Monday has Hiking (no rain plan) for Bunk 1 in Period 2; Tuesday is the rest of the week.
+    const run = (extra, tuesday = [",,", ",,", ",,", ",,"]) => {
+      const monday = withItems(day([",3,", ",,", ",,", ",,"]));
+      const week = [monday, withItems(day(tuesday, "2026-06-30"))];
+      return planRain(monday, rainModel(draft(extra), week), { week });
+    };
+
+    it("skips an indoor activity the bunk already has its most of, and takes the next that fits", () => {
+      const extra = limited({ gym: most(1) });
+      // Bunk 1 had Gym games on Tuesday: its one time. Hiking goes to Art, not a second Gym games.
+      expect(run(extra, ["2,,", ",,", ",,", ",,"]).switches).toEqual([
+        { g: 0, b: 1, from: "hike", to: "art" }
+      ]);
+      // Without that Tuesday, Gym games is still under its limit and is first.
+      expect(run(extra).switches).toEqual([
+        { g: 0, b: 1, from: "hike", to: "gym" }
+      ]);
+    });
+
+    it("when every indoor activity that fits is over, takes the first of them, as before", () => {
+      const extra = limited({ gym: most(1), art: most(1) });
+      expect(run(extra, ["2,9,", ",,", ",,", ",,"]).switches).toEqual([
+        { g: 0, b: 1, from: "hike", to: "gym" }
+      ]);
+    });
+
+    it("counts the bunk's own week, not another bunk's", () => {
+      expect(
+        run(limited({ gym: most(1) }), [",,", "2,,", ",,", ",,"]).switches
+      ).toEqual([{ g: 0, b: 1, from: "hike", to: "gym" }]);
+    });
+
+    it("never takes an activity at most 0 times a week by itself, but keeps a chosen rain plan that is one", () => {
+      // Gym games is for placing by hand: Hiking skips it for Art, and stays when nothing else fits.
+      expect(run(limited({ gym: most(0) })).switches).toEqual([
+        { g: 0, b: 1, from: "hike", to: "art" }
+      ]);
+      const only = run(limited({ gym: most(0), art: most(0) }));
+      expect(only.switches).toEqual([]);
+      expect(only.noPlan).toEqual([{ g: 0, b: 1 }]);
+      // Soccer's chosen rain plan is Gym games: it goes there at 0 times a week, or over.
+      const monday = day([",1,", ",,", ",,", ",,"]);
+      const week = [monday];
+      expect(
+        planRain(monday, rainModel(draft(limited({ gym: most(0) })), week), {
+          week
+        }).switches
+      ).toEqual([{ g: 0, b: 1, from: "soccer", to: "gym" }]);
+    });
+
+    it("works the same without the week given (the day alone)", () => {
+      const monday = day([",3,", ",,", ",,", ",,"]);
+      expect(
+        planRain(monday, rainModel(draft(limited({})), [monday])).switches
+      ).toEqual([{ g: 0, b: 1, from: "hike", to: "gym" }]);
+    });
+
+    it("gives the same switch every time (CLOSE-5.1)", () => {
+      const extra = limited({ gym: most(1) });
+      expect(run(extra, ["2,,", ",,", ",,", ",,"])).toEqual(
+        run(extra, ["2,,", ",,", ",,", ",,"])
+      );
+    });
+  });
+
   // CLOSE-5.1
   it("the same day always gives the same switch", () => {
     const rows = [",1,", ",1,", ",1,", ",1,"];
@@ -481,6 +683,33 @@ describe("the rainy day as a tool", () => {
     ];
     const result = toolRuns(tool(days), days);
     expect(result.runs.every((run) => run.day === 0)).toBe(true);
+  });
+
+  // CLOSE-4.9: the tool gives planRain the whole week, so another day's Gym games counts.
+  it("counts the bunk's whole week for an activity's weekly maximum", () => {
+    const limited = {
+      activityRecords: [
+        ...RECORDS.activities.map((r) => {
+          return r.Id === "gym"
+            ? { ...r, ...nsRecord({ TimesPerWeekMax__c: 1 }) }
+            : r;
+        }),
+        ...nsRecord({
+          activities: [{ Id: "art", Name: "Art", NoGroupLimit__c: true }]
+        }).activities
+      ],
+      activities: [{ id: "gym" }, { id: "art" }]
+    };
+    // Hiking has no rain plan. Bunk 1 had Gym games on Tuesday, its one time: Hiking goes to
+    // Art, not a second Gym games.
+    const days = [
+      day([",3,", ",,", ",,", ",,"]),
+      day(["2,,", ",,", ",,", ",,"], "2026-06-30")
+    ];
+    const t = tool(days, { model: rainModel(draft(limited), days) });
+    expect(toolRuns(t, days).rain.switches).toEqual([
+      { g: 0, b: 1, from: "hike", to: "art" }
+    ]);
   });
 
   it("a cell locked when it was chosen stays, and is counted", () => {

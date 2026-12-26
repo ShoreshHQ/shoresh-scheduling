@@ -7,8 +7,11 @@
  * - `spans`: it runs longer than one time block, so it is left as it is;
  * - `locked`: a cell the director locked (Generated Schedule): a Lock beats a switch, as it beats
  *   a paste (ADR 0008 part 9);
- * - `switches`: it switches indoors: to its rain plan when that fits, or else to the first indoor
- *   activity in the Activities screen's order that fits (CLOSE-4.9);
+ * - `switches`: it switches indoors: to its rain plan when that fits (the director's choice,
+ *   over its weekly maximum or not), or else to the first indoor activity in the Activities
+ *   screen's order that fits and keeps the bunk at or under that activity's weekly maximum
+ *   (its whole week as it stands, `options.week`), and only when none does, the first that fits
+ *   over it. An activity at most 0 times a week is never taken from the list (CLOSE-4.9);
  * - `full`: it has an indoor rain plan but nothing indoors fits. It keeps its activity and gets
  *   the "Rain plan full" mark;
  * - `noPlan`: it has no rain plan, or its rain plan is outdoors too, and nothing indoors fits.
@@ -42,7 +45,7 @@ export const RAIN_PLAN_FULL = "Rain plan full: choose another";
  * tool's description (connect/capabilities.js) and the skill's special-days note say it. A test
  * holds both to this text, so a change to the rule here fails until they say it too.
  */
-export const RAINY_DAY_RULE = `Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen's order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group's that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "${RAIN_PLAN_FULL}".`;
+export const RAINY_DAY_RULE = `Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen's order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group's that day) and leaves the group at or under that activity's most times a week, counting its whole week as it stands; only when none does, to the first that fits over it (still shown in the problems list). An activity set to at most 0 times a week is never taken this way: it is for placing by hand or as a chosen rain plan. One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "${RAIN_PLAN_FULL}".`;
 
 const never = () => false;
 
@@ -110,6 +113,8 @@ export function rainModel(draft, weekDays, electivePlaces = new Map()) {
       outdoor: Boolean(r[FIELD.Activity.Outdoor]),
       rainPlanId: r[FIELD.Activity.RainPlan] || null,
       atOnce: read ? read.atOnce : 1,
+      // Its most times a week for a bunk: null for no limit (the checks' weeklyMax).
+      max: read ? read.max : null,
       locationId: read ? read.locationId : null,
       span: read ? read.span : 1
     });
@@ -174,7 +179,7 @@ export function rainModel(draft, weekDays, electivePlaces = new Map()) {
  * b, activityId }], noPlan, spans, locked: [{ g, b }] }.
  */
 export function planRain(day, model, options = {}) {
-  const { skip = never, isAway = never, isLocked = never } = options;
+  const { skip = never, isAway = never, isLocked = never, week } = options;
   const result = { switches: [], full: [], noPlan: [], spans: [], locked: [] };
   if (!day || day.problem || !day.rows) {
     return result;
@@ -249,6 +254,18 @@ export function planRain(day, model, options = {}) {
     })
   );
 
+  // How many times each group has each activity in the week as it stands ("group Id|activity
+  // Id"), as the weekly maximum counts it (checks.js weeklyMax): the whole week when given, else
+  // the day alone. Cells this switch changes are on this day, and a bunk has an activity once a
+  // day, so a switch never adds to a count it reads later.
+  const times = new Map();
+  placementsOf(week || [day])
+    .filter((p) => p.kind === "A")
+    .forEach((p) => {
+      const key = `${p.groupId}|${p.id}`;
+      times.set(key, (times.get(key) || 0) + 1);
+    });
+
   const weekday = weekdayOf(day.dateValue);
   candidates.forEach((c) => {
     const groupId = day.groups[c.g].id;
@@ -276,13 +293,27 @@ export function planRain(day, model, options = {}) {
         (fit === null || there < fit)
       );
     };
-    const to = [c.named, ...model.indoor].find(
-      (id) => id && model.indoor.includes(id) && fits(id)
+    // The rain plan is the director's choice: first, over its limit or not. Otherwise the
+    // first indoor activity that fits and leaves the bunk at or under its weekly maximum, and
+    // only when none does, the first that fits over it (CLOSE-4.9). An activity at most 0 times
+    // a week is for placing by hand or as a chosen rain plan, never taken from the list
+    // (LOCK-4.12, GEN-7.3).
+    const under = (id) => {
+      const { max } = model.activities.get(id);
+      return max === null || (times.get(`${groupId}|${id}`) || 0) < max;
+    };
+    const others = model.indoor.filter(
+      (id) => model.activities.get(id).max !== 0 && fits(id)
     );
+    const to =
+      c.named && model.indoor.includes(c.named) && fits(c.named)
+        ? c.named
+        : others.find(under) || others[0];
     if (to) {
       result.switches.push({ g: c.g, b: c.b, from: c.activityId, to });
       book(c.b, to);
       hold(c.g, `A:${to}`);
+      times.set(`${groupId}|${to}`, (times.get(`${groupId}|${to}`) || 0) + 1);
     } else {
       if (c.named) {
         result.full.push({ g: c.g, b: c.b, activityId: c.activityId });

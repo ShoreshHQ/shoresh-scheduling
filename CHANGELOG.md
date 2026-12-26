@@ -28,6 +28,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Rainy day no longer puts a bunk over an activity's weekly limit when another indoor activity would keep it under; the rain plan you chose still goes first, and an activity set to 0 times a week is never picked for you (2026-12-26).
 - An elective closed for a week is offered at no time that week. When Assign is pressed again, its
   campers are placed by their own next choices, and nobody else moves; a camper with no choice left
   is Not Placed. Build lists who moved. Finalized seats never change (2026-12-25).

@@ -50,7 +50,13 @@ step, sees what changed and what couldn't, and can undo it.
    otherwise to the first indoor activity in the Activities screen's order that fits. An activity
    fits when it is one block long, set up for the bunk ("who can do it"), not closed this week
    nor at a place closed this week (CLOSE-4.2), has room (choice 4), and is not already the
-   bunk's that day, counting the cells switched before it. This holds for a cell without a rain
+   bunk's that day, counting the cells switched before it. Of those, the first that leaves the
+   bunk at or under that activity's most times a week (its whole week as it stands) is taken, and
+   only when none does, the first over it, which stays in the problems list (Greg, 2026-12-26: a
+   rainy day put 7 cells over their weekly limit on Medium Camp). The rain plan itself is the
+   director's choice and stays first, over its limit or not. An activity at most 0 times a week is
+   never taken from the list: it is for placing by hand or as a chosen rain plan (LOCK-4.12,
+   GEN-7.3). This holds for a cell without a rain
    plan too; a cell nothing fits keeps its activity, marked full when it has an indoor rain plan
    and counted as "without a rain plan" when it has none. Manual Build's draft carries the week's
    closed activities and places for this (`DraftView.closed`); Generated already reads them.
