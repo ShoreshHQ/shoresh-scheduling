@@ -1,6 +1,6 @@
 /**
  * Undo and Redo: the last 50 changes made by hand on this screen, each with its words and the locks
- * it found and left. Today's: weekEditor/history.js, and handEditSave.js for the locks.
+ * it found and left. Today's: undo/history.js, and handEditSave.js for the locks.
  */
 import type { Item } from "../records/records.ts";
 import { takenBack, type Stretch } from "./runs.ts";

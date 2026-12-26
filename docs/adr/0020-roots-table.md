@@ -141,9 +141,9 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    its heading on the way out. A hand card (choice 10) travels the same way, its own face on the
    sheet; going back from the screen it opened lands on that hand card while the hand still
    holds it (the hand holds still until the journey is over), else on the screen's own card. ‹ Roots is on the rail of every setup screen with a card on Roots
-   (the eleven setup lists, Camp words) and Elective seats, right after the screen's unseen name, so Tab from the heading reaches it first.
-   Generated Schedule, Manual Build and Saved versions go back by the menu's Roots alone (Greg
-   2026-12-25: their bar is one line).
+   (the eleven setup lists, Camp words), right after the screen's unseen name, so Tab from the heading reaches it first.
+   Generated Schedule, Manual Build, Saved versions and Elective seats go back by the menu's Roots
+   alone (Greg 2026-12-25: their bar is one line).
    Screens with no card keep what they had: Import last year its own Roots, the Schedules
    doorway and Bring in choices the menu's Roots; Elective seats' end-of-season Clear, which takes
    over its rail, keeps its own Cancel. Nothing may hold the journey's frames: the page hands

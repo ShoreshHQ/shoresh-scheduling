@@ -412,6 +412,48 @@ private class AgentElectiveSeatsTest {
     }
   }
 
+  // ELECT-5.2, LOCK-4.13: a locked seat isn't moved, by an AI or on screen, until it is unlocked.
+  @IsTest
+  static void aLockedSeatIsNotMovedUntilUnlocked() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Assignment__c first = AgentElectivesTestData.seats()[0];
+      update new Assignment__c(Id = first.Id, Locked__c = true);
+      Test.startTest();
+      Decimal revision = AgentElectivesTestData.revision();
+      List<Object> refused = move('Synthetic Camper 1', 'Archery');
+      ElectiveSeatChange.ChangeRequest request = new ElectiveSeatChange.ChangeRequest();
+      request.runId = AgentElectivesTestData.runId;
+      request.revision = revision;
+      request.camperId = AgentElectivesTestData.campers[0];
+      request.day = AgentElectivesTestData.MONDAY;
+      request.blockId = AgentElectivesTestData.ids.get('Period 1');
+      request.offeringId = AgentElectivesTestData.ids.get('Archery');
+      String screen;
+      try {
+        ElectiveSeatsController.changeSeat(JSON.serialize(request));
+      } catch (Exception e) {
+        screen = ScreenErrors.words(e);
+      }
+      Id held = AgentElectivesTestData.seats()[0].Offering__c;
+      Decimal unchanged = AgentElectivesTestData.revision();
+      update new Assignment__c(Id = first.Id, Locked__c = false);
+      List<Object> done = move('Synthetic Camper 1', 'Archery');
+      Test.stopTest();
+      String words = 'Locked: Synthetic Camper 1 · Monday · Period 1';
+      Assert.areEqual(words, screen);
+      // Refused, as a locked schedule cell is; not a conflict: nobody changed it since.
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1]).contains(words),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(AgentElectivesTestData.ids.get('Drama'), held);
+      Assert.areEqual(revision, unchanged, 'nothing changed');
+      Assert.areEqual(200, done[0], String.valueOf(done[1]));
+    }
+  }
+
   // ELECT-4.5, API-1.68: a move into a full offering goes through, locked, and the offering is
   // said over its seats, on screen and to the AI (Greg, 2026-11-07).
   @IsTest

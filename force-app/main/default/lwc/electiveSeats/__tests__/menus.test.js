@@ -89,22 +89,14 @@ describe("Elective seats' menus, open", () => {
     const element = await render(assignedView({ scheduleChanged: true }));
     await open($(element, 'c-rail-pop[data-id="build-menu"]'));
     await expect(element).toBeAccessible();
-    await open($(element, 'c-rail-pop[data-id="state"]'));
+    await open($(element, 'c-rail-pop[data-id="primary"]'));
     expect($(element, '[data-id="state-note"]')).not.toBeNull();
-    await expect(element).toBeAccessible();
-  });
-
-  it("a camper's Move to… is a menu of items inside the roster's list", async () => {
-    const element = await render(assignedView());
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
-    await open(element.shadowRoot.querySelectorAll("c-rail-pop.move")[1]);
     await expect(element).toBeAccessible();
   });
 
   it("a final run's Download is a menu of items", async () => {
     const element = await render(finalView());
-    await open($(element, 'c-rail-pop[data-id="download"]'));
+    await open($(element, 'c-rail-pop[data-id="primary"]'));
     await expect(element).toBeAccessible();
   });
 });
