@@ -7,59 +7,69 @@ import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { changeKept, type InTab } from "./kept-in-tab.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
+interface Seat {
+  readonly camper: string;
+  readonly offering: string;
+}
+interface Season {
+  readonly setup: { readonly weekExceptions: readonly object[] };
+}
+
 /** The elective most campers are in is closed that week, with this many of them still in it. */
-const closeWith = (page: Page, left: number): Promise<number> =>
-  page.evaluate((many) => {
-    interface Seat {
-      camper: string;
-      offering: string;
-    }
-    interface Kept {
-      camp: { seasons: { setup: { weekExceptions: object[] } }[] };
-      rows: { kind: string; row: object | null }[];
-    }
-    const key =
-      Object.keys(sessionStorage).find((one) => one.startsWith("app-kept")) ??
-      "";
-    const all = JSON.parse(sessionStorage.getItem(key) ?? "") as Kept;
-    const of = (kind: string): object[] =>
-      all.rows.flatMap((one) =>
-        one.kind === kind && one.row !== null ? [one.row] : []
-      );
-    const [run] = of("electiveRuns") as { week: string }[];
-    const inEach = new Map<string, Seat[]>();
-    for (const seat of of("seats") as Seat[]) {
-      inEach.set(seat.offering, [...(inEach.get(seat.offering) ?? []), seat]);
-    }
-    const [most, other] = [...inEach].sort(
-      ([, a], [, b]) => b.length - a.length
+function closeWith({ camp, rows }: InTab, many: number): InTab {
+  const of = (kind: string): object[] =>
+    rows.flatMap((one) =>
+      one.kind === kind && one.row !== null ? [one.row] : []
     );
-    // One seat for each camper stays: that many campers are moved, not that many seats.
-    const staying = new Set<string>();
-    for (const seat of most?.[1] ?? []) {
-      if (staying.size < many && !staying.has(seat.camper)) {
-        staying.add(seat.camper);
-      } else {
-        seat.offering = other?.[0] ?? "";
-      }
+  const inEach = new Map<string, number>();
+  for (const { offering } of of("seats") as Seat[]) {
+    inEach.set(offering, (inEach.get(offering) ?? 0) + 1);
+  }
+  const [most = "", other = ""] = [...inEach]
+    .sort(([, a], [, b]) => b - a)
+    .map(([offering]) => offering);
+  // One seat for each camper stays: that many campers are moved, not that many seats.
+  const staying = new Set<string>();
+  const seated = rows.map((one) => {
+    const seat = one.row as Seat | null;
+    if (one.kind !== "seats" || seat?.offering !== most) {
+      return one;
     }
-    all.camp.seasons[0]?.setup.weekExceptions.push({
-      id: "closed-in-week",
-      activity: most?.[0].replace("offered-", ""),
-      location: null,
-      group: null,
-      fixedActivity: null,
-      recurringActivity: null,
-      week: run?.week
-    });
-    sessionStorage.setItem(key, JSON.stringify(all));
-    return staying.size;
-  }, left);
+    if (staying.size < many && !staying.has(seat.camper)) {
+      staying.add(seat.camper);
+      return one;
+    }
+    return { ...one, row: { ...seat, offering: other } };
+  });
+  assert.equal(staying.size, many);
+  assert.ok(camp !== null);
+  const [season, ...others] = camp.seasons as Season[];
+  assert.ok(season !== undefined);
+  const [run] = of("electiveRuns") as { week: string }[];
+  const closed = {
+    id: "closed-in-week",
+    activity: most.replace("offered-", ""),
+    location: null,
+    group: null,
+    fixedActivity: null,
+    recurringActivity: null,
+    week: run?.week
+  };
+  const setup = {
+    ...season.setup,
+    weekExceptions: [...season.setup.weekExceptions, closed]
+  };
+  return {
+    camp: { ...camp, seasons: [{ ...season, setup }, ...others] },
+    rows: seated
+  };
+}
 
 const press = (page: Page, name: string): Promise<void> =>
   page
@@ -91,10 +101,9 @@ describe("who moved, walked", () => {
           await page.locator(id("primary")).click();
           await said.waitFor();
           await page.waitForTimeout(900);
-          if (many > 0) {
-            assert.equal(await closeWith(page, many), many);
-          }
-          await page.reload();
+          await changeKept(page, (kept) =>
+            many > 0 ? closeWith(kept, many) : kept
+          );
           await page.locator(id("build-menu")).waitFor();
           await press(page, "build-menu");
           await page.locator(id("assign-again")).click();

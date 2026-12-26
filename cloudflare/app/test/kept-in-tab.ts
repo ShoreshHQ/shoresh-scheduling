@@ -78,6 +78,29 @@ export async function keptIn(page: Page, camp?: string): Promise<InTab> {
   };
 }
 
+/** Changes what the only camp in this tab keeps, and opens the page again on it. */
+export async function changeKept(
+  page: Page,
+  change: (kept: InTab) => InTab
+): Promise<void> {
+  const now = change(await keptIn(page));
+  await page.evaluate(async (kept) => {
+    const where = Object.keys(sessionStorage).find((one) =>
+      one.startsWith("app-kept ")
+    );
+    const { openShelf } = (globalThis as unknown as WithShelves).shelves;
+    const shelf = await openShelf(where ?? "");
+    await shelf.keep({
+      camp: kept.camp as never,
+      isCampNew: true,
+      file: shelf.had?.file as string | null,
+      rows: kept.rows as never,
+      all: () => kept.rows as never
+    });
+  }, now);
+  await page.reload();
+}
+
 /** A page of the app's own address with nothing on it: what a tab does there, the app finds after. */
 export const EMPTY_PAGE = "try/licences.txt";
 

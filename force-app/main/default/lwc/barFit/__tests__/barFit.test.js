@@ -204,6 +204,25 @@ describe("c/barFit", () => {
     expect(gave()).toBe("");
   });
 
+  it("two names that share a width never go past the edge by what their arrows took", () => {
+    const bar = barOf(200, NEEDS);
+    const max = (names) =>
+      parseFloat(bar.style.getPropertyValue(names) || "1024");
+    // A name of 60 and one of 44 go by the week's width; cut to nothing, each arrow takes 20.
+    bar.lastElementChild.getBoundingClientRect = () => {
+      const room = max("--scheduler-bar-label-two");
+      const shown = [60, 44].map((one) => Math.max(20, Math.min(one, room)));
+      return {
+        right: bar.dataset.fold === "3" ? 100 + shown[0] + shown[1] : 999
+      };
+    };
+    new BarFit().watch(bar, "same");
+    expect(bar.lastElementChild.getBoundingClientRect().right).toBe(188);
+    expect(bar.style.getPropertyValue("--scheduler-bar-label-two")).toBe(
+      "44px"
+    );
+  });
+
   it("gives every name its width back on a wide window", () => {
     const bar = barOf(200, NEEDS);
     const fit = new BarFit();

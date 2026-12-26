@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
-import { keptIn } from "./kept-in-tab.ts";
+import { changeKept, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
@@ -454,26 +454,21 @@ describe("electives, walked", () => {
       await page.waitForTimeout(1200);
       await go(page, "electiveSeats");
       // The seats stay with the draft (ELECT-2.12): here they were worked on the published one.
-      await page.evaluate(() => {
-        const key = Object.keys(sessionStorage).find((one) =>
-          one.startsWith("app-kept")
-        );
-        const all = JSON.parse(
-          sessionStorage.getItem(key ?? "") ?? '{"rows":[]}'
-        ) as { rows: { kind: string; id: string; row: object }[] };
-        const published = all.rows.find(
+      await changeKept(page, ({ camp, rows }) => {
+        const published = rows.find(
           ({ kind, row }) =>
             kind === "schedules" &&
             (row as { status: string }).status === "Published"
         );
-        for (const one of all.rows) {
-          if (one.kind === "electiveRuns") {
-            one.row = { ...one.row, schedule: published?.id };
-          }
-        }
-        sessionStorage.setItem(key ?? "", JSON.stringify(all));
+        return {
+          camp,
+          rows: rows.map((one) =>
+            one.kind === "electiveRuns"
+              ? { ...one, row: { ...one.row, schedule: published?.id } }
+              : one
+          )
+        };
       });
-      await page.reload();
       await page
         .locator(`${id("schedule")} .label`)
         .getByText(/^.+ · Generated Schedule · Published$/)
@@ -565,29 +560,21 @@ describe("electives, walked", () => {
       await says.getByText(/^Finalized: Final/).waitFor();
 
       // One more camper, who chose nothing: in no week's seats, and deleted with the season.
-      await page.evaluate(() => {
-        const key = Object.keys(sessionStorage).find((one) =>
-          one.startsWith("app-kept")
-        );
-        const all = JSON.parse(
-          sessionStorage.getItem(key ?? "") ?? '{"rows":[]}'
-        ) as { rows: { kind: string; id: string; row: unknown }[] };
-        const run = all.rows.find(({ kind }) => kind === "electiveRuns");
-        all.rows.push({
-          kind: "campers",
+      await changeKept(page, ({ camp, rows }) => {
+        const run = rows.find(({ kind }) => kind === "electiveRuns");
+        const nowhere = {
           id: "nowhere",
-          row: {
-            id: "nowhere",
-            season: (run?.row as { season: string }).season,
-            name: "Fern Puddlewick",
-            camperNumber: null,
-            comment: null,
-            withdrawn: false
-          }
-        });
-        sessionStorage.setItem(key ?? "", JSON.stringify(all));
+          season: (run?.row as { season: string }).season,
+          name: "Fern Puddlewick",
+          camperNumber: null,
+          comment: null,
+          withdrawn: false
+        };
+        return {
+          camp,
+          rows: [...rows, { kind: "campers", id: "nowhere", row: nowhere }]
+        };
       });
-      await page.reload();
       await page.locator(id("build-menu")).waitFor();
       await choose(page, "build-menu", "clear-open");
       await page.locator(id("clear-table")).waitFor();
