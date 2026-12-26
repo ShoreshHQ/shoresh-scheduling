@@ -133,8 +133,8 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    It also refuses words with an empty or blank line, a Worker not named exactly `open-preview`, a `.env`,
    `.env.*` or `.dev.vars` file under `cloudflare/` (git ignores them; Wrangler reads them), a leftover
    `PREVIEW_DEPLOY_REPO` with `go`, and, by asking Wrangler read-only for the Worker's deployments
-   (`wrangler deployments list --name open-preview`, which says "does not exist", code 10007, when there is none;
-   that exact wording has not been tried against Cloudflare), a first deploy when the signed-in account already has
+   (`wrangler deployments list --name open-preview`, which, when there is none, exits 1 with the line "This Worker does not exist on
+   your account. [code: 10007]", seen against Cloudflare; only that line counts as "none"), a first deploy when the signed-in account already has
    the Worker (it is online somewhere) and `update` when it has not. If Wrangler can't answer, it refuses. Check
    the same by eye in the dashboard (step 1: no Worker called `open-preview`). If the script refuses, stop and tell Greg; don't work around it.
 5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`). Only the first

@@ -73,26 +73,44 @@ interface Result {
   readonly out: string;
   readonly err: string;
 }
-const run = (
+/**
+ * Every run of the script goes through here, and none can reach a live service whatever is broken in it:
+ * an empty home of its own (no Wrangler sign-in), none of the machine's environment (no CLOUDFLARE_*), and a
+ * PATH whose first folder holds stand-in npx, wrangler, curl and dig that write the call down and fail.
+ * (2026-12-26: a planted mistake let a run reach the real Wrangler with the real sign-in and make a real upload.)
+ */
+const launch = (
   args: readonly string[],
-  env: Record<string, string> = {},
-  stand = true
+  vars: Record<string, string>
 ): Result => {
   const done = spawnSync("sh", [SCRIPT, ...args], {
     encoding: "utf8",
     timeout: 30_000,
     env: {
-      PATH: process.env["PATH"] ?? "",
-      HOME: process.env["HOME"] ?? "",
-      PREVIEW_DEPLOY_REPO: repo,
-      ...(stand && { PREVIEW_DEPLOY_WRANGLER: path.join(dir, "wrangler") }),
-      PREVIEW_DEPLOY_DIG: path.join(dir, "dig"),
-      PREVIEW_DEPLOY_FETCH: path.join(dir, "fetch"),
-      ...env
+      PATH: `${path.join(dir, "bin")}:/usr/bin:/bin`,
+      HOME: path.join(dir, "home"),
+      ...vars
     }
   });
   return { code: done.status ?? -1, out: done.stdout, err: done.stderr };
 };
+/** What reached a stand-in of a live program: nothing, unless a test says it should. */
+const reachedLive = (): string[] => {
+  const file = path.join(dir, "live-calls.log");
+  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+};
+const run = (
+  args: readonly string[],
+  env: Record<string, string> = {},
+  stand = true
+): Result =>
+  launch(args, {
+    PREVIEW_DEPLOY_REPO: repo,
+    ...(stand && { PREVIEW_DEPLOY_WRANGLER: path.join(dir, "wrangler") }),
+    PREVIEW_DEPLOY_DIG: path.join(dir, "dig"),
+    PREVIEW_DEPLOY_FETCH: path.join(dir, "fetch"),
+    ...env
+  });
 /** The signed-in account has the preview's Worker already. */
 const online = (): void => {
   says("worker-exists", "");
@@ -112,6 +130,14 @@ const ask = (...more: string[]): string[] => [HOST, MAIN, WORDS, ...more];
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "deploy-preview-"));
+  mkdirSync(path.join(dir, "home"));
+  mkdirSync(path.join(dir, "bin"));
+  for (const name of ["npx", "wrangler", "curl", "dig"]) {
+    standIn(
+      `bin/${name}`,
+      `echo "${name} $*" >> "${dir}/live-calls.log"; echo "a stand-in: ${name} must not run in a test" >&2; exit 1`
+    );
+  }
   repo = path.join(dir, "repo");
   mkdirSync(path.join(repo, "cloudflare/trial/built-app"), { recursive: true });
   copyFileSync(
@@ -142,7 +168,7 @@ beforeEach(() => {
   // Wrangler: its read of the account's Worker (deployments) is answered from files; the rest is logged.
   standIn(
     "wrangler",
-    `if [ "$1" = deployments ]; then if [ -e "${dir}/wrangler-fails" ]; then echo "Authentication error [code: 10000]"; exit 1; fi; if [ -e "${dir}/worker-exists" ]; then echo deployed; exit 0; fi; echo "This Worker does not exist on your account. [code: 10007]"; exit 1; fi; echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
+    `if [ "$1" = deployments ]; then if [ -e "${dir}/wrangler-says" ]; then cat "${dir}/wrangler-says"; exit "$(cat "${dir}/wrangler-says.exit" 2>/dev/null || echo 1)"; fi; if [ -e "${dir}/wrangler-fails" ]; then echo "Authentication error [code: 10000]"; exit 1; fi; if [ -e "${dir}/worker-exists" ]; then echo deployed; exit 0; fi; echo "This Worker does not exist on your account. [code: 10007]"; exit 1; fi; echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
   );
   // dig, as it is called: its last word is the kind of record asked for.
   standIn(
@@ -158,7 +184,10 @@ beforeEach(() => {
   serves(MAIN, HOME);
 });
 afterEach(() => {
+  // Whatever a test did, no live program was called: the stand-ins first on the PATH took none.
+  const reached = reachedLive();
   rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(reached, [], "a live program was reached");
 });
 
 describe("the preview's deploy, before Wrangler starts", () => {
@@ -404,6 +433,33 @@ describe("the preview's deploy, what the files and the account say", () => {
     refused(/couldn't say whether/, ...ask("go"));
   });
 
+  it("takes only the real 'does not exist' line as the Worker being absent: no other not-found, nothing holding 10007", () => {
+    const wrong: [string, number][] = [
+      ["wrangler: command not found", 127],
+      ["Account not found. [code: 10007]", 1],
+      ["A zone does not exist. [code: 7003]", 1],
+      ["Request failed, request id 1000710007 [code: 10000]", 1],
+      ["This Worker does not exist on your account. [code: 100071]", 1],
+      ["", 1]
+    ];
+    for (const [text, ends] of wrong) {
+      says("wrangler-says", `${text}\n`);
+      says("wrangler-says.exit", String(ends));
+      refused(/couldn't say whether/, ...ask());
+      refused(/couldn't say whether/, ...ask("go"));
+      dns(HAS_A, "A");
+      serves(HOST, OURS);
+      refused(/couldn't say whether/, ...ask("update"));
+      dns(NXDOMAIN);
+      rmSync(path.join(dir, `${HOST}.page`));
+    }
+    says(
+      "wrangler-says",
+      "This Worker does not exist on your account. [code: 10007]\n"
+    );
+    assert.equal(run(ask()).code, 0);
+  });
+
   it("refuses 'update' to a host that isn't the one the preview is on now", () => {
     online();
     // The preview is on HOST; another name has no record, so there is nothing there to update.
@@ -472,22 +528,15 @@ describe("the preview's deploy, when nothing is wrong", () => {
     );
   });
 
-  it("refuses to go with a leftover PREVIEW_DEPLOY_REPO and a real Wrangler, 'update go' too", () => {
+  it("refuses to go with a leftover PREVIEW_DEPLOY_REPO and a real Wrangler, 'update go' too, and npx is never called", () => {
     for (const args of [ask("go"), ask("update", "go")]) {
-      const done = spawnSync("sh", [SCRIPT, ...args], {
-        encoding: "utf8",
-        timeout: 30_000,
-        env: {
-          PATH: process.env["PATH"] ?? "",
-          HOME: process.env["HOME"] ?? "",
-          PREVIEW_DEPLOY_REPO: repo
-        }
-      });
-      assert.equal(done.status, 1);
+      const done = launch(args, { PREVIEW_DEPLOY_REPO: repo });
+      assert.equal(done.code, 1);
       assert.match(
-        done.stderr,
+        done.err,
         /stand-in for the repository, the DNS or the request/
       );
+      assert.deepEqual(reachedLive(), [], "the stand-in npx was called");
     }
     assert.equal(wrangled(), null);
   });
@@ -500,5 +549,6 @@ describe("the preview's deploy, when nothing is wrong", () => {
       /stand-in for the repository, the DNS or the request, and a real Wrangler/
     );
     assert.equal(wrangled(), null);
+    assert.deepEqual(reachedLive(), [], "the stand-in npx was called");
   });
 });

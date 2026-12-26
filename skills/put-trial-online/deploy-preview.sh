@@ -164,15 +164,17 @@ set -- env -i "PATH=$PATH" "HOME=${HOME-}"
 [ -z "${CLOUDFLARE_ACCOUNT_ID-}" ] || set -- "$@" "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"
 
 # The signed-in account: is the preview's Worker already there? That read-only question is Wrangler's
-# own (its list of the Worker's deployments); a Worker that isn't there is answered with Cloudflare's
-# code 10007 "does not exist", anything else (not signed in, no network) is "can't tell", a refusal.
+# own (its list of the Worker's deployments); a Worker that isn't there is answered, exit 1, with the line
+# "This Worker does not exist on your account. [code: 10007]" and nothing else counts as that: not a missing
+# program, another "not found", another "does not exist", a number that holds 10007. Anything else (not signed
+# in, no network) is "can't tell", a refusal.
 # A first deploy needs it absent: it is online somewhere already if not, and `update` is the only way to
 # change it. `update` needs it present.
 seen="$("$@" $wrangler deployments list --name "$worker" 2>&1)"
 asked=$?
 if [ "$asked" -eq 0 ]; then
   [ "$update" -eq 1 ] || refuse "the signed-in account already has a Worker called $worker, online at some address: a first deploy is refused, and 'update' changes it only at the host it is on now"
-elif printf '%s\n' "$seen" | grep -Eq '10007|does not exist|not found'; then
+elif printf '%s\n' "$seen" | grep -Eq 'This Worker does not exist on your account\. \[code: 10007\]'; then
   [ "$update" -eq 0 ] || refuse "the signed-in account has no Worker called $worker: there is nothing to update (leave 'update' out for a first deploy)"
 else
   refuse "Wrangler couldn't say whether the signed-in account has a Worker called $worker (signed in? online?), so it can't be told"
