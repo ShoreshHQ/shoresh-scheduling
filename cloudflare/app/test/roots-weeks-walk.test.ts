@@ -15,7 +15,7 @@ const DESK: Size = { width: 1440, height: 900 };
 const PHONE: Size = { width: 390, height: 844, touch: true };
 
 const DARK = "f500";
-const LIGHT = "f400";
+const LIGHT = "f400 s500";
 const many = (n: number, fill: string): string[] =>
   Array.from({ length: n }, () => fill);
 
@@ -89,7 +89,7 @@ const pile = (page: Page): Promise<number[][]> =>
 
 /**
  * Waits until the Schedules pile stops moving, then checks the front card lies inside its own
- * pile: its middle is within half a card's width and height of each card behind it. Fails if it
+ * pile: its middle is within a card's width and height of each card behind it (an open fan lies farther). Fails if it
  * has not come to rest within the time the glide took before this change (about 2.5 s after
  * Escape, measured 1.4 s on the base and 1.7 s here).
  */
@@ -117,8 +117,7 @@ async function pileAtRest(page: Page): Promise<void> {
   behind.forEach((card) => {
     const [x = 0, y = 0] = middle(card);
     assert.ok(
-      Math.abs(x - fx) < (front[2] ?? 0) / 2 &&
-        Math.abs(y - fy) < (front[3] ?? 0) / 2,
+      Math.abs(x - fx) < (front[2] ?? 0) && Math.abs(y - fy) < (front[3] ?? 0),
       `the front card lies at ${String(fx)}, ${String(fy)}, outside its pile (${JSON.stringify(boxes)})`
     );
   });
