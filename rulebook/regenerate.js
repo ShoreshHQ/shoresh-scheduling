@@ -276,7 +276,7 @@ function look(
   if (half.length) {
     console.log(
       `Stopped: a write was cut off (already written: ${half.join(", ")}). ` +
-        "Run npm run rulebook:regenerate -- --write to finish it, or git checkout those files (delete one that is new) to start over."
+        "Run npm run rulebook:regenerate -- --write to finish it. If that refuses, or to start over, git checkout those files (delete one that is new) and look again."
     );
     return { stopped: "cut off" };
   }
