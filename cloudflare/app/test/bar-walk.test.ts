@@ -244,7 +244,18 @@ describe("the bar above a schedule, walked", () => {
         await cells.nth(12).focus();
         await page.keyboard.press("Delete");
         const marks = within.locator(".bar .scheduler-item_marks > .mark");
-        await marks.nth(1).waitFor();
+        await marks.first().waitFor();
+        // Only Publish has one: Build carries none (Greg, 2026-12-26), and its word sits as Edit's.
+        assert.equal(await marks.count(), 1);
+        assert.equal(
+          await within
+            .locator(
+              '.bar [data-id="build-menu"] .mark, .bar [data-id="build-menu"] .scheduler-item_marks'
+            )
+            .count(),
+          0,
+          "Build has no mark"
+        );
         assert.deepEqual(await parts(page), bar, "the marks moved nothing");
         for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
           await page.setViewportSize({ width, height: 900 });
@@ -269,7 +280,7 @@ describe("the bar above a schedule, walked", () => {
               })
             )
           );
-          assert.equal(gaps.length, 2, String(width));
+          assert.equal(gaps.length, 1, String(width));
           for (const { edge, word, level } of gaps) {
             const said = `${String(width)}: ${JSON.stringify(gaps)}`;
             assert.ok(edge >= 3 && word >= 3 && level <= 1, said);

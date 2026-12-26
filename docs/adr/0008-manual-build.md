@@ -1463,7 +1463,9 @@ and 4 to 8 for where things are; what each control does and says is unchanged.
    Day…, the options tried, Start Over), after what there is to know: **Why**, the counter's list,
    and **Movement**, the changes of area, which is never marked. A row that opens a list opens it
    beside the menu (`c-rail-sub`).
-4. **What needs a look is marked on Build**, and its spoken name says what. The mark takes no room. On
+4. **What needs a look is said in Build's spoken name**, with no mark on the button (Greg, 2026-12-26:
+   "take off the dot that shows on the top nav bar on schedules for things needing a look"; it was a
+   mark that took no room). On
    Manual Build only a problem marks it (over, to look at, a note): Open and short are the week not
    done yet, and are counted in the menu.
 5. **Publish holds what takes the week out**: Publish (or when it was published, and Unpublish), then
