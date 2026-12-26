@@ -103,6 +103,14 @@ export async function inputOver(camp, file, askCore, option) {
 }
 `;
 
+/** What the screens take from lwc itself: their base class and marks. */
+const LWC_ITSELF = `
+export class LightningElement {}
+export const api = () => undefined;
+export const track = api;
+export const wire = () => api;
+`;
+
 /** Salesforce's names for the app's objects and fields, and the app's own modules by name. */
 export async function appModules(): Promise<AppModules> {
   const { outputFiles } = await build({
@@ -110,6 +118,8 @@ export async function appModules(): Promise<AppModules> {
     bundle: true,
     format: "esm",
     platform: "neutral",
+    // So the screens' marks (@api) are made into plain JavaScript.
+    target: "es2022",
     write: false,
     plugins: [
       {
@@ -122,11 +132,21 @@ export async function appModules(): Promise<AppModules> {
           at.onResolve({ filter: /^todays\/guideSteps$/ }, () => ({
             path: path.join(LWC, "guide/guideSteps.js")
           }));
-          at.onResolve({ filter: /^@salesforce\// }, (asked) => ({
-            path: asked.path,
-            namespace: "salesforce"
-          }));
+          at.onResolve(
+            { filter: /^(@salesforce\/|lwc$|lightning\/)/ },
+            (asked) => ({
+              path: asked.path,
+              namespace: "salesforce"
+            })
+          );
           at.onLoad({ filter: /.*/, namespace: "salesforce" }, (asked) => {
+            // Getting started's steps read button words from the screens that own them, which import these.
+            if (asked.path === "lwc") {
+              return { contents: LWC_ITSELF };
+            }
+            if (asked.path.startsWith("lightning/")) {
+              return { contents: "module.exports = {}" };
+            }
             const [, object = "", field = ""] =
               /schema\/([^.]+)\.?(.*)$/.exec(asked.path) ?? [];
             return {
