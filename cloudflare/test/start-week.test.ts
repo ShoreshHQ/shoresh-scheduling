@@ -1170,6 +1170,7 @@ function campWeekOf(from: StartFrom, started: readonly Day[]): CampWeek {
     offerings: [],
     weekExceptions: [],
     replacedDates: [],
+    otherPrograms: [],
     schedule: { option: null, days: [...started], notes: null }
   };
 }

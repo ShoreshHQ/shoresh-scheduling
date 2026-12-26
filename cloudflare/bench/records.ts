@@ -48,6 +48,31 @@ function halfLocked(camp: CampWeek): CampWeek {
   };
 }
 
+/** The same week in a season with a second program, which has one swim at a place of this one's. */
+function besideAnother(camp: CampWeek): CampWeek {
+  const [day] = camp.schedule.days;
+  const [block] = day?.blocks ?? [];
+  const [place] = camp.locations;
+  if (day === undefined || block === undefined || place === undefined) {
+    throw new Error("the camp has no day, time block or place to share");
+  }
+  const { startTime, endTime } = block;
+  return {
+    ...camp,
+    otherPrograms: [
+      {
+        date: day.date,
+        startTime,
+        endTime,
+        locationId: place.id,
+        activityId: null,
+        groups: 1,
+        names: ["Teen Swim"]
+      }
+    ]
+  };
+}
+
 /** One cell changed in every group's first day, as an elective set does, and its Undo: the most of it. */
 function byHandAndBack(opened: OpenedWeek): Change[] {
   const { season, program, week, seen, activities, schedule } = opened;
@@ -136,6 +161,7 @@ console.log(
 console.log("|---|---|---|---|---|---|---|---|---|");
 const checks: string[] = [];
 const nothing: string[] = [];
+const beside: string[] = [];
 let most = 0;
 for (const size of ["small", "medium", "large"] as const) {
   for (const locked of [false, true]) {
@@ -151,17 +177,21 @@ for (const size of ["small", "medium", "large"] as const) {
       "cf-access-jwt-assertion": server.access.signIn(SCHEDULER)
     };
     try {
-      const local = localCamp(
-        { url: server.url, headers: asScheduler },
-        "camp"
-      );
-      await local.put(camp);
-      await local.run(
-        ...Array.from({ length: LISTED }, (_, i) => ({
-          query: `INSERT INTO "person" VALUES (?, 'scheduler')`,
-          values: [i === 0 ? SCHEDULER : `person-${String(i)}@camp.example`]
-        }))
-      );
+      const holding = async (
+        name: string,
+        holds: CampWeek
+      ): Promise<ReturnType<typeof localCamp>> => {
+        const made = localCamp({ url: server.url, headers: asScheduler }, name);
+        await made.put(holds);
+        await made.run(
+          ...Array.from({ length: LISTED }, (_, i) => ({
+            query: `INSERT INTO "person" VALUES (?, 'scheduler')`,
+            values: [i === 0 ? SCHEDULER : `person-${String(i)}@camp.example`]
+          }))
+        );
+        return made;
+      };
+      const local = await holding("camp", camp);
       // A week built there, only to tell which workerd is the Worker's own: the rest is too quick.
       const { pid } = await firstRequest(server, async () => {
         await (
@@ -250,6 +280,32 @@ for (const size of ["small", "medium", "large"] as const) {
         await line("read", async () => {
           await read();
         });
+        const two = await holding("two-programs", besideAnother(camp));
+        const openTwo = async (): Promise<void> => {
+          const reply = await two.records.read(week);
+          if ("failure" in reply || reply.answer.otherPrograms.length !== 1) {
+            throw new Error(JSON.stringify(reply));
+          }
+        };
+        await openTwo();
+        const { rowsRead } = await two.count("read", week);
+        // Turn about, so a machine that speeds up or slows down does it to both.
+        const times: [number, number][] = [];
+        for (let i = 0; i < 3; i += 1) {
+          times.push([
+            await meanCpuMs(pid, async () => {
+              await read();
+            }),
+            await meanCpuMs(pid, openTwo)
+          ]);
+        }
+        const middle = (at: 0 | 1): string =>
+          (times.map((one) => one[at]).sort((a, b) => a - b)[1] ?? NaN).toFixed(
+            1
+          );
+        beside.push(
+          `| ${size} | ${String(rowsRead)} | ${middle(0)} | ${middle(1)} |`
+        );
       }
       await line("save", save);
       for (const [what, both] of [
@@ -273,6 +329,9 @@ for (const size of ["small", "medium", "large"] as const) {
 }
 console.log(
   `\nEach is asked by one of a list of ${String(LISTED)}, whose rows are read too and not counted above. "Asleep" counts two: one puts it to sleep.\n\nOf each, a request that asks for nothing:\n\n| Camp | Asked by | Each, ms |\n|---|---|---|\n${nothing.join("\n")}`
+);
+console.log(
+  `\nOpened in a season of one program, and of two that share a place:\n\n| Camp | Rows read with two | One, ms | Two, ms |\n|---|---|---|---|\n${beside.join("\n")}`
 );
 console.log(
   "\nThe core's own work on a week as saved, in Node on this machine, and the camp's size kept:\n"

@@ -38,6 +38,7 @@ import {
   LONGEST
 } from "../local/long-week.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
+import { otherProgramsOf } from "../local/other-programs.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER } from "../local/server.ts";
 import { answerTo, generated } from "./engine.ts";
@@ -48,7 +49,7 @@ import {
   weekOf,
   type Place
 } from "./place.ts";
-import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
+import { plain, weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
 /** The most a request may hold (src/records-door.ts). */
 const MOST_BYTES = 2 * 1024 * 1024;
@@ -102,16 +103,6 @@ describe("what every place that keeps camp records does", () => {
   }
 });
 
-/** Without `gone` and a time block's `kind`: the grid Salesforce sends has them, the core never reads them. */
-function plain(json: string): unknown {
-  return JSON.parse(json, function (this: unknown, name, value: unknown) {
-    return (name === "gone" && value === false) ||
-      (name === "kind" && value === null)
-      ? undefined
-      : value;
-  });
-}
-
 describe("every rulebook week camp records can hold", () => {
   /**
    * Why each other case isn't here, by id. A case that stops fitting, or stops for another reason,
@@ -119,7 +110,7 @@ describe("every rulebook week camp records can hold", () => {
    * fits needs no edit anywhere.
    */
   const DONT_FIT: Record<string, string[]> = {
-    // Not in this piece: special days, imports, seasons with several programs.
+    // Not in this piece: special days and imports.
     "special days": [
       "core-012",
       "oddCamps-020",
@@ -143,49 +134,21 @@ describe("every rulebook week camp records can hold", () => {
       "synthetic-007",
       "trade-005"
     ],
-    "other programs' places": [
-      "determinism-001",
-      "determinism-002",
-      "determinism-003",
+    // These tables keep nothing published; other-programs.test.ts has them in the tab.
+    "an activity another program's published week does": [
       "oddCamps-019",
       "ported-015",
-      "progress-002",
-      "rules-010",
-      "rules-012",
-      "rules-013",
       "rules-023",
-      "rules-060",
       "rules-061",
-      "rules-062",
-      "rules-063",
       "rules-064",
       "rules-065",
-      "rules-066",
-      "search-003",
       "search-004",
-      "search-007",
-      "search-008",
       "search-009",
-      "search-010",
       "search-011",
-      "search-013",
       "search-015",
-      "search-018",
-      "search-022",
-      "search-023",
-      "search-026",
       "search-027",
       "search-029",
-      "search-030",
-      "search-031",
-      "search-032",
-      "search-033",
-      "search-038",
-      "search-039",
-      "search-040",
       "search-042",
-      "search-043",
-      "search-044",
       "search-045"
     ],
     // Setup no camp can have: Salesforce's own rules refuse it too.
@@ -236,6 +199,9 @@ describe("every rulebook week camp records can hold", () => {
     const made = campOf(camp);
     if ("why" in made) {
       (dontFit[made.why] ??= []).push(id);
+    } else if (otherProgramsOf(made.camp)?.published.length !== 0) {
+      (dontFit["an activity another program's published week does"] ??=
+        []).push(id);
     } else {
       fit.push({ id, ask, reply, camp: made.camp });
     }
@@ -704,7 +670,26 @@ describe("a save that isn't this week's", () => {
   });
 });
 
+const NO_PROGRAM = [undefined, null, 7, [], "", " "] as const;
+
 describe("a request that can't be read", () => {
+  it("a week opened with no program that is one: refused", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    for (const program of NO_PROGRAM) {
+      const got = await sent(
+        local,
+        JSON.stringify({ ...weekOf(camp), program }),
+        "read"
+      );
+      assert.equal(
+        got.text,
+        refusedWith({ field: "program", says: "requestMissing" })
+      );
+      assert.equal(got.status, 400);
+    }
+  });
+
   const badly: [
     string,
     (change: Record<string, unknown>) => unknown,
@@ -732,6 +717,16 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: 7 }),
       { field: "week", says: "requestMissing" }
     ],
+    ...["|", "\0"].map((joint): (typeof badly)[number] => [
+      `an id with ${JSON.stringify(joint)} in it, which the core joins ids with`,
+      (change) => ({ ...change, week: `week${joint}1` }),
+      { field: "week", says: "requestMissing" }
+    ]),
+    ...NO_PROGRAM.map((program): (typeof badly)[number] => [
+      `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
+      (change) => ({ ...change, program }),
+      { field: "program", says: "requestMissing" }
+    ]),
     [
       "an option that isn't whole",
       (change) => ({ ...change, option: 1.5 }),
@@ -1048,19 +1043,6 @@ describe("a week Generate can't be given yet", () => {
     const read = await local.records.read(weekOf(camp));
     assert.ok("failure" in read && read.failure.kind === "refused");
     assert.equal(read.failure.problem.says, "weekNotStarted");
-  });
-
-  it("a season with another program: refused, never built as if it weren't there", async () => {
-    const camp = benchCamp("small");
-    const { local } = await put(camp);
-    await local.run({
-      query: `INSERT INTO "program" ("season", "id", "name", "days")
-              VALUES (?, 'p2', 'Trips', '[]')`,
-      values: [camp.season.id]
-    });
-    const read = await local.records.read(weekOf(camp));
-    assert.ok("failure" in read && read.failure.kind === "refused");
-    assert.equal(read.failure.problem.says, "otherProgramsNotReadYet");
   });
 });
 

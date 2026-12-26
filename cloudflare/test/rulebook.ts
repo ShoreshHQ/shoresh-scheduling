@@ -129,3 +129,13 @@ export function weekCases(
     };
   });
 }
+
+/** Without `gone` and a time block's `kind`: the grid Salesforce sends has them, the core never reads them. */
+export function plain(json: string): unknown {
+  return JSON.parse(json, function (this: unknown, name, value: unknown) {
+    return (name === "gone" && value === false) ||
+      (name === "kind" && value === null)
+      ? undefined
+      : value;
+  });
+}

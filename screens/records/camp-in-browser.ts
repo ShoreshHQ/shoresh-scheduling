@@ -12,7 +12,9 @@ import {
   type LookFor,
   type WhichWeek
 } from "./in-browser.ts";
+import { otherProgramsRequest, type PublishedWeek } from "./other-programs.ts";
 import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
+import { rowsOfProgram } from "./rows-of-program.ts";
 import { setupKinds, type CampRecords, type CampWeek } from "./records.ts";
 import {
   setupChange,
@@ -35,8 +37,12 @@ import {
 } from "./setup-words.ts";
 import { readAs, type Shape } from "./shape.ts";
 
-/** What a program's week needs of each kind of row (`setupKinds`): the rest of it stays behind. */
-function rowsForWeek(setup: SeasonSetup, week: string): object {
+/** What one program's week needs of each kind of row (`setupKinds`): the rest of it stays behind. */
+function rowsForWeek(
+  season: SeasonSetup,
+  { program, week }: WhichWeek
+): object {
+  const setup = rowsOfProgram(season, program);
   return Object.fromEntries(
     Object.entries(setupKinds).map(([kind, { fields }]) => {
       const rows: readonly object[] =
@@ -57,23 +63,20 @@ function rowsForWeek(setup: SeasonSetup, week: string): object {
 
 /**
  * One program's week of the camp kept, as the camp's own Worker gives it (`CampWeeks.read`), and looks
- * for it to save over (`CampWeeks.save`): a second program stops a week being opened, never what was
- * done to it from being kept.
+ * for it to save over (`CampWeeks.save`).
  */
 function weekIn(
   camp: InMemory,
-  { season, program, week }: WhichWeek,
-  to: LookFor
+  which: WhichWeek,
+  to: LookFor,
+  published: PublishedIn
 ): Answer<FoundWeek> {
+  const { season, program, week } = which;
   const kept = camp.season(season);
   const itsProgram = kept?.setup.programs.find(({ id }) => id === program);
   const itsWeek = kept?.setup.weeks.find(({ id }) => id === week);
   if (kept === null || itsProgram === undefined || itsWeek === undefined) {
     return refused("noSuchWeek", { program, week });
-  }
-  if (to === "read" && kept.setup.programs.length > 1) {
-    // Building without knowing which places they fill would double-book them, unsaid.
-    return refused("otherProgramsNotReadYet", { program });
   }
   const schedule = camp
     .schedules(season)
@@ -98,10 +101,11 @@ function weekIn(
         },
         week: { id, name, startDate, endDate },
         campWords: kept.setup.campWords,
-        ...rowsForWeek(kept.setup, week),
+        ...rowsForWeek(kept.setup, which),
         replacedDates: replacedIn(itsWeek, kept.setup.specialDates).map(
           ({ date }) => date
         ),
+        otherPrograms: [] as CampWeek["otherPrograms"],
         schedule: { option, notes, days }
       } as CampWeek,
       setup: kept.revision,
@@ -109,6 +113,11 @@ function weekIn(
         id: event,
         name: called
       })),
+      // A save is of the week alone, whatever they do.
+      othersAsked:
+        to === "read"
+          ? otherProgramsRequest(kept.setup, which, published(which))
+          : null,
       now: { rev, option, notes, days },
       keep: (next) => {
         camp.keepWeek({ ...schedule, ...next });
@@ -209,16 +218,20 @@ function setupRecords(
   };
 }
 
+/** The schedules published for that week, whoever keeps them: a draft or a version is never one. */
+export type PublishedIn = (which: WhichWeek) => readonly PublishedWeek[];
+
 /** A whole camp in this tab: its setup, and each week of it, from one place. */
 export function campInThisBrowser(
   keeping: Keeping,
-  askCore: AskCore
+  askCore: AskCore,
+  published: PublishedIn = () => []
 ): { readonly records: CampRecords; readonly setup: CampSetup } {
   const camp = new InMemory(keeping);
   const inTurn = oneAtATime();
   return {
     records: weekRecords(
-      () => Promise.resolve((which, to) => weekIn(camp, which, to)),
+      () => Promise.resolve((which, to) => weekIn(camp, which, to, published)),
       askCore,
       inTurn
     ),

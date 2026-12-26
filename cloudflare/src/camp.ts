@@ -14,7 +14,12 @@ import {
   weekToStart
 } from "../../screens/records/setup.ts";
 import { printOf, SetupStore } from "../../screens/records/setup-store.ts";
-import { askIn, CampSetupRows, campWordsNow } from "./camp-setup.ts";
+import {
+  askIn,
+  CampSetupRows,
+  campWordsNow,
+  forOtherPrograms
+} from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "./engine.ts";
 import { logFailure } from "./log.ts";
@@ -35,7 +40,11 @@ export class Camp extends DurableObject {
     super(state, env);
     this.#storage = state.storage;
     this.#tables = this.#broughtUpToDate();
-    this.#weeks = new CampWeeks(state.storage, core);
+    this.#weeks = new CampWeeks(
+      state.storage,
+      core,
+      forOtherPrograms(state.storage)
+    );
   }
 
   #broughtUpToDate(): "ready" | "newer" | "broken" {

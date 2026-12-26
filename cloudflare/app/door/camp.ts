@@ -488,7 +488,11 @@ export function campInThisTab(
           }
         }
       },
-      askCore
+      askCore,
+      ({ week }) =>
+        keptOf(SCHEDULES).filter(
+          (one) => one.week === week && one.status === "Published"
+        )
     );
 
   /** The week as it is now: laid down by setup's names now when no one has built it. */

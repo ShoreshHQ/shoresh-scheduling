@@ -57,11 +57,11 @@ export function orBlank<T>(shape: Shape<T>): Shape<T | ""> {
 }
 
 /**
- * An id: opaque, compared exactly, never read for meaning. None has a "|" in it: the core joins ids
- * with one, so two cells could be taken for each other.
+ * An id: opaque, compared exactly, never read for meaning. None has a "|" or a NUL in it: the core joins
+ * ids with one or the other, so two cells or places could be taken for each other.
  */
 export const id: Shape<string> = (value, at) =>
-  text(100)(value, at).includes("|") ? wrong(at) : (value as string);
+  /[|\0]/.test(text(100)(value, at)) ? wrong(at) : (value as string);
 
 export function matching(pattern: RegExp): Shape<string> {
   return (value, at) =>

@@ -8,6 +8,7 @@
  */
 import { whatToRead } from "../../screens/records/records.ts";
 import { changeSent } from "../../screens/records/sent.ts";
+import { forOtherPrograms } from "../src/camp-setup.ts";
 import { CampWeeks } from "../src/camp-week.ts";
 import { Camp, type SetupAction } from "../src/camp.ts";
 import { core } from "../src/engine.ts";
@@ -51,7 +52,7 @@ class LocalCamp extends Camp {
       },
       transactionSync: <T>(work: () => T) => storage.transactionSync(work)
     } as unknown as DurableObjectStorage;
-    const weeks = new CampWeeks(counted, core);
+    const weeks = new CampWeeks(counted, core, forOtherPrograms(counted));
     const asked: unknown = JSON.parse(request);
     const reply =
       action === "read"

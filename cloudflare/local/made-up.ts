@@ -108,10 +108,50 @@ function inOrderOfId(camp: CampWeek): CampWeek {
   ) as unknown as CampWeek;
 }
 
+/**
+ * What a case's other programs do, as the core gives it for a camp's records: one entry a time, place
+ * and activity, in order. A case that doesn't say how many groups means one; none at all is nothing.
+ */
+function othersOf(camp: Fields): CampWeek["otherPrograms"] {
+  const found = new Map<string, CampWeek["otherPrograms"][number]>();
+  const names = new Map(
+    rows(camp["activities"]).map(({ id, name }) => [id, text(name)])
+  );
+  for (const one of rows(camp["otherPrograms"])) {
+    const groups = Number(one["groups"] ?? 1);
+    if (groups > 0) {
+      const slot = pick(one, [
+        "date",
+        "startTime",
+        "endTime",
+        "locationId",
+        "activityId"
+      ]) as Omit<CampWeek["otherPrograms"][number], "groups" | "names">;
+      // An activity goes by its own name, whatever the case calls it.
+      const own = names.get(slot.activityId);
+      const said =
+        own === undefined ? ((one["names"] ?? []) as string[]) : [own];
+      const key = Object.values(slot).map(text).join("|");
+      const before = found.get(key);
+      found.set(key, {
+        ...slot,
+        groups: groups + (before?.groups ?? 0),
+        names: [...new Set([...(before?.names ?? []), ...said])].sort()
+      });
+    }
+  }
+  return [...found]
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, use]) => ({
+      ...use,
+      // Records always know what they do there; a case may leave it out.
+      names: use.names.length > 0 ? use.names : ["Something"]
+    }));
+}
+
 /** A rulebook camp as records, or why it can't be. */
 export function campOf(camp: Fields): { camp: CampWeek } | { why: string } {
   for (const [name, why] of [
-    ["otherPrograms", "other programs' places"],
     ["imported", "an imported week"],
     ["replacedDates", "special days"]
   ] as const) {
@@ -336,6 +376,7 @@ export function campOf(camp: Fields): { camp: CampWeek } | { why: string } {
         ])
       ),
     replacedDates: camp["replacedDates"] ?? [],
+    otherPrograms: othersOf(camp),
     schedule: { option: null, days, notes: null }
   });
   if ("answer" in read) {

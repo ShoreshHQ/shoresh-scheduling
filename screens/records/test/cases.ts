@@ -568,17 +568,31 @@ export const cases: Readonly<
       ]);
     },
 
-  "refused: a week that isn't there": async (camp) => {
-    const { program } = camp.week;
-    const missing = { ...camp.week, week: "nobody" };
-    const failure = {
-      kind: "refused",
-      problem: { says: "noSuchWeek", program, week: "nobody" }
-    };
-    assert.deepEqual(await camp.records.read(missing), { failure });
+  "refused: a season, program or week that isn't there": async (camp) => {
     await unchanged(camp, async (opened) => {
-      const change = { ...camp.built(opened, 1), week: "nobody" };
-      assert.deepEqual(await camp.records.save(change), { failure });
+      const built = camp.built(opened, 1);
+      for (const other of ["season", "program", "week"].flatMap((which) =>
+        ["nobody", `x' OR '1'='1`, `x" OR "1"="1`].map((id) => ({
+          [which]: id
+        }))
+      )) {
+        const { program, week } = { ...camp.week, ...other };
+        const failure = {
+          kind: "refused",
+          problem: { says: "noSuchWeek", program, week }
+        };
+        const what = JSON.stringify(other);
+        assert.deepEqual(
+          await camp.records.read({ ...camp.week, ...other }),
+          { failure },
+          `read ${what}`
+        );
+        assert.deepEqual(
+          await camp.records.save({ ...built, ...other }),
+          { failure },
+          `save ${what}`
+        );
+      }
     });
   },
 
