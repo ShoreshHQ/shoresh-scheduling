@@ -28,7 +28,7 @@ const brokenWords = (within: Locator): Promise<string[]> =>
 
 async function built(page: Page) {
   await go(page, "generatedSchedule");
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   const week = weekOn(page, "generated-schedule");
   await week.cells.first().waitFor();
   return week;

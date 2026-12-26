@@ -35,7 +35,7 @@ describe("the drawer's Filter, walked", () => {
         { width: 1440, height: 900 },
         async (page) => {
           await go(page, "generatedSchedule");
-          await page.locator('[data-id="generate"] button').click();
+          await page.locator('[data-id="generate"]').click();
           const { within, cells } = weekOn(page, "generated-schedule");
           await cells.first().waitFor();
           await page.setViewportSize({ width, height: 900 });

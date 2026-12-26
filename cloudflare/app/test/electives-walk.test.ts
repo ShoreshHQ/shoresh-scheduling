@@ -94,7 +94,7 @@ async function keeps(page: Page, wanted: object[]): Promise<void> {
 async function openedWithTiles(page: Page): Promise<void> {
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await goAnywhere(page, "generatedSchedule");
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
   await goAnywhere(page, "electiveSeats");
@@ -296,7 +296,7 @@ describe("electives, walked", () => {
         const press = (at: Locator): Promise<void> =>
           size === DESK ? at.press("Enter") : at.tap();
         await goAnywhere(page, "generatedSchedule");
-        await page.locator('[data-id="generate"] button').click();
+        await page.locator('[data-id="generate"]').click();
         await page.locator('[data-id="publish-menu"]:visible').waitFor();
         await page.waitForTimeout(900);
         await goAnywhere(page, "electiveSeats");

@@ -105,7 +105,7 @@ describe("a season with two programs, walked", () => {
     const generated = async (page: Page, program: string) => {
       await go(page, "generatedSchedule");
       const week = await showing(page, "generated-schedule", program);
-      await week.within.locator('[data-id="generate"] button').click();
+      await week.within.locator('[data-id="generate"]').click();
       return { week, cells: await settled(page, week) };
     };
     const publish = async (
