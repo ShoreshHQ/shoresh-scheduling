@@ -14,7 +14,7 @@
     "trial": "node local/trial.ts",
     "trial:build": "node build/trial.ts",
     "app": "node app/serve.ts",
-    "app:online": "node app/build.ts online",
+    "app:online": "node app/build.ts online && git rev-parse HEAD > trial/built-app.commit",
     "app:measure": "node app/measure.ts",
     "app:open-calls": "node test/open-calls.ts",
     "app:test": "node app/build.ts && node --test --import ./test/limit.ts --test-concurrency=1 \"app/test/*.test.ts\"",

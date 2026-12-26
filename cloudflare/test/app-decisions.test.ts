@@ -290,6 +290,10 @@ describe("the address", () => {
       "send_metrics",
       "workers_dev"
     ]);
+    // No address of Cloudflare's own, and none for a build's preview: the only way in is the one name.
+    const settingsOf = JSON.parse(settings) as Record<string, unknown>;
+    assert.equal(settingsOf["workers_dev"], false);
+    assert.equal(settingsOf["preview_urls"], false);
     assert.match(skill, /Nothing here needs a paid plan/);
   });
 

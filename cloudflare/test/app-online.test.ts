@@ -391,7 +391,6 @@ describe("the app, built to be given out at /try/", () => {
   });
 
   it("keeps the real web address out of this public repo", () => {
-    const domain = new RegExp("sho" + "reshscheduling\\.org", "i");
     const repo = path.resolve(import.meta.dirname, "../..");
     const skip = new Set([
       ".git",
@@ -410,10 +409,38 @@ describe("the app, built to be given out at /try/", () => {
             ? walk(path.join(folder, one.name))
             : [path.join(folder, one.name)]
       );
-    for (const file of walk(repo).filter((one) =>
+    const texts = walk(repo).filter((one) =>
       /\.(md|ts|js|json|jsonc|sh|yml|yaml|html|css|txt|toml)$/.test(one)
+    );
+    // By value: the addresses that must stay out, said in the environment of whoever runs this (comma apart).
+    for (const kept of (process.env["KEEP_OUT_OF_REPO"] ?? "")
+      .split(",")
+      .map((one) => one.trim().toLowerCase())
+      .filter((one) => one !== "")) {
+      for (const file of texts) {
+        assert.ok(
+          !readFileSync(file, "utf8").toLowerCase().includes(kept),
+          `${file} names an address that is kept out of this repo`
+        );
+      }
+    }
+    // By shape: where the steps and the settings give an address, it is a placeholder or an example.
+    const allowed =
+      /^(?:example\.(?:org|com)|localhost|127\.0\.0\.1|(?:[\w-]+\.)*(?:cloudflare\.com|github\.com|mozilla\.org|w3\.org|schema\.org|json-schema\.org))$/i;
+    for (const file of texts.filter((one) =>
+      /\/(?:skills\/put-trial-online|cloudflare\/trial)\/|cloudflare\/app\/README\.md$/.test(
+        one
+      )
     )) {
-      assert.doesNotMatch(readFileSync(file, "utf8"), domain, file);
+      for (const [, host = ""] of readFileSync(file, "utf8").matchAll(
+        /https?:\/\/([a-z0-9.-]+)/gi
+      )) {
+        assert.match(
+          host.replace(/^(?:try|www)\./i, ""),
+          allowed,
+          `${file}: ${host}`
+        );
+      }
     }
   });
 });

@@ -244,9 +244,9 @@ A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/camp.ts`, checked
 `npm run app:open-calls` lists every call a real screen makes that the door doesn't answer; those
 refuse "That isn't here yet." Run it for the list now (a count written here goes stale). Other sentences
 that end a button: "Set it up" on a Generated Schedule cell ("This copy can't set that up in Generated
-Schedule yet", `door/special-placing.ts`; Restore can bring such cells in), a season with more than one
-program ("can't open a Week yet", `door/here.ts`), and fields the store has no place for ("can't keep
-all of that yet", `door/errors.ts`).
+Schedule yet", `door/special-placing.ts`; Restore can bring such cells in), and fields the store has no place
+for ("can't keep all of that yet", `door/errors.ts`). A season with more than one program does open a Week (above;
+walked in `app/test/two-programs-walk.test.ts`), but only the tests have such a camp: none is offered to a visitor.
 
 ## The engine's download and a save's minute
 

@@ -91,7 +91,9 @@ export function choicePage(
   camps: readonly Choice[],
   assets = "",
   /** One quiet line under the choices, for a page that has something to say before one is chosen. */
-  note?: string
+  note?: string,
+  /** What only this preview's first page says of itself, for a deploy to tell it from any other page. */
+  marker?: string
 ): string {
   const choices = camps
     .map(({ key, name, camp }) => {
@@ -110,7 +112,12 @@ export function choicePage(
   return `<!doctype html>
 <html lang="en">
   <head>
-    ${HEAD("Choose a Camp", assets)}
+    ${HEAD("Choose a Camp", assets)}${
+      marker === undefined
+        ? ""
+        : `
+    <meta name="shoresh-preview" content="${escaped(marker)}" />`
+    }
     <script src="${assets}choice.js" defer></script>
   </head>
   <body>

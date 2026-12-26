@@ -42,6 +42,8 @@ import { STARTS_OVER } from "./door/tab.ts";
 import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
+/** What the first page says of itself in a tag, and the deploy script (skills/put-trial-online) looks for. */
+export const PREVIEW_MARKER = "open-preview";
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
@@ -504,7 +506,10 @@ function laidOut(
     );
     kept.set(`camps/${key}.json`, JSON.stringify(file));
   }
-  pages.set("index.html", choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER));
+  pages.set(
+    "index.html",
+    choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER, PREVIEW_MARKER)
+  );
   const id = nameOf(kept);
   const named = (
     content: string | Uint8Array,
@@ -552,6 +557,10 @@ export async function buildApp(
   const id = laidOut(kept, into, base, appCamps());
   if (forWalks !== undefined) {
     laidOut(kept, forWalks, base, testCamps());
+  }
+  if (into === ONLINE) {
+    // Which commit these files are of is written by `npm run app:online` after this, so none is stale.
+    rmSync(`${ONLINE}.commit`, { force: true });
   }
   console.log(
     `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB, build ${id}`
