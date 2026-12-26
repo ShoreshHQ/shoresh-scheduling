@@ -10,7 +10,7 @@
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
-import { nsRecord } from "test-support/namespace";
+import { nsName, nsRecord } from "test-support/namespace";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import {
   activity,
@@ -156,6 +156,26 @@ export function withElectives(input, spec, seed) {
     });
   });
   input.electiveOfferings = nsRecord(offered);
+  // The engine shares an elective's room among the groups of one division (one session) and only
+  // for the groups it is open to, so it is given the camp's divisions and each activity's eligibility
+  // as the app reads them; without them every bunk would count as a session of its own.
+  const divisions = [...new Set(spec.groups.map((g) => g.division))];
+  input.programs = [
+    {
+      divisions: divisions.map((division) => ({
+        division: nsRecord({ Id: division }),
+        groups: spec.groups
+          .filter((g) => g.division === division)
+          .map((g) => nsRecord({ Id: g.id }))
+      }))
+    }
+  ];
+  input.activities = input.activities.map((record) => {
+    const own = input.eligibilities.filter(
+      (e) => e[nsName("Activity__c")] === record.Id
+    );
+    return { ...record, [nsName("Eligibilities__r")]: own };
+  });
   if (offered.length === 0 || r() < 0.2) {
     return;
   }
