@@ -204,7 +204,7 @@ describe("c-roots: the table", () => {
       )
     ).toEqual([
       [
-        "Weeks",
+        "Weeks. 2 weeks with a schedule.",
         "Programs",
         "Units",
         "Bunks",
@@ -805,6 +805,163 @@ describe("c-roots: the melds move", () => {
     );
     expect(card(element, "weeks").hasAttribute("data-front")).toBe(true);
     expect(card(element, "manualBuild").hasAttribute("data-front")).toBe(true);
+  });
+
+  describe("the Schedules pile's front card", () => {
+    const GENERATED = { ...TABLE.manual };
+    const only = {
+      ...TABLE,
+      manual: null,
+      generated: GENERATED,
+      generatedPlaced: true
+    };
+    const front = (element) =>
+      [...meld(element, "schedules").querySelectorAll("[data-card]")]
+        .filter((c) => c.hasAttribute("data-front"))
+        .map((c) => c.dataset.card);
+    const zOf = (element, key) => Number(card(element, key).style.zIndex);
+    const names = (element) =>
+      [...meld(element, "schedules").querySelectorAll("[data-card]")].map(
+        (c) => [c.dataset.card, c.getAttribute("aria-label")]
+      );
+
+    it("is the card that holds a schedule: Generated Schedule when only it does", async () => {
+      const element = await render(SETUP, { table: only });
+      await sized(element);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      expect(zOf(element, "generatedSchedule")).toBeGreaterThan(
+        zOf(element, "manualBuild")
+      );
+      // Its face shows the activities' names, not blank boxes.
+      expect(wordsOf(element, "generatedSchedule")).toEqual(
+        expect.arrayContaining(["Swim", "Soccer", "Flagpole"])
+      );
+    });
+
+    it.each([
+      ["only Manual Build holds one", { ...TABLE, manualPlaced: true }],
+      [
+        "both hold one",
+        {
+          ...TABLE,
+          generated: GENERATED,
+          generatedPlaced: true,
+          manualPlaced: true
+        }
+      ],
+      ["neither holds one", { ...TABLE, manual: null }]
+    ])("stays Manual Build when %s", async (_, table) => {
+      const element = await render(SETUP, { table });
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+    });
+
+    it("never moves the keyboard order or the spoken order", async () => {
+      const a = await render(SETUP, { table: only });
+      const withGenerated = names(a);
+      document.body.removeChild(a);
+      const b = await render(SETUP, { table: TABLE });
+      expect(names(b)).toEqual(withGenerated);
+      expect(withGenerated.map(([key]) => key).slice(0, 2)).toEqual([
+        "generatedSchedule",
+        "manualBuild"
+      ]);
+    });
+
+    /** The three cards' stack: where the front card rests, and how far the others are from it. */
+    const xy = (element, key) => {
+      const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(
+        card(element, key).style.transform
+      );
+      return [Number(m[1]), Number(m[2])];
+    };
+    const insideItsPile = (element) => {
+      const at = xy(element, front(element)[0]);
+      return ["manualBuild", "generatedSchedule", "schedules"].every((key) => {
+        const [x, y] = xy(element, key);
+        return Math.abs(x - at[0]) < 100 && Math.abs(y - at[1]) < 100;
+      });
+    };
+
+    it("a table that arrives after the pile is drawn puts it in order at once, with no glide", async () => {
+      let arrive;
+      getTable.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      const element = await render(SETUP);
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+      arrive(only);
+      await flush();
+      const at = () => [
+        card(element, "generatedSchedule").style.transform,
+        card(element, "manualBuild").style.transform,
+        card(element, "schedules").style.transform
+      ];
+      const now = at();
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      expect(insideItsPile(element)).toBe(true);
+      run(2000);
+      expect(at()).toEqual(now);
+    });
+
+    it("a table that arrives after Escape leaves the front card in its pile, as soon as before", async () => {
+      let arrive;
+      getTable.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      const element = await render(SETUP);
+      await sized(element);
+      card(element, "manualBuild").focus();
+      run(1000);
+      expect(meld(element, "schedules").hasAttribute("data-open")).toBe(true);
+      element.shadowRoot.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+      run(300);
+      arrive(only);
+      await flush();
+      run(1500);
+      expect(meld(element, "schedules").hasAttribute("data-open")).toBe(false);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      expect(insideItsPile(element)).toBe(true);
+    });
+
+    it("after a read that failed, a later good read in the same showing puts the pile in order, once", async () => {
+      getTable.mockRejectedValue({ body: { message: "Offline" } });
+      const element = await render(SETUP);
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+      getTable.mockResolvedValue(only);
+      element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
+      await flush();
+      run(2000);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+      // Read again, now holding Manual Build's: the card in front does not change under the eye.
+      getTable.mockResolvedValue({ ...TABLE, manualPlaced: true });
+      element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
+      await flush();
+      run(2000);
+      expect(front(element)).toEqual(["generatedSchedule"]);
+    });
+
+    it("does not move while Roots stays shown, only when it is drawn anew", async () => {
+      const element = await render(SETUP, { table: TABLE });
+      await sized(element);
+      expect(front(element)).toEqual(["manualBuild"]);
+      // The page reads the season again (an Undo pressed here): the table is read again.
+      getTable.mockResolvedValue(only);
+      element.setup = nsRecord({ ...SETUP, weeks: [...SETUP.weeks] });
+      await flush();
+      run(2000);
+      await flush();
+      expect(wordsOf(element, "generatedSchedule")).toContain("Swim");
+      expect(front(element)).toEqual(["manualBuild"]);
+      // Roots is shown anew.
+      element.active = false;
+      await flush();
+      element.active = true;
+      await flush();
+      run(2000);
+      await flush();
+      expect(front(element)).toEqual(["generatedSchedule"]);
+    });
   });
 
   it("on a short screen every meld's name stays on the table, clear of the cards above it", async () => {

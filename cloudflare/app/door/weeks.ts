@@ -13,6 +13,7 @@ import {
   scheduleRow,
   weekInputs
 } from "./translate.ts";
+import { holdsPlaced } from "./placed.ts";
 import { refuseBySetup } from "./built-by-setup.ts";
 import { lockedWords } from "./hand-edits.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
@@ -89,16 +90,22 @@ async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
   );
   const drafts = built.filter(({ status }) => status === "Draft");
   const shown = shownWeekOf(weeks, built);
+  const firstDraft = (origin: string) =>
+    drafts.find((one) => one.week === shown?.id && one.origin === origin);
   const firstDay = (origin: string): Row | null =>
-    glimpse(
-      drafts.find((one) => one.week === shown?.id && one.origin === origin)
-        ?.days[0]
-    );
+    glimpse(firstDraft(origin)?.days[0]);
+  const holds = (origin: string): boolean => {
+    const draft = firstDraft(origin);
+    return draft !== undefined && holdsPlaced(draft.days);
+  };
   return {
     thisWeekId: underWay?.id ?? null,
     shownWeekId: shown?.id ?? null,
+    // Built: a schedule of the week holds a placed cell (RootsPlaced).
     builtWeekIds: weeks
-      .filter(({ id }) => built.some((one) => one.week === id))
+      .filter(({ id }) =>
+        built.some((one) => one.week === id && holdsPlaced(one.days))
+      )
       .map(({ id }) => id),
     soonWeekIds: weeks
       .filter(
@@ -106,7 +113,9 @@ async function rootsPart({ weeks }: SeasonSetup, schedules: Here["schedules"]) {
       )
       .map(({ id }) => id),
     generated: firstDay("Generated"),
-    manual: firstDay("Manual")
+    manual: firstDay("Manual"),
+    generatedPlaced: holds("Generated"),
+    manualPlaced: holds("Manual")
   };
 }
 

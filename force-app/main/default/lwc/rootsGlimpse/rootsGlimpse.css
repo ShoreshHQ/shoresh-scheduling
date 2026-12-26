@@ -161,3 +161,25 @@
 .g-check_big {
   stroke-width: 2;
 }
+
+/* Forced colours: a week set up is an outline, one with a schedule solid, this week the system
+   highlight (the palette's colours are set aside for the system's). */
+@media (forced-colors: active) {
+  .f400.s500,
+  .f500,
+  .fhl {
+    forced-color-adjust: none;
+  }
+  .f400.s500 {
+    fill: Canvas;
+  }
+  .f500 {
+    fill: CanvasText;
+  }
+  .fhl {
+    fill: Highlight;
+  }
+  .s500 {
+    stroke: CanvasText;
+  }
+}
