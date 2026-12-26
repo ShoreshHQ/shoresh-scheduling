@@ -58,4 +58,37 @@ describe("the wording rule after a walk", () => {
       []
     );
   });
+
+  it("takes a name made of a name and the marks read beside it, piece by piece", () => {
+    assert.deepEqual(
+      wordingBreaks([
+        {
+          kind: "button",
+          name: "Menu Needs a look Changed since",
+          pieces: ["Menu", "Needs a look", "Changed since"]
+        }
+      ]),
+      []
+    );
+    assert.deepEqual(
+      wordingBreaks([
+        {
+          kind: "button",
+          name: "Menu Not a mark here",
+          pieces: ["Menu", "Not a mark here"]
+        }
+      ]),
+      ['button "Menu Not a mark here": mark here']
+    );
+  });
+
+  it("leaves what a person typed in alone, in a name built from it", () => {
+    assert.deepEqual(
+      wordingBreaks([button("Restore The good one")], [], ["The good one"]),
+      []
+    );
+    assert.deepEqual(wordingBreaks([button("Restore the good one")]), [
+      'button "Restore the good one": good one'
+    ]);
+  });
 });

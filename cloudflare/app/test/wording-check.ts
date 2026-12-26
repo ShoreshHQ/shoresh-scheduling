@@ -7,7 +7,7 @@
  * blocks), a sentence, a name with a number or a comma in it, and the exceptions scripts/wording.js
  * names with their reasons. Everything else that is shown as a name must keep the rule.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -119,6 +119,26 @@ const LET_OFF = new Set<string>(
   ).map((one) => one.text)
 );
 
+/**
+ * The words of a status mark (a dot beside an entry: "Changed since"): said to a reader beside the entry's
+ * own name, never a button's, so they stay as the marks have them. Read from the templates that draw them.
+ */
+function marks(): ReadonlySet<string> {
+  const found = new Set<string>();
+  const lwc = path.join(ROOT, "force-app/main/default/lwc");
+  for (const folder of readdirSync(lwc)) {
+    const file = path.join(lwc, folder, `${folder}.html`);
+    if (existsSync(file)) {
+      for (const m of readFileSync(file, "utf8").matchAll(
+        /<c-dot[^>]*?\slabel="([^"{]+)"/g
+      )) {
+        found.add(m[1] ?? "");
+      }
+    }
+  }
+  return found;
+}
+
 /** What the screens' files say, read once: their names, the patterns of made names, the answers. */
 interface Screens {
   /** Each name that keeps the rule, by its lowercase, as the screens spell it (without a trailing …). */
@@ -160,7 +180,10 @@ function screens(): Screens {
           (text) =>
             new RegExp(`^${text.split("{x}").map(escape).join("[\\s\\S]+?")}$`)
         ),
-      answers: new Set(options.map(({ text }) => text.replace(/…$/, "")))
+      answers: new Set([
+        ...options.map(({ text }) => text.replace(/…$/, "")),
+        ...marks()
+      ])
     };
   }
   return known;
