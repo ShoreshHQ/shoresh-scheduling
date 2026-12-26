@@ -367,7 +367,7 @@ jobs:
         # week case, the three side by side on the runner's cores, zero differences; invariants on
         # the Rust answers.
         env:
-          DIFF_SEEDS: 100
+          DIFF_SEEDS: 2400
         run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=3 --verbose --testPathIgnorePatterns bench
       - name: The benchmark's guard, alone on the runner
         # Each speed measure against a yardstick timed in the same run, and the .wasm's size,

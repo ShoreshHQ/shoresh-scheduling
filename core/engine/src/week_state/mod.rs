@@ -244,7 +244,7 @@ impl WeekState {
             return;
         }
         let held = format!(
-            "{set_id}|{}|{}|{}|{}",
+            "{set_id}|{}|{}|{g:?}|{}|{}",
             text(Some(&offered.activity_id)),
             text(Some(&session)),
             self.board.day_number(self.board.day_of(p)),
