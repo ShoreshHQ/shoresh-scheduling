@@ -5,8 +5,9 @@
  *
  * What the script sees:
  *  - HOME is an empty folder of its own, so no stored sign-in (sf, gh, wrangler, git, ssh) is there.
- *  - Its environment holds only the few plain variables below, never SF_*, SFDX_*, GH_*,
- *    GITHUB_TOKEN, CLOUDFLARE_* or anything else from this Mac. A test that passes one anyway fails.
+ *  - Its environment holds only a few plain variables copied from this Mac (COPIED) and the test's
+ *    own switches, which must be named in PASSED: no SF_*, SFDX_*, GH_*, GITHUB_TOKEN, CLOUDFLARE_*.
+ *    A test that passes any other name fails.
  *  - Its PATH is two folders: first one of stand-ins for every program that can reach an account or
  *    the network (sf, gh, git, curl, npx, wrangler, ...), then one of plain tools (bash, jq, grep,
  *    node, ...) linked from this Mac. Nothing else on this Mac's PATH is found.
@@ -14,9 +15,10 @@
  * A stand-in writes down its call. Without a script from the test (`expect`) it fails with 99 and
  * the call counts as unexpected; `finish()` throws if there was one, so the test fails even when
  * the script swallowed the failure. A script given to `expect` may also exit 99 to say "unexpected".
- * `expectLocalGit()` lets git work on local folders but refuses push, fetch, pull, clone, ls-remote.
- * A script that calls a program by its full path (/opt/homebrew/bin/sf) would skip the stand-ins;
- * sealed-run.test.js greps the scripts for that.
+ * `expectLocalGit()` lets git run only the short list LOCAL_GIT (and `remote get-url`); every other
+ * git command, global option or `-c` setting is unexpected.
+ * A script that calls a program by its full path (/opt/homebrew/bin/sf), or starts a login shell
+ * (bash -l), would skip the stand-ins; sealed-run.test.js reads every script for both.
  */
 const fs = require("fs");
 const os = require("os");
@@ -47,19 +49,21 @@ const PLAIN = (
 ).split(" ");
 /** The only variables copied from this Mac: where to put temporary files, and plain locale. */
 const COPIED = ["TMPDIR", "LANG", "LC_ALL", "TZ"];
-const SIGN_IN =
-  /^(SF_|SFDX_|GH_|GITHUB_TOKEN|CLOUDFLARE_|CF_|WRANGLER|NPM_|NODE_AUTH|AWS_|SSH_|OP_|ANTHROPIC_)/;
+/**
+ * The only variables a test may pass to `env()`: its own switches for its stand-ins and scripts,
+ * never a sign-in. Anything else throws, so a new name is a decision made here.
+ */
+const PASSED = new RegExp(
+  "^(STATE|FAKE|LOG|INSIDE|PORT|TMPDIR|DELETE_REMOVES|LINKED|NEW_NAMESPACE|REGISTRY_FAILS|" +
+    "NAMESPACE|NAMESPACE_FAILS|ORG_MISSING|STALE_FIRST|ALLOW_UNTRIED|BASE_REF|HEAD_REF|" +
+    "RUNNER_TEMP|GITHUB_ACTIONS|GITHUB_REPOSITORY|GITHUB_EVENT_NAME|GITHUB_OUTPUT|" +
+    "GITHUB_STEP_SUMMARY|(WAIT|PROOF|MISTAKES|STANDIN)_[A-Z_]+)$"
+);
 /** The first places a plain tool is looked for, so a wrapper early on this Mac's PATH is not linked. */
 const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
-const NETWORK_GIT = [
-  "push",
-  "fetch",
-  "pull",
-  "clone",
-  "ls-remote",
-  "send-pack",
-  "fetch-pack"
-];
+/** The only git commands a test may run: they read or write the local folder and nothing else. */
+const LOCAL_GIT =
+  "init add commit status diff rev-parse ls-files log show archive apply update-ref switch mv rm";
 
 function find(name) {
   const dirs = [...SYSTEM_DIRS, ...(process.env.PATH || "").split(":")];
@@ -125,28 +129,38 @@ exit 99
       fs.rmSync(path.join(plain, name), { force: true });
       fs.writeFileSync(path.join(plain, name), script, { mode: 0o755 });
     },
-    /** git on local folders only: push, fetch, pull, clone and ls-remote are unexpected. */
+    /** git on local folders only: the short list LOCAL_GIT (and `remote get-url`); all else is unexpected. */
     expectLocalGit() {
       const git = find("git");
       seal.expect(
         "git",
         `#!/bin/bash
-for a in "$@"; do
-  case "$a" in ${NETWORK_GIT.join("|")}) echo "sealed test: git $*" >&2; exit 99 ;; esac
+no() { echo "sealed test: git $*" >&2; exit 99; }
+for a in "$@"; do case "$a" in --remote*|--upload-pack*|--exec*) no "$@" ;; esac; done
+args=("$@")
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -C) shift 2 ;;
+    -c) case "$2" in user.name=*|user.email=*|core.hooksPath=*|core.quotePath=*) shift 2 ;; *) no "\${args[@]}" ;; esac ;;
+    -*) no "\${args[@]}" ;;
+    remote) [ "$2" = get-url ] || no "\${args[@]}"; break ;;
+    ${LOCAL_GIT.split(" ").join("|")}) break ;;
+    *) no "\${args[@]}" ;;
+  esac
 done
+[ $# -gt 0 ] || no "\${args[@]}"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=false
-exec ${JSON.stringify(git)} "$@"
+exec ${JSON.stringify(git)} "\${args[@]}"
 `
       );
     },
-    /** The environment for the script: the sealed one, plus `extra` (never a sign-in variable). */
+    /** The environment for the script: the sealed one, plus `extra` (only names in PASSED). */
     env(extra = {}) {
       const env = {};
       for (const k of COPIED) if (process.env[k]) env[k] = process.env[k];
       for (const [k, v] of Object.entries(extra)) {
         if (v === undefined) continue;
-        if (SIGN_IN.test(k))
-          throw new Error(`a sealed test must not pass ${k}`);
+        if (!PASSED.test(k)) throw new Error(`a sealed test may not pass ${k}`);
         env[k] = v;
       }
       return {

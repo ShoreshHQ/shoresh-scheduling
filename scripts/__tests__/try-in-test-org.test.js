@@ -27,18 +27,20 @@ function tryIt(env) {
   // Only sf is expected; any other program the script starts fails the test.
   const seal = createSeal();
   seal.expect("sf", FAKE_SF);
-  const run = spawnSync("bash", [SCRIPT], {
-    encoding: "utf8",
-    env: seal.env({ STATE: state, ...env })
-  });
-  const openFile = path.join(state, "open");
-  const opened = fs.existsSync(openFile)
-    ? fs.readFileSync(openFile, "utf8").trim()
-    : null;
-  fs.rmSync(state, { recursive: true, force: true });
-  const calls = seal.calls();
-  seal.finish();
-  return { status: run.status, out: run.stdout, opened, calls };
+  try {
+    const run = spawnSync("bash", [SCRIPT], {
+      encoding: "utf8",
+      env: seal.env({ STATE: state, ...env })
+    });
+    const openFile = path.join(state, "open");
+    const opened = fs.existsSync(openFile)
+      ? fs.readFileSync(openFile, "utf8").trim()
+      : null;
+    return { status: run.status, out: run.stdout, opened, calls: seal.calls() };
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+    seal.finish();
+  }
 }
 
 describe("try-in-test-org.sh", () => {

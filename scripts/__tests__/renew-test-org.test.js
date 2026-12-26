@@ -49,25 +49,28 @@ function renew({
   seal.expect("gh", FAKE_GH);
   fs.writeFileSync(path.join(state, "active"), "old@example.com\n");
   fs.writeFileSync(path.join(state, "log"), "");
-  const run = spawnSync("bash", [SCRIPT], {
-    encoding: "utf8",
-    env: seal.env({
-      STATE: state,
-      DELETE_REMOVES: deleteRemoves ? "1" : "0",
-      LINKED: linked,
-      NEW_NAMESPACE: newNamespace,
-      REGISTRY_FAILS: registryFails ? "1" : ""
-    })
-  });
-  const log = fs.readFileSync(path.join(state, "log"), "utf8");
-  const createFile = path.join(state, "create");
-  const create = fs.existsSync(createFile)
-    ? fs.readFileSync(createFile, "utf8")
-    : null;
-  const active = fs.readFileSync(path.join(state, "active"), "utf8");
-  fs.rmSync(state, { recursive: true, force: true });
-  seal.finish();
-  return { status: run.status, out: run.stdout, log, create, active };
+  try {
+    const run = spawnSync("bash", [SCRIPT], {
+      encoding: "utf8",
+      env: seal.env({
+        STATE: state,
+        DELETE_REMOVES: deleteRemoves ? "1" : "0",
+        LINKED: linked,
+        NEW_NAMESPACE: newNamespace,
+        REGISTRY_FAILS: registryFails ? "1" : ""
+      })
+    });
+    const log = fs.readFileSync(path.join(state, "log"), "utf8");
+    const createFile = path.join(state, "create");
+    const create = fs.existsSync(createFile)
+      ? fs.readFileSync(createFile, "utf8")
+      : null;
+    const active = fs.readFileSync(path.join(state, "active"), "utf8");
+    return { status: run.status, out: run.stdout, log, create, active };
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+    seal.finish();
+  }
 }
 
 describe("renew-test-org.sh", () => {

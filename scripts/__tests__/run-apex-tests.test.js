@@ -194,8 +194,11 @@ esac
 });
 
 afterEach(() => {
-  fs.rmSync(work, { recursive: true, force: true });
-  seal.finish();
+  try {
+    fs.rmSync(work, { recursive: true, force: true });
+  } finally {
+    seal.finish();
+  }
 });
 
 function writeFloors(floors) {

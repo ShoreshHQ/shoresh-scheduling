@@ -102,20 +102,28 @@ describe("which single changes need no batch", () => {
     fs.writeFileSync(path.join(dir, "judge.js"), judge || "");
     // Only git is expected (it hands back the judge); any other program fails the test.
     const seal = createSeal();
-    seal.expect("git", `#!/bin/sh\n${git}\n`);
+    // The step asks for one file only: `git show origin/<base>:scripts/ci-pr-category.js`.
+    seal.expect(
+      "git",
+      `#!/bin/sh\ncase "$*" in "show origin/"*":scripts/ci-pr-category.js") ${git} ;; *) echo "unexpected git $*" >&2; exit 99 ;; esac\n`
+    );
     const out = path.join(dir, "out");
-    spawnSync("bash", ["-e", "-c", step.run], {
-      env: seal.env({
-        GITHUB_EVENT_NAME: "pull_request",
-        GITHUB_OUTPUT: out,
-        RUNNER_TEMP: dir,
-        BASE_REF: base,
-        HEAD_REF: branch
-      })
-    });
-    seal.finish();
-    const text = fs.readFileSync(out, "utf8");
-    fs.rmSync(dir, { recursive: true, force: true });
+    let text;
+    try {
+      spawnSync("bash", ["-e", "-c", step.run], {
+        env: seal.env({
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_OUTPUT: out,
+          RUNNER_TEMP: dir,
+          BASE_REF: base,
+          HEAD_REF: branch
+        })
+      });
+      text = fs.readFileSync(out, "utf8");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      seal.finish();
+    }
     return text.match(/^category=(.*)$/m)[1];
   };
   const says = (category) => `console.log("category=${category}\\nreason=x")`;

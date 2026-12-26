@@ -98,19 +98,28 @@ describe("CI-11: the rerun, run against a made-up GitHub", () => {
 const args = process.argv.slice(2);
 require("fs").appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
 const answer = ${JSON.stringify(answers)}[args.at(-1).replace("repos/o/r/", "")];
-if (!args.includes("POST")) console.log(JSON.stringify(answer));
+const rerun = "repos/o/r/actions/runs/7/rerun-failed-jobs";
+if (args.includes("POST")) {
+  if (args.join(" ") !== "api --method POST " + rerun) process.exit(99);
+} else if (answer === undefined) {
+  process.exit(99);
+} else {
+  console.log(JSON.stringify(answer));
+}
 `
     );
-    execFileSync(
-      process.execPath,
-      [path.join(__dirname, "..", "ci-mac-retry.js"), "7"],
-      {
-        env: seal.env({ GITHUB_REPOSITORY: "o/r" })
-      }
-    );
-    seal.finish();
-    const asked = fs.readFileSync(log, "utf8").split("\n");
-    fs.rmSync(dir, { recursive: true, force: true });
+    let asked;
+    try {
+      execFileSync(
+        process.execPath,
+        [path.join(__dirname, "..", "ci-mac-retry.js"), "7"],
+        { env: seal.env({ GITHUB_REPOSITORY: "o/r" }) }
+      );
+      asked = fs.readFileSync(log, "utf8").split("\n");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      seal.finish();
+    }
     return asked.filter((line) => line.includes("POST"));
   };
 

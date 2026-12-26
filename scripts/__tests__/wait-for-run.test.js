@@ -115,25 +115,28 @@ describe("wait-for-run.sh", () => {
     fs.writeFileSync(path.join(at, "calls"), "");
   });
   afterEach(async () => {
-    started.forEach((w) => {
-      if (w.ended) return;
-      // Its rest between looks (a child of it) holds its pipes open: stop that too, by process id.
-      spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
-        .stdout.split("\n")
-        .filter(Boolean)
-        .forEach((pid) => {
-          try {
-            process.kill(Number(pid), "SIGKILL");
-          } catch (error) {
-            // It may have ended by itself since pgrep saw it.
-            if (error.code !== "ESRCH") throw error;
-          }
-        });
-      w.child.kill("SIGKILL");
-    });
-    await Promise.all(started.map((w) => w.done));
-    fs.rmSync(at, { recursive: true, force: true });
-    seal.finish();
+    try {
+      started.forEach((w) => {
+        if (w.ended) return;
+        // Its rest between looks (a child of it) holds its pipes open: stop that too, by process id.
+        spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
+          .stdout.split("\n")
+          .filter(Boolean)
+          .forEach((pid) => {
+            try {
+              process.kill(Number(pid), "SIGKILL");
+            } catch (error) {
+              // It may have ended by itself since pgrep saw it.
+              if (error.code !== "ESRCH") throw error;
+            }
+          });
+        w.child.kill("SIGKILL");
+      });
+      await Promise.all(started.map((w) => w.done));
+      fs.rmSync(at, { recursive: true, force: true });
+    } finally {
+      seal.finish();
+    }
   });
 
   describe("for a commit", () => {

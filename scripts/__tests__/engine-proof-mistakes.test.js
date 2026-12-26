@@ -33,33 +33,36 @@ function run(files, settings = {}, afterCommit = () => {}) {
   const seal = createSeal();
   seal.expect("cargo", CARGO);
   seal.expectLocalGit();
-  fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
-  for (const [name, text] of Object.entries(files)) {
-    fs.writeFileSync(path.join(patches, name), text);
-  }
-  const git = (...args) =>
-    execFileSync("git", ["-C", code, ...args], { env: seal.env() });
-  git("init", "-q");
-  git("add", ".");
-  git(
-    ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
-    ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
-  );
-  afterCommit(code);
-  const { status, stdout, stderr } = spawnSync(
-    "bash",
-    [SCRIPT, "mutants", "core/mistakes"],
-    {
-      encoding: "utf8",
-      env: seal.env({
-        PROOF_CODE: code,
-        PROOF_WORK: path.join(at, "work"),
-        ...settings
-      })
+  try {
+    fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
+    for (const [name, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(patches, name), text);
     }
-  );
-  seal.finish();
-  return { status, said: stdout + stderr };
+    const git = (...args) =>
+      execFileSync("git", ["-C", code, ...args], { env: seal.env() });
+    git("init", "-q");
+    git("add", ".");
+    git(
+      ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
+      ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
+    );
+    afterCommit(code);
+    const { status, stdout, stderr } = spawnSync(
+      "bash",
+      [SCRIPT, "mutants", "core/mistakes"],
+      {
+        encoding: "utf8",
+        env: seal.env({
+          PROOF_CODE: code,
+          PROOF_WORK: path.join(at, "work"),
+          ...settings
+        })
+      }
+    );
+    return { status, said: stdout + stderr };
+  } finally {
+    seal.finish();
+  }
 }
 
 describe("engine-proof.sh mutants", () => {
