@@ -25,6 +25,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 const { parse } = require("@babel/parser");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -32,21 +33,6 @@ const SOURCE = "force-app";
 const TAG = /(?<![\w-])c-[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\w-])/gi;
 // A tag built from text: a string or template text that ends in `c-` ("c-" + name, `c-${name}`).
 const BUILT = /(?<![\w-])c-$/i;
-
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  // In name order, so every machine lists them the same way.
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        return entry.name === "__tests__" ? [] : walk(full);
-      }
-      return [full];
-    });
-}
 
 /** Each hit as { line, text } in an LWC JavaScript file's strings and template text. */
 function scanJs(source) {
@@ -95,7 +81,7 @@ function scanCss(source) {
 
 /** [{ file, line, text }] for every `c-` tag lookup or selector under force-app. */
 function check(root = ROOT) {
-  return walk(path.join(root, SOURCE))
+  return walk(path.join(root, SOURCE), { skip: ["__tests__"] })
     .map((full) => path.relative(root, full).split(path.sep).join("/"))
     .flatMap((file) => {
       const inLwc = file.split("/").includes("lwc");

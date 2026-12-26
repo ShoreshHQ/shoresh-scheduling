@@ -19,6 +19,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 const { lexApex } = require("./namespace-safety");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -35,18 +36,6 @@ const ADVICE = /\breload|\brefresh the page/i;
 const LISTENER = /\bAgentRefusal\s*\.\s*forAgent\b/gi;
 // A test class: @IsTest (any case, with or without its options) before its first word "class".
 const isTestClass = (code) => /@IsTest\b/i.test(code.split(/\bclass\b/i)[0]);
-
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  // In name order, so every machine lists them the same way.
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      return entry.isDirectory() ? walk(full) : [full];
-    });
-}
 
 /** Each hit as { line, why } in one Apex file (name: the class or trigger's name). */
 function scanApex(source, name) {

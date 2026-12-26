@@ -22,6 +22,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 const { parse } = require("@babel/parser");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -151,23 +152,12 @@ function scanApex(source) {
   return hits.sort((a, b) => a.line - b.line);
 }
 
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return entry.name === "__tests__" || entry.name === "jest-mocks"
-        ? []
-        : walk(full);
-    }
-    return [full];
-  });
-}
-
 /** { "force-app/...": [hits] } for every scanned file with at least one hit. */
 function scan(root = ROOT) {
   const result = {};
-  for (const full of walk(path.join(root, SOURCE)).sort()) {
+  for (const full of walk(path.join(root, SOURCE), {
+    skip: ["__tests__", "jest-mocks"]
+  }).sort()) {
     const rel = path.relative(root, full).split(path.sep).join("/");
     if (ALLOWED.some((a) => rel.startsWith(a))) continue;
     const source = fs.readFileSync(full, "utf8");

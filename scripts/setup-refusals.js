@@ -30,23 +30,13 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 const { lexApex } = require("./namespace-safety");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const LIST = "docs/conversion/setup-refusals.json";
 const isTestClass = (code) => /@IsTest\b/i.test(code.split(/\bclass\b/i)[0]);
-
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      return entry.isDirectory() ? walk(full) : [full];
-    });
-}
 
 /** The refusal sites of one Apex source (0 for a test class). */
 function sitesOfApex(source) {

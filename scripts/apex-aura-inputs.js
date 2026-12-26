@@ -39,7 +39,8 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { codeOf, walk } = require("./apex-name-clash");
+const { codeOf } = require("./apex-name-clash");
+const { walk, lineAt } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
@@ -56,10 +57,6 @@ const MEMBER = new RegExp(
 );
 const OPT_OUT = /apex-aura-inputs-ok:\s*\S/;
 const CLASS_DECL = /\bclass\s+([A-Za-z_]\w*)[^{;]*\{/gi;
-
-function lineAt(code, at) {
-  return code.slice(0, at).split("\n").length;
-}
 
 /** The index of the brace that closes the one at `open`. */
 function closing(code, open) {
