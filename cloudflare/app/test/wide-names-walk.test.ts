@@ -43,6 +43,7 @@ async function inView(
   readonly view: Box;
   readonly moved: number;
   readonly partial: boolean;
+  readonly detail: string;
 }> {
   return cell.evaluate(
     (each, { where, words }) => {
@@ -122,7 +123,7 @@ async function inView(
       // A slim or plan row is a line of several things (padlock, name, place): what is centred is
       // what they take together.
       const said = each.querySelector(".cell-said");
-      const line = /cell_(slim|plan|set-time)/.test(each.className);
+      const line = /cell_(slim|plan|set-time)/.test(each.classList.value);
       const parts = line
         ? [...(said?.children ?? [])].filter(
             (one) => !one.classList.contains("slds-assistive-text")
@@ -167,7 +168,7 @@ async function slimWalk(
   const count = await slim.count();
   assert.ok(count >= least, `${label}: ${String(count)} all-camp rows`);
   const kinds = await slim.evaluateAll((every) =>
-    every.map((cell) => cell.className)
+    every.map((cell) => cell.classList.value)
   );
   console.log(`${label} slim rows: ${kinds.join(" | ")}`);
   let partials = 0;
