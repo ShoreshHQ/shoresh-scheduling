@@ -70,8 +70,7 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  * cell across those columns (ADR 0014 slice 4: a special event over several bunks, decision
  * 47.3; a special day's own schedule doing one thing in every bunk). The first one's key stands
  * for them all. A special event's cell (`event`) has its quiet flag before the name and its
- * place (`where`) under it; with the padlock bottom-right and the look mark top-right, all three
- * show at once (decision 51). An elective set's cell (`elective`, ADR 0018 slice E5, decision
+ * place (`where`) under it; with the padlock bottom-right, both show at once (decision 51). An elective set's cell (`elective`, ADR 0018 slice E5, decision
  * 53.2) is one cell across the bunks the same way, its set mark before the name ("Chugim (4)").
  *
  * Same-activity outlines (wiki decision 38): pointing at a cell, or keyboard focus on it, gives

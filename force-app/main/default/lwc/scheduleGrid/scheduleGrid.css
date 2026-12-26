@@ -210,11 +210,11 @@
 }
 
 /* A director's Lock (Greg, 2026-10-22): the padlock (c-lock) in the cell's bottom-right
-   corner, in the colour of the cell's words, and no edge of its own. The top-right corner is the
-   look mark's and the left of the name the special event flag's, so all three show at once. On a
+   corner, in the colour of the cell's words, and no edge of its own. The left of the name is the
+   special event flag's, so both show at once. On a
    placement running several blocks it is once, on the last block. The words keep 18 px clear
    above and below (6 px in plus the 12 px padlock), so a long name wrapping in a narrow cell
-   never runs under the padlock or the mark, and stays centred. */
+   never runs under the padlock, and stays centred. */
 .cell_locked .cell-inner {
   padding-top: 18px;
   padding-bottom: 18px;

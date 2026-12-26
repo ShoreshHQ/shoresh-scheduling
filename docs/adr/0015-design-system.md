@@ -499,7 +499,7 @@ mark. These choices above are superseded; the text above is kept as it was decid
   3:1 or better on every surface and on the bronze tint (WCAG 1.4.11; the lighter
   `--shoresh-caution` measured 2.70 to 3.31 and stays for borders only). The corner shape now
   means Guessed only (`.shoresh-guess-mark`, `c-shoresh-guess-mark`).
-- **Choice 8 (the menu):** the desktop's `!` Needed is the bronze dot, with no words beside it
+- **Choice 8 (the menu; withdrawn, see below):** the desktop's `!` Needed is the bronze dot, with no words beside it
   ("Needs a look" on hover and read out); `✓` Done stays in the highlight. Bronze is therefore a
   mark colour beside the three colours: for marks and borders, never words or fills. **Changed
   since: setup** has its own mark, a hollow ring in the mark bronze (`.shoresh-changed-mark`), on
@@ -534,6 +534,6 @@ promises a dot on a schedule screen; the text is kept as it was decided.
   tile says it over its limit in its spoken name. No badge, icon, colour or border takes a dot's
   place.
 - **Other screens are unchanged** (setup, Elective Seats, imports, versions): their dots stay until
-  Greg decides. The chosen-item dot in a pop-up menu is a check mark by another name and stays.
+  Greg decides. The chosen row of a pop-up menu had a green dot; the same day (Greg: "the only dot I want to see is the one on publish") it became the check mark the left menu draws for Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as checked (`aria-checked`). The shared `.scheduler-pop-row` rule changes it everywhere it is used: the bar's menus (Week, Daily/Bunk/Activity, Build options, Edit) and the picker and Elective Seats menus. "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening Update to match setup.
 
 Rule: CORE-6.14 in `docs/protocol/core.md`.

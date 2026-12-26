@@ -267,6 +267,35 @@ describe("c-week-checks: the counter", () => {
     ]);
   });
 
+  it("a changed setup is the list's first line to look at, in the foot's words, and opens Update to match setup (Greg, 2026-12-26)", async () => {
+    const element = render({ setupChanged: true });
+    const matched = [];
+    const located = [];
+    element.addEventListener("matchsetup", () => matched.push(true));
+    element.addEventListener("locate", (e) => located.push(e.detail));
+    await flush();
+    const rows = qa(element, ".look-row");
+    expect(rows.map(text)).toEqual([
+      "Changed since: setup",
+      expect.stringContaining("")
+    ]);
+    expect(text(q(element, '[data-id="look"]'))).toBe("2to look at");
+    // A line of words: no dot, no mark of its own, nothing to Accept.
+    expect(rows[0].querySelector(".scheduler-look-mark, c-dot")).toBeNull();
+    expect(rows[0].parentElement.querySelector(".accept")).toBeNull();
+    rows[0].click();
+    expect(matched).toHaveLength(1);
+    expect(located).toEqual([]);
+  });
+
+  it("with the setup unchanged the list has no such line", async () => {
+    const element = render();
+    await flush();
+    expect(qa(element, ".look-row").map(text)).not.toContain(
+      "Changed since: setup"
+    );
+  });
+
   it("before a week is measured there is nothing to look at", async () => {
     const element = render({ measure: null });
     await flush();

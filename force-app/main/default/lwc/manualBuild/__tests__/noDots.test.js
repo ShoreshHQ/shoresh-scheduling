@@ -189,6 +189,8 @@ describe("CORE-6.14: c-manual-build: no dot but Publish's", () => {
     expect(find(element, '[data-id="not-placed-words"]').textContent).toBe(
       "Not placed: the cell was taken"
     );
+    // A changed setup is a line in that list too, in the menu foot's words (found without scrolling).
+    expect(find(element, "c-week-checks").setupChanged).toBe(true);
     expect(drawnDots(element)).toEqual({ inPublish: 0, outsidePublish: [] });
     // The chosen row of a bar menu is marked with the check the left menu draws (tokens.css, drawn
     // from the row's checked state, pinned in the tokens test): no dot beside it. Any checked row

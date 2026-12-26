@@ -97,8 +97,8 @@
               >
                 <div class="cell-inner">
                   <template lwc:if={cell.showLock}>
-                    <!-- The director's Lock: the padlock in the cell's bottom-right corner (the top-right is the
-                       look corner, the left the special event flag), outside the name, which slides
+                    <!-- The director's Lock: the padlock in the cell's bottom-right corner (the left of the name is the
+                       special event flag), outside the name, which slides
                        in a wide cell. First in the cell, so a screen reader still hears "Locked"
                        before the name. -->
                     <span class="cell-lock" title={cell.lockText}

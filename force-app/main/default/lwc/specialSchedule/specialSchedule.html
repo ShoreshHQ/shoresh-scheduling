@@ -269,9 +269,14 @@
               <li key={block.key} class="frame-row" data-block={block.id}>
                 <span class="frame-when scheduler-num">{block.when}</span>
                 <span class="frame-name"
-                  >{block.name}
+                  ><span class="frame-name-text">{block.name}</span>
                   <template lwc:if={block.overlaps}>
-                    <span data-id="overlaps">· {block.overlapLabel}</span>
+                    <span class="frame-problem"
+                      ><span aria-hidden="true">· </span
+                      ><span data-id="overlaps"
+                        >{block.overlapLabel}</span
+                      ></span
+                    >
                   </template></span
                 >
                 <span class="frame-buttons">
@@ -338,9 +343,14 @@
             <template for:each={stations} for:item="station">
               <li key={station.key} class="frame-row" data-station={station.id}>
                 <span class="frame-name"
-                  >{station.name}
+                  ><span class="frame-name-text">{station.name}</span>
                   <template lwc:if={station.sameName}>
-                    <span data-id="same-name">· Same name as another</span>
+                    <span class="frame-problem"
+                      ><span aria-hidden="true">· </span
+                      ><span data-id="same-name"
+                        >Same name as another</span
+                      ></span
+                    >
                   </template></span
                 >
                 <span class="frame-buttons">

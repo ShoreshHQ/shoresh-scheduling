@@ -35,6 +35,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   Match To Setup entry and the not-placed and left-out lists say it in plain words instead
   (Greg, 2026-12-26).
 
+- The chosen row of a menu on the bar (Week, the views, Build's options) carries the check mark the
+  left menu uses, not a green dot; "Changed since: setup" is also the first line in Build's list of
+  things to look at, and opens Update to match setup; a special day's "Overlaps another Period" and
+  "Same name as another" are never cut off by a long name (2026-12-26).
+
 - Every screen now follows the one look: the same type, colours and spacing, buttons that stand on
   their own are 32 px tall at every window width, and a focus ring stays visible in Windows high
   contrast mode (2026-12-26).

@@ -168,11 +168,23 @@
   color: var(--scheduler-text-2);
 }
 
+/* The name is cut with an ellipsis when it is long; the problem words after it are never cut. */
 .frame-name {
+  display: flex;
   flex: 1;
+  gap: var(--scheduler-space-word);
+  min-width: 0;
+}
+
+.frame-name-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-problem {
+  flex: none;
   white-space: nowrap;
 }
 

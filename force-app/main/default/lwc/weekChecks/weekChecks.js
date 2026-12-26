@@ -12,6 +12,13 @@ import {
 import { reasonOf, saveFailed } from "c/errors";
 import { moveWithin } from "c/railPop";
 
+/** The Build list's line for a changed setup: not a line of the week's checks. */
+const SETUP_ROW = {
+  key: "setup-changed",
+  text: "Changed since: setup",
+  acceptable: false
+};
+
 // The counter's lines, for Publish's question (c/publish), in the same words.
 export { checkLines } from "./lines";
 
@@ -55,6 +62,11 @@ export default class WeekChecks extends LightningElement {
   @api measure;
   // A week built by hand is Open and short until it is done: those are counted, not marked.
   @api byHand = false;
+  /**
+   * Setup changed since the week was built: the list's first line to look at says so, in the
+   * menu foot's words, and opens the same Update to match setup (event matchsetup). No mark.
+   */
+  @api setupChanged = false;
   // The camp's words, for an under or over row's unit ("2 bunks short").
   @api terms;
   _resetKey;
@@ -275,7 +287,9 @@ export default class WeekChecks extends LightningElement {
     return this.lines.notes;
   }
   get lookRows() {
-    return this.lines.look;
+    return this.setupChanged
+      ? [SETUP_ROW, ...this.lines.look]
+      : this.lines.look;
   }
 
   /**
@@ -369,6 +383,10 @@ export default class WeekChecks extends LightningElement {
   }
 
   handleLocate(event) {
+    if (event.currentTarget.dataset.key === SETUP_ROW.key) {
+      this.dispatchEvent(new CustomEvent("matchsetup"));
+      return;
+    }
     const line = [...this.m.look, ...(this.m.open || [])].find(
       (l) => l.key === event.currentTarget.dataset.key
     );

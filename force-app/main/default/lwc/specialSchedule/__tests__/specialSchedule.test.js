@@ -405,10 +405,10 @@ describe("c-special-schedule", () => {
     expect(drawnDots(element).outsidePublish).toEqual([]);
     expect(
       element.shadowRoot.querySelector("[data-id=overlaps]").textContent
-    ).toBe("· Overlaps another Period");
+    ).toBe("Overlaps another Period");
     expect(
       element.shadowRoot.querySelector("[data-id=same-name]").textContent
-    ).toBe("· Same name as another");
+    ).toBe("Same name as another");
   });
 
   it("taking out a period with something in it asks first", async () => {
