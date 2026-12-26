@@ -306,7 +306,8 @@ describe("Areas of camp", () => {
     ["a special event", "S"],
     ["a trip", "T"]
   ])("CORE-6.21: %s starts the count again", (name, kind) => {
-    const between = { act: "x1", kind };
+    // A placed set is told by its record id's shape (checks.js PLACED_ELECTIVE), so it has a real one's.
+    const between = { act: kind === "E" ? "a0E000000000001" : "x1", kind };
     const result = placedWeek({
       g1: [["Swim", "Soccer", between, "Swim"]],
       g2: [["Swim", between, "Soccer", "Swim", "Soccer"]]
