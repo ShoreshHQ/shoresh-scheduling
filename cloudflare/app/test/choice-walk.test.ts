@@ -224,4 +224,26 @@ describe("the first page", () => {
       },
       { at: "try/" }
     ));
+
+  for (const [where, size] of [
+    ["1440", DESK],
+    ["390", PHONE]
+  ] as const) {
+    for (const [name, key] of CHOICES) {
+      it(`shows each camp's first screen: ${name} at ${where}`, () =>
+        chrome.walked(
+          size,
+          async (page) => {
+            await page.locator("a.choice").first().waitFor();
+            await page
+              .getByRole("link", { name: new RegExp(`^${name}`) })
+              .click();
+            await arrivedAt(page, key);
+            await page.waitForTimeout(600);
+            await picture(page, `50-first-screen-${key}-${where}`);
+          },
+          { at: "try/" }
+        ));
+    }
+  }
 });
