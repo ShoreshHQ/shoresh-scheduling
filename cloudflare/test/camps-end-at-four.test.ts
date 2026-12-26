@@ -9,24 +9,19 @@ import { appCamps } from "../app/camps.ts";
 const END_OF_DAY = "16:00";
 
 describe("the camps on the preview's first page", () => {
-  const withTimes = appCamps().flatMap(({ key, name, file }) => {
-    const setup = file.camp.seasons[0]?.setup;
-    return setup === undefined || setup.timeBlocks.length === 0
-      ? []
-      : [{ key, name, setup }];
+  const madeUp = appCamps().filter(({ key }) => key !== "blank");
+
+  it("include the Small and Medium camps", () => {
+    const keys = madeUp.map(({ key }) => key);
+    assert.ok(keys.includes("small") && keys.includes("medium"));
   });
 
-  it("include the Small and Medium camps, which come with times", () => {
-    assert.deepEqual(
-      withTimes.map(({ key }) => key),
-      ["small", "medium"]
-    );
-  });
-
-  for (const { name, setup } of withTimes) {
+  // Every one but Start From Blank: a camp offered with no times fails here too.
+  for (const { name, file } of madeUp) {
     it(`${name}: its regular day ends at 4:00 PM`, () => {
+      const times = file.camp.seasons[0]?.setup.timeBlocks ?? [];
       assert.equal(
-        setup.timeBlocks
+        times
           .map(({ endTime }) => endTime)
           .sort()
           .at(-1),
