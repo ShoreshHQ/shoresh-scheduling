@@ -296,11 +296,11 @@ mod tests {
     }
 
     /// GEN-8.22: random camps reach every way the choice is made, and the week kept is never
-    /// emptier than the other build.
+    /// emptier than the other build. Few camps keep the stricter build: two that do come last.
     #[test]
     fn gen_8_22_random_camps_decide_every_way() {
         let mut seen = std::collections::BTreeMap::new();
-        for seed in 1..=2000 {
+        for seed in (1..=2000).chain([4581, 7233]) {
             for what in decided(&floor_camp(seed)).into_iter().flatten() {
                 *seen.entry(what).or_insert(0) += 1;
             }

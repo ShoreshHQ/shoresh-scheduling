@@ -112,6 +112,22 @@ describe("INGEST-1.1: a file over 10 MB", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("a formula isn't read, only what it came to: one long formula shared by many cells is written out for each", () => {
+    const read = jest.fn(XLSX.read);
+    const sheet = XLSX.utils.aoa_to_sheet([["Seats"], [12]]);
+    sheet.A2.f = "4*3";
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet);
+    const bytes = XLSX.write(book, { type: "array", bookType: "xlsx" });
+    const file = workbookFile({ ...XLSX, read }, "seats.xlsx", bytes);
+    expect(file.sheets[0].rows).toEqual([["Seats"], ["12"]]);
+    for (const { value } of read.mock.results) {
+      for (const its of Object.values(value.Sheets || {})) {
+        expect(its.A2.f).toBeUndefined();
+      }
+    }
+  });
+
   it("INGEST-1.1: CSV text over 10 MB is refused, counted in the bytes a file takes", () => {
     // 3.5 million three-byte characters: under 10 MB of characters, over 10 MB of bytes.
     const text = "Activity\n" + "€".repeat(3.5 * MB);

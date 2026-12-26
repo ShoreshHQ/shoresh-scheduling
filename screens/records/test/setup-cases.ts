@@ -1123,6 +1123,73 @@ export const setupCases: Readonly<
       assert.deepEqual(await open(camp.setup), before);
     },
 
+  "an Undo puts an activity's rain plan back, even one made outdoors since; a person may not pick it (Apex `SetupWrite`, rule 3)":
+    async (camp) => {
+      const before = await full(camp);
+      const pool = { ...activity("yurt", "Yurt"), outdoor: true };
+      const art = { ...activity("yak", "Yak"), rainPlan: "yurt" };
+      await saved(
+        camp,
+        before,
+        add("activities", pool),
+        add("activities", { ...art, rainPlan: null })
+      );
+      const now = await open(camp.setup);
+      const withPlan = (how: "change" | "putBack"): SetupChange =>
+        changeOf(now, { do: how, kind: "activities", row: art });
+      assert.deepEqual(await camp.setup.save(withPlan("change")), {
+        failure: {
+          kind: "refused",
+          problem: notAllowed(
+            "activities",
+            "yak",
+            '"Yak": The rain plan has to be indoors. Pick an indoor one, or choose None.',
+            "rainPlan"
+          )
+        }
+      });
+      answerOf(await camp.setup.save(withPlan("putBack")));
+      assert.equal(
+        (await open(camp.setup)).activities.find(({ id }) => id === "yak")
+          ?.rainPlan,
+        "yurt"
+      );
+    },
+
+  "an Undo brings back a row that was taken out, and puts one back that is there, and never takes one for the other (Apex `SetupWrite`, rule 3)":
+    async (camp) => {
+      const before = await full(camp);
+      const art = activity("yak", "Yak");
+      const sent = (how: "putBack" | "bringBack", row: typeof art) => ({
+        do: how,
+        kind: "activities" as const,
+        row
+      });
+      const refusal = (says: string): object => ({
+        failure: {
+          kind: "refused",
+          problem: { kind: "activities", id: "yak", says }
+        }
+      });
+      assert.deepEqual(
+        await camp.setup.save(changeOf(before, sent("putBack", art))),
+        refusal("noSuchRow")
+      );
+      await saved(camp, before, sent("bringBack", art));
+      const there = await open(camp.setup);
+      assert.ok(there.activities.some(({ id }) => id === "yak"));
+      assert.deepEqual(
+        await camp.setup.save(changeOf(there, sent("bringBack", art))),
+        refusal("alreadyThere")
+      );
+      await saved(camp, there, sent("putBack", { ...art, name: "Clay" }));
+      assert.equal(
+        (await open(camp.setup)).activities.find(({ id }) => id === "yak")
+          ?.name,
+        "Clay"
+      );
+    },
+
   "a fixed or recurring activity needs a length, a time and a day (Apex `SetTimeItemTriggerHandler` and its validation rules)":
     async (camp) => {
       const before = await full(camp);
@@ -1274,7 +1341,8 @@ export const setupCases: Readonly<
     async (camp) => {
       const before = await full(camp);
       const [lunch] = before.fixedActivities;
-      assert.ok(lunch);
+      const [shabbat] = before.recurringActivities;
+      assert.ok(lunch && shabbat);
       const flag = {
         ...lunch,
         id: "flag",
@@ -1328,6 +1396,109 @@ export const setupCases: Readonly<
         await last(changed({ ...kept, lastTimeBlock: "quarter" })),
         "quarter"
       );
+      // An Undo puts it back with where it ended then, though its time blocks changed since; what it
+      // names must still be there (Apex `SetupWrite`, rule 3).
+      const putBack = (lastTimeBlock: string): RowChange => ({
+        do: "putBack",
+        kind: "fixedActivities",
+        row: { ...flag, length: 2, lastTimeBlock }
+      });
+      assert.equal(await last(changed({ length: 1 })), "zero");
+      assert.equal(await last(putBack("half")), "half");
+      // Even where its time blocks now come the other way round, as today: setup shows the note.
+      assert.equal(await last(putBack("zero")), "zero");
+      const moved = { ...flag, timeBlock: "half", lastTimeBlock: "zero" };
+      assert.equal(
+        await last({ do: "putBack", kind: "fixedActivities", row: moved }),
+        "zero"
+      );
+      // A recurring activity is held to the same.
+      const daily = {
+        ...shabbat,
+        id: "daily",
+        name: "Daily",
+        timeBlock: "half",
+        length: 1
+      };
+      const putBackDaily = (lastTimeBlock: string): RowChange => ({
+        do: "putBack",
+        kind: "recurringActivities",
+        row: { ...daily, lastTimeBlock }
+      });
+      await last(changed({ length: 1 }), add("recurringActivities", daily));
+      await last(putBackDaily("zero"));
+      assert.equal(
+        (await open(camp.setup)).recurringActivities.find(
+          ({ id }) => id === "daily"
+        )?.lastTimeBlock,
+        "zero"
+      );
+      const teens = {
+        id: "teens",
+        name: "Teens",
+        days: ["Monday" as const],
+        sortOrder: 2
+      };
+      const late = {
+        id: "teens-late",
+        program: "teens",
+        name: "Late",
+        startTime: "20:00",
+        endTime: "20:45",
+        partOfDay: "Afternoon" as const,
+        sortOrder: 1
+      };
+      await refusedEach(camp, [
+        [
+          "gone",
+          [putBack("gone")],
+          {
+            kind: "fixedActivities",
+            id: "flag",
+            link: "lastTimeBlock",
+            says: "linkToNothing"
+          }
+        ],
+        [
+          "in another program",
+          [
+            add("programs", teens),
+            add("timeBlocks", late),
+            putBack("teens-late")
+          ],
+          {
+            kind: "fixedActivities",
+            id: "flag",
+            link: "lastTimeBlock",
+            says: "endsElsewhere"
+          }
+        ],
+        [
+          "in another program, of a recurring activity",
+          [
+            add("programs", teens),
+            add("timeBlocks", late),
+            putBackDaily("teens-late")
+          ],
+          {
+            kind: "recurringActivities",
+            id: "daily",
+            link: "lastTimeBlock",
+            says: "endsElsewhere"
+          }
+        ],
+        [
+          "of a row that isn't there",
+          [
+            {
+              do: "putBack",
+              kind: "fixedActivities",
+              row: { ...flag, id: "never", name: "Never" }
+            }
+          ],
+          { kind: "fixedActivities", id: "never", says: "noSuchRow" }
+        ]
+      ]);
     },
 
   "a time block something starts in can't be deleted; where something only ends, it is left with none":

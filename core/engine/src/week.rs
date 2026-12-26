@@ -13,7 +13,7 @@ use crate::read::{Model, Stop, read_setup, split_replaced};
 use crate::terms::{Terms, article};
 use crate::week_floor::floor;
 use crate::week_run::{RUN_WORK, Run};
-use crate::week_state::Day;
+use crate::week_state::Period;
 use crate::why::open_reason;
 use crate::words::{FloorNote, blank_setup_note, floor_note};
 
@@ -89,20 +89,20 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
 
     let st = &chosen.state;
     let board = &st.board;
-    let date = |d: Option<Day>| date_of(&model, d.map(|d| board.day_number(d)));
+    let date = |p: Period| date_of(&model, Some(board.day_number(board.day_of(p))));
     let open_cells: Vec<Value> = st
         .search
         .open_cells
         .iter()
         .map(|c| {
-            let cut = board.cut(c.cell);
-            let group = Value::from(board.group_text(cut.group));
+            let (group, period) = board.sides(c.cell);
+            let group = Value::from(board.group_text(group));
             let named = c.cost.as_ref().map_or(&group, |cost| &cost.group_id);
             let activity = c.cost.as_ref().map(|cost| &cost.activity_id);
             let mut cell = Map::new();
-            cell.insert("date".into(), date(cut.day));
+            cell.insert("date".into(), date(period));
             cell.insert("groupId".into(), group.clone());
-            cell.insert("blockId".into(), Value::from(board.block(cut.period)));
+            cell.insert("blockId".into(), Value::from(board.block(period)));
             cell.insert(
                 "reason".into(),
                 Value::from(open_reason(&model, t, c.why, named, activity)),
@@ -127,16 +127,16 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
                 .to_fill
                 .iter()
                 .map(|&k| {
-                    let cut = board.cut(k);
-                    json!({ "date": date(cut.day), "groupId": board.group_text(cut.group),
-                            "blockId": board.block(cut.period) })
+                    let (group, period) = board.sides(k);
+                    json!({ "date": date(period), "groupId": board.group_text(group),
+                            "blockId": board.block(period) })
                 })
                 .collect();
-            let cut = board.cut(m.cell);
+            let (group, period) = board.sides(m.cell);
             json!({
-                "date": date(Some(board.day_of(cut.period))),
-                "groupId": board.group_text(cut.group),
-                "blockId": board.block(cut.period),
+                "date": date(period),
+                "groupId": board.group_text(group),
+                "blockId": board.block(period),
                 "from": board.text_of(m.from),
                 "to": board.text_of(m.to),
                 "why": m.why,

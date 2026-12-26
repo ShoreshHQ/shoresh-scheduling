@@ -16,10 +16,10 @@ pub(super) fn place(st: &mut WeekState, round: Round) {
     let long = |&a: &Act| round.takes(&board, a) && board.length(a) > 1;
     let mut acts: Vec<Act> = board.acts().filter(long).collect();
     acts.sort_by_key(|&a| Reverse(board.length(a)));
-    // The groups given each activity on each day; two activities sharing an id count as one.
+    // The groups given each activity on each day.
     let mut that_day: HashMap<(Act, Day), u32> = HashMap::new();
     for a in acts {
-        let (named, min) = (board.named_act(a), weekly_min(&board, a));
+        let min = weekly_min(&board, a);
         let groups: Vec<Group> = board
             .grid_groups()
             .filter(|&g| board.is_for(a, g))
@@ -30,10 +30,10 @@ pub(super) fn place(st: &mut WeekState, round: Round) {
                 if st.sessions(g, a) >= min {
                     continue;
                 }
-                let on = |d: Day| that_day.get(&(named, d)).copied().unwrap_or(0);
+                let on = |d: Day| that_day.get(&(a, d)).copied().unwrap_or(0);
                 if let Some(s) = best_start(st, a, g, on) {
                     st.place(a, g, s.period);
-                    *that_day.entry((named, s.day)).or_insert(0) += 1;
+                    *that_day.entry((a, s.day)).or_insert(0) += 1;
                 }
             }
             turns += 1.0;
@@ -118,30 +118,6 @@ mod tests {
         for d in [0, 1].map(Day::new) {
             let there = st.board.grid_groups().filter(|&g| st.on_day(g, d, hike));
             assert_eq!(there.count(), 2);
-        }
-    }
-    /// GEN-4.2, 4.3: two activities sharing an id fill a day as one: Bunk 1's three-block hike and
-    /// Bunk 2's two-block one, all it has room for, go on different days.
-    #[test]
-    fn gen_4_2_a_shared_id_loads_a_day_as_one() {
-        let hike = |length: u32| {
-            json!({ "id": "hike", "name": "Hike", "length": length, "timesPerWeekMin": 1,
-                    "noGroupLimit": true })
-        };
-        let mut c = camp(&["g1", "g2"], 2, 3, &json!([hike(3), hike(2)]));
-        for d in 0..2 {
-            c["days"][d]["items"] = json!([{ "kind": "S", "id": "s", "name": "Show" }]);
-            c["days"][d]["rows"] = json!([",,", "1,,"]);
-        }
-        for option in 1..=12 {
-            c["option"] = json!(option);
-            let mut st = ready(&c);
-            place(&mut st, Round::Low);
-            let day = |g: &str| {
-                let hiking = |&d: &usize| st.held(g, d, "b1") == Some("hike");
-                (0..2).find(hiking).unwrap()
-            };
-            assert_ne!(day("g1"), day("g2"));
         }
     }
 }

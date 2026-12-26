@@ -135,7 +135,7 @@ fn settings_key(model: &Model, a: &Activity, at: At) -> String {
 }
 
 /// GEN-9.10: the activities as a build works with them, in the order of their settings; the same
-/// settings, by name, then id. Activities sharing an id have the last one's place in the order.
+/// settings, by name, then id.
 /// Areas count only in a camp whose places are in two or more.
 pub fn acts_as_built(model: &Model) -> Vec<Activity> {
     let used_otherwise = used_otherwise(model);
@@ -145,9 +145,6 @@ pub fn acts_as_built(model: &Model) -> Vec<Activity> {
         let at = place_of(model, &used_otherwise, a);
         let a = as_built(model, a, at, areas);
         let key = settings_key(model, &a, at);
-        for (named, _) in built.iter_mut().filter(|(_, x)| x.id == a.id) {
-            named.clone_from(&key);
-        }
         built.push((key, a));
     }
     built.sort_by(|(ka, a), (kb, b)| {

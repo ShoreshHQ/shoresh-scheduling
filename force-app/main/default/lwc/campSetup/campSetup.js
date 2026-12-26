@@ -2551,7 +2551,16 @@ export default class CampSetup extends LightningElement {
           await this.loadCamp();
           return;
         }
+        const held = focusedElement();
         await this.loadSeason();
+        // Roots' Undo goes with the last import there was: the cursor, if it went with it and
+        // the person hasn't moved it since, goes to Roots' heading.
+        await Promise.resolve();
+        const isLost =
+          held && !held.isConnected && focusedElement() === document.body;
+        if (isLost && this.screen === "roots") {
+          this.focusScreenHeading("roots");
+        }
       },
       "That import could not be undone.",
       "the import was undone"

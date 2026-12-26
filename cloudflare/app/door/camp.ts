@@ -154,8 +154,8 @@ export interface CampInTab {
    * One change to a season's setup. `plan` is given it as it is when its turn comes, may ask the core
    * about it, and nothing else is saved until the change is; it throws what the person is to be told
    * instead of saving. The camp's own rules are asked after it, and what they refuse is thrown in
-   * their words. An archived season takes none. `weeks` are those built by then. A schedule goes with
-   * its season, program or week, and so does all kept under its id.
+   * their words. An archived season takes none. `weeks`: every week of the season that is built or changed by hand,
+   * as it is then. A schedule goes with its season, program or week, and so does all kept under its id.
    */
   readonly changeSetup: (
     plan: (
@@ -745,7 +745,10 @@ export function campInThisTab(
         return saveSetup(
           id,
           seen?.revision ?? null,
-          await plan(now, touched(camp))
+          await plan(
+            now,
+            touched(camp).filter((one) => one.season === id)
+          )
         );
       }),
     addSeason: (plan) =>

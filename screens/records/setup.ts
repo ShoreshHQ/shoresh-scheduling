@@ -238,13 +238,22 @@ const sentKinds = {
 export type SentRow<K extends Kind> = Of<(typeof sentKinds)[K]>;
 
 /**
- * A row added or changed is sent whole: every field, as it should be. `copy`: an activity added to a
- * season being made as a copy of another, which keeps its rain plan as it was there, even one made
- * outdoors since (Apex `SetupWrite`, rule 2).
+ * The ways a row may be sent, always whole: every field, as it should be. `change` and `putBack` need
+ * it there, the others need it not to be. Three keep what the rules for a person's own change would
+ * redo or refuse (Apex `SetupWrite`):
+ * - `putBack`, by an Undo only (rule 3): where a fixed or recurring activity ends is as sent, not worked
+ *   out again, and an activity keeps its rain plan, even one made outdoors since.
+ * - `bringBack`, by an Undo only: the same for a row that was taken out.
+ * - `copy`, an activity in a season being made as a copy of another (rule 2): its rain plan too.
  */
 export type SentChange = {
   readonly [K in Kind]: {
-    readonly do: "add" | "change" | (K extends "activities" ? "copy" : never);
+    readonly do:
+      | "add"
+      | "change"
+      | "putBack"
+      | "bringBack"
+      | (K extends "activities" ? "copy" : never);
     readonly kind: K;
     readonly row: SentRow<K>;
   };
@@ -257,7 +266,7 @@ export type RowChange =
 
 const aKind = oneOf(...KINDS);
 const puts = record({
-  do: oneOf("add", "change"),
+  do: oneOf("add", "change", "putBack", "bringBack"),
   kind: aKind,
   row: (row: unknown) => row
 });

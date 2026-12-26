@@ -98,7 +98,8 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    weeks, 28 bunks, eight time blocks, 25 activities, two drafts of five days, twenty versions
    and 40 seated campers. The names on a glimpse are those the schedule saved, so the request
    reads no camp words (the page read them once). Roots reads it each time it is shown, so coming
-   back after building a week shows the week built. Should it fail, the cards it feeds draw their
+   back after building a week shows the week built, and again when the page reads the season again
+   while it is shown (an Undo or an import pressed on Roots). Should it fail, the cards it feeds draw their
    outlines and a message says Roots could not read the schedules, and why.
 
 4. **Stacks rest slightly fanned; hover intent or focus opens one; the others ease aside**
