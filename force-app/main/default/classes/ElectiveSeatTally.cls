@@ -8,18 +8,21 @@ public with sharing class ElectiveSeatTally {
   private ElectiveRunState state;
   private ElectiveSeatCounts lockedCounts;
   private ElectiveSeatCounts addedCounts;
+  // Where a new or changed seat was added: a seat sent as it is has gone over nothing (ELECT-4.13).
+  private ElectiveSeatCounts changedCounts;
 
   public ElectiveSeatTally(ElectiveRunState given) {
     state = given;
     lockedCounts = new ElectiveSeatCounts(state.live.periods);
     addedCounts = new ElectiveSeatCounts(state.live.periods);
+    changedCounts = new ElectiveSeatCounts(state.live.periods);
   }
 
   /** The run's locked seats, counted where they still are, by seat key. */
   public Map<String, Assignment__c> addLocks() {
     Map<String, Assignment__c> result = new Map<String, Assignment__c>();
     for (Assignment__c seat : state.seats) {
-      if (!ElectiveSeatChecks.kept(seat)) {
+      if (!ElectiveSeatChecks.held(state, seat)) {
         continue;
       }
       result.put(
@@ -39,14 +42,23 @@ public with sharing class ElectiveSeatTally {
     return result;
   }
 
-  /** A seat Assign adds. */
+  /** A new or changed seat Assign adds. */
   public void add(ElectivePeriod at, Id offeringId) {
+    addedCounts.add(at, offeringId);
+    changedCounts.add(at, offeringId);
+  }
+
+  /** A seat Assign sends as it already is: counted, but not checked against the limit as new. */
+  public void addHeld(ElectivePeriod at, Id offeringId) {
     addedCounts.add(at, offeringId);
   }
 
   /** More added than the seats locks leave free: refused, naming the offering and the time. */
   public void refuseOver() {
     for (ElectiveSeatCounts.Counted each : addedCounts.counted()) {
+      if (changedCounts.at(each.period, each.offeringId) == 0) {
+        continue;
+      }
       Offering__c offering = state.offeringsById.get(each.offeringId);
       Integer free = freeSeats(
         offering,

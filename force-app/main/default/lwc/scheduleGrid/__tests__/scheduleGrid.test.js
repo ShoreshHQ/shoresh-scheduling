@@ -108,6 +108,69 @@ describe("c-schedule-grid", () => {
     expect(cells.map((c) => c.getAttribute("aria-colindex"))).toEqual(["2"]);
   });
 
+  it("shows the whole name of the cell pressed, edited or only read, until another is", async () => {
+    const element = render("Daily");
+    const whole = () =>
+      [...element.shadowRoot.querySelectorAll(".cell_whole")].map(
+        (cell) => cell.dataset.cell
+      );
+    const press = async (key) => {
+      element.shadowRoot
+        .querySelector(`[data-cell="${key}"] .cell-name`)
+        .click();
+      await flush();
+    };
+    expect(whole()).toEqual([]);
+    await press("0-0");
+    expect(whole()).toEqual(["0-0"]);
+    await press("1-0");
+    expect(whole()).toEqual(["1-0"]);
+  });
+
+  // "blur": a press in another frame.
+  it.each([
+    ["a press anywhere else", () => new CustomEvent("pointerdown")],
+    ["Escape", () => new KeyboardEvent("keydown", { key: "Escape" })],
+    ["focus gone to another frame", () => new CustomEvent("blur")]
+  ])("cuts the pressed cell's name again on %s", async (_, event) => {
+    const element = render("Daily");
+    const cell = element.shadowRoot.querySelector('[data-cell="0-0"]');
+    cell.click();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    await flush();
+    expect(cell.classList).toContain("cell_whole");
+    window.dispatchEvent(event());
+    await flush();
+    expect(cell.classList).not.toContain("cell_whole");
+  });
+
+  it("shows the whole name of the cell with keyboard focus, until focus leaves it or Escape", async () => {
+    const element = createElement("c-schedule-grid", { is: ScheduleGrid });
+    element.grid = GRID;
+    element.editable = true;
+    document.body.appendChild(element);
+    await flush();
+    const cell = element.shadowRoot.querySelector('[data-cell="0-0"]');
+    const whole = () => cell.classList.contains("cell_whole");
+    cell.focus();
+    await flush();
+    expect(whole()).toBe(true);
+    cell.blur();
+    await flush();
+    expect(whole()).toBe(false);
+    cell.focus();
+    await flush();
+    cell.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true
+      })
+    );
+    await flush();
+    expect(whole()).toBe(false);
+  });
+
   describe("locks and focus (Generated Schedule)", () => {
     function editable(cells) {
       const element = createElement("c-schedule-grid", {
@@ -161,7 +224,7 @@ describe("c-schedule-grid", () => {
       // Nothing from the checks beside it (engine care plan Q18).
       expect(swim.querySelector("c-dot")).toBeNull();
       // Said as before: "Locked", then the name.
-      const inner = swim.querySelector(".cell-inner");
+      const inner = swim.querySelector(".cell-said");
       expect(inner.firstElementChild.className).toBe("cell-lock");
       expect(inner.textContent.trim()).toMatch(/^Locked\s*Swim/);
       // Locked empty: only the padlock shows; its words are for screen readers.
@@ -177,15 +240,17 @@ describe("c-schedule-grid", () => {
       await expect(element).toBeAccessible();
     });
 
-    // At 390, "Synchronized" broke as "Synchroniz / ed" with no hyphen (UI pass, 2026-11-10).
-    it("a long word in a cell breaks with a hyphen, never spilling out", () => {
+    // "Synchronized" broke as "Synchroniz / ed" at 390 (UI pass, 2026-11-10), "Morning" as
+    // "Mornin / g" at 1920 with 22 bunks (2026-12-25): never inside a word.
+    it("a name wraps between words, and a word wider than its cell ends in …", () => {
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "../scheduleGrid.css"),
         "utf8"
       );
       const name = css.match(/\.cell-name\s*{[^}]*}/)[0];
-      expect(name).toMatch(/hyphens: auto;/);
-      expect(name).toMatch(/overflow-wrap: anywhere;/);
+      expect(name).not.toMatch(/hyphens|overflow-wrap|word-break/);
+      expect(name).toMatch(/overflow: hidden;/);
+      expect(name).toMatch(/text-overflow: ellipsis;/);
     });
 
     it("the padlock sits in the bottom-right corner, and a lock draws no edge", () => {

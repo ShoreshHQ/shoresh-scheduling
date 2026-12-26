@@ -299,7 +299,7 @@ ul {
   display: flex;
   align-items: center;
   gap: var(--scheduler-s2);
-  height: var(--scheduler-s4);
+  min-height: var(--scheduler-s4);
   margin: 0;
   padding: 0 var(--scheduler-space-control-x);
   color: var(--scheduler-text-2);
@@ -309,8 +309,8 @@ ul {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--scheduler-control-h);
-  padding: 0 var(--scheduler-space-control-x);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-s1) var(--scheduler-space-control-x);
   border: 0;
   font: inherit;
   font-weight: 500;

@@ -51,12 +51,33 @@ export interface ElectiveTimes {
   readonly cells: readonly string[];
 }
 
+/**
+ * The activities closed in a week: their own week mark, or their place's (CLOSE-4.2, 4.4). A closed
+ * offering is offered at no time (ELECT-4.13).
+ */
+export function closedIn(
+  setup: Pick<SeasonSetup, "weekExceptions" | "activities">,
+  week: string
+): string[] {
+  const marks = setup.weekExceptions.filter((mark) => mark.week === week);
+  const activities = new Set(marks.flatMap(({ activity }) => activity ?? []));
+  const places = new Set(marks.flatMap(({ location }) => location ?? []));
+  return setup.activities
+    .filter(
+      ({ id, location }) =>
+        activities.has(id) || (location !== null && places.has(location))
+    )
+    .map(({ id }) => id);
+}
+
 /** Where a set sits on these days, and which of its offerings each time offers. */
 export const electiveTimes = (
   camp: Pick<CampInTab, "askCoreRaw">,
   setup: Pick<SeasonSetup, "divisions" | "eligibilities">,
   about: {
     readonly electiveSet: string;
+    /** Activities closed that week (`closedIn`); none when left out. */
+    readonly closed?: readonly string[];
     readonly days: readonly Day[];
     readonly groups: readonly {
       readonly id: string;
@@ -90,6 +111,7 @@ export const electiveTimes = (
         rows: rows.map((row) => row.split(","))
       }
     })),
+    closed: about.closed ?? [],
     offerings: about.offerings.map(({ id, activity, proposed }) => ({
       id,
       activity,

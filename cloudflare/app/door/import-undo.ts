@@ -506,7 +506,8 @@ export async function undoImport(
         draft.into(edit, words);
         putBackWords(edit, now.campWords, changed("word"), undone);
         edit.beside.push(
-          keptImport({ ...done, undoneAt: clock().toISOString() }),
+          // What its items held says nothing once it is undone (untouchedIn).
+          keptImport({ ...done, undoneAt: clock().toISOString(), left: [] }),
           ...filesKept(camp, season),
           ...versions.changes()
         );

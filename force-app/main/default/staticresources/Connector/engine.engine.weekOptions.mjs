@@ -402,7 +402,7 @@ export function earlyScore(st, act, g, d) {
  * The area of camp of what is in a group's cell, or null: an activity's own (sameness.js), a fixed
  * or recurring activity's place's.
  */
-function areaAt(st, g, d, blockId) {
+export function areaAt(st, g, d, blockId) {
   const k = st.cellKey(g, d, blockId);
   if (st.assigned.has(k)) {
     const act = st.actById.get(st.assigned.get(k));

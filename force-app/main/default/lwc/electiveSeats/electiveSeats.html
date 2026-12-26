@@ -1,32 +1,46 @@
 <template>
-  <div class="seats" data-id="seats">
+  <div class="seats" data-id="seats" onkeydown={handleUndoKey}>
     <!-- The rail (the design's grammar): where, then the view, then the counter, the run's
          actions and its state, and the one main button. design-research/electives-r1/seats.html -->
-    <!-- End-of-season Clear takes over the screen (decision 59, clear-b): the summer drawn,
-         what goes dashed and struck, what stays solid with its padlock. -->
+    <!-- End-of-season Clear takes over the screen (decision 59, clear-b): a column a
+         week, what goes struck through, what stays plain. -->
     <template lwc:if={clearing}>
-      <div class="rail" data-id="clear-rail" onkeydown={handleClearKey}>
-        <div class="side side_left">
+      <div class="bar" data-id="clear-rail" onkeydown={handleClearKey}>
+        <div class="bar-part clear-lead">
           <h2 class="clear-title" tabindex="-1" data-id="clear-heading">
             {clearTitle}
           </h2>
         </div>
-        <div class="side side_middle" role="group" aria-label="What to clear">
-          <template for:each={clearScopes} for:item="scope">
-            <button
-              key={scope.key}
-              type="button"
-              class={scope.className}
-              aria-pressed={scope.pressed}
-              data-scope={scope.key}
-              disabled={busy}
-              onclick={handleClearScope}
-            >
-              {scope.label}
-            </button>
-          </template>
+        <div class="bar-part bar-views bar-gives">
+          <span class="scheduler-rail-line" role="presentation"></span>
+          <div class="bar-group" role="group" aria-label="What to clear">
+            <template for:each={clearScopes} for:item="scope">
+              <button
+                key={scope.key}
+                type="button"
+                class={scope.className}
+                aria-pressed={scope.pressed}
+                data-scope={scope.key}
+                data-word={scope.label}
+                disabled={busy}
+                onclick={handleClearScope}
+              >
+                {scope.label}
+              </button>
+            </template>
+          </div>
+          <c-rail-picker
+            class="bar-folded"
+            label="What to clear"
+            value={clearScope}
+            options={clearScopeOptions}
+            disabled={busy}
+            onchange={handleClearPicked}
+            data-id="clear-scope"
+          ></c-rail-picker>
         </div>
-        <div class="side side_right clear-actions">
+        <div class="bar-messages"></div>
+        <div class="bar-part clear-out">
           <span class="no-undo" data-id="no-undo">
             <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -60,39 +74,41 @@
       </div>
     </template>
     <template lwc:else>
-      <div class="rail" data-id="rail">
-        <h2 class="slds-assistive-text" tabindex="-1" data-heading>
-          {screenTitle}
-        </h2>
-        <div class="side side_left">
-          <c-roots-back
-            lineless={backStandsAlone}
-            onbacktoroots={handleBackToRoots}
-          ></c-roots-back>
-          <template lwc:if={showsPickers}>
+      <h2 class="slds-assistive-text" tabindex="-1" data-heading>
+        {screenTitle}
+      </h2>
+      <div class="bar" data-id="rail">
+        <template lwc:if={showsPickers}>
+          <div class="bar-part bar-week">
             <c-rail-picker
               data-id="week"
               label={weekWord}
               value={weekId}
               options={weekOptions}
+              steady
               disabled={busy}
-              arrows
               onchange={handleWeek}
             ></c-rail-picker>
+          </div>
+          <div class="bar-part bar-gives">
             <span class="scheduler-rail-line" role="presentation"></span>
-            <c-rail-picker
-              data-id="set"
-              label={setWord}
-              value={setId}
-              options={setOptions}
-              disabled={busy}
-              onchange={handleSet}
-            ></c-rail-picker>
-            <template lwc:if={asksSchedule}>
-              <!-- Its name shown too, not only read out (Greg's pick, 2026-11-12). -->
-              <span class="rail-word" aria-hidden="true">Schedule</span>
-              <!-- Its choice stops at about 8em; the whole name on the button's hover, read out,
-                   and in the open menu. -->
+            <template lwc:if={asksSet}>
+              <c-rail-picker
+                data-id="set"
+                label={setWord}
+                value={setId}
+                options={setOptions}
+                disabled={busy}
+                onchange={handleSet}
+              ></c-rail-picker>
+            </template>
+            <template lwc:else>
+              <span class="rail-word" data-id="set-name">{setName}</span>
+            </template>
+          </div>
+          <template lwc:if={asksSchedule}>
+            <div class="bar-part bar-week">
+              <span class="scheduler-rail-line" role="presentation"></span>
               <c-rail-picker
                 class="schedule-picker"
                 data-id="schedule"
@@ -103,80 +119,137 @@
                 disabled={busy}
                 onchange={handleSchedule}
               ></c-rail-picker>
-            </template>
+            </div>
           </template>
-        </div>
+        </template>
         <template lwc:if={showsBoard}>
-          <div class="side side_middle" role="group" aria-label="View">
-            <template for:each={viewButtons} for:item="button">
-              <button
-                key={button.key}
-                type="button"
-                class={button.className}
-                aria-pressed={button.pressed}
-                data-view={button.key}
-                onclick={handleView}
-              >
-                {button.label}
-              </button>
-            </template>
+          <div class="bar-part bar-views">
+            <span class="scheduler-rail-line" role="presentation"></span>
+            <div class="bar-group" role="group" aria-label="View">
+              <template for:each={viewButtons} for:item="button">
+                <button
+                  key={button.key}
+                  type="button"
+                  class={button.className}
+                  aria-pressed={button.pressed}
+                  data-view={button.key}
+                  data-word={button.label}
+                  onclick={handleView}
+                >
+                  {button.label}
+                </button>
+              </template>
+            </div>
+            <c-rail-picker
+              class="bar-folded"
+              label="View"
+              value={viewMode}
+              options={viewOptions}
+              steady
+              onchange={handleViewPicked}
+              data-id="view-picker"
+            ></c-rail-picker>
           </div>
         </template>
-        <div class="side side_right">
-          <template lwc:if={showsCounter}>
+        <template lwc:if={showsBuildMenu}>
+          <div class="bar-part">
+            <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
-              data-id="counter"
-              label={counter.label}
-              count={counter.count}
-              mark={counter.mark}
-              alternative-text={counter.name}
-              align="right"
+              label="Build"
+              mark={buildMark}
+              alternative-text={buildName}
+              menu
+              disabled={busy}
+              onselect={handleBuildMenu}
+              data-id="build-menu"
             >
-              <div class="problems" data-id="problems">
-                <template lwc:if={hasProblems}>
+              <template lwc:if={hasPlacedLists}>
+                <c-rail-sub
+                  label={placedWords}
+                  mark={hasNotPlaced}
+                  data-pop-rows
+                  data-rail-sub
+                  data-id="placed"
+                >
+                  <template for:each={placedLists} for:item="list">
+                    <div
+                      key={list.key}
+                      class="problem-section"
+                      role="group"
+                      aria-label={list.head}
+                      data-list={list.key}
+                    >
+                      <div
+                        class="scheduler-pop-row scheduler-pop-head"
+                        role="none"
+                      >
+                        {list.head}
+                      </div>
+                      <template for:each={list.rows} for:item="row">
+                        <button
+                          key={row.camperId}
+                          type="button"
+                          class="scheduler-pop-row"
+                          role="menuitem"
+                          data-pop-row
+                          data-camper={row.camperId}
+                          data-opens={row.opens}
+                          onclick={handlePlacedRow}
+                        >
+                          <span>{row.name}</span>
+                          <template lwc:if={row.apart}>
+                            <span class="aside">{row.apart}</span>
+                          </template>
+                        </button>
+                      </template>
+                    </div>
+                  </template>
+                </c-rail-sub>
+              </template>
+              <template lwc:elseif={placedWords}>
+                <div
+                  class="scheduler-pop-row scheduler-pop-head"
+                  role="none"
+                  data-id="all-placed"
+                >
+                  {placedWords}
+                </div>
+              </template>
+              <template lwc:if={hasProblems}>
+                <c-rail-sub
+                  label="Why"
+                  mark={buildMark}
+                  data-pop-rows
+                  data-rail-sub
+                  data-id="why"
+                >
                   <template for:each={problemList} for:item="section">
                     <div
                       key={section.key}
                       class="problem-section"
                       data-section={section.key}
                     >
-                      <div class="scheduler-pop-head">{section.head}</div>
+                      <div class="scheduler-pop-row scheduler-pop-head">
+                        {section.head}
+                      </div>
                       <template for:each={section.rows} for:item="row">
                         <button
                           key={row.key}
                           type="button"
                           class="scheduler-pop-row problem-row"
+                          role="menuitem"
                           data-pop-row
                           data-key={row.key}
                           onclick={handleProblem}
                         >
-                          <span class="problem-text">{row.text}</span>
+                          <span>{row.text}</span>
                           <span class="aside scheduler-num">{row.aside}</span>
                         </button>
                       </template>
                     </div>
                   </template>
-                </template>
-                <template lwc:else>
-                  <div class="scheduler-pop-head" data-pop-row tabindex="-1">
-                    {everyoneSeated}
-                  </div>
-                </template>
-              </div>
-            </c-rail-pop>
-            <span class="scheduler-rail-line" role="presentation"></span>
-          </template>
-          <!-- Import choices and Assign again under one menu, as Generated Schedule's Build:
-               the rail keeps to one row at 1440 with the schedule picker shown. -->
-          <template lwc:if={showsBuildMenu}>
-            <c-rail-pop
-              label="Build"
-              menu
-              align="right"
-              disabled={busy}
-              onselect={handleBuildMenu}
-              data-id="build-menu"
-            >
+                </c-rail-sub>
+              </template>
               <template lwc:if={showsBringInRow}>
                 <button
                   type="button"
@@ -185,14 +258,7 @@
                   data-value="bring-in"
                   data-id="bring-in"
                 >
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d="M8 11V3M5 6l3-3 3 3M3 13h10"></path>
-                  </svg>
-                  <span>Import choices</span>
+                  Import Choices
                 </button>
               </template>
               <template lwc:if={showsAssignAgain}>
@@ -203,75 +269,10 @@
                   data-value="assign-again"
                   data-id="assign-again"
                 >
-                  Assign again
+                  Assign Again
                 </button>
               </template>
-            </c-rail-pop>
-          </template>
-          <template lwc:if={showsBoard}>
-            <span class="scheduler-rail-line" role="presentation"></span>
-            <c-rail-pop
-              data-id="state"
-              label={stateLabel}
-              mark={stateMark}
-              alternative-text={stateName}
-              menu
-              align="right"
-              disabled={busy}
-              onselect={handleRunMenu}
-            >
-              <template lwc:if={stateNote}>
-                <div class="scheduler-pop-head" role="none" data-id="state-note">
-                  {stateNote}
-                </div>
-              </template>
-              <template for:each={runRows} for:item="row">
-                <button
-                  key={row.key}
-                  type="button"
-                  class="scheduler-pop-row run-row"
-                  role="menuitemradio"
-                  aria-checked={row.checked}
-                  data-value={row.value}
-                >
-                  <!-- Final is a check mark: the padlock means a locked seat here. -->
-                  <template lwc:if={row.locked}>
-                    <svg
-                      class="scheduler-glyph final-mark"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                      data-id="final-mark"
-                    >
-                      <path d="M3 8.5 6.5 12 13 4.5"></path>
-                    </svg>
-                  </template>
-                  <span>{row.label}</span>
-                  <span class="aside scheduler-num">{row.aside}</span>
-                </button>
-              </template>
-              <template lwc:if={offersNewVersion}>
-                <div class="scheduler-pop-divider" role="separator"></div>
-                <button
-                  type="button"
-                  class="scheduler-pop-row"
-                  role="menuitem"
-                  data-value="new"
-                  data-id="new-version"
-                >
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d="M8 3v10M3 8h10"></path>
-                  </svg>
-                  <span>{changeSeatsLabel}</span>
-                </button>
-              </template>
-              <!-- Draft: Download shows once seats are Final (word walk W4: no "after
-                   Finalize" row); Clear is here. -->
-              <template lwc:if={changeable}>
-                <div class="scheduler-pop-divider" role="separator"></div>
+              <template lwc:if={showsClear}>
                 <button
                   type="button"
                   class="scheduler-pop-row"
@@ -279,84 +280,185 @@
                   data-value="clear"
                   data-id="clear-open"
                 >
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d={trashIcon}></path>
-                  </svg>
-                  <span>Clear at season end…</span>
+                  Clear…
                 </button>
               </template>
             </c-rail-pop>
-            <!-- Final: Download, the main button, a menu (seats-final, downloads). -->
-            <template lwc:if={isFinal}>
-              <c-rail-pop
-                data-id="download"
-                label="Download"
-                primary
-                menu
-                align="right"
-                disabled={busy}
-                onselect={handleDownloadMenu}
+          </div>
+        </template>
+        <template lwc:if={changeable}>
+          <div class="bar-part">
+            <span class="scheduler-rail-line" role="presentation"></span>
+            <c-rail-pop label="Edit" menu data-id="edit-menu">
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={undoTitle}
+                aria-label={undoTitle}
+                aria-keyshortcuts={undoKeys.shortcuts}
+                disabled={cannotUndo}
+                onclick={handleUndo}
+                data-id="undo"
               >
-                <template for:each={downloadRows} for:item="row">
-                  <button
-                    key={row.value}
-                    type="button"
-                    class="scheduler-pop-row download-row"
-                    role="menuitem"
-                    data-value={row.value}
-                    data-id={row.dataId}
-                    aria-label={row.name}
-                  >
-                    <svg
-                      class="scheduler-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                    >
-                      <path d={row.icon}></path>
-                    </svg>
-                    <span>{row.label}</span>
-                    <template lwc:if={row.aside}>
-                      <span class="aside">{row.aside}</span>
-                    </template>
-                  </button>
-                </template>
-                <template lwc:if={editable}>
-                  <div class="scheduler-pop-divider" role="separator"></div>
-                  <button
-                    type="button"
-                    class="scheduler-pop-row download-row"
-                    role="menuitem"
-                    data-value="clear"
-                    data-id="clear-open"
-                  >
-                    <svg
-                      class="scheduler-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                    >
-                      <path d={trashIcon}></path>
-                    </svg>
-                    <span>Clear at season end…</span>
-                  </button>
-                </template>
-              </c-rail-pop>
+                <span>Undo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{undoKeys.hint}</span
+                >
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="scheduler-pop-row"
+                title={redoTitle}
+                aria-label={redoTitle}
+                aria-keyshortcuts={redoKeys.shortcuts}
+                disabled={cannotRedo}
+                onclick={handleRedo}
+                data-id="redo"
+              >
+                <span>Redo</span>
+                <span class="scheduler-pop-end" aria-hidden="true"
+                  >{redoKeys.hint}</span
+                >
+              </button>
+            </c-rail-pop>
+          </div>
+        </template>
+        <div class="bar-messages"></div>
+        <div class="bar-part">
+          <!-- The room its widest word needs, so nothing before it moves as it changes. -->
+          <span class="primary-room">
+            <template for:each={primaryWords} for:item="word">
+              <span
+                key={word.word}
+                class="scheduler-item scheduler-item_primary scheduler-steady-room"
+                aria-hidden="true"
+                ><span
+                  >{word.word}<span class="assigns-what"
+                    >{word.more}</span
+                  ></span
+                ></span
+              >
             </template>
-            <template lwc:elseif={showsPrimary}>
+            <template lwc:if={showsAssign}>
               <button
                 type="button"
                 class="scheduler-item scheduler-item_primary"
                 onclick={handlePrimary}
-                disabled={primaryDisabled}
+                disabled={busy}
                 data-id="primary"
               >
-                {primaryLabel}
+                <template lwc:if={assignsWhat}
+                  >Assign<span class="assigns-what"
+                    >{assignsWhat}</span
+                  ></template
+                >
+                <template lwc:else>{primaryLabel}</template>
               </button>
             </template>
-          </template>
+            <template lwc:elseif={showsMenu}>
+              <c-rail-pop
+                data-id="primary"
+                label={primaryLabel}
+                mark={stateMark}
+                alternative-text={primaryName}
+                primary
+                menu
+                align="right"
+                disabled={busy}
+                onselect={handleFinalizeMenu}
+              >
+                <template lwc:if={stateNote}>
+                  <div
+                    class="scheduler-pop-head"
+                    role="none"
+                    data-id="state-note"
+                  >
+                    {stateNote}
+                  </div>
+                </template>
+                <template lwc:if={canFinalize}>
+                  <button
+                    type="button"
+                    class="scheduler-pop-row"
+                    role="menuitem"
+                    data-value="finalize"
+                    data-id="finalize"
+                  >
+                    Finalize
+                  </button>
+                </template>
+                <template lwc:if={offersNewVersion}>
+                  <button
+                    type="button"
+                    class="scheduler-pop-row"
+                    role="menuitem"
+                    data-value="new"
+                    data-id="new-version"
+                  >
+                    {changeSeatsLabel}
+                  </button>
+                </template>
+                <template lwc:if={isFinal}>
+                  <button
+                    type="button"
+                    class="scheduler-pop-row"
+                    role="menuitem"
+                    data-value="print"
+                    data-id="download-print"
+                  >
+                    Print Rosters
+                  </button>
+                  <c-rail-sub
+                    label="Download"
+                    data-pop-rows
+                    data-rail-sub
+                    data-id="download"
+                  >
+                    <template for:each={downloadRows} for:item="row">
+                      <button
+                        key={row.value}
+                        type="button"
+                        class="scheduler-pop-row download-row"
+                        role="menuitem"
+                        data-pop-row
+                        data-value={row.value}
+                        data-id={row.dataId}
+                        aria-label={row.name}
+                      >
+                        <span>{row.label}</span>
+                        <template lwc:if={row.aside}>
+                          <span class="aside">{row.aside}</span>
+                        </template>
+                      </button>
+                    </template>
+                  </c-rail-sub>
+                </template>
+                <c-rail-sub
+                  label="Versions"
+                  data-pop-rows
+                  data-rail-sub
+                  data-id="versions"
+                >
+                  <template for:each={runRows} for:item="row">
+                    <button
+                      key={row.key}
+                      type="button"
+                      class="scheduler-pop-row run-row"
+                      role="menuitemradio"
+                      aria-checked={row.checked}
+                      data-pop-row
+                      data-value={row.value}
+                    >
+                      <span>{row.label}</span>
+                      <span class="aside scheduler-num">{row.aside}</span>
+                    </button>
+                  </template>
+                </c-rail-sub>
+              </c-rail-pop>
+            </template>
+          </span>
         </div>
       </div>
     </template>
@@ -369,6 +471,14 @@
 
     <template lwc:if={clearing}>
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
+        <!-- What a narrow bar has no room for; the title and the warning are read out from the bar. -->
+        <div class="clear-below" data-id="clear-below">
+          <span class="clear-below-title" aria-hidden="true">{clearTitle}</span>
+          <template lwc:if={clearWhat}>
+            <span data-id="clear-what">{clearWhat}</span>
+          </template>
+          <span aria-hidden="true">Can't be undone</span>
+        </div>
         <template lwc:if={clearError}>
           <div class="message" role="alert" data-id="clear-error">
             <span>{clearError}</span>
@@ -380,141 +490,106 @@
           </div>
         </template>
         <template lwc:if={clearView}>
-          <table class="clear-table" data-id="clear-table">
-            <caption class="slds-assistive-text">
-              {clearTitle}
-            </caption>
-            <thead>
-              <tr>
-                <td class="corner"></td>
+          <!-- Laid out as the schedule grid is (c/scheduleGrid): labels, then a column a week. -->
+          <div
+            class="clear-scroll"
+            role="region"
+            tabindex="0"
+            aria-label={clearTitle}
+            data-id="clear-scroll"
+          >
+            <div
+              class="clear-grid"
+              role="table"
+              aria-label={clearTitle}
+              style={clearGridStyle}
+              data-id="clear-table"
+            >
+              <div class="clear-row" role="row">
+                <div class="clear-corner" role="columnheader">
+                  <span class="slds-assistive-text">What</span>
+                </div>
                 <template for:each={clearView.columns} for:item="column">
-                  <th key={column.key} scope="col" class={column.headClass}>
-                    {column.name}
-                  </th>
+                  <div key={column.key} class="clear-week" role="columnheader">
+                    <span class="clear-word" title={column.name}
+                      >{column.name}</span
+                    >
+                  </div>
                 </template>
-              </tr>
-            </thead>
-            <tbody>
+              </div>
               <template for:each={clearRows} for:item="row">
-                <tr key={row.key} data-row={row.key}>
-                  <th scope="row" class="clear-head">
-                    <svg
-                      class="scheduler-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
+                <div
+                  key={row.key}
+                  class="clear-row"
+                  role="row"
+                  data-row={row.key}
+                >
+                  <div class="clear-label" role="rowheader">
+                    <span class="clear-word" title={row.label}
+                      >{row.label}</span
                     >
-                      <path d={row.icon}></path>
-                    </svg>
-                    <span class="clear-label">{row.label}</span>
-                    <template lwc:if={row.total}>
-                      <span class="clear-total" data-id="clear-total"
-                        ><s class="scheduler-num">{row.total}</s
-                        ><span class="slds-assistive-text">, go</span></span
-                      >
-                    </template>
-                  </th>
+                  </div>
                   <template for:each={row.cells} for:item="cell">
-                    <td
+                    <div
                       key={cell.key}
-                      class="clear-cell-holder"
-                      data-week={cell.week}
+                      class={cell.className}
+                      role="cell"
+                      data-going={cell.going}
                     >
-                      <template lwc:if={cell.has}>
-                        <div class={cell.className} data-going={cell.going}>
-                          <span class="slds-assistive-text">{cell.words}</span>
-                          <div class="clear-top" aria-hidden="true">
-                            <span class="clear-count scheduler-num"
-                              >{cell.count}</span
-                            >
-                            <template lwc:if={cell.stay}>
-                              <span class="clear-stay scheduler-num">
-                                <c-lock></c-lock>{cell.stay}
-                              </span>
-                            </template>
-                            <template lwc:if={cell.look}>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                              ></span>
-                            </template>
-                          </div>
-                          <div class="clear-vis" aria-hidden="true">
-                            <template lwc:if={cell.isCampers}>
-                              <span class="clear-name">{cell.name}</span>…
-                            </template>
-                            <template lwc:if={cell.isChoices}>
-                              <template
-                                for:each={clearView.choiceMarks}
-                                for:item="mark"
-                              >
-                                <span key={mark.key} class="clear-rank"
-                                  >{mark.mark}</span
-                                >
-                              </template>
-                            </template>
-                            <template lwc:if={cell.isSeats}>
-                              <template
-                                for:each={clearView.seatDots}
-                                for:item="dot"
-                              >
-                                <span key={dot.key} class="clear-dot"></span>
-                              </template>
-                            </template>
-                            <template lwc:if={cell.isRuns}>
-                              <template lwc:if={cell.final}>
-                                <svg
-                                  class="scheduler-glyph final-mark"
-                                  viewBox="0 0 16 16"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 8.5 6.5 12 13 4.5"></path>
-                                </svg>
-                              </template>
-                              <span>{cell.state}</span>
-                            </template>
-                          </div>
-                        </div>
+                      <template lwc:if={cell.words}>
+                        <span class="slds-assistive-text">{cell.words}</span>
+                        <span class="clear-count" aria-hidden="true"
+                          >{cell.count}</span
+                        >
+                        <template lwc:if={cell.stay}>
+                          <span aria-hidden="true" data-id="clear-stay"
+                            >{cell.stay} stay</span
+                          >
+                        </template>
                       </template>
-                    </td>
+                    </div>
                   </template>
-                </tr>
+                </div>
               </template>
-            </tbody>
-          </table>
-          <div class="scheduler-hairline clear-line" role="presentation"></div>
-          <ul class="stays" data-id="stays">
-            <template for:each={clearStays} for:item="stay">
-              <li key={stay.key} class="stay" data-stay={stay.key}>
-                <span class="clear-head">
-                  <svg
-                    class="scheduler-glyph"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
+              <template lwc:if={clearHasLine}>
+                <div
+                  class="scheduler-hairline clear-line"
+                  role="presentation"
+                ></div>
+              </template>
+              <template for:each={clearView.stays} for:item="stay">
+                <div
+                  key={stay.key}
+                  class="clear-row"
+                  role="row"
+                  data-stay={stay.key}
+                >
+                  <div class="clear-label" role="rowheader">
+                    <span class="clear-word" title={stay.label}
+                      >{stay.label}</span
+                    >
+                  </div>
+                  <div
+                    class="clear-cell clear-cell_across"
+                    role="cell"
+                    aria-colspan={clearWeeks}
                   >
-                    <path d={stay.icon}></path>
-                  </svg>
-                  <span class="clear-label">{stay.label}</span>
-                </span>
-                <span class="stay-bar">
-                  <span class="slds-assistive-text">{stay.words}</span>
-                  <span class="stay-shown" aria-hidden="true">
-                    <c-lock></c-lock>
-                    <b class="scheduler-num">{stay.count}</b>
-                    <template for:each={stay.chips} for:item="chip">
-                      <span key={chip.key} class="chip">{chip.name}</span>
-                    </template>
-                    <template lwc:if={stay.more}>…</template>
-                  </span>
-                </span>
-              </li>
-            </template>
-          </ul>
+                    <span class="slds-assistive-text">{stay.words}</span>
+                    <span class="clear-count" aria-hidden="true"
+                      >{stay.count}</span
+                    >
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
         </template>
       </div>
     </template>
     <template lwc:else>
       <div class="below">
-        <div class="work">
-          <template lwc:if={error}>
+        <div class={workClass} data-id="work">
+          <template lwc:if={floats}>
             <!-- Floats at the foot of the window, never moving the grid (word walk W4). -->
             <div class="scheduler-refusal_float" role="alert">
               <span class="scheduler-refusal" data-id="error">{error}</span>
@@ -526,7 +601,7 @@
                   disabled={busy}
                   data-id="error-action"
                 >
-                  Assign again
+                  Assign Again
                 </button>
               </template>
               <lightning-button-icon
@@ -541,16 +616,10 @@
           </template>
 
           <template lwc:if={hasNoSets}>
-            <c-empty-state
-              title={noSetsText}
-              data-id="no-sets"
-            ></c-empty-state>
+            <c-empty-state title={noSetsText} data-id="no-sets"></c-empty-state>
           </template>
           <template lwc:elseif={hasNoRun}>
-            <c-empty-state
-              title={noRunText}
-              data-id="no-run"
-            ></c-empty-state>
+            <c-empty-state title={noRunText} data-id="no-run"></c-empty-state>
           </template>
           <template lwc:elseif={hasNoTimes}>
             <c-empty-state
@@ -608,17 +677,12 @@
                         </template>
                       </th>
                       <template for:each={row.cells} for:item="cell">
-                        <td
-                          key={cell.key}
-                          data-cell={cell.key}
-                          ondragover={handleDragOver}
-                          ondrop={handleDrop}
-                        >
+                        <td key={cell.key} data-cell={cell.key}>
                           <button
                             type="button"
                             class={cell.className}
                             aria-label={cell.name}
-                            aria-pressed={cell.pressed}
+                            aria-haspopup="dialog"
                             data-cell={cell.key}
                             disabled={cell.offeredNot}
                             onclick={handleCell}
@@ -631,12 +695,13 @@
                               ></span>
                             </template>
                             <template lwc:if={cell.offered}>
-                              <span class="count">
+                              <span>
                                 <b class="scheduler-num">{cell.countText}</b>
                                 <template lwc:if={cell.dropped}>
                                   <span class="of"> {cell.droppedText}</span>
                                 </template>
                                 <template lwc:elseif={cell.of}>
+                                  <!-- One line: the space before the number is part of what is read. -->
                                   <span class="of scheduler-num"> {cell.of}</span>
                                 </template>
                               </span>
@@ -650,7 +715,7 @@
                               </span>
                             </template>
                             <template lwc:else>
-                              <span class="off-words">{cell.text}</span>
+                              <span>{cell.text}</span>
                             </template>
                           </button>
                         </td>
@@ -667,20 +732,16 @@
                 <thead>
                   <tr>
                     <th scope="col" class="camper-head">Camper</th>
-                    <template for:each={columns} for:item="column">
+                    <template for:each={camperTimes} for:item="column">
                       <th key={column.key} scope="col" class="time-head">
-                        <template lwc:if={column.groups}
-                          >{column.heading}<span class="time-groups"
-                            >{column.groups}</span
-                          ></template
-                        ><template lwc:else>{column.label}</template>
+                        {column.label}
                       </th>
                     </template>
                   </tr>
                 </thead>
                 <template for:each={camperSections} for:item="section">
                   <tbody key={section.key} data-section={section.key}>
-                    <tr class="section-row">
+                    <tr>
                       <th
                         scope="rowgroup"
                         colspan={columnSpan}
@@ -714,45 +775,25 @@
                           tabindex="-1"
                           data-camper-row={row.camperId}
                         >
-                          <span>{row.name}</span>
-                          <template lwc:if={row.hasComment}>
-                            <span
-                              class="comment"
+                          <button
+                            type="button"
+                            class="name-button"
+                            aria-expanded={row.askedExpanded}
+                            aria-haspopup="dialog"
+                            data-camper={row.camperId}
+                            data-asks={row.camperId}
+                            onclick={handleName}
+                          >
+                            {row.name}
+                          </button>
+                          <template lwc:if={row.asked}>
+                            <c-asked-for
+                              data-id="asked"
+                              name={row.name}
+                              asked={row.asked}
                               data-camper={row.camperId}
-                              onmouseenter={handleCommentEnter}
-                              onmouseleave={handleCommentLeave}
-                            >
-                              <button
-                                type="button"
-                                class="comment-button"
-                                aria-label={row.commentName}
-                                aria-expanded={row.commentExpanded}
-                                data-camper={row.camperId}
-                                onclick={handleComment}
-                                onkeydown={handleCommentKey}
-                              >
-                                <svg
-                                  class="scheduler-glyph"
-                                  viewBox="0 0 16 16"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z"></path>
-                                </svg>
-                              </button>
-                              <template lwc:if={row.commentOpen}>
-                                <span
-                                  class="scheduler-pop comment-pop"
-                                  data-id="comment"
-                                >
-                                  <span class="comment-head"
-                                    >From the sheet</span
-                                  >
-                                  <span class="comment-text"
-                                    >{row.comment}</span
-                                  >
-                                </span>
-                              </template>
-                            </span>
+                              onclose={handleAskedClose}
+                            ></c-asked-for>
                           </template>
                         </th>
                         <template for:each={row.cells} for:item="cell">
@@ -774,9 +815,7 @@
                               ><span class="rank">{cell.words}</span>
                               <template lwc:if={cell.locked}>
                                 <span class="cell-lock">
-                                  <c-lock
-                                    label="Locked"
-                                  ></c-lock>
+                                  <c-lock label="Locked"></c-lock>
                                 </span>
                               </template>
                             </template>
@@ -791,108 +830,32 @@
           </template>
         </div>
 
-        <!-- The roster beside (seats-offering-a): who is in the cell chosen, to move or lock. -->
-        <template lwc:if={roster}>
-          <aside
-            class="roster"
-            aria-labelledby="roster-heading"
-            data-id="roster"
-          >
-            <div class="roster-top">
-              <h3
-                id="roster-heading"
-                class="roster-heading"
-                tabindex="-1"
-                data-id="roster-heading"
-              >
-                {roster.heading}
-              </h3>
-              <button
-                type="button"
-                class="scheduler-item scheduler-item_icon"
-                aria-label="Close"
-                onclick={handleCloseRoster}
-                data-id="roster-close"
-              >
-                <svg
-                  class="scheduler-glyph"
-                  viewBox="0 0 16 16"
-                  aria-hidden="true"
-                >
-                  <path d="m4 4 8 8M12 4l-8 8"></path>
-                </svg>
-              </button>
-            </div>
-            <ul class="people" data-id="people">
-              <template for:each={roster.people} for:item="person">
-                <li
-                  key={person.key}
-                  class="person"
-                  draggable={person.draggable}
-                  data-camper={person.camperId}
-                  ondragstart={handleDragStart}
-                >
-                  <span class="person-name">{person.name}</span>
-                  <template lwc:if={changeable}>
-                    <button
-                      type="button"
-                      class="lock-button"
-                      aria-label={person.lockName}
-                      aria-pressed={person.lockedText}
-                      data-camper={person.camperId}
-                      disabled={cannotChange}
-                      onclick={handleLock}
-                    >
-                      <c-lock></c-lock>
-                    </button>
-                  </template>
-                  <template lwc:elseif={person.locked}>
-                    <c-lock label="Locked"></c-lock>
-                  </template>
-                  <span class="person-group">{person.group}</span>
-                  <template lwc:if={person.canMove}>
-                    <c-rail-pop
-                      class="move"
-                      label="Move to…"
-                      alternative-text={person.moveName}
-                      menu
-                      align="right"
-                      disabled={cannotChange}
-                      data-camper={person.camperId}
-                      onselect={handleMove}
-                    >
-                      <template for:each={person.targets} for:item="target">
-                        <button
-                          key={target.value}
-                          type="button"
-                          class="scheduler-pop-row"
-                          role="menuitem"
-                          data-value={target.value}
-                        >
-                          {target.label}
-                        </button>
-                      </template>
-                    </c-rail-pop>
-                  </template>
-                </li>
-              </template>
-            </ul>
-            <template lwc:if={roster.empty}>
-              <p class="roster-foot">Nobody here.</p>
-            </template>
-            <template lwc:if={roster.free}>
-              <p class="roster-foot scheduler-num" data-id="free">
-                {roster.free}
-              </p>
-            </template>
-          </aside>
+        <template lwc:if={opened}>
+          <c-elective-time
+            data-id="time"
+            at={opened}
+            asked={askedHere}
+            asked-id={openAsked}
+            start-at={openFor}
+            can-change={canWork}
+            is-draft={changeable}
+            error={error}
+            said={status}
+            noun={camperWord}
+            onmove={handleMove}
+            onlock={handleLock}
+            onask={handleAsk}
+            onopen={handleOpenOther}
+            onclose={handleCloseTime}
+          ></c-elective-time>
         </template>
       </div>
     </template>
 
     <!-- On paper only, while it prints (c-roster-print, Print). -->
     <template lwc:if={printout}>
-      <c-roster-print data-id="roster-print"
+      <c-roster-print
+        data-id="roster-print"
         pages={printout.pages}
         header={printout.header}
         file={printout.file}

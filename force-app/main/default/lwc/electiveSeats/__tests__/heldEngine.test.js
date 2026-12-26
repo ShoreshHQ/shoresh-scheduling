@@ -64,9 +64,6 @@ const CAMP_WORDS = [
 ];
 
 const $ = (element, selector) => element.shadowRoot.querySelector(selector);
-const $$ = (element, selector) => [
-  ...element.shadowRoot.querySelectorAll(selector)
-];
 function text(node) {
   return node ? node.textContent.replace(/\s+/g, " ").trim() : null;
 }
@@ -152,7 +149,11 @@ describe("Assign seats, while the engine is waited for", () => {
     const element = await render({ view: assignedView() });
     $(element, "button[data-cell]").click();
     await flush();
-    const byHand = () => $$(element, ".lock-button, .move");
+    const byHand = () => [
+      ...$(element, "c-elective-time").shadowRoot.querySelectorAll(
+        '[data-id="lock"]'
+      )
+    ];
     expect(byHand().length).toBeGreaterThan(1);
     expect(byHand().some((one) => one.disabled)).toBe(false);
     $(element, '[data-id="assign-again"]').click();
@@ -182,7 +183,9 @@ describe("Assign seats, while the engine is waited for", () => {
     expect([runId, revision]).toEqual(["r1", 1]);
     expect(seats.length).toBeGreaterThan(0);
     // Its seats are never shown on what is open now.
-    expect($(element, 'c-rail-pop[data-id="counter"]')).toBeNull();
+    expect($(element, '[data-id="by-offering"] .filled')).toBeNull();
+    expect($(element, '[data-id="assign-again"]')).toBeNull();
+    expect($(element, '[data-id="placed"]')).toBeNull();
   });
 
   it("says they weren't assigned when the engine fails, and frees the button", async () => {

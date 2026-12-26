@@ -25,13 +25,13 @@ const OUT = join(
 );
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const BLOCKS = [
-  ["Period 1", "9:00 - 9:45"],
-  ["Period 2", "9:50 - 10:35"],
-  ["Period 3", "10:40 - 11:25"],
-  ["Lunch", "11:30 - 12:15"],
-  ["Period 4", "12:20 - 1:05"],
-  ["Period 5", "1:10 - 1:55"],
-  ["Period 6", "2:00 - 2:45"]
+  ["Period 1", "9:00 - 9:50"],
+  ["Period 2", "10:00 - 10:50"],
+  ["Period 3", "11:00 - 11:50"],
+  ["Lunch", "12:00 - 1:00"],
+  ["Period 4", "1:10 - 2:00"],
+  ["Period 5", "2:10 - 3:00"],
+  ["Period 6", "3:10 - 4:00"]
 ];
 const DIVISIONS = [
   ["Juniors", ["Bunk 1", "Bunk 2", "Bunk 3"]],

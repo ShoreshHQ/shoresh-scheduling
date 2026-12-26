@@ -1,0 +1,379 @@
+@import "c/tokens";
+
+/* Over the whole window, under the floating refusals (tokens, 9000). */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  display: flex;
+  flex-direction: column;
+  background: var(--scheduler-surface-shelf);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s3);
+  padding: var(--scheduler-space-pad);
+}
+
+.heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.search {
+  box-sizing: border-box;
+  flex: 0 1 calc(var(--scheduler-u) * 88);
+  min-width: 0;
+  min-height: var(--scheduler-control-h);
+  margin: 0 0 0 auto;
+  padding: 0 var(--scheduler-space-control-x);
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
+  color: inherit;
+  font: inherit;
+}
+
+.search::placeholder {
+  color: var(--scheduler-text-2);
+}
+
+/* The name's ring goes round its whole row (::after). */
+.name:focus {
+  outline: none;
+}
+
+.search:focus-visible,
+.name:focus-visible::after,
+.lock:focus-visible,
+.tile:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.refusal {
+  align-self: center;
+  margin: var(--scheduler-s3) var(--scheduler-space-pad) 0;
+}
+
+/* The groups side by side, each going by on its own; the electives below stay in sight. */
+.groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.group {
+  min-width: 0;
+  padding: var(--scheduler-space-pad);
+  overflow-y: auto;
+}
+
+.group + .group {
+  border-left: 1px solid var(--scheduler-rule);
+}
+
+.group_takes {
+  box-shadow: inset 0 0 0 1px var(--scheduler-color-highlight);
+}
+
+.group_over {
+  background: var(--scheduler-surface-hover);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  min-height: var(--scheduler-control-h);
+  margin: 0 0 var(--scheduler-s2);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.group-count {
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A camper: the padlock's own column, then the name. One line each. */
+.place {
+  position: relative;
+  margin-bottom: var(--scheduler-s1);
+}
+
+.person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-s2);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
+}
+
+.person[draggable="true"] {
+  cursor: grab;
+}
+
+.person[draggable="true"]:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.person_stuck {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--scheduler-rule);
+}
+
+.person_held {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: 1px;
+}
+
+.lock-place {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 24px;
+}
+
+.lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: none;
+  cursor: pointer;
+}
+
+.lock:hover {
+  background: var(--scheduler-surface-drawer);
+}
+
+.lock_on {
+  background: var(--scheduler-text-1);
+}
+
+.lock_on:hover {
+  background: var(--scheduler-text-2);
+}
+
+.lock_on .padlock {
+  color: var(--scheduler-color-primary-50);
+}
+
+/* The name's press is the whole row's. */
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--scheduler-radius);
+}
+
+.apart {
+  margin-left: var(--scheduler-s1);
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+/* An elective opened from the bottom, and the one that takes its place there. */
+.arrives {
+  animation: arrive var(--scheduler-t-lift) var(--scheduler-flow);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrives {
+    animation: none;
+  }
+}
+
+/* The other electives then, as Manual Build's tiles. */
+.tiles {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(var(--scheduler-u) * 40), 1fr)
+  );
+  gap: var(--scheduler-space-cell-gap);
+  max-height: 30vh;
+  padding: var(--scheduler-space-pad);
+  overflow-y: auto;
+}
+
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--scheduler-tile-h);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.tile[aria-disabled="true"] {
+  cursor: default;
+}
+
+.tile_takes {
+  outline: 1px solid var(--scheduler-color-highlight);
+}
+
+.tile_target,
+.tile_takes:hover {
+  background: var(--scheduler-surface-hover);
+  outline-width: 2px;
+}
+
+.tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-words {
+  align-self: flex-end;
+  color: var(--scheduler-text-2);
+}
+
+.tile-mark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+/* High contrast draws no fill or shadow: what is typed in and pressed has an edge there. */
+@media (forced-colors: active) {
+  .search,
+  .tile {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* A phone: the groups one after another, the electives still at the foot. */
+@media (max-width: 48em) {
+  .groups {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .group {
+    overflow: visible;
+  }
+
+  .group + .group {
+    border-left: 0;
+    border-top: 1px solid var(--scheduler-rule);
+  }
+
+  .search {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .top [data-id="close"] {
+    margin-left: auto;
+  }
+
+  /* Two even columns on every phone: three would leave a name too little room for one line. */
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  }
+
+  /* The name, on two lines when it is long, then its seats. */
+  .tile {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--scheduler-s2);
+    height: 100%;
+    min-height: var(--scheduler-control-h);
+    padding: var(--scheduler-s1) var(--scheduler-s2);
+  }
+
+  .tile-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .tile-words {
+    order: 2;
+    flex: none;
+    align-self: auto;
+    margin-left: auto;
+  }
+
+  .tile-mark {
+    position: static;
+    order: 1;
+  }
+}

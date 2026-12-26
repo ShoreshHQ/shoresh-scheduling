@@ -106,8 +106,8 @@ function offTimes(record) {
 }
 
 /**
- * Who leads an activity (ADR 0031 piece B): [{ id, name }] in the Staff list's order. The build
- * never reads it; only the Why list does (checks.js leading).
+ * Who leads an activity (ADR 0031 piece B): [{ id, name }] in the Staff list's order. The Why
+ * list reads it (checks.js leading), and the last tie-breaks, to add no line there (weekTies.js).
  */
 function leadersOf(record) {
   return childRows(record, CHILDREN.Activity.Leaders)
@@ -175,6 +175,8 @@ export function readActivities(records, weekExceptions, weekId) {
   });
   return {
     total: all.length,
+    // The activities and places closed this week (ELECT-4.13), for what an elective takes up.
+    closedIds: [...closedActivities, ...closedLocations],
     running: all.filter(
       (a) =>
         !closedActivities.has(a.id) &&

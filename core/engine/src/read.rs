@@ -252,6 +252,7 @@ pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
         .unwrap_or_default();
     let catalog = read_activities(camp.get("activities"), camp.get("weekExceptions"), &week_id);
     let all_days = list(camp.get("days"));
+    let closed_ids = catalog.closed_ids;
     let running = short_week_minimums(catalog.running, camp.get("shortWeek"), all_days.len());
     if running.is_empty() {
         return Err(if catalog.total > 0 {
@@ -333,6 +334,7 @@ pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
             camp.get("electiveOfferings"),
             camp.get("activities"),
             camp.get("programs"),
+            &closed_ids,
         ),
         mode: if camp.get("mode").and_then(Value::as_str) == Some("fillOpen") {
             "fillOpen"

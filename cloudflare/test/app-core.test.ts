@@ -164,11 +164,67 @@ describe("the app's weeks, built by the Rust core", () => {
     assert.notEqual(atTheDock(alone), 0);
   });
 
+  it("say when they are emptier than the imported week, or it no longer matches, as today's do (GEN-8.19)", async () => {
+    const camp = numbered(
+      withSalesforceIds(campWithTimes("medium")) as Camp,
+      false
+    );
+    const { days: full } = (await asked(await app.inputOf(camp, 1))) as {
+      days: { groups: unknown[]; rows: string[] }[];
+    };
+    const oneGroupFewer = full.map((day) => ({
+      ...day,
+      groups: day.groups.slice(1),
+      rows: day.rows.slice(1)
+    }));
+    // This year all but three activities are off that week, so last year's can't all be placed.
+    const input = await app.inputOf(
+      {
+        ...camp,
+        weekExceptions: [
+          ...camp.weekExceptions,
+          ...camp.activities.slice(3).map(({ id }, i) => ({
+            id: `off${String(i)}`,
+            activity: id,
+            location: null,
+            group: null,
+            fixedActivity: null,
+            recurringActivity: null
+          }))
+        ]
+      },
+      1
+    );
+    for (const [imported, said] of [
+      [
+        full,
+        /^This Session has \d+ cells filled; the imported Session \("Last summer"\) has \d+\.$/
+      ],
+      [
+        oneGroupFewer,
+        /^The imported Session \("Last summer"\) no longer matches this Session's days, /
+      ]
+    ] as const) {
+      const held = { ...input, imported, importedName: "Last summer" };
+      const ours = (await asked(held)) as { floor: { reason: string } };
+      assert.match(ours.floor.reason, said);
+      assert.equal(
+        js.canonical(ours),
+        js.canonical(
+          js.inSeason({ dayNaming: null }, () => js.generateWeek(held))
+        )
+      );
+    }
+  });
+
   it("stops at what changes a week and isn't sent to the core yet", async () => {
     const input = await app.inputOf(campWithTimes("medium"), 1);
     await assert.rejects(
-      app.requestFor({ ...input, imported: [{ dateValue: "2026-07-06" }] }),
-      /isn't sent this yet/
+      app.requestFor({
+        ...input,
+        somethingNew: [{ dateValue: "2026-07-06" }]
+      }),
+      /isn't sent this yet: somethingNew$/
     );
   });
 

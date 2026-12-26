@@ -2,7 +2,8 @@
  * Where what is placed on a schedule takes place (electives slice E7; repo ADR 0018 choice 33), for
  * Finalize's double-booking check (ElectivePlaceClashes): an activity, fixed or recurring activity
  * at its place; each elective set's confirmed, open offerings at theirs (as the week editor counts
- * them, ADR 0018 choice 24). Four queries for any number of items, five with a second set.
+ * them, ADR 0018 choice 24). Four queries for any number of items, five with a second set, and one
+ * more when the week's closures are needed (a closed elective takes no room, ELECT-4.13).
  */
 public with sharing class ElectivePlaces {
   private Map<Id, Id> placeOf = new Map<Id, Id>();
@@ -10,11 +11,16 @@ public with sharing class ElectivePlaces {
   public List<Id> setIds = new List<Id>();
   private Map<Id, List<Offering__c>> offeringsOfSet = new Map<Id, List<Offering__c>>();
   private Map<Id, Offering__c> offerings = new Map<Id, Offering__c>();
-  // Who can take them; read only when a set's times are asked for.
+  // Who can take them, read with the offerings.
+  private List<ActivityEligibility__c> eligibility = new List<ActivityEligibility__c>();
+  // The week the run is in, and the activities closed in it (read when first needed).
+  private Id weekId;
+  private Set<Id> closed;
   private ElectiveOpenness openness;
 
-  /** items: what is placed, each with a record Id. */
-  public ElectivePlaces(List<ScheduleGrid.Item> items) {
+  /** items: what is placed, each with a record Id; weekId: the run's week. */
+  public ElectivePlaces(List<ScheduleGrid.Item> items, Id weekId) {
+    this.weekId = weekId;
     Map<String, Set<Id>> idsByKind = new Map<String, Set<Id>>{
       'A' => new Set<Id>(),
       'F' => new Set<Id>(),
@@ -70,21 +76,46 @@ public with sharing class ElectivePlaces {
     for (Id setId : setIds) {
       offeringsOfSet.put(setId, new List<Offering__c>());
     }
-    for (Offering__c offering : [
+    // One query rooted at the activities: their offerings in these sets, and who can take them.
+    for (Activity__c activity : [
       SELECT
         Id,
-        ElectiveSet__c,
-        Activity__c,
-        Activity__r.Location__c,
-        Proposed__c
-      FROM Offering__c
-      WHERE ElectiveSet__c IN :placedSets AND Proposed__c = FALSE
+        Name,
+        Location__c,
+        (
+          SELECT Id, ElectiveSet__c, Activity__c, Proposed__c
+          FROM Offerings__r
+          WHERE ElectiveSet__c IN :placedSets AND Proposed__c = FALSE
+          ORDER BY Id
+        ),
+        (SELECT Activity__c, Division__c, Group__c FROM Eligibilities__r)
+      FROM Activity__c
+      WHERE
+        Id IN (
+          SELECT Activity__c
+          FROM Offering__c
+          WHERE ElectiveSet__c IN :placedSets AND Proposed__c = FALSE
+        )
       WITH USER_MODE
-      ORDER BY ElectiveSet__c, Activity__r.Name, Id
+      ORDER BY Name, Id
     ]) {
-      offerings.put(offering.Id, offering);
-      offeringsOfSet.get(offering.ElectiveSet__c).add(offering);
+      for (ActivityEligibility__c row : activity.Eligibilities__r) {
+        eligibility.add(row);
+      }
+      for (Offering__c offering : activity.Offerings__r) {
+        offering.Activity__r = activity;
+        offerings.put(offering.Id, offering);
+        offeringsOfSet.get(offering.ElectiveSet__c).add(offering);
+      }
     }
+  }
+
+  /** The activities closed in the run's week, asked once, and only when needed. */
+  private Set<Id> closedActivities() {
+    if (closed == null) {
+      closed = ElectiveClosures.activitiesClosed(weekId, offerings.values());
+    }
+    return closed;
   }
 
   /**
@@ -97,18 +128,7 @@ public with sharing class ElectivePlaces {
     Map<Id, Group__c> groups
   ) {
     if (openness == null) {
-      Set<Id> activityIds = new Set<Id>();
-      for (Offering__c offering : offerings.values()) {
-        activityIds.add(offering.Activity__c);
-      }
-      openness = new ElectiveOpenness(
-        [
-          SELECT Activity__c, Division__c, Group__c
-          FROM ActivityEligibility__c
-          WHERE Activity__c IN :activityIds
-          WITH USER_MODE
-        ]
-      );
+      openness = new ElectiveOpenness(eligibility, closedActivities());
     }
     ElectiveTimes times = new ElectiveTimes(state.days.live, setId, groups);
     times.offer(offeringsOfSet.get(setId), openness);
@@ -119,7 +139,11 @@ public with sharing class ElectivePlaces {
   public List<Id> ofSet(Id setId) {
     List<Id> result = new List<Id>();
     for (Offering__c offering : offeringsOfSet.get(setId)) {
-      if (ofOffering(offering.Id) != null) {
+      // A closed elective takes no room at its place (ELECT-4.13).
+      if (
+        ofOffering(offering.Id) != null &&
+        !closedActivities().contains(offering.Activity__c)
+      ) {
         result.add(ofOffering(offering.Id));
       }
     }

@@ -224,6 +224,52 @@ describe("Undo keeps what is used by", () => {
     });
   });
 
+  it("a week whose cell names a special event or a special day", async () => {
+    for (const [kind, letter] of [
+      ["SpecialEvent", "S"],
+      ["SpecialDay", "D"]
+    ] as const) {
+      const importId = await save([
+        {
+          kind,
+          key: `SpecialItem:${kind}:Fair`,
+          fields: { Name: `Fair ${letter}`, Notes__c: null },
+          refs: {}
+        },
+        {
+          kind,
+          key: `SpecialItem:${kind}:Play`,
+          fields: { Name: `Play ${letter}`, Notes__c: null },
+          refs: {}
+        }
+      ]);
+      const left = async (): Promise<string[]> => {
+        const { specialDays, specialEvents } = await camp.setup(SEASON);
+        return [...specialDays, ...specialEvents]
+          .map(({ name }) => name)
+          .filter((name) => name.endsWith(` ${letter}`));
+      };
+      const { specialDays, specialEvents } = await camp.setup(SEASON);
+      const fair = named([...specialDays, ...specialEvents], `Fair ${letter}`);
+      weekKept(`names-${letter}`, {
+        days: [
+          {
+            date: "2031-07-01",
+            blocks: [
+              { id: "own", name: "Own", startTime: "08:00", endTime: "08:45" }
+            ],
+            groups: [{ id: "none", name: "Gone" }],
+            items: [{ kind: letter, id: fair.id, name: fair.name }],
+            rows: ["1"],
+            locks: []
+          }
+        ]
+      });
+      const undone = await undo(importId);
+      assert.deepEqual(undone.keptInUse, [fair.name]);
+      assert.deepEqual(await left(), [fair.name]);
+    }
+  });
   it("a special event that is there, and a day one is on", async () => {
     const importId = await save([row("Location", "Pitch")]);
     const place = named((await camp.setup(SEASON)).locations, "Pitch").id;

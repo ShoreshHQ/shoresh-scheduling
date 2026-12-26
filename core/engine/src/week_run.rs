@@ -18,6 +18,7 @@ use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
 use crate::week_search::{explain_open, search_week};
 use crate::week_state::WeekState;
+use crate::week_ties::break_last_ties;
 use crate::week_written::{locked_placements, write_days};
 use crate::why::check_model;
 
@@ -96,6 +97,8 @@ pub(crate) struct Built {
     pub(crate) days: Vec<Value>,
     pub(crate) shown: Vec<ShownDay>,
     pub(crate) checked: Checked,
+    /// The director's own placements, as the checks key them ([`locked_placements`]).
+    pub(crate) locked: Vec<String>,
 }
 
 /// Who a run tells of each step: the build's number from 1, the step, the ledgers after it.
@@ -193,13 +196,26 @@ impl<'a> Run<'a> {
         self.work_used += st.looks_used;
         let days = write_days(model, &st);
         let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
-        let checked = self.check(&shown, model, &st);
-        Built {
+        let mut built = Built {
+            locked: locked_placements(model, &st),
             state: st,
             days,
             shown,
-            checked,
+            checked: Checked::default(),
+        };
+        self.check(&mut built, model);
+        built
+    }
+
+    /// GEN-8.33: the last tie-breaks, on the week kept; `model` is the one it is checked with.
+    pub(crate) fn break_ties(&mut self, model: &Model, kept: &mut Built) {
+        let before = kept.state.rule_checks;
+        if break_last_ties(&mut kept.state) {
+            kept.days = write_days(&kept.state.model, &kept.state);
+            kept.shown = kept.days.iter().map(ShownDay::read).collect();
+            self.check(kept, model);
         }
+        self.rule_checks += kept.state.rule_checks - before;
     }
 
     /// What a week is checked with: the activities `st` kept are the director's.
@@ -207,9 +223,10 @@ impl<'a> Run<'a> {
         check_model(self.camp, model, &self.parts, locked_placements(model, st))
     }
 
-    /// A written week checked (`checks.js` checkWeek on `engine.js` checkModel).
-    pub(crate) fn check(&self, days: &[ShownDay], model: &Model, st: &WeekState) -> Checked {
-        check_week(days, &self.check_model(model, st), &self.terms)
+    /// Checks a written week (`checks.js` checkWeek on `engine.js` checkModel).
+    pub(crate) fn check(&self, built: &mut Built, model: &Model) {
+        let with = check_model(self.camp, model, &self.parts, built.locked.clone());
+        built.checked = check_week(&built.shown, &with, &self.terms);
     }
 
     /// One build, and when the minimum repair left a cell for never-blank, the same again without

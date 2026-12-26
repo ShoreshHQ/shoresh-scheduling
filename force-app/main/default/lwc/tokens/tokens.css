@@ -290,6 +290,8 @@
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   position: var(--scheduler-bar-item, static);
   height: var(--scheduler-control-h);
+  /* Its arrow's width, where its name has given way to the arrow alone. */
+  min-width: var(--scheduler-bar-item-min, 0);
   margin: 0;
   /* A schedule's bar on a phone sets its items closer, over their arrows (c/scheduleBar). */
   padding: 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x))
@@ -354,6 +356,14 @@
    c/scheduleBar). */
 .scheduler-item_marks {
   padding-left: var(--scheduler-bar-mark-x, max(var(--scheduler-s4), 16px));
+}
+
+/* The green one keeps as much after its word (to half a pixel), so the word is in the middle of
+   the green. */
+.scheduler-item_primary.scheduler-item_marks {
+  padding-right: calc(
+    var(--scheduler-bar-mark-x, var(--scheduler-s4) + 1px) - 1px
+  );
 }
 
 .scheduler-item_primary:hover:not(:disabled) {
@@ -427,15 +437,15 @@
    and, unseen, each word it may show, in one place. */
 .scheduler-steady {
   display: inline-grid;
-  justify-items: start;
+  justify-items: var(--scheduler-steady-at, start);
 }
 
 .scheduler-steady > * {
   grid-area: 1 / 1;
 }
 
-/* On a phone every menu of a schedule's bar has its arrow under the middle of its word, where it
-   takes no width (c/scheduleBar). */
+/* On a narrow phone every menu of a schedule's bar has its arrow under the middle of its word,
+   where it takes no width (c/scheduleBar). */
 .scheduler-item > .scheduler-chevron {
   position: var(--scheduler-bar-arrow, static);
   right: 0;
@@ -448,9 +458,38 @@
   left: var(--scheduler-bar-mark-x, 0);
 }
 
+.scheduler-item_primary > .scheduler-chevron {
+  left: 0;
+}
+
 /* A camp with several programs: on a phone the program's name gives way, not the week's. */
 .scheduler-first-pick ~ * {
   --scheduler-bar-label-max: var(--scheduler-bar-label-two);
+}
+
+/* A search box's x: the app's own cross and colour, not the browser's blue one, and smaller than
+   a Close beside the box; the room round it is there to press. */
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-left: var(--scheduler-s1);
+  background:
+    linear-gradient(
+        45deg,
+        transparent calc(50% - 0.6px),
+        var(--scheduler-text-2) 0 calc(50% + 0.6px),
+        transparent 0
+      )
+      center / 6px 6px no-repeat,
+    linear-gradient(
+        -45deg,
+        transparent calc(50% - 0.6px),
+        var(--scheduler-text-2) 0 calc(50% + 0.6px),
+        transparent 0
+      )
+      center / 6px 6px no-repeat;
+  cursor: pointer;
 }
 
 .scheduler-steady-room {

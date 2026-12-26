@@ -52,6 +52,7 @@ async function assignElectiveSeats(
     seen: input.seen,
     seats: request.seats,
     dropped: request.dropped,
+    closed: request.closedOfferingIds,
     ...(input.confirm === undefined ? {} : { confirm: input.confirm })
   });
   // Without confirm Shoresh saved nothing: its preview, to show the person.

@@ -1,7 +1,8 @@
 /**
  * Who leads it (ADR 0031 piece B; protocol CORE-6.20): a staff member leading two different
  * activities placed at the same time is a line in the Why list, once per day and time, and never
- * fixed: the build never reads Who leads it, so a camp's week is the same with or without it.
+ * fixed. The build reads Who leads it for one thing: its last tie-breaks never add such a line
+ * (GEN-8.33), so all else a week is judged by is the same with or without it.
  */
 import { checkGeneratedWeek, generateWeek, measureWeek } from "c/engine";
 import { activity, block, camp, dateAt, group } from "./data/camp";
@@ -136,8 +137,16 @@ describe("Who leads it", () => {
     ).toEqual(["Dana leads Art and Archery · Monday · Period 2"]);
   });
 
-  // CORE-6.20: the build never reads Who leads it.
-  it("a camp builds exactly the same week with or without leaders (60 random camps)", () => {
+  // CORE-6.20: leaders never cost a week anything.
+  it("a camp's week is as good with or without leaders (60 random camps)", () => {
+    const judged = (week) =>
+      JSON.stringify([
+        week.cells,
+        week.stillNeeded,
+        week.spread,
+        week.flags,
+        week.openCells
+      ]);
     const changed = [];
     for (let seed = 1; seed <= 60; seed++) {
       const spec = withHistory(randomCamp(seed), seed);
@@ -151,12 +160,9 @@ describe("Who leads it", () => {
           }))
         })
       );
-      // Everything but the Why list's own conflict lines, byte for byte.
-      const { leading, ...rest } = led;
-      if (JSON.stringify(rest) !== JSON.stringify(plain)) {
+      if (judged(led) !== judged(plain)) {
         changed.push(seed);
       }
-      expect(leading === undefined || Array.isArray(leading)).toBe(true);
     }
     expect(changed).toEqual([]);
   });

@@ -11,6 +11,7 @@ import {
 import { identity } from "./grid";
 import { OPEN_WHY } from "./notes";
 import { NOW, nowOf } from "./progress";
+import { breakLastTies } from "./weekTies";
 import { fuller, importedFilled, sameFrame, seedFromImport } from "./weekFloor";
 import {
   minutes,
@@ -273,7 +274,8 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     electivePlaces: readElectivePlaces(
       input.electiveOfferings,
       input.activities,
-      input.programs
+      input.programs,
+      activities.closedIds
     ),
     mode: input.mode === MODE.FILL_OPEN ? MODE.FILL_OPEN : MODE.FULL,
     seed: `${input.programId || ""}|${weekId || ""}|${option}`,
@@ -330,7 +332,13 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     const built = writeDays(settings, state);
     yield once && !state.leftForNeverBlank ? end : from + share;
     const check = checkModel(input, settings, state);
-    return { state, built, check, checked: checkWeek(built, check, words) };
+    return {
+      settings,
+      state,
+      built,
+      check,
+      checked: checkWeek(built, check, words)
+    };
   }
   // One build, and when the minimum repair left a cell for never-blank, the same again without
   // that leniency: the week kept is the one no worse (it meets more minimums, or as many with no
@@ -447,6 +455,13 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
   if (floorShare) {
     yield 1;
   }
+  // The last tie-breaks, on the week kept: nothing before it is decided by them (GEN-8.33).
+  const checksBefore = chosen.state.ledgers.ruleChecks;
+  if (breakLastTies(chosen.state.ledgers)) {
+    chosen.built = writeDays(chosen.settings, chosen.state);
+    chosen.checked = checkWeek(chosen.built, chosen.check, words);
+  }
+  ruleChecks += chosen.state.ledgers.ruleChecks - checksBefore;
   const { state, built, checked } = chosen;
   const result = {
     floor,
@@ -562,7 +577,8 @@ export function checkGeneratedWeek(input) {
     electivePlaces: readElectivePlaces(
       input.electiveOfferings,
       input.activities,
-      input.programs
+      input.programs,
+      activities.closedIds
     ),
     // The locks, so a cell locked empty isn't counted as one to fill (G4).
     locks: new Set(

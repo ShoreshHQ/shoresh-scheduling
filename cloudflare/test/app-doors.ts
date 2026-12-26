@@ -7,12 +7,14 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { asFile, type Camp } from "../app/camps.ts";
+import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { KeptRow } from "../app/door/kept.ts";
 import type { Shelf } from "../app/door/shelf.ts";
 import { nameOf } from "../app/door/tab.ts";
 import { replyTo } from "./engine.ts";
+
+export { withElectivesOpen };
 
 /** The app's own modules the door reads, by the name a screen gives them. */
 const MODULES = new Map(

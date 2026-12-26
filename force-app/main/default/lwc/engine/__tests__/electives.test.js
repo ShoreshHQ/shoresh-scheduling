@@ -78,6 +78,28 @@ describe("c-engine: elective sets", () => {
     expect(readElectivePlaces(undefined, undefined).size).toBe(0);
   });
 
+  // ELECT-4.13: an offering whose activity or place is closed takes no room; the same cases as
+  // core/engine/src/check_inputs.rs elect_4_13_a_closed_activity_or_place_takes_no_room.
+  it("leaves out an offering whose activity or place is closed", () => {
+    const activities = nsRecord([
+      { Id: "archery", Location__c: "range" },
+      { Id: "pottery", Location__c: "studio" }
+    ]);
+    const offerings = nsRecord([
+      { Id: "o1", ElectiveSet__c: SET, Activity__c: "archery" },
+      { Id: "o2", ElectiveSet__c: SET, Activity__c: "pottery" }
+    ]);
+    const placesWith = (closed) =>
+      (
+        readElectivePlaces(offerings, activities, undefined, closed).get(SET) ||
+        []
+      ).map((p) => p.locationId);
+    expect(placesWith([])).toEqual(["range", "studio"]);
+    expect(placesWith(["archery"])).toEqual(["studio"]);
+    expect(placesWith(["range"])).toEqual(["studio"]);
+    expect(placesWith(["archery", "studio"])).toEqual([]);
+  });
+
   it("keeps a placed set where it is, and builds around it", () => {
     const result = generateWeek(input());
     expect(result.ok).toBe(true);
@@ -130,6 +152,94 @@ describe("c-engine: elective sets", () => {
     expect(dotted.has(`${week.days[0].dateValue}|g1|b1`)).toBe(false);
     // 2 bunks × 2 blocks = 4 cells, less the set's one; Archery is the one filled.
     expect(week.checked.cells).toEqual({ filled: 1, total: 3 });
+  });
+
+  // ELECT-4.13: the week builds with the closed elective's room free (the shared rulebook holds this
+  // week, the first this test builds: an engine that ignores a closed activity builds another).
+  it("builds as if a closed elective were not offered: its place is free for another bunk", () => {
+    const ropes = [
+      activity("archery", { location: "range", min: 0, max: 5 }),
+      activity("ropes", { location: "range", min: 1, max: 5 })
+    ];
+    const at = (result) => cellsOf(result.days)[0].g2[0];
+    // Archery closed that week: its offering takes no room at the Range.
+    expect(
+      at(
+        generateWeek(
+          input({
+            activities: ropes,
+            weekExceptions: [
+              { Id: "we2", Week__c: "week1", Activity__c: "archery" }
+            ]
+          })
+        )
+      )
+    ).toEqual(expect.objectContaining({ id: "ropes" }));
+  });
+
+  // ELECT-4.13: and open, Chugim (g1) holds the Range with Archery, so g2 can't have Ropes then.
+  it("builds with an open elective holding its place, so another bunk can't have it then", () => {
+    const ropes = [
+      activity("archery", { location: "range", min: 0, max: 5 }),
+      activity("ropes", { location: "range", min: 1, max: 5 })
+    ];
+    expect(
+      cellsOf(generateWeek(input({ activities: ropes })).days)[0].g2[0]
+    ).not.toEqual(expect.objectContaining({ id: "ropes" }));
+  });
+
+  // ELECT-4.13
+  it("takes no room at a place for an elective closed that week, by its activity or its place", () => {
+    const withRopes = (more = {}) =>
+      input({
+        activities: [
+          ...spec.activities,
+          activity("ropes", { location: "range", min: 0, max: 5 })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g2", block: "b1", act: "ropes" }
+        ],
+        ...more
+      });
+    const dotOf = (week) =>
+      week.checked.flags.get(`${week.days[0].dateValue}|g2|b1`);
+    // Archery is offered and open: Chugim (g1) has the Range then, so Ropes there is one too many.
+    expect(dotOf(checkGeneratedWeek(withRopes()))).toBe(
+      "More groups at Range than fit"
+    );
+    // Archery closed that week: its offering takes no room at the Range.
+    expect(
+      dotOf(
+        checkGeneratedWeek(
+          withRopes({
+            weekExceptions: [
+              { Id: "we1", Week__c: "week1", Activity__c: "archery" }
+            ]
+          })
+        )
+      )
+    ).toBeUndefined();
+  });
+
+  // ELECT-4.13
+  it("takes no room at a closed place, whatever is placed there by hand", () => {
+    const week = checkGeneratedWeek(
+      input({
+        activities: [
+          ...spec.activities,
+          activity("ropes", { location: "range", min: 0, max: 5 })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g2", block: "b1", act: "ropes" }
+        ],
+        weekExceptions: [{ Id: "we3", Week__c: "week1", Location__c: "range" }]
+      })
+    );
+    expect(week.checked.flags.get(`${week.days[0].dateValue}|g2|b1`)).not.toBe(
+      "More groups at Range than fit"
+    );
   });
 
   // GEN-9.11

@@ -42,7 +42,7 @@ public with sharing class ElectivePlaceClashes {
         readDay(day);
       }
     }
-    ElectivePlaces places = new ElectivePlaces(items);
+    ElectivePlaces places = new ElectivePlaces(items, state.run.Week__c);
     ElectiveGridBunks inSetup = new ElectiveGridBunks(state, bunks);
     // slot -> place -> groups there.
     Map<String, Map<Id, Integer>> counts = new Map<String, Map<Id, Integer>>();

@@ -2,22 +2,24 @@
 //! the protocol rather than from another build: [`hold`] finds the first rule a camp's Generate
 //! breaks.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
 use crate::at_camp::at_camp;
-use crate::checks::{Dot, Placement, ShownDay};
+use crate::checks::{Dot, LeadLine, Placement, ShownDay};
 use crate::js::text;
 use crate::progress::{Listener, Points};
 use crate::read::{Model, read_setup};
 use crate::steps;
 use crate::week::run_generate;
-use crate::week_floor::{Reason, Used, floor};
-use crate::week_options::allowed;
+use crate::week_floor::{Reason, Used, keep_fuller};
+use crate::week_options::{allowed, walks_added};
 use crate::week_rules::{OpenWhy, Rule};
 use crate::week_run::{self, Built, Run, Through};
+use crate::week_search::explain_open;
 use crate::week_state::WeekState;
+use crate::week_ties::break_last_ties;
 
 /// What a rule says when it is broken.
 type Broken = Result<(), String>;
@@ -46,7 +48,28 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     holds(answer == heard, || "the same camp built two weeks".into())?;
     let mut run = Run::new(camp, work);
     run.points = Some(Points::default());
-    let (found, built) = floor(&mut run, &model);
+    let (found, mut built) = keep_fuller(&mut run, &model);
+    let (rest, before) = (all_but_ties(&built), ties(&built.state));
+    let led = two_at_once(&built);
+    run.break_ties(&model, &mut built);
+    // GEN-8.33, 8.34: the last tie-breaks change nothing else, and leave no more of what they weigh.
+    holds(all_but_ties(&built) == rest, || {
+        format!("a last tie-break cost: {rest}")
+    })?;
+    // CORE-6.20: nobody leads two activities at once who didn't, nor one activity more.
+    for (at, now) in two_at_once(&built) {
+        holds(led.get(&at).is_some_and(|was| now.is_subset(was)), || {
+            format!("a last tie-break has {at} leading {now:?}")
+        })?;
+    }
+    // Asked again of the week as it ends, each cell left Open is Open for the reason it says.
+    let mut asked = built.state.clone();
+    explain_open(&mut asked);
+    let [says, asked] = [&built.state, &asked].map(|st| format!("{:?}", st.search.open_cells));
+    holds(says == asked, || format!("Open for {asked}, says {says}"))?;
+    holds(ties(&built.state) <= before, || {
+        format!("last ties broken the wrong way: {before:?}")
+    })?;
     let days = answer["days"].as_array().unwrap();
     holds(built.days.iter().all(|day| days.contains(day)), || {
         "the same camp got two weeks".into()
@@ -75,6 +98,82 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
     }
     week.says_why_of_each_open_cell(&answer)?;
     Ok(answer)
+}
+
+/// Who leads two activities at once, by day, block and person, and which.
+fn two_at_once(built: &Built) -> BTreeMap<String, BTreeSet<String>> {
+    let lines = built.checked.leading.iter();
+    let acts = |l: &LeadLine| l.activities.iter().map(Value::to_string).collect();
+    lines
+        .map(|l| (format!("{}|{}|{}", l.date, l.block, l.staff), acts(l)))
+        .collect()
+}
+
+/// Whether the last tie-breaks trade anything in this camp's week (GEN-8.33, 8.34).
+pub(super) fn trades_last(camp: &Value, work: u64) -> bool {
+    read_setup(camp).is_ok_and(|model| {
+        let (_, mut built) = keep_fuller(&mut Run::new(camp, work), &model);
+        break_last_ties(&mut built.state)
+    })
+}
+
+/// All a week is judged by but its last tie-breaks (GEN-8.33): how many of each activity each group
+/// has, what is short and by how much, the dots' rules, what the director keeps, and each cell left
+/// Open with its reason.
+fn all_but_ties(built: &Built) -> String {
+    let (st, checked) = (&built.state, &built.checked);
+    let board = &st.board;
+    let groups = board.grid_groups();
+    let had: Vec<u32> = groups
+        .flat_map(|g| board.acts().map(move |a| (g, a)))
+        .map(|(g, a)| st.count(g, a))
+        .collect();
+    let short = [&checked.still.needed, &checked.still.spread];
+    let dots: BTreeSet<_> = checked.dots.iter().map(|d| (&d.key, &d.reason)).collect();
+    let kept: Vec<_> = st.kept_keys.keys().map(|k| st.assigned.get(k)).collect();
+    let open = &st.search.open_cells;
+    format!("{had:?} {short:?} {dots:?} {kept:?} {open:?}")
+}
+
+/// What the last tie-breaks weigh: how often a group has an activity on back-to-back days, and
+/// changes of area, each day read from its start (GEN-4.6).
+fn ties(st: &WeekState) -> (usize, i64) {
+    let board = &st.board;
+    let weekday = |d| {
+        st.model
+            .days
+            .get(board.day_number(d))
+            .and_then(|d| d.weekday)
+    };
+    let days: Vec<_> = board.week_days().collect();
+    let (mut back_to_back, mut changes) = (0, 0);
+    for g in board.grid_groups() {
+        for pair in days.windows(2) {
+            let next = weekday(pair[0]).map(|w| w % 7 + 1);
+            if next.is_some() && next == weekday(pair[1]) {
+                let both = |&a: &_| pair.iter().all(|&d| st.on_day(g, d, a));
+                back_to_back += board.acts().filter(both).count();
+            }
+        }
+        for &d in &days {
+            let mut bare = st.clone();
+            let mut placed: Vec<_> = board.periods_of(d).to_vec();
+            placed.retain(|&p| {
+                let k = board.cell(g, p);
+                !st.kept_keys.has(k) && !st.span_tails.has(k) && st.assigned.has(k)
+            });
+            let held = placed
+                .iter()
+                .map(|&p| (*st.assigned.get(board.cell(g, p)).unwrap(), p));
+            let held: Vec<_> = held.collect();
+            held.iter().for_each(|&(a, p)| bare.unplace(a, g, p));
+            for (a, p) in held {
+                changes += i64::from(walks_added(&bare, a, g, p));
+                bare.place(a, g, p);
+            }
+        }
+    }
+    (back_to_back, changes)
 }
 
 /// Whether other programs send whole groups only. A sent half counts as room for a whole one, here

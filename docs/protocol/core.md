@@ -76,7 +76,7 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
 | CORE-1.32 | Spread across the week | How an activity's placements fall across a week's days for a group. Back-to-back days are fine; spread never costs a minimum or a High priority placement (Greg 2026-10-27).                                    | distribution                   |
 | CORE-1.33 | Measures               | Minimums met, priorities met, spread across the week (Greg 2026-10-27).                                                                                                                                         | the words listed in CORE-6.4   |
 | CORE-1.38 | Staff member           | A person who leads activities, in the Camp Setup list Staff. Named on activities, never scheduled: no shifts, time off or availability (ADR 0031 piece B).                                                      | counselor, instructor          |
-| CORE-1.39 | Who leads it           | The staff members named on an activity: none, one or more. They belong to the activity, not to each cell; the generator never reads them.                                                                       | assigned staff                 |
+| CORE-1.39 | Who leads it           | The staff members named on an activity: none, one or more. They belong to the activity, not to each cell; the generator reads them only so that its last tie-breaks add no line of CORE-6.20 (GEN-8.33).                                                                       | assigned staff                 |
 
 Each definition is the test: a screen, import or build that uses the word for anything else
 breaks the term.
@@ -272,7 +272,7 @@ These never bend for Shoresh.
   look at (Greg, 2026-12-25). Each group with a day of two or more changes of area has one row for
   the week, "Wolves: 14 changes of area. Monday: 3, Tuesday: 2, Wednesday: 4, Thursday: 3, Friday: 2.",
   the most first, then the groups' own order (on the bar the group and its number, its days open under
-  it one group at a time; the coordinator's call from Greg's "simple, clear, minimal", 2026-12-25); a day with fewer is neither shown nor in the total.
+  it one group at a time, and a day goes to that group's schedule on that day; the coordinator's call from Greg's "simple, clear, minimal", 2026-12-25); a day with fewer is neither shown nor in the total.
   A change is counted between one activity's place and the next one's that day. Once a camp gives
   one location an area, a location with none is "the rest of camp" (Greg, 2026-12-25). A fixed or
   recurring activity, or anything else placed that isn't an activity, starts the count again, since

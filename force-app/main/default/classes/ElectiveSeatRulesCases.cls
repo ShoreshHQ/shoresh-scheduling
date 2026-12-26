@@ -82,7 +82,10 @@ public class ElectiveSeatRulesCases {
       setIds.of(ask.get('electiveSet')),
       groups()
     );
-    times.offer(offerings(), new ElectiveOpenness(eligibility()));
+    times.offer(
+      offerings(),
+      new ElectiveOpenness(eligibility(), activityIds.setOf(ask.get('closed')))
+    );
     List<Object> answered = new List<Object>();
     for (ElectivePeriod each : times.periods) {
       answered.add(timeOf(each));
@@ -107,6 +110,7 @@ public class ElectiveSeatRulesCases {
       offeringIds.name(o.get('id'));
       activityIds.name(o.get('activity'));
     }
+    activityIds.nameAll(ask.get('closed'));
     for (Map<String, Object> e : rowsOf('eligibility')) {
       activityIds.name(e.get('activity'));
       divisionIds.name(e.get('division'));

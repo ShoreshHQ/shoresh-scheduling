@@ -96,132 +96,138 @@
                 data-ghost={cell.ghost}
               >
                 <div class="cell-inner">
-                  <template lwc:if={cell.names}>
-                    <template for:each={cell.names} for:item="name">
-                      <span key={name.key} class="cell-group"
-                        ><template lwc:if={name.rain}
-                          ><span class="event-name"
-                            ><svg
-                              class="flag"
-                              viewBox="0 0 12 12"
-                              aria-hidden="true"
-                              focusable="false"
-                              data-id="rain-drop"
-                            >
-                              <path
-                                d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
-                              ></path></svg
-                            >{name.name}</span
-                          ><span class="slds-assistive-text"
-                            >{name.said}</span
-                          ></template
-                        ><template lwc:else>{name.name}</template></span
-                      >
-                    </template>
-                  </template>
-                  <template lwc:else>
-                    <template lwc:if={cell.locked}>
-                      <!-- The director's Lock: the padlock in the cell's bottom-right corner (the
-                           top-right is the look corner, the left the special event flag). First
-                           in the cell, so a screen reader still hears "Locked" before the name. -->
-                      <span class="cell-lock" title={cell.lockText}
-                        ><c-lock class="cell-padlock"></c-lock
-                        ><span class="slds-assistive-text" data-id="lock-words"
-                          >{cell.lockText}</span
-                        ></span
-                      >
-                    </template>
-                    <template lwc:elseif={cell.setTimeLock}>
-                      <span class="set-lock" aria-hidden="true"
-                        ><svg
-                          class="lock"
-                          viewBox="0 0 12 12"
-                          focusable="false"
+                  <div class="cell-said">
+                    <template lwc:if={cell.names}>
+                      <template for:each={cell.names} for:item="name">
+                        <span key={name.key} class="cell-group"
+                          ><template lwc:if={name.rain}
+                            ><span class="event-name"
+                              ><svg
+                                class="flag"
+                                viewBox="0 0 12 12"
+                                aria-hidden="true"
+                                focusable="false"
+                                data-id="rain-drop"
+                              >
+                                <path
+                                  d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
+                                ></path></svg
+                              >{name.name}</span
+                            ><span class="slds-assistive-text"
+                              >{name.said}</span
+                            ></template
+                          ><template lwc:else>{name.name}</template></span
                         >
-                          <rect
-                            x="2.25"
-                            y="5.25"
-                            width="7.5"
-                            height="5.5"
-                            rx="1.5"
-                          ></rect>
-                          <path d="M4 5.25V3.75a2 2 0 0 1 4 0v1.5"></path></svg
-                      ></span>
-                    </template>
-                    <template lwc:if={cell.quiet}>
-                      <span class="slds-assistive-text cell-name"
-                        >{cell.text}</span
-                      >
-                    </template>
-                    <template lwc:elseif={cell.flag}>
-                      <span class="event-name"
-                        ><svg
-                          class="flag"
-                          viewBox="0 0 12 12"
-                          aria-hidden="true"
-                          focusable="false"
-                        >
-                          <path d="M3 10.5V1.75"></path>
-                          <path d="M3 2h6l-1.5 2.25L9 6.5H3"></path></svg
-                        ><span class={cell.nameClass}>{cell.text}</span></span
-                      >
-                      <template lwc:if={cell.where}>
-                        <span class="event-where">{cell.where}</span>
                       </template>
                     </template>
-                    <template lwc:elseif={cell.rain}>
-                      <!-- A cell a rainy-day switch moved to its rain plan (Schedules page, issue
-                           #129): a quiet raindrop before its name, said after it. -->
-                      <span class="event-name"
-                        ><svg
-                          class="flag"
-                          viewBox="0 0 12 12"
-                          aria-hidden="true"
-                          focusable="false"
-                          data-id="rain-drop"
-                        >
-                          <path
-                            d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
-                          ></path></svg
-                        ><span class={cell.nameClass}>{cell.text}</span></span
-                      ><span class="slds-assistive-text">{rainSaid}</span>
-                    </template>
-                    <template lwc:elseif={cell.opens}>
-                      <button
-                        type="button"
-                        class="cell-open"
-                        data-open={cell.key}
-                        aria-label={cell.title}
-                        onclick={handleOpen}
-                      >
-                        {cell.text}
-                      </button>
-                    </template>
-                    <template lwc:elseif={cell.setMark}>
-                      <!-- An elective set (decision 53.2; mock-up electives-r1 grid-a): its mark
-                           before the name, "Chugim (4)". -->
-                      <span class="event-name"
-                        ><svg
-                          class="flag"
-                          viewBox="0 0 12 12"
-                          aria-hidden="true"
-                          focusable="false"
-                        >
-                          <path d="M6 11V6.5"></path>
-                          <path d="M6 6.5 2.5 2.5"></path>
-                          <path d="M6 6.5l3.5-4"></path>
-                          <path d="M2.5 5V2.5H5"></path>
-                          <path d="M7 2.5h2.5V5"></path></svg
-                        ><span class={cell.nameClass}>{cell.text}</span></span
-                      >
-                    </template>
                     <template lwc:else>
-                      <span class={cell.nameClass}>{cell.text}</span>
+                      <template lwc:if={cell.locked}>
+                        <!-- The director's Lock: the padlock in the cell's bottom-right corner (the
+                           top-right is the look corner, the left the special event flag). First
+                           in the cell, so a screen reader still hears "Locked" before the name. -->
+                        <span class="cell-lock" title={cell.lockText}
+                          ><c-lock class="cell-padlock"></c-lock
+                          ><span
+                            class="slds-assistive-text"
+                            data-id="lock-words"
+                            >{cell.lockText}</span
+                          ></span
+                        >
+                      </template>
+                      <template lwc:elseif={cell.setTimeLock}>
+                        <span class="set-lock" aria-hidden="true"
+                          ><svg
+                            class="lock"
+                            viewBox="0 0 12 12"
+                            focusable="false"
+                          >
+                            <rect
+                              x="2.25"
+                              y="5.25"
+                              width="7.5"
+                              height="5.5"
+                              rx="1.5"
+                            ></rect>
+                            <path
+                              d="M4 5.25V3.75a2 2 0 0 1 4 0v1.5"
+                            ></path></svg
+                        ></span>
+                      </template>
+                      <template lwc:if={cell.quiet}>
+                        <span class="slds-assistive-text cell-name"
+                          >{cell.text}</span
+                        >
+                      </template>
+                      <template lwc:elseif={cell.flag}>
+                        <span class="event-name"
+                          ><svg
+                            class="flag"
+                            viewBox="0 0 12 12"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path d="M3 10.5V1.75"></path>
+                            <path d="M3 2h6l-1.5 2.25L9 6.5H3"></path></svg
+                          ><span class={cell.nameClass}>{cell.text}</span></span
+                        >
+                        <template lwc:if={cell.where}>
+                          <span class="event-where">{cell.where}</span>
+                        </template>
+                      </template>
+                      <template lwc:elseif={cell.rain}>
+                        <!-- A cell a rainy-day switch moved to its rain plan (Schedules page, issue
+                           #129): a quiet raindrop before its name, said after it. -->
+                        <span class="event-name"
+                          ><svg
+                            class="flag"
+                            viewBox="0 0 12 12"
+                            aria-hidden="true"
+                            focusable="false"
+                            data-id="rain-drop"
+                          >
+                            <path
+                              d="M6 1.5c-1.6 2.3-2.75 3.6-2.75 5.1a2.75 2.75 0 0 0 5.5 0C8.75 5.1 7.6 3.8 6 1.5Z"
+                            ></path></svg
+                          ><span class={cell.nameClass}>{cell.text}</span></span
+                        ><span class="slds-assistive-text">{rainSaid}</span>
+                      </template>
+                      <template lwc:elseif={cell.opens}>
+                        <button
+                          type="button"
+                          class="cell-open"
+                          data-open={cell.key}
+                          aria-label={cell.title}
+                          onclick={handleOpen}
+                        >
+                          {cell.text}
+                        </button>
+                      </template>
+                      <template lwc:elseif={cell.setMark}>
+                        <!-- An elective set (decision 53.2; mock-up electives-r1 grid-a): its mark
+                           before the name, "Chugim (4)". -->
+                        <span class="event-name"
+                          ><svg
+                            class="flag"
+                            viewBox="0 0 12 12"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path d="M6 11V6.5"></path>
+                            <path d="M6 6.5 2.5 2.5"></path>
+                            <path d="M6 6.5l3.5-4"></path>
+                            <path d="M2.5 5V2.5H5"></path>
+                            <path d="M7 2.5h2.5V5"></path></svg
+                          ><span class={cell.nameClass}>{cell.text}</span></span
+                        >
+                      </template>
+                      <template lwc:else>
+                        <span class={cell.nameClass}>{cell.text}</span>
+                      </template>
+                      <template lwc:if={cell.note}>
+                        <span class="slds-assistive-text"> {cell.note}</span>
+                      </template>
                     </template>
-                    <template lwc:if={cell.note}>
-                      <span class="slds-assistive-text"> {cell.note}</span>
-                    </template>
-                  </template>
+                  </div>
                   <template lwc:if={cell.handle}>
                     <span class="handle" data-handle="true" aria-hidden="true">
                       <span class="handle-bar" data-handle-bar="true"></span>

@@ -16,7 +16,8 @@ import {
   hereIn,
   rootsSeats,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withElectivesOpen
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
@@ -26,7 +27,7 @@ type File = ReturnType<typeof asFile>;
 type Setup = File["camp"]["seasons"][number]["setup"];
 type Schedule = File["camp"]["schedules"][number];
 
-const MEDIUM = asFile(campWithTimes("medium"));
+const MEDIUM = asFile(withElectivesOpen(campWithTimes("medium")));
 const [SEASON_ROW] = MEDIUM.camp.seasons;
 const [WEEK_AS_SET_UP] = MEDIUM.camp.schedules;
 assert.ok(SEASON_ROW && WEEK_AS_SET_UP);

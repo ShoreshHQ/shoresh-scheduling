@@ -20,6 +20,14 @@ public with sharing class ElectiveSeatChecks {
   }
 
   /**
+   * Whether Assign holds the seat as it is: kept, and not in something closed that week, whose
+   * camper is seated again (ELECT-4.13).
+   */
+  public static Boolean held(ElectiveRunState state, Assignment__c seat) {
+    return kept(seat) && !state.live.closed.offerings.contains(seat.Offering__c);
+  }
+
+  /**
    * The time the seat's camper takes there, refused when they have none there or its offering is
    * not one that time offers (not confirmed, not open to it, or not the set's).
    */
@@ -93,5 +101,19 @@ public with sharing class ElectiveSeatChecks {
       ),
       at.blockId
     );
+  }
+
+  /** Why an offering no longer takes a seat at a time: closed that week, or not offered to the group. */
+  public static String whyNotOffered(
+    ElectiveRunState state,
+    Assignment__c seat,
+    String activity
+  ) {
+    return state.live.closed.offerings.contains(seat.Offering__c)
+      ? activity + ' is closed that week.'
+      : activity +
+        ' isn\'t offered to their ' +
+        state.labels().singularInSentence('Group') +
+        ' then.';
   }
 }

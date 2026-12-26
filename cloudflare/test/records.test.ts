@@ -176,8 +176,10 @@ describe("every rulebook week camp records can hold", () => {
       "electives-003",
       "electives-004",
       "electives-005",
+      "electives-006",
       "electives-007",
-      "electives-008"
+      "electives-009",
+      "electives-010"
     ],
     "a link to nothing: activities.location": ["rules-055"],
     // A group deleted after the week was started: setup-store.test.ts has one.
@@ -732,6 +734,11 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: `week${joint}1` }),
       { field: "week", says: "requestMissing" }
     ]),
+    [
+      "an id longer than 100 characters",
+      (change) => ({ ...change, week: "w".repeat(101) }),
+      { field: "week", says: "requestMissing" }
+    ],
     ...NO_PROGRAM.map((program): (typeof badly)[number] => [
       `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
       (change) => ({ ...change, program }),

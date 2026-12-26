@@ -339,10 +339,27 @@ describe("the app, walked", () => {
           document.addEventListener(kind, () => heard.push(kind));
         }
       });
-      const heard = (): Promise<string[]> =>
-        page.evaluate(() =>
+      /**
+       * What the page has heard since last asked. Chrome may answer a finger's event before the page
+       * has run its listeners, so when something is expected, it waits (to a limit) until that many
+       * events are there, and what is then wrong shows in the comparison, not as a wait that ran out.
+       */
+      const heard = async (...expected: string[]): Promise<string[]> => {
+        if (expected.length > 0) {
+          await page
+            .waitForFunction(
+              (count) =>
+                (window as unknown as { heard: string[] }).heard.length >=
+                count,
+              expected.length,
+              { timeout: 5000, polling: 25 }
+            )
+            .catch(() => undefined);
+        }
+        return page.evaluate(() =>
           (window as unknown as { heard: string[] }).heard.splice(0)
         );
+      };
       const touch = await finger(page);
       const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
       const from = await middle(cells.nth(0));
@@ -362,16 +379,22 @@ describe("the app, walked", () => {
       // Meanwhile the browser's own long press waits.
       await touch.pressLong(to);
       await touch.cancel();
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
       await touch.pressLong({ x: 5, y: 5 });
-      assert.deepEqual(await heard(), ["contextmenu"]);
+      assert.deepEqual(await heard("contextmenu"), ["contextmenu"]);
 
       // A second finger ends the drag, over a cell that would take it: nothing is dropped.
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.move(to);
       await touch.second(to, from);
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
       // Nor does it pick anything up, however long both are held.
       await page.waitForTimeout(600);
       assert.deepEqual(await heard(), []);
@@ -384,7 +407,10 @@ describe("the app, walked", () => {
       await touch.move(to);
       await touch.move({ x: -20, y: to.y });
       await touch.up();
-      assert.deepEqual(await heard(), ["dragstart", "dragend"]);
+      assert.deepEqual(await heard("dragstart", "dragend"), [
+        "dragstart",
+        "dragend"
+      ]);
 
       // The handle that stretches a cell has the finger to itself.
       const handle = await page.evaluate(() => {
@@ -418,7 +444,11 @@ describe("the app, walked", () => {
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.up();
-      assert.deepEqual(await heard(), ["dragstart", "dragend", "click"]);
+      assert.deepEqual(await heard("dragstart", "dragend", "click"), [
+        "dragstart",
+        "dragend",
+        "click"
+      ]);
     }));
 
   it("shows a hand edit a full tab didn't keep as not kept, and the week as it was", () =>
@@ -1242,7 +1272,7 @@ describe("the app, walked", () => {
         ]) {
           assert.doesNotMatch(says, untrue);
         }
-        // The steps that work here: the walks by mouse are their clicks (last-year.test.ts has the first).
+        // The steps that work here: the walks by mouse are their clicks (last-year.test.ts has the first, choices.test.ts the electives').
         assert.deepEqual(
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
@@ -1254,6 +1284,15 @@ describe("the app, walked", () => {
             "Sample camp (made up).xlsx",
             "Generated Schedule",
             "Generate a schedule",
+            "Electives",
+            "Import a list",
+            "Sample electives (made up).csv",
+            "Elective seats",
+            "Build",
+            "Import Choices",
+            "Sample choices (made up).csv",
+            "Assign Seats",
+            "Finalize",
             "Generated Schedule",
             "Publish"
           ]

@@ -1,9 +1,10 @@
 @import "c/tokens";
+@import "c/scheduleBar";
 
 /*
  * Elective seats, as Greg's approved mock-ups draw it (design-research/electives-r1: seats-offering-a,
  * seats-camper, seats-problems, seats-final, seats-out-of-date): the rail, a hairline, then the
- * board, with the roster beside. Only the design system's tokens and classes (ADR 0015): three
+ * board; an elective at a time opens over it (c/electiveTime). Only the design system's tokens and classes (ADR 0015): three
  * colours, the one raised treatment, the needs-a-look corner top-right, the padlock bottom-right.
  */
 :host {
@@ -19,63 +20,17 @@
   min-height: 100%;
 }
 
-/* ---------- the rail ---------- */
-
-.rail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  row-gap: var(--scheduler-s2);
-  min-height: var(--scheduler-control-h);
-  padding: var(--scheduler-space-pad);
+/* The green button at the bar's end, only as wide as its word, in the room its widest needs. */
+.primary-room {
+  display: inline-grid;
+  justify-items: end;
 }
 
-/* A part never gets narrower than what it holds: when they don't all fit, the rail wraps. */
-.side {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  min-width: max-content;
+.primary-room > * {
+  grid-area: 1 / 1;
 }
 
-.side_left {
-  flex: 1 1 0;
-}
-
-.side_middle {
-  flex: none;
-}
-
-.side_right {
-  flex: 1 1 0;
-  justify-content: flex-end;
-}
-
-/* Narrow: a part takes its own line, and wraps inside itself if it's wider than the frame. */
-@media (max-width: 75em) {
-  .side,
-  .side_left,
-  .side_right {
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
-}
-
-/* Too narrow for a menu to open from its item, so the rail's open across it, under it
-   (c/railPop). Wider than the other rails' rule: "Assign against" names a whole schedule. */
-@media (max-width: 57em) {
-  .rail {
-    position: relative;
-    --scheduler-pop-host: static;
-    --scheduler-pop-across: none;
-    --scheduler-pop-left: 0;
-    --scheduler-pop-right: 0;
-    --scheduler-pop-width: auto;
-  }
-}
+/* ---------- the bar's menus ---------- */
 
 .problems {
   max-height: calc(var(--scheduler-u) * 110);
@@ -100,7 +55,7 @@
   color: var(--scheduler-text-2);
 }
 
-/* ---------- the board, with the roster beside ---------- */
+/* ---------- the board ---------- */
 
 .below {
   display: flex;
@@ -171,6 +126,24 @@ table {
   color: var(--scheduler-text-2);
 }
 
+/* By camper: the campers go by under the rail and the times, which stay in sight. */
+.work_campers {
+  max-height: max(20rem, calc(100vh - 12rem));
+  padding-top: 0;
+}
+
+.camper-table thead th {
+  vertical-align: baseline;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: var(--scheduler-space-pad);
+  background: var(--scheduler-surface-shelf);
+  /* Over the gaps between the headings too. */
+  box-shadow: 0 0 0 var(--scheduler-space-cell-gap)
+    var(--scheduler-surface-shelf);
+}
+
 /* By offering: each offering's name and seats, then a cell per time. */
 .offer-head {
   text-align: left;
@@ -189,13 +162,9 @@ table {
 }
 
 .offer-table td {
+  /* As tall as the row's fullest cell; each fills it (a height is needed for 100% inside). */
+  height: 1px;
   padding: 0;
-  height: calc(var(--scheduler-u) * 28);
-}
-
-/* The heading row's empty corner is no seat: it takes the headings' height, not a seat's. */
-.offer-table .corner {
-  height: auto;
 }
 
 .seat-cell {
@@ -211,7 +180,7 @@ table {
   border: 0;
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-piece-edge);
+  box-shadow: var(--scheduler-raise);
   color: var(--scheduler-text-1);
   font: inherit;
   text-align: left;
@@ -225,12 +194,6 @@ table {
 .seat-cell:focus-visible {
   outline: none;
   box-shadow: var(--scheduler-focus-ring);
-}
-
-.seat-cell_open {
-  box-shadow:
-    var(--scheduler-raise),
-    inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 
 .seat-cell_off {
@@ -294,14 +257,35 @@ table {
   position: relative;
   height: var(--scheduler-short-h);
   padding: 0 var(--scheduler-s2);
+  border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-piece-edge);
+  box-shadow: var(--scheduler-raise);
   text-align: left;
   font-weight: 400;
 }
 
-.camper-name {
-  border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
+/* A camper's name opens what they asked for (c/askedFor), in both views. */
+.name-button {
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.name-button:hover {
+  text-decoration: underline;
+}
+
+.name-button:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .rank {
@@ -320,132 +304,6 @@ table {
   position: absolute;
   right: var(--scheduler-s1);
   bottom: 2px;
-  color: var(--scheduler-text-2);
-}
-
-.comment {
-  position: relative;
-  display: inline-flex;
-  margin-left: var(--scheduler-s1);
-}
-
-.comment-button {
-  display: inline-flex;
-  padding: 2px;
-  border: 0;
-  background: none;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-  border-radius: var(--scheduler-radius);
-}
-
-.comment-button:focus-visible {
-  outline: none;
-  box-shadow: var(--scheduler-focus-ring);
-}
-
-.comment-pop {
-  position: absolute;
-  left: 0;
-  top: 100%;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: var(--scheduler-s1);
-  width: calc(var(--scheduler-u) * 60);
-  padding: var(--scheduler-s3);
-  white-space: normal;
-}
-
-.comment-head {
-  color: var(--scheduler-text-2);
-  font-size: var(--scheduler-font-size-label);
-}
-
-/* ---------- the roster beside ---------- */
-
-/* Wide enough for a camper's name, their bunk and Move to… on one line (word walk W6: at 64
-   units names and "Bunk 1" broke onto two lines). */
-.roster {
-  flex: none;
-  width: calc(var(--scheduler-u) * 88);
-  padding: var(--scheduler-space-pad);
-  border-left: 1px solid var(--scheduler-rule);
-  overflow-y: auto;
-}
-
-.roster-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--scheduler-s2);
-}
-
-.roster-heading {
-  font-size: var(--scheduler-font-size-title);
-  font-weight: 600;
-}
-
-.roster-heading:focus {
-  outline: none;
-}
-
-.people {
-  margin: var(--scheduler-s3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.person {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  min-height: var(--scheduler-control-h);
-  padding: 0 var(--scheduler-s2);
-  border-radius: var(--scheduler-radius);
-}
-
-.person:hover {
-  background: var(--scheduler-surface-hover);
-}
-
-.person[draggable="true"] {
-  cursor: grab;
-}
-
-.person-name {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.person-group {
-  color: var(--scheduler-text-2);
-  white-space: nowrap;
-}
-
-.lock-button {
-  display: inline-flex;
-  padding: 4px;
-  border: 0;
-  border-radius: var(--scheduler-radius);
-  background: none;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-}
-
-.lock-button[aria-pressed="true"] {
-  color: var(--scheduler-text-1);
-  background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-raise);
-}
-
-.lock-button:focus-visible {
-  outline: none;
-  box-shadow: var(--scheduler-focus-ring);
-}
-
-.roster-foot {
-  margin-top: var(--scheduler-s3);
   color: var(--scheduler-text-2);
 }
 
@@ -477,10 +335,6 @@ table {
   border-radius: var(--scheduler-radius);
 }
 
-.clear-actions {
-  gap: var(--scheduler-s2);
-}
-
 .no-undo {
   display: inline-flex;
   align-items: center;
@@ -489,190 +343,198 @@ table {
   font-weight: 500;
 }
 
+.clear-below {
+  display: none;
+}
+
+/* Cancel opens no menu: on a phone its word stays in its middle, and it stands clear of Clear. */
+.bar[data-fold="3"] .clear-out {
+  --scheduler-bar-word-up: 0;
+  --scheduler-bar-item-x: var(--scheduler-s2);
+  gap: var(--scheduler-s2);
+}
+
+/* Its title is under the bar, so there is nothing before the line. */
+.bar[data-fold="2"] .clear-lead {
+  padding: 0;
+}
+
+.bar[data-fold="2"] .clear-lead + .bar-views > .scheduler-rail-line {
+  display: none;
+}
+
+/* A narrow bar has room for what to clear and the two buttons: the rest stands under it, whole. */
+.bar[data-fold="2"] .clear-title,
+.bar[data-fold="2"] .no-undo,
+.bar[data-fold="3"] .clear-title,
+.bar[data-fold="3"] .no-undo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bar[data-fold="2"] ~ .clear-body .clear-below,
+.bar[data-fold="3"] ~ .clear-body .clear-below {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--scheduler-s1) var(--scheduler-s4);
+  /* Starts where the labels under it do. */
+  padding: var(--scheduler-space-pad)
+    calc(var(--scheduler-space-pad) + var(--scheduler-space-control-x) + 3px) 0;
+  font-weight: 500;
+}
+
+/* A phone: the title has its own line, what goes and the warning the next. */
+.bar[data-fold="3"] ~ .clear-body .clear-below-title {
+  flex: 1 0 100%;
+}
+
 .clear-body {
   flex: 1 1 auto;
-  padding: var(--scheduler-space-pad);
+  min-width: 0;
   overflow: auto;
 }
 
-.clear-week {
-  font-weight: 400;
-  color: var(--scheduler-text-2);
-  text-align: center;
-  padding-bottom: var(--scheduler-s1);
+.clear-body > .message {
+  margin: var(--scheduler-space-pad) var(--scheduler-space-pad) 0;
 }
 
-.clear-week_going {
-  font-weight: 600;
-  color: var(--scheduler-text-1);
+.clear-scroll {
+  overflow-x: auto;
 }
 
-.clear-head {
+.clear-scroll:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: -2px;
+}
+
+/* The schedule grid's measures (c/scheduleGrid): its gap, its rows, its zone's inset and the room
+   for its cells' edges. */
+.clear-grid {
+  display: grid;
+  gap: var(--scheduler-space-cell-gap);
+  box-sizing: border-box;
+  padding: calc(var(--scheduler-space-pad) + 3px);
+  line-height: 1.25;
+}
+
+.clear-row {
+  display: contents;
+}
+
+.clear-week,
+.clear-label {
   display: flex;
   align-items: center;
-  gap: var(--scheduler-s2);
-  width: var(--scheduler-head-w);
-  font-weight: 400;
-  text-align: left;
-}
-
-.clear-total {
-  margin-left: auto;
+  min-width: 0;
   color: var(--scheduler-text-2);
+  white-space: nowrap;
 }
 
-.clear-cell-holder {
-  padding: 0;
-  vertical-align: top;
+.clear-week {
+  justify-content: center;
 }
 
-/* What stays: a resting tile, raised as everywhere. */
+.clear-label {
+  padding-left: var(--scheduler-space-control-x);
+}
+
+/* The labels stay in view as the weeks scroll sideways, over the cells passing under them. */
+.clear-corner,
+.clear-label {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  background: var(--scheduler-surface-shelf);
+  box-shadow: 0 0 0 calc(var(--scheduler-space-cell-gap) / 2)
+    var(--scheduler-surface-shelf);
+}
+
+/* Edge to edge, as far from the cells on either side as the line over the schedule's tray. */
+.clear-line {
+  z-index: 2;
+  grid-column: 1 / -1;
+  margin: calc(
+      var(--scheduler-space-pad) + 3px - var(--scheduler-space-cell-gap)
+    )
+    calc(-1 * (var(--scheduler-space-pad) + 3px))
+    calc(var(--scheduler-space-pad) - var(--scheduler-space-cell-gap));
+}
+
+.clear-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .clear-cell {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--scheduler-s2);
+  align-items: center;
+  justify-content: center;
+  gap: var(--scheduler-s1);
   box-sizing: border-box;
-  min-height: calc(var(--scheduler-u) * 15);
+  min-width: 0;
   padding: var(--scheduler-s2);
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
   box-shadow: var(--scheduler-raise);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-/* What goes: the dashed "missing" outline (a proposed offering's), faded, its number struck. */
-.clear-cell_going {
-  background: transparent;
-  box-shadow: none;
-  outline: 1.5px dashed var(--scheduler-text-2);
-  outline-offset: -1.5px;
-}
-
-.clear-top {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
+.clear-cell_across {
+  grid-column: 2 / -1;
 }
 
 .clear-count {
-  font-weight: 600;
-  font-size: var(--scheduler-font-size-title);
+  font-weight: 500;
 }
 
+/* A count across the season stays in the middle of the weeks in view as they scroll sideways. */
+.clear-cell_across {
+  align-items: flex-start;
+}
+
+.clear-cell_across .clear-count {
+  position: sticky;
+  left: calc(
+    50% + (var(--scheduler-head-w) + var(--scheduler-space-cell-gap)) / 2
+  );
+  transform: translateX(-50%);
+}
+
+/* What goes: struck through, as what was removed is on the schedule grid. */
 .clear-cell_going .clear-count {
   color: var(--scheduler-text-2);
   text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
 }
 
-.clear-stay {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--scheduler-space-word);
-  color: var(--scheduler-text-1);
-}
-
-.clear-vis {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s1);
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--scheduler-text-2);
-  font-size: var(--scheduler-font-size-label);
-}
-
-/* Faded without losing the words' contrast: the marks lose their fill, the dots fade. */
-.clear-cell_going .clear-name {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
-}
-
-.clear-cell_going .clear-rank {
-  background: transparent;
-  color: var(--scheduler-text-2);
-  box-shadow: inset 0 0 0 1px var(--scheduler-text-2);
-}
-
-.clear-cell_going .clear-dot {
-  opacity: 0.4;
-}
-
-.clear-name {
-  padding: 1px var(--scheduler-s1);
-  border-radius: var(--scheduler-radius);
+/* A week with nothing: recessed, as an open cell is. */
+.clear-cell_empty {
   background: var(--scheduler-surface-drawer);
-}
-
-.clear-rank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--scheduler-color-highlight);
-  color: var(--scheduler-color-primary-50);
-  font-weight: 600;
-}
-
-.clear-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--scheduler-color-highlight);
-}
-
-.clear-line {
-  margin: var(--scheduler-s2) 0;
-}
-
-/* What stays: solid bars across the whole summer, each with its padlock. */
-.stays {
-  margin: 0;
-  padding: 0 var(--scheduler-space-cell-gap);
-  list-style: none;
-}
-
-.stay {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-cell-gap);
-  margin-bottom: var(--scheduler-space-cell-gap);
-}
-
-.stay-bar {
-  flex: 1 1 auto;
-  min-height: calc(var(--scheduler-u) * 13);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--scheduler-space-control-x);
-  border-radius: var(--scheduler-radius);
-  background: var(--scheduler-color-primary-50);
-  box-shadow: var(--scheduler-raise);
-}
-
-.stay-shown {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.chip {
-  padding: 1px var(--scheduler-s2);
-  border-radius: var(--scheduler-radius);
-  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
-  font-size: var(--scheduler-font-size-label);
+  box-shadow: var(--scheduler-well-in);
 }
 
 /* The schedule picker's choice stops at about 8em, so the rail keeps to one row at 1440 (its
-   whole name on hover, read out, and in the open menu). */
+   whole name on hover, read out, and in the open menu). A phone's bar gives it less. */
 .schedule-picker {
-  --scheduler-pop-label-max: 8em;
+  --scheduler-pop-label-max: var(--scheduler-bar-label-max, 8em);
+}
+
+/* Whole while the bar has room for it; the first thing to give way when it has not. */
+.bar[data-fold="0"] .schedule-picker {
+  --scheduler-pop-label-max: none;
+}
+
+/* The view is never cut here: the set's and the schedule's names give way for it (c/barFit). */
+.bar[data-short] .bar-views {
+  --scheduler-bar-label-max: none;
 }
 
 /* The schedule picker's name, shown beside it (Greg's pick, 2026-11-12: "Schedule"). */
@@ -682,9 +544,58 @@ table {
   padding-left: var(--scheduler-s2);
 }
 
-/* Final: a check mark (the padlock means a locked seat on this screen). */
-.final-mark {
-  width: 12px;
-  height: 12px;
-  flex: none;
+/* Who has no seat: the names, bunks and times each start in line. */
+/* A phone's bar has no room for a name there is no choosing from. */
+.bar[data-fold="3"] .rail-word {
+  display: none;
+}
+
+.bar[data-fold="3"] .assigns-what {
+  display: none;
+}
+
+/* A phone: every time keeps a width its words fit in, and the board goes by sideways under its
+   names, which stay in sight. */
+@media (max-width: 48em) {
+  .offer-table,
+  .camper-table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .time-head {
+    min-width: calc(var(--scheduler-u) * 26);
+    max-width: calc(var(--scheduler-u) * 32);
+  }
+
+  .corner,
+  .offer-head,
+  .camper-head,
+  .camper-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: calc(var(--scheduler-u) * 26);
+    min-width: calc(var(--scheduler-u) * 26);
+    max-width: calc(var(--scheduler-u) * 26);
+    background: var(--scheduler-surface-shelf);
+  }
+
+  .camper-head,
+  .camper-name {
+    width: calc(var(--scheduler-u) * 34);
+    min-width: calc(var(--scheduler-u) * 34);
+    max-width: calc(var(--scheduler-u) * 34);
+  }
+
+  /* What a camper asked for lies over the names below. */
+  .camper-name:focus-within {
+    z-index: 3;
+  }
+
+  .work {
+    padding-left: 0;
+  }
 }

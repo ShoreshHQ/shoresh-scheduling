@@ -25,7 +25,7 @@ pub fn walks_added(st: &WeekState, a: Act, g: Group, p: Period) -> i8 {
 
 /// The area of camp of what is in a group's cell: an activity's own, a fixed or recurring
 /// activity's place's. A blank area was read as none (`setup::area_key`).
-fn area_at(st: &WeekState, g: Group, p: Period) -> Option<&str> {
+pub fn area_at(st: &WeekState, g: Group, p: Period) -> Option<&str> {
     let k = st.board.cell(g, p);
     if let Some(&a) = st.assigned.get(k) {
         return st.board.act(a).area.as_deref();

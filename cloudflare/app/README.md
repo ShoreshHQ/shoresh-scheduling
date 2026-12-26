@@ -160,11 +160,9 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   saved versions with the origin `Imported` (`import-versions.ts`). What an import leaves of each item is kept
   with it (`left`), so a later import can tell what a person changed since (`import-standing.ts`). **Limit:** a
   value changed by hand and set back by hand counts as unchanged; Salesforce goes by when it was last saved.
-  **Not yet:** a build isn't compared with the imported week, and nothing says so (`weekInputs` in `imports.ts`
-  answers none); on Salesforce a build emptier than last year's says it is.
+  A build is held to the week imported last for its program and week (GEN-8.19; `weekInputs` in `imports.ts`), and
+  says when it is emptier, or can't be compared.
   Questions left for later keep the files as read, for the last import only (`import-files.ts`).
-  **Not yet, so last year's import isn't offered to visitors:** a build isn't compared with the imported week, so
-  one emptier than last year's doesn't say so (`weekInputs` in `door/imports.ts` hands over none).
 - **Files**: an Excel file is read in a worker of its own (`page/file-worker.ts`, today's `workbookFile` in it),
   one at a time, so nothing in one can hold the page up. One that takes over 30 seconds is given up and the person
   told (`page/read-workbook.ts`): the slowest honest file, a million cells in 8 MB, took 2.4 seconds, and 8 on a
@@ -182,6 +180,14 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   person who chose it, with nothing saved. `build.ts` puts this into `c/importEngine`. Unpacking
   takes Chrome or Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv.
   **Not tried:** an .xls that Excel itself saved; those tested are SheetJS's and our own.
+- **Campers' choices** (`door/choices-*.ts`): the screen reads the sheet and asks; the door checks what it sends and
+  keeps the campers, the seats they are for and their choices in one `changeSetup`, all or none. `choices-sheet.ts`
+  is what the screen may send, `choices-place.ts` the set, week and schedule it is for, `choices-match.ts` which
+  camper each row is (never guessed: two of one name are asked about), `choices-names.ts` the activities named, and
+  `choices-merge.ts` what stays when a person changed a camper's choices by hand. A refusal says the sheet's row,
+  never a camper's name. As in today's app, there is no Undo. **Difference:** when two of the season's activities
+  read the same ("Arts & Crafts", "arts and crafts"), today's app refuses a choice of the first as no longer in the
+  season; here it is taken.
 - **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it

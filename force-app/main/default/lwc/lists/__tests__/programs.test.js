@@ -617,13 +617,13 @@ describe("the walkthrough's sample lists for a program (docs/samples/lists)", ()
   // Maple Grove after "Import last year" (walkthrough section 14).
   function mapleGrove() {
     const blocks = [
-      ["Period 1", 9, 0, 9, 45],
-      ["Period 2", 9, 50, 10, 35],
-      ["Period 3", 10, 40, 11, 25],
-      ["Lunch", 11, 30, 12, 15],
-      ["Period 4", 12, 20, 13, 5],
-      ["Period 5", 13, 10, 13, 55],
-      ["Period 6", 14, 0, 14, 45]
+      ["Period 1", 9, 0, 9, 50],
+      ["Period 2", 10, 0, 10, 50],
+      ["Period 3", 11, 0, 11, 50],
+      ["Lunch", 12, 0, 13, 0],
+      ["Period 4", 13, 10, 14, 0],
+      ["Period 5", 14, 10, 15, 0],
+      ["Period 6", 15, 10, 16, 0]
     ].map(([name, h1, m1, h2, m2], i) => ({
       Id: `tb${i + 1}`,
       Name: name,

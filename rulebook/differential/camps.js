@@ -8,9 +8,11 @@
  *      platform marks them placed, and an imported week to compare with and build from, of each
  *      shape in IMPORTS)
  * About half of them have places in areas of camp (AREAS).
+ * Every other four also have staff leading activities (withStaff).
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
 import { generateWeek } from "c/engine";
+import { nsName, nsRecord } from "test-support/namespace";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import {
   activity,
@@ -130,6 +132,92 @@ export function importedCamp(seed) {
 }
 
 /**
+ * Offerings for the elective sets on the grid, and one thing closed that week, an offered activity
+ * or its place (ELECT-4.13): both engines read what each set takes up from them, the Rust one held
+ * to the JavaScript. By seed, so the same camp each time; most imported camps get some.
+ */
+export function withElectives(input, spec, seed) {
+  const r = mulberry32(seed * 7919 + 11);
+  const sets = [
+    ...new Set(spec.cells.filter((c) => c.kind === "E").map((c) => c.act))
+  ];
+  if (sets.length === 0) {
+    return;
+  }
+  const offered = [];
+  spec.activities.forEach((a) => {
+    sets.forEach((set) => {
+      if (r() < 0.5) {
+        offered.push({
+          Id: `of${offered.length}`,
+          ElectiveSet__c: set,
+          Activity__c: a.id,
+          Proposed__c: r() < 0.1
+        });
+      }
+    });
+  });
+  input.electiveOfferings = nsRecord(offered);
+  // The engine shares an elective's room among the groups of one division (one session) and only
+  // for the groups it is open to, so it is given the camp's divisions and each activity's eligibility
+  // as the app reads them; without them every bunk would count as a session of its own.
+  const divisions = [...new Set(spec.groups.map((g) => g.division))];
+  input.programs = [
+    {
+      divisions: divisions.map((division) => ({
+        division: nsRecord({ Id: division }),
+        groups: spec.groups
+          .filter((g) => g.division === division)
+          .map((g) => nsRecord({ Id: g.id }))
+      }))
+    }
+  ];
+  input.activities = input.activities.map((record) => {
+    const own = input.eligibilities.filter(
+      (e) => e[nsName("Activity__c")] === record.Id
+    );
+    return { ...record, [nsName("Eligibilities__r")]: own };
+  });
+  if (offered.length === 0 || r() < 0.2) {
+    return;
+  }
+  // What the imported week already holds is left open: a closure there is a different question
+  // (an activity gone from a week built against an import), not the one this adds.
+  const held = new Set(
+    (input.imported || []).flatMap((d) =>
+      (d.items || []).filter((i) => i.kind === "A").map((i) => i.id)
+    )
+  );
+  // The first offered activity that the imported week does not hold; a place counts as held when
+  // any activity at it is.
+  const byPlace = r() < 0.5;
+  const closing = offered
+    .map((o) => spec.activities.find((a) => a.id === o.Activity__c))
+    .find((a) =>
+      byPlace && a.location
+        ? !spec.activities.some(
+            (b) => b.location === a.location && held.has(b.id)
+          )
+        : !held.has(a.id)
+    );
+  if (!closing) {
+    return;
+  }
+  input.weekExceptions = [
+    ...input.weekExceptions,
+    ...nsRecord([
+      {
+        Id: "we-elective",
+        Week__c: input.weekId,
+        ...(byPlace && closing.location
+          ? { Location__c: closing.location }
+          : { Activity__c: closing.id })
+      }
+    ])
+  ];
+}
+
+/**
  * What is odd about an imported week, by seed: nothing (the week as built); its groups in another
  * order; cells left Open; an activity setup no longer has; what this camp has locked or placed by
  * hand under it; and two weeks of another frame, never compared (GEN-8.20): a day short, and a day
@@ -212,6 +300,21 @@ function withAreas(spec, seed) {
   return { ...spec, locations, lifted };
 }
 
+/** The same camp with staff leading most activities, some leading several (GEN-8.33). */
+function withStaff(spec, seed) {
+  const r = mulberry32(seed * 15485863 + 13);
+  const staff = spec.activities
+    .filter((_, i) => i % 2 === 0)
+    .map((_, i) => ({ id: `staff${i}`, name: `Staff ${i}` }));
+  return {
+    ...spec,
+    activities: spec.activities.map((a) => ({
+      ...a,
+      leaders: r() < 0.8 ? [staff[Math.floor(r() * staff.length)]] : []
+    }))
+  };
+}
+
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
 export function seededCamp(seed) {
   const kind = KINDS[seed % KINDS.length];
@@ -223,13 +326,20 @@ export function seededCamp(seed) {
         : kind === "medium"
           ? sizedCamp(seed, "medium")
           : importedCamp(seed);
-  const spec = withAreas(plain, seed);
+  const placed = withAreas(plain, seed);
+  const spec =
+    Math.floor(seed / KINDS.length) % 2 === 1
+      ? withStaff(placed, seed)
+      : placed;
   const input = camp(spec);
   if (spec.lifted) {
     const week = generateWeek(camp(spec.lifted));
     const days = week.ok ? week.days : camp(spec.lifted).days;
     input.imported = reshaped(days, importOf(seed), seed);
     input.importedName = "Week 1 (imported)";
+  }
+  if (kind === "imported") {
+    withElectives(input, spec, seed);
   }
   return { kind, spec, input };
 }

@@ -159,6 +159,10 @@ suppressions:
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
       reason: "Test fakes a real browser keydown, which is composed."
+  "main/default/lwc/electiveSeats/__tests__/electiveSeats.test.js":
+    - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
+      max_suppressed_violations: 1
+      reason: "Test fakes a real browser keydown, which is composed: the Escape press that closes a camper's panel, nothing else."
   "main/default/lwc/weekEditor/__tests__/seams.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1

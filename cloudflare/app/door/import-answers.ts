@@ -52,7 +52,7 @@ const shapeOf = ({ shape }: Answered): string | null => {
 /** The rows that make the camp remember what this import's person answered. */
 export function answersKept(
   camp: CampInTab,
-  plan: ImportPlan,
+  plan: Pick<ImportPlan, "remember" | "forget" | "autoApplied">,
   clock: () => Date
 ): KeptRow[] {
   const book = bookOf(camp);

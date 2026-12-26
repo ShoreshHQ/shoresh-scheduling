@@ -228,7 +228,8 @@ describe("special schedules and rainy days, walked", () => {
         await primary.click();
         await says.getByText(/^\d+ of \d+ placed\.$/).waitFor();
         await picture(page, "special-10-assigned-on-a-special-day");
-        await primary.click();
+        await primary.locator("button").first().click();
+        await page.locator('[data-id="finalize"]:visible').click();
         await says.getByText(/^Finalized: Final/).waitFor();
         await picture(page, "special-11-final-on-a-special-day");
       },

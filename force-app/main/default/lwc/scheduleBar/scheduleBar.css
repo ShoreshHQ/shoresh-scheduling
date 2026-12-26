@@ -132,6 +132,22 @@
   padding: 0 var(--scheduler-s2);
 }
 
+/* The free width the last part would have is the message's instead, there with or without one: its
+   words are whole as far as Publish, and nothing moves for them. (On a phone it is off the bar.) */
+.bar:not([data-fold="3"]) > .bar-messages {
+  flex-grow: 1;
+}
+
+.bar:not([data-fold="3"]) > .bar-messages ~ .bar-part:last-child {
+  flex-grow: 0;
+}
+
+/* No days or views on the bar (a week not built, a special day): the message has nearly all the
+   free width, there with or without one, before its words are cut. */
+.bar:not([data-fold="3"]) > .bar-messages_wide {
+  flex-grow: 999;
+}
+
 .bar:not([data-fold="0"]) .bar-choice > .bar-group {
   display: none;
 }
@@ -158,31 +174,42 @@
   display: inline-flex;
 }
 
-/* A phone. Every menu keeps its arrow, under its word: there is no width for it beside (Greg
-   2026-12-25). Nor is there width left for a message's place: it floats
-   on a plate at the window's foot. */
+/* A phone. There is no width left for a message's place: it floats on a plate at the window's
+   foot. */
 .bar[data-fold="3"] {
   --scheduler-bar-item: relative;
-  --scheduler-bar-arrow: absolute;
-  --scheduler-bar-arrow-side: auto;
-  --scheduler-bar-word-up: 8px;
   --scheduler-bar-item-gap: 2px;
   --scheduler-note-plate: var(--scheduler-color-primary-50);
   --scheduler-note-shadow: var(--scheduler-pop-shadow);
   --scheduler-note-inset: var(--scheduler-s2) var(--scheduler-s3);
-  --scheduler-bar-item-x: 2px;
+  --scheduler-bar-item-x: 1px;
+  --scheduler-bar-item-min: 12px;
   /* A week beside a part that gives way: "Week 10", whole. */
   --scheduler-bar-label-two: 3.125rem;
   --scheduler-bar-primary-x: var(--scheduler-s1);
   --scheduler-bar-mark-x: 12px;
   --scheduler-bar-mark-gap: 3px;
-  padding-right: var(--scheduler-s1);
-  padding-left: var(--scheduler-s1);
+  padding-right: 1px;
+  padding-left: 1px;
 }
 
+/* Every menu keeps its arrow (Greg 2026-12-25): beside its word, or under it where there is no
+   width for that (c/barFit). */
+.bar[data-under] {
+  --scheduler-bar-arrow: absolute;
+  --scheduler-bar-arrow-side: auto;
+  --scheduler-bar-word-up: 8px;
+}
+
+/* A focus ring round one item stays clear of the next one's word: the program and the week in one
+   part, Build beside Edit. */
 .bar[data-fold="3"] .bar-part {
-  gap: 0;
+  gap: 3px;
   padding-right: 0;
+}
+
+.bar[data-fold="3"] .bar-builds {
+  padding-right: 3px;
 }
 
 /* The one part whose name may be long gives way: it has what the others leave, measured (c/barFit),
@@ -206,15 +233,29 @@
   display: none;
 }
 
-/* The same width for a day or a bunk's name, so nothing after it moves with the view. */
+/* The view in the middle of its room, so it stands clear of the day beside it. */
+.bar[data-fold="3"] .bar-views {
+  --scheduler-steady-at: center;
+}
+
+/* Too narrow even so for the week to be read: the view's room is what "Daily" needs, and a longer
+   word ends in "…" (c/barFit). */
+.bar[data-short] .bar-views {
+  --scheduler-bar-label-max: 31px;
+}
+
+/* The same width for a day or a bunk's name, so nothing after it moves with the view: "Day 1"
+   whole on the narrowest phone, more of a name on a wider one. */
 .bar[data-fold="3"] .bar-choice {
+  --bar-choice-w: clamp(35px, 100vw / 9, 2.5rem);
   flex: none;
-  width: 2.375rem;
+  width: var(--bar-choice-w);
   min-width: 0;
+  margin: 0 0 0 3px;
 }
 
 .bar[data-fold="3"] .bar-choice > * {
-  --scheduler-pop-label-max: 2.25rem;
+  --scheduler-pop-label-max: calc(var(--bar-choice-w) - 2px);
 }
 
 .bar[data-fold="3"] .bar-messages {

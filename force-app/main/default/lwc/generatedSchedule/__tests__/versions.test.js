@@ -1180,6 +1180,8 @@ describe("Versions on the Generated Schedule screen", () => {
 
       it("what pressing a locked cell says is seen, and Edit's Undo still takes it back", async () => {
         const element = await built();
+        // Its Undo has focus and keeps its place until the person goes to the cell.
+        cellAt(element, "0-1").focus();
         await pressKey(cellAt(element, "0-1"), "Enter");
         const line = editorRoot(element).querySelector('[data-id="notice"]');
         expect(line.textContent).toMatch(/^Locked: Bunk 1 /);
@@ -1196,6 +1198,74 @@ describe("Versions on the Generated Schedule screen", () => {
         await pressKey(cellAt(element, "0-1"), "z", { ctrlKey: true });
         await undone(element);
       });
+    });
+
+    /** A Rebuild just made, which Edit's Undo offers to take back. */
+    async function rebuilt() {
+      const element = await render(week());
+      saveWeekOnServer.mockImplementationOnce(
+        keeping({
+          conflict: false,
+          scheduleId: SCHEDULE,
+          revision: STARTED_AT,
+          versionId: KEPT,
+          locks: []
+        })
+      );
+      action(element, "Rebuild").click();
+      await until(() => !q(element, '[data-id="busy"]'));
+      const undo = () => editorRoot(element).querySelector('[data-id="undo"]');
+      expect(undo().title).toBe("Undo: Rebuilt Week 1");
+      return { element, undo };
+    }
+
+    it("after a Rebuild and a saved hand edit, Undo takes back the edit and then nothing: the Rebuild stays", async () => {
+      const { element, undo } = await rebuilt();
+      const saves = (revision, row) =>
+        saveSlots.mockResolvedValueOnce({
+          conflicts: [],
+          revision,
+          schedule: {
+            schedule: { id: SCHEDULE },
+            days: week().days.map((day) => ({ ...day, rows: [row], locks: [] }))
+          }
+        });
+      const settled = async (count) => {
+        await until(() => saveSlots.mock.calls.length === count);
+        await until(() => q(element, '[data-id="week-editor"]').settled);
+        await flush();
+      };
+      saves("2026-06-29:3", "1,");
+      await press(cellAt(element, "0-1"), "Delete");
+      await settled(1);
+      expect(undo().title).toMatch(/Swim|Cleared/);
+      saves("2026-06-29:4", "1,2");
+      undo().click();
+      await settled(2);
+      expect(cellAt(element, "0-1").textContent).toContain("Swim");
+      expect(undo().disabled).toBe(true);
+      undo().click();
+      await flush();
+      expect(undoBuild).not.toHaveBeenCalled();
+      expect(saveSlots).toHaveBeenCalledTimes(2);
+    });
+
+    it("after a Rebuild and a Lock, Undo is off: it never takes the Lock with the Rebuild", async () => {
+      const { element, undo } = await rebuilt();
+      setLocksOnServer.mockResolvedValue({
+        conflict: false,
+        revision: "2026-06-29:3",
+        schedule: {
+          schedule: { id: SCHEDULE },
+          days: week({ locked: true }).days
+        }
+      });
+      lockRows(element)
+        .find((row) => row.textContent.trim().startsWith("Lock "))
+        .click();
+      await until(() => lockAt(element, "0-1") === "Locked");
+      expect(undo().disabled).toBe(true);
+      expect(startedLine(element)).toBeNull();
     });
 
     // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the schedule it replaces as a version, with Undo.

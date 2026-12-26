@@ -3,7 +3,12 @@
  * refuses. What each group does then is gathered here; the core says which place holds too many.
  */
 import type { CampInTab } from "./camp.ts";
-import { answerOf, electiveTimes, type ElectiveTime } from "./elective-core.ts";
+import {
+  answerOf,
+  closedIn,
+  electiveTimes,
+  type ElectiveTime
+} from "./elective-core.ts";
 import type { RunNow } from "./elective-run.ts";
 import type { Built } from "./here.ts";
 import { heldBy, othersAt, otherProgramsUse } from "./other-programs.ts";
@@ -114,7 +119,7 @@ export async function clashesOf(
   now: RunNow,
   schedules: readonly Built[]
 ): Promise<string[]> {
-  const { setup, live } = now;
+  const { setup, live, run } = now;
   const doing = doingThen(now);
   const placeOf = new Map(
     [
@@ -123,8 +128,13 @@ export async function clashesOf(
       ...setup.recurringActivities
     ].map(({ id, location }) => [id, location])
   );
+  // A closed elective takes no room at its place (ELECT-4.13).
+  const closed = new Set(closedIn(setup, run.week));
   const offered = (set: string): SeasonOffering[] =>
-    setup.offerings.filter((one) => one.electiveSet === set && !one.proposed);
+    setup.offerings.filter(
+      (one) =>
+        one.electiveSet === set && !one.proposed && !closed.has(one.activity)
+    );
   const inSetup = new Set(setup.groups.map(({ id }) => id));
   const taken: (At & { readonly place: string | null })[] = [];
   for (const { day, block, group, kind, id } of doing) {

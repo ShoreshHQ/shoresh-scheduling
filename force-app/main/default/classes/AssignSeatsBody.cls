@@ -20,6 +20,7 @@ public with sharing class AssignSeatsBody {
     String confirm;
     List<ElectiveSeatSaves.SeatIn> seats;
     List<ElectiveSeatSaves.DroppedIn> dropped;
+    List<Id> closed;
   }
 
   /** The body as sent, read; null when it can't be read this way (it is then read the usual way). */
@@ -47,6 +48,7 @@ public with sharing class AssignSeatsBody {
     body.given('seen', sent.seen);
     body.given(AgentAskFirst.FIELD, sent.confirm);
     body.given('dropped', sent.dropped);
+    body.given('closed', sent.closed);
     return body;
   }
 
