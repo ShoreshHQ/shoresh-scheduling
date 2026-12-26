@@ -316,7 +316,7 @@ export default class SpecialDetails extends LightningElement {
   get labels() {
     const t = this.terms;
     return {
-      timeBlocks: t ? t.p("TimeBlock") : "Time blocks",
+      timeBlocks: t ? t.p("TimeBlock") : "Time Blocks",
       noTimeBlocks: t ? `No ${t.pIn("TimeBlock")} yet` : "No time blocks yet"
     };
   }

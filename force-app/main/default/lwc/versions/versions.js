@@ -248,7 +248,7 @@ export default class Versions extends LightningElement {
         deleteLabel: confirming ? "Delete?" : "Delete",
         deleteClass: confirming ? "link link_danger" : "link link_quiet",
         deleteName: confirming
-          ? `Delete ${version.name}? Press again to delete.`
+          ? `Delete ${version.name}? Press Again to Delete.`
           : `Delete ${version.name}`,
         actionName: `${this.actionLabel} ${version.name}`,
         renameName: `Rename ${version.name}`,

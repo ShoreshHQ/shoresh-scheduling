@@ -27,31 +27,57 @@ describe("the wording rule after a walk", () => {
     );
   });
 
-  it("leaves a camp's own words and names outside, but not Shoresh's around them", () => {
-    assert.equal(withoutCampWords("Assign Seats"), "Assign {x}");
-    assert.equal(withoutCampWords("Staff members"), "{x}");
+  it("leaves a camp's own typed words and names outside, but not Shoresh's around them", () => {
+    assert.equal(withoutCampWords("Assign Seats", ["Seat"]), "Assign {x}");
+    // Shoresh's own standard words are not masked: they keep the rule too.
+    assert.equal(withoutCampWords("Time blocks"), "Time blocks");
+    assert.deepEqual(wordingBreaks([button("Time blocks")]), [
+      'button "Time blocks": blocks'
+    ]);
+    assert.deepEqual(wordingBreaks([button("Time Blocks")]), []);
     assert.deepEqual(
-      wordingBreaks([
-        button("Assign Seats"),
-        button("Time blocks"),
-        button("Elective sets"),
-        { kind: "heading", name: "Bunk" }
-      ]),
+      wordingBreaks(
+        [button("Assign Seats"), { kind: "heading", name: "Bunk" }],
+        ["Seat", "Bunk"]
+      ),
       []
     );
-    assert.deepEqual(wordingBreaks([button("Go home and Assign Seats")]), [
-      'button "Go home and Assign Seats": home'
-    ]);
-    // A word the camp chose is theirs too.
+    assert.deepEqual(
+      wordingBreaks([button("Go home and Assign Seats")], ["Seat"]),
+      ['button "Go home and Assign Seats": home']
+    );
+    // A word the camp chose is theirs too, as typed.
     assert.deepEqual(wordingBreaks([button("Add a Bunk")], ["Bunk"]), []);
   });
 
-  it("leaves sentences, names with numbers or commas, and the listed exceptions", () => {
+  it("does not let a stop, a comma, a colon, an & or a number excuse a button, tab or menu item", () => {
+    assert.deepEqual(wordingBreaks([button("save the thing.")]), [
+      'button "save the thing.": save thing'
+    ]);
+    assert.deepEqual(wordingBreaks([button("Save the Thing, soon")]), [
+      'button "Save the Thing, soon": soon'
+    ]);
+    assert.deepEqual(wordingBreaks([button("Save Thing: later")]), [
+      'button "Save Thing: later": later'
+    ]);
+    assert.deepEqual(wordingBreaks([button("Save & close")]), [
+      'button "Save & close": the screens say "Close"'
+    ]);
+    assert.deepEqual(wordingBreaks([button("Move up 3 of the week")]), [
+      'button "Move up 3 of the week": up week'
+    ]);
+    assert.deepEqual(
+      wordingBreaks([{ kind: "menuitem", name: "undo the last change?" }]),
+      ['menuitem "undo the last change?": undo last change']
+    );
+  });
+
+  it("leaves a heading that is a sentence, a long line, the exceptions and a bare number", () => {
     assert.deepEqual(
       wordingBreaks([
-        button("Swim, Monday 9:00 to 9:45"),
-        button("Week 3 of the summer"),
+        { kind: "heading", name: "Nothing is needed here." },
         button("This is something said to a person, not a button name at all."),
+        button("Swim, Monday 9:00 to 9:45"),
         button("not at camp"),
         button("×")
       ]),

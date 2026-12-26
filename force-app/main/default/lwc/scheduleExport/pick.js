@@ -437,7 +437,7 @@ function dayPagesOf(view, dayIndex, t, places, keep = null, head = null) {
 function eventPages(view, t) {
   return eventPlans(view).map((event) => ({
     key: `event-${event.eventId}`,
-    title: `${event.name} (${t.s("SpecialEvent")})`,
+    title: `${event.name} (${t.sFirst("SpecialEvent")})`,
     table: printTable(dailyGrid({ days: [event.plan] }, 0, t)),
     notes: null,
     empty: null

@@ -587,7 +587,7 @@ function eventCards(setup, t) {
 function notedCards(table, t) {
   return (table.noted || []).map((noted) => {
     // A trip is set up as a special day (SPECIAL-1.5).
-    const kind = noted.kind === "S" ? t.s("SpecialEvent") : t.s("SpecialDay");
+    const kind = noted.kind === "S" ? t.sFirst("SpecialEvent") : t.sFirst("SpecialDay");
     return {
       id: `noted|${noted.kind}|${noted.name}`,
       screen: "specialEvents",
@@ -614,7 +614,7 @@ function seatCards(table, t, labels) {
       id: "seatsShort|",
       screen: "electiveSeats",
       name: one ? first.name : labels.electiveSeats,
-      small: one ? t.p("Elective").toUpperCase() : null,
+      small: one ? t.pFirst("Elective").toUpperCase() : null,
       off: one
         ? counted(missing, `${t.sIn("Seats")} short`, `${t.pIn("Seats")} short`)
         : "under minimum",

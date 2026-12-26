@@ -178,5 +178,45 @@
     "file": "force-app/main/default/lwc/weekEditor/handEdits.js",
     "text": "{x} runs {x} {x} · {x}",
     "why": "A sentence describing a cell for a reader of the screen, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/choicesImport/choicesImport.js",
+    "text": "Which {x} is {x}?",
+    "why": "A question put to the person, said above its answers: a sentence, not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} {x} not in last year's version",
+    "why": "A counted line used as a section heading: a sentence about what is there, not a name."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} import {x} left",
+    "why": "A counted line used as a section heading: a sentence about what is there, not a name."
+  },
+  {
+    "file": "force-app/main/default/lwc/rootsLooks/rootsLooks.js",
+    "text": "{x} has no schedule yet.",
+    "why": "A card's spoken status line (a sentence about its week), read in place of its picture: not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/rootsLooks/rootsLooks.js",
+    "text": "{x} {x} no {x}.",
+    "why": "A card's spoken status line (a sentence about its week), read in place of its picture: not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/rootsLooks/rootsLooks.js",
+    "text": "{x}'s schedule can't be read.",
+    "why": "A card's spoken status line (a sentence about its week), read in place of its picture: not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/rootsLooks/rootsLooks.js",
+    "text": "{x} has no {x} planned yet.",
+    "why": "A card's spoken status line (a sentence about its week), read in place of its picture: not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/rootsLooks/rootsLooks.js",
+    "text": "{x} isn't set up yet. Set it up.",
+    "why": "A card's spoken status line (a sentence about its week), read in place of its picture: not the name of a button."
   }
 ]

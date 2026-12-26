@@ -215,7 +215,7 @@ const LABELS = [
   {
     term: "TimeBlock",
     singular: "Time block",
-    plural: "Time blocks",
+    plural: "Time Blocks",
     isCustom: false
   },
   {
@@ -348,7 +348,7 @@ describe("c-camp-setup", () => {
     expect(sentTo(saveRecords)).toContainEqual({
       records: [{ sobjectType: "Camp__c", Name: "Camp Willow" }]
     });
-    expect(element.shadowRoot.textContent).toContain("Start a new season");
+    expect(element.shadowRoot.textContent).toContain("Start a New Season");
   });
 
   describe("styles the page loads", () => {
@@ -504,7 +504,7 @@ describe("c-camp-setup", () => {
         element,
         '[data-screen="groups"] .setup-list [data-id="next"]'
       );
-      expect(next.label).toBe("Time blocks →");
+      expect(next.label).toBe("Time Blocks →");
       await expect(q(element, '[data-screen="groups"]')).toBeAccessible();
     });
 
@@ -956,7 +956,7 @@ describe("c-camp-setup", () => {
       const table = q(element, 'c-editable-table[data-id="activities"]');
       const often = table.columns.find((c) => c.type === "often");
       expect(often.scale).toBe(7);
-      expect(often.label).toBe("Times per week");
+      expect(often.label).toBe("Times Per Week");
       expect(bareName(often.maxField)).toBe("TimesPerWeekMax__c");
       expect(bareName(often.noMaxField)).toBe("NoWeeklyMax__c");
       const who = table.columns.find((c) => c.fieldName === "whoCanDoIt");
@@ -1727,7 +1727,7 @@ describe("c-camp-setup", () => {
       expect([divisions.label, groups.label, blocks.label]).toEqual([
         "Divisions",
         "Bunks",
-        "Time blocks"
+        "Time Blocks"
       ]);
       const [main, teens] = programs.rows;
       const counts = (row) =>
@@ -3234,7 +3234,7 @@ describe("c-camp-setup", () => {
       .sections.flatMap((section) => section.items)
       .find((entry) => entry.key === "electiveSeats");
     expect(item).toMatchObject({
-      label: "Elective seats",
+      label: "Elective Seats",
       disabled: false
     });
     expect(q(element, "c-elective-seats")).toBeNull();
@@ -4857,7 +4857,7 @@ describe("c-camp-setup", () => {
       );
       await openScreen(element, "activities");
       const onFailure = jest.fn();
-      // Leaving the last field sends it; the click on "Fixed activities →" opens the next screen.
+      // Leaving the last field sends it; the click on "Fixed Activities →" opens the next screen.
       q(element, "c-activity-details").dispatchEvent(
         new CustomEvent("save", {
           detail: {
@@ -4954,14 +4954,14 @@ describe("c-camp-setup", () => {
         ["weeks", "Programs →"],
         ["programs", "Divisions →"],
         ["divisions", "Bunks →"],
-        ["groups", "Time blocks →"],
+        ["groups", "Time Blocks →"],
         ["timeBlocks", "Locations →"],
-        ["locations", "Staff members →"],
+        ["locations", "Staff Members →"],
         ["staff", "Camp Words →"],
         ["campWords", "Activities →"],
-        ["activities", "Fixed activities →"],
-        ["fixedActivities", "Recurring activities →"],
-        ["recurringActivities", "Special events →"],
+        ["activities", "Fixed Activities →"],
+        ["fixedActivities", "Recurring Activities →"],
+        ["recurringActivities", "Special Events →"],
         // Electives follow Special events since slice E11 (ADR 0018 choice 59).
         ["specialEvents", "Electives →"],
         // The last setup screen: Generated Schedule and Manual Build are equal, so neither is
@@ -5056,9 +5056,9 @@ describe("c-camp-setup", () => {
         section.items.map((item) => [item.label, item.disabled])
       );
       expect(items).toContainEqual(["Bunks", false]);
-      expect(items).toContainEqual(["Fixed activities", false]);
-      expect(items).toContainEqual(["Recurring activities", false]);
-      expect(items).toContainEqual(["Special events", false]);
+      expect(items).toContainEqual(["Fixed Activities", false]);
+      expect(items).toContainEqual(["Recurring Activities", false]);
+      expect(items).toContainEqual(["Special Events", false]);
       expect(items).toContainEqual(["Saved Versions", false]);
     });
 
@@ -5136,7 +5136,7 @@ describe("c-camp-setup", () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([]));
       const element = await render();
-      expect(element.shadowRoot.textContent).toContain("Start a new season");
+      expect(element.shadowRoot.textContent).toContain("Start a New Season");
       const menu = q(element, "c-menu");
       const open = menu.sections
         .flatMap((section) => section.items)
@@ -5146,11 +5146,11 @@ describe("c-camp-setup", () => {
       await openScreen(element, "campWords");
       expect(shownScreens(element)).toEqual(["campWords"]);
       expect(element.shadowRoot.textContent).not.toContain(
-        "Start a new season"
+        "Start a New Season"
       );
       await seasonAction(element, "New Season");
       await flush();
-      expect(element.shadowRoot.textContent).toContain("Start a new season");
+      expect(element.shadowRoot.textContent).toContain("Start a New Season");
     });
   });
 
@@ -5387,13 +5387,13 @@ describe("c-camp-setup", () => {
       expect(counted("count-events")).toBe("2 events");
       const days = list(element, "days");
       const events = list(element, "events");
-      expect(days.heading).toBe("Special days");
+      expect(days.heading).toBe("Special Days");
       expect(days.showColumns).toBe(true);
       expect(events.heading).toBe("Events");
       expect(events.showColumns).toBe(false);
       expect(days.objectApiName).toBe(nsName("SpecialDay__c"));
       expect(events.objectApiName).toBe(nsName("SpecialEvent__c"));
-      expect(days.addLabel).toBe("Add Special day");
+      expect(days.addLabel).toBe("Add Special Day");
       expect(events.addLabel).toBe("Add Event");
       expect(days.columns.map((c) => c.label)).toEqual([
         "Name",
@@ -6415,7 +6415,7 @@ describe("an archived season", () => {
     getSeasons.mockResolvedValue(nsRecord([OLD]));
     const element = await render();
     expect(q(element, '[data-id="season-picker"]')).toBeNull();
-    expect(element.shadowRoot.textContent).toContain("Start a new season");
+    expect(element.shadowRoot.textContent).toContain("Start a New Season");
   });
 
   // WEEK-1.10, WEEK-1.11

@@ -875,10 +875,10 @@ export default class ChoicesImport extends LightningElement {
   }
 
   get setWord() {
-    return this.t.s("ElectiveSet");
+    return this.t.sFirst("ElectiveSet");
   }
   get weekWord() {
-    return this.t.s("Week");
+    return this.t.sFirst("Week");
   }
   get noSetsText() {
     return `No ${this.t.pIn("ElectiveSet")} yet`;

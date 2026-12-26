@@ -286,10 +286,10 @@ export default class SpecialSchedule extends LightningElement {
     return !!day && hasTyped(day);
   }
   get blockWord() {
-    return this.t ? this.t.s("TimeBlock") : "Time block";
+    return this.t ? this.t.s("TimeBlock") : "Time Block";
   }
   get blocksWord() {
-    return this.t ? this.t.p("TimeBlock") : "Time blocks";
+    return this.t ? this.t.p("TimeBlock") : "Time Blocks";
   }
   get addBlockLabel() {
     return `+ ${this.blockWord}`;

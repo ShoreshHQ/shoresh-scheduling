@@ -486,7 +486,7 @@ export function foundLists(proposal, t) {
   const lists = [
     {
       key: "programs",
-      title: t.p("Program"),
+      title: t.pFirst("Program"),
       items: timetables.map((x) => ({
         key: x.key,
         name: x.name,
@@ -496,7 +496,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "timeBlocks",
-      title: t.p("TimeBlock"),
+      title: t.pFirst("TimeBlock"),
       items: timetables.flatMap((x) =>
         x.blocks.map((b) => ({
           key: `${x.key}|${b.fileKey}`,
@@ -514,7 +514,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "groups",
-      title: t.p("Group"),
+      title: t.pFirst("Group"),
       items: proposal.groups.map((g) => ({
         key: g.name,
         name: g.name,
@@ -528,7 +528,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "fixedActivities",
-      title: t.p("FixedActivity"),
+      title: t.pFirst("FixedActivity"),
       items: [
         ...proposal.fixed.map((r) => ({
           key: `${r.programKey}|${r.name}`,
@@ -541,7 +541,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "recurringActivities",
-      title: t.p("RecurringActivity"),
+      title: t.pFirst("RecurringActivity"),
       items: [
         ...proposal.recurring.map((r, i) => ({
           key: `${r.programKey}|${r.name}|${i}`,
@@ -554,7 +554,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "activities",
-      title: t.p("Activity"),
+      title: t.pFirst("Activity"),
       items: [
         ...proposal.activities.map((a) => ({
           key: a.name,
@@ -571,7 +571,7 @@ export function foundLists(proposal, t) {
       items: proposal.noted.map((n) => ({
         key: n.name,
         name: n.name,
-        detail: `${t.s(NOTED_KINDS[n.kind])}, ${dayList(n.days)}, ${n.groups} ${n.groups === 1 ? t.sIn("Group") : t.pIn("Group")}`,
+        detail: `${t.sFirst(NOTED_KINDS[n.kind])}, ${dayList(n.days)}, ${n.groups} ${n.groups === 1 ? t.sIn("Group") : t.pIn("Group")}`,
         tag: "noted"
       }))
     }
@@ -645,7 +645,7 @@ const KEPT = {
 
 /** INGEST-2.34: "Water Slide runs in Weeks 2, 4 and 5." and its other notes. */
 function weeksText(n, t) {
-  const weeks = `${n.weeks && n.weeks.length === 1 ? t.s("Week") : t.p("Week")} ${listed((n.weeks || []).map(String))}`;
+  const weeks = `${n.weeks && n.weeks.length === 1 ? t.sFirst("Week") : t.pFirst("Week")} ${listed((n.weeks || []).map(String))}`;
   if (n.type === "weeksRunsIn") {
     return `${n.name} runs in ${weeks}.`;
   }
@@ -707,7 +707,7 @@ export function importNotes(proposal, t) {
       .forEach((b) =>
         notes.push({
           key: `untimed|${x.key}|${b.fileKey}`,
-          text: `${b.name} has no times in the file, so it is left out with what is in it. Add it on the ${t.p("TimeBlock")} screen.`
+          text: `${b.name} has no times in the file, so it is left out with what is in it. Add it on the ${t.pFirst("TimeBlock")} screen.`
         })
       );
     // INGEST-1.12: a block ending at midnight can't be saved; said before Add, as the save says it.
@@ -730,7 +730,7 @@ export function importNotes(proposal, t) {
       .forEach((b) =>
         notes.push({
           key: `end|${x.key}|${b.fileKey}`,
-          text: `${b.name}: the file gives no end time, so it ends at ${shortClock(b.end)}, as long as the other ${t.pIn("TimeBlock")}. Change it on the ${t.p("TimeBlock")} screen if that is wrong.`
+          text: `${b.name}: the file gives no end time, so it ends at ${shortClock(b.end)}, as long as the other ${t.pIn("TimeBlock")}. Change it on the ${t.pFirst("TimeBlock")} screen if that is wrong.`
         })
       );
   }
@@ -898,7 +898,7 @@ export function importNotes(proposal, t) {
   ) {
     notes.push({
       key: "noWeeks",
-      text: `Last year's schedule is not kept as ${article(t.sIn("Version"))}: the ${t.sIn("Season")} has no ${t.pIn("Week")} yet. Add ${t.pIn("Week")} on the ${t.p("Week")} screen first to keep it.`
+      text: `Last year's schedule is not kept as ${article(t.sIn("Version"))}: the ${t.sIn("Season")} has no ${t.pIn("Week")} yet. Add ${t.pIn("Week")} on the ${t.pFirst("Week")} screen first to keep it.`
     });
   }
   if (proposal.activities.length) {

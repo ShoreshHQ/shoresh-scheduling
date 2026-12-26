@@ -1199,7 +1199,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     return {
       name: shown.name,
-      kind: this.t.s("SpecialDay"),
+      kind: this.t.sFirst("SpecialDay"),
       notes: shown.notes || "",
       open: `Open ${shown.name}`,
       // The mock-up's "Take off Friday" (placed-day.png), when the host can: the day as its pill
@@ -1273,7 +1273,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
           style: `grid-row: 1 / span ${rows}; grid-column: ${d + 2} / span 1;`,
           text: special.name,
           className: "cell cell_plan",
-          title: `${special.name}: ${this.t.s("SpecialDay")}`
+          title: `${special.name}: ${this.t.sFirst("SpecialDay")}`
         });
       }
     });
@@ -1344,16 +1344,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       .map((e) => ({
         id: e.id,
         name: e.name,
-        said: [e.name, this.t.s("SpecialEvent"), e.location]
+        said: [e.name, this.t.sFirst("SpecialEvent"), e.location]
           .filter(Boolean)
           .join(", ")
       }));
   }
 
   get eventsHeading() {
-    return this.t.s("SpecialEvent") === "Special event"
-      ? "Events"
-      : this.t.p("SpecialEvent");
+    return !this.t.custom("SpecialEvent") ? "Events" : this.t.p("SpecialEvent");
   }
 
   /** The event held: picked up from its tile, or being dragged. */
@@ -1459,7 +1457,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       return [];
     }
     const typed = loose(this.filter);
-    const word = this.t.s("ElectiveSet");
+    const word = this.t.sFirst("ElectiveSet");
     return this.electives
       .filter((e) => !typed || loose(e.name).includes(typed))
       .map((e) => ({
@@ -1616,7 +1614,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         const set = this.electiveFor(cell.electiveKey);
         if (set) {
           result.text = this.electiveLabel(set);
-          result.title = `${result.text}: ${this.t.s("ElectiveSet")}`;
+          result.title = `${result.text}: ${this.t.sFirst("ElectiveSet")}`;
         }
       }
       if (cell.event) {

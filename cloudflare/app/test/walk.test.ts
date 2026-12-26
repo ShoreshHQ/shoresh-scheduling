@@ -21,6 +21,7 @@ import {
 import { dragTo, finger } from "./gestures.ts";
 import { EMPTY_PAGE, keepFirst, keptIn, room } from "./kept-in-tab.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
+import { mustKeepTheWordingRule } from "./wording-check.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 const BUILT_CELL = "c-schedule-grid [data-cell]";
@@ -37,7 +38,7 @@ async function tabTo(page: Page, what: RegExp, most = 80): Promise<number> {
 }
 
 /** A narrow page's one row over the app. */
-const row = (page: Page) => page.getByRole("button", { name: /^Menu/i });
+const row = (page: Page) => page.getByRole("button", { name: /^Menu/ });
 
 const menu = (page: Page, screen: string) =>
   page.locator(`c-menu [data-screen="${screen}"]`);
@@ -809,7 +810,7 @@ describe("the app, walked", () => {
       await blank.locator("input").first().fill("Story Circle");
       await blank.getByRole("combobox", { name: /Time block/i }).click();
       await page.getByRole("option", { name: "Period 2" }).click();
-      await blank.getByRole("checkbox", { name: /Tue|Day 2/i }).check({
+      await blank.getByRole("checkbox", { name: /Tue|Day 2/ }).check({
         force: true
       });
       await blank.locator("input").first().press("Enter");
@@ -835,7 +836,7 @@ describe("the app, walked", () => {
       await hall.locator("input").first().press("Enter");
       await saved(page).waitFor();
       await page
-        .getByRole("button", { name: /Same location\?/i })
+        .getByRole("button", { name: /Same location\?/ })
         .first()
         .click();
       const question = page.locator('[data-id="same-location"]');
@@ -887,7 +888,7 @@ describe("the app, walked", () => {
         await page.locator('[data-field="name"] input').fill("Summer 2031");
         await pickDay(page, "start", "2031-06-23");
         await pickDay(page, "end", "2031-07-04");
-        await page.getByRole("button", { name: /^Create/i }).click();
+        await page.getByRole("button", { name: /^Create/ }).click();
         await opened(page);
         await picture(page, "25-blank-roots");
         await menu(page, "staff").click();
@@ -916,6 +917,8 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await opened(page);
       await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="copy-season"]').waitFor();
+      await mustKeepTheWordingRule(page);
       await page.locator('[data-id="copy-season"]').click();
       const start = page.locator('[data-id="start"] input');
       await start.waitFor();
@@ -1265,6 +1268,8 @@ describe("the app, walked", () => {
       ] as const) {
         await row(page).tap();
         await page.locator('[data-id="season-menu"]').tap();
+        await page.locator(`[data-id="${choice}"]`).waitFor();
+        await mustKeepTheWordingRule(page);
         await page.locator(`[data-id="${choice}"]`).tap();
         const first = page.locator(form).first();
         await first.waitFor();
@@ -1326,7 +1331,7 @@ describe("the app, walked", () => {
           await menu(page, "learned").click();
           await page.locator('c-about [data-id="copyright"]').waitFor();
           const ways = page.getByRole("button", {
-            name: /Terms of Use|AI Use Policy/i
+            name: /Terms of Use|AI Use Policy/
           });
           const about = page.locator("c-about");
           const says = await about.innerText();

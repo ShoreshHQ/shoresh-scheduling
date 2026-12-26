@@ -2,7 +2,7 @@
  * read_setup_changes: what Generated Schedule and Manual Build show when setup changed since the
  * week started, through an agent or the command line (docs/protocol/api.md API-1.63). Web address
  * /v1/read_setup_changes, GET ?season=&week=&program=&schedule=. It is the screens' own list
- * (SetupMatchController.getSetupChanges): each change "Update to match setup" can make, by its
+ * (SetupMatchController.getSetupChanges): each change "Update to Match Setup" can make, by its
  * key, with the cells it changes and why, and the week as read (seen), which
  * update_to_match_setup sends back.
  */

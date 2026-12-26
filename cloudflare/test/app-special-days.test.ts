@@ -341,7 +341,15 @@ describe("special days and events in setup", () => {
         endDate: addDays("2026-01-04", 7 * (count - w) + 4)
       }));
     const say = (): string => "special day";
-    const words = { s: say, p: say, sIn: say, pIn: say, aIn: say };
+    const words = {
+      s: say,
+      p: say,
+      sFirst: say,
+      pFirst: say,
+      sIn: say,
+      pIn: say,
+      aIn: say
+    };
     const said = (count: number): string | null =>
       specialItemInUse(
         "SpecialDay",

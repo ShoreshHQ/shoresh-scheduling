@@ -27,7 +27,7 @@ const inPlace = (cells: Cells, at: 0 | 1): number =>
 /** To a screen by the menu, opened first where it is folded away. */
 async function go(page: Page, screen: string): Promise<void> {
   if (!(await page.locator("c-menu").isVisible())) {
-    await page.getByRole("button", { name: /^Menu/i }).tap();
+    await page.getByRole("button", { name: /^Menu/ }).tap();
   }
   await chosen(page, screen);
 }

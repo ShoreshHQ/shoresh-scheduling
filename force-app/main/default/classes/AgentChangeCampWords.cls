@@ -14,7 +14,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     'words',
     'seen'
   };
-  private static final String NOT_SAVED = 'Camp words not saved. ';
+  private static final String NOT_SAVED = 'Camp Words not saved. ';
 
   @HttpPost
   global static void post() {

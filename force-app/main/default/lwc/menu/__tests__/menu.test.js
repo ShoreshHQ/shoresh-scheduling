@@ -23,13 +23,13 @@ const terms = buildTerms([
   {
     term: "RecurringActivity",
     singular: "Recurring activity",
-    plural: "Recurring activities",
+    plural: "Recurring Activities",
     isCustom: false
   },
   {
     term: "SpecialEvent",
     singular: "Special event",
-    plural: "Special events",
+    plural: "Special Events",
     isCustom: false
   }
 ]);
@@ -79,18 +79,18 @@ describe("c-menu", () => {
       "Programs",
       "Divisions",
       "Bunks",
-      "Time blocks",
+      "Time Blocks",
       "Locations",
-      "Staff members",
+      "Staff Members",
       "Camp Words",
       "Periods",
       "Anchors",
-      "Recurring activities",
-      "Special events",
+      "Recurring Activities",
+      "Special Events",
       "Electives",
       "Generated Schedule",
       "Manual Build",
-      "Elective seats",
+      "Elective Seats",
       "Saved Versions",
       "Settings"
     ]);
@@ -114,9 +114,9 @@ describe("c-menu", () => {
       .flatMap((section) => section.items)
       .map((item) => item.label);
     expect(labels).toContain("Chugim");
-    expect(labels).toContain("Chug seats");
+    expect(labels).toContain("Chug Seats");
     expect(labels).not.toContain("Electives");
-    expect(labels).not.toContain("Elective seats");
+    expect(labels).not.toContain("Elective Seats");
     // The button at the bottom of Special events names the next screen the same way.
     expect(nextScreen("specialEvents", chugim, true).label).toBe("Chugim →");
   });
@@ -431,7 +431,7 @@ describe("c-menu", () => {
     expect(nextScreen("activities", terms, true).label).toBe("Anchors →");
     expect(nextScreen("recurringActivities", terms, true)).toEqual({
       key: "specialEvents",
-      label: "Special events →"
+      label: "Special Events →"
     });
     // Electives follow Special events (slice E11), and the last setup screen has no next.
     expect(nextScreen("specialEvents", terms, true)).toEqual({

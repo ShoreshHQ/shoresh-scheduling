@@ -276,16 +276,16 @@ export default class ElectiveDetails extends LightningElement {
   }
 
   get linkedTitle() {
-    return this.term("p", "LinkedChoice", "Linked choices");
+    return this.term("p", "LinkedChoice", "Linked Choices");
   }
 
-  /** The linked choice's times, in the camp's word (word walk W1): "Time blocks", "Peulot". */
+  /** The linked choice's times, in the camp's word (word walk W1): "Time Blocks", "Peulot". */
   get timeBlocksLabel() {
     return this.term("p", "TimeBlock", "Time blocks");
   }
 
   get addLabel() {
-    return this.term("s", "LinkedChoice", "Linked choice");
+    return this.term("s", "LinkedChoice", "Linked Choice");
   }
 
   /** A camp word (s, p, sIn, pIn), or the model's when the words aren't read yet. */
@@ -473,7 +473,7 @@ export default class ElectiveDetails extends LightningElement {
         ((this._setup && this._setup.guesses) || []).some(
           (g) => g.recordId === choice.id && g.field === "periods"
         )
-          ? `${this.timeBlocksLabel} for ${choice.name}: guessed from your file`
+          ? `${this.term("pFirst", "TimeBlock", "Time blocks")} for ${choice.name}: guessed from your file`
           : null,
       nameLook: sameNameLook(choice, shown, {
         terms: this.terms,
@@ -499,7 +499,7 @@ export default class ElectiveDetails extends LightningElement {
       editable: !this.readOnly,
       deleteText: isDraft ? "Cancel" : "Delete",
       deleteLabel: isDraft
-        ? `Don't Add This ${this.term("s", "LinkedChoice", "Linked choice")}`
+        ? `Don't Add This ${this.term("s", "LinkedChoice", "Linked Choice")}`
         : `Delete "${choice.name}"`
     };
   }

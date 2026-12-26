@@ -601,7 +601,7 @@ describe("c-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     const next = $(element, '[data-id="to-seats"]');
-    expect(next.textContent.trim()).toBe("Elective seats →");
+    expect(next.textContent.trim()).toBe("Elective Seats →");
     expect(next.className).toContain("scheduler-item_primary");
     expect($(element, '[data-id="another"]').className).not.toContain(
       "scheduler-item_primary"
@@ -998,7 +998,7 @@ describe("c-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh can't tell whether the choices were imported\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the choices were imported\. Look at Elective Seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

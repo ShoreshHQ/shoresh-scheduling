@@ -136,7 +136,7 @@ describe("c-guide (CORE-6.17)", () => {
     expect(clicks(element, "electives")).toEqual([
       ["Electives", "Import a List", "Sample electives (made up).csv"],
       [
-        "Elective seats",
+        "Elective Seats",
         "Build",
         "Import Choices",
         "Sample choices (made up).csv",

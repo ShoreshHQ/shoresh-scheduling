@@ -389,7 +389,7 @@ describe("c/rootsLooks: what needs a look", () => {
       ]
     });
     expect(byId(cards, "seatsShort|")).toMatchObject({
-      name: "Chug seats",
+      name: "Chug Seats",
       small: null,
       off: "under minimum",
       label:

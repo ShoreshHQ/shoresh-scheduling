@@ -65,7 +65,7 @@ function fitsExcel(rows) {
 /** The location types: a list of names (the Locations sheet only names the types in use). */
 function locationTypeRows(setup, t) {
   return [
-    [t.s("LocationType")],
+    [t.sFirst("LocationType")],
     ...(setup.locationTypes || []).map((type) => [type.Name])
   ].map(safe);
 }
@@ -83,7 +83,7 @@ function campWordRows(setup) {
 
 function weekRows(setup, t) {
   return [
-    [t.s("Week"), "Start", "End"],
+    [t.sFirst("Week"), "Start", "End"],
     ...(setup.weeks || []).map((w) => [
       w.Name,
       fullDate(w[FIELD.Week.StartDate]),
@@ -120,7 +120,7 @@ function runsInRows(setup, t) {
   const rows = [];
   const add = (kind, program, item, division = "") => {
     rows.push([
-      t.s(kind),
+      t.sFirst(kind),
       program,
       division,
       item.Name,
@@ -145,7 +145,7 @@ function runsInRows(setup, t) {
   (setup.locations || []).forEach((l) => add("Location", "", l));
   (setup.activities || []).forEach((a) => add("Activity", "", a));
   return [
-    ["Kind", t.s("Program"), t.s("Division"), "Name", ...weeks.map(heading)],
+    ["Kind", t.sFirst("Program"), t.sFirst("Division"), "Name", ...weeks.map(heading)],
     ...rows
   ].map(safe);
 }
@@ -161,9 +161,9 @@ export function campWorkbookSheets(setup, t) {
       name: labels[key],
       rows: listRows(key, setup, t, { withoutWeeks: true })
     })),
-    { name: t.p("LocationType"), rows: locationTypeRows(setup, t) },
+    { name: t.pFirst("LocationType"), rows: locationTypeRows(setup, t) },
     { name: "Camp words", rows: campWordRows(setup) },
-    { name: t.p("Week"), rows: weekRows(setup, t) },
+    { name: t.pFirst("Week"), rows: weekRows(setup, t) },
     // Never "Runs in" (Greg's pick, 2026-11-12: "run" only in "Minimum to run" and "Runs on").
     { name: "Which weeks", rows: runsInRows(setup, t) }
   ]);

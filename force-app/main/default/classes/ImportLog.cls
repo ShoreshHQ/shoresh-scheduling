@@ -144,7 +144,7 @@ public with sharing class ImportLog {
       ImportUndo.latestFrom(found[0].Season__c, found[0].Source__c) != importId
     ) {
       throw new SchedulingException(
-        'Those questions were answered or undone since. Open Import last year again from Roots.'
+        'Those questions were answered or undone since. Open Import Last Year again from Roots.'
       );
     }
     List<ContentVersion> files = [

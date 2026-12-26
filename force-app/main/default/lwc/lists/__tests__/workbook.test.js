@@ -75,13 +75,13 @@ describe("the camp's own workbook", () => {
         programs: "Programs",
         divisions: "Units",
         groups: "Bunks",
-        timeBlocks: "Time blocks",
+        timeBlocks: "Time Blocks",
         locationTypes: "Location types",
         locations: "Locations",
-        staff: "Staff members",
+        staff: "Staff Members",
         activities: "Activities",
-        fixedActivities: "Fixed activities",
-        recurringActivities: "Recurring activities"
+        fixedActivities: "Fixed Activities",
+        recurringActivities: "Recurring Activities"
       },
       unused: []
     });

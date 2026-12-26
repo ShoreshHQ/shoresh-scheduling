@@ -549,11 +549,11 @@ describe("fixed, then recurring, then activities", () => {
       existing: null,
       terms: {
         ...terms,
-        s: (t) => {
-          return t === "Elective" ? "Chug time" : terms.s(t);
+        sFirst: (t) => {
+          return t === "Elective" ? "Chug time" : terms.sFirst(t);
         },
-        p: (t) => {
-          return t === "Elective" ? "Chug times" : terms.p(t);
+        pFirst: (t) => {
+          return t === "Elective" ? "Chug times" : terms.pFirst(t);
         }
       },
       answers: {}

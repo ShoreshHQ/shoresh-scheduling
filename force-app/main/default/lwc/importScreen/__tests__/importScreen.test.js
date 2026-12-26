@@ -2376,6 +2376,8 @@ describe("INGEST-5.13: records that hold a group in no division are no division 
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };
@@ -2414,6 +2416,8 @@ describe("INGEST-5.16: a name added more than once says when and for whom", () =
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };
@@ -2446,6 +2450,8 @@ describe("INGEST-5.16: names told apart by the camp's own blocks and groups", ()
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };

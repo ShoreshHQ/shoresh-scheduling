@@ -116,7 +116,7 @@ function guarded(rows) {
 function gridRows(day, t, offerings) {
   const byGroup = day.groups.map((grp, g) => itemsByBlock(day, g));
   return [
-    [t.s("TimeBlock"), ...day.groups.map((g) => withRemoved(g.name, g.gone))],
+    [t.sFirst("TimeBlock"), ...day.groups.map((g) => withRemoved(g.name, g.gone))],
     ...day.blocks.map((block, b) => [
       blockText(block),
       ...byGroup.map((items) => cellText(items[b], offerings))
@@ -134,7 +134,7 @@ function daySheet(day, t, offerings) {
   }
   const rows = gridRows(day, t, offerings);
   if (day.special) {
-    rows.push([], [`${day.special.name} (${t.s("SpecialDay")})`]);
+    rows.push([], [`${day.special.name} (${t.sFirst("SpecialDay")})`]);
     if (day.special.notes) {
       rows.push([day.special.notes]);
     }
@@ -230,17 +230,17 @@ export function scheduleSheets(view, catalogue, t, offerings = new Map()) {
     ...daySheets,
     ...eventSheets,
     {
-      name: `All ${t.p("Group")}`,
+      name: `All ${t.pFirst("Group")}`,
       rows: guarded([
-        [t.s("Group"), "Day", t.s("TimeBlock"), t.s("Activity")],
+        [t.sFirst("Group"), "Day", t.sFirst("TimeBlock"), t.sFirst("Activity")],
         ...groupRows
       ]),
       widths: [16, 12, 22, 20]
     },
     {
-      name: `All ${t.p("Activity")}`,
+      name: `All ${t.pFirst("Activity")}`,
       rows: guarded([
-        [t.s("Activity"), "Day", t.s("TimeBlock"), t.p("Group")],
+        [t.sFirst("Activity"), "Day", t.sFirst("TimeBlock"), t.pFirst("Group")],
         ...activityRows
       ]),
       widths: [20, 12, 22, 30]
@@ -273,7 +273,7 @@ function gridSheet(name, grid, t, offerings, lines = []) {
     name,
     rows: guarded([
       [
-        t.s("TimeBlock"),
+        t.sFirst("TimeBlock"),
         ...grid.columns.map((col) =>
           [col.label, col.sub, col.note].filter(Boolean).join(" ")
         )

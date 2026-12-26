@@ -187,4 +187,55 @@ describe("the judging", () => {
       true
     );
   });
+
+  // Greg, 2026-12-26 (the reviews of 668c5531): a hole each, each closed by one of these.
+  it("does not let a closing stop excuse a button, a tab or a menu item: only a heading may be a sentence", () => {
+    expect(isSentence("save the thing.", true)).toBe(false);
+    expect(isSentence("save the thing.")).toBe(true);
+    expect(
+      broken(`<button>save the thing.</button><div role="tab">next one?</div>
+        <lightning-button label="do it now:"></lightning-button>
+        <h3>Nothing here yet.</h3>`)
+    ).toEqual(["save the thing.", "next one?", "do it now:"]);
+  });
+
+  it("reads a link styled or clicked as a button, and an icon button's tooltip", () => {
+    expect(
+      broken(`<a class="slds-button slds-button_neutral" href="#">open it now</a>
+        <a onclick={go}>and this one</a><a href="https://x">a plain link</a>
+        <lightning-button-icon title="close it" alternative-text="Close"></lightning-button-icon>`)
+    ).toEqual(["open it now", "and this one", "close it"]);
+  });
+
+  it("reads made-up words under a title key only where a template shows that key in a heading", () => {
+    const keys = new Set(["newSeasonTitle", "title", "rowTitle"]);
+    const code =
+      "const a = { newSeasonTitle: `Start a new ${t.s('Season')}`, rowTitle: `${n}: not at camp` };";
+    expect(namesInScript(code, keys).map((n) => n.text)).toEqual([]);
+    expect(
+      namesInScript(code, keys, [], new Set(["newSeasonTitle"])).map(
+        (n) => n.text
+      )
+    ).toEqual(["Start a new {x}"]);
+    // A bare title is too plain to say it is a heading: a hundred tooltips are called that.
+    expect(
+      namesInScript(
+        "const a = { title: `${n}: not at camp` };",
+        keys,
+        [],
+        new Set(["title"])
+      )
+    ).toEqual([]);
+  });
+
+  it("collects the keys a template shows in a heading", () => {
+    const heading = new Set();
+    namesInTemplate(
+      "<h2>{labels.newSeasonTitle}</h2><button>{labels.go}</button>",
+      new Set(),
+      new Set(),
+      heading
+    );
+    expect([...heading]).toEqual(["newSeasonTitle"]);
+  });
 });

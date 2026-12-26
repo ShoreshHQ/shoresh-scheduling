@@ -75,10 +75,10 @@ export const BuildScreen = (Base) =>
       }));
     }
     get programLabel() {
-      return this.t.s("Program");
+      return this.t.sFirst("Program");
     }
     get weekLabel() {
-      return this.t.s("Week");
+      return this.t.sFirst("Week");
     }
     get hasSeveralPrograms() {
       return this.programOptions.length > 1;
@@ -106,7 +106,7 @@ export const BuildScreen = (Base) =>
       return (this.weekSources || []).map((source) => ({
         value: source.id,
         label: source.isPublished
-          ? `${source.weekName} · ${this.t.s("PublishedSchedule")}`
+          ? `${source.weekName} · ${this.t.sFirst("PublishedSchedule")}`
           : `${source.weekName} · ${source.name}${source.isVersion ? ` (${this.t.sIn("Version")})${savedWhen(source)}` : ""}`
       }));
     }
@@ -207,7 +207,7 @@ export const BuildScreen = (Base) =>
       return this.weekSources.length > 0;
     }
     get startFromLabel() {
-      return `Start From Another ${this.t.s("Week")}`;
+      return `Start From Another ${this.t.sFirst("Week")}`;
     }
     /**
      * What the week shown can start or copy from (WEEK-6.20); an answer for a week no longer shown
@@ -526,7 +526,7 @@ export const BuildScreen = (Base) =>
     }
     get applyLabel() {
       return this.otherWeeks.length
-        ? `Apply to Other ${this.t.p("Week")}`
+        ? `Apply to Other ${this.t.pFirst("Week")}`
         : null;
     }
     handleApply() {

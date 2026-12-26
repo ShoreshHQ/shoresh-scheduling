@@ -542,7 +542,7 @@ describe("c-week-editor: special days and events", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set Up Zoo trip As a Special day"
+      "Set Up Zoo trip As a Special Day"
     );
     button.click();
     await flush();
@@ -637,7 +637,7 @@ describe("c-week-editor: special days and events", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set Up Visiting Day As a Special day"
+      "Set Up Visiting Day As a Special Day"
     );
     button.click();
     await flush();

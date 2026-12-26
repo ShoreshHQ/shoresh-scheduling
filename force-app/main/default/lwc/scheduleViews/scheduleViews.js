@@ -74,13 +74,13 @@ export function clock(hhmm) {
 /** What a kind of item is called, in the camp's words. */
 export function kindLabel(kind, t) {
   return {
-    A: t.s("Activity"),
-    F: t.s("FixedActivity"),
-    R: t.s("RecurringActivity"),
-    E: t.s("ElectiveSet"),
-    D: t.s("SpecialDay"),
-    S: t.s("SpecialEvent"),
-    T: t.s("Trip")
+    A: t.sFirst("Activity"),
+    F: t.sFirst("FixedActivity"),
+    R: t.sFirst("RecurringActivity"),
+    E: t.sFirst("ElectiveSet"),
+    D: t.sFirst("SpecialDay"),
+    S: t.sFirst("SpecialEvent"),
+    T: t.sFirst("Trip")
   }[kind];
 }
 
@@ -632,7 +632,7 @@ function specialCell(dayIndex, rowCount, special, t) {
     text: special.name,
     className: "cell cell_plan",
     note: null,
-    title: t ? `${special.name}: ${t.s("SpecialDay")}` : special.name,
+    title: t ? `${special.name}: ${t.sFirst("SpecialDay")}` : special.name,
     // Opens the special day's own schedule (Greg 2026-10-29).
     opens: special.id
   };

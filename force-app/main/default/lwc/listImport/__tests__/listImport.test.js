@@ -1520,13 +1520,13 @@ describe("Import worksheet (Roots)", () => {
       "Programs",
       "Units",
       "Bunks",
-      "Time blocks",
-      "Location types",
+      "Time Blocks",
+      "Location Types",
       "Locations",
-      "Staff members",
+      "Staff Members",
       "Activities",
-      "Fixed activities",
-      "Recurring activities",
+      "Fixed Activities",
+      "Recurring Activities",
       // The sheet W2 renamed (Greg's pick, 2026-11-12: never "Runs in").
       "Which weeks"
     ]);

@@ -50,6 +50,8 @@ function wordsOf(table: string): SetupWords {
   return {
     s: at(0),
     p: at(1),
+    sFirst: at(0),
+    pFirst: at(1),
     sIn: at(2),
     pIn: at(3),
     aIn: () => assert.fail("none of these needs an article")

@@ -869,7 +869,7 @@ describe("c-activity-details", () => {
         );
         await flush();
         expect(q(element, ".conflict-where").textContent.trim()).toBe(
-          "Archery · Rain plan"
+          "Archery · Rain Plan"
         );
         expect(
           [...element.shadowRoot.querySelectorAll("dd")].map((d) =>

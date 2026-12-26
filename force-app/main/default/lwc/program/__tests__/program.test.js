@@ -91,7 +91,7 @@ describe("c-program", () => {
       return { titles, hasForm };
     };
     expect(await titlesFor("timeBlocks")).toEqual({
-      titles: ["Time blocks in Main"],
+      titles: ["Time Blocks in Main"],
       hasForm: false
     });
     expect(await titlesFor("divisions")).toEqual({
@@ -1067,7 +1067,7 @@ describe("c-program", () => {
         "No time blocks yet"
       );
       const go = element.shadowRoot.querySelector('[data-id="go-time-blocks"]');
-      expect(go.label).toBe("Time blocks →");
+      expect(go.label).toBe("Time Blocks →");
       const handler = jest.fn();
       element.addEventListener("navigate", handler);
       go.click();

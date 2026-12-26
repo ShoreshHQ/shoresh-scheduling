@@ -305,7 +305,7 @@ describe("Connect Your AI", () => {
     );
     expect(link.getAttribute("download")).toBe("Shoresh.mcpb");
     expect(link.getAttribute("href")).toMatch(/Connector$/);
-    expect(link.textContent.trim()).toBe("Claude desktop");
+    expect(link.textContent.trim()).toBe("Claude Desktop");
     link.click();
     await flush();
     expect(

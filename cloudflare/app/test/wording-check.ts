@@ -3,16 +3,18 @@
  * (scripts/wording-rule.js), the rule `npm run check:wording` holds for the screens' files. This is the
  * second half of that check: it sees what a file scan cannot, the words built while the app runs.
  *
- * Camp words and a camp's own names stay outside: a name made of the camp's words (Assign Seats, Time
- * blocks), a sentence, a name with a number or a comma in it, and the exceptions scripts/wording.js
- * names with their reasons. Everything else that is shown as a name must keep the rule.
+ * Outside the rule, and only these: a camp's own typed words (the camp words a walk is told of) and names
+ * (what was typed in), a line of more than eight words, a heading that is a sentence, and the exceptions
+ * scripts/wording.js names with their reasons. Shoresh's own standard words ("Time Blocks") keep the rule,
+ * and so does a button that ends in a stop, or holds a comma, a colon, a number or an &: those split a name
+ * into parts, and each part is judged.
  */
+import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { wordingProblems } from "../../../scripts/wording-rule.js";
-import { TERMS } from "../door/words.ts";
 
 /** One thing on the page that is named: what it is, and its name as a reader hears it. */
 export interface Named {
@@ -61,6 +63,13 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
       if (/^H[1-6]$/.test(el.tagName)) {
         return "heading";
       }
+      // A link made to look and act as a button is one for a reader (an <a> styled as slds-button).
+      if (
+        el.tagName === "A" &&
+        (el.getAttribute("class") ?? "").includes("button")
+      ) {
+        return "button";
+      }
       return el.tagName === "BUTTON" || el.tagName === "SUMMARY"
         ? "button"
         : null;
@@ -96,6 +105,15 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
             .trim();
           if (name !== "") {
             found.push({ kind, name, pieces });
+          }
+          // An icon button (no words of its own) says what it is in its tooltip as well.
+          const tip = el.getAttribute("title");
+          if (tip !== null && tip.trim() !== "" && pieces.length === 0) {
+            found.push({
+              kind: "tooltip",
+              name: tip.replace(/\s+/g, " ").trim(),
+              pieces: []
+            });
           }
         }
         if (el.shadowRoot !== null) {
@@ -178,7 +196,9 @@ function screens(): Screens {
         )
         .map(
           (text) =>
-            new RegExp(`^${text.split("{x}").map(escape).join("[\\s\\S]+?")}$`)
+            new RegExp(
+              `^${text.split("{x}").map(escape).join("([\\s\\S]+?)")}$`
+            )
         ),
       answers: new Set([
         ...options.map(({ text }) => text.replace(/…$/, "")),
@@ -199,19 +219,20 @@ const pluralsOf = (word: string): string[] => {
 };
 
 /**
- * `name` with each camp word (the standard ones, and `campWords` the camp has chosen) turned into a
- * placeholder: what is left is Shoresh's own wording, and that must keep the rule.
+ * `name` with each of the camp's own words (`campWords`, the ones a camp typed over Shoresh's) turned into
+ * a placeholder. Shoresh's own standard words ("Time Blocks") are not masked: they keep the rule.
  */
 export function withoutCampWords(
   name: string,
   campWords: readonly string[] = []
 ): string {
-  const words = [
-    ...TERMS.flatMap(([, word]) => pluralsOf(word)),
-    ...campWords.flatMap(pluralsOf)
-  ]
+  const words = campWords
+    .flatMap(pluralsOf)
     .filter((word, index, all) => all.indexOf(word) === index)
     .sort((a, b) => b.length - a.length);
+  if (words.length === 0) {
+    return name;
+  }
   return name.replace(
     new RegExp(
       `(?<![\\w'’])(?:${words.map(escape).join("|")})(?![\\w'’])`,
@@ -221,20 +242,72 @@ export function withoutCampWords(
   );
 }
 
-/** Whether `name` is a camp's own, a sentence or a made name: outside the rule, as the screens' check has it. */
-const outside = (name: string): boolean =>
-  LET_OFF.has(name) ||
-  /[0-9{}"“”():;,/?!@#%&=+]/.test(name) ||
-  /\.(?!\.\.|$)/.test(name) ||
-  /[.]$/.test(name.replace(/(\.\.\.|…)$/, "")) ||
+/**
+ * Whether `name` is a line of words rather than a name, outside the rule: nothing in it to read, more
+ * than eight words, or (a heading only) a sentence ending in a stop. A button, tab or menu item is judged
+ * whatever it ends with: "save the thing." is a button that breaks the rule.
+ */
+const sentence = (name: string, kind: string): boolean =>
+  !/[A-Za-z]/.test(name) ||
   name.split(/\s+/).length > 8 ||
-  !/[A-Za-z]/.test(name);
+  (kind === "heading" &&
+    (/[.?!:]$/.test(name.replace(/(\.\.\.|…)$/, "")) ||
+      /\.(?!\.\.|$)/.test(name)));
+
+/**
+ * Whether a made name's pattern (`Restore {x}`) has this name, with what stands for {x} keeping the rule
+ * too: the camp's typed words and names were already stood for, so what is left is Shoresh's to judge.
+ */
+const madeBy = (pattern: RegExp, name: string): boolean => {
+  const found = pattern.exec(name);
+  return (
+    found?.slice(1).every((part) => wordingProblems(part).length === 0) ?? false
+  );
+};
 
 /** A saved version's own name when the app made it ("Before Try another"): data, in a button's name. */
 const MADE_VERSION = /^(Restore|Rename|Delete|Open) Before [A-Z]/;
 
+/**
+ * The parts of a name that are the words of Shoresh: a number, a quoted name and a mark of punctuation
+ * (a comma, a colon, &, /) stand for something else and split the name, each part judged on its own,
+ * so none of them lets a whole name off.
+ */
+function parts(name: string): string[] {
+  return name
+    .replace(/[“"][^”"]*[”"]/g, " {x} ")
+    .replace(/\S*\d\S*/g, " {x} ")
+    .split(/[():;,&/?!@#%=+]+|\.(?!\.\.)/)
+    .map((part) => part.replace(/…$/, "").trim())
+    .filter((part) => part !== "");
+}
+
+/** One part: the screens' own spelling, an answer, a made name, else the rule with camp words stood for. */
+function keepsPart(part: string, campWords: readonly string[]): string | null {
+  if (LET_OFF.has(part) || MADE_VERSION.test(part)) {
+    return null;
+  }
+  const spelled = screens().spelled.get(part.toLowerCase());
+  if (spelled !== undefined && spelled !== part) {
+    return `the screens say "${spelled}"`;
+  }
+  if (
+    spelled !== undefined ||
+    screens().answers.has(part) ||
+    screens().made.some((pattern) => madeBy(pattern, part))
+  ) {
+    return null;
+  }
+  const problems = wordingProblems(withoutCampWords(part, campWords));
+  return problems.length > 0 ? problems.join(" ") : null;
+}
+
 /** Whether one name keeps the rule, or is outside it (a camp's own, a sentence, an answer, a made name). */
-function keeps(name: string, campWords: readonly string[]): string | null {
+function keeps(
+  name: string,
+  kind: string,
+  campWords: readonly string[]
+): string | null {
   const bare = name.replace(/…$/, "");
   if (LET_OFF.has(bare) || LET_OFF.has(name) || MADE_VERSION.test(name)) {
     return null;
@@ -246,14 +319,16 @@ function keeps(name: string, campWords: readonly string[]): string | null {
   }
   if (
     spelled !== undefined ||
-    outside(name) ||
+    sentence(name, kind) ||
     screens().answers.has(bare) ||
-    screens().made.some((pattern) => pattern.test(name))
+    screens().made.some((pattern) => madeBy(pattern, name))
   ) {
     return null;
   }
-  const problems = wordingProblems(withoutCampWords(name, campWords));
-  return problems.length > 0 ? problems.join(" ") : null;
+  const wrong = parts(name)
+    .map((part) => keepsPart(part, campWords))
+    .filter((one): one is string => one !== null);
+  return wrong.length > 0 ? wrong.join(" ") : null;
 }
 
 /** Each name shown that breaks the rule, as `kind "name": the words` (empty when all keep it). */
@@ -272,12 +347,12 @@ export function wordingBreaks(
   for (const one of names) {
     const { kind, pieces = [] } = one;
     const name = masked(one.name);
-    const wrong = keeps(name, campWords);
+    const wrong = keeps(name, kind, campWords);
     if (wrong === null) {
       continue;
     }
     // A name made of several pieces of text (a name and a mark beside it): each piece on its own.
-    const each = pieces.map((piece) => keeps(masked(piece), campWords));
+    const each = pieces.map((piece) => keeps(masked(piece), kind, campWords));
     if (pieces.length > 1 && each.every((one) => one === null)) {
       continue;
     }
@@ -302,5 +377,20 @@ export async function keepsTheWordingRule(
     await namesOnPage(page),
     campWords,
     await typedOnPage(page)
+  );
+}
+
+/**
+ * Now, in the middle of a walk: what is open at this moment (a menu a walk then closes) keeps the rule,
+ * as keepsTheWordingRule holds for what is shown at the end.
+ */
+export async function mustKeepTheWordingRule(
+  page: Page,
+  campWords: readonly string[] = []
+): Promise<void> {
+  assert.deepEqual(
+    await keepsTheWordingRule(page, campWords),
+    [],
+    "a heading, button, tab or menu item breaks the wording rule (scripts/wording-rule.js)"
   );
 }

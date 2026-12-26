@@ -52,7 +52,7 @@ export function electivesScreen(t) {
     columns: [
       {
         key: "set",
-        heading: t.s("ElectiveSet"),
+        heading: t.sFirst("ElectiveSet"),
         words: ["elective set", "set", "elective period", "period"],
         type: "text",
         scope: true,
@@ -61,7 +61,7 @@ export function electivesScreen(t) {
       {
         // The offering's name is its activity's (an offering's own name is a number).
         key: "name",
-        heading: t.s("Activity"),
+        heading: t.sFirst("Activity"),
         words: ["activity", "activity name", "offering", "elective", "chug"],
         type: "text",
         required: true,
@@ -73,7 +73,7 @@ export function electivesScreen(t) {
       },
       {
         key: "seats",
-        heading: t.p("Seats"),
+        heading: t.pFirst("Seats"),
         // "Seats", the standard word, still reads when the camp has its own (word walk W1).
         words: [
           "seats",

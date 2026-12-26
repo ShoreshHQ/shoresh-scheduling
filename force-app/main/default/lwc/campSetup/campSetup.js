@@ -1735,9 +1735,9 @@ export default class CampSetup extends LightningElement {
     );
     const fromFile = "Guessed from your file";
     const columns = {
-      often: { column: ACTIVITY.TimesPerWeekMin, label: t.s("TimesPerWeek") },
+      often: { column: ACTIVITY.TimesPerWeekMin, label: t.sFirst("TimesPerWeek") },
       who: { column: "whoCanDoIt", label: "Who" },
-      fits: { column: LOCATION.GroupsThatFit, label: t.s("GroupsThatFit") }
+      fits: { column: LOCATION.GroupsThatFit, label: t.sFirst("GroupsThatFit") }
     };
     const result = {};
     for (const guess of setup.guesses || []) {
@@ -2246,7 +2246,7 @@ export default class CampSetup extends LightningElement {
       seasonDetails: `${t.s("Season")} Details`,
       deleteSeason: `Delete ${t.s("Season")}`,
       createSeason: createSeasonLabel(t),
-      newSeasonTitle: `Start a new ${t.sIn("Season")}`,
+      newSeasonTitle: `Start a New ${t.s("Season")}`,
       problems: "Needs a look",
       addWeek: `Add ${t.s("Week")}`,
       noWeeks: `No ${t.pIn("Week")} yet`,
@@ -2735,7 +2735,7 @@ export default class CampSetup extends LightningElement {
     const type = records && records.length ? records[0].sobjectType : null;
     const kind = Object.keys(OBJECT).find((k) => OBJECT[k] === type);
     const what = kind
-      ? this.terms.p(kind)
+      ? this.terms.pFirst(kind)
       : screenLabels(this.terms)[this.screen] || "Your changes";
     return `${what} not saved.`;
   }

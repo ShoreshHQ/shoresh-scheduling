@@ -553,7 +553,7 @@ describe("the start", () => {
       setup: { ...SETUP, electives: { sets: [] } },
       words
     });
-    expect(text($(element, "[data-heading]"))).toBe("Chug seats");
+    expect(text($(element, "[data-heading]"))).toBe("Chug Seats");
     expect($(element, '[data-id="no-sets"]').title).toBe(
       // CORE-1.34: the set follows the camp's Elective word.
       "No Chugim yet. Make one on Chugim first."
@@ -568,7 +568,7 @@ describe("the start", () => {
     document.body.appendChild(element);
     await flush();
     expect(text(element.shadowRoot.firstChild.parentNode)).toContain(
-      "Couldn't open Chug seats."
+      "Couldn't open Chug Seats."
     );
   });
 

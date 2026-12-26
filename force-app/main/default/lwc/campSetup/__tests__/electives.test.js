@@ -89,7 +89,7 @@ const LABELS = [
   {
     term: "LinkedChoice",
     singular: "Linked choice",
-    plural: "Linked choices",
+    plural: "Linked Choices",
     isCustom: false
   }
 ];
@@ -311,7 +311,7 @@ describe("c-camp-setup: Electives", () => {
       "Minimum",
       "Who",
       "Where",
-      "Linked choices"
+      "Linked Choices"
     ]);
     // The sections line up: the same widths, column by column.
     expect(section(element, "es2").columns.map((c) => c.width)).toEqual(
@@ -353,8 +353,8 @@ describe("c-camp-setup: Electives", () => {
     // The sets themselves: named, added and deleted under the sections.
     const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     expect(sets.objectApiName).toBe(nsName("ElectiveSet__c"));
-    expect(sets.heading).toBe("Elective sets");
-    expect(sets.addLabel).toBe("Add Elective set");
+    expect(sets.heading).toBe("Elective Sets");
+    expect(sets.addLabel).toBe("Add Elective Set");
     expect(bareRecord(sets.newRowDefaults)).toEqual({ Season__c: "s1" });
     // axe looks at the screen once, smaller, with linked choices open (below): a check over
     // every row here takes CI's shared runners close to the test's time.
@@ -812,7 +812,7 @@ describe("c-camp-setup: Electives", () => {
     expect(block).toMatchObject({
       fieldName: nsName("TimeBlock__c"),
       type: "picklist",
-      label: "Time block"
+      label: "Time Block"
     });
     expect(block.required).toBeFalsy();
     expect(block.options.map((o) => o.label)).toEqual([

@@ -32,14 +32,14 @@ const LABELS = [
   {
     term: "TimeBlock",
     singular: "Time block",
-    plural: "Time blocks",
+    plural: "Time Blocks",
     isCustom: false
   },
   { term: "Week", singular: "Week", plural: "Weeks", isCustom: false },
   {
     term: "FixedActivity",
     singular: "Fixed activity",
-    plural: "Fixed activities",
+    plural: "Fixed Activities",
     isCustom: false
   },
   { term: "Season", singular: "Season", plural: "Seasons", isCustom: false },
@@ -209,22 +209,22 @@ describe("c-roots: the table", () => {
         "Programs",
         "Units",
         "Bunks",
-        "Time blocks",
+        "Time Blocks",
         "Locations",
-        "Staff members",
+        "Staff Members",
         "Camp Words"
       ],
       [
         "Activities",
-        "Fixed activities",
-        "Recurring activities",
-        "Special events",
+        "Fixed Activities",
+        "Recurring Activities",
+        "Special Events",
         "Chugim"
       ],
       [
         "Generated Schedule, week 2",
         "Manual Build, week 2",
-        "Chug seats",
+        "Chug Seats",
         "Saved Versions"
       ]
     ]);

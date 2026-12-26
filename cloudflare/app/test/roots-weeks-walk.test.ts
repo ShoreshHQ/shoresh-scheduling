@@ -21,7 +21,7 @@ const many = (n: number, fill: string): string[] =>
 
 /** Opens a screen by its menu, through the narrow page's closed row. */
 async function go(page: Page, screen: string): Promise<void> {
-  const row = page.getByRole("button", { name: /^Menu/i });
+  const row = page.getByRole("button", { name: /^Menu/ });
   if (await row.isVisible()) {
     await row.click();
   }
@@ -355,14 +355,14 @@ describe("Roots shows what is done, walked", () => {
           await page.locator('[data-field="name"] input').fill("Summer 2031");
           await page.locator('[data-field="start"] input').fill("2031-06-23");
           await page.locator('[data-field="end"] input').fill("2031-07-04");
-          await page.getByRole("button", { name: /^Create/i }).click();
+          await page.getByRole("button", { name: /^Create/ }).click();
           await opened(page);
           // Whatever weeks the season came with go, so the camp has none.
           await go(page, "weeks");
           const weeks = page.locator('[data-screen="weeks"]');
           await weeks.locator("lightning-input input").first().waitFor();
           for (let n = 0; n < 20; n++) {
-            const gone = weeks.getByRole("button", { name: /^Delete /i });
+            const gone = weeks.getByRole("button", { name: /^Delete / });
             if ((await gone.count()) === 0) {
               break;
             }

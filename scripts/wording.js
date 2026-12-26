@@ -79,14 +79,16 @@ const SPLITTING = /<\/?(?:template|lwc:[\w-]+)\b[^>]*>/g;
 
 /**
  * A sentence is not under the rule, and nor is a note in brackets ("(removed)"): more than eight
- * words, or one that ends in a full stop, a question mark, an exclamation mark or a colon (an
- * ellipsis, "Copy Day To…" and "Rainy Day...", is not an ending).
+ * words, or (for a heading, not a button, a tab or a menu item) one that ends in a full stop, a
+ * question mark, an exclamation mark or a colon (an ellipsis, "Copy Day To…" and "Rainy Day...",
+ * is not an ending). A button says what it does: "save the thing." is a button that breaks the rule,
+ * not a sentence, so for one the ending alone excuses nothing.
  */
-function isSentence(text) {
+function isSentence(text, asButton = false) {
   const bare = text.replace(/(…|\.\.\.)$/, "");
   return (
     text.split(/\s+/).length > 8 ||
-    /[.?:!]$/.test(bare) ||
+    (!asButton && /[.?:!]$/.test(bare)) ||
     /^\(.*\)$/.test(text)
   );
 }
@@ -116,7 +118,12 @@ const lineAt = (text, index) => text.slice(0, index).split("\n").length;
  * says how it is written ("text", "label", "aria-label", "alternative-text") and text is what is
  * static of it. `bound` collects the property names a template fills a name from.
  */
-function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
+function namesInTemplate(
+  html,
+  bound = new Set(),
+  attributeBound = new Set(),
+  headingBound = new Set()
+) {
   const out = [];
   const clean = html.replace(/<!--[\s\S]*?-->/g, (c) =>
     c.replace(/[^\n]/g, " ")
@@ -129,17 +136,20 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
     start: m.index,
     end: m.index + m[0].length
   }));
-  const add = (index, kind, raw) => {
+  const add = (index, kind, raw, heading = false) => {
+    const asButton = !heading;
     for (const m of raw.matchAll(/\{([^}]*)\}/g)) {
       const last = /([A-Za-z_$][\w$]*)\s*$/.exec(m[1]);
       if (last !== null) {
         bound.add(last[1]);
+        // Shown in a heading, so it is the heading's words and not a tooltip or a sentence.
+        if (heading) headingBound.add(last[1]);
         // A label, alternative-text or aria-label attribute fills its name from this property.
         if (kind !== "text") attributeBound.add(last[1]);
       }
     }
     const text = decode(raw).replace(/\s+/g, " ").trim();
-    if (text !== "" && !isSentence(text)) {
+    if (text !== "" && !isSentence(text, asButton)) {
       out.push({ line: lineAt(clean, index), kind, text });
     }
   };
@@ -147,7 +157,10 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
     if (tag.close) return;
     const { name, attrs } = tag;
     // Whatever tag it is on, a label, alternative-text or aria-label bound to a property is a name.
-    for (const attribute of ["label", "aria-label", "alternative-text"]) {
+    const attributesNamed = ["label", "aria-label", "alternative-text"];
+    // An icon button's tooltip says what the button is, as its alternative text does.
+    if (name === "lightning-button-icon") attributesNamed.push("title");
+    for (const attribute of attributesNamed) {
       for (const m of (attrs[attribute] ?? "").matchAll(/\{([^}]*)\}/g)) {
         const last = /([A-Za-z_$][\w$]*)\s*$/.exec(m[1]);
         if (last !== null) attributeBound.add(last[1]);
@@ -158,7 +171,11 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
       TEXT_TAGS.has(name) ||
       (role !== undefined && ROLES.has(role)) ||
       // The rail's title word, drawn beside the heading that screen readers read instead.
-      (attrs["class"] ?? "").split(/\s+/).includes("scheduler-item_value");
+      (attrs["class"] ?? "").split(/\s+/).includes("scheduler-item_value") ||
+      // A link made to act as a button: styled as one, or given a click of its own.
+      (name === "a" &&
+        (/button/.test(attrs["class"] ?? "") ||
+          attrs["onclick"] !== undefined));
     if (named && !tag.selfClosing) {
       let depth = 1;
       let end = clean.length;
@@ -177,7 +194,12 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
       for (const piece of inner.split("\u0001")) {
         const first = piece.trim().split(/\s+/)[0] ?? "";
         const at = first === "" ? -1 : clean.indexOf(first, tag.end);
-        add(at < 0 || at > end ? tag.end : at, "text", piece);
+        add(
+          at < 0 || at > end ? tag.end : at,
+          "text",
+          piece,
+          /^h[1-6]$/.test(name) || role === "heading"
+        );
       }
     }
     if (LABEL_TAGS.has(name) && attrs["label"] !== undefined) {
@@ -189,11 +211,19 @@ function namesInTemplate(html, bound = new Set(), attributeBound = new Set()) {
     ) {
       add(tag.start, "alternative-text", attrs["alternative-text"]);
     }
+    if (name === "lightning-button-icon" && attrs["title"] !== undefined) {
+      add(tag.start, "title", attrs["title"]);
+    }
     if (
       attrs["aria-label"] !== undefined &&
       (named || LABEL_TAGS.has(name) || name === "lightning-button-icon")
     ) {
-      add(tag.start, "aria-label", attrs["aria-label"]);
+      add(
+        tag.start,
+        "aria-label",
+        attrs["aria-label"],
+        /^h[1-6]$/.test(name) || role === "heading"
+      );
     }
   });
   return out;
@@ -220,7 +250,7 @@ function literal(node) {
 }
 
 /** Every string a script writes under a name in `keys`: { line, kind: the name, text }. */
-function namesInScript(source, keys, options = []) {
+function namesInScript(source, keys, options = [], headingKeys = new Set()) {
   const out = [];
   let ast;
   try {
@@ -249,10 +279,20 @@ function namesInScript(source, keys, options = []) {
     const text = literal(value);
     if (text === null) return;
     // Words made while the app runs are read only where a key says it names a button or a heading: a
-    // title is a tooltip and a *Words, summary or spoken line is a sentence about what is there.
-    if (text.includes("{x}") && SAID_NOT_NAMED.test(key)) return;
+    // title is a tooltip and a *Words, summary or spoken line is a sentence about what is there,
+    // unless a template shows that very key in a heading (newSeasonTitle, a guide step's title).
+    if (
+      text.includes("{x}") &&
+      SAID_NOT_NAMED.test(key) &&
+      // (a bare `title` is too plain: a hundred tooltips are called that)
+      !(key !== "title" && headingKeys.has(key))
+    ) {
+      return;
+    }
     const clean = text.replace(/\s+/g, " ").trim();
-    if (clean !== "" && !isSentence(clean)) {
+    // A heading, a title or a spoken line may be a line of words; a label, a button's word, may not.
+    const asButton = !(SAID_NOT_NAMED.test(key) || /heading/i.test(key));
+    if (clean !== "" && !isSentence(clean, asButton)) {
       into.push({ line: node.loc.start.line, kind: key, text: clean });
     }
   };
@@ -352,10 +392,16 @@ function scanAll(root = ROOT) {
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const bound = new Set();
   const attributeBound = new Set();
+  const headingBound = new Set();
   const found = [];
   const options = [];
   for (const file of templates) {
-    for (const name of namesInTemplate(read(file), bound, attributeBound))
+    for (const name of namesInTemplate(
+      read(file),
+      bound,
+      attributeBound,
+      headingBound
+    ))
       found.push({ file, ...name });
   }
   // Only a name that says what it is for: a bare `name` or `text` is far too often a camp's word.
@@ -367,7 +413,7 @@ function scanAll(root = ROOT) {
     )
   );
   for (const file of scripts) {
-    for (const name of namesInScript(read(file), keys, options))
+    for (const name of namesInScript(read(file), keys, options, headingBound))
       found.push({ file, ...name });
   }
   for (const one of found) one.problems = wordingProblems(one.text);

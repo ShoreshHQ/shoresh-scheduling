@@ -128,11 +128,11 @@ describe("c-copy-season", () => {
       "Programs",
       "Divisions",
       "Groups",
-      "Time blocks",
+      "Time Blocks",
       "Locations",
       "Activities",
-      "Fixed activities",
-      "Recurring activities",
+      "Fixed Activities",
+      "Recurring Activities",
       // CORE-1.34: the set follows the camp's Elective word (Chug / Chugim).
       "Chugim"
     ]);
@@ -144,9 +144,9 @@ describe("c-copy-season", () => {
     expect(texts(element, '[data-id="stays-behind"] li')).toEqual([
       "Schedules",
       "Versions",
-      "Special days",
-      "Special events",
-      "Chug seats",
+      "Special Days",
+      "Special Events",
+      "Chug Seats",
       "Camper choices"
     ]);
   });

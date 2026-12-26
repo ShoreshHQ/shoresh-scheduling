@@ -5,6 +5,7 @@ import {
   guessPlural,
   listed,
   shortDate,
+  SMALL_WORDS as TERMS_SMALL_WORDS,
   SHORT_DAYS
 } from "c/terms";
 
@@ -29,8 +30,51 @@ describe("buildTerms", () => {
 
   it("puts model terms in lower case inside a sentence", () => {
     const t = buildTerms(LABELS);
-    expect(t.s("TimeBlock")).toBe("Time block");
+    expect(t.sFirst("TimeBlock")).toBe("Time block");
     expect(t.pIn("TimeBlock")).toBe("time blocks");
+  });
+
+  // Greg, 2026-12-26: a heading, button, tab or menu item capitalizes each word (scripts/wording-rule.js);
+  // only a camp's own typed word stays as typed.
+  it("gives Shoresh's own words each word capitalized for a heading, a button, a tab or a menu item", () => {
+    const t = buildTerms(LABELS);
+    expect(t.s("TimeBlock")).toBe("Time Block");
+    expect(t.p("TimeBlock")).toBe("Time Blocks");
+    expect(t.s("Group")).toBe("Bunk");
+    // The small words stay small in the middle, as the rule has them.
+    expect(t.s("MinimumToRun")).toBe("Minimum to Run");
+    expect(t.p("TimesPerWeek")).toBe("Times Per Week");
+    expect(t.pIn("TimeBlock")).toBe("time blocks");
+  });
+
+  it("keeps a camp's own typed word exactly as typed, whatever its capitals", () => {
+    const t = buildTerms([
+      {
+        term: "TimeBlock",
+        singular: "period slot",
+        plural: "period slots",
+        isCustom: true
+      }
+    ]);
+    expect(t.s("TimeBlock")).toBe("period slot");
+    expect(t.p("TimeBlock")).toBe("period slots");
+    expect(t.custom("TimeBlock")).toBe(true);
+  });
+
+  it("keeps the standard word for the start of a sentence and for data, as the server has it", () => {
+    const t = buildTerms(LABELS);
+    expect(t.sFirst("TimeBlock")).toBe("Time block");
+    expect(t.pFirst("TimeBlock")).toBe("Time blocks");
+    expect(t.pFirst("Group")).toBe("Bunks");
+    expect(t.custom("TimeBlock")).toBe(false);
+    expect(t.custom("Group")).toBe(true);
+  });
+
+  it("small words are the wording rule's own", () => {
+    const {
+      SMALL_WORDS
+    } = require("../../../../../../scripts/wording-rule.js");
+    expect([...SMALL_WORDS].sort()).toEqual([...TERMS_SMALL_WORDS].sort());
   });
 
   it("shows something sensible before labels arrive", () => {
@@ -38,7 +82,8 @@ describe("buildTerms", () => {
     expect(t.s("Week")).toBe("Week");
     expect(t.p("Week")).toBe("Weeks");
     expect(t.sIn("Week")).toBe("week");
-    expect(t.p("TimeBlock")).toBe("Time blocks");
+    expect(t.p("TimeBlock")).toBe("Time Blocks");
+    expect(t.pFirst("TimeBlock")).toBe("Time blocks");
   });
 });
 
@@ -81,7 +126,7 @@ describe("a word the camp left standard follows the camp's word it belongs to", 
 
   it("keeps the standard words while the camp's word is standard, and the camp's own when it set one", () => {
     const t = camp([]);
-    expect(t.s("ElectiveSet")).toBe("Elective set");
+    expect(t.s("ElectiveSet")).toBe("Elective Set");
     expect(t.pIn("GroupsThatFit")).toBe("groups that fit");
     const own = buildTerms([
       { term: "Elective", singular: "Chug", plural: "Chugim", isCustom: true },
@@ -134,7 +179,7 @@ describe("one plural rule before the camp words load", () => {
     expect(t.p("Activity")).toBe("Activities");
     expect(t.p("Day")).toBe("Days");
     expect(t.p("Lunch")).toBe("Lunches");
-    expect(t.p("TimesPerWeek")).toBe("Times per week");
+    expect(t.p("TimesPerWeek")).toBe("Times Per Week");
   });
 });
 

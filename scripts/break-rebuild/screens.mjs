@@ -90,7 +90,7 @@ async function run() {
     const panel = page.locator(
       '[data-screen="specialEvents"] [data-id="special-list"]'
     );
-    await panel.getByRole("button", { name: "Import a list" }).click();
+    await panel.getByRole("button", { name: "Import a List" }).click();
     await page.waitForTimeout(800);
     const file = (csv) => ({
       name: "specials.csv",
@@ -186,7 +186,7 @@ async function run() {
       );
       await page
         .locator("[role=dialog]:visible")
-        .getByRole("button", { name: "Undo import", exact: true })
+        .getByRole("button", { name: "Undo Import", exact: true })
         .click();
       await page.waitForTimeout(5000);
       rec.check(
@@ -208,7 +208,7 @@ async function run() {
     await page.locator(own("c-app, c-roots")).first().waitFor();
     await page.waitForTimeout(4000);
     await openScreen(/^Special events/);
-    await panel.getByRole("button", { name: "Import a list" }).click();
+    await panel.getByRole("button", { name: "Import a List" }).click();
     await page.waitForTimeout(800);
     await panel
       .locator(own('c-list-import input[data-id="file"]'))
@@ -244,7 +244,7 @@ async function run() {
       );
       await page
         .locator("[role=dialog]:visible")
-        .getByRole("button", { name: "Undo import", exact: true })
+        .getByRole("button", { name: "Undo Import", exact: true })
         .click();
       await page.waitForTimeout(5000);
       const said = await panel.innerText();
@@ -266,7 +266,7 @@ async function run() {
 
     // Paste on Activities' Import a list (INGEST-1.6).
     await openScreen(/^Activities/);
-    await page.getByRole("button", { name: "Import a list" }).first().click();
+    await page.getByRole("button", { name: "Import a List" }).first().click();
     await page.waitForTimeout(800);
     // The open list import (others on the page are closed or for other screens).
     const listImport = page.locator('[data-id="list-import"]:visible').first();
@@ -401,7 +401,7 @@ async function numbered() {
 
     // Import last year: Day 1 to Day 6 files show the "days by number" tile; nothing saved yet.
     await page
-      .getByRole("button", { name: /Import last year/ })
+      .getByRole("button", { name: /Import Last Year/ })
       .first()
       .click();
     await page.waitForTimeout(1500);

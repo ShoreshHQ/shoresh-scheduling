@@ -232,7 +232,7 @@ describe("c-elective-details", () => {
     expect(divisions[0].value).toEqual(["d2"]);
     const add = q(element, '[data-id="add-linked-choice"]');
     expect(add.disabled).toBe(false);
-    expect(add.textContent).toContain("Linked choice");
+    expect(add.textContent).toContain("Linked Choice");
     expect(add.textContent).not.toContain("Coming");
     await expect(element).toBeAccessible();
   });

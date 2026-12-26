@@ -546,7 +546,7 @@ describe("c-versions", () => {
       expect(del.textContent.trim()).toBe("Delete?");
       expect(del.className).toContain("link_danger");
       expect(del.getAttribute("aria-label")).toBe(
-        "Delete Before Restore? Press again to delete."
+        "Delete Before Restore? Press Again to Delete."
       );
       expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
         "Delete Before Restore? Press again to delete."

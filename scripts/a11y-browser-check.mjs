@@ -1507,14 +1507,14 @@ async function setupRow() {
   }
   await askedAboutAWeek(G);
   // Past the row's week ticks (one per week) and its delete.
-  const chevron = await tabTo(named(/ details$/i, { tag: "button" }), {
+  const chevron = await tabTo(named(/ Details$/, { tag: "button" }), {
     max: 60
   });
   if (!chevron) throw new Error("The row's details chevron was not reached.");
   await press("Enter", 600);
   await expectFocus(G, "Opening a row's details: focus stays on its chevron", {
     tag: "button",
-    name: / details$/i
+    name: / Details$/
   });
   const expanded = await page.evaluate(() => {
     let a = document.activeElement;
@@ -1667,7 +1667,7 @@ async function placeChangesType() {
   ).indexOf("Pool");
   if (at < 0) throw new Error("Pool is not on Locations.");
   await inputs.nth(at).focus();
-  if (!(await tabTo(named(/^Pool details$/i, { tag: "button" }), { max: 40 })))
+  if (!(await tabTo(named(/^Pool Details$/, { tag: "button" }), { max: 40 })))
     throw new Error("Pool's details chevron not reached with Tab.");
   await press("Enter", 600);
   // Which section, and which box, has the cursor (through shadow roots).
@@ -3771,11 +3771,11 @@ async function campSetup() {
   /** The camp row's small menu (step 3b): Enter opens it on New season; the arrows move. */
   const seasonAction = async (re) => {
     const menu =
-      (await tabTo(named(/^Season actions$/i, { tag: "button" }), {
+      (await tabTo(named(/^Season Actions$/, { tag: "button" }), {
         back: true,
         max: 60
       })) ||
-      (await tabTo(named(/^Season actions$/i, { tag: "button" }), {
+      (await tabTo(named(/^Season Actions$/, { tag: "button" }), {
         max: 280
       }));
     if (!menu) throw new Error("Season actions not reached with Tab.");
@@ -3805,7 +3805,7 @@ async function campSetup() {
       await press("Enter", 800);
       await expectFocus("New season", "Cancel: focus back on Season actions", {
         tag: "button",
-        name: /^Season actions$/i
+        name: /^Season Actions$/
       });
     }
   );
@@ -3848,7 +3848,7 @@ async function campSetup() {
         "Cancel: focus back on Season actions",
         {
           tag: "button",
-          name: /^Season actions$/i
+          name: /^Season Actions$/
         }
       );
     }
@@ -4438,14 +4438,14 @@ async function activityPanel() {
       "No 'at least' box was reached from the row's name box."
     );
   }
-  const chevron = await tabTo(named(/ details$/i, { tag: "button" }), {
+  const chevron = await tabTo(named(/ Details$/, { tag: "button" }), {
     max: 40
   });
   if (!chevron) throw new Error("The row's details chevron was not reached.");
   await press("Enter", 1500);
   await expectFocus(A, "Opening a row's details: focus on their heading", {
     tag: /^h[1-3]$/,
-    name: / details$/i
+    name: / Details$/
   });
   await axe("Activities, a row's details open");
   if (args.includes("--shots")) {
@@ -4457,7 +4457,7 @@ async function activityPanel() {
     });
   }
   if (
-    !(await tabTo(named(/^Close .* details$/i, { tag: "button" }), { max: 6 }))
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), { max: 6 }))
   )
     throw new Error("The details' Close was not reached with Tab.");
   await press("Enter", 800);
@@ -4603,7 +4603,7 @@ async function activityChangesPriority() {
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   await change(to, to === "High" ? "ArrowUp" : "ArrowDown");
   if (
-    !(await tabTo(named(/^Close .* details$/i, { tag: "button" }), {
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), {
       max: 20 + (await whenItRunsTicks()),
       back: true
     }))
@@ -4619,7 +4619,7 @@ async function activityChangesPriority() {
   await press("Enter", 1500);
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   if (
-    !(await tabTo(named(/^Close .* details$/i, { tag: "button" }), {
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), {
       max: 20 + (await whenItRunsTicks()),
       back: true
     }))
@@ -4702,7 +4702,7 @@ async function startBlankWeek(S) {
     results.pass(S, "Start the week (when not started)", "Already started.");
     return;
   }
-  if (!(await tabTo(named(/^Start a blank/i))))
+  if (!(await tabTo(named(/^Start a Blank/))))
     throw new Error("Start not reached with Tab.");
   await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
     press("Enter")
@@ -7134,7 +7134,7 @@ async function electivesOnGrid(openManual) {
       await pause(3000);
       await openManual();
       if (await exists('[data-id="start-week"]')) {
-        if (!(await tabTo(named(/^Start a blank/i))))
+        if (!(await tabTo(named(/^Start a Blank/))))
           throw new Error("Start not reached with Tab.");
         await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
           press("Enter")

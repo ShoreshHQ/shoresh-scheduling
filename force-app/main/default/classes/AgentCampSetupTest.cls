@@ -94,7 +94,7 @@ private class AgentCampSetupTest {
       Assert.areEqual(400, half[0]);
       Assert.isTrue(
         String.valueOf(half[1])
-          .startsWith('Camp words not saved. Give "Group" both'),
+          .startsWith('Camp Words not saved. Give "Group" both'),
         String.valueOf(half[1])
       );
       Assert.areEqual(200, back[0], String.valueOf(back[1]));
@@ -156,12 +156,12 @@ private class AgentCampSetupTest {
       );
       Assert.areEqual(400, twice[0], String.valueOf(twice[1]));
       Assert.areEqual(
-        'Camp words not saved. Say "Group" once.',
+        'Camp Words not saved. Say "Group" once.',
         String.valueOf(twice[1])
       );
       Assert.areEqual(400, unseen[0], String.valueOf(unseen[1]));
       Assert.areEqual(
-        'Camp words not saved. Say what "Group" was when you read it with read_camp_words (seen).',
+        'Camp Words not saved. Say what "Group" was when you read it with read_camp_words (seen).',
         String.valueOf(unseen[1])
       );
       Assert.areEqual(0, [SELECT COUNT() FROM CampLabel__c WITH SYSTEM_MODE]);
@@ -204,7 +204,7 @@ private class AgentCampSetupTest {
         String said = String.valueOf(refused[1]);
         Assert.areEqual(400, refused[0], said);
         Assert.isTrue(
-          said.startsWith('Camp words not saved. Shoresh has no word "'),
+          said.startsWith('Camp Words not saved. Shoresh has no word "'),
           said
         );
         Assert.isTrue(said.contains('The words a camp can set: '), said);
