@@ -1385,7 +1385,8 @@ describe("the app, walked", () => {
             continue;
           }
           const line = parseFloat(getComputedStyle(label).lineHeight);
-          if (label.getBoundingClientRect().height > line * 1.5) {
+          // Not "taller than": a line height that isn't a number must fail too.
+          if (!(label.getBoundingClientRect().height <= line * 1.5)) {
             found.push(label.textContent.trim());
           }
         }
