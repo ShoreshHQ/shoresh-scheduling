@@ -124,7 +124,12 @@ describe("the trial's files", () => {
         );
       }
     }
-    assert.doesNotMatch(text("page.css"), /https?:\/\/|url\(\s*["']?\//);
+    // A picture written into the styles names its own format (xmlns): a name, never fetched.
+    const styles = text("page.css").replaceAll(
+      "xmlns='http://www.w3.org/2000/svg'",
+      ""
+    );
+    assert.doesNotMatch(styles, /https?:\/\/|url\(\s*["']?\//);
   });
 
   it("say, at the bottom of every page, only that it is a preview", () => {

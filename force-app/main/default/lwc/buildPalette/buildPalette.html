@@ -7,21 +7,72 @@
     ondrop={handleDrop}
   >
     <div class="row">
-      <div class="head">
+      <div class={filterHeadClass}>
         <div class="head-in">
-          <span class="under" data-id="drawer-under"
-            ><b>{under}</b><span>short</span></span
+          <div class={boxClass} data-id="filter-box">
+            <input
+              class={filterClass}
+              type="search"
+              role="combobox"
+              placeholder={filterWord}
+              title={filterHover}
+              autocomplete="off"
+              aria-label={filterLabel}
+              aria-autocomplete="none"
+              aria-expanded={expanded}
+              aria-controls="filter-list"
+              aria-activedescendant={activeId}
+              value={filter}
+              oninput={handleFilter}
+              onkeydown={handleFilterKey}
+              onfocus={handleFilterFocus}
+              onclick={handleFilterPress}
+              onblur={handleFilterBlur}
+              data-id="palette-filter"
+            />
+            <template lwc:if={shortOnly}>
+              <button
+                type="button"
+                class="short-off"
+                aria-label={shortOffName}
+                title={shortOffName}
+                onclick={handleShortOff}
+                data-id="short-off"
+              >
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="m3 3 6 6M9 3 3 9"></path>
+                </svg>
+              </button>
+            </template>
+            <!-- In the box, under what is typed: never over the tiles (Greg 2026-12-25). -->
+            <div
+              id="filter-list"
+              role="listbox"
+              aria-label={filterLabel}
+              hidden={listClosed}
+              data-id="filter-list"
+            >
+              <template lwc:if={canChooseShort}>
+                <div
+                  id="short-only"
+                  class={shortRowClass}
+                  role="option"
+                  aria-selected={shortRowOn}
+                  aria-label={shortRowName}
+                  title={shortWords}
+                  onmousedown={handleShortDown}
+                  onclick={handleShortOn}
+                  data-id="short-only"
+                >
+                  <span>{shortInBox}</span>
+                  <span class="count">{short}</span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <span class="slds-assistive-text" role="status" data-id="short-said"
+            >{shortSaid}</span
           >
-          <input
-            class="filter"
-            type="search"
-            placeholder="Filter"
-            aria-label={filterLabel}
-            value={filter}
-            oninput={handleFilter}
-            onkeydown={handleFilterKey}
-            data-id="palette-filter"
-          />
         </div>
       </div>
       <template lwc:if={noMatches}>
@@ -51,8 +102,9 @@
                   <path d="M2.5 5V2.5H5"></path>
                   <path d="M7 2.5h2.5V5"></path></svg
                 ><span class="tile-label">{tile.name}</span></span
+              >{space}<span class="tile-words" aria-hidden="true"
+                >{tile.words}</span
               >
-              <span class="tile-words" aria-hidden="true">{tile.words}</span>
             </button>
           </li>
         </template>
@@ -73,14 +125,11 @@
               onblur={handleLeave}
             >
               <span class="tile-name">{tile.name}</span>
-              <template lwc:if={tile.over}>
-                <span
-                  class="scheduler-look-mark tile-mark"
-                  aria-hidden="true"
-                ></span>
-              </template>
               <template lwc:if={tile.showWords}>
-                <span class="tile-words" aria-hidden="true" data-id="tile-words"
+                {space}<span
+                  class="tile-words"
+                  aria-hidden="true"
+                  data-id="tile-words"
                   >{tile.words}</span
                 >
               </template>

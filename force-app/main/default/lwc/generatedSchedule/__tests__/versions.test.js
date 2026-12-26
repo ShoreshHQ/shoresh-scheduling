@@ -710,9 +710,10 @@ describe("Versions on the Generated Schedule screen", () => {
     expect(
       [...list.querySelectorAll("li")].map((li) => li.textContent)
     ).toEqual(["Art · Bunk 3 · Monday · Morning"]);
-    const dot = q(element, '[data-id="not-placed-dot"]');
-    expect(dot.focusable).toBe(true);
-    expect(dot.label).toBe("Not placed: the cell was taken");
+    expect(q(element, '[data-id="not-placed-words"]').textContent).toBe(
+      "Not placed: the cell was taken"
+    );
+    expect(list.querySelector("c-dot")).toBeNull();
     expect(notice(element)).toBe("Restored Before the trip.");
     const cleared = week();
     saveSlots.mockResolvedValue({

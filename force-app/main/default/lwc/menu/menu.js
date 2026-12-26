@@ -53,8 +53,9 @@ export default class Menu extends LightningElement {
           // The ✓ is drawn as an icon: green on white passes the 3:1 a mark needs, not the
           // 4.5:1 text would (WCAG 1.4.11).
           markIsDone: !!item.mark && item.mark.kind === "done",
-          // Changed since has its own mark, the hollow ring: one mark, one meaning (CORE-6.14).
-          markIsChanged: !!item.mark && item.mark.kind === "changed"
+          // Changed since has no mark, only its words, read out beside the entry; the foot says so too
+          // (Greg, 2026-12-26: Publish's is the only dot on the schedule screens).
+          markIsDrawn: !!item.mark && item.mark.kind !== "changed"
         };
       })
     }));

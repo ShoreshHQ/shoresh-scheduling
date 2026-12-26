@@ -1072,9 +1072,10 @@ describe("c-manual-build: versions and Start from another week", () => {
         new CustomEvent("select", { detail: { value: "d9" } })
       );
       await flush();
-      expect(q(element, '[data-id="left-out"] c-dot').label).toBe(
+      expect(q(element, '[data-id="left-out-words"]').textContent).toBe(
         "Left Open: it couldn't go there this Session"
       );
+      expect(q(element, '[data-id="left-out"] c-dot')).toBeNull();
     });
   });
 

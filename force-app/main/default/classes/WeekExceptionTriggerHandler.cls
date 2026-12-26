@@ -1,12 +1,24 @@
 /** Week exceptions: what doesn't run must belong to the same season as the week. */
 public with sharing class WeekExceptionTriggerHandler {
-  private static final Map<Schema.SObjectField, String> TARGETS = new Map<Schema.SObjectField, String>{
-    WeekException__c.Group__c => 'Group',
-    WeekException__c.Activity__c => 'Activity',
-    WeekException__c.Location__c => 'Location',
-    WeekException__c.FixedActivity__c => 'FixedActivity',
-    WeekException__c.RecurringActivity__c => 'RecurringActivity'
+  // The one list of targets, in the order a refusal reads them, as the first page's
+  // week-exceptions.ts does: a Map's keySet order is not promised, and the first sentence said
+  // must not depend on it.
+  private static final List<Target> TARGETS = new List<Target>{
+    new Target(WeekException__c.Group__c, 'Group'),
+    new Target(WeekException__c.Activity__c, 'Activity'),
+    new Target(WeekException__c.Location__c, 'Location'),
+    new Target(WeekException__c.FixedActivity__c, 'FixedActivity'),
+    new Target(WeekException__c.RecurringActivity__c, 'RecurringActivity')
   };
+
+  private class Target {
+    Schema.SObjectField field;
+    String term;
+    Target(Schema.SObjectField field, String term) {
+      this.field = field;
+      this.term = term;
+    }
+  }
 
   /** Before save: the season check. After delete or edit: weeks ticked again (SetTimeTriggers). */
   public static void handle(
@@ -51,18 +63,18 @@ public with sharing class WeekExceptionTriggerHandler {
     );
     for (WeekException__c row : exceptions) {
       Week__c week = weeks.get(row.Week__c);
-      for (Schema.SObjectField field : TARGETS.keySet()) {
-        Id targetSeason = seasonByTarget.get((Id) row.get(field));
+      for (Target target : TARGETS) {
+        Id targetSeason = seasonByTarget.get((Id) row.get(target.field));
         if (
           week != null &&
           targetSeason != null &&
           targetSeason != week.Season__c
         ) {
           row.addError(
-            field,
+            target.field,
             SetupSeasons.otherSeason(
               labelsBySeason.get(week.Season__c),
-              TARGETS.get(field),
+              target.term,
               'Week'
             )
           );

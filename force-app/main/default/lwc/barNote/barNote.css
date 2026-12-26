@@ -58,11 +58,11 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--scheduler-note-wrap, nowrap);
 }
 
 .words:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   border-radius: var(--scheduler-radius);
   box-shadow: var(--scheduler-focus-ring);
 }

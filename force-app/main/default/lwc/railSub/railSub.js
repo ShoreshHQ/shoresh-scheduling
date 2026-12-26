@@ -30,7 +30,8 @@ export function placeFor({ row, menu, pop, page }) {
  * click, never on hover, so the pointer can take any way to it.
  *
  * label, mark (the needs-a-look corner), alternativeText, disabled. panel: it holds more than rows
- * (Versions, with its boxes to type in), so it is read out as a dialog and Tab moves in it.
+ * (Versions, with its boxes to type in), so it is read out as a dialog and Tab moves in it; its row
+ * is a button beside the menu (slot="panel"), not a menuitem inside it.
  *
  * Keys (WAI-ARIA APG, menu): Enter, Space or Right opens it on its first row; Up, Down, Home and
  * End move; Left or Escape closes it, back on its row. A choice in it is the menu's (c-rail-pop).
@@ -64,6 +65,13 @@ export default class RailSub extends LightningElement {
   }
   get popRole() {
     return this.panel ? "dialog" : "menu";
+  }
+  /**
+   * A row of a menu is a menuitem. A panel's row is not one: it opens a box that is not rows, so
+   * the page puts it beside the menu (slot="panel" of c-rail-pop), outside the menu's role.
+   */
+  get rowRole() {
+    return this.panel ? null : "menuitem";
   }
 
   @api

@@ -15,13 +15,18 @@ public with sharing class RootsGlimpses {
   /** Fills the table's two glimpses from the season's drafts and published schedules. */
   public static void read(
     RootsTable.Table result,
-    List<Schedule__c> schedules
+    List<Schedule__c> schedules,
+    Set<Id> placed
   ) {
     Id generatedId = firstDraft(result.shownWeekId, schedules, GENERATED);
     Id manualId = firstDraft(result.shownWeekId, schedules, MANUAL);
     if (generatedId == null && manualId == null) {
       return;
     }
+    result.generatedLeads =
+      generatedId != null &&
+      placed.contains(generatedId) &&
+      !(manualId != null && placed.contains(manualId));
     Map<Id, Map<Date, List<ScheduleDay__c>>> days = firstDays(
       new Set<Id>{ generatedId, manualId }
     );

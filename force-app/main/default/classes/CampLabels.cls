@@ -186,19 +186,6 @@ public with sharing class CampLabels {
     return result;
   }
 
-  /** Why this person cannot change a camp's labels, or null when they can (CampLabelSaves). */
-  public static String whyCannotEdit(Id campId) {
-    return CampLabelSaves.whyCannotEdit(campId);
-  }
-
-  /**
-   * Saves a camp's words, all or none, each only while it is as seen; answers the words as they
-   * are now (CampLabelSaves).
-   */
-  public static List<TermLabel> save(Id campId, List<TermLabel> rows) {
-    return CampLabelSaves.save(campId, rows);
-  }
-
   /** The English plural of a standard word, the screens' one rule (CampWordRules.pluralOf). */
   @TestVisible
   private static String pluralOf(String singular) {

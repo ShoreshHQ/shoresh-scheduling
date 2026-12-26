@@ -28,15 +28,12 @@
   <template lwc:if={whole}>
     <span class="whole" aria-hidden="true" data-id="whole">{whole}</span>
   </template>
-  <div
-    class={popClass}
-    id="pop"
-    role={popRole}
-    aria-label={popLabel}
-    hidden={closed}
-    style={moved}
-    data-id="pop"
-  >
-    <slot></slot>
+  <div class={popClass} id="pop" hidden={closed} style={moved} data-id="pop">
+    <!-- The menu is its rows alone: what a row opens that is not rows (Publish's Versions box,
+         slot="panel") sits beside it, in the same box, never inside the menu. -->
+    <div role={popRole} aria-label={popLabel} data-id="rows">
+      <slot></slot>
+    </div>
+    <slot name="panel"></slot>
   </div>
 </template>

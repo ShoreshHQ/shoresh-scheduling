@@ -16,7 +16,7 @@ const opened = (page: Page): Promise<void> =>
   page.locator('c-roots [data-card="weeks"]').waitFor();
 const generated = async (page: Page) => {
   await go(page, "generatedSchedule");
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   const week = weekOn(page, "generated-schedule");
   await week.cells.first().waitFor();
   await page.waitForTimeout(1200);
@@ -131,7 +131,7 @@ describe("a week changed by hand, walked", () => {
           });
           await week.out.versions();
           await panel.locator('[data-id="save-name"]').fill("First go");
-          await panel.locator('[data-id="save-button"] button').click();
+          await panel.locator('[data-id="save-button"]').click();
           await line.waitFor();
           await picture(page, `24-${key}-manual-versions`);
           await page.keyboard.press("Escape");
@@ -204,7 +204,7 @@ describe("a week changed by hand, walked", () => {
             await week.within.locator('[data-id="start-week"] button').click();
           } else {
             await go(page, "generatedSchedule");
-            await page.locator('[data-id="generate"] button').click();
+            await page.locator('[data-id="generate"]').click();
           }
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);

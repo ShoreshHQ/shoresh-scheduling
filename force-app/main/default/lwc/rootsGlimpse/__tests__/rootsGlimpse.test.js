@@ -80,3 +80,35 @@ describe("c-roots-glimpse", () => {
     await expect(element).toBeAccessible();
   });
 });
+
+describe("c-roots-glimpse: weeks told apart in every mode", () => {
+  // jsdom applies no media queries, so the rules are read from the style sheet itself.
+  const css = require("fs").readFileSync(
+    require("path").join(__dirname, "../rootsGlimpse.css"),
+    "utf8"
+  );
+  const block = (query) => {
+    const at = css.indexOf(`@media (${query})`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("\n}\n", at));
+  };
+
+  it("in forced colours a set-up bar or slice is an outline, a scheduled one solid, this week the highlight", () => {
+    const forced = block("forced-colors: active");
+    expect(forced).toMatch(
+      /\.f400\s*\{[^}]*fill: Canvas;[^}]*stroke: CanvasText/
+    );
+    expect(forced).toMatch(/\.f500\s*\{[^}]*fill: CanvasText/);
+    expect(forced).toMatch(/\.fhl\s*\{[^}]*fill: Highlight/);
+    // As specific as the contrast rule's, and after it, so it wins when both are on.
+    expect(forced).toMatch(/\.f400\.s500\s*\{[^}]*stroke: CanvasText/);
+    expect(css.indexOf("prefers-contrast: more")).toBeLessThan(
+      css.indexOf("forced-colors: active")
+    );
+  });
+
+  it("asking for more contrast gives a set-up bar the dark edge", () => {
+    expect(block("prefers-contrast: more")).toMatch(
+      /\.f400\.s500\s*\{[^}]*stroke: var\(--scheduler-shade\)/
+    );
+  });
+});

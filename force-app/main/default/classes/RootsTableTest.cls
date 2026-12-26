@@ -7,6 +7,7 @@
  */
 @IsTest
 private class RootsTableTest {
+  private static final Date WEEK_1_MONDAY = Date.newInstance(2026, 6, 29);
   private static final Date WEEK_2_MONDAY = Date.newInstance(2026, 7, 6);
   private static final Integer GROUPS_PER_DIVISION = 5;
   private static final Integer CAMPERS = 40;
@@ -174,15 +175,20 @@ private class RootsTableTest {
       // Written directly, as Publish would (PublishedGuard).
       PublishedGuard.allow();
       try {
-        Database.insert(
-          new Schedule__c(
-            Program__c = ids.get('Main'),
-            Week__c = ids.get('Week 1'),
-            Name = 'Week 1',
-            Status__c = 'Published',
-            Origin__c = 'Manual'
-          ),
-          AccessLevel.SYSTEM_MODE
+        Schedule__c published = new Schedule__c(
+          Program__c = ids.get('Main'),
+          Week__c = ids.get('Week 1'),
+          Name = 'Week 1',
+          Status__c = 'Published',
+          Origin__c = 'Manual'
+        );
+        Database.insert(published, AccessLevel.SYSTEM_MODE);
+        // A published week holds its days, so it is built.
+        ScheduleDaySaves.write(
+          published.Id,
+          new List<ScheduleDaySaves.DaySave>{
+            new ScheduleDaySaves.DaySave(WEEK_1_MONDAY, grid(), null)
+          }
         );
       } finally {
         PublishedGuard.done();

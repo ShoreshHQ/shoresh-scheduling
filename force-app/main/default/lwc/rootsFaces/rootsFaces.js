@@ -61,6 +61,21 @@ export const MELD_REST = {
   schedules: ["manualBuild", "generatedSchedule", "schedules"]
 };
 
+/**
+ * A meld's three cards at rest, front first. The Schedules pile's front card is the one that holds a
+ * schedule for the shown week: Generated Schedule when only it does; when both or neither do, as
+ * MELD_REST has it. "Holds" is the table's answer (a placed cell on any day of the draft), not what
+ * the card draws, so a week whose first day is a special day still leads. Roots takes this once each
+ * time it is drawn, so no card moves while looked at.
+ */
+export function restOf(meld, camp) {
+  const rest = MELD_REST[meld] || [];
+  if (meld === "schedules" && camp?.generatedLeads) {
+    return ["generatedSchedule", "manualBuild", ...rest.slice(2)];
+  }
+  return rest;
+}
+
 // ---------- reading the camp ----------
 
 /** "2026-06-29" -> { y, m (0-11), d }, the same in every time zone. */
@@ -234,6 +249,7 @@ export function readCamp(setup, table) {
     sets,
     generated: tb.generated || null,
     manual: tb.manual || null,
+    generatedLeads: !!tb.generatedLeads,
     seats: tb.seats || [],
     seatsUnread: !!tb.seatsUnread,
     versions: {
@@ -534,18 +550,33 @@ export function weekWindow(weeks) {
   return { from, to: from + WEEK_WINDOW, whole: false };
 }
 
-/** The whole season as a line, the weeks drawn above it marked on it, this week in the highlight. */
+/** A week's fill (ADR 0020 choice 2): this week the highlight, one with a schedule darker, a week set up lighter. */
+const weekFill = (wk) => (wk.now ? "fhl" : wk.built ? "f500" : "f400");
+
+/**
+ * A week's bar: the fill above, and for a week set up an edge too (f400 with s500), so it reads as a
+ * filled bar in every mode: in forced colours it is an outline, a scheduled bar solid and this
+ * week's the system highlight (rootsGlimpse.css).
+ */
+const barFill = (wk) => (wk.now || wk.built ? weekFill(wk) : "f400 s500");
+
+/**
+ * The whole season as a line, a slice a week told apart as the bars are (this week the highlight,
+ * a built week darker, a set-up week lighter), the weeks drawn above it outlined.
+ */
 function seasonLine(c, win, x0, x1, y) {
   const n = c.weeks.length;
   const k = (x1 - x0) / n;
-  const out = [
-    rect(x0, y, x1 - x0, 3, 1.5, "f400"),
-    rect(x0 + win.from * k, y - 1.5, WEEK_WINDOW * k, 6, 3, "f500")
-  ];
-  const now = c.weeks.findIndex((w) => w.now);
-  if (now >= 0) {
-    out.push(rect(x0 + now * k, y - 1.5, Math.max(3, k), 6, 3, "fhl"));
-  }
+  // This week's slice stands out as it did: 6 px tall and at least 3 wide.
+  const out = c.weeks.map((wk, i) => {
+    if (wk.now) {
+      return rect(x0 + i * k, y - 1.5, Math.max(3, k - 1), 6, 3, weekFill(wk));
+    }
+    return rect(x0 + i * k, y, Math.max(1, k - 1), 3, 1.5, weekFill(wk));
+  });
+  out.push(
+    rect(x0 + win.from * k - 0.5, y - 2.5, WEEK_WINDOW * k, 8, 4, "fnone s500")
+  );
   return out;
 }
 
@@ -562,13 +593,7 @@ function weekBars(c, top, h, numbers, win = weekWindow(c.weeks)) {
   list.forEach((wk, i) => {
     const x = weekX(i, n);
     const bw = weekW(n);
-    if (wk.now) {
-      out.push(rect(x, top, bw, h, 5, "fhl"));
-    } else if (wk.built) {
-      out.push(rect(x, top, bw, h, 5, "f500"));
-    } else {
-      out.push(dashed(x, top, bw, h, 5));
-    }
+    out.push(rect(x, top, bw, h, 5, barFill(wk)));
     const label = numbers(i, wk, n);
     if (label) {
       out.push(label);
@@ -921,11 +946,11 @@ const G = {
   },
 
   generatedSchedule(c) {
-    return glimpse(gridGlimpse(c.generated, 6, 5, false));
+    return glimpse(gridGlimpse(c.generated, 3, 4));
   },
 
   manualBuild(c) {
-    return glimpse(gridGlimpse(c.manual, 3, 4, true));
+    return glimpse(gridGlimpse(c.manual, 3, 4));
   },
 
   electiveSeats(c) {
@@ -1093,83 +1118,55 @@ export function namedColumns(groups, rows, max) {
 }
 
 /**
- * A day of a draft: tiles where something is placed, the empty cells wells, a fixed activity's
- * block one locked bar across; locks where the director locked a cell. With names (Manual Build):
- * the first groups across with their times and what each has.
+ * A day of a draft, as Manual Build and Generated Schedule draw it: the first groups across with
+ * their times and what each has (fewer groups, wider, before a name is cut), a fixed activity's
+ * block one locked bar, the padlock in a cell's corner clear of its name. Empty cells are wells.
  */
-function gridGlimpse(grid, cols, rows, named) {
+function gridGlimpse(grid, cols, rows) {
   const shapes = [];
   if (!grid || !(grid.rows || []).length) {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        shapes.push(
-          named
-            ? dashed(40 + c * 61, 24 + r * 26, 57, 21)
-            : dashed(c * 37.4, 4 + r * 24, 33, 19)
-        );
+        shapes.push(dashed(40 + c * 61, 24 + r * 26, 57, 21));
       }
     }
     return shapes;
   }
   const list = grid.rows.slice(0, rows);
-  if (named) {
-    // The groups across, as many as their names and what they have fit (fewer columns before
-    // any name is cut); the padlock in a cell's corner, clear of its name.
-    const k = namedColumns(grid.groups || [], list, cols);
-    const cw = (NAMED_SPAN - (k - 1) * 4) / k;
-    const cx = (i) => NAMED_X + i * (cw + 4);
-    (grid.groups || []).slice(0, k).forEach((g, i) => {
-      shapes.push(
-        txt(cx(i) + cw / 2, 14, shorten(g, cw - 2, 11), "g-t2", "middle")
-      );
-    });
-    list.forEach((row, r) => {
-      const y = 24 + r * 26;
-      shapes.push(txt(0, y + 15, clockOf(minutesOf(row.startTime)), "g-m"));
-      if (row.fixed) {
-        shapes.push(
-          lockedBar(NAMED_X, y, NAMED_SPAN, 21, shorten(row.fixed, 140, 11))
-        );
-        return;
-      }
-      (row.cells || []).slice(0, k).forEach((cell, i) => {
-        const room = cw - 8 - (cell.locked ? CELL_LOCK : 0);
-        if (cell.name) {
-          shapes.push(tile(cx(i), y, cw, 21, ""));
-          shapes.push(
-            txt(
-              cx(i) + room / 2 + 4,
-              y + 14.3,
-              shorten(cell.name, room, 11),
-              "g-t",
-              "middle"
-            )
-          );
-        } else {
-          shapes.push(well(cx(i), y, cw, 21));
-        }
-        if (cell.locked) shapes.push(...lock(cx(i) + cw - 11, y + 21 - 11, 9));
-      });
-    });
-    return shapes;
-  }
-  const groupCount = Math.min(cols, (grid.groups || []).length);
-  // One or two groups are columns of a cell's size, not stretched across the card.
-  const cw = Math.min(
-    48,
-    (W - (groupCount - 1) * 4.4) / Math.max(groupCount, 1)
-  );
+  const k = namedColumns(grid.groups || [], list, cols);
+  const cw = (NAMED_SPAN - (k - 1) * 4) / k;
+  const cx = (i) => NAMED_X + i * (cw + 4);
+  (grid.groups || []).slice(0, k).forEach((g, i) => {
+    shapes.push(
+      txt(cx(i) + cw / 2, 14, shorten(g, cw - 2, 11), "g-t2", "middle")
+    );
+  });
   list.forEach((row, r) => {
-    const y = 4 + r * 24;
+    const y = 24 + r * 26;
+    shapes.push(txt(0, y + 15, clockOf(minutesOf(row.startTime)), "g-m"));
     if (row.fixed) {
-      shapes.push(rect(0.5, y + 0.5, W - 1, 18, 4, "f300 sedge"));
-      shapes.push(...lock(W / 2 - 6, y + 3, 12));
+      shapes.push(
+        lockedBar(NAMED_X, y, NAMED_SPAN, 21, shorten(row.fixed, 140, 11))
+      );
       return;
     }
-    (row.cells || []).slice(0, groupCount).forEach((cell, c) => {
-      const x = c * (cw + 4.4);
-      shapes.push(cell.name ? tile(x, y, cw, 19, "") : well(x, y, cw, 19));
-      if (cell.locked) shapes.push(...lock(x + cw - 12, y + 7, 9));
+    (row.cells || []).slice(0, k).forEach((cell, i) => {
+      const room = cw - 8 - (cell.locked ? CELL_LOCK : 0);
+      if (cell.name) {
+        shapes.push(tile(cx(i), y, cw, 21, ""));
+        shapes.push(
+          txt(
+            cx(i) + room / 2 + 4,
+            y + 14.3,
+            shorten(cell.name, room, 11),
+            "g-t",
+            "middle"
+          )
+        );
+      } else {
+        shapes.push(well(cx(i), y, cw, 21));
+      }
+      if (cell.locked) shapes.push(...lock(cx(i) + cw - 11, y + 21 - 11, 9));
     });
   });
   return shapes;
@@ -1595,11 +1592,26 @@ export function glimpseOf(key, camp, f = 0) {
   return draw ? draw(camp, f) : glimpse([]);
 }
 
-/** A card's name as a screen reader says it: with what its picture says in words alone. */
-export function spokenName(key, label, camp) {
-  return key === "electiveSeats" && camp.seatsUnread
-    ? `${label}. ${SEATS_UNREAD}.`
-    : label;
+/**
+ * A card's name as a screen reader says it: with what its picture says in words alone, and with
+ * the small tag shown beside its name (the year, the week), so the name holds every word the
+ * card's label shows (WCAG 2.5.3, Label in Name). small: what smallOf gave, or null.
+ */
+export function spokenName(key, label, camp, t, small = null) {
+  const name = small ? `${label}, ${small.toLowerCase()}` : label;
+  if (key === "electiveSeats" && camp.seatsUnread) {
+    return `${name}. ${SEATS_UNREAD}.`;
+  }
+  if (key === "weeks" && camp.weeks.length) {
+    // What the bars say: a week with a schedule is darker, one only set up lighter.
+    const done = camp.weeks.filter((w) => w.built).length;
+    const rest = camp.weeks.length - done;
+    // In the camp's word for a week, counted as the bars are: "2 weeks with a schedule".
+    const weeks = (n) =>
+      `${n} ${(n === 1 ? t?.s("Week") : t?.p("Week"))?.toLowerCase() || (n === 1 ? "week" : "weeks")}`;
+    return `${name}. ${weeks(done)} with a schedule${rest ? `, ${weeks(rest)} set up without one` : ""}.`;
+  }
+  return name;
 }
 
 /** The small mono tag beside a card's name: the season's year, the week a schedule shows. */

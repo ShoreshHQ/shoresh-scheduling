@@ -36,14 +36,14 @@
   left: 0;
   right: 0;
   height: 3px;
-  border-radius: 2px;
-  background: var(--slds-g-color-border-base-1, #e5e5e5);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-edge);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--scheduler-primary);
+  background: var(--scheduler-color-highlight);
   transition: width 140ms ease-out;
 }
 
@@ -54,9 +54,8 @@
 }
 
 .busy-text {
-  font-family: var(--slds-g-font-family-monospace, monospace);
-  font-size: 12px;
-  color: var(--scheduler-text-secondary);
+  color: var(--scheduler-text-1);
+  font-weight: 500;
 }
 
 /* Someone else saved the week first: the sentence on the caution tint, and Reload. */
@@ -72,13 +71,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 60px 16px;
+  gap: var(--scheduler-s3);
+  padding: var(--scheduler-s6) var(--scheduler-space-pad);
 }
 
 .start-title {
-  font-size: 16px;
+  margin: 0;
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
+  color: var(--scheduler-text-1);
 }
 
 /* Until a long build says how far it has got: a short stripe that moves along the track

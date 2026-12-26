@@ -105,7 +105,6 @@
             <c-rail-pop
               label="Build"
               menu
-              mark={lookMarked}
               alternative-text={menuName}
               onselect={handleMenuSelect}
               ontoggle={handleMenuToggle}
@@ -116,7 +115,6 @@
               <template lwc:if={showChecks}>
                 <c-rail-sub
                   label={lookWords}
-                  mark={lookMarked}
                   hidden={nothingToLookAt}
                   data-pop-rows={lookRow}
                   data-rail-sub
@@ -127,10 +125,13 @@
                     terms={terms}
                     measure={measure}
                     by-hand={byHand}
+                    setup-changed={setupChanged}
+                    onmatchsetup={handleMatchSetup}
                     schedule-id={checksScheduleId}
                     reset-key={checksResetKey}
                     onlookchange={handleLookChange}
                     onlooked={handleLooked}
+                    onsaid={handleChecksSaid}
                     onlocate={handleLocate}
                     onshowactivity={handleShowActivity}
                     data-id="checks"
@@ -574,7 +575,8 @@
         <div class="drawer-zone" style={sheetStyle}>
           <c-build-palette
             tiles={tiles}
-            under={underCount}
+            short={shortActivities}
+            short-only={isShortOnly}
             columns={drawerColumns}
             heading={paletteHeading}
             filter={filter}
@@ -587,6 +589,7 @@
             onpickelective={handlePickElective}
             onelectivedragstart={handleElectiveDragStart}
             onfilter={handleFilter}
+            onshortonly={handleShortOnly}
             onpickactivity={handlePickActivity}
             onactivitydragstart={handleActivityDragStart}
             onpickevent={handlePickEvent}
@@ -696,7 +699,7 @@
                 >{option.label}</span
               >
               <template lwc:if={option.tag}>
-                <c-dot label={option.tag} open={option.highlighted}></c-dot>
+                <span data-id="option-tag">{option.tag}</span>
               </template>
             </li>
           </template>

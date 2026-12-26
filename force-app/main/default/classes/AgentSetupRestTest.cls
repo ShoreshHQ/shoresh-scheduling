@@ -5,32 +5,6 @@
  */
 @IsTest
 private class AgentSetupRestTest {
-  /** One request to a door in the season named; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static String seasonName() {
     return [
       SELECT Name
@@ -67,7 +41,7 @@ private class AgentSetupRestTest {
       Id swim = GeneratedTestData.ids.get('Swim');
       List<Id> panelSawWho = new List<Id>{ groupNamed('Group A') };
       Test.startTest();
-      List<Object> ai = ask(
+      List<Object> ai = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -117,12 +91,12 @@ private class AgentSetupRestTest {
       String season = seasonName();
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadActivityRules(),
         'GET',
         new Map<String, Object>{ 'season' => season, 'name' => 'swim' }
       );
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -141,7 +115,7 @@ private class AgentSetupRestTest {
         }
       );
       // Read back as one line; sent back so, it is what was seen (line breaks and all).
-      List<Object> again = ask(
+      List<Object> again = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -157,7 +131,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> notesAgain = ask(
+      List<Object> notesAgain = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -171,7 +145,7 @@ private class AgentSetupRestTest {
       );
       // The director changed who can do it on the panel since the AI read it.
       update as user new Activity__c(Id = swim, SameDivisionOnly__c = false);
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -181,7 +155,7 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'same_division_only' => 'yes' }
         }
       );
-      List<Object> casing = ask(
+      List<Object> casing = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -191,7 +165,7 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'notes' => 'towels' }
         }
       );
-      List<Object> unseen = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -200,7 +174,7 @@ private class AgentSetupRestTest {
           'fields' => new Map<String, Object>{ 'notes' => 'x' }
         }
       );
-      List<Object> nobody = ask(
+      List<Object> nobody = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -294,7 +268,7 @@ private class AgentSetupRestTest {
       TestData.timeBlock(GeneratedTestData.ids.get('Main'), 'Lunch!', 15);
       String season = seasonName();
       Test.startTest();
-      List<Object> exact = ask(
+      List<Object> exact = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -306,7 +280,7 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'when_it_runs' => 'whenever' }
         }
       );
-      List<Object> both = ask(
+      List<Object> both = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -345,7 +319,7 @@ private class AgentSetupRestTest {
       String season = seasonName();
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -360,13 +334,13 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'when_it_runs' => 'whenever' }
         }
       );
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadActivityRules(),
         'GET',
         new Map<String, Object>{ 'season' => season, 'name' => 'Swim' }
       );
       // Seen in another order and case is what was read.
-      List<Object> back = ask(
+      List<Object> back = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -378,7 +352,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -392,7 +366,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> noBox = ask(
+      List<Object> noBox = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -445,7 +419,7 @@ private class AgentSetupRestTest {
       GeneratedTestData.camp();
       String season = seasonName();
       Test.startTest();
-      List<Object> added = ask(
+      List<Object> added = AgentAskFirstTestCalls.ask(
         new AgentAddSetup(),
         'POST',
         new Map<String, Object>{
@@ -455,7 +429,7 @@ private class AgentSetupRestTest {
           'fields' => new Map<String, Object>{ 'notes' => 'Archery certified' }
         }
       );
-      List<Object> renamed = ask(
+      List<Object> renamed = AgentAskFirstTestCalls.ask(
         new AgentRenameSetup(),
         'POST',
         new Map<String, Object>{
@@ -465,7 +439,7 @@ private class AgentSetupRestTest {
           'new_name' => 'Dana Levi'
         }
       );
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSetup(),
         'GET',
         new Map<String, Object>{
@@ -516,7 +490,7 @@ private class AgentSetupRestTest {
       );
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -528,12 +502,12 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'who_leads_it' => 'nobody' }
         }
       );
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadActivityRules(),
         'GET',
         new Map<String, Object>{ 'season' => season, 'name' => 'Swim' }
       );
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -543,7 +517,7 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'who_leads_it' => '["Dana"]' }
         }
       );
-      List<Object> stranger = ask(
+      List<Object> stranger = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -593,7 +567,7 @@ private class AgentSetupRestTest {
       .Camp__c;
       Season__c empty = TestData.season(campId, 'Fill test summer');
       Test.startTest();
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentFillWeeks(),
         'POST',
         new Map<String, Object>{
@@ -610,7 +584,7 @@ private class AgentSetupRestTest {
         WHERE Season__c = :empty.Id
         WITH SYSTEM_MODE
       ];
-      List<Object> filled = ask(
+      List<Object> filled = AgentAskFirstTestCalls.ask(
         new AgentFillWeeks(),
         'POST',
         new Map<String, Object>{
@@ -621,7 +595,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> twice = ask(
+      List<Object> twice = AgentAskFirstTestCalls.ask(
         new AgentFillWeeks(),
         'POST',
         new Map<String, Object>{
@@ -678,11 +652,19 @@ private class AgentSetupRestTest {
         'name' => 'Flagpole'
       };
       Test.startTest();
-      List<Object> read = ask(new AgentReadSetup(), 'GET', flagpoleIs);
+      List<Object> read = AgentAskFirstTestCalls.ask(
+        new AgentReadSetup(),
+        'GET',
+        flagpoleIs
+      );
       Map<String, Object> change = flagpoleIs.clone();
       change.put('fields', new Map<String, Object>{ 'early_day' => 'Day 3' });
       change.put('seen', new Map<String, Object>{ 'early_day' => 'Day 2' });
-      List<Object> changed = ask(new AgentChangeSetup(), 'POST', change);
+      List<Object> changed = AgentAskFirstTestCalls.ask(
+        new AgentChangeSetup(),
+        'POST',
+        change
+      );
       Test.stopTest();
 
       Assert.isTrue(
@@ -703,6 +685,47 @@ private class AgentSetupRestTest {
     }
   }
 
+  // A date that doesn't exist is refused through Change in setup, never moved to one that does.
+  @IsTest
+  static void aWeeksDateThatDoesNotExistIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id week = GeneratedTestData.ids.get('Week 1');
+      Date first = [
+        SELECT StartDate__c
+        FROM Week__c
+        WHERE Id = :week
+        WITH SYSTEM_MODE
+      ]
+      .StartDate__c;
+      Test.startTest();
+      List<Object> refused = AgentAskFirstTestCalls.ask(
+        new AgentChangeSetup(),
+        'POST',
+        new Map<String, Object>{
+          'season' => seasonName(),
+          'kind' => 'week',
+          'name' => 'Week 1',
+          'fields' => new Map<String, Object>{ 'start_date' => '2026-02-30' },
+          'seen' => new Map<String, Object>{
+            'start_date' => String.valueOf(first)
+          }
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1]).contains('as a date like'),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(
+        first,
+        [SELECT StartDate__c FROM Week__c WHERE Id = :week WITH SYSTEM_MODE]
+        .StartDate__c
+      );
+    }
+  }
+
   @IsTest
   static void notesWithLineBreaksAndGroupsThatFitAsTheTableHasThem() {
     System.runAs(TestData.scheduler()) {
@@ -714,7 +737,7 @@ private class AgentSetupRestTest {
         Notes__c = 'Deep end\nShallow end'
       );
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSetup(),
         'GET',
         new Map<String, Object>{
@@ -726,7 +749,7 @@ private class AgentSetupRestTest {
       String notes = String.valueOf(read[1])
         .substringAfter('notes: ')
         .substringBefore('; runs_in: ');
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -737,7 +760,7 @@ private class AgentSetupRestTest {
           'seen' => new Map<String, Object>{ 'notes' => notes }
         }
       );
-      List<Object> none = ask(
+      List<Object> none = AgentAskFirstTestCalls.ask(
         new AgentAddSetup(),
         'POST',
         new Map<String, Object>{
@@ -775,7 +798,7 @@ private class AgentSetupRestTest {
       String season = seasonName();
       Id groupA = GeneratedTestData.ids.get('Group A');
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSetup(),
         'GET',
         new Map<String, Object>{
@@ -785,7 +808,7 @@ private class AgentSetupRestTest {
         }
       );
       // Week 3 back on, Week 2 off: as ticking and unticking on the table.
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -806,7 +829,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -821,7 +844,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> unseen = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -833,7 +856,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> nowhere = ask(
+      List<Object> nowhere = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -908,7 +931,7 @@ private class AgentSetupRestTest {
       Id groupB = GeneratedTestData.ids.get('Group B');
       update as user new Group__c(Id = groupB, Name = 'Bunk 4, boys');
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSetup(),
         'GET',
         new Map<String, Object>{
@@ -917,7 +940,7 @@ private class AgentSetupRestTest {
           'name' => 'Rest'
         }
       );
-      List<Object> covered = ask(
+      List<Object> covered = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{
@@ -932,7 +955,7 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> who = ask(
+      List<Object> who = AgentAskFirstTestCalls.ask(
         new AgentChangeActivityRules(),
         'POST',
         new Map<String, Object>{
@@ -946,13 +969,13 @@ private class AgentSetupRestTest {
           }
         }
       );
-      List<Object> whoRead = ask(
+      List<Object> whoRead = AgentAskFirstTestCalls.ask(
         new AgentReadActivityRules(),
         'GET',
         new Map<String, Object>{ 'season' => season, 'name' => 'Swim' }
       );
       // Seen with other capitals is not what it holds: refused.
-      List<Object> casing = ask(
+      List<Object> casing = AgentAskFirstTestCalls.ask(
         new AgentChangeSetup(),
         'POST',
         new Map<String, Object>{

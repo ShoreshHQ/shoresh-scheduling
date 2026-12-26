@@ -61,7 +61,7 @@ ul {
   display: block;
   height: var(--scheduler-s2);
   margin: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
-  border-radius: 2px;
+  border-radius: var(--scheduler-radius);
   background: var(--scheduler-surface-drawer);
   box-shadow: var(--scheduler-well-in);
   overflow: hidden;
@@ -87,10 +87,6 @@ ul {
 .line .scheduler-pop-end {
   flex-shrink: 0;
   white-space: nowrap;
-}
-
-.mark {
-  transform: translateY(-3px);
 }
 
 /* A line to look at can be long: it wraps, one item tall at least. */

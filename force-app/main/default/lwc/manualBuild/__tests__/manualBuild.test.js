@@ -111,7 +111,7 @@ async function type(element, text) {
 }
 
 const optionLabels = (element) =>
-  qa(element, '[role="option"]').map((o) => o.textContent.trim());
+  qa(element, '[role="option"] .option-label').map((o) => o.textContent.trim());
 
 /** What the server answers after an edit: the draft as it now is. */
 const answer = (items, rows, conflicts = []) => ({
@@ -265,9 +265,11 @@ describe("c-manual-build", () => {
     expect(note.textContent).toContain("Rest · Bunk 2 · Monday");
     // Two bunks can share a name: both are listed.
     expect(note.querySelectorAll("li")).toHaveLength(2);
-    const dot = note.querySelector("c-dot");
-    expect(dot.label).toBe("Not placed: the cell was taken");
-    expect(dot.focusable).toBe(true);
+    // Said in plain words, with no dot (Greg, 2026-12-26).
+    expect(note.querySelector("c-dot")).toBeNull();
+    expect(note.querySelector('[data-id="not-placed-words"]').textContent).toBe(
+      "Not placed: the cell was taken"
+    );
   });
 
   it("names what a special day it shows had no room for", async () => {
@@ -354,45 +356,23 @@ describe("c-manual-build", () => {
     ).toBe("Bunk 2 · Monday · Period 2");
   });
 
-  it("an activity not set up for the bunk is offered last, with a dot", async () => {
+  it("an activity not set up for the bunk is offered last, its words plain beside it, with no dot", async () => {
     getDraft.mockResolvedValue(draft());
     const element = await render();
     await press(cell(element, "1-1"), "Enter");
     expect(optionLabels(element)).toEqual(["Boating", "Soccer", "Swim"]);
-    const dots = qa(element, '[role="option"] c-dot');
-    expect(dots.map((d) => d.label)).toEqual(["Not set up for Bunk 2"]);
+    expect(qa(element, '[role="option"] c-dot')).toHaveLength(0);
+    const tags = qa(element, '[role="option"] [data-id="option-tag"]');
+    expect(tags.map((t) => t.textContent)).toEqual(["Not set up for Bunk 2"]);
   });
 
-  it("arrowing to an option with a dot shows its words; screen readers hear them in the option", async () => {
+  it("screen readers hear an option's words in the option itself", async () => {
     getDraft.mockResolvedValue(draft());
     const element = await render();
     await press(cell(element, "1-1"), "Enter");
-    const input = await type(element, "sw");
+    await type(element, "sw");
     const option = q(element, '[role="option"]');
-    const dot = option.querySelector("c-dot");
-    // The option is the highlighted one, so its dot's words show.
-    expect(option.getAttribute("aria-selected")).toBe("true");
-    expect(dot.open).toBe(true);
-    expect(
-      dot.shadowRoot.querySelector('[data-id="dot-words"]').textContent
-    ).toBe("Not set up for Bunk 2");
-    await type(element, "s");
-    await press(input, "ArrowDown");
-    expect(dot.open).toBe(true);
-  });
-
-  it("Escape on a dot's words closes the words only, not the typing box", async () => {
-    getDraft.mockResolvedValue(draft());
-    const element = await render();
-    await press(cell(element, "1-1"), "Enter");
-    const input = await type(element, "sw");
-    const dot = q(element, '[role="option"] c-dot');
-    expect(dot.shadowRoot.querySelector('[data-id="dot-tip"]')).not.toBeNull();
-    await press(input, "Escape");
-    expect(dot.shadowRoot.querySelector('[data-id="dot-tip"]')).toBeNull();
-    expect(q(element, '[data-id="slot-editor"]')).not.toBeNull();
-    await press(input, "Escape");
-    expect(q(element, '[data-id="slot-editor"]')).toBeNull();
+    expect(option.textContent).toContain("Not set up for Bunk 2");
   });
 
   it("Delete clears a placed slot; Open is offered when typing into a filled one", async () => {

@@ -1200,9 +1200,8 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
    only those on the grid now (_not at camp_, _not set up yet_, _removed_), and none when there
    are none. The Schedules page's own legend goes too (it described the old colours).
 6. **The drawer** replaces the activity list on the left. It is its own zone under the grid,
-   below the hairline, on the grid's columns: the time column holds **N under** (set like a rail
-   total, `measureWeek`'s under count, the counter's number) and the Filter box; each column
-   holds a tile. **More activities than columns wrap** onto more rows of the same columns. Chosen
+   below the hairline, on the grid's columns: the time column holds the Filter box (until
+   2026-12-25 with _N short_ over it; now see **Short of Goal** below); each column holds a tile. **More activities than columns wrap** onto more rows of the same columns. Chosen
    over scrolling sideways because wrapping keeps every activity in view and in the Tab order,
    keeps each tile under a column, and needs no hidden scroll a director has to discover; a camp
    with many activities gets a taller drawer, and Filter narrows it. With many bunks the grid
@@ -1212,6 +1211,15 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      the counter's words (_3 of 4_; the counter's over row for one over, _4 of 3_; _2 placed_
      with no goal, or once past it, since _2 of 1_ would read as over). A screen reader hears
      the name, those words and _Over its weekly limit_ on the tile always.
+   - **Short of Goal** (Greg 2026-12-25: "can we just put that in the filter option?",
+     then "Pop it to the box. Not outside"). Pressing into Filter opens the box itself downward,
+     over nothing and moving nothing, on one choice: _Short_ and how many activities are, only when
+     any is. Chosen, the box at its own size says _Short_ (its full words read out and on hover) with a × that
+     takes it off; the drawer holds only those
+     activities, each showing how far it is (_3 of 4_) without the pointer, no special event or
+     elective set. Typing starts a filter in its place. The number is of activities, so it equals the tiles shown
+     (`measureWeek`'s under count adds up what each is missing). When the last one is placed it
+     takes itself off.
    - **Order:** activities under their goal first, then the rest, each by name (the desktop
      lists still needed first).
    - **What it counts:** Daily View the camp, by `measureWeek` (the counter's numbers: a bunk
@@ -1253,7 +1261,7 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
 Checked by Jest: `shoreshScheduleGrid.test.js` (times only with the block for screen readers,
 names only, the slim row and when it stays whole, Open's name, the marks' words, the quiet line,
 the corner, hover and focus outlines, a held activity's outlines and fits only on Open cells, Up
-and Down through a slim row), `shoreshBuildPalette.test.js` (N under, tiles on the columns, name
+and Down through a slim row), `shoreshBuildPalette.test.js` (Filter's list, tiles on the columns, name
 only, the corner, placed of goal on hover, focus and hold, every event, axe), `counts.test.js`
 (the order, the counter's words, over, one bunk, at the limit, past the goal, Filter),
 `shoreshWeekChecks.test.js` (Accept on each kind of line and none on a clash, it hides and says
@@ -1463,7 +1471,9 @@ and 4 to 8 for where things are; what each control does and says is unchanged.
    Day…, the options tried, Start Over), after what there is to know: **Why**, the counter's list,
    and **Movement**, the changes of area, which is never marked. A row that opens a list opens it
    beside the menu (`c-rail-sub`).
-4. **What needs a look is marked on Build**, and its spoken name says what. The mark takes no room. On
+4. **What needs a look is said in Build's spoken name**, with no mark on the button (Greg, 2026-12-26:
+   "take off the dot that shows on the top nav bar on schedules for things needing a look"; it was a
+   mark that took no room). On
    Manual Build only a problem marks it (over, to look at, a note): Open and short are the week not
    done yet, and are counted in the menu.
 5. **Publish holds what takes the week out**: Publish (or when it was published, and Unpublish), then
@@ -1512,3 +1522,14 @@ goals or limits (the desktop's grey 0 is gone). A zero that asks for attention i
 (CORE-6.13), so the counter shows its under line (since W2 worded _N short_) and _N over_ only
 when there is one, on screen and in what the AI connector reads; a camp's typed minimum of 0 is a
 value and still shows.
+
+## Amendment (2026-12-26, one dot on the schedule screens)
+
+Greg, 2026-12-26: "see the dot on music in this picture - it goes. the only dot I want to see is the
+one on publish". Every bronze dot this ADR promises on Manual Build (parts 3, 6, 20 and the typing
+box's _Not set up for <bunk>_ option, the not-placed and left-out lists, the drawer tiles' over
+dot) is no longer drawn; the schedule screens show no dot but Publish's "Changed since published".
+Each one's words are kept without a dot: the Why list names each problem and takes you to its cell;
+the not-placed and left-out lists open with their words; the option says _Not set up for <bunk>_
+beside its name; a tile says it is over its limit in its spoken name. See ADR 0015's amendment of
+the same date and CORE-6.14.

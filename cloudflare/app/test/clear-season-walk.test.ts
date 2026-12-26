@@ -63,7 +63,7 @@ describe("Clear on a season of eight weeks, walked", () => {
           if (nth > 0) {
             await pickWeek(page, nth);
           }
-          await page.locator(`${id("generate")} button`).click();
+          await page.locator(id("generate")).click();
           await cells.first().waitFor();
           await page.waitForTimeout(900);
         }

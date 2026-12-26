@@ -192,11 +192,7 @@
         <template lwc:if={opened}>
           <template lwc:if={notPlaced}>
             <div class="not-placed" role="status" data-id="not-placed">
-              <c-dot
-                label="Not placed: the cell was taken"
-                focusable
-                data-id="not-placed-dot"
-              ></c-dot>
+              <p data-id="not-placed-words">Not placed: the cell was taken</p>
               <ul>
                 <template for:each={notPlaced} for:item="line">
                   <li key={line.key}>{line.text}</li>
