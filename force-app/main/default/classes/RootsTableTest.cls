@@ -686,7 +686,12 @@ private class RootsTableTest {
           );
         }
       }
-      Database.insert(days, AccessLevel.SYSTEM_MODE);
+      PublishedGuard.allow();
+      try {
+        Database.insert(days, AccessLevel.SYSTEM_MODE);
+      } finally {
+        PublishedGuard.done();
+      }
       Test.startTest();
       Integer cpu = Limits.getCpuTime();
       Integer rows = Limits.getQueryRows();

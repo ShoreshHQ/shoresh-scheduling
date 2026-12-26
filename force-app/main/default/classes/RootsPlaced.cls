@@ -12,6 +12,19 @@ public with sharing class RootsPlaced {
   /** Kinds laid down from setup, not placed by anyone (ScheduleGrid: F fixed, R recurring). */
   private static final Set<String> FROM_SETUP = new Set<String>{ 'F', 'R' };
 
+  /**
+   * How an item of a kind placed by someone starts in the stored text ([kind, id, name]: the quote
+   * inside a name is escaped, so these cannot come from one). Of ScheduleGridRules' kinds, all but
+   * F and R.
+   */
+  private static final List<String> PLACED_KINDS = new List<String>{
+    '["A"',
+    '["E"',
+    '["D"',
+    '["S"',
+    '["T"'
+  };
+
   /** The schedules, of those given, that hold at least one placed cell. */
   public static Set<Id> among(List<Schedule__c> schedules) {
     Set<Id> placed = new Set<Id>();
@@ -32,30 +45,59 @@ public with sharing class RootsPlaced {
     return placed;
   }
 
-  /** Whether one saved day (or part of one, each part a whole grid of its own) has a placed cell. A blank one has none; one that can't be read has. */
+  /**
+   * Whether one saved day (or part of one, each part a whole grid of its own) has a placed cell. A
+   * blank one has none; one that can't be read has. Read as plain JSON, not through ScheduleGrid
+   * (whose checks of every cell cost about twelve times as much): which items are not from setup,
+   * and only then whether a cell names one. The format is ScheduleGrid.toText's: items under "i"
+   * as [kind, id, name], rows under "r" as comma-joined cells (empty, an item's 1-based number, or ^).
+   */
   @TestVisible
   private static Boolean holds(String text) {
     // A day with no grid text holds nothing (a blank is not something saved).
     if (String.isBlank(text)) {
       return false;
     }
-    ScheduleGrid grid;
+    // The quick answer, for the many days where only what setup lays down is there: the text names
+    // no item of a placed kind, so there is nothing to parse (a full parse of every day cost over
+    // 10 ms each on a camp's size, measured on the test org).
+    // Text that is not shaped like a grid is not given the quick answer: it is unreadable below.
+    Boolean mayHold =
+      !(text.startsWith('{') &&
+      text.endsWith('}') &&
+      text.contains('"i":[') &&
+      text.contains('"r":['));
+    for (String mark : PLACED_KINDS) {
+      mayHold = mayHold || text.contains(mark);
+    }
+    if (!mayHold) {
+      return false;
+    }
+    Set<String> placedItems = new Set<String>();
+    List<Object> rows;
     try {
-      grid = ScheduleGrid.fromText(text);
+      Map<String, Object> raw = (Map<String, Object>) JSON.deserializeUntyped(
+        text
+      );
+      Integer at = 0;
+      for (Object item : (List<Object>) raw.get('i')) {
+        at++;
+        if (!FROM_SETUP.contains(String.valueOf(((List<Object>) item)[0]))) {
+          placedItems.add(String.valueOf(at));
+        }
+      }
+      if (placedItems.isEmpty()) {
+        return false;
+      }
+      rows = (List<Object>) raw.get('r');
     } catch (Exception e) {
       // Something was saved there; its own screen says why it can't be read.
       return true;
     }
-    for (List<String> row : grid.rows) {
-      for (String cell : row) {
-        if (String.isBlank(cell) || cell == ScheduleGrid.CARRIES_ON) {
-          continue;
-        }
-        Integer at = Integer.valueOf(cell) - 1;
-        if (at >= 0 && at < grid.items.size()) {
-          if (!FROM_SETUP.contains(grid.items[at].kind)) {
-            return true;
-          }
+    for (Object row : rows) {
+      for (String cell : String.valueOf(row).split(',')) {
+        if (placedItems.contains(cell)) {
+          return true;
         }
       }
     }

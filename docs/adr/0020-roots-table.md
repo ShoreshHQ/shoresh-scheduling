@@ -98,7 +98,7 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
 
 3. **One request for the whole table.** Twelve cards are drawn from the season's setup the page
    has already read (`SeasonSetupController`), so they cost nothing. The rest (which weeks have a
-   schedule, one query more for `RootsPlaced`, which reads each day's grid as a stream, the two drafts' day, seats, versions) is one call, `RootsController.getTable`
+   schedule, one query more for `RootsPlaced`, which reads each day's grid as a stream and parses only a day that names an item of a placed kind (measured on the test org at 15 weeks, 4 programs, 6 days, draft and published: 94 ms of CPU, 849 rows), the two drafts' day, seats, versions) is one call, `RootsController.getTable`
    (`RootsTable`, with `RootsGlimpses` and `RootsSeats`; `with sharing`, every query `WITH USER_MODE`): a fixed number of queries whatever the size of
    the camp (R2 adds, from the same queries, the weeks close at hand and the offerings kept below
    their minimum, for the hand; since ELECT-4.11 the seats card reads its run as Elective seats
