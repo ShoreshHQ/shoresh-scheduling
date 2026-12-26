@@ -37,40 +37,133 @@
     var(--scheduler-surface-shelf);
 }
 
-/* "7 under", set like a rail total, and the Filter box; or the events' word, quiet as a heading. */
+/* Its box open: over the row of events under it. */
+.head_open {
+  z-index: 2;
+}
+
+/* The Filter box; or the events' word, quiet as a heading. */
 .head-in {
   box-sizing: border-box;
   min-height: var(--scheduler-tile-h);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--scheduler-s1);
   padding-left: var(--scheduler-space-control-x);
   color: var(--scheduler-text-2);
 }
 
-.under {
-  display: inline-flex;
-  gap: var(--scheduler-space-word);
-  white-space: nowrap;
+.box {
+  position: relative;
+  border-radius: var(--scheduler-s1);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
 }
 
-.under b {
+.box_focus {
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+/* The × at the box's end, while it says "Short". */
+.short-off {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-s1);
+  background: transparent;
   color: var(--scheduler-text-1);
-  font-weight: 500;
+  cursor: pointer;
+}
+
+.short-off:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.short-off:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.short-off svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Open, the box grows downward over the drawer's own foot: what is typed stays where it was, and
+   so do the tiles. Both lines together are no taller than a tile. */
+.box {
+  --list-h: min(24px, calc(var(--scheduler-tile-h) - 24px));
+}
+
+.box_open {
+  margin-bottom: calc(-1 * var(--list-h));
+}
+
+.list-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--list-h);
+  padding: 0 var(--scheduler-s1);
+  border-radius: var(--scheduler-s1);
+  color: var(--scheduler-text-1);
+  cursor: pointer;
+}
+
+/* On a small screen the line is under 24 px: a finger has that much all the same (WCAG 2.5.8), out
+   to the box's focus ring. */
+.list-row::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--list-h) - 24px) / 2)) 0;
+}
+
+.list-row:hover,
+.list-row_on {
+  background: var(--scheduler-color-primary-50);
+}
+
+/* Under the arrow keys: the line a menu row has there, and one of the system's in high contrast. */
+.list-row_on {
+  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
+}
+
+@media (forced-colors: active) {
+  .list-row_on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.count {
+  color: var(--scheduler-text-2);
   font-variant-numeric: tabular-nums;
 }
 
 .filter {
   box-sizing: border-box;
+  display: block;
   width: 100%;
   height: 24px;
   margin: 0;
   padding: 0 var(--scheduler-s1);
   border: 0;
-  border-radius: var(--scheduler-s1);
-  background: var(--scheduler-surface-drawer);
-  box-shadow: var(--scheduler-well-in);
+  background: transparent;
   color: var(--scheduler-text-1);
   font: inherit;
 }
@@ -79,9 +172,18 @@
   color: var(--scheduler-text-2);
 }
 
+/* "Short" is a choice made, not a hint. */
+.filter_short {
+  padding-right: 24px;
+}
+
+.filter_short::placeholder {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
 .filter:focus-visible {
   outline: none;
-  box-shadow: var(--scheduler-focus-ring);
 }
 
 .tiles {

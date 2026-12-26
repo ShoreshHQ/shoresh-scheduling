@@ -4,7 +4,7 @@ Mock-up: `manual-build.html` (`#a`, `#b`, `#hover-swim`, `#hold-archery`). Rende
 
 ## 1. "Under" means one thing
 
-The drawer's label is now "7 under", set like a rail total (number medium, word regular), the same words as the counter's dropdown ("7 under"). Each tile says "1 under" / "1 over" instead of "1 left". The 7 is computed from the same goals as the counter, so the two can never disagree.
+(Since 2026-12-25 the drawer has no label: how many activities are short is a choice in Filter, ADR 0008 part 8.) The drawer's label is now "7 under", set like a rail total (number medium, word regular), the same words as the counter's dropdown ("7 under"). Each tile says "1 under" / "1 over" instead of "1 left". The 7 is computed from the same goals as the counter, so the two can never disagree.
 
 ## 2. The rail uses the full width
 

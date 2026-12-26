@@ -49,6 +49,11 @@
   padding: var(--scheduler-space-pad);
 }
 
+/* Filter's box opens over this inset: with room for it, nothing there has to scroll. */
+.drawer-zone {
+  padding-bottom: max(var(--scheduler-space-pad), 12px);
+}
+
 /* Activity View's cards: the one raised look, on the grid's surface. */
 .cards {
   display: grid;

@@ -36,7 +36,7 @@ function render(props = {}) {
   });
   Object.assign(element, {
     tiles: TILES,
-    under: 3,
+    short: 1,
     columns: 7,
     heading: "Activities",
     ...props
@@ -57,9 +57,8 @@ describe("c-build-palette (the drawer)", () => {
     }
   });
 
-  it("says N under in the time column, then one tile per activity on the grid's columns, its name only", () => {
+  it("has one tile per activity on the grid's columns, its name only", () => {
     const element = render();
-    expect(q(element, '[data-id="drawer-under"]').textContent).toBe("3short");
     expect(
       q(element, '[data-id="drawer-tiles"]').getAttribute("style")
     ).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
@@ -202,6 +201,169 @@ describe("c-build-palette (the drawer)", () => {
     expect(outside).not.toHaveBeenCalled();
     press("s");
     expect(outside).toHaveBeenCalledTimes(1);
+  });
+
+  describe("Filter's list", () => {
+    const box = (element) => q(element, '[data-id="palette-filter"]');
+    const list = (element) => q(element, '[data-id="filter-list"]');
+    const row = (element) => q(element, '[data-id="short-only"]');
+    const chosen = (element) => {
+      const told = jest.fn();
+      element.addEventListener("shortonly", told);
+      return () => told.mock.calls.map(([{ detail }]) => detail);
+    };
+    const press = async (element, key) => {
+      const event = new KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      });
+      box(element).dispatchEvent(event);
+      await flush();
+      return event;
+    };
+    const opened = async (props) => {
+      const element = render(props);
+      box(element).focus();
+      await flush();
+      return element;
+    };
+
+    it("opens as the box is pressed into, with one choice and its count", async () => {
+      const element = render();
+      expect(list(element).hidden).toBe(true);
+      box(element).focus();
+      await flush();
+      expect(list(element).hidden).toBe(false);
+      expect(box(element).getAttribute("aria-expanded")).toBe("true");
+      const options = qa(element, '[role="option"]');
+      expect(options.map((o) => o.textContent)).toEqual(["Short1"]);
+      expect(options[0].getAttribute("aria-label")).toBe("Short of Goal: 1");
+      expect(options[0].title).toBe("Short of Goal");
+      // Inside the box, under what is typed.
+      expect(q(element, '[data-id="filter-box"]').contains(list(element))).toBe(
+        true
+      );
+      box(element).blur();
+      await flush();
+      expect(list(element).hidden).toBe(true);
+    });
+
+    it("with nothing short is only the box", async () => {
+      const element = await opened({ short: 0 });
+      await press(element, "ArrowDown");
+      expect(list(element).hidden).toBe(true);
+      expect(row(element)).toBeNull();
+      expect(box(element).getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("a press chooses it, and focus stays in the box", async () => {
+      const element = await opened();
+      const told = chosen(element);
+      const down = new MouseEvent("mousedown", { cancelable: true });
+      row(element).dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      row(element).click();
+      await flush();
+      expect(told()).toEqual([{ on: true }]);
+      expect(list(element).hidden).toBe(true);
+    });
+
+    it("the arrows and Enter choose it; Enter alone doesn't", async () => {
+      const element = await opened();
+      const told = chosen(element);
+      await press(element, "Enter");
+      expect(told()).toEqual([]);
+      await press(element, "ArrowDown");
+      expect(box(element).getAttribute("aria-activedescendant")).toBe(
+        row(element).id
+      );
+      expect(row(element).getAttribute("aria-selected")).toBe("true");
+      await press(element, "Enter");
+      expect(told()).toEqual([{ on: true }]);
+      expect(element.shadowRoot.activeElement).toBe(box(element));
+    });
+
+    it("Escape closes the list and no more; the next one is the page's", async () => {
+      const element = await opened();
+      const outside = jest.fn();
+      element.addEventListener("keydown", outside);
+      const event = await press(element, "Escape");
+      expect(list(element).hidden).toBe(true);
+      // Else the box would empty what was typed.
+      expect(event.defaultPrevented).toBe(true);
+      expect(outside).not.toHaveBeenCalled();
+      expect(element.shadowRoot.activeElement).toBe(box(element));
+      await press(element, "Escape");
+      expect(outside).toHaveBeenCalledTimes(1);
+      await press(element, "ArrowDown");
+      expect(list(element).hidden).toBe(false);
+    });
+
+    it("typing closes it", async () => {
+      const element = await opened();
+      box(element).value = "s";
+      box(element).dispatchEvent(new CustomEvent("input"));
+      await flush();
+      expect(list(element).hidden).toBe(true);
+    });
+
+    it("chosen, the box says so, its name too, and every tile shows its numbers", async () => {
+      const element = await opened({ shortOnly: true, tiles: [TILES[0]] });
+      expect(box(element).placeholder).toBe("Short");
+      expect(box(element).title).toBe("Short of Goal");
+      expect(box(element).getAttribute("aria-label")).toBe(
+        "Filter activities, Short of Goal"
+      );
+      expect(
+        qa(element, '[data-id="tile-words"]').map((n) => n.textContent)
+      ).toEqual(["1 of 4"]);
+      // It is chosen: no list to choose it from.
+      expect(list(element).hidden).toBe(true);
+    });
+
+    it("its number is read out as it goes on, and not again as activities are placed", async () => {
+      const element = await opened({ short: 3 });
+      const said = () => q(element, '[data-id="short-said"]').textContent;
+      expect(said()).toBe("");
+      row(element).click();
+      element.shortOnly = true;
+      await flush();
+      expect(said()).toBe("Short of Goal: 3");
+      element.short = 2;
+      await flush();
+      expect(said()).toBe("Short of Goal: 3");
+    });
+
+    it("one ring goes round all of the box while the keys are in it", async () => {
+      const element = await opened();
+      const ring = () =>
+        q(element, '[data-id="filter-box"]').classList.contains("box_focus");
+      expect(ring()).toBe(true);
+      box(element).blur();
+      await flush();
+      expect(ring()).toBe(false);
+    });
+
+    it("its × takes it off, and focus goes to the box with no list opened", async () => {
+      const element = render({ shortOnly: true });
+      const told = chosen(element);
+      q(element, '[data-id="short-off"]').click();
+      element.shortOnly = false;
+      await flush();
+      expect(told()).toEqual([{ on: false }]);
+      expect(q(element, '[data-id="short-off"]')).toBeNull();
+      expect(box(element).placeholder).toBe("Filter");
+      expect(q(element, '[data-id="short-said"]').textContent).toBe("");
+      expect(element.shadowRoot.activeElement).toBe(box(element));
+      expect(list(element).hidden).toBe(true);
+    });
+
+    it("is accessible, open and chosen", async () => {
+      await expect(await opened()).toBeAccessible();
+      await expect(render({ shortOnly: true })).toBeAccessible();
+    });
   });
 
   it("is accessible", async () => {

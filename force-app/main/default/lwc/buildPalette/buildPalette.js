@@ -3,7 +3,7 @@ import { LightningElement, api } from "lwc";
 /**
  * Manual Build's drawer under the grid (docs/design/manual-build.html, wiki decisions 38 and 41,
  * ADR 0008 part 8), in place of the desktop's activity list on the left (ActivityPalette.jsx). In
- * the time column: "N under" (the week's measure, the counter's number) and the Filter box. On
+ * the time column: the Filter box. On
  * the grid's columns: one tile per activity, its name only, so each tile sits under a bunk; more
  * activities than columns wrap onto more rows of the same columns (every activity stays in view
  * and in the Tab order; nothing hides off to the side). An activity over its weekly limit carries
@@ -14,8 +14,12 @@ import { LightningElement, api } from "lwc";
  * down on a slot (a click, Space, or Enter from the keyboard). A placement dragged back onto the
  * drawer is taken out of the week.
  *
- * tiles: from the week editor's counts.js ({ id, name, over, words, said }). under: the "N
- * under" number. columns: how many columns the grid above has. heading: the camp's word for
+ * Pressing into Filter opens the box itself downward, when any activity is short, on one choice:
+ * "Short" and how many are (Greg 2026-12-25: "Pop it to the box. Not outside"). Chosen, the box says "Short", with a × that takes it off; the
+ * drawer then holds only those activities, each with its numbers. Typing starts a filter instead.
+ *
+ * tiles: from the week editor's counts.js ({ id, name, over, words, said }). short: how many
+ * activities are short of their goal; shortOnly: only they are shown. columns: how many columns the grid above has. heading: the camp's word for
  * activities. pickedId: the activity held (picked up or being dragged), if any.
  *
  * The season's special events have their own section at the end (decision 47.2; mockup
@@ -29,13 +33,18 @@ import { LightningElement, api } from "lwc";
  * mark before the name and "4 offerings" at its foot, picked or dragged as an event's is.
  * electives: [{ id, name, words, said }]; pickedElectiveId: the set held.
  *
- * Events: filter { value }, pickactivity { id }, activitydragstart { id }, pickevent { id },
+ * Events: filter { value }, shortonly { on }, pickactivity { id }, activitydragstart { id }, pickevent { id },
  * eventdragstart { id }, pickelective { id }, electivedragstart { id }, tilehover { id } (null
  * when the pointer or focus leaves the tile), removedrop { data }.
  */
+// The choice's words: read out and on hover, and as the box shows them, which is narrower.
+const SHORT_WORDS = "Short of Goal";
+const SHORT_IN_BOX = "Short";
+
 export default class BuildPalette extends LightningElement {
   @api tiles = [];
-  @api under = 0;
+  @api short = 0;
+  @api shortOnly = false;
   @api columns = 1;
   @api heading;
   @api filter = "";
@@ -49,8 +58,114 @@ export default class BuildPalette extends LightningElement {
   // The tile under the pointer or with keyboard focus: its numbers show.
   hoverId = null;
 
+  // Filter's list: asked for, and whether the arrow keys are on its choice.
+  listAsked = false;
+  shortRowOn = false;
+  focusBox = false;
+  boxFocus = false;
+  // How many were short as the choice went on.
+  countSaid = null;
+
+  renderedCallback() {
+    if (this.focusBox) {
+      this.focusBox = false;
+      this.find("palette-filter").focus();
+      this.closeList();
+    }
+  }
+
+  find(id) {
+    return this.template.querySelector(`[data-id="${id}"]`);
+  }
+
   get filterLabel() {
-    return `Filter ${String(this.heading || "").toLowerCase()}`;
+    const name = `Filter ${String(this.heading || "").toLowerCase()}`;
+    return this.shortOnly ? `${name}, ${SHORT_WORDS}` : name;
+  }
+  get filterWord() {
+    return this.shortOnly ? SHORT_IN_BOX : "Filter";
+  }
+  get filterHover() {
+    return this.shortOnly ? SHORT_WORDS : null;
+  }
+  get filterClass() {
+    return this.shortOnly ? "filter filter_short" : "filter";
+  }
+  get shortWords() {
+    return SHORT_WORDS;
+  }
+  get shortInBox() {
+    return SHORT_IN_BOX;
+  }
+  get shortOffName() {
+    return `Take off ${SHORT_WORDS}`;
+  }
+  /** Read out once, as the choice goes on: not again for every activity placed after it. */
+  get shortSaid() {
+    return this.shortOnly && this.countSaid ? this.countSaid : "";
+  }
+  get canChooseShort() {
+    return this.short > 0 && !this.shortOnly;
+  }
+  get listOpen() {
+    return this.listAsked && this.canChooseShort;
+  }
+  get listClosed() {
+    return !this.listOpen;
+  }
+  get expanded() {
+    return String(this.listOpen);
+  }
+  get activeId() {
+    return this.listOpen && this.shortRowOn ? "short-only" : null;
+  }
+  get shortRowClass() {
+    return this.shortRowOn ? "list-row list-row_on" : "list-row";
+  }
+  get shortRowName() {
+    return `${SHORT_WORDS}: ${this.short}`;
+  }
+  get boxClass() {
+    return `box${this.listOpen ? " box_open" : ""}${this.boxFocus ? " box_focus" : ""}`;
+  }
+  get filterHeadClass() {
+    return this.listOpen ? "head head_open" : "head";
+  }
+
+  openList() {
+    this.listAsked = this.canChooseShort;
+  }
+  closeList() {
+    this.listAsked = false;
+    this.shortRowOn = false;
+  }
+
+  handleFilterFocus() {
+    this.boxFocus = true;
+    this.openList();
+  }
+  handleFilterPress() {
+    this.openList();
+  }
+  handleFilterBlur() {
+    this.boxFocus = false;
+    this.closeList();
+  }
+  /** Focus stays in the box. */
+  handleShortDown(event) {
+    event.preventDefault();
+  }
+  handleShortOn() {
+    this.countSaid = this.shortRowName;
+    this.closeList();
+    this.tellShortOnly(true);
+  }
+  handleShortOff() {
+    this.focusBox = true;
+    this.tellShortOnly(false);
+  }
+  tellShortOnly(on) {
+    this.dispatchEvent(new CustomEvent("shortonly", { detail: { on } }));
   }
 
   /** The tiles on the grid's columns, after the time column and its gap. */
@@ -72,7 +187,8 @@ export default class BuildPalette extends LightningElement {
         ...tile,
         pressed: String(held),
         className,
-        showWords: !!tile.words && (held || tile.id === this.hoverId)
+        showWords:
+          !!tile.words && (this.shortOnly || held || tile.id === this.hoverId)
       };
     });
   }
@@ -152,6 +268,7 @@ export default class BuildPalette extends LightningElement {
   }
 
   handleFilter(event) {
+    this.closeList();
     this.dispatchEvent(
       new CustomEvent("filter", { detail: { value: event.target.value } })
     );
@@ -165,6 +282,25 @@ export default class BuildPalette extends LightningElement {
     const key = String(event.key).toLowerCase();
     if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
       event.stopPropagation();
+    } else {
+      this.handleListKey(event);
+    }
+  }
+
+  /** The list's keys: arrows to its choice, Enter to take it, Escape to close it and no more. */
+  handleListKey(event) {
+    const { key } = event;
+    if ((key === "ArrowDown" || key === "ArrowUp") && this.canChooseShort) {
+      event.preventDefault();
+      this.openList();
+      this.shortRowOn = true;
+    } else if (key === "Enter" && this.activeId) {
+      event.preventDefault();
+      this.handleShortOn();
+    } else if (key === "Escape" && this.listOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeList();
     }
   }
 
