@@ -175,6 +175,7 @@ describe("Roots shows what is done, walked", () => {
               "the generated schedule's card shows names"
             );
           }
+          await pileAtRest(page);
           await picture(page, `roots-${where}-2-one-week-built`);
 
           // Every week built.
@@ -193,6 +194,8 @@ describe("Roots shows what is done, walked", () => {
           }
           await roots(page);
           await barsAre(page, many(8, DARK));
+          assert.deepEqual(await front(page), ["generatedSchedule"]);
+          await pileAtRest(page);
           await picture(page, `roots-${where}-3-all-weeks-built`);
 
           // A season of fifteen weeks: the preview keeps up to ten, so seven more weeks, set up
