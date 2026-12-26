@@ -32,6 +32,7 @@ export const camper = record({
   /** Taken out in the camp's other system: kept, but not seated (API-4.3). */
   withdrawn: yes
 });
+export type Camper = Of<typeof camper>;
 
 /** An offering that did not run at a time (t): its activity (a), had (h) and needed (m). */
 const dropped = record({
@@ -66,7 +67,7 @@ export const electiveRun = record({
 export type ElectiveRun = Of<typeof electiveRun>;
 
 /** One choice as the sheet gave it (Apex ChoicesImport.SheetChoice). */
-const choice = record({
+export const choice = record({
   /** The name as written. */
   n: typed,
   /** The activity it is, and the set's linked choice; or the name being added. */
@@ -80,6 +81,7 @@ const choice = record({
   d: orNull(typed),
   p: orNull(typed)
 });
+export type Choice = Of<typeof choice>;
 const choices = list(choice, MANY);
 
 /** One camper's choices in one run, and the group they are in that week. */

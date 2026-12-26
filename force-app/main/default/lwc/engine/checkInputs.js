@@ -128,7 +128,13 @@ function divisionOfGroups(programs) {
  * (ELECT-4.10): the groups of one division, or all those in No division, give the same answer; a
  * group the elective isn't open to gives null; a group not in the programs is on its own.
  */
-export function readElectivePlaces(offerings, activities, programs) {
+export function readElectivePlaces(
+  offerings,
+  activities,
+  programs,
+  closed = []
+) {
+  const closedIds = new Set(closed || []);
   const placeOf = new Map(
     (activities || []).map((r) => [r.Id, r[FIELD.Activity.Location] || null])
   );
@@ -143,7 +149,13 @@ export function readElectivePlaces(offerings, activities, programs) {
   (offerings || []).forEach((offering) => {
     const activityId = offering[OFFERING.Activity];
     const locationId = placeOf.get(activityId);
-    if (!locationId || offering[OFFERING.Proposed]) {
+    // A closed elective takes no room at its place (ELECT-4.13): its activity or its place is closed.
+    if (
+      !locationId ||
+      offering[OFFERING.Proposed] ||
+      closedIds.has(activityId) ||
+      closedIds.has(locationId)
+    ) {
       return;
     }
     const setId = offering[OFFERING.ElectiveSet];

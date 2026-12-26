@@ -6,7 +6,7 @@ import {
   doingOf,
   locksWithWaiting
 } from "../saveQueue";
-import { History } from "../history";
+import { History } from "c/undo";
 import { serverRunsOf } from "../handEdits";
 import { slots } from "../slotEdits";
 import { WITH_SOCCER, WITH_SWIM, draft, schedule } from "./data/draftFixture";

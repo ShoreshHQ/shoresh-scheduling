@@ -946,7 +946,7 @@ const CAPABILITIES = [
       change(
         "undo_last_change",
         "undo_last_change",
-        "Undo the last change made through the connector to a week. As the Generated Schedule or Manual Build Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event goes back cell by cell (each Undo the one before); Rebuild or Start over brings back the week it replaced (keeping the week now in Versions as \"Before Undo\"). As on the screen, Generate, Try another, bringing back an option, Fill the open cells, Set it up and Update to match setup have no Undo: the answer names the version to restore, if one was kept. The connector holds Undo until the AI app is closed, shared by every chat of the app, so the person's Yes names the change and when it was made (maybe in an earlier chat); after that, restore_version. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it: Undo goes on past it, and a cell locked or unlocked since keeps that lock. For a special day's or event's own schedule, send special (and kind) instead of week: its page's Undo of change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
+        "Undo the last change made through the connector to a week. As the Generated Schedule or Manual Build Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event goes back cell by cell (each Undo the one before); Rebuild or Start over brings back the week it replaced (keeping the week now in Versions as \"Before Undo\"). As on the screen, Generate, Try another, bringing back an option, Fill the open cells, Set it up and Update to match setup have no Undo: the answer names the version to restore, if one was kept. The connector holds Undo until the AI app is closed, shared by every chat of the app, so the person's Yes names the change and when it was made (maybe in an earlier chat); after that, restore_version. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it: Undo goes on past it, and a cell locked or unlocked since keeps that lock. An elective seat moved or locked isn't undone here, only on its screen. For a special day's or event's own schedule, send special (and kind) instead of week: its page's Undo of change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
         {
           special: {
             ...SPECIAL_ITEM.special,
@@ -1511,7 +1511,7 @@ const CAPABILITIES = [
     ...act(
       "move_elective_seat",
       "move_elective_seat",
-      "Move a camper's elective seat. To another elective at the same time, as dragging their name (or Move to) on the Elective seats screen does: the seat is then moved by hand and locked, so assigning again keeps it. Send the seen from read_elective_seats_now, and read again before the next move.",
+      "Move a camper's elective seat. To another elective at the same time, as dragging their name (or Move) on the Elective seats screen does: the seat is then moved by hand and locked, so assigning again keeps it. A locked seat isn't moved (\"Locked: …\"): tell the person, and unlock it with lock_elective_seat only when they ask for that. Send the seen from read_elective_seats_now, and read again before the next move.",
       {
         ...ELECTIVE_RUN,
         camper: {
@@ -1542,7 +1542,7 @@ const CAPABILITIES = [
     ...act(
       "lock_elective_seat",
       "lock_elective_seat",
-      "Lock or unlock a camper's elective seat. As the padlock on the Elective seats roster does, without moving it: a locked seat stays when seats are assigned again. Send the seen from read_elective_seats_now, and read again before the next change.",
+      "Lock or unlock a camper's elective seat. As the padlock beside their name on the Elective seats screen does, without moving it: a locked seat stays when seats are assigned again. Send the seen from read_elective_seats_now, and read again before the next change.",
       {
         ...ELECTIVE_RUN,
         camper: {

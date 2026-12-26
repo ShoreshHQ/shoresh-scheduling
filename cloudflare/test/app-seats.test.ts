@@ -16,7 +16,8 @@ import {
   hereIn,
   rootsSeats,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  withElectivesOpen
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import {
@@ -26,7 +27,7 @@ import {
   type TodaysSeats
 } from "./todays-seats.ts";
 
-const CAMP = campWithTimes("medium");
+const CAMP = withElectivesOpen(campWithTimes("medium"));
 const SEASON = CAMP.season.id;
 const SET = "a0K5g00000Chug1";
 const RUN = `run-${SET}`;
@@ -525,58 +526,58 @@ describe("Assign seats", () => {
   });
 });
 
+/** Chugim twice, Wednesday and Thursday, for everyone, and Nature Walk both days as one. */
+const twice = async (more: object = {}): Promise<string> => {
+  const { days } = (await hereIn(camp).ofSchedule("generated-p2-w2")).schedule;
+  const row = {
+    id: "by-hand",
+    program: "p2",
+    week: "w2",
+    status: "Draft",
+    origin: "Manual",
+    name: "By Hand",
+    revision: 1,
+    option: null,
+    notes: null,
+    days: days.map((day) => ({
+      ...day,
+      items: [{ kind: "E", id: SET, name: "Chugim" }],
+      rows: day.rows.map(() =>
+        [WEDNESDAY, THURSDAY].includes(day.date) ? ",,1,,," : ",,,,,"
+      )
+    }))
+  };
+  camp.keep([{ kind: "schedules", id: row.id, row }]);
+  keepRun({ schedule: row.id });
+  camp.keep([
+    {
+      kind: "linkedChoices",
+      id: "both",
+      row: {
+        id: "both",
+        name: "Nature Walk Twice",
+        electiveSet: SET,
+        offering: NATURE,
+        appliesTo: "All",
+        sortOrder: 1,
+        divisions: [],
+        periods: ["Wednesday", "Thursday"].map((weekday) => ({
+          weekday,
+          timeBlock: "b2"
+        })),
+        ...more
+      }
+    }
+  ]);
+  return "both";
+};
+const camper = "camper01";
+const part = (day: string, more: Partial<SeatIn> = {}): SeatIn =>
+  sentSeat(camper, { day, linkedChoiceId: "both", ...more });
+
 describe("a linked choice's seats", () => {
   const MISMATCH =
     "A seat sent as part of a linked choice doesn't match it. Reload the page and assign again.";
-  /** Chugim twice, Wednesday and Thursday, for everyone, and Nature Walk both days as one. */
-  const twice = async (more: object = {}): Promise<string> => {
-    const { days } = (await hereIn(camp).ofSchedule("generated-p2-w2"))
-      .schedule;
-    const row = {
-      id: "by-hand",
-      program: "p2",
-      week: "w2",
-      status: "Draft",
-      origin: "Manual",
-      name: "By Hand",
-      revision: 1,
-      option: null,
-      notes: null,
-      days: days.map((day) => ({
-        ...day,
-        items: [{ kind: "E", id: SET, name: "Chugim" }],
-        rows: day.rows.map(() =>
-          [WEDNESDAY, THURSDAY].includes(day.date) ? ",,1,,," : ",,,,,"
-        )
-      }))
-    };
-    camp.keep([{ kind: "schedules", id: row.id, row }]);
-    keepRun({ schedule: row.id });
-    camp.keep([
-      {
-        kind: "linkedChoices",
-        id: "both",
-        row: {
-          id: "both",
-          name: "Nature Walk Twice",
-          electiveSet: SET,
-          offering: NATURE,
-          appliesTo: "All",
-          sortOrder: 1,
-          divisions: [],
-          periods: ["Wednesday", "Thursday"].map((weekday) => ({
-            weekday,
-            timeBlock: "b2"
-          })),
-          ...more
-        }
-      }
-    ]);
-    return "both";
-  };
-  const camper = "camper01";
-  const part = (day: string, more: Partial<SeatIn> = {}): SeatIn =>
-    sentSeat(camper, { day, linkedChoiceId: "both", ...more });
 
   it("are kept whole, and moving one by hand takes that one out of it", async () => {
     await twice();
@@ -603,6 +604,43 @@ describe("a linked choice's seats", () => {
     );
   });
 
+  it("a seat put back is part of its linked choice again, where that still has it (ELECT-5.16)", async () => {
+    await twice();
+    const upper = oneIn(...UPPER);
+    const own = { camperId: upper };
+    const row = camp.kept("camperChoices").find((one) => one.camper === upper);
+    const { times } = await openRun();
+    const time = times.find(({ groupIds }) =>
+      (groupIds as unknown[]).includes(row?.group)
+    );
+    const divisionId = time?.["divisionId"];
+    const before = await send(
+      request([part(WEDNESDAY, own), part(THURSDAY, own)])
+    );
+    await change({ ...own, offeringId: ARCHERY });
+    const putBack = {
+      offeringId: NATURE,
+      locked: false,
+      byHand: false,
+      linkedChoiceId: "both"
+    };
+    const undo = (more: object = {}): Promise<View> =>
+      change({ ...own, putBack: { ...putBack, ...more } });
+    await refused(() => undo({ linkedChoiceId: "gone" }), MISMATCH);
+    for (const more of [
+      { offering: ARCHERY },
+      { appliesTo: "OnlyThese", divisions: ["div1"] },
+      { appliesTo: "AllExcept", divisions: [divisionId] },
+      { periods: [{ weekday: "Thursday", timeBlock: "b2" }] },
+      { periods: [{ weekday: "Wednesday", timeBlock: "b1" }] }
+    ]) {
+      await twice(more);
+      await refused(() => undo(), MISMATCH);
+    }
+    await twice({ appliesTo: "OnlyThese", divisions: [divisionId] });
+    assert.deepEqual((await undo()).seats, before.seats);
+  });
+
   it("are refused by halves, elsewhere than its own, or for a division it isn't for", async () => {
     await twice();
     const upper = oneIn(...UPPER);
@@ -627,6 +665,16 @@ describe("a linked choice's seats", () => {
       ]
     });
     assert.equal((await send(request([part(WEDNESDAY)]))).seats.length, 1);
+  });
+
+  it("are refused when only one half of a seated choice is sent, the other half not simply deleted", async () => {
+    await twice();
+    await send(request([part(WEDNESDAY), part(THURSDAY)]));
+    await refused(
+      () => send(request([part(WEDNESDAY)], { revision: 2 })),
+      MISMATCH
+    );
+    assert.equal(camp.kept("seats").length, 2);
   });
 
   it("are placed by the core as the screen explains them", async () => {
@@ -694,6 +742,7 @@ describe("one seat by hand", () => {
       groupName: null
     });
     assert.equal(made.revision, 2);
+    await change({ camperId: camper, locked: false });
     const moved = await change({ camperId: camper, offeringId: ROPES });
     assert.deepEqual(moved.seats, [{ ...seat, offeringId: ROPES }]);
     const unlocked = await change({ camperId: camper, locked: false });
@@ -708,6 +757,21 @@ describe("one seat by hand", () => {
     );
     open();
     assert.deepEqual((await openRun()).seats, locked.seats);
+  });
+
+  it("isn't moved while it is locked, and nothing changes (ELECT-5.2)", async () => {
+    const camper = oneIn(...UPPER);
+    const before = await change({ camperId: camper, offeringId: ARCHERY });
+    await assert.rejects(
+      () => change({ camperId: camper, offeringId: ROPES }),
+      (error: { body?: { message?: string } }) => {
+        assert.match(error.body?.message ?? "", /^Locked: .+ · .+ · .+$/);
+        return true;
+      }
+    );
+    const after = await openRun();
+    assert.deepEqual(after.seats, before.seats);
+    assert.equal(after.revision, before.revision);
   });
 
   it("is locked when its lock is sent with the offering they are already in", async () => {
@@ -751,6 +815,90 @@ describe("one seat by hand", () => {
       [...new Set(times.map((one) => one["blockName"]))],
       ["Late Morning"]
     );
+  });
+
+  /** Undo and Redo: the seat as it was, or none. */
+  const back = (camperId: string, seat?: Partial<SeatShown>) =>
+    change({
+      camperId,
+      putBack: {
+        offeringId: seat?.offeringId ?? null,
+        locked: seat?.locked ?? false,
+        byHand: seat?.byHand ?? false,
+        linkedChoiceId: seat?.linkedChoiceId ?? null
+      }
+    });
+
+  it("is put back as it was in one save, over its own lock, and made again (ELECT-5.16)", async () => {
+    const camper = oneIn(...UPPER);
+    const before = await send(request([sentSeat(camper)]));
+    const moved = await change({ camperId: camper, offeringId: ARCHERY });
+    const undone = await back(camper, seatOf(before, camper));
+    assert.deepEqual(undone.seats, before.seats);
+    assert.equal(undone.revision, moved.revision + 1);
+    const redone = await back(camper, seatOf(moved, camper));
+    assert.deepEqual(redone.seats, moved.seats);
+    // It is kept that way.
+    open();
+    assert.deepEqual((await openRun()).seats, moved.seats);
+  });
+
+  it("is taken away again when they had none, and given again (ELECT-5.16)", async () => {
+    const camper = oneIn(...UPPER);
+    const placed = await change({ camperId: camper, offeringId: ARCHERY });
+    assert.deepEqual((await back(camper)).seats, []);
+    open();
+    assert.deepEqual((await openRun()).seats, []);
+    await refused(
+      () => back(camper),
+      "That seat is no longer there. Reload the page."
+    );
+    const again = seatOf(await back(camper, seatOf(placed, camper)), camper);
+    assert.deepEqual(
+      { ...again, id: "" },
+      { ...seatOf(placed, camper), id: "" }
+    );
+  });
+
+  it("gets its lock back as it was, by hand only while it is locked (ELECT-5.16)", async () => {
+    const camper = oneIn(...UPPER);
+    const moved = await change({ camperId: camper, offeringId: ARCHERY });
+    await change({ camperId: camper, locked: false });
+    const undone = await back(camper, seatOf(moved, camper));
+    assert.deepEqual(undone.seats, moved.seats);
+    // Held by its padlock alone, it isn't by hand after either.
+    await change({ camperId: camper, locked: false });
+    const padlocked = await change({ camperId: camper, locked: true });
+    assert.equal(seatOf(padlocked, camper)?.byHand, false);
+    await change({ camperId: camper, locked: false });
+    const again = await back(camper, seatOf(padlocked, camper));
+    assert.deepEqual(again.seats, padlocked.seats);
+    const loose = await back(camper, { offeringId: ARCHERY, byHand: true });
+    assert.equal(seatOf(loose, camper)?.byHand, false);
+  });
+
+  it("isn't put back once the seats changed, or where it isn't offered now (ELECT-5.16)", async () => {
+    const camper = oneIn(...UPPER);
+    const moved = await change({ camperId: camper, offeringId: ARCHERY });
+    await refused(
+      () =>
+        change({
+          camperId: camper,
+          revision: moved.revision - 1,
+          putBack: {
+            offeringId: null,
+            locked: false,
+            byHand: false,
+            linkedChoiceId: null
+          }
+        }),
+      CHANGED
+    );
+    await refused(
+      () => back(camper, { offeringId: "gone" }),
+      "A seat is in something not offered then. Reload the page."
+    );
+    assert.deepEqual((await openRun()).seats, moved.seats);
   });
 
   it("may go over an offering's seats", async () => {
@@ -967,5 +1115,157 @@ describe("Roots' elective seats", () => {
     keepAgain({ week: "w1" });
     keepRun({ week: "w1" });
     assert.deepEqual((await roots()).seats, []);
+  });
+});
+
+describe("a seat held beside a closed elective (ELECT-4.13)", () => {
+  const closeActivityOf = (offering: string, id = "we-closed") => {
+    const activity = CAMP.offerings.find(
+      (one) => one.id === offering
+    )?.activity;
+    assert.ok(activity);
+    return camp.changeSetup(
+      () =>
+        ({
+          rows: [
+            {
+              do: "add",
+              kind: "weekExceptions",
+              row: {
+                id,
+                activity,
+                location: null,
+                group: null,
+                fixedActivity: null,
+                recurringActivity: null,
+                week: "w2"
+              }
+            }
+          ],
+          beside: []
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+  };
+  const CLOSED_CHANGED =
+    "What is closed that week has changed since you opened these seats. Reload the page and assign again.";
+
+  it("moves a camper by hand whose lock is in something closed, as Assign seats such a camper again (ELECT-4.13)", async () => {
+    const camper = oneIn(...UPPER);
+    await change({ camperId: camper, offeringId: ARCHERY });
+    // Open, the lock holds: a locked seat isn't moved until it is unlocked (ELECT-5.2).
+    await assert.rejects(
+      () => change({ camperId: camper, offeringId: ROPES }),
+      (error: { body?: { message?: string } }) => {
+        assert.match(error.body?.message ?? "", /^Locked: /);
+        return true;
+      }
+    );
+    await closeActivityOf(ARCHERY);
+    const moved = await change({ camperId: camper, offeringId: ROPES });
+    assert.deepEqual(
+      [seatOf(moved, camper)?.offeringId, seatOf(moved, camper)?.locked],
+      [ROPES, true]
+    );
+  });
+
+  it("is kept as it is when its offering's seats were lowered since, and a new camper still never goes over", async () => {
+    const [one, two, three] = campersIn(...UPPER);
+    assert.ok(one && two && three);
+    await send(
+      request([
+        sentSeat(one),
+        sentSeat(two),
+        sentSeat(three, { offeringId: ARCHERY })
+      ])
+    );
+    await changeRow("offerings", NATURE, { seats: 1 });
+    await closeActivityOf(ARCHERY);
+    const view = await assign();
+    assert.deepEqual(
+      [seatOf(view, one)?.offeringId, seatOf(view, two)?.offeringId],
+      [NATURE, NATURE],
+      "the two held there stay, though it has one seat now"
+    );
+    assert.equal(
+      view.seats.filter(
+        ({ offeringId, day, camperId }) =>
+          offeringId === NATURE &&
+          day === WEDNESDAY &&
+          campersIn(...UPPER).includes(camperId)
+      ).length,
+      2,
+      "nobody new is put over its seats"
+    );
+    assert.equal(
+      view.seats.filter(({ offeringId }) => offeringId === ARCHERY).length,
+      0
+    );
+  });
+
+  for (const how of ["moved by hand", "locked"] as const) {
+    it(`is kept as it is when half of its linked choice is ${how}`, async () => {
+      await twice();
+      const [linked, other] = campersIn(...UPPER);
+      assert.ok(linked && other);
+      const own = { camperId: linked };
+      await send(
+        request([
+          part(WEDNESDAY, own),
+          part(THURSDAY, own),
+          sentSeat(other, { offeringId: ROPES })
+        ])
+      );
+      await change(
+        how === "locked"
+          ? { camperId: linked, day: THURSDAY, locked: true }
+          : { camperId: linked, day: THURSDAY, offeringId: ARCHERY }
+      );
+      await closeActivityOf(ROPES);
+      const view = await assign();
+      const wednesday = view.seats.find(
+        (seat) => seat.camperId === linked && seat.day === WEDNESDAY
+      );
+      assert.deepEqual(
+        [wednesday?.offeringId, wednesday?.linkedChoiceId],
+        [NATURE, "both"]
+      );
+      assert.equal(
+        view.seats.filter(({ offeringId }) => offeringId === ROPES).length,
+        0
+      );
+    });
+  }
+
+  it("is refused, nothing changed, when what is closed is not what the screen saw", async () => {
+    const [one, two] = campersIn(...UPPER);
+    assert.ok(one && two);
+    await send(
+      request([sentSeat(one, { offeringId: ARCHERY }), sentSeat(two)])
+    );
+    // A lock the screen counts, and so does not send.
+    await change({ camperId: one, locked: true });
+    const seen = planned(await openRun());
+    await closeActivityOf(ARCHERY);
+    await refused(() => send(seen), CLOSED_CHANGED);
+    assert.equal(
+      camp.kept("seats").find(({ camper }) => camper === one)?.locked,
+      true,
+      "the lock is still there"
+    );
+    // Read again, it is seated again, unlocked.
+    const view = await assign();
+    assert.notEqual(seatOf(view, one)?.offeringId, ARCHERY);
+    // And opened again afterwards, what was closed then is not closed now.
+    const later = planned(await openRun());
+    await camp.changeSetup(
+      () =>
+        ({
+          rows: [{ do: "delete", kind: "weekExceptions", id: "we-closed" }],
+          beside: []
+        }) as never,
+      { of: OPEN_SEASON }
+    );
+    await refused(() => send(later), CLOSED_CHANGED);
   });
 });

@@ -334,6 +334,18 @@ export const appCamps = (): AppCamp[] => [
   blank
 ];
 
+/**
+ * The camp with its electives' places left open. The made-up camps close Nature Walk's place in a
+ * week (we3), and a closed elective is offered at no time (ELECT-4.13): tests and walks that are not
+ * about closing take it open.
+ */
+export const withElectivesOpen = (camp: Camp): Camp => ({
+  ...camp,
+  weekExceptions: camp.weekExceptions.filter(
+    ({ location }) => location !== "loc2"
+  )
+});
+
 /** The Small Camp, day and all, with a second program. */
 function twoPrograms(): AppCamp {
   const file = campFrom(smallCamp);
@@ -348,7 +360,7 @@ function twoPrograms(): AppCamp {
 export const testCamps = (): AppCamp[] => [
   ...trialCamps().map((one) => ({
     ...one,
-    file: asFile(campWithTimes(one.key))
+    file: asFile(withElectivesOpen(campWithTimes(one.key)))
   })),
   blank,
   twoPrograms()

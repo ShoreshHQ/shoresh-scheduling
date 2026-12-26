@@ -100,7 +100,7 @@
           </div>
         </template>
         <template lwc:if={showMenu}>
-          <div class="bar-part" hidden={nothingToBuild}>
+          <div class="bar-part bar-builds" hidden={nothingToBuild}>
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               label="Build"
@@ -156,20 +156,24 @@
                       class="scheduler-pop-row moves"
                       aria-label={line.said}
                       aria-expanded={line.expanded}
-                      onclick={handleMovementRow}
+                      onclick={handleGroupRow}
                       data-group={line.value}
                     >
                       <span>{line.name}</span>
                       <span class="scheduler-pop-end"><b>{line.total}</b></span>
                     </button>
                     <template for:each={line.shown} for:item="day">
-                      <p
-                        key={day.key}
+                      <button
+                        key={day.value}
+                        type="button"
+                        role="menuitem"
                         class="scheduler-pop-row scheduler-pop-row_inner moves-day"
+                        aria-label={day.said}
+                        data-value={day.value}
                       >
                         <span>{day.name}</span>
                         <span class="scheduler-pop-end">{day.changes}</span>
-                      </p>
+                      </button>
                     </template>
                   </template>
                 </c-rail-sub>
@@ -356,7 +360,7 @@
       </template>
       <!-- A message has its own place, kept with or without one, so it coming or going moves nothing
            (Greg 2026-11-12: a message never moves the screen; 2026-12-25: never a second line). -->
-      <div class="bar-messages" data-id="messages">
+      <div class={messagesClass} data-id="messages">
         <template lwc:if={toolNoticeText}>
           <c-bar-note class="notice" data-id="tool-notice">
             <span>{toolNoticeText} ·</span>
@@ -562,7 +566,11 @@
       </div>
 
       <template lwc:if={showPalette}>
-        <div class="scheduler-hairline" role="presentation"></div>
+        <div
+          class="scheduler-hairline"
+          role="presentation"
+          style={sheetStyle}
+        ></div>
         <div class="drawer-zone" style={sheetStyle}>
           <c-build-palette
             tiles={tiles}

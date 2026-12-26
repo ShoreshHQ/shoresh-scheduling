@@ -106,13 +106,20 @@ export default class ListImport extends LightningElement {
   reviewSetup = null;
   reviewSeen = null;
 
-  /** The setup as it is now, with its stamp: read as a review starts, and after a change since. */
+  /**
+   * The setup as it is now, with its stamp: read as a review starts, and after a change since. One
+   * that comes once the list was closed, or another file is being read, isn't that review's: dropped.
+   */
   async readSetupToReview() {
     const season = this.setupNow.season;
-    this.reviewSetup = await getSetupToReview({
+    const ticket = this.readTicket;
+    const setup = await getSetupToReview({
       seasonId: season.Id,
       campId: season[FIELD.Season.Camp]
     });
+    if (ticket === this.readTicket) {
+      this.reviewSetup = setup;
+    }
   }
   @api terms;
   @api workbook = false;
@@ -162,6 +169,8 @@ export default class ListImport extends LightningElement {
   focusNext = null;
   // The file being read, named in the status line.
   readingName = null;
+  // Counts the reads, and each time it is opened or closed: only the latest read is shown.
+  readTicket = 0;
   // On the Electives list, the name of a file chosen that is camper choices, else null.
   choicesFile = null;
   // Columns opened or closed by the director, per list; otherwise open only when one needs a look.
@@ -356,6 +365,7 @@ export default class ListImport extends LightningElement {
   }
 
   reset() {
+    this.readTicket += 1;
     this.stage = "pick";
     this.columnsToggled = {};
     this.choicesFile = null;
@@ -439,8 +449,14 @@ export default class ListImport extends LightningElement {
     this.drafts = {};
     this.readingName = name;
     this.stage = "reading";
+    const ticket = ++this.readTicket;
+    const isOver = () => ticket !== this.readTicket;
     try {
-      this.file = await readIt();
+      const file = await readIt();
+      if (isOver()) {
+        return;
+      }
+      this.file = file;
       if (
         this.screenKey === "electives" &&
         isChoicesFile(this.file, this.setup)
@@ -455,6 +471,9 @@ export default class ListImport extends LightningElement {
       try {
         await this.readSetupToReview();
       } catch (e) {
+        if (isOver()) {
+          return;
+        }
         // A read, not the file: said as what couldn't be read.
         this.stage = "pick";
         this.focusNext = { selector: `[data-id="${button}"]` };
@@ -467,11 +486,23 @@ export default class ListImport extends LightningElement {
         );
         return;
       }
-      this.answers = await this.rememberedAnswers();
+      if (isOver()) {
+        return;
+      }
+      const remembered = await rememberedFor(this.setup, ({ campId }) =>
+        getAnswers({ campId })
+      );
+      if (isOver()) {
+        return;
+      }
+      this.answers = this.keepRemembered(remembered);
       this.sheet = null;
       this.recompute();
       this.stage = "review";
     } catch (e) {
+      if (isOver()) {
+        return;
+      }
       this.stage = "pick";
       this.focusNext = { selector: `[data-id="${button}"]` };
       refuseFile(this, refusedFile(e) || failed(unread, e));
@@ -479,11 +510,7 @@ export default class ListImport extends LightningElement {
   }
 
   /** Column choices and answers this camp gave before (Greg: remembered per camp and screen). */
-  async rememberedAnswers() {
-    const { answers, notes, rows, unread } = await rememberedFor(
-      this.setup,
-      ({ campId }) => getAnswers({ campId })
-    );
+  keepRemembered({ answers, notes, rows, unread }) {
     if (unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
       this.error = saidWithCode(ANSWERS_UNREAD, unread);

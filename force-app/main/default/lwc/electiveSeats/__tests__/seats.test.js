@@ -8,6 +8,9 @@ import {
   choicesOf,
   engineInput,
   locksOf,
+  closedSeatsOf,
+  heldOf,
+  movedOf,
   moveTargets,
   needsLook,
   problemSections,
@@ -597,5 +600,104 @@ describe("shared seat counts", () => {
     const row = buildBoard(readRun(view), t).offeringRows[0];
     expect(row.cells.map((c) => c.count)).toEqual(example.count);
     expect(row.cells.map((c) => !!c.over)).toEqual(example.over);
+  });
+});
+
+// ELECT-4.13: Archery is closed that week, so it is in no time's offerings and the view names it.
+describe("a closed elective", () => {
+  const closedView = (more = {}) => {
+    const base = runView();
+    return assignedView({
+      closedOfferingIds: ["o1"],
+      times: base.times.map((time) => ({
+        ...time,
+        offeringIds: ["o2", "o3"]
+      })),
+      ...more
+    });
+  };
+  const seatsIn = (...list) => list;
+
+  it("is no lock, locked or not, and its seats are the draft's to seat again", () => {
+    const run = readRun(
+      closedView({
+        seats: seatsIn(
+          seat("x1", "c1", MONDAY, "o1", { locked: true }),
+          seat("x2", "c2", MONDAY, "o1"),
+          seat("x3", "c3", MONDAY, "o2")
+        )
+      })
+    );
+    expect(closedSeatsOf(run).map((x) => x.id)).toEqual(["x1", "x2"]);
+    const { locks, stray } = locksOf(run);
+    expect(locks).toEqual([]);
+    expect(stray).toEqual([]);
+  });
+
+  it("shows its campers as not placed, saving nothing", () => {
+    const run = readRun(
+      closedView({
+        seats: seatsIn(seat("x2", "c2", MONDAY, "o1"))
+      })
+    );
+    const board = buildBoard(run, t);
+    expect(board.seatAt.has(`c2|${MONDAY}|b1|d1`)).toBe(false);
+    expect(board.problems.unplaced.some((p) => p.camper.id === "c2")).toBe(
+      true
+    );
+  });
+
+  it("holds every other seat as a lock, so only those campers are seated again, and sends them as they are", () => {
+    const run = readRun(
+      closedView({
+        seats: seatsIn(
+          seat("x2", "c2", MONDAY, "o1"),
+          seat("x3", "c3", MONDAY, "o2"),
+          seat("x4", "c1", MONDAY, "o3", { byHand: true })
+        )
+      })
+    );
+    expect(heldOf(run).map(({ seat: held }) => held.id)).toEqual(["x3", "x4"]);
+    const { input } = engineInput(run, t);
+    expect(input.locks.map((l) => l.camperId).sort()).toEqual(["c1", "c3"]);
+    const request = assignRequest(run, assignSeats(input));
+    const held = request.seats.filter(
+      (s) => s.day === MONDAY && ["c1", "c3"].includes(s.camperId)
+    );
+    expect(held.map((s) => [s.camperId, s.offeringId]).sort()).toEqual([
+      ["c1", "o3"],
+      ["c3", "o2"]
+    ]);
+    expect(request.seats.some((s) => s.offeringId === "o1")).toBe(false);
+    const moved = movedOf(run, request);
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toMatchObject({
+      camperId: "c2",
+      was: "assigned",
+      from: { offeringId: "o1", day: MONDAY, blockId: "b1" }
+    });
+    expect(moved[0].to).not.toBeNull();
+  });
+
+  it("names a camper who could not be seated again, and says whether the seat was locked or by hand", () => {
+    const run = readRun(
+      closedView({
+        times: runView().times.map((time) => ({
+          ...time,
+          offeringIds: ["o1"]
+        })),
+        seats: seatsIn(seat("x2", "c2", MONDAY, "o1", { locked: true }))
+      })
+    );
+    const moved = movedOf(run, { seats: [] });
+    expect(moved).toEqual([
+      expect.objectContaining({ camperId: "c2", to: null, was: "locked" })
+    ]);
+  });
+
+  it("changes nothing for a run with nothing closed", () => {
+    const run = readRun(assignedView());
+    expect(closedSeatsOf(run)).toEqual([]);
+    expect(heldOf(run)).toEqual([]);
   });
 });

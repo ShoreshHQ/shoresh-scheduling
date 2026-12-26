@@ -440,7 +440,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
   });
 
   it("keepsTheScreensLimit: past the screen's history limit, the oldest hand edit leaves Undo, as on the screen", async () => {
-    const { LIMIT } = require(`${LWC}/weekEditor/history.js`);
+    const { LIMIT } = require(`${LWC}/undo/history.js`);
     const labels = Array.from({ length: LIMIT + 1 }, (_, i) => `Edit ${i + 1}`);
     const answers = labels.flatMap((label, i) => [
       READ,

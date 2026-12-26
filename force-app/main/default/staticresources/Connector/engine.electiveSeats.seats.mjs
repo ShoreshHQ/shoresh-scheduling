@@ -108,6 +108,26 @@ export function bunkName(run, name, groupId) {
   return same > 1 ? `${name} (${group.divisionName})` : name;
 }
 
+/** A camper's bunk, or that they have none. */
+export function bunkOf(run, camper, t) {
+  if (!camper.group) return `No ${t.sIn("Group")}`;
+  return bunkName(run, camper.group.name, camper.groupId);
+}
+
+/** The bunk beside a name that two campers share, by camper: nothing for a name of their own. */
+export function toldApart(run, t) {
+  const plain = ({ name }) => (name || "").trim().toLowerCase();
+  const sharing = new Map();
+  for (const camper of run.campers) {
+    sharing.set(plain(camper), (sharing.get(plain(camper)) || 0) + 1);
+  }
+  return new Map(
+    run.campers
+      .filter((camper) => sharing.get(plain(camper)) > 1)
+      .map((camper) => [camper.id, bunkOf(run, camper, t)])
+  );
+}
+
 /**
  * Everything the screen needs about a run, worked out once: its times in order, which time each
  * camper takes at each day and block, each camper's choices with the time they are for.
@@ -150,9 +170,14 @@ export function readRun(view) {
       })
       .filter(Boolean);
 
+  // The offerings closed in the run's week (ELECT-4.13); none on a final run, which keeps its
+  // rosters as finalized.
+  const closedOfferings = new Set((view && view.closedOfferingIds) || []);
+
   return {
     view,
     times,
+    closedOfferings,
     timeByKey,
     groups,
     offerings,
@@ -298,7 +323,7 @@ export function rankWords(ranked) {
   return ordinal(ranked.rank);
 }
 
-function ordinal(n) {
+export function ordinal(n) {
   const tens = n % 100;
   const suffix =
     tens >= 11 && tens <= 13
@@ -336,7 +361,15 @@ export function engineInput(run, terms) {
       });
     });
   });
-  const { locks, stray } = locksOf(run);
+  const { locks: locked, stray } = locksOf(run);
+  // Seats held beside the closed ones' campers, who alone are seated again (ELECT-4.13).
+  const locks = locked.concat(
+    heldOf(run).map(({ seat, time, offering }) => ({
+      camperId: seat.camperId,
+      timeId: time.key,
+      activityId: offering.activityId
+    }))
+  );
   // A lock that no longer fits still holds its camper's day and block: the engine gets no time
   // there, so nothing it places can trip over or replace the locked seat (ADR 0016).
   const attendance = attendanceOf(run, stray);
@@ -379,12 +412,43 @@ function attendanceOf(run, stray) {
   return attendance;
 }
 
+/**
+ * The draft's seats in something closed in the run's week (ELECT-4.13), locked or not, by hand or
+ * not: their campers show as not placed until Assign seats them again. Nothing is saved by asking.
+ */
+export function closedSeatsOf(run) {
+  return ((run.view && run.view.seats) || []).filter((seat) =>
+    run.closedOfferings.has(seat.offeringId)
+  );
+}
+
+/**
+ * While anything is seated in something closed, Assign moves only those campers: every other seat
+ * the run holds that still fits goes to the engine as a lock, so nobody else moves. Without a
+ * closed seat this is empty, and Assign is as it always was.
+ */
+export function heldOf(run) {
+  if (!closedSeatsOf(run).length) return [];
+  const held = [];
+  ((run.view && run.view.seats) || []).forEach((seat) => {
+    if (seat.locked || run.closedOfferings.has(seat.offeringId)) return;
+    const camper = run.camperById.get(seat.camperId);
+    const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
+    const offering = run.offeringById.get(seat.offeringId);
+    if (time && offering && (time.offeringIds || []).includes(offering.id)) {
+      held.push({ seat, time, offering });
+    }
+  });
+  return held;
+}
+
 /** Locked seats: those at a time the camper still takes, in something offered then; the rest. */
 export function locksOf(run) {
   const locks = [];
   const stray = [];
   ((run.view && run.view.seats) || []).forEach((seat) => {
-    if (!seat.locked) return;
+    // A seat in something closed is no lock, locked or not: its camper is seated again (ELECT-4.13).
+    if (!seat.locked || run.closedOfferings.has(seat.offeringId)) return;
     const camper = run.camperById.get(seat.camperId);
     const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
     const offering = run.offeringById.get(seat.offeringId);
@@ -420,6 +484,16 @@ export function assignRequest(run, result) {
       linkedChoiceId: linkedIdOf(s.linkedChoiceId)
     });
   });
+  // The seats held beside the closed ones' campers are sent as they are, so Assign deletes none.
+  heldOf(run).forEach(({ seat }) => {
+    seats.push({
+      camperId: seat.camperId,
+      day: seat.day,
+      blockId: seat.blockId,
+      offeringId: seat.offeringId,
+      linkedChoiceId: seat.linkedChoiceId || null
+    });
+  });
   const dropped = result.dropped.map((f) => ({
     t: f.timeId,
     a: f.activityId,
@@ -430,8 +504,40 @@ export function assignRequest(run, result) {
     runId: run.view.run.id,
     revision: run.view.revision,
     seats,
-    dropped
+    dropped,
+    // What was closed when the seats were read: the save refuses if that has changed (ELECT-4.13).
+    closedOfferingIds: [...run.closedOfferings].sort()
   };
+}
+
+/**
+ * Who Assign moved out of something closed, from the seats before and the request it sends
+ * (ELECT-4.13): one row for each camper, with where they were and where they are now (null when
+ * nothing could be found for them). Worked out, not kept: it is there until the new seats are saved.
+ */
+export function movedOf(run, request) {
+  const nowAt = new Map(
+    request.seats.map((s) => [`${s.camperId}|${s.day}|${s.blockId}`, s])
+  );
+  return closedSeatsOf(run).map((seat) => {
+    const camper = run.camperById.get(seat.camperId);
+    const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
+    const to =
+      nowAt.get(`${seat.camperId}|${seat.day}|${seat.blockId}`) || null;
+    return {
+      camperId: seat.camperId,
+      timeKey: time ? time.key : null,
+      from: {
+        offeringId: seat.offeringId,
+        day: seat.day,
+        blockId: seat.blockId
+      },
+      to: to
+        ? { offeringId: to.offeringId, day: to.day, blockId: to.blockId }
+        : null,
+      was: seat.locked ? "locked" : seat.byHand ? "hand" : "assigned"
+    };
+  });
 }
 
 /**
@@ -544,6 +650,8 @@ export function buildBoard(run, t) {
   ((view && view.seats) || []).forEach((seat) => {
     const camper = run.camperById.get(seat.camperId);
     if (!camper || strayIds.has(seat.id)) return;
+    // In something closed: not placed until Assign seats the camper again (ELECT-4.13).
+    if (run.closedOfferings.has(seat.offeringId)) return;
     const time = run.timeOf(camper, seat.day, seat.blockId);
     if (!time) return;
     const offering = run.offeringById.get(seat.offeringId);
@@ -609,27 +717,42 @@ export function buildBoard(run, t) {
     }
   });
 
+  // By camper, a time is one column for every division: a camper takes one of them (timesOf).
+  const camperTimes = [
+    ...new Map(
+      run.times.map((time) => [
+        slotOf(time.day, time.blockId),
+        { key: slotOf(time.day, time.blockId), label: timeLabel(time) }
+      ])
+    ).values()
+  ];
   const attending = [];
   let placedCount = 0;
   const camperRows = run.campers.map((camper) => {
-    const mine = new Set(run.timesOf(camper).map((x) => x.key));
+    const mine = new Map(
+      run
+        .timesOf(camper)
+        .map((time) => [
+          slotOf(time.day, time.blockId),
+          columnByKey.get(time.key)
+        ])
+    );
     if (mine.size) attending.push(camper);
     else problems.notOnSchedule += 1;
     let complete = mine.size > 0;
-    const cells = columns.map((column) => {
-      if (!mine.has(column.key)) {
-        return { key: column.key, attends: false };
-      }
+    const cells = camperTimes.map(({ key }) => {
+      const column = mine.get(key);
+      if (!column) return { key, attends: false };
       const placed = seatAt.get(`${camper.id}|${column.key}`);
       if (!placed) {
         complete = false;
         problems.unplaced.push({ camper, column });
-        return { key: column.key, attends: true, unplaced: true };
+        return { key, attends: true, unplaced: true };
       }
       countRank(problems.ranks, placed.ranked);
       const words = rankWords(placed.ranked);
       return {
-        key: column.key,
+        key,
         attends: true,
         name: placed.offering ? placed.offering.name : "",
         words,
@@ -649,6 +772,7 @@ export function buildBoard(run, t) {
   return {
     t,
     columns,
+    camperTimes,
     columnByKey,
     offeringRows,
     camperSections: camperSections(camperRows, run, t),

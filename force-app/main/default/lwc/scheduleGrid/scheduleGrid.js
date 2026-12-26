@@ -9,6 +9,8 @@ function dragData(event) {
   return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
 }
 const CLEAR_KEYS = new Set(["Delete", "Backspace"]);
+// What may cut a name shown whole again ("blur": a press in another frame).
+const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
 
 /**
  * One schedule grid, laid out like Shoresh desktop's: time blocks down the left, one column per
@@ -90,6 +92,9 @@ export default class ScheduleGrid extends LightningElement {
   focusedKey = null;
   // The cell under the pointer, if any (its activity's other cells are outlined).
   hoverKey = null;
+  // The cell pressed (a finger has no hover) or with keyboard focus: its name shows whole, until
+  // focus leaves it, Escape, or a press anywhere.
+  wholeKey = null;
   // A stretch by the handle: where it began ({ key, pointerId, x, y, row, column, length, name,
   // moved }), and what it shows now ({ key, name, length, blocked, stopped, above }).
   pressed = null;
@@ -349,6 +354,46 @@ export default class ScheduleGrid extends LightningElement {
     return "";
   }
 
+  wholeClass({ key }) {
+    return key === this.wholeKey ? " cell_whole" : "";
+  }
+  /** A press in the grid clears it here first; its click then shows the cell pressed. */
+  cutAgain = (event) => {
+    if (event.type !== "keydown" || event.key === "Escape") {
+      this.wholeKey = null;
+    }
+  };
+
+  names = null;
+  namesSize =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => this.measureNames())
+      : null;
+
+  renderedCallback() {
+    const names = this.template.querySelector(".grid_header");
+    if (names !== this.names) {
+      this.names = names;
+      this.namesSize?.disconnect();
+      this.namesSize?.observe(names);
+      this.measureNames();
+    }
+  }
+
+  /** How tall the names over the columns are, for a cell to stop clear of them (its CSS). */
+  measureNames() {
+    const { height } = this.names.getBoundingClientRect();
+    this.template
+      .querySelector(".frame-scroll")
+      .style.setProperty("--names-h", `${height}px`);
+  }
+
+  connectedCallback() {
+    CUT_AGAIN.forEach((type) =>
+      window.addEventListener(type, this.cutAgain, true)
+    );
+  }
+
   /** Each time block with the cells that start in it (a row for screen readers). */
   get bodyRows() {
     const current = this.editable ? this.currentKey : null;
@@ -368,7 +413,7 @@ export default class ScheduleGrid extends LightningElement {
         .map((cell) => {
           const look = {
             ...cell,
-            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}`
+            className: `${cell.className}${cell.locked ? " cell_locked" : ""}${slim.has(i) ? " cell_slim" : ""}${this.outlineClass(cell, outline)}${this.wholeClass(cell)}`
           };
           return {
             ...look,
@@ -531,10 +576,12 @@ export default class ScheduleGrid extends LightningElement {
       );
     }
     this.focusedKey = key || null;
+    this.wholeKey = this.focusedKey;
   }
 
   handleFocusOut() {
     this.focusedKey = null;
+    this.wholeKey = null;
   }
 
   /** The pointer over a cell: its activity's other cells are outlined. */
@@ -663,6 +710,8 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   handleClick(event) {
+    const cell = event.target.closest && event.target.closest("[data-cell]");
+    this.wholeKey = cell ? cell.dataset.cell : null;
     if (this.swallowClick) {
       this.swallowClick = false;
       return;
@@ -868,6 +917,11 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   disconnectedCallback() {
+    CUT_AGAIN.forEach((type) =>
+      window.removeEventListener(type, this.cutAgain, true)
+    );
+    this.namesSize?.disconnect();
+    this.names = null;
     this.listenForEscape(false);
   }
 

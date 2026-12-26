@@ -52,9 +52,9 @@ export function guideSteps(t) {
         [
           screens.electiveSeats,
           "Build",
-          "Import choices",
+          "Import Choices",
           SAMPLE_CHOICES_FILE,
-          `Assign ${t.pIn("Seats")}`,
+          `Assign ${t.p("Seats")}`,
           "Finalize"
         ]
       ]

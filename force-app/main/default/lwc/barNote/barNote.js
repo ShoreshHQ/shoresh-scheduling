@@ -5,6 +5,8 @@ import { LightningElement } from "lwc";
  * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
+ * A problem (role alert) must be read without a hover: cut, it goes to the window's foot, whole, on
+ * as many lines as it needs (data-foot).
  * data-only-way: its button is the only way on from a problem, so no other message takes its place.
  * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
@@ -14,13 +16,17 @@ export default class BarNote extends LightningElement {
   behind = false;
 
   connectedCallback() {
+    const { host } = this.template;
     this.note = {
-      alert: this.template.host.getAttribute("role") === "alert",
-      onlyWay: this.template.host.hasAttribute("data-only-way"),
+      alert: host.getAttribute("role") === "alert",
+      onlyWay: host.hasAttribute("data-only-way"),
       show: (is) => {
         this.behind = !is;
-        this.template.host.toggleAttribute("data-behind", !is);
+        host.toggleAttribute("data-behind", !is);
       },
+      // Whether its words or its button have focus.
+      held: false,
+      freed: null,
       left: null
     };
     // Once the bar it is on is drawn and listening.
@@ -46,6 +52,8 @@ export default class BarNote extends LightningElement {
       }
     };
     window.addEventListener("keydown", this.onKey, true);
+    this.template.host.addEventListener("focusin", this.handleKeys);
+    this.template.host.addEventListener("focusout", this.handleKeys);
     this.template.host.addEventListener("mouseleave", this.handleLeave);
   }
 
@@ -53,6 +61,12 @@ export default class BarNote extends LightningElement {
     if (!this.watched) {
       this.watched = true;
       this.sizes?.observe(this.words);
+      // At the window's foot the words' size says nothing of the room on the bar: the screen's does
+      // (the side menu closing makes it wider with no change to the window).
+      const screen = this.template.host.parentElement;
+      if (screen) {
+        this.sizes?.observe(screen);
+      }
       this.measure();
     }
   }
@@ -63,6 +77,8 @@ export default class BarNote extends LightningElement {
     this.sizes?.disconnect();
     this.watched = false;
     window.removeEventListener("keydown", this.onKey, true);
+    this.template.host.removeEventListener("focusin", this.handleKeys);
+    this.template.host.removeEventListener("focusout", this.handleKeys);
     this.template.host.removeEventListener("mouseleave", this.handleLeave);
   }
 
@@ -86,7 +102,11 @@ export default class BarNote extends LightningElement {
   measure() {
     const { words } = this;
     if (words) {
-      this.cut = words.scrollWidth > words.clientWidth;
+      const isCut = () => words.scrollWidth > words.clientWidth;
+      const { host } = this.template;
+      host.toggleAttribute("data-foot", false);
+      host.toggleAttribute("data-foot", this.note.alert && isCut());
+      this.cut = isCut();
       this.whole = this.whole && this.cut ? this.said : null;
     }
   }
@@ -100,6 +120,18 @@ export default class BarNote extends LightningElement {
       .trim();
   }
 
+  handleKeys = (event) => {
+    const { host } = this.template;
+    const to = event.relatedTarget;
+    if (event.type === "focusin") {
+      this.note.held = true;
+    } else if (!to || !host.contains(to)) {
+      // For another window or another frame of Salesforce's page too: they can't be told apart, and
+      // a message held for a frame would never go. Back in this window, focus holds it again.
+      this.note.held = false;
+      this.note.freed?.();
+    }
+  };
   handleEnter() {
     this.whole = this.cut ? this.said : null;
   }

@@ -118,7 +118,14 @@ describe("wait-for-run.sh", () => {
       spawnSync("pgrep", ["-P", String(w.child.pid)], { encoding: "utf8" })
         .stdout.split("\n")
         .filter(Boolean)
-        .forEach((pid) => process.kill(Number(pid), "SIGKILL"));
+        .forEach((pid) => {
+          try {
+            process.kill(Number(pid), "SIGKILL");
+          } catch (error) {
+            // It may have ended by itself since pgrep saw it.
+            if (error.code !== "ESRCH") throw error;
+          }
+        });
       w.child.kill("SIGKILL");
     });
     await Promise.all(started.map((w) => w.done));

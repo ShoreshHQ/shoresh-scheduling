@@ -65,7 +65,6 @@ import {
   handleCopy,
   handlePaste
 } from "./clipboard";
-import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
 import { drawerTiles } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
@@ -73,41 +72,14 @@ import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
 import { isLockedAt } from "./locks";
 import { RULE, measureWeek, reasonFor } from "c/engine";
-
-// Inputs that take no typing: Ctrl+Z on them is the schedule's Undo.
-const NOT_TYPED = new Set([
-  "button",
-  "checkbox",
-  "radio",
-  "submit",
-  "reset",
-  "range",
-  "color",
-  "file",
-  "image"
-]);
-
-/**
- * A box the director types in, whose own Undo Ctrl+Z belongs to: a text box (Salesforce's own
- * lightning-input and lightning-textarea included, as seen from outside them) or editable text.
- */
-function takesTyping(node) {
-  const tag = node && node.tagName;
-  if (!tag) {
-    return false;
-  }
-  if (tag === "INPUT") {
-    return !NOT_TYPED.has(String(node.type || "text").toLowerCase());
-  }
-  return (
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    tag === "LIGHTNING-INPUT" ||
-    tag === "LIGHTNING-TEXTAREA" ||
-    tag === "LIGHTNING-INPUT-RICH-TEXT" ||
-    node.isContentEditable === true
-  );
-}
+import {
+  History,
+  isUndoKey,
+  keysOf,
+  nothingFocused,
+  onMac,
+  takesTyping
+} from "c/undo";
 
 // What "Set it up" makes from a cell a file noted: a special event or day (ADR 0014 slice 4), a
 // trip as a special day (SPECIAL-1.5), or an elective set, which binds the cells by name (ADR 0018
@@ -434,6 +406,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
    */
   get movement() {
     const rows = (this.showChecks && this.measure?.movement) || [];
+    const of = `changes of ${areaWord(this.terms)}`;
     const short = new Map(
       this.dayPills.map(({ index, short: name }) => [
         this.schedule.days[index].dateValue,
@@ -449,12 +422,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
             value,
             name: row.name,
             total: row.total,
-            said: `${row.name}: ${row.total} changes of ${areaWord(this.terms)}`,
+            said: `${row.name}: ${row.total} ${of}`,
             expanded: String(open),
             shown: open
               ? row.days.map(({ dateValue, changes }) => ({
-                  key: `${value}|${dateValue}`,
+                  value: `movement|${row.groupId}|${dateValue}`,
                   name: short.get(dateValue),
+                  said: `${short.get(dateValue)}: ${changes} ${of}`,
                   changes
                 }))
               : []
@@ -462,19 +436,19 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         })
       : null;
   }
-  /** A group's days open under it, or close again; opened, they are read out. */
-  handleMovementRow(event) {
-    this.handleGroupRow(event);
-    const { shown = [] } =
-      this.movement.find((row) => row.value === this.openGroup) || {};
-    if (shown.length) {
-      this.announce(
-        shown.map(({ name, changes }) => `${name}: ${changes}`).join(", ")
-      );
+  /** One of a group's days there: its schedule, on that day's first cell. */
+  showMovementDay(value) {
+    const [, groupId, dateValue] = value.split("|");
+    const day = this.schedule.days.find((one) => one.dateValue === dateValue);
+    if (day) {
+      this.showLine({ groupId, dateValue, blockId: day.blocks[0].id });
     }
   }
   get movementHeading() {
     return `Changes of ${areaWord(this.terms)}`;
+  }
+  get messagesClass() {
+    return this.showChoice ? "bar-messages" : "bar-messages bar-messages_wide";
   }
   /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
   get showChoice() {
@@ -1416,9 +1390,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get electives() {
     const setup = this.setup || {};
     const memo = this.electivesMemo;
-    if (memo.of !== setup) {
+    if (memo.of !== setup || memo.draft !== this.draft) {
       const { sets, offerings } = electivesOf(setup);
       memo.of = setup;
+      memo.draft = this.draft;
       memo.list = sets.map((set) => ({
         id: set.Id,
         name: set.Name,
@@ -1427,7 +1402,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         )
       }));
       // Where each set takes place (its offerings' places), for "more groups than fit".
-      memo.places = electivePlacesOf(setup);
+      memo.places = electivePlacesOf(setup, this.draft);
     }
     return memo.list;
   }
@@ -2220,20 +2195,19 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** The keys Undo and Redo answer to (undoShortcut), shown as on this computer. */
   get onMac() {
-    const nav = typeof navigator === "undefined" ? null : navigator;
-    return !!nav && /Mac|iPhone|iPad/.test(nav.platform || nav.userAgent || "");
+    return onMac();
   }
   get undoHint() {
-    return this.onMac ? "⌘Z" : "Ctrl+Z";
+    return keysOf("undo").hint;
   }
   get redoHint() {
-    return this.onMac ? "⇧⌘Z" : "Ctrl+Shift+Z";
+    return keysOf("redo").hint;
   }
   get undoKeys() {
-    return "Control+Z Meta+Z";
+    return keysOf("undo").shortcuts;
   }
   get redoKeys() {
-    return "Control+Shift+Z Meta+Shift+Z Control+Y";
+    return keysOf("redo").shortcuts;
   }
   get copyHint() {
     return this.onMac ? "⌘C" : "Ctrl+C";
@@ -2337,6 +2311,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   handleMenuSelect(event) {
     this.openGroup = null;
     const value = String(event.detail.value);
+    if (value.startsWith("movement|")) {
+      this.showMovementDay(value);
+      return;
+    }
     if (value.startsWith("rainy:")) {
       runRainyDay(this, value.slice("rainy:".length));
       return;
@@ -2433,17 +2411,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (this.readOnly) {
       return;
     }
-    const target = event.target;
-    const nothingFocused =
-      !target ||
-      target === window ||
-      target === document ||
-      target.tagName === "BODY" ||
-      target.tagName === "HTML";
     const root = this.template.querySelector('[data-id="manual-build"]');
     if (
       event.defaultPrevented ||
-      !nothingFocused ||
+      !nothingFocused(event) ||
       !root ||
       root.getClientRects().length === 0
     ) {
@@ -2458,19 +2429,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   undoShortcut(event) {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      this.editor ||
-      this.conflict
-    ) {
+    if (this.editor || this.conflict) {
       return;
     }
-    const key = String(event.key).toLowerCase();
-    if (key === "z" && !event.shiftKey) {
+    if (isUndoKey(event, "undo")) {
       event.preventDefault();
       this.handleUndo();
-    } else if ((key === "z" && event.shiftKey) || key === "y") {
+    } else if (isUndoKey(event, "redo")) {
       event.preventDefault();
       this.handleRedo();
     }

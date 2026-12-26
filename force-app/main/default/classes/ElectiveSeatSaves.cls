@@ -41,6 +41,8 @@ public with sharing class ElectiveSeatSaves {
     public Decimal revision;
     public List<SeatIn> seats = new List<SeatIn>();
     public List<DroppedIn> dropped = new List<DroppedIn>();
+    // The offerings closed that week when the seats were read (ELECT-4.13); a change since refuses.
+    public List<Id> closedOfferingIds = new List<Id>();
   }
 
   /** One seat: a camper, a day and time block, an offering, and the linked choice it is part of. */
@@ -73,15 +75,11 @@ public with sharing class ElectiveSeatSaves {
    * 12,000 seats aren't read a third time in one request (CORE-6.22).
    */
   public static Boolean saveAssigned(AssignRequest request) {
-    if (request == null || request.runId == null || request.seats == null) {
-      throw ScreenRequests.notSent(
-        'The seats',
-        'ElectiveSeatSaves: a request missing its run or seats'
-      );
-    }
+    refuseUnsent(request);
     ElectiveRunState state = ElectiveRunState.held(request.runId);
     state.refuseUnlessCurrent(request.revision);
     refuseUnreadable(state);
+    refuseClosedChanged(state, request);
     ElectiveSeatTally tally = new ElectiveSeatTally(state);
     Map<String, Assignment__c> locked = tally.addLocks();
     ElectiveLinkedSeats linked = new ElectiveLinkedSeats(state);
@@ -110,14 +108,55 @@ public with sharing class ElectiveSeatSaves {
         continue;
       }
       ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, seat);
-      tally.add(at, seat.offeringId);
-      difference.add(ElectiveSeatChecks.newSeat(state, seat, at));
-      linked.add(seat, at);
+      // A seat sent as it already is (one held beside the closed ones' campers) is counted but not
+      // checked as new: a limit lowered or a linked choice half moved since is not its fault.
+      if (difference.add(ElectiveSeatChecks.newSeat(state, seat, at))) {
+        tally.add(at, seat.offeringId);
+        linked.add(seat, at);
+      } else {
+        tally.addHeld(at, seat.offeringId);
+        linked.addHeld(seat, at);
+      }
     }
     HeapPeak.note('the seats checked');
+    linked.removed(difference.unlocked.values());
     linked.refuseIncomplete();
     tally.refuseOver();
     return save(state, difference, request.dropped);
+  }
+
+  private static void refuseUnsent(AssignRequest request) {
+    if (request == null || request.runId == null || request.seats == null) {
+      throw ScreenRequests.notSent(
+        'The seats',
+        'ElectiveSeatSaves: a request missing its run or seats'
+      );
+    }
+  }
+
+  /**
+   * What is closed that week is what the screen saw, or nothing is changed: a seat it counted as a
+   * lock may be none now, and one it moved may not need moving (ELECT-4.13).
+   */
+  private static void refuseClosedChanged(
+    ElectiveRunState state,
+    AssignRequest request
+  ) {
+    Set<Id> saw = new Set<Id>(
+      request.closedOfferingIds == null
+        ? new List<Id>()
+        : request.closedOfferingIds
+    );
+    if (!saw.equals(state.live.closed.offerings)) {
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'What is closed that week has changed since you opened these ' +
+            state.labels().pluralInSentence('Seats') +
+            '.',
+          'and assign again'
+        )
+      );
+    }
   }
 
   /**

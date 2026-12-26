@@ -3,7 +3,7 @@
 //! week, and the confirmed offerings each is open to.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
@@ -11,7 +11,7 @@ use crate::camp_words::same_text;
 use crate::failure::Failure;
 use crate::js::compare_text;
 
-use super::fields::{day_str, list, missing, opt_int, opt_str, str_of, ticked};
+use super::fields::{day_str, ids, list, missing, opt_int, opt_str, str_of, ticked};
 
 struct Group<'a> {
     id: &'a str,
@@ -80,7 +80,10 @@ fn read(request: &Value) -> Result<Ask<'_>, Failure> {
             Some(_) => return Err(missing("days")),
         }
     }
-    let openness = Openness::read(list(request, "eligibility")?)?;
+    let openness = Openness::read(
+        list(request, "eligibility")?,
+        ids(request.get("closed"), "closed")?,
+    )?;
     let mut offerings = Vec::new();
     for o in list(request, "offerings")? {
         offerings.push(Offering {
@@ -152,10 +155,12 @@ type Row<'a> = (Option<&'a str>, Option<&'a str>);
 /// everyone; open when a row names the time's division or one of its bunks.
 struct Openness<'a> {
     rows: HashMap<Option<&'a str>, Vec<Row<'a>>>,
+    /// Activities closed in the run's week (ELECT-4.13): offered at no time.
+    closed: HashSet<Option<&'a str>>,
 }
 
 impl<'a> Openness<'a> {
-    fn read(rows: &'a [Value]) -> Result<Self, Failure> {
+    fn read(rows: &'a [Value], closed: Vec<Option<&'a str>>) -> Result<Self, Failure> {
         let mut by_activity: HashMap<_, Vec<_>> = HashMap::new();
         for row in rows {
             by_activity
@@ -166,10 +171,16 @@ impl<'a> Openness<'a> {
                     opt_str(row.get("group"), "eligibility")?,
                 ));
         }
-        Ok(Self { rows: by_activity })
+        Ok(Self {
+            rows: by_activity,
+            closed: closed.into_iter().collect(),
+        })
     }
 
     fn open_at(&self, activity: Option<&str>, at: &Time) -> bool {
+        if self.closed.contains(&activity) {
+            return false;
+        }
         let Some(rows) = self.rows.get(&activity) else {
             return true;
         };

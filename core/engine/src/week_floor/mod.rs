@@ -18,7 +18,7 @@ use crate::read::Model;
 use crate::setup::{list, read_days};
 use crate::week_rules::Rule;
 use crate::week_run::{Built, Run};
-use crate::week_written::write_days;
+use crate::week_written::{locked_placements, write_days};
 
 /// Which build was kept, once the imported week was fuller than the first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,10 +97,18 @@ fn days_imported<'c>(camp: &'c Value, model: &Model) -> Vec<&'c Value> {
     list(camp.get("imported")).iter().filter(has_date).collect()
 }
 
-/// GEN-8.19 to 8.23: every build of a Generate: what the floor found, and the build kept. With an
+/// Every build of a Generate: what the floor found, and the build kept, its last ties broken
+/// (GEN-8.33).
+pub(crate) fn floor(run: &mut Run, model: &Model) -> (Found, Built) {
+    let (found, mut kept) = keep_fuller(run, model);
+    run.break_ties(model, &mut kept);
+    (found, kept)
+}
+
+/// GEN-8.19 to 8.23: what the floor found, and the build kept. With an
 /// imported week to compare, the first build has the first half of the screen's bar and the build
 /// from the imported week the second (GEN-8.22).
-pub(crate) fn floor(run: &mut Run, model: &Model) -> (Found, Built) {
+pub(crate) fn keep_fuller(run: &mut Run, model: &Model) -> (Found, Built) {
     run.tell_read(model);
     let imported = days_imported(run.camp, model);
     let share = if imported.is_empty() { 1.0 } else { 0.5 };
@@ -165,7 +173,8 @@ fn build_from(run: &mut Run, model: &Model, imported: &[&Value]) -> Built {
         ..model.clone()
     };
     let mut built = run.build_best(&seeded, 0.5, 0.5, Some("imported"));
-    built.checked = run.check(&built.shown, model, &start);
+    built.locked = locked_placements(model, &start);
+    run.check(&mut built, model);
     built
 }
 

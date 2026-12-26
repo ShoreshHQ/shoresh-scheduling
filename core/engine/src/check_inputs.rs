@@ -146,6 +146,7 @@ pub fn read_elective_places(
     offerings: Option<&Value>,
     activities: Option<&Value>,
     programs: Option<&Value>,
+    closed: &[Value],
 ) -> JsMap<Vec<ElectivePlace>> {
     let place_of = every_activity(activities);
     let mut who_of: JsMap<Vec<Value>> = JsMap::new();
@@ -160,7 +161,12 @@ pub fn read_elective_places(
     for offering in list(offerings) {
         let activity_id = offering.get("activity").cloned().unwrap_or_default();
         let location_id = place_of.get(&activity_id).cloned().unwrap_or_default();
-        if !truthy(Some(&location_id)) || truthy(offering.get("proposed")) {
+        // A closed elective takes no room at its place (ELECT-4.13): its activity or its place.
+        if !truthy(Some(&location_id))
+            || truthy(offering.get("proposed"))
+            || closed.contains(&activity_id)
+            || closed.contains(&location_id)
+        {
             continue;
         }
         let set_id = offering.get("electiveSet").cloned().unwrap_or_default();
@@ -197,11 +203,41 @@ mod tests {
             { "division": { "id": "jr", "noDivision": false }, "groups": [{ "id": "g1" }] },
             { "division": { "id": "sr", "noDivision": false }, "groups": [{ "id": "g2" }] }
         ] }]);
-        let places = read_elective_places(Some(&offerings), Some(&activities), Some(&programs));
+        let places =
+            read_elective_places(Some(&offerings), Some(&activities), Some(&programs), &[]);
         let list = places.get(&json!("set")).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].session_of(&json!("g1")), json!("jr"));
         assert_eq!(list[0].session_of(&json!("g2")), Value::Null);
         assert_eq!(list[0].session_of(&json!("g9")), json!("g9"));
+    }
+
+    /// ELECT-4.13: a closed elective takes no room at its place, whether its activity or its place is
+    /// closed. Both are needed: closing a place does not put the activities there in the closed
+    /// activities, and a built week can still hold an activity placed there by hand.
+    #[test]
+    fn elect_4_13_a_closed_activity_or_place_takes_no_room() {
+        let activities = json!([
+            { "id": "arch", "location": "range" },
+            { "id": "pot", "location": "studio" }
+        ]);
+        let offerings = json!([
+            { "id": "o1", "electiveSet": "set", "activity": "arch", "proposed": false },
+            { "id": "o2", "electiveSet": "set", "activity": "pot", "proposed": false }
+        ]);
+        let places_with = |closed: &[Value]| {
+            read_elective_places(Some(&offerings), Some(&activities), None, closed)
+                .get(&json!("set"))
+                .map(|list| {
+                    list.iter()
+                        .map(|p| p.location_id.clone())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        };
+        assert_eq!(places_with(&[]), vec![json!("range"), json!("studio")]);
+        assert_eq!(places_with(&[json!("arch")]), vec![json!("studio")]);
+        assert_eq!(places_with(&[json!("range")]), vec![json!("studio")]);
+        assert!(places_with(&[json!("arch"), json!("studio")]).is_empty());
     }
 }

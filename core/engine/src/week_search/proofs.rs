@@ -5,8 +5,10 @@
 use std::rc::Rc;
 
 use super::flow::{Flow, Node};
+use super::open::plainly_open;
 use super::{free_on, groups_on, out_of_work, overlaps_kept};
 use crate::js::{max, min, text};
+use crate::week_rules::OpenWhy;
 use crate::week_state::{Act, Board, Day, Group, IdSet, Period, Place, Slot, WeekState};
 
 /// "Step 8 budget": steps a group's day may take to be measured on its own before that proof is
@@ -17,11 +19,7 @@ const GROUP_DAY_WORK: i64 = 20000;
 /// limits. Both read only what never moves, so each day's is worked out once, its work charged to
 /// the build's.
 pub(super) fn day_holds_most(st: &mut WeekState, d: Day) -> bool {
-    let free = free_on(st, d).iter();
-    #[allow(clippy::cast_precision_loss)]
-    let filled = free.filter(|s| st.assigned.has(s.cell)).count() as f64;
-    let known = *st.search.day_limit.get(d);
-    let most = known.unwrap_or_else(|| {
+    if st.search.day_limit.get(d).is_none() {
         // No limit by group once a group's can't be told.
         let mut groups = groups_on(st, d).into_iter();
         let by_group = groups.try_fold(0.0, |n, g| {
@@ -35,9 +33,44 @@ pub(super) fn day_holds_most(st: &mut WeekState, d: Day) -> bool {
         if let Some(limit) = st.search.day_limit.get_mut(d) {
             *limit = Some(most);
         }
-        most
-    });
-    filled >= most
+    }
+    at_its_limit(st, d)
+}
+
+/// Whether the day is filled to its limit, once that is worked out ([`day_holds_most`]).
+#[allow(clippy::cast_precision_loss)]
+fn at_its_limit(st: &WeekState, d: Day) -> bool {
+    let free = free_on(st, d).iter();
+    let filled = free.filter(|s| st.assigned.has(s.cell)).count() as f64;
+    st.search
+        .day_limit
+        .get(d)
+        .is_some_and(|most| filled >= most)
+}
+
+/// The days a cell is left Open on because of how that very day was searched. A reason that rests
+/// on what never moves (nothing fits the cell alone, the day holds the most it ever could), or is no
+/// proof (the search ran out of work, a trade for a minimum), holds however the other cells of the
+/// week are arranged; these days' reasons hold only while each group keeps the day's activities.
+/// `Searched` stays in the list to be careful: no camp tried so far, made up or recorded, left a
+/// cell Open for it. It takes a day proven full with a cell something still fits, and moves between
+/// days come after a day's search, so it isn't shown that none can.
+pub fn days_proven_as_they_are(st: &WeekState) -> IdSet<Day> {
+    let mut days = IdSet::default();
+    for c in &st.search.open_cells {
+        let by_its_day = matches!(
+            c.why,
+            OpenWhy::Overlap | OpenWhy::Searched | OpenWhy::Full | OpenWhy::MinCost
+        );
+        if let Some(s) = st.search.free_at.get(c.cell)
+            && by_its_day
+            && !plainly_open(st, s)
+            && !at_its_limit(st, s.day)
+        {
+            days.insert(s.day);
+        }
+    }
+    days
 }
 
 /// Each time block's most, added up; each looks at every free cell of the day.

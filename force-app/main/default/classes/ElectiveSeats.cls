@@ -71,6 +71,9 @@ public with sharing class ElectiveSeats {
     public List<ElectivePeriod> times = new List<ElectivePeriod>();
     @AuraEnabled
     public List<OfferingInfo> offerings = new List<OfferingInfo>();
+    // The offerings closed in the run's week (ELECT-4.13); none on a final run.
+    @AuraEnabled
+    public List<Id> closedOfferingIds = new List<Id>();
     // The set's linked choices (slice E8): placed as a set before anything else.
     @AuraEnabled
     public List<LinkedChoiceInfo> linkedChoices = new List<LinkedChoiceInfo>();
@@ -306,8 +309,12 @@ public with sharing class ElectiveSeats {
     view.sourceFile = run.SourceFile__c;
     view.assigned = String.isNotBlank(run.TimesFingerprint__c);
     view.scheduleChanged =
-      view.assigned && state.live.fingerprint() != run.TimesFingerprint__c;
+      view.assigned &&
+      (state.live.fingerprint() != run.TimesFingerprint__c ||
+      state.live.closed.sinceFinal);
     view.times = state.shown.periods;
+    view.closedOfferingIds = new List<Id>(state.live.closed.offerings);
+    view.closedOfferingIds.sort();
     view.unreadable = state.live.unreadable;
     view.dropped = run.Dropped__c;
     view.save = state.save;

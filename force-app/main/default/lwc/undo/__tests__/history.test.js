@@ -2,7 +2,7 @@
  * Undo and Redo (history.js) without the screen: a step that added an activity carries it
  * (LOCK-5.5), through a Use yours, an Undo and Redo, and a Redo that added it again.
  */
-import { History, LIMIT } from "../history";
+import { History, LIMIT } from "c/undo";
 
 const run = (before, after) => ({ before: [before], after: [after] });
 const SWIM = { id: "a1", name: "Swim" };

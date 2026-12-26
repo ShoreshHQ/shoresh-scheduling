@@ -369,6 +369,7 @@
                       type="button"
                       class={option.className}
                       aria-pressed={option.pressed}
+                      aria-label={option.spoken}
                       data-key={option.key}
                       onclick={handleMissing}
                     >
@@ -651,22 +652,24 @@
         </template>
         <!-- Undone: what it had added is gone, so it isn't shown (word walk W4). -->
         <template lwc:else>
-          <section class="section" data-id="added">
-            <h3 class="section-head" tabindex="-1" data-id="done">Added</h3>
-            <div class="tiles">
-              <template for:each={addedTiles} for:item="tile">
-                <div
-                  key={tile.key}
-                  class="tile scheduler-raised"
-                  data-tile={tile.key}
-                >
-                  <span class="slds-assistive-text">{tile.spoken}</span>
-                  <b class="scheduler-num" aria-hidden="true">{tile.count}</b>
-                  <span aria-hidden="true">{tile.label}</span>
-                </div>
-              </template>
-            </div>
-          </section>
+          <template lwc:if={hasAdded}>
+            <section class="section" data-id="added">
+              <h3 class="section-head" tabindex="-1" data-id="done">Added</h3>
+              <div class="tiles">
+                <template for:each={addedTiles} for:item="tile">
+                  <div
+                    key={tile.key}
+                    class="tile scheduler-raised"
+                    data-tile={tile.key}
+                  >
+                    <span class="slds-assistive-text">{tile.spoken}</span>
+                    <b class="scheduler-num" aria-hidden="true">{tile.count}</b>
+                    <span aria-hidden="true">{tile.label}</span>
+                  </div>
+                </template>
+              </div>
+            </section>
+          </template>
           <template lwc:if={hasChanged}>
             <section class="section" data-id="changed">
               <h3 class="section-head">

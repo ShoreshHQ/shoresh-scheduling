@@ -176,8 +176,10 @@ describe("every rulebook week camp records can hold", () => {
       "electives-003",
       "electives-004",
       "electives-005",
+      "electives-006",
       "electives-007",
-      "electives-008"
+      "electives-009",
+      "electives-010"
     ],
     "a link to nothing: activities.location": ["rules-055"],
     // A group deleted after the week was started: setup-store.test.ts has one.

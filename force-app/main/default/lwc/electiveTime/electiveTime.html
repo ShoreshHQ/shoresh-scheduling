@@ -1,0 +1,168 @@
+<template>
+  <!-- One elective at one time, over the whole screen (ELECT-6.8). -->
+  <section
+    class="screen"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="heading"
+    data-id="screen"
+    onkeydown={handleKey}
+  >
+    <header class="top">
+      <h2 id="heading" class="heading" tabindex="-1" data-id="heading">
+        {title}
+      </h2>
+      <input
+        class="search"
+        type="search"
+        placeholder="Search"
+        aria-label={searchLabel}
+        value={typed}
+        oninput={handleSearch}
+        data-id="search"
+      />
+      <button
+        type="button"
+        class="scheduler-item scheduler-item_icon"
+        aria-label="Close"
+        onclick={handleClose}
+        data-id="close"
+      >
+        <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 4 8 8M12 4l-8 8"></path>
+        </svg>
+      </button>
+    </header>
+    <div class="scheduler-hairline" role="presentation"></div>
+
+    <!-- What happened, read out as it happens (WCAG 4.1.3). -->
+    <div class="slds-assistive-text" role="status" data-id="status">{said}</div>
+
+    <template lwc:if={error}>
+      <p class="refusal scheduler-refusal" role="alert" data-id="error">
+        {error}
+      </p>
+    </template>
+
+    <div class="groups">
+      <template for:each={groups} for:item="group">
+        <div
+          key={group.id}
+          class={group.className}
+          data-to={group.key}
+          data-group={group.key}
+          ondragover={handleDragOver}
+          ondragleave={handleDragLeave}
+          ondrop={handlePut}
+        >
+          <h3 class="group-head">
+            {group.heading}
+            <template lwc:if={group.words}>
+              <span class="slds-assistive-text">, </span>
+              <span class="group-count scheduler-num" data-id="count"
+                >{group.words}</span
+              >
+            </template>
+            <template lwc:if={group.over}>
+              <span class="scheduler-look-mark" aria-hidden="true"></span>
+            </template>
+          </h3>
+          <ul>
+            <template for:each={group.people} for:item="one">
+              <li key={one.camperId} class="place">
+                <div
+                  class={one.className}
+                  draggable={one.canDrag}
+                  data-camper={one.camperId}
+                  ondragstart={handleDragStart}
+                  ondragend={handleDragEnd}
+                >
+                  <template lwc:if={one.hasLock}>
+                    <span class="lock-place">
+                      <template lwc:if={one.canLock}>
+                        <button
+                          type="button"
+                          class={one.lockClass}
+                          aria-label={one.lockName}
+                          aria-pressed={one.locked}
+                          disabled={cannotChange}
+                          data-camper={one.camperId}
+                          data-id="lock"
+                          onclick={handleLock}
+                        >
+                          <c-lock class="padlock" open={one.open}></c-lock>
+                        </button>
+                      </template>
+                      <template lwc:elseif={one.locked}>
+                        <span class="lock lock_on"
+                          ><c-lock class="padlock" label="Locked"></c-lock
+                        ></span>
+                      </template>
+                    </span>
+                  </template>
+                  <button
+                    type="button"
+                    class="name"
+                    aria-expanded={one.expanded}
+                    aria-haspopup="dialog"
+                    data-camper={one.camperId}
+                    data-id="name"
+                    onclick={handleName}
+                  >
+                    {one.name}
+                    <template lwc:if={one.apart}>
+                      <span class="slds-assistive-text">, </span>
+                      <span class="apart">{one.apart}</span>
+                    </template>
+                  </button>
+                </div>
+                <template lwc:if={one.asked}>
+                  <c-asked-for
+                    data-id="asked"
+                    name={one.name}
+                    asked={one.asked}
+                    can-move={one.canGo}
+                    data-camper={one.camperId}
+                    onmove={handlePick}
+                    onclose={handleAskedClose}
+                  ></c-asked-for>
+                </template>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </div>
+
+    <template lwc:if={hasTiles}>
+      <div class="scheduler-hairline" role="presentation"></div>
+      <ul class="tiles" data-id="tiles">
+        <template for:each={tiles} for:item="tile">
+          <li key={tile.id}>
+            <button
+              type="button"
+              class={tile.className}
+              aria-label={tile.said}
+              aria-disabled={tile.disabled}
+              data-to={tile.id}
+              data-id="tile"
+              onclick={handleTile}
+              ondragover={handleDragOver}
+              ondragleave={handleDragLeave}
+              ondrop={handlePut}
+            >
+              <span class="tile-name">{tile.name}</span>
+              <span class="tile-words scheduler-num">{tile.words}</span>
+              <template lwc:if={tile.over}>
+                <span
+                  class="scheduler-look-mark tile-mark"
+                  aria-hidden="true"
+                ></span>
+              </template>
+            </button>
+          </li>
+        </template>
+      </ul>
+    </template>
+  </section>
+</template>
