@@ -518,9 +518,24 @@ const AXE_SCREENS = {
   ],
   roots: ["Roots", "Season details, blank name"],
   publish: ["Manual Build: Publish question"],
-  settings: [],
-  lists: [],
-  electives: []
+  settings: ["Settings", "Settings, About and Legal"],
+  lists: [
+    "Groups, Import a list with a file laid into the table",
+    "Groups, Import a list with pasted cells laid into the table",
+    "Programs, Import a list with a file laid into the table",
+    "Special events, Import a list with a file laid into the table",
+    "Electives, Import a list open",
+    "Electives, a choices file given to Import a list"
+  ],
+  electives: [
+    "Electives",
+    "Electives, Import a list open",
+    "Electives, a choices file given to Import a list",
+    "Electives, a linked choice edited",
+    "Electives, an offering's linked choices open",
+    "Electives, the seats corner open",
+    "Manual Build: an elective set on the grid"
+  ]
 };
 
 /**
