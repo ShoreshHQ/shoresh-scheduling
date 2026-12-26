@@ -11,11 +11,15 @@
   position: relative;
 }
 
-/* The grid's zone, inset on every side; with many bunks it scrolls sideways, never the page. */
+/* The grid's zone, inset on every side; with many bunks it scrolls sideways, and a
+   week taller than the window down, never the page: the names over the bunks stay in view. */
 .below {
-  overflow-x: auto;
+  overflow: auto;
+  /* What is left of the window under the bar; never too little to scroll in. */
+  max-height: max(20rem, calc(100vh - 12rem));
   --scheduler-grid-scroll: visible;
-  /* A cell reached by keyboard comes out from under the times, which stay in view. */
+  /* A cell reached by keyboard comes out from under the times, which stay in view (from under the
+     names: c/scheduleGrid). */
   scroll-padding-left: calc(
     var(--scheduler-head-w) + 2 * var(--scheduler-space-cell-gap)
   );

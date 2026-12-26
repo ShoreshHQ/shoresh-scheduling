@@ -29,8 +29,23 @@
   gap: var(--scheduler-space-cell-gap);
 }
 
+/* The names over the columns stay in view as the week scrolls down, over the cells and times. */
 .grid_header {
+  position: sticky;
+  z-index: 7;
+  top: 0;
+  /* A margin, not padding: its background never covers the edge or focus ring of the first row. */
   margin-bottom: var(--scheduler-space-cell-gap);
+  background: var(--scheduler-surface-shelf);
+}
+
+/* A cell reached by keyboard comes out from under the names, however tall they are: two lines, or
+   larger text (measured by the script). */
+.cell,
+.cell-open {
+  scroll-margin-top: calc(
+    var(--names-h, 0px) + var(--scheduler-space-cell-gap)
+  );
 }
 
 /* Rows keep their cells in the screen reader's tree without a box of their own. */
