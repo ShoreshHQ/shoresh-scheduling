@@ -259,14 +259,49 @@
   display: contents;
 }
 
-/* Its name stays in the middle of the bunks in view as the week scrolls sideways. */
+/* A cell joined across columns (every bunk's elective set, a special event, a fixed or recurring
+   activity): its name is centred in the cell, and stays inside the part of the cell in view as the
+   week scrolls sideways, clear of the times. Sticky inside its own cell, so no script: the name
+   sits where it is centred until that is out of view, then at the edge of what is in view. */
+.cell_across .cell-said,
+.cell_slim .cell-said,
+.cell_down .cell-said {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.cell_across .cell-said {
+  position: sticky;
+  left: calc(
+    var(--scheduler-head-w) + var(--scheduler-space-cell-gap) +
+      var(--scheduler-s2)
+  );
+  right: var(--scheduler-s2);
+}
+
+.cell_across.cell_set-time .cell-said,
+.cell_across.cell_plan .cell-said {
+  flex-direction: row;
+  gap: var(--scheduler-s1);
+}
+
+/* An all-camp row: one slim line, in the middle of the bunks in view as the week scrolls sideways. */
 .cell_slim .cell-said {
   position: sticky;
   left: calc(50% + var(--scheduler-head-w) / 2);
-  display: inline-flex;
-  align-items: center;
+  flex-direction: row;
   gap: var(--scheduler-s2);
   transform: translateX(-50%);
+}
+
+/* A cell joined down rows (a long activity) keeps its name in view as the week scrolls down, below
+   the names over the columns. */
+.cell_down .cell-said {
+  position: sticky;
+  top: calc(var(--names-h, 0px) + var(--scheduler-space-cell-gap));
+  bottom: var(--scheduler-s2);
 }
 
 /* Not set up yet: the raised cell with a dashed edge inside, so it reads as unfinished. */

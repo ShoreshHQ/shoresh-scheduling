@@ -96,7 +96,8 @@ than cut off, and a solid dot field for Roots' table._
    name (14 px, 600) and the season shown (secondary), then a full-width hairline, Roots with its
    sprout, and the sections with their titles in small mono capitals. Every row is one item tall
    (32); words at rest are secondary, the screen shown is raised and in the value style, and
-   entries under a section title sit in from it with a highlight dot beside the one shown.
+   entries under a section title sit in from it. The one shown has no dot: the raised box says it
+   (Greg, 2026-12-26).
    Entries not built yet or needing a season stay, quieter, with their words for screen readers
    (unchanged). The desktop's marks stay (`!` Needed in the text colour, `✓` Done in the
    highlight): bronze is not one of the three colours. The frame is one piece: the season row on

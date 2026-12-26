@@ -96,6 +96,18 @@
                 data-ghost={cell.ghost}
               >
                 <div class="cell-inner">
+                  <template lwc:if={cell.showLock}>
+                    <!-- The director's Lock: the padlock in the cell's bottom-right corner (the top-right is the
+                       look corner, the left the special event flag), outside the name, which slides
+                       in a wide cell. First in the cell, so a screen reader still hears "Locked"
+                       before the name. -->
+                    <span class="cell-lock" title={cell.lockText}
+                      ><c-lock class="cell-padlock"></c-lock
+                      ><span class="slds-assistive-text" data-id="lock-words"
+                        >{cell.lockText}</span
+                      ></span
+                    >
+                  </template>
                   <div class="cell-said">
                     <template lwc:if={cell.names}>
                       <template for:each={cell.names} for:item="name">
@@ -121,20 +133,7 @@
                       </template>
                     </template>
                     <template lwc:else>
-                      <template lwc:if={cell.locked}>
-                        <!-- The director's Lock: the padlock in the cell's bottom-right corner (the
-                           top-right is the look corner, the left the special event flag). First
-                           in the cell, so a screen reader still hears "Locked" before the name. -->
-                        <span class="cell-lock" title={cell.lockText}
-                          ><c-lock class="cell-padlock"></c-lock
-                          ><span
-                            class="slds-assistive-text"
-                            data-id="lock-words"
-                            >{cell.lockText}</span
-                          ></span
-                        >
-                      </template>
-                      <template lwc:elseif={cell.setTimeLock}>
+                      <template lwc:if={cell.setTimeLock}>
                         <span class="set-lock" aria-hidden="true"
                           ><svg
                             class="lock"

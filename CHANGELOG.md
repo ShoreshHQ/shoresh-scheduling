@@ -94,6 +94,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- The Build button on the schedule screens no longer carries a bronze dot for what needs a look; its
+  menu still lists each one, and a screen reader still hears it (2026-12-26).
+- The left menu no longer puts a green dot beside the screen you are on: the raised box says it
+  (2026-12-26).
+- The menu now puts a check beside Electives, Special events and Staff once they have something in them,
+  as the desktop does for Electives and Special events (2026-12-26).
+- A cell joined across many bunks (every bunk's elective set, a special event, a fixed or recurring
+  activity) keeps its name in view as you scroll sideways, and a long activity keeps its name in view as
+  you scroll down (2026-12-26).
 - Elective Seats: an elective's name shows whole on its tile along the bottom of the full screen, at
   every width, and the bar shows "Week 1" whole on the narrowest phones. The season's menu is easier
   to press, and a screen reader hears each day and elective as it is written (2026-12-26).

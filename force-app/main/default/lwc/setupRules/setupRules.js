@@ -874,7 +874,15 @@ export function menuMarks(setup) {
     fixedActivities: programs.some((p) => (p.fixedActivities || []).length > 0),
     recurringActivities: programs.some(
       (p) => (p.recurringActivities || []).length > 0
-    )
+    ),
+    // Camp-wide and never needed to build: done once there is something in them. The desktop
+    // marks Electives and Special Events this way (navSections.js: optional); it has no Staff row.
+    electives: ((setup.electives || {}).sets || []).length > 0,
+    specialEvents:
+      ((setup.special || {}).specialDays || []).length +
+        ((setup.special || {}).specialEvents || []).length >
+      0,
+    staff: (setup.staff || []).length > 0
   };
   const required = new Set([
     "weeks",
